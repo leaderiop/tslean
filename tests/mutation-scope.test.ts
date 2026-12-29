@@ -21,7 +21,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
  * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code),
  * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `types/other-modules.ts` (T-P6-413, new code),
- * `lower/expr/callback-place.ts` (T-P6-334, new code), `lower/syntax-shape.ts` (T-P6-489, new code), `lower/shown-value.ts` (T-P6-560, new code), `callback-arguments.ts` and
+ * `lower/expr/callback-place.ts` (T-P6-334, new code), `lower/syntax-shape.ts` (T-P6-489, new code), `lower/shown-value.ts` (T-P6-560, new code), `type-predicates.ts` and `predicate-uses.ts` (T-P6-592, new code), `callback-arguments.ts` and
  * `lower/expr/own-parameters.ts` (T-P6-303, new code), `adapters/node-resolve.ts` (T-P6-467, new code), `compiler-options.ts`
  * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code),
  * `project-references.ts` (T-P6-545, new code), `node-file.ts` and `imported-files.ts` (T-P6-546, new code),
@@ -68,6 +68,7 @@ const FRONT_CORE = front([
   "ownership/local.ts",
   "ownership/params.ts",
   "ownership/realm.ts",
+  "predicate-uses.ts",
   "project-references.ts",
   "registry/effect.ts",
   "registry/index.ts",
@@ -75,6 +76,7 @@ const FRONT_CORE = front([
   "specs.ts",
   "throws.ts",
   "trust.ts",
+  "type-predicates.ts",
   "types/brand.ts",
   "types/other-modules.ts",
   "types/substitution.ts",

@@ -35,6 +35,11 @@ const SOURCE = [
   "export function radius(s: Shape): number {",
   "  return (s as Circle).r",
   "}",
+  // T-P6-592: for a circle of radius 0 the predicate says `Square`, and Node goes on with a value that has no `s`.
+  "const isSquare = (s: Shape): s is Square => !(s._tag === \"Circle\" && s.r > 0)",
+  "export function side(s: Shape): number {",
+  "  return isSquare(s) ? s.s : 0",
+  "}",
   "",
 ].join("\n")
 
@@ -72,13 +77,14 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 2, error: null },
-      decls: ["okAt", "plain", "angle", "radius"].map((n) => ({ lean: lean(n), present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
+      decls: ["okAt", "plain", "angle", "radius", "isSquare", "side"].map((n) => ({ lean: lean(n), present: true, deps: n === "side" ? [lean("isSquare")] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
       theorems: [
         { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], hides: [], full: null, hypotheses: [] },
         { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", reaches: [], hides: [], full: null, hypotheses: [] },
         { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", reaches: [], hides: [], full: null, hypotheses: [] },
         { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", reaches: [], hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.side_total", module: "TsLeanProofs.Probe", line: 17, axioms: ["propext"], about: [lean("side")], statement: "side = side", reaches: [], hides: [], full: null, hypotheses: [] },
       ],
     },
   } as unknown as Parameters<typeof assembleReport>[0]
@@ -144,6 +150,14 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
       overstated.assumptions.find((a) => a.id === castIds[0])!.level = level
       expect(validateReport(overstated).join("\n"), level).toMatch(/level is not ASSUMED/)
     }
+  })
+
+  it("a theorem about a function that asks a type predicate rests on it: the entry has the text and the place, and is of the function that says it (T-P6-592)", () => {
+    const entry = report.assumptions.find((a) => a.id === "a:predicate.1")!
+    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#isSquare"], source: { line: 16 } })
+    expect(entry.statement).toContain("`s is Square`")
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.side_total")!.assumptions).toContain(entry.id)
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.radius_total")!.assumptions).not.toContain(entry.id)
   })
 
   it("the validator rejects the cast's entry at any level above ASSUMED, and a theorem naming a cast that is not in the register", () => {

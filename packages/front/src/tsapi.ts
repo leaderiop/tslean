@@ -66,6 +66,8 @@
  *   signaturePath                 lower/expr/member-sources.ts (T-P6-544): who writes the overload that a call of a library function takes; lower/module-init.ts (T-P6-560): whether a call gives what the library declares
  *   resolvedSignature             lower/module.ts external declarations and generic instances' conditionals (T-P6-15), lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
+ *   signaturePath                 lower/module-init.ts (T-P6-560): whether a call gives what the library declares
+ *   predicateOf / primitiveType   type-predicates.ts (T-P6-592): what a function claims of its argument, and whether a value of an object type can be a text
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
  *                                 (`declaredSignature`, `signatureShape`, `parameterType` also: lower/module.ts, a generic instance's conditionals, T-P6-15)
  *   typeArgumentsOf / mentionsTypeParameter  lower/call-flows.ts (T-FLOW-29): the opaque-site relation reads a parameter that mentions a constrained type parameter through a substitution
@@ -78,6 +80,7 @@ import {
   ElementFlags,
   ObjectFlags,
   SignatureKind,
+  TypePredicateKind,
   SymbolFlags,
   TypeFlags,
 } from "typescript/unstable/sync"
@@ -295,6 +298,11 @@ export interface CheckerAdapter {
   /** The file path of the declaration that writes `signature`, one overload of a set, without resolving the node; `undefined` for one
    * that no declaration writes (a call of an untyped function). The signature of a member of several types has the declaration of one of them. */
   signaturePath(signature: SignatureRef): string | undefined
+  /** What a call of the signature claims by its type predicate, written or found by the checker (`x is T`, `asserts x`, `this is T`). A
+   * panic is no answer (`certain`). */
+  predicateOf(signature: SignatureRef): { readonly isAssertion: boolean; readonly name: string; readonly type: TypeRef | undefined } | undefined
+  /** The type of a primitive kind. */
+  primitiveType(kind: "string" | "number" | "boolean" | "bigint" | "symbol"): TypeRef | undefined
   /** Lazy: `parameters` and `returnType` are fetched when first read. */
   signatureShape(signature: SignatureRef): SignatureShape
   parameterType(signature: SignatureRef, index: number): TypeRef | undefined
@@ -909,6 +917,14 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       return wrapSignature(contain(() => resolved.getTarget() ?? resolved, undefined))
     },
     signaturePath: (signature) => (unwrapSignature(signature).declaration as DeclarationHandle | undefined)?.path,
+    predicateOf: (signature) =>
+      contain(() => {
+        const predicate = checker.getTypePredicateOfSignature(unwrapSignature(signature))
+        if (predicate === undefined) return undefined
+        return { isAssertion: predicate.kind === TypePredicateKind.AssertsThis || predicate.kind === TypePredicateKind.AssertsIdentifier, name: predicate.parameterName ?? "this", type: predicate.type === undefined ? undefined : wrapType(predicate.type) }
+      }, undefined),
+    primitiveType: (kind) =>
+      wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType() })[kind](), undefined)),
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined

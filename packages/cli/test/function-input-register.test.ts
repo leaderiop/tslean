@@ -58,6 +58,10 @@ const SOURCE = [
   "const BOX = { v: 3 }",
   "export const readBox = (): number => BOX.v",
   "export const asText = (s: string): unknown => s.concat(BOX as any)",
+  // T-P6-592: a value that claims nothing goes to a function that the program does not show, and what it gives is narrowed by its word alone.
+  "type Tagged = { readonly k: \"a\"; readonly n: number }",
+  "export const behindUnknown = (o: unknown, ask: (o: unknown) => Tagged): number => ask(o).n",
+  "export const behindObject = (o: object, ask: (o: object) => Tagged): number => ask(o).n",
   "",
 ].join("\n")
 
@@ -101,7 +105,7 @@ beforeAll(async () => {
       kernel: { ok: true, checked: 3, error: null },
       decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }))),
       hypotheses: [],
-      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary", "readMeter", "buildMeter", "readBox"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
+      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary", "readMeter", "buildMeter", "readBox", "behindUnknown", "behindObject"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
     },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
 }, 120_000)
@@ -115,6 +119,15 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(ofTheorem("viaFn")).toEqual(["a:function-input.viaFn.1", "a:function-input.viaFn.2"])
     expect(ofTheorem("caller")).toEqual(["a:function-input.viaFn.1", "a:function-input.viaFn.2"])
     expect(ofTheorem("plain")).toEqual([])
+  })
+
+  it.each(["behindUnknown", "behindObject"])("a value that claims nothing has no entry, and a theorem about what is made of it lists the call and the word of the caller: %s (T-P6-592)", (name) => {
+    const theorem = report.theorems.find((t) => t.name === `TsLeanProofs.Probe.${name}`)!
+    expect(ofTheorem(name)).toEqual([`a:function-input.${name}.1`])
+    expect(theorem.callers).toContain(id(name))
+    expect(theorem.assumptions.filter((a) => a.startsWith("a:predicate."))).toEqual([])
+    const line = SOURCE.split("\n").findIndex((text) => text.includes(`const ${name} =`)) + 1
+    expect(report.assumptions.find((a) => a.id === `a:function-input.${name}.1`)).toMatchObject({ kind: "external", level: "ASSUMED", decls: [id(name)], source: { line } })
   })
 
   it("the entry is ASSUMED, of the kind `external`, located at the call, and the report is valid", () => {

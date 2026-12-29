@@ -1070,10 +1070,62 @@ of a declaration that was refused) is of **every** declaration with the
 smallest span that contains it. An instance can then list a trust point of its
 sibling; none loses its own.
 
+**A type predicate (T-P6-592).** TypeScript does not compare `s is Item`,
+`asserts s is Item` or `asserts c` with the body behind it. Each that stands
+in extracted code is an entry `a:predicate.<n>` of kind `cast`, with its text
+and its place. It is of the declaration that it stands in, and a theorem lists
+it by reaching that declaration. A predicate has no entry when its body proves
+it: a `return` of, or an assertion whose one statement throws after, a
+condition of `===`, `!==`, `&&`, `||`, `!` over the parameter, its `typeof`
+and one member of it, by which every part of the declared type that the
+condition lets through is assignable to the claimed type. For an answer of
+`true` or `false` the other side has to hold too: no value of the claimed type
+makes the condition `false`. TypeScript takes the claimed type away from the
+type that the caller has, which can be narrower than the declared one:
+`(x: unknown): x is string | number => typeof x === "string"` leaves nothing of
+a `string | number` in the `else`, where a number arrives. No body proves a
+predicate of a function that has a default or a pattern among its parameters,
+or whose condition does more than read and compare: it can ask another value
+than the caller gave. The entry says which answer is not shown: "the body may
+answer `false` for a value of the type `Item`". Whatever else the body does
+proves nothing. A predicate that
+TypeScript infers has no entry.
+
+A function value can have a predicate by its type alone: a parameter, a `const`
+of a written function type, a choice of two functions. TypeScript lets a function
+whose predicate claims less stand there (`const isAB: (x: S) => x is A | B = isA`
+answers `false` for a `B`), so its body proves nothing. Each such value that
+extracted code calls, hands to a function that the program is given, or hands to
+the library or to Effect, is an entry of the declaration that does so, one for
+each value, with the claim of its type and the place where it is asked first. So
+is a function that is handed over where one that claims more is wanted (`isA` of
+`xs.every<A | B>(isA)`).
+
+A value that goes to a function that the program is given (`g(o)`) is looked into
+by its type: its members, its elements and what a function gives. Where a type
+predicate stands in it, or a type parameter, from which the type of the answer
+can be computed, the value has an entry, which names the way to it (`deep.is`). A
+literal is looked into part by part. The library and Effect give such a function
+what they have (`xs.map(g)`, `Effect.map(e, g)`), so what they are called on and
+given is looked into there as well. Numbers, texts, records of them and functions
+without a predicate have no entry.
+
+A value of the type `unknown`, `object` or `{}` has none either, because it
+claims nothing. An entry names a claim of the program that nobody has shown. To
+ask such a value, the code behind the call takes a step of its own that
+TypeScript does not check, and then its type is wrong by its own fault. A theorem
+does not rest on that unseen: it lists `a:function-input.<name>.<n>` for the call
+and the callers, who say that the function gives what its type says.
+
+Nothing is asked for a shape that the front end refuses: the call of a package,
+`g.call(…)`, `Reflect.apply`, a tagged template, a member that a type hides. Each
+has a row in `packages/front/test/type-predicates-named.test.ts` that shows its
+refusal and says which rule it needs once a task lets it in.
+
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
 `a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
-(`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) does not name
+(`a:cast.<n>`, `a:nonNull.<n>`, `a:predicate.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`
 (`a:realm.7.at.1@src/b.ts`, `a:cast.1@src/b.ts`) for each module when several

@@ -33,6 +33,7 @@ import { keyedReadAssumptions } from "./keyed-reads.ts"
 import type { KeyedReads } from "./lower/module-init.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
+import { predicateAssumptions } from "./type-predicates.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -485,12 +486,21 @@ function annotateTrust(
   anyScans: ReadonlyMap<string, AnyScan>,
 ): void {
   const filesByPath = new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file]))
+  const extracted = new Map<string, SourceSpan[]>()
+  for (const { functions, constants } of program.modules) {
+    for (const { span } of [...functions, ...constants]) {
+      const spans = extracted.get(span.file)
+      if (spans === undefined) extracted.set(span.file, [span])
+      else spans.push(span)
+    }
+  }
   for (const module of program.modules) {
     const file = filesByPath.get(module.path)
     if (file === undefined) continue
     const trust: Assumption[] = [
       ...scanTsIgnoreComments(file, project.adapter, repoRoot),
       ...anyAssumptions(anyScans.get(module.path) ?? { anyValues: [], unknowns: [] }),
+      ...predicateAssumptions(file, project.adapter, repoRoot, extracted),
     ]
     for (const fn of module.functions) {
       const numberInput = numberInputAssumption(
