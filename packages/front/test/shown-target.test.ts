@@ -100,19 +100,19 @@ it("the functions of the library that write to what they get, or to what they ar
   expect(at("first").size).toBeGreaterThan(5)
 })
 
+/** What is found in each line, a file of its own. */
+const found = (lines: readonly string[], isAltered: boolean, isSeen: boolean): readonly string[] => {
+  const root = mkdtempSync(join(tmpdir(), "tslean-unshown-"))
+  folders.push(root)
+  lines.forEach((line, i) => writeFileSync(join(root, `r${i}.ts`), `declare const own: any\ndeclare const k: string\nconst f = (): number => 7\nvoid [k, f, own]\n;${line}\nexport {}\n`))
+  writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
+  return withProject({ tsconfig: "tsconfig.json", repoRoot: root }, ({ adapter, program, sourceFiles }) => {
+    const writes = unshownWrites(new Source({ adapter, program, sourceFiles, repoRoot: root }), isAltered, () => isSeen)
+    const by = Map.groupBy(writes, ({ at }) => Number(/r(\d+)\.ts$/.exec(fileOf(at).fileName)![1]))
+    return lines.map((_, i) => [...new Set((by.get(i) ?? []).map(({ member = "*", takesCode }) => `${member}${takesCode ? "!" : ""}`))].sort().join(" "))
+  })
+}
 describe("the writes whose target is not shown, line by line", () => {
-  /** What is found in each line, a file of its own. */
-  const found = (lines: readonly string[], isAltered: boolean, isSeen: boolean): readonly string[] => {
-    const root = mkdtempSync(join(tmpdir(), "tslean-unshown-"))
-    folders.push(root)
-    lines.forEach((line, i) => writeFileSync(join(root, `r${i}.ts`), `declare const own: any\ndeclare const k: string\nconst f = (): number => 7\nvoid [k, f, own]\n;${line}\nexport {}\n`))
-    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
-    return withProject({ tsconfig: "tsconfig.json", repoRoot: root }, ({ adapter, program, sourceFiles }) => {
-      const writes = unshownWrites(new Source({ adapter, program, sourceFiles, repoRoot: root }), isAltered, () => isSeen)
-      const by = Map.groupBy(writes, ({ at }) => Number(/r(\d+)\.ts$/.exec(fileOf(at).fileName)![1]))
-      return lines.map((_, i) => [...new Set((by.get(i) ?? []).map(({ member = "*", takesCode }) => `${member}${takesCode ? "!" : ""}`))].sort().join(" "))
-    })
-  }
   const lines = [...UNSHOWN, ...SEEN, ...ALTERED].map(([line]) => line)
   it("where the project changes no built-in", () => {
     expect(found(lines, false, false).map((what, i) => [lines[i], what])).toEqual([...UNSHOWN, ...SEEN, ...ALTERED].map(([line, what]) => [line, what]))
@@ -124,5 +124,81 @@ describe("the writes whose target is not shown, line by line", () => {
   it("where the project puts code on a built-in object", () => {
     const altered = ALTERED.map(([line]) => line)
     expect(found(altered, true, true).map((what, i) => [altered[i], what])).toEqual(ALTERED.map(([line, , what]) => [line, what]))
+  })
+})
+
+/** An object that the program has made still has what it inherits, so a function of the library that writes can be taken out of it. Every way to do that, from every
+ * such object, is run in Node, and where it changed the target something is found. */
+describe("a function of the library out of an object that the program has made", () => {
+  type Taken = readonly [holder: string, setup: string, functions: "to an argument" | "to the receiver" | "to what it makes" | "code"]
+  const INHERITS: readonly Taken[] = [
+    ["C", "class C extends Object {}", "to an argument"], ["C", "class C extends own.Obj {}", "to an argument"], ["C", "class B extends Object {}; class C extends B {}", "to an argument"],
+    ["C", "class C { static assign = f; static set = f; static defineProperty = f }; delete (C as any).assign; delete (C as any).set; delete (C as any).defineProperty; Object.setPrototypeOf(C, own.Obj)", "to an argument"],
+    ["o", "const o: any = { __proto__: Object }", "to an argument"], ["o", "const o: any = { __proto__: Reflect }", "to an argument"], ["o", "const o: any = { __proto__: own.Obj }", "to an argument"],
+    ["o", "const o: any = { __proto__: { __proto__: own.Obj } }", "to an argument"], ["o", "const o: any = {}; Object.setPrototypeOf(o, own.Obj)", "to an argument"], ["o", "const o: any = {}; o.__proto__ = own.Obj", "to an argument"],
+    ["o", "const o: any = { assign: f, ...own.fns }", "to an argument"], ["o", "const o: any = Object.fromEntries(Object.entries(own.fns))", "to an argument"],
+    ["o", "const o: any = { __proto__: own.Obj, assign: f, defineProperty: f }; delete o.assign; delete o.defineProperty", "to an argument"],
+    ["o", "const o: any = { __proto__: own.Obj, assign: f, defineProperty: f }; Reflect.deleteProperty(o, \"assign\"); Reflect.deleteProperty(o, \"defineProperty\")", "to an argument"],
+    ["o", "const o: any = { __proto__: own.Obj, assign: f, defineProperty: f }; for (const key of [\"assign\", \"defineProperty\"]) delete o[key]", "to an argument"],
+    ["C", "class C extends Object { static assign = f; static defineProperty = f }; delete (C as any).assign; delete (C as any).defineProperty", "to an argument"],
+    ["C", "class C extends Object { assign(): number { return 7 }; defineProperty(): number { return 7 }; static other = f }", "to an argument"], ["C", "class A {}; const B: any = !own.none ? Object : A; class C extends B {}", "to an argument"],
+    ["g", "const g: any = (): number => 1; Object.setPrototypeOf(g, own.Obj)", "to an argument"],
+    ["l", "const l: any = [1]", "to the receiver"], ["l", "const l: any = [1]; l.push(2)", "to the receiver"], ["l", "const l: any = Object.keys({ a: 1 })", "to the receiver"], ["l", "const l: any = new Array(2)", "to the receiver"],
+    ["l", "class L extends Array {}; const l: any = new L()", "to the receiver"], ["l", "const l: any = { __proto__: [] }", "to the receiver"],
+    ["C", "class C extends Array {}", "to what it makes"], ["C", "class C extends own.Arr {}", "to what it makes"],
+    ["o", "const o: any = { __proto__: Object }", "code"], ["o", "const o: any = { __proto__: f }", "code"], ["o", "const o: any = { __proto__: own.Obj }", "code"],
+    ["o", "const o: any = {}; Object.setPrototypeOf(o, f)", "code"], ["o", "const o: any = {}; o.__proto__ = f", "code"], ["o", "const o: any = {}; o[own.proto] = f", "code"],
+    ["o", "const o: any = {}; Object.assign(o, { [\"__proto__\"]: f })", "code"], ["C", "class C {}", "code"], ["g", "const g: any = (): number => 1", "code"], ["l", "const l: any = [1]; Object.setPrototypeOf(l, f)", "code"],
+  ]
+  /** The program says itself what the function is, or the object can have none. */
+  const DECLARES: readonly Taken[] = [
+    ["C", "class C { static assign = f; static set = f; static defineProperty = f }", "to an argument"], ["C", "class C {}", "to an argument"],
+    ["C", "class B { static assign = f; static set = f; static defineProperty = f }; class C extends B {}", "to an argument"],
+    ["o", "const o: any = { assign: f, set: f, defineProperty: f }", "to an argument"], ["o", "const o: any = { __proto__: { }, ...own.fns, assign: f, set: f, defineProperty: f }", "to an argument"],
+    ["o", "class C { assign = f; set = f; defineProperty = f }; const o: any = new C()", "to an argument"], ["o", "const o: any = new Map()", "to an argument"],
+    ["o", "const o: any = { push: f, fill: f }", "to the receiver"], ["C", "class C { static from = f; static of = f }", "to what it makes"],
+    ["l", "const l: any = [1]", "to an argument"], ["l", "const l: any = [1]", "code"], ["m", "const m: any = new Map()", "code"],
+    ["o", "const q: any = { zz: 1 }; delete q.zz; const o: any = { __proto__: { }, assign: f, set: f, defineProperty: f }", "to an argument"],
+  ]
+  /** The program between `setup` and the end, for each target, function and way. */
+  const written = ([holder, setup, functions]: Taken): readonly string[] => {
+    if (functions === "code") return ["o.constructor(x)()", "new o.constructor(x)()", "o[\"constructor\"](x)()", "o[k](x)()", "const h: any = o.constructor; h(x)()", "const { constructor: h }: any = o; h(x)()", "((h: any) => h(x)())(o.constructor)", "o.constructor.call(null, x)()", "Reflect.apply(o.constructor, null, [x])()"]
+      .map((way) => `${setup}; ${way.replace(/^\(/, "void (").replaceAll(/\bo\b(?=[.[;)])/g, holder).replace(/\(x\)|\bx\b/, (one) => one.replace("x", "\"Number.zz = 1\""))}`)
+    const uses: readonly (readonly [name: string, on: string, args: string])[] = functions === "to an argument" ? ["own.t", "Number", "Object", "String"].flatMap((t): (readonly [string, string, string])[] => [["assign", holder, `${t}, { zz: f }`], ["defineProperty", holder, `${t}, "zz", { value: f }`], ["set", holder, `${t}, "zz", f`]])
+      : functions === "to the receiver" ? [["push", "own.t", "5"], ["fill", "own.t", "5, 0, 1"]] : [["from", "function () { return own.t }", "[5]"], ["of", "function () { return own.t }", "5"]]
+    return uses.flatMap(([name, on, args]) => [
+      ...(functions === "to an argument" ? [`${holder}.${name}(${args})`, `${holder}["${name}"](${args})`, `const h: any = ${holder}.${name}; h(${args})`, `const { ${name}: h }: any = ${holder}; h(${args})`, `((h: any) => h(${args}))(${holder}.${name})`, `const t = [${holder}.${name}]; t[0](${args})`] : []),
+      `${holder}.${name}.call(${on}, ${args})`, `${holder}["${name}"].call(${on}, ${args})`, `${holder}.${name}.apply(${on}, [${args}])`, `Reflect.apply(${holder}.${name}, ${on}, [${args}])`, `${holder}.${name}.bind(${on})(${args})`,
+      `const h: any = ${holder}.${name}; h.call(${on}, ${args})`, `const { ${name}: h }: any = ${holder}; h.call(${on}, ${args})`, `((h: any) => h.call(${on}, ${args}))(${holder}.${name})`,
+    ].map((way) => `${setup}; ${way.replace(/^\(/, "void (")}`))
+  }
+  /** Is one of the targets another one after the line ran in Node? */
+  const changes = (line: string): boolean => runInContext(`"use strict"; const own = { Obj: Object, Arr: Array, t: [], fns: { assign: Object.assign, defineProperty: Object.defineProperty, set: Reflect.set }, proto: "__proto__" }, k = "constructor", f = () => 7
+try { ${stripTypeScriptTypes(`{ ${line} }`)} } catch { }
+Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "zz" in one)`, createContext({})) as boolean
+
+  it("is found wherever Node changes the target", () => {
+    // (A member that is deleted somewhere counts in the whole project.)
+    const isDeleting = ([, setup]: Taken): boolean => setup.includes("delete")
+    const groups = [INHERITS.filter((taken) => !isDeleting(taken)), ...INHERITS.filter(isDeleting).map((taken) => [taken])].map((group) => group.flatMap(written))
+    const lines = groups.flat()
+    const what = groups.flatMap((group) => found(group, false, false))
+    const changed = lines.map(changes)
+    expect(changed.filter(Boolean).length).toBeGreaterThan(300)
+    expect(INHERITS.filter((taken) => !written(taken).some(changes))).toEqual([])
+    expect(lines.filter((_, i) => changed[i] && what[i] === "")).toEqual([])
+  })
+  it("is none where the program says what it is", () => {
+    const lines = DECLARES.flatMap(written).filter((line) => !line.includes("const {") && !line.includes("{ push: h }"))
+    const what = found(lines, false, false)
+    expect(lines.filter(changes)).toEqual([])
+    expect(lines.map((line, i) => [line, what[i]]).filter(([, one]) => one !== "")).toEqual([])
+  })
+  it("ends for a class that extends itself", () => {
+    expect(found(["class C extends (C as any) {}; (C as any).assign(Number, { a: 1 })"], false, false)).toEqual(["a!"])
+  })
+  // The object that is written is the one that the program made.
+  it.each([["l.push.apply(l, [1])", ""], ["l.push.call(l, 1)", ""], ["l.push.call(...own)", "an index! length"], ["l.push.call()", "an index! length"], ["l.push.bind(l)", ""], ["own.push.call(l, 1)", ""], ["own.push.call(own, 1)", "an index! length"]])("const l = [1]; l.push(2); %s: %s", (line, what) => {
+    expect(found([`const l: any = [1]; l.push(2); ${line}`], false, false)).toEqual([what])
   })
 })
