@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 205 |
 | `claimed` | 26 |
-| `in-progress` | 4 |
+| `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
+| `review` | 13 |
 | `done` | 856 |
 | `dropped` | 28 |
 | **total** | **1146** |
@@ -1077,7 +1077,7 @@ Sizes: S = 529, M = 461, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-602](phases/P6-generality/tasks/T-P6-602-the-checker-ends-without-a-signal.md) | The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then | process | S |  | T-P6-578 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `todo` | — |
 | [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged | drt | M | ★ | T-P6-598 |  | `review` | obj-O2 |
-| [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `in-progress` | obj-O9 |
+| [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `review` | obj-O9 |
 | [T-P6-606](phases/P6-generality/tasks/T-P6-606-the-tests-are-type-checked.md) | The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer | process | M |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-607](phases/P6-generality/tasks/T-P6-607-verify-reads-what-the-comparison-found.md) | A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared | drt | M | ★ | T-P6-604 |  | `review` | obj-O2 |
 | [T-P6-608](phases/P6-generality/tasks/T-P6-608-a-test-that-compares-nothing-fails.md) | A test that compares nothing fails, and the rows that compared nothing are repaired | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
