@@ -21,6 +21,7 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/check-slots.test.ts"
+  - "tests/memory-scope.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
