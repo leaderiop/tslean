@@ -73,7 +73,7 @@ Check-step 80 fails on such a function by itself, so main was covered while that
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
-### 2026-12-29T07:50Z · obj-O2 · claimed → review
+### 2026-12-29T06:56Z · obj-O2 · claimed → review
 - Did: branch `tsl/T-P6-607-on-604`, c712fd972, b6b68ccc9 and 61dc6e8c7 on 5b1c46f1e (gate B's tree, T-P6-598, 602, 600, 593, 604). `readDrt` in `claims.ts` is the one reader of a DRT report, for `verify` and `report`. A theorem about a function that Node refutes, or that rests on one through calls, says so in its own line, and `verify` ends 1 with the boundary `fidelity-refuted`. A refuted function without a theorem is listed, and fails under `--gate`. Not judged, a pending timer, a run that ended early or of another program state: not compared, with the reason. Without a DRT report nothing changes.
 - Acceptance: the first row from the shell, with the real report: with the theorem `clash_zero`, `verify` and `verify --gate` exit 1, "verdict fail: Node refutes what 1 of 950 theorems rest on"; without a theorem `verify` exits 0 and `--gate` lists the function and fails. The corpus: on one tree, `verify --gate` with the code of 5b1c46f1e and with 61dc6e8c7 exits 0 and writes the same 2,124,704 bytes; nothing committed changes. 227 functions are compared there themselves and 30 through others. The digest as such is made again for gate E, after T-P6-593. `pnpm check` is left to the sentinel (§9.2).
 - Tree: clean

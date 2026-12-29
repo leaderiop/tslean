@@ -67,7 +67,7 @@ No check-step is green when it looked at nothing, a new script without a test an
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
-### 2026-12-29T07:00Z · obj-O2 · claimed → review
+### 2026-12-29T06:45Z · obj-O2 · claimed → review
 - Did: branch `tsl/T-P6-566-empty-steps`, 789a872e2 and 96f19b01e on 7fed8cbc7. (1) Step 53: an empty or missing emitted file is stale (`staleText`). Step 81: red without a recording, and for a recording with no call. Step 82: red without a source file. (2) `tests/script-types.test.ts`: every `.d.mts` in scripts/ and tests/ names only what its script exports; today all do. (3) `whyNoTest` in `scripts/lib/gate-rules.mjs` holds the reasons, `affected-tests.mjs` prints them, and a test names a script with neither test nor reason and a reason that is left over. `gen-lookalikes.mjs` and `random-unions.mjs` came after T-P6-557's table and have a reason now. (4) Step 77, `check-regeneration.mjs`, `pilot-evidence-pack.mjs` and `qadi-e043-subcensus.mjs` are gone. Rows 28 and 31, INV-EL-017 and the traceability name step 74.
 - Acceptance: rows in `tests/check-steps-empty.test.ts`, each red with the check taken out. The planted fault: a line `-- by hand` at the end of `lean/TsLeanCorpus/Apps/ClassServicePort.lean`: steps 74 and 77 both exit 1, their outputs are the same bytes: `gen-corpus-lean --check: 1 problem(s):` / `stale corpus file: lean/TsLeanCorpus/Apps/ClassServicePort.lean (regenerate)`. `pnpm check` is left to the sentinel (§9.2).
 - Tree: clean
