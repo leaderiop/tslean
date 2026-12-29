@@ -3,7 +3,7 @@ id: T-P6-496
 title: "How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-29T00:29Z
 size: S
@@ -60,3 +60,32 @@ Since T-P6-484 a value too deep to draw, to encode or to shrink no longer ends t
 
 ## Out of scope
 - How deep a value the program under test makes itself: that stays `node-stack`.
+
+## Handoff 2026-12-29 (obj-O2)
+
+Branch `tsl/T-P6-496-fixed-depth`, head 7b40255a4.
+
+**What it does.** `DEPTH_LIMIT = 200` levels of a generated value, decided from the type before a value is drawn (the second question under "To decide": yes, the type alone answers). A function whose smallest input is deeper is left out of the run, with the limit and the depth it needs. The report states the limit under its blind spots. Where the engine has no stack left all the same, the reason of the function, or `shrinkEnded` of the divergence, says so and that another run may differ; `tsl drt` prints it.
+
+**Why 200.** Measured on this machine, the deepest chain that passes (drawn / encoded / shrunk):
+
+| shape | stack 984 kB, Node's own | 500 kB |
+| --- | --- | --- |
+| records | 2984 / 1984 / 984 | |
+| unions in turn | 1484 / 1592 / 734 | shrunk 374 |
+| tuples | 3984 / 3468 / 1826 | |
+
+200 is below the smallest of them at half the usual stack.
+
+**A deviation from the acceptance text, for the reviewer to judge.** An optional of a too deep chain, and a list of them, are not left out. They are drawn with their smallest values only (none, the empty list), with `shallower` in the report and a warning that names the limit. It is the rule T-P6-448 has for the count of parts; leaving them out would lose a comparison that can be made.
+
+**Not counted by the limit.** Values drawn from an Effect schema: they are bounded by Effect's own size.
+
+**Acceptance.**
+- Chain at the limit drawn, encoded and shrunk, one above it left out: rows in arbitrary.test.ts and run.test.ts.
+- One report byte for byte: fresh processes at stack sizes 492, 984 and 1968 kB, and one at 984 kB that made four other runs before.
+- No row reaches the catch except on purpose: in a throwaway copy each use of it was written to a file; three uses in the three test files, all from the row that gives the failure.
+- Recorded programs: the PR profile was run (227 of 227 compared, PASS); its report differs by one line, the stated limit, and is committed. `nightly.json` is not made again: it comes from the CI run, so it has no such line until then.
+
+**Run.** arbitrary, run and effect-gate tests of packages/drt: 150 of 150. tsc clean. Eight mistakes made by hand: seven were caught at once, and the eighth (the net removed where a smaller input is encoded) after a row was added for it.
+**Not run.** The whole drt and cli suites, and the full check.
