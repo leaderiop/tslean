@@ -21,40 +21,67 @@ export function readLeft(file) {
 export const MARK = "TSL_RUN_MARK"
 export const newMark = () => `${process.pid}-${randomBytes(8).toString("hex")}`
 
-const of = (pid, name) => {
-  try {
-    return readFileSync(`/proc/${pid}/${name}`, "utf8")
-  } catch {
-    return "" // it has ended, or is somebody else's
-  }
-}
 const TICKS = 100 // of a second, in /proc on every Linux that runs node
 
-/** The live processes with this mark: `[{ pid, age, command, file }]`; `file` is the test file, where the mark says it. A process that sets the mark for its children has none itself. */
-export function marked(mark) {
-  if (process.platform !== "linux") return []
-  const uptime = Number(of("..", "proc/uptime").split(" ")[0])
-  return readdirSync("/proc")
-    .filter((name) => /^\d+$/.test(name))
-    .map((name) => ({ name, value: of(name, "environ").split("\0").find((entry) => entry.startsWith(`${MARK}=${mark}`))?.slice(MARK.length + mark.length + 2) }))
-    .filter(({ value }) => value !== undefined)
-    .map(({ name, value }) => {
-      const stat = of(name, "stat")
-      return { pid: Number(name), age: Math.round(uptime - Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]) / TICKS), command: of(name, "cmdline").split("\0").join(" ").trim(), ...(value === "" ? {} : { file: value }) }
-    })
-    .filter(({ command }) => command !== "")
+/**
+ * One look at the processes: `found`, those with this mark, and `starting`: one of ours was in the middle of `exec`. Then the kernel gives neither its
+ * environment nor its command for a moment, on a busy machine for longer, and nobody can say whose it is.
+ */
+function look(mark, proc) {
+  const of = (pid, name) => {
+    try {
+      return readFileSync(`${proc}/${pid}/${name}`, "utf8")
+    } catch {
+      return null // it has ended, or is somebody else's
+    }
+  }
+  /**
+   * Is it only for a moment that the environment is empty, or closed to us? One that was started without any variable, or that lets nobody read it, has a
+   * command. One that is dead, or a thread of the kernel (below 2), has none for good. The owner is asked of `status`: the folder is root's meanwhile.
+   */
+  const isStarting = (pid) => {
+    const status = of(pid, "status")
+    const [, state, parent, user] = /^State:\t(\w)[^]*^PPid:\t(\d+)[^]*^Uid:\t(\d+)/m.exec(status ?? "") ?? []
+    if (user !== String(process.getuid()) || state === "Z" || state === "X" || parent === "2" || pid === "2") return false
+    return of(pid, "cmdline") === "" || Boolean(of(pid, "environ"))
+  }
+  const uptime = Number(of(".", "uptime")?.split(" ")[0])
+  const found = []
+  let starting = false
+  for (const pid of readdirSync(proc).filter((name) => /^\d+$/.test(name))) {
+    const environment = of(pid, "environ")
+    if (!environment) starting ||= isStarting(pid)
+    const file = environment?.split("\0").find((entry) => entry.startsWith(`${MARK}=${mark}`))?.slice(MARK.length + mark.length + 2)
+    if (file === undefined) continue
+    const [stat, command] = [of(pid, "stat") ?? "", (of(pid, "cmdline") ?? "").split("\0").join(" ").trim()]
+    if (command === "") starting ||= isStarting(pid) // between the two looks
+    else found.push({ pid: Number(pid), age: Math.round(uptime - Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]) / TICKS), command, ...(file === "" ? {} : { file }) })
+  }
+  return { found, starting }
 }
 
-/** After the end of a run: waits until its processes have ended too, `graceMs` at most, ends those that are left, and gives them. */
-export async function endMarked(mark, graceMs = LEFT_GRACE_MS) {
+/** The live processes with this mark: `[{ pid, age, command, file }]`; `file` is the test file, where the mark says it. A process that sets the mark for its children has none itself. */
+export const marked = (mark) => (process.platform === "linux" ? look(mark, "/proc").found : [])
+
+/** The same, but it says "none" only when no process was starting, or when one has been for `LEFT_GRACE_MS`. */
+async function settled(mark, proc) {
+  if (process.platform !== "linux") return []
+  for (const until = Date.now() + LEFT_GRACE_MS; ; await setTimeout(20)) {
+    const { found, starting } = look(mark, proc)
+    if (found.length > 0 || !starting || Date.now() >= until) return found
+  }
+}
+
+/** After the end of a run: waits until its processes have ended too, `graceMs` at most, ends those that are left, and gives them. `proc` is for the tests. */
+export async function endMarked(mark, graceMs = LEFT_GRACE_MS, proc = "/proc") {
   const until = Date.now() + graceMs
-  let left = marked(mark)
+  let left = await settled(mark, proc)
   while (left.length > 0 && Date.now() < until) {
     await setTimeout(100)
-    left = marked(mark)
+    left = await settled(mark, proc)
   }
   // Again until none is there: one may have started another meanwhile.
-  for (let found = left, tries = 0; found.length > 0 && tries < 50; found = marked(mark), tries++) {
+  for (let found = left, tries = 0; found.length > 0 && tries < 50; found = await settled(mark, proc), tries++) {
     for (const { pid } of found) {
       try {
         process.kill(pid, "SIGKILL")

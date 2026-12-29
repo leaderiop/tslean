@@ -34,6 +34,43 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     other.kill("SIGKILL")
   })
 
+  /** A folder in the place of /proc with one process, `pid`, a real one of this test: what is found there is ended. */
+  const table = (pid: number, environ: string, cmdline: string, [state, parent] = ["R", 1], user = process.getuid!()) => {
+    const proc = path.join(dir, "proc")
+    mkdirSync(path.join(proc, String(pid)), { recursive: true })
+    const put = (name: string, text: string) => writeFileSync(path.join(proc, String(pid), name), text)
+    writeFileSync(path.join(proc, "uptime"), "100.00 1.00\n")
+    put("stat", `${pid} (sleep) ${state} ${parent} ${"0 ".repeat(30)}`)
+    put("status", `Name:\tsleep\nState:\t${state} (x)\nPid:\t${pid}\nPPid:\t${parent}\nTracerPid:\t0\nUid:\t${user}\t0\t0\t0\n`)
+    put("environ", environ)
+    put("cmdline", cmdline)
+    return { proc, put }
+  }
+  it.each([["nothing", false], ["the environment and no command", true]])("one in the middle of its start is waited for: the kernel has %s of it yet", async (_, known) => {
+    const mark = newMark()
+    const child = spawn("sleep", ["600"], { stdio: "ignore" })
+    const { proc, put } = table(child.pid!, known ? `${MARK}=${mark}\0` : "", "")
+    child.on("exit", () => rmSync(path.join(proc, String(child.pid)), { recursive: true }))
+    const left = endMarked(mark, 0, proc)
+    setTimeout(() => {
+      put("cmdline", "sleep\x00600\x00")
+      put("environ", `${MARK}=${mark}\0`)
+    }, 300)
+    expect(await left).toMatchObject([{ pid: child.pid, command: "sleep 600" }])
+    await isGone(child.pid!)
+  })
+  it.each<[string, string, [string, number], number?]>([
+    ["without any variable", "sleep\x00600\x00", ["S", 1]],
+    ["dead", "", ["Z", 1]],
+    ["a thread of the kernel", "", ["S", 2]],
+    ["of somebody else", "", ["R", 1], 1],
+  ])("one that has no environment for good is not waited for: %s", async (_, cmdline, state, user) => {
+    const { proc } = table(process.pid, "", cmdline, state, user)
+    const from = performance.now()
+    expect(await endMarked(newMark(), 0, proc)).toEqual([])
+    expect(performance.now() - from).toBeLessThan(3000)
+  })
+
   it("nothing left: no wait for the grace", async () => {
     const from = performance.now()
     expect(await endMarked(newMark(), 60_000)).toEqual([])
