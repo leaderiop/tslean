@@ -40,6 +40,7 @@ import type { LowerContext } from "../lower/context.ts"
 import { bug, localOf, refuseExpr, resolveModuleDecl } from "../lower/context.ts"
 import { ownSignature } from "../lower/default-params.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
+import { same } from "../lower/syntax-shape.ts"
 
 /** The `Promise` statics the adapter admits: `all`, only as the operand of `await` (below). Every other static is a
  * scheduling operation (TSL-E407). */
@@ -141,10 +142,6 @@ function containsAwait(fn: Node): boolean {
 
 function nameOf(node: Node): string {
   return (node as unknown as { text?: string }).text ?? "<anonymous>"
-}
-
-function sameNode(a: Node, b: Node): boolean {
-  return a.kind === b.kind && a.pos === b.pos && a.end === b.end
 }
 
 // --- checker ----------------------------------------------------------------
@@ -346,7 +343,7 @@ function lowerAwaitedCall(ctx: LowerContext, call: Node, type: TsirType): Lowere
  * mapped. */
 export function awaitedCallType(ctx: LowerContext, call: Node, mapped: boolean): TsirType | Diagnostic | undefined {
   const top = awaitedOperands.get(ctx)?.at(-1)
-  const awaited = top !== undefined && !top.consumed && sameNode(top.node, call)
+  const awaited = top !== undefined && !top.consumed && same(top.node, call)
   if (mapped && !awaited) return undefined
   const type = certain(() => ctx.adapter.typeAt(call))
   if (type === undefined || !isEsPromise(ctx, type)) return undefined

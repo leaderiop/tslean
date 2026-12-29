@@ -5,7 +5,7 @@ import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { ctxSpan } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { sameNode } from "./syntax.ts"
+import { same } from "../syntax-shape.ts"
 
 /* `this` and the class whose member is being lowered. */
 
@@ -64,7 +64,7 @@ function thisContainer(ctx: LowerContext, node: Node): Node | undefined {
 export function lowerThis(ctx: LowerContext, node: Node): Lowered {
   const receiver = classReceivers.get(ctx)
   const container = receiver === undefined ? undefined : thisContainer(ctx, node)
-  if (receiver !== undefined && container !== undefined && sameNode(container, receiver.node)) {
+  if (receiver !== undefined && container !== undefined && same(container, receiver.node)) {
     if (receiver.k === "instance") return { k: "var", ref: SELF_ID, type: receiver.selfType, span: ctxSpan(ctx, node) }
     return refuseExpr(ctx, "TSL-E211", node, `\`this\` in a static method of class ${receiver.className} is the class itself, which is not a value of the model`)
   }

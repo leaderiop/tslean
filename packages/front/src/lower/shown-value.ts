@@ -5,7 +5,7 @@ import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
-import { children, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, same, sameFile, strip, textOf } from "./syntax-shape.ts"
 
 /**
  * What the source shows about a value (T-P6-560, T-P6-490; EL-COMP-005 §2.1).
@@ -671,7 +671,7 @@ export class ShownValues {
   #isNameUntouched(name: Node): boolean {
     const symbol = this.#symbolAt(name)
     const [declaration] = symbol === undefined ? [] : certain(() => this.#adapter.declarationsOf(symbol))
-    if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || !same(fileOf(declaration), fileOf(name))) return false
+    if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || !sameFile(declaration, name)) return false
     return this.#answer(this.#untouchedNames, declaration, false, () => this.#isDeclaredUntouched(declaration, name))
   }
   #isDeclaredUntouched(declaration: Node, name: Node): boolean {

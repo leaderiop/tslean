@@ -8,6 +8,7 @@ import type { TsirFunction } from "@ts-lean/tsir"
 import { spanOf } from "../span.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../tsapi.ts"
 import { spanKey, type Callers, type CallersOf } from "./external.ts"
+import { same } from "../lower/syntax-shape.ts"
 
 /** The mentions of one name in one file. The declaration of a function or a variable of that name is none, but gives the name its entry. */
 interface Mentions {
@@ -23,7 +24,6 @@ interface Mentions {
 
 type View = Node & { readonly name?: Node; readonly expression?: Node }
 
-const same = (a: Node | undefined, b: Node): boolean => a !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end
 
 function mentionsOf(file: SourceFile, repoRoot: string): ReadonlyMap<string, Mentions> {
   const found = new Map<string, Mentions>()

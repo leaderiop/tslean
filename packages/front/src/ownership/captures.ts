@@ -13,6 +13,8 @@
 // assignments, and `++`/`--` updates.
 
 import { SyntaxKind } from "../tsapi.ts"
+import type { SourceFile } from "../tsapi.ts"
+import { within } from "../lower/syntax-shape.ts"
 
 export interface CaptureMutation {
   readonly name: string
@@ -25,6 +27,7 @@ type Node = {
   readonly pos: number
   readonly end: number
   readonly parent?: Node
+  getSourceFile(): SourceFile
   forEachChild(cb: (child: Node) => void): void
   getStart(sf: unknown): number
 }
@@ -151,8 +154,6 @@ const LOOPS = new Set<number>([
   SyntaxKind.WhileStatement,
   SyntaxKind.DoStatement,
 ])
-
-const within = (inner: Node, outer: Node): boolean => inner.pos >= outer.pos && inner.end <= outer.end
 
 const unwrap = (node: Node | undefined): Node | undefined => {
   let current = node

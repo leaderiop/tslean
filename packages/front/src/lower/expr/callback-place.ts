@@ -9,7 +9,8 @@ import type { LowerContext } from "../context.ts"
 import { staticPropertyKey } from "../literal-text.ts"
 import { arrayElementType, suppliedElementType } from "./checker-types.ts"
 import { typeAt } from "./lowered.ts"
-import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, childOf, isArgument, isOptionalChainCall, sameNode, useOf } from "./syntax.ts"
+import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, childOf, isArgument, isOptionalChainCall, useOf } from "./syntax.ts"
+import { same } from "../syntax-shape.ts"
 
 /* What the position of a call demands of the result of its callback (T-P6-334). `qs.map((q) => ({ ...q, kids: [] }))` at a
  * `readonly F[]` builds a list of `F`: the checker infers the element from the callback, `{ n: number; kids: never[] }`, and gives that
@@ -71,11 +72,11 @@ function findPlace(ctx: LowerContext, node: Node, placeOf: (call: Node) => Check
     case SyntaxKind.ParenthesizedExpression:
       return around(parent)
     case SyntaxKind.ConditionalExpression:
-      return sameNode((parent as unknown as { readonly condition: Node }).condition, node) ? undefined : around(parent)
+      return same((parent as unknown as { readonly condition: Node }).condition, node) ? undefined : around(parent)
     case SyntaxKind.BinaryExpression: {
       const { left, operatorToken } = parent as unknown as { readonly left: Node; readonly operatorToken: { readonly kind: SyntaxKind } }
       const { kind } = operatorToken
-      const gives = kind === SyntaxKind.BarBarToken || kind === SyntaxKind.QuestionQuestionToken || (kind === SyntaxKind.AmpersandAmpersandToken && !sameNode(left, node))
+      const gives = kind === SyntaxKind.BarBarToken || kind === SyntaxKind.QuestionQuestionToken || (kind === SyntaxKind.AmpersandAmpersandToken && !same(left, node))
       return gives ? around(parent) : undefined
     }
     case PROPERTY_ASSIGNMENT: {
@@ -130,7 +131,7 @@ function resultOfCallback(ctx: LowerContext, fn: Node, placeOf: (call: Node) => 
   const { site, parent: call } = useOf(ctx, fn)
   if (call === undefined || !isArgument(call, site) || call.kind !== SyntaxKind.CallExpression) return undefined
   const args = (call as unknown as { readonly arguments: readonly Node[] }).arguments
-  return demandedResult(ctx, call, args, args.findIndex((arg) => sameNode(arg, site)), placeOf)?.place
+  return demandedResult(ctx, call, args, args.findIndex((arg) => same(arg, site)), placeOf)?.place
 }
 
 /** The one type that the place of the call demands of all the callback `fn` gives back ({@link demandedOfCallback}); `undefined` where it
@@ -203,7 +204,7 @@ function itemOf(ctx: LowerContext, type: CheckerType, items: readonly Node[], no
   const present = certain(() => ctx.adapter.nonNullable(type))
   const tuple = present === undefined || !certain(() => ctx.adapter.typeFacts(present).has("tuple")) ? undefined : certain(() => ctx.adapter.tupleElements(present))
   if (tuple === undefined) return elementOf(ctx, type)
-  const at = items.findIndex((item) => sameNode(item, node))
+  const at = items.findIndex((item) => same(item, node))
   return items.slice(0, at).some((item) => item.kind === SyntaxKind.SpreadElement) ? undefined : tuple[at]?.type
 }
 

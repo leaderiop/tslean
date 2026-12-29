@@ -9,8 +9,9 @@ import type { LowerContext } from "../context.ts"
 import { callAtItsPlace, demandedOfCallback, fixedByItsPlace } from "./callback-place.ts"
 import { typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
-import { childOf, isPartOfValue, sameNode, useOf } from "./syntax.ts"
+import { childOf, isPartOfValue, useOf } from "./syntax.ts"
 import { isTypeDiagnostic } from "./type-facts.ts"
+import { same } from "../syntax-shape.ts"
 
 /* The type the position of an expression demands, by the checker's context. */
 
@@ -20,7 +21,7 @@ export function isDiscarded(ctx: LowerContext, node: Node): boolean {
   if (parent?.kind === SyntaxKind.ExpressionStatement) return true
   if (parent?.kind !== SyntaxKind.ForStatement) return false
   const { condition } = parent as unknown as { readonly condition?: Node }
-  return condition === undefined || !sameNode(condition, site)
+  return condition === undefined || !same(condition, site)
 }
 
 /** The expression whose contextual type is the type the literal `node` lands at: `node` itself, or the parentheses and

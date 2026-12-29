@@ -1,6 +1,7 @@
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, SourceFile } from "../../tsapi.ts"
 import type { LowerContext } from "../context.ts"
+import { same } from "../syntax-shape.ts"
 
 /* Questions a node answers by its shape and its parents alone, without the checker. */
 
@@ -57,7 +58,7 @@ export function contextualTypeIsTheRead(parent: Node | undefined, site: Node): b
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.ReturnStatement) return true
   if (isArgument(parent, site)) return true
-  if (parent.kind === SyntaxKind.ArrowFunction) return sameNode((parent as unknown as { body: Node }).body, site)
+  if (parent.kind === SyntaxKind.ArrowFunction) return same((parent as unknown as { body: Node }).body, site)
   return false
 }
 
@@ -69,12 +70,7 @@ export function isAssertion(node: Node | undefined): boolean {
 /** `site` is an argument of the call or `new` that is its parent, not the callee. */
 export function isArgument(parent: Node | undefined, site: Node): boolean {
   if (parent?.kind !== SyntaxKind.CallExpression && parent?.kind !== SyntaxKind.NewExpression) return false
-  return !sameNode((parent as unknown as { expression: Node }).expression, site)
-}
-
-/** The same syntax node: identity, or the same kind over the same source range (a view may wrap a node twice). */
-export function sameNode(a: Node, b: Node): boolean {
-  return a === b || (a.kind === b.kind && a.pos === b.pos && a.end === b.end)
+  return !same((parent as unknown as { expression: Node }).expression, site)
 }
 
 /** Lower a call or `new`. The callee's origin decides (ADR-EL-005): a collected user function →
@@ -116,7 +112,7 @@ export function holderOf(parent: Node | undefined, site: Node): Node | undefined
     case SPREAD_ASSIGNMENT:
       return site.kind === OBJECT_LITERAL_EXPRESSION ? parent.parent : undefined
     case SyntaxKind.ConditionalExpression:
-      return sameNode((parent as unknown as { readonly condition: Node }).condition, site) ? undefined : parent
+      return same((parent as unknown as { readonly condition: Node }).condition, site) ? undefined : parent
     default:
       return undefined
   }

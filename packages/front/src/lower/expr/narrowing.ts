@@ -13,8 +13,9 @@ import { contextualType } from "./demanded-type.ts"
 import { landsAtUnknown } from "./landing.ts"
 import { ctxSpan, deferredType, typeAtHandle, typeResolverOf } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
-import { sameNode, takesTheValue } from "./syntax.ts"
+import { takesTheValue } from "./syntax.ts"
 import { isTypeDiagnostic, optionPayload, orUndefined, presentType } from "./type-facts.ts"
+import { same } from "../syntax-shape.ts"
 
 /* The type of a read whose place the checker narrowed: what the place is declared at, and which narrowings of an `unknown` value are taken. */
 
@@ -91,7 +92,7 @@ function inspectionOperand(ctx: LowerContext, node: Node): boolean {
     const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
     const operator = view.operatorToken.kind
     if (operator !== SyntaxKind.EqualsEqualsEqualsToken && operator !== SyntaxKind.ExclamationEqualsEqualsToken) return false
-    const other = sameNode(view.left, site) ? view.right : view.left
+    const other = same(view.left, site) ? view.right : view.left
     const otherType = certain(() => ctx.adapter.typeAt(other))
     if (otherType === undefined) return false
     const facts = ctx.adapter.typeFacts(otherType)

@@ -13,7 +13,7 @@ import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { earlyReads, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
@@ -1011,7 +1011,7 @@ class ModuleInitAnalysis {
       case SyntaxKind.Identifier: {
         const declaration = this.constLocal(bare)
         if (declaration === undefined) return false
-        const key = `${declaration.pos}:${declaration.end}`
+        const key = placeOf(declaration)
         if (visiting.has(key)) return false
         visiting.add(key)
         const init = (declaration as unknown as { readonly initializer?: Node }).initializer
@@ -1029,7 +1029,7 @@ class ModuleInitAnalysis {
     if (container.kind !== SyntaxKind.Identifier) return false
     const declaration = this.constLocal(container)
     if (declaration === undefined) return false
-    const key = `contents:${declaration.pos}:${declaration.end}`
+    const key = `contents:${placeOf(declaration)}`
     if (visiting.has(key)) return true // assumed while its own stores are checked
     visiting.add(key)
     const init = (declaration as unknown as { readonly initializer?: Node }).initializer

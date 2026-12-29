@@ -5,7 +5,8 @@ import type { Node } from "../../tsapi.ts"
 import { localOf } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { libConstOf } from "./lib-const.ts"
-import { childOf, sameNode, stripParens } from "./syntax.ts"
+import { childOf, stripParens } from "./syntax.ts"
+import { same } from "../syntax-shape.ts"
 
 /* Tests of the program that prove a name bound to an index read present (T-P6-90). */
 
@@ -31,13 +32,13 @@ export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boo
     }
     switch (parent.kind) {
       case SyntaxKind.IfStatement:
-        if (!sameNode(child, at.expression) && proves(at.expression, sameNode(child, at.thenStatement))) return true
+        if (!same(child, at.expression) && proves(at.expression, same(child, at.thenStatement))) return true
         break
       case SyntaxKind.ConditionalExpression:
-        if (!sameNode(child, at.condition!) && proves(at.condition!, sameNode(child, at.whenTrue))) return true
+        if (!same(child, at.condition!) && proves(at.condition!, same(child, at.whenTrue))) return true
         break
       case SyntaxKind.WhileStatement:
-        if (sameNode(child, at.statement) && proves(at.expression, true)) return true
+        if (same(child, at.statement) && proves(at.expression, true)) return true
         break
       case SyntaxKind.ForStatement:
         // The body and the update run after the test; the initializer and the test itself do not.
@@ -46,7 +47,7 @@ export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boo
       case SyntaxKind.BinaryExpression: {
         const operator = at.operatorToken.kind
         if (operator !== SyntaxKind.AmpersandAmpersandToken && operator !== SyntaxKind.BarBarToken) break
-        if (sameNode(child, at.right) && proves(at.left, operator === SyntaxKind.AmpersandAmpersandToken)) return true
+        if (same(child, at.right) && proves(at.left, operator === SyntaxKind.AmpersandAmpersandToken)) return true
         break
       }
       case SyntaxKind.Block:

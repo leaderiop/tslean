@@ -11,8 +11,9 @@ import { checkerContextualType, contextualType } from "./demanded-type.ts"
 import { landsUnread } from "./landing.ts"
 import { typeAt, typeAtHandle } from "./lowered.ts"
 import { constantOperand } from "./present.ts"
-import { contextualTypeIsTheRead, isArgument, isAssertion, sameNode, useOf } from "./syntax.ts"
+import { contextualTypeIsTheRead, isArgument, isAssertion, useOf } from "./syntax.ts"
 import { typeofUnionDeclOf } from "./type-facts.ts"
+import { same } from "../syntax-shape.ts"
 
 /* Reads that may be absent where the checker does not say so (`noUncheckedIndexedAccess` off): what the use of the read takes. */
 
@@ -102,14 +103,14 @@ export function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
     const operator = view.operatorToken.kind
     // `a ?? d` is typed as `a` alone, since the checker takes the element never to be absent: that is its type only when
     // `d` is an element too.
-    if (operator === SyntaxKind.QuestionQuestionToken) return sameNode(view.left, site) && assignableAt(ctx, view.right, node)
+    if (operator === SyntaxKind.QuestionQuestionToken) return same(view.left, site) && assignableAt(ctx, view.right, node)
     // A strict comparison reads the absent element as JavaScript does: `undefined` equals only `undefined`, so an
     // out-of-range read compared with an element is unequal in both, and compared with `undefined` (or an option that
     // is `none`) equal in both. Where the checker gives the read one value (`"a"[]`, a `boolean` tested before), it takes
     // `v !== xs[i]` to say that `v` is not that value, which an absent element does not say: only a comparison with a
     // literal or `undefined`, which narrows nothing but the read, is taken then.
     if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
-      return constantOperand(ctx, sameNode(view.left, site) ? view.right : view.left) !== undefined || mappedKind(typeAt(ctx, node)) !== "lit"
+      return constantOperand(ctx, same(view.left, site) ? view.right : view.left) !== undefined || mappedKind(typeAt(ctx, node)) !== "lit"
     }
     // An assignment narrows a target declared as a union to the type of the value (the weakened element type): a later
     // read of the target would rest on it. One declared `unknown` is not narrowed, and was taken above.
@@ -166,7 +167,7 @@ export function refuseElementName(ctx: LowerContext, node: Node): Diagnostic {
  * the scrutinee the checker looks for, and a `default` clause leaves no such path. */
 function isScrutineeWithoutDefault(ctx: LowerContext, node: Node): boolean {
   const { site, parent } = useOf(ctx, node)
-  if (parent?.kind !== SyntaxKind.SwitchStatement || !sameNode(site, node)) return false
+  if (parent?.kind !== SyntaxKind.SwitchStatement || !same(site, node)) return false
   const { clauses } = (parent as unknown as { caseBlock: { clauses: readonly Node[] } }).caseBlock
   return !clauses.some((clause) => clause.kind === SyntaxKind.DefaultClause)
 }
@@ -193,11 +194,11 @@ export function isTested(ctx: LowerContext, node: Node): boolean {
     case SyntaxKind.IfStatement:
     case SyntaxKind.WhileStatement:
     case SyntaxKind.DoStatement:
-      return sameNode((parent as unknown as { expression: Node }).expression, site)
+      return same((parent as unknown as { expression: Node }).expression, site)
     case SyntaxKind.ForStatement:
     case SyntaxKind.ConditionalExpression: {
       const condition = (parent as unknown as { condition?: Node }).condition
-      return condition !== undefined && sameNode(condition, site)
+      return condition !== undefined && same(condition, site)
     }
     case SyntaxKind.PrefixUnaryExpression:
       return (parent as unknown as { operator: SyntaxKind }).operator === SyntaxKind.ExclamationToken && isTested(ctx, parent)

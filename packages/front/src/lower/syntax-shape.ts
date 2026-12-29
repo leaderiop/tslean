@@ -77,8 +77,27 @@ export function isFunctionLike(node: Node): boolean {
   }
 }
 
+/** What a node says of its place. */
+type Placed = Pick<Node, "pos" | "end" | "getSourceFile">
+
+/** Whether two nodes stand in one file. Two files can have the same length, so a file is not known by its place. */
+export function sameFile(a: Placed, b: Placed): boolean {
+  const [one, other] = [a.getSourceFile() as SourceFile, b.getSourceFile() as SourceFile]
+  return one === other || one.fileName === other.fileName
+}
+
+/** Whether these are one node: the file counts, because two files can have a node of one kind at one place (T-P6-660). No code of the
+ * front end compares the places of two nodes itself (`same-node-guard.test.ts`). */
 export function same(a: Node | undefined, b: Node | undefined): boolean {
-  return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end
+  return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end && sameFile(a, b)
+}
+
+/** The place of a node as the key of a map or a set, with its file. */
+export const placeOf = (node: Node): string => `${(node.getSourceFile() as SourceFile).fileName}:${node.pos}:${node.end}`
+
+/** Whether `inner` is `outer` or stands in it. */
+export function within(inner: Placed, outer: Placed): boolean {
+  return inner.pos >= outer.pos && inner.end <= outer.end && sameFile(inner, outer)
 }
 
 export function textOf(node: Node | undefined): string | undefined {
