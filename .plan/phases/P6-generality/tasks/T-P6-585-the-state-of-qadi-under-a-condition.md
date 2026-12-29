@@ -19,6 +19,9 @@ touches:
   - "packages/front/test/support/function-keys.ts"
   - "packages/front/test/function-through-a-key.test.ts"
   - "packages/front/test/keyed-reads-of-the-project.test.ts"
+  - "packages/front/test/keys-that-a-caller-decides.test.ts"
+  - "packages/front/test/shown-value.test.ts"
+  - "vitest.config.ts"
   - "packages/front/test/values-of-a-package.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/recorded/**"
@@ -74,6 +77,11 @@ By reading the 225 calls, five call what one of the reads gave: `Compare.ts:172`
 **Not solved by the copy:** five reads of qadi still count as made by the program, because it goes by the names of members and does not follow a function's result: `LAWS[strategy]` (`defaultFieldStrategy("AnyOf")`), `FLIP[ctx.polarity]`, `frame.keys[frame.cursor]`, and `frame.items[index]` and `frame.keys[index]`. The function of T-P6-560 has to follow results and the values of a table.
 
 **The other way was tried and is no good:** to ask of each unshown call whether a keyed read can reach it. Followed by the names of members, 121 of 246 calls of qadi reach one, nearly all by names that only happen to be the same (`cause`, `value`, `length`).
+
+## Prepared
+Branch `tsl/T-P6-585`, 851809a01, on the join of T-P6-461, 497 and 498 (cfe8b5d69). The count in the refusal is done. Twelve rows are red until the rule is built: the twelve declarations of qadi in their shapes, the eight rows that turn into a condition, and three programs that say who gives the key. Three more, where the program makes the key, are refused and must stay so.
+
+T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the program decides a value that is not shown, the values of a table read under an unknown key, and `isUntouched` for such a read and for an exported `const`. A member of a literal can be an accessor, which gets the object as `this`: a read leaves the table as it was only where the literal has no accessor, no spread and no `__proto__`. The list of what counts as shown stays short.
 
 ## Acceptance criteria
 - [ ] The refusal says how many reads there are, and names the first form as a way out (from T-P6-498, where it is met in part: the refusal names the first read and the first call)
