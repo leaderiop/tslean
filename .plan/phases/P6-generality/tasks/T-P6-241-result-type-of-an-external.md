@@ -3,7 +3,7 @@ id: T-P6-241
 title: "A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T16:30Z
 size: S
@@ -53,9 +53,9 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 2. Decide from the signature, not from the member's name: a variable of the result that no parameter names is given its type at the call. An external whose result types are all fixed keeps its text, so the corpus stays byte-identical.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/external-result-type.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/external-result-type.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -78,6 +78,23 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-29T16:30Z · obj-O6 · todo → claimed
 - `touches`: the signature knows which of its variables no parameter names (`externals.ts`), and the call is written in `expr/ext-call.ts`; there is no `expr/emission.ts`. Added the recordings and the list of tests that start programs. Branch `tsl/T-P6-241`.
+
+### 2026-12-29T16:38Z · obj-O6 · claimed → review
+- Did: `externalSignature` says `openResult` where the result has a type variable that no parameter names (`externals.ts`); `expr/ext-call.ts` then writes the call as `(ext … : JsResult _ T)`, `T` the type the call has in the TSIR, also after `?.`. The error type stays open, as before, so Lean finds it from the block.
+- Acceptance:
+  - `npx vitest run packages/translate/test/external-result-type.test.ts`: exit 0, 4 passed; the module of the fixture elaborates in real Lean, and the same module without the types is rejected with "don't know how to synthesize"
+  - `gen-corpus-lean.mjs --check`: exit 0, 161 files byte-identical
+  - 11 test files on externals and optional chains: exit 0, 153 passed; `npx tsc -p packages/tsconfig.json --noEmit`: exit 0; `record-tsir.mjs --check`: exit 0
+  - `pnpm check`: not run (deferred, §9.2)
+- Tree: ace7c364955b2ce07dd8287d846d00d1d2a73ce8 (a438e8e07); base 9338a2059
+- Baseline-only: no
+- Probes: 7 mutants by hand, 7 killed
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: a438e8e07
+- Deviations: 1. The programs `Array.from({ length: 1 })` and `Reflect.getPrototypeOf(o) === null` are no longer emitted: the front end refuses both (`TSL-E214`), so they have no row. 2. No extracted program gives such a call after `?.`; the row changes the type of an extracted call by hand. A result that holds a function (`Object.values` of a record of functions) is refused by the front end (`TSL-E100`).
+- Open: `o.xs?.flat()` where the elements of `xs` are records and no lists is emitted, and Lean rejects the module, with and without this change. Another cause; noted under O6.
+- Next: nothing
 
 ### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
