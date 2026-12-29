@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -160,5 +160,81 @@ describe("what TypeScript does when it is ended", () => {
     const ended = opened()
     expect(answered(ended, "SIGKILL", 50, 20)).toBeLessThan(20)
     expect(await thrown(() => ended.close())).toBeInstanceOf(Error)
+  })
+})
+
+describe("the end of the TypeScript process (T-P6-602)", () => {
+  /** `/proc` says there whether a process has ended. */
+  const onLinux = ((): boolean => {
+    try {
+      return readFileSync("/proc/self/status", "utf8") !== ""
+    } catch {
+      return false
+    }
+  })()
+  /** Runs `use` on a process of its own. Gives how the process ended, and the signals it was sent from here. */
+  const endOf = async (use: (started: () => CheckerProcess) => unknown): Promise<{ end: unknown[]; signals: unknown[] }> => {
+    const signals: unknown[] = []
+    let own: CheckerProcess | undefined
+    let end: Promise<unknown[]> | undefined
+    startCheckersWith((_cwd, start) => {
+      own = start()
+      const { child } = channelOf(own)
+      const methods = Object.getPrototypeOf(child) as typeof child
+      const send = methods.kill
+      vi.spyOn(methods, "kill").mockImplementation(function (this: typeof child, signal?: Signal) {
+        if (this === child) signals.push(signal ?? "SIGTERM")
+        return send.call(this, signal)
+      })
+      end = new Promise((resolve) => child.once("exit", (...how) => resolve(how)))
+      return own
+    })
+    try {
+      await thrown(() => use(() => own!))
+      return { end: await end!, signals }
+    } finally {
+      startCheckersWith(undefined)
+      vi.restoreAllMocks()
+    }
+  }
+
+  it("is the end of its input, and no signal: with one it sometimes wrote `context canceled` and ended with 1", async () => {
+    expect(await endOf(extract)).toEqual({ end: [0, null], signals: [] })
+  })
+
+  it("is the same after an error in the work", async () => {
+    const failing = () => withApi(dir, () => { throw new Error("refused") })
+    expect(await endOf(failing)).toEqual({ end: [0, null], signals: [] })
+  })
+
+  it("one that gives a wrong answer also gets the signal", async () => {
+    const wrong = (started: () => CheckerProcess) => withApi(dir, () => void vi.spyOn(started().client, "echo").mockReturnValue("another text"))
+    expect((await endOf(wrong)).signals).toEqual(["SIGTERM"])
+  })
+
+  it("a signal of somebody else still reaches the process when it is closed", async () => {
+    const { signals } = await endOf((started) => {
+      withApi(dir, () => {})
+      channelOf(started()).child.kill("SIGTERM")
+    })
+    expect(signals).toEqual(["SIGTERM"])
+  })
+
+  it.runIf(onLinux)("needs nothing more from this process, whose thread can be blocked", () => {
+    let pid: number | undefined
+    startCheckersWith((_cwd, start) => {
+      const started = start()
+      pid = channelOf(started).child.pid
+      return started
+    })
+    try {
+      withApi(dir, (session) => session.openProject(config))
+    } finally {
+      startCheckersWith(undefined)
+    }
+    // It has ended, and waits for its parent to read how.
+    const state = () => /^State:\s+(\w)/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1]
+    for (let waited = 0; state() !== "Z" && waited < 20_000; waited += 20) nap(20)
+    expect(state()).toBe("Z")
   })
 })

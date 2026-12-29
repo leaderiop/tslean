@@ -5,7 +5,7 @@ export type Signal = "SIGTERM" | "SIGINT" | "SIGHUP" | "SIGKILL"
 
 /** T-P6-578: what the client of the TypeScript package keeps private. `child` is the process it started itself. */
 interface Channel {
-  readonly child: { kill(signal: Signal): boolean }
+  readonly child: { readonly pid?: number; kill(signal?: Signal): boolean; once(event: "exit", heard: (code: number | null, signal: Signal | null) => void): unknown }
   writeTuple(type: number, method: { toString(): string }, payload: unknown): void
 }
 export const channelOf = (process: CheckerProcess): Channel => (process.client as unknown as { readonly channel: Channel }).channel

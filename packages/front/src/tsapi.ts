@@ -1132,9 +1132,9 @@ declare const process: { readonly env: Record<string, string | undefined> }
 /** What this module asks of a checker process. */
 export type CheckerProcess = Pick<API, "updateSnapshot" | "parseConfigFile" | "clearSourceFileCache" | "close"> & Echoing
 
-/** The client of an `API`, which its types keep private: `echo` gives back the text it is asked with. */
+/** The client of an `API`, which its types keep private: `echo` gives back the text it is asked with, `child` is the process. */
 interface Echoing {
-  readonly client: { echo(text: string): string }
+  readonly client: { echo(text: string): string; readonly channel?: { readonly child?: { kill?: () => boolean } } }
 }
 
 /** The checker process ended before its work was done. No answer of the run counts, so no declaration is refused for it (T-P6-578). */
@@ -1267,7 +1267,22 @@ export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemor
   }
 }
 
-/** Ends the process, after {@link assertStillRuns}. */
+/** Closes the input of the process, on which it ends by itself, with 0 (T-P6-602).
+ *
+ * `close` of the package also sends SIGTERM right after that. When the process sees the signal first, it writes `context canceled` to our
+ * stderr and ends with 1 (TypeScript 7.0.2). So `kill` does nothing while `close` runs. A client without this `child` is closed as the package does it. */
+function closeInput(api: CheckerProcess): void {
+  const child = api.client.channel?.child
+  if (child === undefined) return api.close()
+  child.kill = () => true // over the method of its class, which is there again after `delete`
+  try {
+    api.close()
+  } finally {
+    delete child.kill
+  }
+}
+
+/** Ends the process, after {@link assertStillRuns}. One that did not answer also gets the signal: nobody knows what it still reads. */
 function endAfter(api: CheckerProcess): void {
   let ended: unknown
   try {
@@ -1276,7 +1291,8 @@ function endAfter(api: CheckerProcess): void {
     ended = error
   }
   try {
-    api.close()
+    if (ended === undefined) closeInput(api)
+    else api.close()
   } catch (error) {
     // An ended process does not answer that it is released.
     ended ??= new CheckerEndedError(error)
