@@ -50,6 +50,7 @@ touches:
   - "tests/test-tree-purity.test.ts"
   - "tests/translate-front-free-guard.test.ts"
   - "vitest.config.ts"
+  - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []
 evidence: []

@@ -19,6 +19,7 @@ touches:
   - "packages/cli/test/lean-compiled-files.test.ts"
   - "spec/changes/CCR-EL-629.md"
   - "spec/components/013-tsl-report.md"
+  - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []
 ccr: CCR-EL-629
