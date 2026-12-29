@@ -126,3 +126,7 @@ export function f() {}
 - **Limits:** `annotations-in.ts` counts every `//@` line as a comment. It serves two tests that call `attachSpecAnnotations` themselves, and no text in them hides one.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** no recording moves.
 - **Valid for:** this head, and one move whose range-diff shows only "=".
+
+### 2026-12-29T21:46Z · landing-2 · the pinned list of the mutation scope names `comments.ts`
+- `.plan/mutation-scope.json` has `packages/front/src/comments.ts` since the first commit of this task, and the list in `tests/mutation-scope.test.ts` did not: one of its rows was red on this branch. It has the entry and its reason now. Nothing else changes.
+- Found by the guard of T-P6-645 on the stack of landing place 1, which runs that test among the first checks.
