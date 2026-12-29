@@ -3,7 +3,7 @@ id: T-P6-642
 title: "`xs.flat()` on a list whose elements are no lists is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:40Z
 size: S
@@ -71,3 +71,10 @@ The row emits `TsLean.Array.flat xs`, which takes a list of lists: `Application 
 - Deviations: none
 - Open: a `Set`, `Map` or function with a list as prototype is not looked at; no type of the program says that.
 - Next: lands after T-P6-394.
+
+### 2026-12-29T17:48Z · obj-O1-rev-262 · review → done
+- Read: 04249be06 and 306c7cdd1 in full. An element type is asked whether a value of it may be a list; `num`, `lit`, `map`, `set` and `fn` may not, and what the translation does not know is refused. A record is kept only when a required field of it is no member of a list.
+- Ran on 306c7cdd1: `flat-of-no-lists.test.ts`, 4 of 4; seven test files that name the row `Array.flat` (among them `facade`, `model-run`, `mutation-emit-facade`) with `vitest-projects`, 632 passed; the static steps of the gate, all green. Four hand mistakes, all killed: no list member known, an optional field as proof, an option never a list, the row emitted as before.
+- My own programs, because the call is now its receiver and JavaScript makes a copy. In Lean as in Node: a push on the source after the call, a push on the copy, a sort of the copy, literals widened to `string`, `null` as an element, the call in a `try`. The front end refuses the ones where the sharing would show: a write to an element of the copy (E215, E314), `===` on the two lists (E303). It also refuses `unknown[]` (E101), a generic `T[]` (E105) and a list that `Object.assign` gave a field (E230).
+- Accepted limit: a caller outside the program can pass such a list, with extra fields, as a `Point`; Node takes it apart. The entry above names this for `Set`, `Map` and functions, and it holds for records too.
+- Not run by me: the whole suites. It lands after T-P6-394.
