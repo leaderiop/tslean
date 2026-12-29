@@ -2,7 +2,7 @@
 id: T-P6-668
 title: "The gate asks for a test in tests/ when the code of packages/ that it loads or reads changes"
 phase: P6
-lane: build
+lane: process
 status: claimed
 owner: obj-O6
 claimed_at: 2026-12-29T22:55Z

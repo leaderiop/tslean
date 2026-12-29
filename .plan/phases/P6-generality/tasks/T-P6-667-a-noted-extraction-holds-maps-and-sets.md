@@ -2,7 +2,7 @@
 id: T-P6-667
 title: "A noted extraction can hold a map and a set"
 phase: P6
-lane: build
+lane: process
 status: claimed
 owner: obj-O6
 claimed_at: 2026-12-29T22:55Z
