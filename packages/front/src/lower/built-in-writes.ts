@@ -595,13 +595,13 @@ export class Changes {
     const up = view(outermost(access).parent as Node)
     return (up.kind === SyntaxKind.BinaryExpression && this.#source.isPrimitive(up.right!)) || this.#source.isPrimitive(access)
   }
-  /** A name or an access that stands for its value: `{ Object }` too, and none in a type. */
+  /** A name or an access that stands for its value: `{ Object }` too, and none in the name of an import. (`running` leaves the types out.) */
   #isValue(node: Node): boolean {
     if (node.kind === SyntaxKind.ThisKeyword) return true
     if (!isAccess(node) && node.kind !== SyntaxKind.Identifier) return false
     const parent = node.parent as Node
     if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return true
-    return !isDeclaredName(node) && !(isAccess(parent) && same(view(parent).name, node)) && parent.kind !== SyntaxKind.TypeQuery && parent.kind !== SyntaxKind.QualifiedName
+    return !isDeclaredName(node) && !(isAccess(parent) && same(view(parent).name, node)) && parent.kind !== SyntaxKind.QualifiedName
   }
   /** `access` reads a member of a `constructor`, or of the global object or of what comes out of it, and no declaration of the library says which. */
   #isUnderOtherType(access: Node): boolean {

@@ -1373,7 +1373,7 @@ extracted, or whether anybody seems to call it.
   - No type says what the global object holds, nor what a `constructor` is: `const g: { Object: … } = globalThis as any`. So the global object as a value (`globalThis`, `window`,
     `self`, `global`, `this` of a script), and a pattern that takes `constructor` out, are such places whatever type stands there, and so is `create` or the like read out of
     `x.constructor` or of `globalThis.Object` under a type of the program. A read by a known name of the library's own type (`globalThis.Math.abs`, `x.constructor.name`) is none (T-P6-664).
-  - *Limit.* A `constructor` that is read under a key that nobody knows, with a type of the program (`const o: Record<string, { create: … }>`; `o[k].create(p)`), is taken for data of
+  - *Limit.* A `constructor` that is read under a key that nobody knows, with a type of the program (`const o: Record<string, { create: … }>`; `o[k].create(p)`), or that a pattern takes so (`const { [k]: c } = o`; `c.create(p)`), is taken for data of
     the program. No entry says so.
   - An object of the program can inherit from a built-in object that goes out of sight too, as the global object with all its members does. Such a read has an entry (below).
   - `class E extends Error` with `Error.stackTraceLimit = 10`: where only classes of the program inherit from the changed constructor, and these are only called with `new`,

@@ -598,6 +598,8 @@ describe("a read through an object that can inherit from a changed built-in obje
     ["a pattern with `constructor` as a text", "const { ['constructor']: c }: { constructor: { create: (x: object) => any } } = {} as any; const made: any = c.create(new Map())"],
     ["an assignment that takes `constructor`", "let c: { create: (x: object) => any }; ({ constructor: c } = {} as any); const made: any = c!.create(new Map())"],
     ["an assignment that takes `constructor` by its own name", "let constructor: { create: (x: object) => any }; ({ constructor } = {} as any); const made: any = constructor!.create(new Map())"],
+    ["an assignment that takes a function of `constructor`", "let f: (x: object) => any; ({ constructor: { create: f } } = {} as any); const made: any = f!(new Map())"],
+    ["an assignment that takes `constructor` by its own name, whose function a pattern takes", "let constructor: { create: (x: object) => any }; ({ constructor } = {} as any); const { create } = constructor!; const made: any = create(new Map())"],
     ["`constructor` under a type of the program", "const o: { constructor: { create: (x: object) => any } } = {} as any; const made: any = o.constructor.create(new Map())"],
     ["`constructor` under a type of the program, whose function is a value", "const o: { constructor: { create: (x: object) => any } } = {} as any; const make = o.constructor.create; const made: any = make(new Map())"],
     ["a function of `constructor` by a pattern", "const o: { constructor: { create: (x: object) => any } } = {} as any; const { create } = o.constructor; const made: any = create(new Map())"],
@@ -625,7 +627,7 @@ describe("a read through an object that can inherit from a changed built-in obje
       const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${USE}\n`, "b.ts": `${b}\n;(Map.prototype as any)[["a"].join("")] = 7\n` }) })
       return realmEntries(program).filter(({ id, note }) => id === "a:realm.1.byKey.unshown" && note.includes("inherits from it")).length
     }
-    expect([await of("const made: any = [this as any].length"), await of("const made: any = [1].length"), await of("class C { all(): number { return [this].length } }")]).toEqual([1, 0, 0])
+    expect([await of("const made: any = [this as any].length"), await of("const made: any = (this as unknown as { Object: { create: (x: object) => any } }).Object.create(new Map())"), await of("const made: any = [1].length"), await of("class C { all(): number { return [this].length } }")]).toEqual([1, 1, 0, 0])
   })
   it.each([
     ["the name of a constructor", "const made: any = [5].map((x) => x.constructor.name).length"],
@@ -634,7 +636,9 @@ describe("a read through an object that can inherit from a changed built-in obje
     ["the type of the global object", "type G = typeof globalThis; const made: any = ((g?: G): number => 1)()"],
     ["a constant of the program called `self`", "const self = { n: 1 }; const made: any = [self].length"],
     ["the global object in the name of an import", "import M = globalThis.Math; const made: any = M.abs(1)"],
+    ["`Object.create` of the global object, with nothing for a base", "const made: any = Object.keys(globalThis.Object.create(null)).length"],
     ["another member of a `constructor` under a type of the program", "const o: { constructor: { name: string } } = {} as any; const made: any = o.constructor.name.length"],
+    ["a function called `create` of an `any`, with a primitive", "declare const o: any; const made: any = o.create(null)"],
     ["`this` of a module", "const made: any = [this as any].length"],
     ["a class with a constructor", "class C { n: number; constructor() { this.n = 1 } }; const made: any = new C().n"],
   ])("%s gives no base", async (_, made) => {
