@@ -3,6 +3,7 @@ import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { builtinAt } from "../builtin-at.ts"
+import { classFieldsDefined } from "../compiler-options.ts"
 import { declarationPackage, isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/builtins"
@@ -15,6 +16,7 @@ import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
 import { projectCode } from "./project-code.ts"
 import { TextMakers } from "./text-makers.ts"
+import type { TextPlaces } from "./text-makers.ts"
 import { VisibleCalls } from "./visible-calls.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
@@ -298,8 +300,10 @@ function relPath(repoRoot: string, fileName: string): string {
 export interface KeyedReads {
   /** Every one of them. */
   readonly places: readonly SourceSpan[]
-  /** The places that call a value the source does not show, where the program does not make a key itself. */
+  /** The places that call a value the source does not show. */
   readonly calls: readonly SourceSpan[]
+  /** The places of which the source does not show that they cannot give such a read the key "constructor", where there are such calls. */
+  readonly keys: readonly SourceSpan[]
   /** The packages that the program imports a value from: what is assumed of them is EL-COMP-007 §9. */
   readonly packages: readonly string[]
   /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
@@ -2654,25 +2658,26 @@ class ModuleInitAnalysis {
     })
   }
 
-  /** The places where the program itself can make the name under which a read gives Function. */
-  private textMakers(): readonly Node[] {
+  /** The places where the program makes the name under which a read gives Function, and those of which the source does not show that they do not. */
+  private textPlaces(): TextPlaces {
     return new TextMakers([...this.files.values()], {
       constantAt: (name) => this.constValues(name),
-      isOfHost: (name) => {
+      stringKeys: (key) => this.stringKeys(key),
+      isGlobal: (name) => {
         const symbol = certain(() => (name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.adapter.shorthandValueSymbol(name.parent) : this.adapter.symbolAt(name)))
-        if (symbol === undefined) return true
-        const declared = certain(() => this.adapter.declarationsOf(symbol))
+        const declared = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol))
         // `undefined`, `arguments` and `globalThis` have no declaration.
-        return declared.some(isAmbient) && !declared.some((at) => /\/lib\.(?:es\d*|esnext)\b[^/]*$/.test((at.getSourceFile() as SourceFile).fileName))
+        return declared.length === 0 || declared.some(isAmbient)
+      },
+      isOfLibrary: (name) => {
+        const symbol = certain(() => this.adapter.symbolAt(name))
+        return symbol !== undefined && this.adapter.declarationPaths(symbol).some(isEsLibraryPath)
       },
       isFunction: (node) => {
         const type = certain(() => this.adapter.typeAt(node))
-        if (type === undefined) return undefined
-        const parts = certain(() => this.adapter.unionParts(type))
-        if (parts.some((part) => certain(() => this.adapter.callSignatures(part).length + this.adapter.constructSignatures(part).length > 0))) return true
-        const isPlain = (part: TypeRef): boolean => (["stringLike", "numberLike", "bigintLike", "booleanLike", "undefined", "null"] as const).some((fact) => this.factsOf(part)!.has(fact))
-        return parts.every(isPlain) ? false : undefined
+        return type !== undefined && this.runs(type)
       },
+      writesConstructors: classFieldsDefined(this.program) !== true,
     }).find()
   }
 
@@ -2977,14 +2982,14 @@ class ModuleInitAnalysis {
     if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
     const calls = this.visibleCalls()
     const visible = calls.find()
-    // Where the program cannot make the name, whoever gives it decides what is read (T-P6-585). What calls the value is then named, not judged.
-    const makers = visible.length === 0 ? [] : this.textMakers()
+    // The reads refuse where the source shows that the program makes the name (T-P6-585). Else the places that could are named, not judged.
+    const { made: makers, open } = visible.length === 0 ? { made: [], open: [] } : this.textPlaces()
     const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, visible: { calls: visible, reads: reads.length, makers } })
     if (makers.length > 0) return { refusals: withReads, reads: undefined }
     // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
     const refusals = this.refused(present, tainted, handed, scopes, undefined)
     const anyway = new Set(refusals.map(({ decl }) => decl))
-    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
   }
 
   private placeOf(at: Node): SourceSpan {
@@ -3088,7 +3093,7 @@ class ModuleInitAnalysis {
     const called = this.placeOf(first)
     const counted = reads === 1 && calls.length === 1 ? "" : `These are the first of ${reads} such ${reads === 1 ? "read" : "reads"} and ${calls.length} such ${calls.length === 1 ? "call" : "calls"}. `
     const made = this.placeOf(maker)
-    const makes = `The program can make that name itself or hand on the global object, at ${made.file}:${made.line}:${made.column}${makers.length === 1 ? "" : `, the first of ${makers.length} such places`}; where no place can, the reads are a condition of the claims and refuse nothing. `
+    const makes = `The program makes that name itself, at ${made.file}:${made.line}:${made.column}${makers.length === 1 ? "" : `, the first of ${makers.length} such places`}; where no place does, the reads are a condition of the claims and refuse nothing. `
     const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. ${counted}${makes}`
     // (Where nothing visibly calls one, the reads are a stated condition: `ModuleInitVerdict.reads`.)
     if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {

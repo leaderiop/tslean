@@ -78,7 +78,7 @@ export const OPTION_CLASSES: ReadonlyMap<string, OptionClass> = table([
   ],
   ["disableSourceOfProjectReferenceRedirect", { class: "modelled", where: "chooses between the sources and the declarations of a referenced project; a project with references is opened without them, so both are read as the import names them (`compareWithOwn` in project-references.ts)" }],
   // What the compiler makes of the source.
-  ["target useDefineForClassFields", { class: "modelled", where: "`fieldsDefined` below, read by `classFieldsDefined` in lower/module.ts" }],
+  ["target useDefineForClassFields", { class: "modelled", where: "`fieldsDefined` below" }],
   ["experimentalDecorators emitDecoratorMetadata", { class: "modelled", where: "a class with a decorator is refused, of either kind (TSL-E242)" }],
   ["jsx jsxFactory jsxFragmentFactory jsxImportSource reactNamespace", { class: "modelled", where: "a JSX expression is refused (TSL-E214)" }],
   ["module verbatimModuleSyntax", { class: "modelled", where: "decide which modules start and in what order: the writes of every module of the program count, started or not (TSL-E217, TSL-E244); a constant read on an import cycle is T-P6-543" }],
@@ -120,4 +120,9 @@ export function optionProblems(options: object): ReadonlyArray<OptionProblem> {
         hint: `Remove "${name}": ${entry.when} from tsconfig.json, and from what it extends, and fix what the checker reports.`,
       }]
     })
+}
+
+/** Whether the program defines class fields (`fieldsDefined` of its options). */
+export function classFieldsDefined(program: { getCompilerOptions(): object }): boolean | undefined {
+  return fieldsDefined(program.getCompilerOptions())
 }

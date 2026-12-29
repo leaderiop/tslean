@@ -322,26 +322,31 @@ assumption, `a:keyed-reads.<name>.1`: "None of the keyed reads listed here gives
 none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`." It lists
 every such read by file and line. A declaration that such a text could not change has no such entry.
 
-*Who gives the key (T-P6-585).* A read under a key gives Function only where the key is the text "constructor". So a call in sight refuses the state
-only where the program can make that text itself, or hands on the global object, which has `eval` and `Function` under names of their own. Where no
-code of the project can, a caller, a package or the host gives the key, and the entry above states it, together with the places that call a value the
-source does not show. No value is followed and no type is asked (`packages/front/src/lower/text-makers.ts`): the question goes to all code of the
-project at once, and rests on one fact that each step keeps, that no text of the program has the word in it. A part of such a text has it neither. So
-only these break it, and each is a place that makes the word:
+*Who gives the key (T-P6-585).* A read under a key gives Function only where the key is the text "constructor". So with a call in sight the question is
+where that text can come from, asked of every place in the code of the project (`packages/front/src/lower/text-makers.ts`). It has three answers:
 
-- a text, an expression or a name in the source that has the word, in small or capital letters, or an escape that `JSON.parse` reads as one of its
-  letters. A type, a read of `x.constructor` and the constructor of a class are none;
-- a template, a `+` or a `+=` where the word can stand across a seam: `` `${a}${b}` ``, `a + "s" + b`, not `` `${a}, ${b}` ``. What stands there is any
-  text, but for a text in the source, a conditional, a sum and a template of such, a `const` that holds one and what a `const` arrow function returns;
-- a function of the library that can give the word where nothing it is given has it, wherever its name stands: `join`, `concat`, `padStart`, `padEnd`,
-  `repeat`, `replace`, `replaceAll`, `raw`, `toString`, `normalize`, `fromCharCode`, `fromCodePoint`, `getOwnPropertyNames`, `getOwnPropertyDescriptors`,
-  `ownKeys`, `decodeURI`, `decodeURIComponent`, `unescape`, `atob`, `btoa`, `TextDecoder`, `Buffer`, `ListFormat`. Not a call of `join` with a text that the word cannot
-  stand across, of `toString` without an argument, and of `repeat` on a text of the source that twice over does not have the word, or on a member (`options.indent`) under a name that,
-  asked in the same way, no code of the project can write: a caller, a package or the host has given that text;
-- a function that is turned into a text (`String(C)`, `C.toString()`, in a template or a sum), since its source can have the word; a value whose type can
-  hide a function, and the `message` or `stack` of an error, where the same expression cuts the text (`String(x).slice(1)`, `e.message[0]`);
-- an import of a module of Node or of a file of data, and each global that is not of the language, but for a short list of harmless ones
-  (`console`, `crypto`, the timers): it can read letters out of another writing (`URLSearchParams`) or be the global object (`global`, `frames`).
+- *The source shows that the word is made there: the state is refused.* The word stands in a text, an expression or a name, in small or capital letters (not
+  in a type, a read of `x.constructor` or the constructor of a class). Or literals, constants and pure functions of the library give it, which the front end
+  computes: `["con", "structor"].join("")`, `m[("jo" + "in")]("")`. Or a template, a `+` or a function that puts texts together gives it, where the texts
+  that it is not shown are texts that the program writes. Or a function is turned into a text in sight, and one of the program has the word in its source.
+- *The source shows that it cannot be made there: nothing is said.* This rests on one fact that each step keeps: no text of the program has the word, and a part
+  of such a text has it neither. No value is followed and no type is believed. What is harmless is listed (`text-harmless.ts`): forms of code, members of
+  the library by name, whatever object they are read from, and globals. A template or a sum is harmless where the word cannot stand across a seam, for any
+  text in it that is not shown: `` `${a}, ${b}` ``, not `` `${a}${b}` ``. So are `join` with such a text between, `repeat` of a text that is shown, and `toString` without a base.
+- *Everything else is open: the entry names the place, and the claims rest on it.* A form, a member or a global that is in no list is open, one that a new version brings too. So
+  are: a member under a key that the source does not show, for it can be `join`; a function or a class whose source has the word, and with a target
+  that moves fields into a constructor each class with a field; a `catch` with a variable, `.catch`, the second function of `.then` and `allSettled`, for a message of the engine can
+  have the word; `JSON.parse` of a text that is not shown; `import.meta`, an import of a module of Node, of data or of a computed name.
+
+Where no place makes the word, the entry reads: "The read at … gives no member that its object has only from its prototype, such as `constructor`, and nothing of
+Node that loads or runs code. It is not known whether these places give it such a key: …". It is one entry for each declaration whose claim rests on such reads, and names all of them. A caller, a package and
+the host have no place in the source, and the entry names them always. It also names the places that call a value the source does not show. An own member of a dictionary that is called
+`toString` breaks no condition.
+
+The entry belongs to every declaration whose state such code could change, also where the read stands in a function that is refused. With `S` a constant and `read = () => S.v`,
+a refused `run = (k, code) => { h[k]![k](code)() }` makes `read` false under the key "constructor". A stop in the model cannot take the place of this condition. The model of a
+keyed read does stop for a name of `Object.prototype` that the object does not own (EL-COMP-007), but that protects claims about the reading function only. `S` is a fixed value in the model, and the model of `read` has no
+trace of `run`, which mostly has no model at all. To stop in `read`, each read of module state would need to know which code ran before, and that is this same condition, as a hypothesis of every theorem.
 
 `packages/front/test/text-makers.test.ts` calls every function of the language's library with parts of the word, and compares what it called with what
 TypeScript declares, so a function that a new version brings is not missed. The global object under `globalThis`, `window` and `self` is refused above.

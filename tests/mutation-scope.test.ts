@@ -26,7 +26,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code),
  * `project-references.ts` (T-P6-545, new code), `node-file.ts` and `imported-files.ts` (T-P6-546, new code),
  * `script-files.ts` (T-P6-563, new code), `types/member-order.ts` (T-P6-504, new code), `lower/function-through-a-key.ts` (T-P6-461, new code), `keyed-reads.ts`, `lower/project-code.ts` and `lower/visible-calls.ts` (T-P6-498, new code),
- * `lower/text-makers.ts` (T-P6-585, new code). */
+ * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "adapters/node-resolve.ts",
@@ -50,6 +50,7 @@ const FRONT_CORE = front([
   "lower/project-code.ts",
   "lower/receiver-mutation.ts",
   "lower/syntax-shape.ts",
+  "lower/text-harmless.ts",
   "lower/text-makers.ts",
   "lower/unknown-uses.ts",
   "lower/visible-calls.ts",

@@ -25,11 +25,11 @@ import { fieldValueType, findNode, forEachNode, idModule, idName, maxOf, pushAll
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
+import { classFieldsDefined } from "../compiler-options.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
-import { fieldsDefined } from "../compiler-options.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
@@ -2274,11 +2274,6 @@ function lowerClassConstructor(
     return out
   }
   return lowerFunctionLike(ctx, node, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId } })
-}
-
-/** Whether the program defines class fields (`fieldsDefined` of its options). */
-export function classFieldsDefined(program: { getCompilerOptions(): object }): boolean | undefined {
-  return fieldsDefined(program.getCompilerOptions())
 }
 
 /** `this.<name> = <value>;` as a statement of its own (no compound operator, no element key, no parentheses): the

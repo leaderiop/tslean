@@ -1,12 +1,14 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { GIVE_BACK, MAKERS, TextMakers } from "../src/lower/text-makers.ts"
+import { classFieldsDefined } from "../src/compiler-options.ts"
+import { isEsLibraryPath } from "../src/origin.ts"
+import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, membersOfTheRealm } from "../src/lower/text-harmless.ts"
+import { TextMakers } from "../src/lower/text-makers.ts"
 import { withProject } from "../src/project.ts"
-import { SyntaxKind, bindingKind, type Node } from "../src/tsapi.ts"
+import { SyntaxKind, bindingKind, type Node, type SourceFile } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -15,136 +17,188 @@ import { programConfig } from "./support/program-config.ts"
 
 const WORD = "constructor"
 
-/** Each row pushes a text to `all`. `found`: the source text at the first place that can make the word; `undefined`: there is none. */
-type Row = readonly [code: string, made: boolean, found: string | undefined]
+/** Each row pushes a text to `all`; `node`: Node makes the word with it. `answer`: "made", the source shows it, and the reads refuse; "open", it does not show that
+ * it cannot, and the condition names the place; "cannot", every place is shown. `place` stands in the source of one of the places. */
+type Row = readonly [code: string, node: boolean, answer: "made" | "open"] | readonly [code: string, node: boolean, answer: "made" | "open", place: string] | readonly [code: string, node: false, answer: "cannot"]
 const ROWS: Readonly<Record<string, Row>> = {
   // Texts and names in the source.
-  "a text": [`all.push("constructor")`, true, `"constructor"`],
-  "a part of a text": [`all.push("a constructor of it".slice(2, 13))`, true, `"a constructor of it"`],
-  "a text in capitals": [`all.push("CONSTRUCTOR".toLowerCase())`, true, `"CONSTRUCTOR"`],
-  "a text with a long s": [`all.push("con\\u017ftructor".toUpperCase().toLowerCase())`, true, `"con\\u017ftructor"`],
-  "a part of a template": ["const x = 1; all.push(`${x}constructor`.slice(1))", true, "}constructor`"],
-  "a name of a member": [`all.push(Object.keys({ constructor: 1 })[0]!)`, true, "constructor"],
-  "a name of a function": [`const constructor = () => {}; all.push(constructor.name)`, true, "constructor"],
-  "an expression": [`all.push(/constructor/.source)`, true, "/constructor/"],
-  "a member that is read": [`all.push(typeof ({} as object).constructor)`, false, undefined],
-  "a constructor of a class": [`class C { constructor() { all.push("a") } }; new C()`, false, undefined],
-  "a type": [`type T = "constructor"; interface I { constructor: T }; const x = 1 as unknown as I; void x`, false, undefined],
+  "a text": [`all.push("constructor")`, true, "made", `"constructor"`],
+  "a part of a text": [`all.push("a constructor of it".slice(2, 13))`, true, "made", `"a constructor of it"`],
+  "a text in capitals": [`all.push("CONSTRUCTOR".toLowerCase())`, true, "made", `"CONSTRUCTOR"`],
+  "a text with a long s": [`all.push("con\\u017ftructor".toUpperCase().toLowerCase())`, true, "made", `"con\\u017ftructor"`],
+  "a part of a template": ["const x = 1; all.push(`${x}constructor`.slice(1))", true, "made", "}constructor`"],
+  "a name of a member": [`all.push(Object.keys({ constructor: 1 })[0]!)`, true, "made", "constructor"],
+  "a name of a function": [`const constructor = () => {}; all.push(constructor.name)`, true, "made", "constructor"],
+  "an expression": [`all.push(/constructor/.source)`, true, "made", "/constructor/"],
+  "a member that is read": [`all.push(typeof ({} as object).constructor)`, false, "cannot"],
+  "a constructor of a class": [`class C { constructor() { all.push("a") } }; new C()`, false, "open", "class C"],
+  "a type": [`type T = "constructor"; interface I { constructor: T }; const x = 1 as unknown as I; void x`, false, "cannot"],
   // Two texts put together.
-  "a sum": [`const [a, b] = ["con", "structor"] as const; all.push(a + b)`, true, "a + b"],
-  "a sum of texts in sight": [`all.push("con" + "structor")`, true, `"con" + "structor"`],
-  "a sum of texts by name": [`const a = "con"; const b = "structor"; all.push(a + b)`, true, "a + b"],
-  "a sum of three": [`const [a, b] = ["con", "tructor"] as const; all.push(a + "s" + b)`, true, `a + "s" + b`],
-  "a sum on the right": [`const [a, b] = ["con", "tructor"] as const; all.push(a + ("s" + b))`, true, `a + ("s" + b)`],
-  "a sum step by step": [`let a = ""; for (const x of ["con", "structor"]) a += x; all.push(a)`, true, "a += x"],
-  "a sum with a part of the word": [`const [a, b] = ["con", "structor"] as const; all.push(a + ", " + b)`, false, undefined],
-  "a sum with its end": [`const [a] = ["constructo"] as const; all.push(a + "r")`, true, `a + "r"`],
-  "a sum with a number": [`const n = Number("1"); all.push(String(n + 1))`, false, undefined],
-  "a template": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a}${b}`)", true, "`${a}${b}`"],
-  "a template with a text between": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a} ${b}`)", false, undefined],
-  "a template with nothing between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ''; all.push(`${a}${s}${b}`)", true, "`${a}${s}${b}`"],
-  "a template with something between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length < 9 ? '' : ' '; all.push(`${a}${s}${b}`)", true, "`${a}${s}${b}`"],
-  "a template with something between, always": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ', '; all.push(`${a}${s}${b}`)", false, undefined],
-  "a template with what an arrow function gives": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return `, ${x} ` }; all.push(`${a}${f(a)}${b}`)", false, undefined],
-  "a template with what an arrow function gives through": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return x }; all.push(`${f(a)}${b}`)", true, "`${f(a)}${b}`"],
-  "a template with what a function in a function returns": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { const g = () => { return ' ' }; void g; return x }; all.push(`${f(a)}${b}`)", true, "`${f(a)}${b}`"],
-  "a constant that is given itself": ["const [a] = ['con'] as const; const f = (n: number): string => (n > 0 ? f(n - 1) : a); all.push(`${f(2)}${'structor'}`)", true, "`${f(2)}${'structor'}`"],
+  "a sum": [`const [a, b] = ["con", "structor"] as const; all.push(a + b)`, true, "made", "a + b"],
+  "a sum of texts in sight": [`all.push("con" + "structor")`, true, "made", `"con" + "structor"`],
+  "a sum of texts by name": [`const a = "con"; const b = "structor"; all.push(a + b)`, true, "made", "a + b"],
+  "a sum of three": [`const [a, b] = ["con", "tructor"] as const; all.push(a + "s" + b)`, true, "made", `a + "s" + b`],
+  "a sum on the right": [`const [a, b] = ["con", "tructor"] as const; all.push(a + ("s" + b))`, true, "made", `a + ("s" + b)`],
+  "a sum step by step": [`let a = ""; for (const x of ["con", "structor"]) a += x; all.push(a)`, true, "made", "a += x"],
+  "a sum with a part of the word": [`const [a, b] = ["con", "structor"] as const; all.push(a + ", " + b)`, false, "cannot"],
+  "a sum with its end": [`const [a] = ["constructo"] as const; all.push(a + "r")`, true, "made", `a + "r"`],
+  "a sum with a number": [`const n = Number("1"); all.push(String(n + 1))`, false, "cannot"],
+  "a template": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a}${b}`)", true, "made", "`${a}${b}`"],
+  "a template with a text between": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a} ${b}`)", false, "cannot"],
+  "a template with nothing between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ''; all.push(`${a}${s}${b}`)", true, "made", "`${a}${s}${b}`"],
+  "a template with something between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length < 9 ? '' : ' '; all.push(`${a}${s}${b}`)", true, "made", "`${a}${s}${b}`"],
+  "a template with something between, always": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ', '; all.push(`${a}${s}${b}`)", false, "cannot"],
+  "a template with what an arrow function gives": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return `, ${x} ` }; all.push(`${a}${f(a)}${b}`)", false, "cannot"],
+  "a template with what an arrow function gives through": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return x }; all.push(`${f(a)}${b}`)", true, "made", "`${f(a)}${b}`"],
+  "a template with what a function in a function returns": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { const g = () => { return ' ' }; void g; return x }; all.push(`${f(a)}${b}`)", true, "made", "`${f(a)}${b}`"],
+  "a constant that is given itself": ["const [a] = ['con'] as const; const f = (n: number): string => (n > 0 ? f(n - 1) : a); all.push(`${f(2)}${'structor'}`)", true, "made", "`${f(2)}${'structor'}`"],
   // The library.
-  "a join with nothing": [`all.push(["con", "structor"].join(""))`, true, "join"],
-  "a join with a letter": [`all.push(["con", "tructor"].join("s"))`, true, "join"],
-  "a join with a constant": [`const by = ""; all.push(["con", "structor"].join(by))`, true, "join"],
-  "a join of a spread": [`all.push(["con", "structor"].join(...[""]))`, true, "join"],
-  "a join with a comma": [`all.push(["con", "structor"].join(", "), ["con", "structor"].join())`, false, undefined],
-  "a join by an access with a key": [`all.push(["con", "structor"]["join"](""))`, true, `"join"`],
-  "a join under another name": [`const { join } = Array.prototype; all.push(join.call(["con", "structor"], ""))`, true, "join"],
-  "a join under a name of its own": [`const { join: j } = Array.prototype; all.push(j.call(["con", "structor"], ""))`, true, "join"],
-  "a join by an assignment": [`let j: any; ({ join: j } = Array.prototype); all.push(j.call(["con", "structor"], ""))`, true, "join"],
-  "a join as a value": [`all.push(Reflect.apply(Array.prototype.join, ["con", "structor"], [""]))`, true, "join"],
-  "a variable with that name": [`const join = (a: string): string => a; const raw = join("a"); all.push(raw)`, false, undefined],
-  "a member with that name": [`const o = { raw: "a", join: 1 }; void o`, false, undefined],
-  "a repeated text": [`all.push("ructorconst".repeat(2).slice(6, 17))`, true, "repeat"],
-  "a repeated text without half of the word": [`all.push("  ".repeat(3), "abc".repeat(2))`, false, undefined],
-  "a repeated text that is put together": [`all.push(("uctor, con" + "str").repeat(2).slice(7, 18))`, true, "repeat"],
-  "a repeated text with the first letters": [`all.push("uctor, constr".repeat(2).slice(7, 18))`, true, "repeat"],
-  "a repeated text that is not in sight": [`const [a] = ["ructorconst"] as const; all.push(a.repeat(2).slice(6, 17))`, true, "repeat"],
-  "a repeated text in a repeated text": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, "repeat"],
-  "a repeated text of a caller": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f())`, false, undefined],
-  "a repeated text that the program gives by a member": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f({ gap: "ructorconst" }).slice(6, 17))`, true, "repeat"],
-  "a repeated text that the program gives under a name with a capital": [`const f = (o: { readonly Gap: string }): string => o.Gap.repeat(3); all.push(f({ Gap: "ructorconst" }).slice(6, 17))`, true, "repeat"],
-  "a repeated text under a long name that is put together": [`const o: any = {}; o["aNameThatIsLonger" + "ThanAllTheOtherNames"] = "ructorconst"; all.push(o.aNameThatIsLongerThanAllTheOtherNames.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a repeated text of a caller, or one of the program": [`const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "ructorconst").repeat(3); all.push(f().slice(6, 17))`, true, "repeat"],
-  "a repeated text of a caller, under a name that the module exports": [`export const gap = 1; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(3); all.push(f())`, false, "repeat"],
-  "a repeated text of a caller, under a name of a variable": [`let gap = 1; const n = gap; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(n); all.push(f())`, false, undefined],
-  "a repeated text that is given itself": [`const f = () => { const s: any = s ?? ""; return s.repeat(2) }; void f`, false, "repeat"],
-  "a repeated text that the program assigns": [`const o: { gap?: string } = {}; o.gap = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a repeated text under a name that is put together": [`const o: any = {}; o["ga" + "p"] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a repeated text under a name of a function": [`const gap = () => 1; const o: any = {}; o[gap.name] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a repeated text that the library gives back": [`all.push(Symbol("ructorconst").description!.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a repeated text, one of two": [`const s = all.length === 0 ? "ructorconst" : ""; all.push(s.repeat(3).slice(6, 17)); const t = all.length > 0 ? "" : "x"; all.push(t.repeat(2))`, true, "repeat"],
-  "a repeated text, the second of two": [`const s = all.length > 0 ? "" : "ructorconst"; all.push(s.repeat(3).slice(6, 17))`, true, "repeat"],
-  "a member with that name that is written": [`const o: any = {}; o.constructor = 1; all.push(Object.keys(o)[0]!)`, true, "constructor"],
-  "a member with that name that is counted": [`const o: any = {}; o.constructor++; all.push(Object.keys(o)[0]!)`, true, "constructor"],
-  "a member with that name that is counted before": [`const o: any = {}; ++o.constructor; all.push(Object.keys(o)[0]!)`, true, "constructor"],
-  "the text of a function": [`class C { x; constructor() { this.x = 1 } }; const s = String(C); all.push(s)`, true, "String(C)"],
-  "the text of a function in a template": ["class C { x; constructor() { this.x = 1 } }; const s = `${C}`; all.push(s)", true, "`${C}`"],
-  "the text of a function in a sum": [`class C { x; constructor() { this.x = 1 } }; const s = C + ", "; all.push(s)`, true, `C + ", "`],
-  "the text of a function by toString": [`class C { x; constructor() { this.x = 1 } }; const s = C.toString(); all.push(s)`, true, "C.toString()"],
-  "the text of a function by the toString of functions": [`class C { x; constructor() { this.x = 1 } }; const s = Function.prototype.toString.call(C); all.push(s)`, true, "Function.prototype.toString.call(C)"],
-  "a cut text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(String(c).slice(0))`, true, "String(c)"],
-  "a letter of the text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; let s = ""; for (let i = 0; i < 40; i++) s = [s, String(c)[i]].join(","); all.push(s)`, false, "String(c)"],
-  "a cut message": [`try { (class {} as any)() } catch (e) { all.push((e as Error).message.slice(6, 17)) }`, true, "message"],
-  "a cut stack": [`all.push(new Error("a").stack!.slice(0, 5))`, false, "stack"],
-  "a cut kind of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(Object.prototype.toString.call(c).slice(8, -1))`, false, undefined],
-  "the text of a value that is no function": [`const n = [1][0]!; all.push(String(n).slice(0), String([1] as unknown))`, false, undefined],
-  "a text of JSON with a gap": [`all.push(JSON.stringify([["uctor", true, null]], null, "ructorconst"))`, false, undefined],
-  "a text of JSON": [`all.push(JSON.stringify({ con: "structor" }))`, false, undefined],
-  "a text out of JSON": [String.raw`all.push(JSON.parse('"\\u0063onstructor"'))`, true, String.raw`'"\\u0063onstructor"'`],
-  "a text out of JSON that is put together": [String.raw`all.push(JSON.parse('"' + "\\u00" + "63onstructor" + '"'))`, true, String.raw`"\\u00"`],
-  "a text out of JSON that is put together after the stroke": [String.raw`all.push(JSON.parse('"\\' + 'u0063onstructor"'))`, true, String.raw`'"\\'`],
-  "an expression with an escape": [String.raw`all.push(String(/[\u{10000}-\u{10FFFF}]/u.test("a")), String(/\u00e9/.test("a")))`, false, undefined],
-  "a number with another base": [`all.push(46378484775525195n.toString(36))`, true, "toString"],
-  "a number with another base, by call": [`all.push(BigInt.prototype.toString.call(46378484775525195n, 36))`, true, "toString"],
-  "a number with another base, by apply": [`all.push(BigInt.prototype.toString.apply(46378484775525195n, [36]))`, true, "toString"],
-  "a number with another base, by a bound function": [`all.push(BigInt.prototype.toString.bind(46378484775525195n)(36))`, true, "toString"],
-  "the kind of an object": [`all.push(Object.prototype.toString.call([]), (1).toString())`, false, undefined],
-  "the names of a prototype": [`class C {}; all.push(Object.getOwnPropertyNames(C.prototype)[0]!)`, true, "getOwnPropertyNames"],
-  "a library of Node": [`all.push((await import("node:util")).format("%s%s", "con", "structor"))`, true, `"node:util"`],
-  "a file of data": [`all.push((await import("data:application/json,%22%63onstructor%22", { with: { type: "json" } })).default)`, true, `"data:application/json,%22%63onstructor%22"`],
-  "a list in the language of a country": [`all.push(new Intl.ListFormat("zh", { type: "unit" }).format(["con", "structor"]))`, true, "ListFormat"],
-  "the own names of an object": [`class C {}; all.push(String(Reflect.ownKeys(C.prototype)[0]))`, true, "ownKeys"],
-  "the descriptions of an object": [`class C {}; all.push(Object.entries(Object.getOwnPropertyDescriptors(C.prototype))[0]![0])`, true, "getOwnPropertyDescriptors"],
-  "a text of the source with an escape": [String.raw`all.push("\u0063onstructor")`, true, String.raw`"\u0063onstructor"`],
-  "a name of the source with an escape": [String.raw`const o = { \u0063onstructor: 1 }; all.push(Object.keys(o)[0]!)`, true, String.raw`\u0063onstructor`],
-  "a name by a text in brackets": [String.raw`const o = { ["\x63onstructor"]: 1 }; all.push(Object.keys(o)[0]!)`, true, String.raw`"\x63onstructor"`],
-  "the raw text of a template": ["all.push(String.raw`con${'structor'}`)", true, "raw"],
-  "a tag of the program": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + x; all.push(t`con${'structor'}`)", true, "s[0]! + x"],
-  "a tag of the program that puts a text between, refused too": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + ', ' + x; all.push(t`con${'structor'}`)", false, "`con${'structor'}`"],
-  "letters in the other order": [`all.push([..."rotcurtsnoc"].reverse().join(""))`, true, "join"],
-  "letters in order": [`all.push([..."1r2o"].sort().join(""), [..."constructor"].sort().join(""))`, false, "join"],
-  "a text of wide letters": [`all.push("\uff43onstructor".normalize("NFKC"))`, true, "normalize"],
-  "a text of an address": [`all.push(decodeURIComponent("%63onstructor"))`, true, "decodeURIComponent"],
-  "a text of codes": [`all.push(String.fromCharCode(99) + ", ", String.fromCharCode(99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114))`, true, "fromCharCode"],
-  "what a symbol says": [`all.push(Symbol("constructor").description!)`, true, `"constructor"`],
-  "the name of a class": [`const o = { constructor: class {} }; all.push(o.constructor.name)`, true, "constructor"],
-  "the text of an expression": [`all.push(new RegExp("con" + "structor").source)`, true, `"con" + "structor"`],
-  "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
-  "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, undefined],
-  "a global in an object": [`const o = { URLSearchParams }; all.push(new o.URLSearchParams("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
-  "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, undefined],
-  "a library of Node that is handed on": [`export { format } from "node:util"`, false, `"node:util"`],
-  "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
-  "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "atob"],
-  "a global that writes bytes as letters": [String.raw`all.push(btoa("\x72\x89\xec\xb6\xbb\x9c\xb6\x8a\xec"))`, true, "btoa"],
-  "a global that reads bytes": [`all.push(new TextDecoder().decode(new Uint8Array([99,111,110,115,116,114,117,99,116,111,114])))`, true, "TextDecoder"],
-  "a global of Node that reads bytes": [`all.push((globalThis as any).Buffer.from([99,111,110,115,116,114,117,99,116,111,114]).toString())`, true, "Buffer"],
+  "a join with nothing": [`all.push(["con", "structor"].join(""))`, true, "made", "join"],
+  "a join with a letter": [`all.push(["con", "tructor"].join("s"))`, true, "made", "join"],
+  "a join with a constant": [`const by = ""; all.push(["con", "structor"].join(by))`, true, "made", "join"],
+  "a join of a spread": [`all.push(["con", "structor"].join(...[""]))`, true, "made", "join"],
+  "a join with a comma": [`all.push(["con", "structor"].join(", "), ["con", "structor"].join())`, false, "cannot"],
+  "a join by an access with a key": [`all.push(["con", "structor"]["join"](""))`, true, "made", `"join"`],
+  "a join under another name": [`const { join } = Array.prototype; all.push(join.call(["con", "structor"], ""))`, true, "made", "join"],
+  "a join under a name of its own": [`const { join: j } = Array.prototype; all.push(j.call(["con", "structor"], ""))`, true, "made", "join"],
+  "a join by an assignment": [`let j: any; ({ join: j } = Array.prototype); all.push(j.call(["con", "structor"], ""))`, true, "made", "join"],
+  "a join as a value": [`all.push(Reflect.apply(Array.prototype.join, ["con", "structor"], [""]))`, true, "made", "join"],
+  "a variable with that name": [`const join = (a: string): string => a; const raw = join("a"); all.push(raw)`, false, "cannot"],
+  "a member with that name": [`const o = { raw: "a", join: 1 }; void o`, false, "cannot"],
+  "a repeated text": [`all.push("ructorconst".repeat(2).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text without half of the word": [`all.push("  ".repeat(3), "abc".repeat(2))`, false, "cannot"],
+  "a repeated text that is put together": [`all.push(("uctor, con" + "str").repeat(2).slice(7, 18))`, true, "made", "repeat"],
+  "a repeated text with the first letters": [`all.push("uctor, constr".repeat(2).slice(7, 18))`, true, "made", "repeat"],
+  "a repeated text that is not in sight": [`const [a] = ["ructorconst"] as const; all.push(a.repeat(2).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text in a repeated text": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, "made", "repeat"],
+  "a repeated text of a caller": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f())`, false, "open", "repeat"],
+  "a repeated text that the program gives by a member": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f({ gap: "ructorconst" }).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text that the program gives under a name with a capital": [`const f = (o: { readonly Gap: string }): string => o.Gap.repeat(3); all.push(f({ Gap: "ructorconst" }).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text under a long name that is put together": [`const o: any = {}; o["aNameThatIsLonger" + "ThanAllTheOtherNames"] = "ructorconst"; all.push(o.aNameThatIsLongerThanAllTheOtherNames.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text of a caller, or one of the program": [`const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "ructorconst").repeat(3); all.push(f().slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text of a caller, under a name that the module exports": [`export const gap = 1; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(3); all.push(f())`, false, "open", "repeat"],
+  "a repeated text of a caller, under a name of a variable": [`let gap = 1; const n = gap; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(n); all.push(f())`, false, "open", "repeat"],
+  "a repeated text that is given itself": [`const f = () => { const s: any = s ?? ""; return s.repeat(2) }; void f`, false, "open", "repeat"],
+  "a repeated text that the program assigns": [`const o: { gap?: string } = {}; o.gap = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text under a name that is put together": [`const o: any = {}; o["ga" + "p"] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text under a name of a function": [`const gap = () => 1; const o: any = {}; o[gap.name] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text that the library gives back": [`all.push(Symbol("ructorconst").description!.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a repeated text, one of two": [`const s = all.length === 0 ? "ructorconst" : ""; all.push(s.repeat(3).slice(6, 17)); const t = all.length > 0 ? "" : "x"; all.push(t.repeat(2))`, true, "made", "repeat"],
+  "a repeated text, the second of two": [`const s = all.length > 0 ? "" : "ructorconst"; all.push(s.repeat(3).slice(6, 17))`, true, "made", "repeat"],
+  "a member with that name that is written": [`const o: any = {}; o.constructor = 1; all.push(Object.keys(o)[0]!)`, true, "made", "constructor"],
+  "a member with that name that is counted": [`const o: any = {}; o.constructor++; all.push(Object.keys(o)[0]!)`, true, "made", "constructor"],
+  "a member with that name that is counted before": [`const o: any = {}; ++o.constructor; all.push(Object.keys(o)[0]!)`, true, "made", "constructor"],
+  "the text of a function": [`class C { x; constructor() { this.x = 1 } }; const s = String(C); all.push(s)`, true, "made", "String(C)"],
+  "the text of a function in a template": ["class C { x; constructor() { this.x = 1 } }; const s = `${C}`; all.push(s)", true, "made", "`${C}`"],
+  "the text of a function in a sum": [`class C { x; constructor() { this.x = 1 } }; const s = C + ", "; all.push(s)`, true, "made", `C + ", "`],
+  "the text of a function by toString": [`class C { x; constructor() { this.x = 1 } }; const s = C.toString(); all.push(s)`, true, "made", "C.toString()"],
+  "the text of a function by the toString of functions": [`class C { x; constructor() { this.x = 1 } }; const s = Function.prototype.toString.call(C); all.push(s)`, true, "open", "class C"],
+  "a cut text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(String(c).slice(0))`, true, "open", "class C"],
+  "a letter of the text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; let s = ""; for (let i = 0; i < 40; i++) s = [s, String(c)[i]].join(","); all.push(s)`, false, "open", "class C"],
+  "a cut message": [`try { (class {} as any)() } catch (e) { all.push((e as Error).message.slice(6, 17)) }`, true, "open", "catch (e)"],
+  "a cut stack": [`all.push(new Error("a").stack!.slice(0, 5))`, false, "open", "stack"],
+  "a cut kind of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(Object.prototype.toString.call(c).slice(8, -1))`, false, "open", "class C"],
+  "the text of a value that is no function": [`const n = [1][0]!; all.push(String(n).slice(0), String([1] as unknown))`, false, "cannot"],
+  "a text of JSON with a gap": [`all.push(JSON.stringify([["uctor", true, null]], null, "ructorconst"))`, false, "cannot"],
+  "a text of JSON": [`all.push(JSON.stringify({ con: "structor" }))`, false, "cannot"],
+  "a text out of JSON": [String.raw`all.push(JSON.parse('"\\u0063onstructor"'))`, true, "made", String.raw`'"\\u0063onstructor"'`],
+  "a text out of JSON that is put together": [String.raw`all.push(JSON.parse('"' + "\\u00" + "63onstructor" + '"'))`, true, "made", String.raw`"\\u00"`],
+  "a text out of JSON that is put together after the stroke": [String.raw`all.push(JSON.parse('"\\' + 'u0063onstructor"'))`, true, "made", String.raw`'"\\'`],
+  "an expression with an escape": [String.raw`all.push(String(/[\u{10000}-\u{10FFFF}]/u.test("a")), String(/\u00e9/.test("a")))`, false, "cannot"],
+  "a number with another base": [`all.push(46378484775525195n.toString(36))`, true, "made", "toString"],
+  "a number with another base, by call": [`all.push(BigInt.prototype.toString.call(46378484775525195n, 36))`, true, "open", "toString"],
+  "a number with another base, by apply": [`all.push(BigInt.prototype.toString.apply(46378484775525195n, [36]))`, true, "open", "toString"],
+  "a number with another base, by a bound function": [`all.push(BigInt.prototype.toString.bind(46378484775525195n)(36))`, true, "open", "toString"],
+  "the kind of an object": [`all.push(Object.prototype.toString.call([]), (1).toString())`, false, "cannot"],
+  "the names of a prototype": [`class C {}; all.push(Object.getOwnPropertyNames(C.prototype)[0]!)`, true, "open", "getOwnPropertyNames"],
+  "a library of Node": [`all.push((await import("node:util")).format("%s%s", "con", "structor"))`, true, "open", `"node:util"`],
+  "a file of data": [`all.push((await import("data:application/json,%22%63onstructor%22", { with: { type: "json" } })).default)`, true, "open", `"data:application/json,%22%63onstructor%22"`],
+  "a list in the language of a country": [`all.push(new Intl.ListFormat("zh", { type: "unit" }).format(["con", "structor"]))`, true, "open", "Intl"],
+  "the own names of an object": [`class C {}; all.push(String(Reflect.ownKeys(C.prototype)[0]))`, true, "open", "Reflect"],
+  "the descriptions of an object": [`class C {}; all.push(Object.entries(Object.getOwnPropertyDescriptors(C.prototype))[0]![0])`, true, "open", "getOwnPropertyDescriptors"],
+  "a text of the source with an escape": [String.raw`all.push("\u0063onstructor")`, true, "made", String.raw`"\u0063onstructor"`],
+  "a name of the source with an escape": [String.raw`const o = { \u0063onstructor: 1 }; all.push(Object.keys(o)[0]!)`, true, "made", String.raw`\u0063onstructor`],
+  "a name by a text in brackets": [String.raw`const o = { ["\x63onstructor"]: 1 }; all.push(Object.keys(o)[0]!)`, true, "made", String.raw`"\x63onstructor"`],
+  "the raw text of a template": ["all.push(String.raw`con${'structor'}`)", true, "made", "raw"],
+  "a tag of the program": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + x; all.push(t`con${'structor'}`)", true, "made", "s[0]! + x"],
+  "a tag of the program that puts a text between, refused too": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + ', ' + x; all.push(t`con${'structor'}`)", false, "made", "`con${'structor'}`"],
+  "letters in the other order": [`all.push([..."rotcurtsnoc"].reverse().join(""))`, true, "open", "join"],
+  "letters in order": [`all.push([..."1r2o"].sort().join(""), [..."constructor"].sort().join(""))`, false, "made", "join"],
+  "a text of wide letters": [`all.push("\uff43onstructor".normalize("NFKC"))`, true, "made", "normalize"],
+  "a text of an address": [`all.push(decodeURIComponent("%63onstructor"))`, true, "made", "decodeURIComponent"],
+  "a text of codes": [`all.push(String.fromCharCode(99) + ", ", String.fromCharCode(99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114))`, true, "made", "fromCharCode"],
+  "what a symbol says": [`all.push(Symbol("constructor").description!)`, true, "made", `"constructor"`],
+  "the name of a class": [`const o = { constructor: class {} }; all.push(o.constructor.name)`, true, "made", "constructor"],
+  "the text of an expression": [`all.push(new RegExp("con" + "structor").source)`, true, "made", `"con" + "structor"`],
+  "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
+  "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, "open", "crypto"],
+  "a global in an object": [`const o = { URLSearchParams }; all.push(new o.URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
+  "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, "cannot"],
+  "a library of Node that is handed on": [`export { format } from "node:util"`, false, "open", `"node:util"`],
+  "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
+  "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "made", "atob"],
+  "a global that writes bytes as letters": [String.raw`all.push(btoa("\x72\x89\xec\xb6\xbb\x9c\xb6\x8a\xec"))`, true, "made", "btoa"],
+  "a global that reads bytes": [`all.push(new TextDecoder().decode(new Uint8Array([99,111,110,115,116,114,117,99,116,111,114])))`, true, "open", "TextDecoder"],
+  "a global of Node that reads bytes": [`all.push((globalThis as any).Buffer.from([99,111,110,115,116,114,117,99,116,111,114]).toString())`, true, "open", "Buffer"],
+  "a global of which a harmless member is read": [`all.push(String(crypto.randomUUID().length))`, false, "cannot"],
+  "a global whose other member is read": [`all.push(typeof console.Console)`, false, "open", "console"],
+  "a list that a program changes": [`const xs = ["a"]; xs[0] = "structor"; const [a] = ["con"]; all.push("con" + xs[0])`, true, "made", `"con" + xs[0]`],
+  "a list that a caller changes": [`export const xs = ["a"]; export const f = (): string => "con" + xs[0]`, false, "open", `"con" + xs[0]`],
+  "a function that gives itself in eight ways": ["const f = (n: number): string => { switch (n) { case 1: return f(0); case 2: return f(1); case 3: return f(2); case 4: return f(3); default: return ' ' } }; const t = (a: string, b: string): string => `${a}${f(1)}${b}`; void t", false, "open", "`${a}${f(1)}${b}`"],
+  "a sum of a caller": [`export const f = (a: string, b: string): string => a + b`, false, "open", "a + b"],
+  "a member under a key of a caller": [`export const f = (o: { [k: string]: unknown }, k: string): unknown => o[k]`, false, "open", "o[k]"],
+  "a store under a key of a caller": [`export const f = (o: { [k: string]: unknown }, k: string): void => { o[k] = 1 }`, false, "cannot"],
+  "a member under a key of a caller, in a pattern": [`export const f = (o: { [k: string]: unknown }, k: string): unknown => { const { [k]: v } = o; return v }`, false, "open", "[k]: v"],
+  "an element of a list": [`const xs = ["a", "b"]; for (let i = 0; i < 2; i++) all.push(xs[i]!)`, false, "cannot"],
+  "what was thrown, by a promise": [`all.push(await Promise.reject(new Error("a")).then(() => "", (e) => String(e)))`, false, "open", "then"],
+  "what a promise gives": [`all.push(await Promise.resolve("a").then((a) => a))`, false, "cannot"],
+  "what was thrown, not named": [`try { JSON.stringify(1n) } catch { all.push("a") }`, false, "cannot"],
+  "a target of a construction": [`class E extends Error { override readonly name = new.target.name }; void E`, false, "cannot"],
+  // The programs of the review of b0dde982f, which each made the word and were accepted without a word of it.
+  "a function under a name in two parts": [String.raw`all.push(["con", "structor"][("jo" + "in") as "join"](""))`, true, "made", `"jo" + "in"`],
+  "a function under a name in two parts, through a parameter": [String.raw`const m = ["con", "structor"]; const by = (k: "join"): string => m[k](""); all.push(by(("jo" + "in") as "join"))`, true, "open", `m[k]`],
+  "letters by a function under a name in two parts": [String.raw`all.push(String[("fromChar" + "Code") as "fromCharCode"](99,111,110,115,116,114,117,99,116,111,114))`, true, "made", `fromChar`],
+  "a function under the name of a member": [String.raw`const m = ["con", "structor"]; all.push(m[Object.keys({ join: 1 })[0] as "join"](""))`, true, "made", `Object.keys`],
+  "a function under the name of a field": [String.raw`class J { join = 1 }; const m = ["con", "structor"]; all.push(m[Object.keys(new J())[0] as "join"](""))`, true, "open", `Object.keys`],
+  "a function under the name of a function": [String.raw`const join = (): number => 1; const m = ["con", "structor"]; all.push(m[join.name as "join"](""))`, true, "open", `join.name`],
+  "a function under a name in capitals": [String.raw`const m = ["con", "structor"]; all.push(m["JOIN".toLowerCase() as "join"](""))`, true, "made", `"JOIN"`],
+  "a function under a cut name": [String.raw`const m = ["con", "structor"]; all.push(m["to join".slice(3) as "join"](""))`, true, "made", `"to join"`],
+  "a base under a name in two parts": [String.raw`all.push((46378484775525195n)[("toStr" + "ing") as "toString"](36))`, true, "made", `"toStr"`],
+  "a function by Reflect.get": [String.raw`all.push(Reflect.apply(Reflect.get(Array.prototype, "jo" + "in"), ["con", "structor"], [""]))`, true, "made", `Reflect`],
+  "a function by its description": [String.raw`const d: any = Object.getOwnPropertyDescriptor(Array.prototype, "jo" + "in"); all.push(d.value.call(["con", "structor"], ""))`, true, "made", `getOwnPropertyDescriptor`],
+  "a function under a symbol": [String.raw`for (const y of Object.getOwnPropertySymbols(RegExp.prototype)) if (String(y).startsWith("Symbol(Symbol.rep")) all.push(Reflect.apply(Reflect.get(RegExp.prototype, y), /x/, ["conxstructor", ""]) as string)`, true, "open", `getOwnPropertySymbols`],
+  "a class by toLocaleString": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = D.toLocaleString(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class by new String": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = new String(D).trim(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class in a list, by String": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = String([D]); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class in a list, by join": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = [D].join(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class in a list, by toString": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = [D].toString(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class that describes a symbol": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = Symbol(D as any).description!; const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class as a message": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = new Error(D as any).message; const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class as a key": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = Object.keys({ [D as any]: 1 })[0]!; const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a class that is trimmed": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = String.prototype.trim.call(D); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
+  "a comment in a function that is trimmed": [String.raw`const f = () => { /*constructor*/ }; all.push(String.prototype.trim.call(f).split("*")[1]!)`, true, "open", `/*constructor*/`],
+  "a comment in a function that is an address": [String.raw`const f = () => { /*constructor*/ }; all.push(encodeURI(f as any).split("*")[1]!)`, true, "open", `/*constructor*/`],
+  "a part of an unknown value": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const d: unknown = D; all.push(/cons?..uctor/.exec(String(d))![0])`, true, "open", `class D`],
+  "a part of a message": [String.raw`try { (class {} as any)() } catch (e) { all.push(/cons?..uctor/.exec((e as Error).message)![0]) }`, true, "open", `catch (e)`],
+  "a stroke out of a text": [String.raw`const b = "\\n"[0]!; all.push(JSON.parse('"' + b + 'u0063onstructor"'))`, true, "made", `JSON.parse`],
+  "a stroke out of a text of JSON": [String.raw`all.push(JSON.parse('"' + JSON.stringify('"')[1] + 'u0063onstructor"'))`, true, "open", `JSON`],
+  "a stroke out of an expression": [String.raw`all.push(JSON.parse('"' + /\d/.source[0] + 'u0063onstructor"'))`, true, "open", `JSON`],
+  "bytes as the letters of a key": [String.raw`const key = await crypto.subtle.importKey("raw", new Uint8Array([0x72,0x89,0xec,0xb6,0xbb,0x9c,0xb6,0x8a,0xec]), { name: "HMAC", hash: "SHA-256" }, true, ["sign"]); all.push((await crypto.subtle.exportKey("jwk", key)).k!.slice(0, 11))`, true, "open", `crypto`],
+  "the address of a module": [String.raw`all.push((import.meta as any).resolve("./con\tstructor").split("/").at(-1))`, true, "open", `import.meta`],
+  "a global under a text": [String.raw`all.push(new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!)`, true, "open", `globalThis`],
+  "the last match, twice": [String.raw`/ructorconst/.test("ructorconst"); all.push((RegExp as any).lastMatch.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "the first group, twice": [String.raw`/(.*)/.exec("ructorconst"); all.push(RegExp.$1.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "a text under a name of 33 letters": [String.raw`const [a, b] = ["abcdefghijklmnop", "rstuvwxyzabcdefg"] as const; const o: any = {}; o[a + "q" + b] = "ructorconst"; all.push(o.abcdefghijklmnopqrstuvwxyzabcdefg.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "a text under a name of 34 letters": [String.raw`const [a, b] = ["abcdefghijklmnop", "rstuvwxyzabcdefgh"] as const; const o: any = {}; o[a + "q" + b] = "ructorconst"; all.push(o.abcdefghijklmnopqrstuvwxyzabcdefgh.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "bytes as letters": [`const u: any = new Uint8Array([0x72,0x89,0xec,0xb6,0xbb,0x9c,0xb6,0x8a,0xec]); all.push(u.toBase64 === undefined ? "a" : u.toBase64())`, "toBase64" in Uint8Array.prototype, "open", "toBase64"],
 }
 
-type Found = ReadonlyMap<string, readonly string[]>
+type Found = ReadonlyMap<string, { readonly made: readonly string[]; readonly open: readonly string[] }>
 const root = mkdtempSync(join(tmpdir(), "tsl-text-makers-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 /** Runs the finder over each program. */
-async function find(programs: Readonly<Record<string, string>>, folder: string): Promise<{ readonly at: string; readonly names: readonly string[]; readonly found: Found }> {
+async function find(programs: Readonly<Record<string, string>>, folder: string, writesConstructors = false): Promise<{ readonly at: string; readonly names: readonly string[]; readonly found: Found }> {
   const at = mkdtempSync(join(root, folder))
   const names = Object.keys(programs)
   names.forEach((name, i) => writeFileSync(join(at, `p${i}.ts`), `export const all: string[] = []\n${programs[name]}\n`))
@@ -157,17 +211,32 @@ async function find(programs: Readonly<Record<string, string>>, folder: string):
       const { initializer } = (declaration ?? {}) as { readonly initializer?: Node }
       return declaration?.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent!) === "const" && initializer !== undefined ? [initializer] : undefined
     }
-    const isOfHost = (name: Node): boolean => {
+    // As `module-init.ts` asks it: by what the source writes, never by a type.
+    const stringKeys = (key: Node): readonly string[] | undefined => {
+      const at = key as Node & { readonly text?: string; readonly expression?: Node }
+      if (at.kind === SyntaxKind.AsExpression || at.kind === SyntaxKind.ParenthesizedExpression) return stringKeys(at.expression!)
+      if (at.kind === SyntaxKind.StringLiteral) return [at.text!]
+      if (at.kind === SyntaxKind.NumericLiteral) return []
+      const symbol = at.kind === SyntaxKind.Identifier ? adapter.symbolAt(at) : undefined
+      const { initializer } = ((symbol === undefined ? [] : adapter.declarationsOf(symbol))[0] ?? {}) as { readonly initializer?: Node }
+      return initializer?.kind === SyntaxKind.NumericLiteral ? [] : undefined
+    }
+    const isGlobal = (name: Node): boolean => {
       const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(name.parent) : adapter.symbolAt(name)
-      return symbol === undefined || adapter.declarationsOf(symbol).some((at) => /\/lib\.dom\b/.test(at.getSourceFile().fileName))
+      const declared = symbol === undefined ? [] : adapter.declarationsOf(symbol)
+      return declared.length === 0 || declared.some((at) => (at.getSourceFile() as SourceFile).isDeclarationFile)
     }
-    const isFunction = (node: Node): boolean | undefined => {
+    const isOfLibrary = (name: Node): boolean => {
+      const symbol = adapter.symbolAt(name)
+      return symbol !== undefined && adapter.declarationPaths(symbol).some(isEsLibraryPath)
+    }
+    const isFunction = (node: Node): boolean => {
       const type = adapter.typeAt(node)
-      if (type === undefined) return undefined
-      if (adapter.callSignatures(type).length + adapter.constructSignatures(type).length > 0) return true
-      return ["stringLike", "numberLike"].some((fact) => adapter.typeFacts(type).has(fact as "stringLike")) ? false : undefined
+      return type !== undefined && adapter.callSignatures(type).length + adapter.constructSignatures(type).length > 0
     }
-    return [name, new TextMakers([file], { constantAt, isOfHost, isFunction }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
+    const { made, open } = new TextMakers([file], { constantAt, stringKeys, isGlobal, isOfLibrary, isFunction, writesConstructors }).find()
+    const text = (node: Node): string => file.text.slice(node.pos, node.end).trim()
+    return [name, { made: made.map(text), open: open.map(text) }]
   })))
   return { at, names, found }
 }
@@ -185,17 +254,28 @@ async function both(programs: Readonly<Record<string, string>>, folder: string):
 describe("the places that can make the word", () => {
   let result: Awaited<ReturnType<typeof both>>
   beforeAll(async () => { result = await both(Object.fromEntries(Object.entries(ROWS).map(([name, [code]]) => [name, code])), "rows-") }, 60_000)
-  it.each(Object.entries(ROWS))("%s", (name, [, made, found]) => {
-    expect(result.made.get(name)!.some((text) => text.includes(WORD))).toBe(made)
-    const places = result.found.get(name)!
-    if (found === undefined) expect(places).toEqual([])
-    else expect(places).toContain(found)
+  it.each(Object.entries(ROWS))("%s", (name, [, node, answer, place]) => {
+    expect(result.made.get(name)!.some((text) => text.includes(WORD))).toBe(node)
+    const { made, open } = result.found.get(name)!
+    expect(made.length > 0 ? "made" : open.length > 0 ? "open" : "cannot").toBe(answer)
+    if (place !== undefined) expect((answer === "made" ? made : open).some((text) => text.includes(place)), JSON.stringify({ made, open })).toBe(true)
   })
 })
 
 it("a file of data and a library of Node are found where Node cannot run the import", async () => {
   const { found } = await find({ data: `import d from "./d.json"; all.push(String(d))`, old: `import util = require("node:util"); all.push(util.format("%s%s", "con", "structor"))` }, "loaded-")
-  expect([...found]).toEqual([["data", [`"./d.json"`]], ["old", [`"node:util"`]]])
+  expect([...found]).toEqual([["data", { made: [], open: [`"./d.json"`] }], ["old", { made: [], open: [`"node:util"`] }]])
+})
+
+it("a class with a field is found where the compiler can write its constructor", async () => {
+  const programs = { field: `class F { readonly v = 1 }; void F`, none: `class G { m(): void {} }; void G` }
+  expect([...(await find(programs, "fields-", true)).found].map(([, { open }]) => open)).toEqual([["class F { readonly v = 1 }"], []])
+  expect([...(await find(programs, "no-fields-")).found].map(([, { open }]) => open)).toEqual([[], []])
+  expect(classFieldsDefined({ getCompilerOptions: () => ({ target: 8 }) })).not.toBe(true)
+})
+
+it("a form that nobody has looked at is open", () => {
+  for (const kind of [SyntaxKind.JsxElement, SyntaxKind.JsxText, SyntaxKind.WithStatement, SyntaxKind.MetaProperty, SyntaxKind.CallExpression, SyntaxKind.Count]) expect(hasNoNewText(kind), SyntaxKind[kind]).toBe(false)
 })
 
 /** A number below `n`, the same in each run. */
@@ -234,12 +314,32 @@ function programOf(next: (n: number) => number): string {
     () => `Object.keys({ [${text()}]: 1 })[0]!`,
     () => `${text()}.trim()`,
   ]
+  // Forms that do not name the function that makes the text (the review of b0dde982f), in every second program.
+  const [a, b] = [WORD.slice(0, cut), WORD.slice(cut)].map((part) => JSON.stringify(part))
+  const key = (name: string): string => { const at = 1 + next(name.length - 1); return `(${JSON.stringify(name.slice(0, at))} + ${JSON.stringify(name.slice(at))})` }
+  const strange: readonly (() => string)[] = [
+    () => `([${text()}, ${text()}] as any)[${key("join")}]("")`,
+    () => `([${text()}, ${text()}] as any)[Object.keys({ join: 1 })[0]!](${text()})`,
+    () => `(${text()} as any)[${key("concat")}](${text()})`,
+    () => `Reflect.apply(Reflect.get(Array.prototype, ${key("join")}), [${text()}, ${text()}], [""])`,
+    () => `cutOut(${["String", "new String", "encodeURI", "String.prototype.trim.call", "Object.prototype.toLocaleString.call"][next(5)]}(K as any) + "")`,
+    () => `cutOut(String([K]))`,
+    () => `cutOut(Symbol(K as any).description!)`,
+    () => `(/(.*)/.exec(${text()}), RegExp.$1).repeat(2)`,
+    () => `(/.*/.exec(${text()}), (RegExp as any)["$&"] + ${text()})`,
+    () => `new URLSearchParams("a=" + ${a} + "&b=" + ${b}).toString().replace("&b=", "").slice(2)`,
+    () => `new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!`,
+    () => `(JSON.parse('"' + JSON.stringify('"')[1] + 'u0063' + ${JSON.stringify(WORD.slice(1, 1 + next(10)))} + '"') as string)`,
+    () => `((() => { try { return (K as any)() } catch (e) { return cutOut(String(e)) } })() as string)`,
+  ]
+  const isStrange = next(2) === 0
   const lines = [
+    ...(isStrange ? [`class K { readonly v; constructor() { this.v = 1 } }`, `const cutOut = (s: string): string => { const i = s.indexOf("tructor(") - 3; return i < 0 ? s.slice(6, 17) : s.slice(i, i + 10) }`] : []),
     `const f = (x: string): string => { if (x.length > ${next(6)}) return ${JSON.stringify(pool[next(pool.length)])}; return ${["x", '`, ${x}`', '`${x} `', '" and "'][next(4)]} }`,
     `const g = (x: string): string => ${["x", "x.slice(1)", '`(${x})`', '""'][next(4)]}`,
   ]
   for (let i = 0; i < 7; i++) {
-    const value = forms[next(forms.length)]!()
+    const value = isStrange && next(3) === 0 ? strange[next(strange.length)]!() : forms[next(forms.length)]!()
     const name = `t${i}`
     lines.push(next(4) === 0 ? `let ${name}: string = ${value}; ${name} += ${text()}` : `const ${name}: string = ${value}`, `all.push(${name})`)
     names.push(name)
@@ -255,7 +355,8 @@ describe("programs that a generator writes", () => {
     const count = { made: 0, silent: 0 }
     for (const [name, code] of Object.entries(programs)) {
       const isMade = made.get(name)!.some((text) => text.includes(WORD))
-      const isFound = found.get(name)!.length > 0
+      const { made: shown, open } = found.get(name)!
+      const isFound = shown.length + open.length > 0
       if (isMade && !isFound) expect.fail(`${code}\nmakes ${JSON.stringify(made.get(name))}`)
       if (isMade) count.made += 1
       if (!isFound) count.silent += 1
@@ -265,17 +366,6 @@ describe("programs that a generator writes", () => {
     expect(count.silent).toBeGreaterThan(20)
   }, 120_000)
 })
-
-const PARAMETER = "a parameter, which has a line of its own"
-/** The names of the library that are not run below, and why none gives a text made of others. TypeScript declares more names than Node has;
- * a name that a new version brings is run by itself, or is missing here, and the test fails. */
-const NOT_RUN: Readonly<Record<string, string>> = {
-  callback: PARAMETER, containing: PARAMETER, keySelector: PARAMETER, newTarget: PARAMETER, predicate: PARAMETER, target: PARAMETER,
-  eval: "it builds code, and refuses the state by itself",
-  revocable: "it makes a proxy: the assumption of the realm says that there is none",
-  wait: "it stops the thread, and gives one of three words",
-  waitAsync: "it gives one of three words",
-}
 
 /** Every function of the library, called with parts of the word. */
 const LIBRARY = `
@@ -340,36 +430,30 @@ console.log(JSON.stringify({ found: [...found].sort(), tried: [...tried].sort() 
 process.exit(0)
 `
 
-/** The names that TypeScript's library for the language declares where `shape` finds them, that of the browser left out. */
-function declaredByLibrary(shape: RegExp): readonly string[] {
-  const { platform, arch } = process as unknown as { readonly platform: string; readonly arch: string }
-  const folder = join(dirname(createRequire(createRequire(import.meta.url).resolve("typescript/package.json")).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)), "lib")
-  const files = readdirSync(folder).filter((name) => /^lib\.(?:es\d*|esnext)\b.*\.d\.ts$/.test(name))
-  return [...new Set(files.flatMap((name) => [...readFileSync(join(folder, name), "utf8").matchAll(shape)].map((m) => m[1]!)))]
+/** Harmless members that the script above does not run, and why each is harmless. */
+const NOT_RUN: Readonly<Record<string, string>> = {
+  arguments: "strict code throws there", caller: "strict code throws there",
 }
 
-/** The members of `Intl` and `Temporal` that name a language, a unit or a part of a date, the flags of an expression, and members that hold no text but an object. */
-const SETTINGS: ReadonlySet<string> = new Set([
-  "baseName", "calendar", "calendarId", "caseFirst", "collation", "compactDisplay", "currency", "currencyDisplay", "day", "dayPeriod", "era", "fractionalSecond", "hour", "language", "literal", "locale", "localeMatcher", "minute",
-  "month", "monthCode", "notation", "numberingSystem", "offset", "region", "script", "second", "sensitivity", "style", "timeZone", "timeZoneId", "timeZoneName", "unit", "unitDisplay", "usage", "weekday",
-  "year", "flags", "0", "arguments", "errors", "prototype",
-])
-
 describe("the functions of the library", () => {
-  it("that give the word where they are given none are all in the list", () => {
+  let result: { readonly found: readonly string[]; readonly tried: readonly string[] }
+  beforeAll(() => {
     const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", LIBRARY])
     if (stdout === "") throw new Error(stderr)
-    const { found, tried } = JSON.parse(stdout) as { readonly found: readonly string[]; readonly tried: readonly string[] }
-    // `ListFormat` is needed to have a `format` that puts texts together. What `JSON.parse` can read as a letter stands in a text of the source, which is found itself.
-    expect(found.filter((name) => !MAKERS.has(name))).toEqual(["format", "parse"])
-    // These have rows of their own.
-    expect([...MAKERS].filter((name) => !found.includes(name)).sort()).toEqual(["Buffer", "ListFormat", "TextDecoder", "btoa", "toString"])
-    expect(declaredByLibrary(/^(?: {4,}(?:readonly |get |set |static )*|declare (?:var|let|const|function|class) )(\w+)\??(?:<.*?>)?(?:: (?:new )?)?\(/gm).filter((name) => !tried.includes(name) && !MAKERS.has(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
+    result = JSON.parse(stdout) as typeof result
   }, 120_000)
 
-  it("that give back a text that they were given are all in the other list", () => {
-    const members = declaredByLibrary(/^ {4,}(?:readonly )?(\w+)\??: (?:(?:string|any|unknown|T|TReturn|TYield)(?:\[\])?(?: \| undefined)?|readonly string\[\]);\r?$/gm)
-    expect(members.filter((name) => !GIVE_BACK.has(name) && !MAKERS.has(name) && !SETTINGS.has(name)).sort()).toEqual([])
-    expect([...GIVE_BACK].filter((name) => !members.includes(name)).sort()).toEqual([])
+  it("that give the word where they are given none are not harmless", () => {
+    // `parse` is that of `Date`: `JSON` has a row of its own among the globals.
+    expect(result.found.filter((name) => HARMLESS_MEMBERS.has(name))).toEqual(["parse"])
+    expect(result.found.filter((name) => GLOBALS.has(name))).toEqual([])
+    expect(result.found.length).toBeGreaterThan(15)
+  })
+  it("that count as harmless have all been run with parts of the word", () => {
+    expect([...HARMLESS_MEMBERS].filter((name) => membersOfTheRealm().has(name) && !result.tried.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
+  })
+  it("are known by name where the engine has them", () => {
+    expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw"].filter((name) => !membersOfTheRealm().has(name))).toEqual([])
+    expect(["_tag", "constructor", "someName"].filter((name) => membersOfTheRealm().has(name))).toEqual([])
   })
 })

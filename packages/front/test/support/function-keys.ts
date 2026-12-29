@@ -623,7 +623,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(PRICE, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, under the condition", 1, "conditional"),
   ...rows(STILL_REFUSED, (body) => program(`const box: { d: object } = { d: C }; ${body}`), "no Function, refused", 1, "refused"),
   // (It puts two texts together with nothing between them.)
-  ...rows(STILL_REFUSED, (body) => withoutName(`const box: { d: object } = { d: C }; ${body}`), "no Function, and the program cannot make the name", 1, "conditional").map((row) => (row.name.endsWith("a text with a brand") ? { ...row, status: "refused" as const } : row)),
+  ...rows(STILL_REFUSED, (body) => withoutName(`const box: { d: object } = { d: C }; ${body}`), "no Function, and the program cannot make the name", 1, "conditional"),
   ...rows(SEEN_CALLED, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   ...rows(SEEN_STEPS, (body) => program(`let leak: any; void leak; ${body}`), "called in sight", 2, "refused"),
   { name: "called in sight: an argument, in another file and by another name", text: RENAMED, other: CALLS_RENAMED, node: 2, status: "refused" },

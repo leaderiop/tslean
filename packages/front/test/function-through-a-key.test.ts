@@ -60,7 +60,7 @@ describe("Function out of keys that nobody knows", () => {
     expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status === "conditional" ? "extracted" : status)
     // The entry stands at the claim that needs it, and names the line of the read.
     const line = PROGRAMS[at]!.text.split("\n").findIndex((l) => l.startsWith("export const evil")) + 1
-    const entries = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:keyed-reads.read.1").map(({ note }) => note.includes(`: a.ts:${line}`))
+    const entries = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:keyed-reads.read.1").map(({ note }) => new RegExp(`(?:: |read at )a\\.ts:${line}\\b`).test(note))
     expect(entries).toEqual(status === "conditional" ? [true] : [])
   })
 })

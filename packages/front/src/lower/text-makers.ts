@@ -1,58 +1,49 @@
 import { pushAll } from "@ts-lean/tsir"
 import { CheckerPanicError, SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
+import { hasNoNewText, membersOfTheRealm, HARMLESS_MEMBERS, GLOBALS } from "./text-harmless.ts"
 import { isOfNode } from "./node-modules.ts"
-import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, isAssignmentTarget, isFunctionLike, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
- * Whether the program can make the text "constructor" itself (T-P6-585, EL-COMP-005 §2.1).
+ * Where a program can get the text "constructor" from (T-P6-585, EL-COMP-005 §2.1). Three answers for each place of its code:
  *
- * A read under a key that the source does not show can give the built-in Function only where the key is that text. If no code of the program
- * can make it, a caller, a package or the host has given it, and the read is a condition of the claims.
+ * - it makes the word: the source has it, or shows the texts and the function that give it. The reads under a key then refuse the state;
+ * - it cannot make it, and `text-harmless.ts` or a rule here says why;
+ * - it is open: everything else. The claims then rest on a condition that names the place.
  *
- * Not one value is followed. The question is asked of all code of the program at once, and the answer rests on one fact that every step
- * keeps: no text of the program has the word in it. A part of such a text has it neither, so only these can break it: a text or a name in
- * the source that has it, two texts that are put together so that it can stand across the seam, and a function of the library that gives new
- * letters. The last are found by their names, wherever they stand: to call one, code has to name it.
+ * Not one value is followed. The question is asked of all code of the program at once, and the second answer rests on one fact that every
+ * step keeps: no text of the program has the word in it. A part of such a text has it neither. So nothing but these can break it, and each is a place: a
+ * text or a name in the source that has it, two texts that are put together so that it can stand across the seam, a function that gives new
+ * letters, a text that the engine writes (the source of a function, a message), and what the host makes. What a caller or a package gives has no
+ * place here; the condition says so.
  *
- * Two texts of the engine can have it: the source of a function and the message of an error. A function that is turned into a text is a place,
- * and so are a value of a type that can hide one and a message, where the same expression cuts the text. A text of these that is cut in another
- * place is not seen.
+ * No answer "it cannot" rests on a type, for a cast can claim any.
  */
 const WORD = "constructor"
+const fold = (text: string): string => text.toUpperCase().toLowerCase()
+/** The word in the text of a file, in any letters that {@link fold} makes into it. */
+const IN_A_SOURCE = /con(?:st|[\ufb05\ufb06])ructor/giu
 
-/** The functions of the library that can give the word where nothing that they are given has it. `join`, `replace`, `repeat` and `toString`
- * are among them, but for the calls that {@link TextMakers.isHarmless} knows. */
-export const MAKERS: ReadonlySet<string> = new Set([
-  // They put texts together.
-  "join", "concat", "ListFormat", "padStart", "padEnd", "repeat", "replace", "replaceAll", "raw",
-  // They read a text as the writing of another one, or a number as letters.
-  "toString", "normalize", "fromCharCode", "fromCodePoint", "decodeURI", "decodeURIComponent", "unescape", "atob", "btoa", "TextDecoder", "Buffer",
-  // They give the names of what the library holds.
-  "getOwnPropertyNames", "getOwnPropertyDescriptors", "ownKeys",
-])
-
-/** The globals of the host that give no text made of what they are given, and not the global object, out of which a name that the source
- * shows somewhere (`eval`) is enough. Every other global that is not of the language counts. */
-const HARMLESS_OF_HOST: ReadonlySet<string> = new Set([
-  "console", "crypto", "performance", "setTimeout", "setInterval", "setImmediate", "clearTimeout", "clearInterval", "clearImmediate", "queueMicrotask", "structuredClone",
-  "AbortController", "AbortSignal", "TextEncoder",
-])
-
-/** They give a part of a text, or the text with another one in it. */
-const CUTS: ReadonlySet<string> = new Set(["slice", "substring", "substr", "at", "charAt", "split", "match", "matchAll"])
-/** The members of what the library makes that can hold a text of the program. */
-export const GIVE_BACK: ReadonlySet<string> = new Set(["cause", "description", "error", "input", "message", "name", "reason", "segment", "source", "stack", "suppressed", "value"])
-
-/** How far into the word a text can have come at its end, one bit for each number of letters. A word of more than 31 shares bits: it is found too
- * early, never missed. */
+/** How far into the word a text can have come at its end, one bit for each number of letters. */
 type State = number
 const START: State = 0
-const fold = (text: string): string => text.toUpperCase().toLowerCase()
+const DONE: State = 1 << WORD.length
+/** After any text that does not have the word. */
+const ANYWHERE: State = DONE - 2
+const isDone = (state: State): boolean => (state & DONE) !== 0
+
+/** What stands for a text that the source does not show: any text without the word, or one of the texts that the program writes. With the
+ * first a place that never comes to the word cannot make it. With the second a place that does is shown to make it. */
+type Unknown = "any" | "written"
 
 type View = Node & {
   readonly expression?: Node
+  readonly argumentExpression?: Node
   readonly arguments?: readonly Node[]
+  readonly elements?: readonly Node[]
+  readonly properties?: readonly Node[]
+  readonly members?: readonly Node[]
   readonly name?: Node
   readonly propertyName?: Node
   readonly body?: Node
@@ -64,6 +55,8 @@ type View = Node & {
   readonly head?: Node
   readonly literal?: Node
   readonly initializer?: Node
+  readonly variableDeclaration?: Node
+  readonly dotDotDotToken?: Node
   readonly modifiers?: readonly Node[]
   readonly templateSpans?: readonly Node[]
 }
@@ -74,175 +67,288 @@ const DEPTH = 50
 export interface MakerFacts {
   /** What the `const` holds that a name names; `undefined`: it names something else. */
   readonly constantAt: (name: Node) => readonly Node[] | undefined
-  /** The name is a global that neither the program nor the library of the language declares. */
-  readonly isOfHost: (name: Node) => boolean
-  /** Whether the type of the node says that it is a function, that it is none, or neither. */
-  readonly isFunction: (node: Node) => boolean | undefined
+  /** The names that a key can be, by what the source writes; `undefined`: any. A number and a symbol name none. */
+  readonly stringKeys: (key: Node) => readonly string[] | undefined
+  /** The program does not declare the variable that the name names. */
+  readonly isGlobal: (name: Node) => boolean
+  /** The library of the language declares the member that the name names. */
+  readonly isOfLibrary: (name: Node) => boolean
+  /** The type of the node says that it is a function. Only for the answer that a place makes the word. */
+  readonly isFunction: (node: Node) => boolean
+  /** The compiler may move the fields of a class into a constructor that it writes itself. */
+  readonly writesConstructors: boolean
 }
+
+export interface TextPlaces {
+  /** The source shows that the word is made here. */
+  readonly made: readonly Node[]
+  /** The source does not show that it is not. */
+  readonly open: readonly Node[]
+}
+type Answer = "made" | "open" | "harmless"
+
+/** A value that the source shows whole. */
+interface Shown {
+  readonly is: unknown
+  /** Nothing can have changed it: it does not come out of a list or an object that has a name. */
+  readonly isSure: boolean
+}
+const sure = (is: unknown): Shown => ({ is, isSure: true })
 
 export class TextMakers {
   readonly #files: readonly SourceFile[]
   readonly #facts: MakerFacts
-  readonly #word: string
-  readonly #done: State
-  /** After any text that does not have the word. */
-  readonly #anywhere: State
   #depth = 0
+  /** The texts that the program writes. */
+  readonly #written = new Set<string>()
+  #hasSource = false
   /** The state after a node, by the node and the state before it. */
-  readonly #known = new Map<Node, Map<State, State>>()
+  readonly #known: Readonly<Record<Unknown, Map<Node, Map<State, State>>>> = { any: new Map(), written: new Map() }
+  readonly #afterWritten = new Map<State, State>()
+  readonly #shown = new Map<Node, Shown | undefined>()
 
-  constructor(files: readonly SourceFile[], facts: MakerFacts, word: string = WORD) {
+  constructor(files: readonly SourceFile[], facts: MakerFacts) {
     this.#files = files
     this.#facts = facts
-    this.#word = fold(word)
-    this.#done = 1 << word.length
-    this.#anywhere = this.#done - 2
   }
 
-  #through(state: State, text: string): State {
-    let at = state
-    let done = 0
-    for (const letter of fold(text)) {
-      let next = 0
-      for (let n = 0; n < this.#word.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && this.#word[n] === letter) next |= 1 << (n + 1)
-      done |= next & this.#done
-      at = next & ~this.#done
-    }
-    return at | done | (state & this.#done)
-  }
-  /** Any text without the word: it can end one that has begun. */
-  #throughAny(state: State): State {
-    return this.#anywhere | (state === START ? 0 : this.#done)
-  }
-
-  /** The places of the program that can make the word, or that hand on the global object. */
-  find(): readonly Node[] {
+  find(): TextPlaces {
     const nodes: Node[] = []
+    const made: Node[] = []
+    const open: Node[] = this.#files.flatMap(functionsWithTheWord)
+    this.#hasSource = open.length > 0
     for (const file of this.#files) {
       const queue = children(file)
       for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
         if (isNoCode(at)) continue
         nodes.push(at)
+        if (TEXTS.has(at.kind)) this.#written.add(textOf(at) ?? "")
         pushAll(queue, children(at))
       }
     }
-    return nodes.filter((at) => {
-      try {
-        return this.#makes(at)
-      } catch (error) {
-        // What the checker does not say counts as a place (T-CHK-13).
-        if (!(error instanceof CheckerPanicError)) throw error
-        return true
-      }
-    })
+    for (const at of nodes) {
+      const answer = this.#answer(at)
+      if (answer !== "harmless") (answer === "made" ? made : open).push(at)
+    }
+    return { made, open }
   }
 
-  #makes(at: Node): boolean {
+  #answer(at: Node): Answer {
+    try {
+      return this.#judge(at)
+    } catch (error) {
+      // What the checker does not say refuses (T-CHK-13).
+      if (!(error instanceof CheckerPanicError)) throw error
+      return "made"
+    }
+  }
+
+  /** Every form of code has a line here or in {@link hasNoNewText}; one that has none is open. */
+  #judge(at: Node): Answer {
     const text = textIn(at)
-    if (text !== undefined && (fold(text).includes(this.#word) || this.#hasEscape(text))) return !isOnlyRead(at)
-    if (isAccessed(at) && (text === "message" || text === "stack") && isCut(at.parent!)) return true
-    if (text !== undefined && MAKERS.has(text) && isMember(at, text)) return !this.#isHarmless(at, text)
-    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text)
-    if (text !== undefined && at.kind === SyntaxKind.Identifier) return isGlobalName(at) && !HARMLESS_OF_HOST.has(text) && this.#facts.isOfHost(at)
-    if (turnedIntoText(at).some((value) => { const is = this.#facts.isFunction(value); return is === true || (is === undefined && isCut(at)) })) return true
-    if (at.kind === SyntaxKind.TemplateExpression) return (this.#after(START, at) & this.#done) !== 0
-    return at.kind === SyntaxKind.BinaryExpression && ADDS.has(view(at).operatorToken!.kind) && (this.#sum(START, at) & this.#done) !== 0
+    if (text !== undefined && hasWord(text)) return isOnlyRead(at) ? "harmless" : "made"
+    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text) ? "open" : "harmless"
+    if (this.#hasSource && turnedIntoText(at).some((from) => this.#facts.isFunction(from))) return "made"
+    const shown = COMPUTES.has(at.kind) ? this.#computes(at) : undefined
+    if (shown !== undefined && hasWord(shown.is)) return "made"
+    if (shown?.isSure === true && typeof shown.is !== "object") return "harmless"
+    switch (at.kind) {
+      case SyntaxKind.Identifier:
+        return isVariable(at) && this.#facts.isGlobal(at) ? this.#global(at, textOf(at)!) : "harmless"
+      case SyntaxKind.PropertyAccessExpression: {
+        const { expression, name } = view(at)
+        const from = strip(expression!)
+        return textOf(from) === "globalThis" && this.#facts.isGlobal(from) ? this.#global(at, textOf(name)!) : this.#access(at)
+      }
+      case SyntaxKind.ElementAccessExpression:
+        return this.#access(at)
+      case SyntaxKind.BindingElement: {
+        const { propertyName, name, dotDotDotToken } = view(at)
+        // Of a list, or the rest, which holds enumerable members only: none of the library is one.
+        if (at.parent!.kind !== SyntaxKind.ObjectBindingPattern || dotDotDotToken !== undefined) return "harmless"
+        return this.#members(this.#namesOf(propertyName ?? name!), undefined)
+      }
+      case SyntaxKind.PropertyAssignment:
+      case SyntaxKind.ShorthandPropertyAssignment:
+        return isAssignmentTarget(at.parent!) ? this.#members(this.#namesOf(view(at).name!), undefined) : "harmless"
+      case SyntaxKind.CallExpression:
+        // A module whose name is not in sight.
+        return view(at).expression!.kind === SyntaxKind.ImportKeyword && textIn(view(at).arguments![0]!) === undefined ? "open" : "harmless"
+      case SyntaxKind.TemplateExpression:
+        return this.#seam((unknown) => this.#after(START, at, unknown))
+      case SyntaxKind.BinaryExpression:
+        return ADDS.has(view(at).operatorToken!.kind) ? this.#seam((unknown) => this.#sum(START, at, unknown)) : "harmless"
+      case SyntaxKind.CatchClause:
+        // The engine writes a message such as "x is not a constructor", and throws it from any line.
+        return view(at).variableDeclaration === undefined ? "harmless" : "open"
+      case SyntaxKind.ClassDeclaration:
+      case SyntaxKind.ClassExpression:
+        return this.#facts.writesConstructors && view(at).members!.some(isField) ? "open" : "harmless"
+      default:
+        // `new.target`; `import.meta` is of the host.
+        if (at.kind === SyntaxKind.MetaProperty && textOf(view(at).name) === "target") return "harmless"
+        return hasNoNewText(at.kind) ? "harmless" : "open"
+    }
   }
 
-  /** The name of a maker stands in a call that cannot make the word. */
-  #isHarmless(name: Node, text: string): boolean {
-    const access = name.parent
-    if (access?.kind !== SyntaxKind.PropertyAccessExpression || !same(view(access).name, name)) return false
-    const callee = outermost(access)
-    const call = callee.parent
-    if (call === undefined) return false
-    const args = call.kind === SyntaxKind.CallExpression && same(view(call).expression, callee) ? view(call).arguments! : undefined
-    const between = (text: Node): boolean => (this.#throughAny(this.#after(this.#anywhere, text)) & this.#done) === 0
-    switch (text) {
+  /** `at` stands for the global `name`: it is that name, or `globalThis.name`. */
+  #global(at: Node, name: string): Answer {
+    const whole = outermost(at)
+    const user = whole.parent!
+    const isUsed = same(view(user).expression, whole)
+    if (isUsed && user.kind === SyntaxKind.CallExpression && this.#computes(user)?.isSure === true) return "harmless"
+    const members = GLOBALS.get(name)
+    if (members === "all") return "harmless"
+    if (!isUsed || user.kind !== SyntaxKind.PropertyAccessExpression) return "open"
+    // The access is asked itself.
+    if (name === "globalThis") return "harmless"
+    const member = textOf(view(user).name)!
+    if (members?.has(member) === true) return "harmless"
+    const call = callOf(user)
+    if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
+    // `Reflect.get(o, k)`, which reads as `o[k]` does.
+    return name === "Reflect" && (member === "get" || member === GETS_DESCRIPTION) ? this.#readByCall(call) : "open"
+  }
+
+  #access(at: Node): Answer {
+    const { name, argumentExpression } = view(at)
+    if (storedInto(at)) return "harmless"
+    return this.#members(name === undefined ? this.#keysOf(argumentExpression!) : [textOf(name)!], at)
+  }
+  #readByCall(call: Node | undefined): Answer {
+    const args = call === undefined ? [] : view(call).arguments!
+    return args.length < 2 || args.some(isSpread) ? "open" : this.#members(this.#keysOf(args[1]!), undefined)
+  }
+
+  /** The names that a key can be; `undefined`: any. */
+  #keysOf(key: Node): readonly string[] | undefined {
+    const shown = this.#shows(key, "any")
+    return shown === undefined ? this.#facts.stringKeys(key) : [String(shown.is)]
+  }
+  #namesOf(name: Node): readonly string[] | undefined {
+    return name.kind === SyntaxKind.ComputedPropertyName ? this.#keysOf(view(name).expression!) : [textOf(name) ?? ""]
+  }
+
+  /** What a member under one of the names can do to texts, whatever it is read out of. `access`: where it is read, if by an access. */
+  #members(names: readonly string[] | undefined, access: Node | undefined): Answer {
+    if (names === undefined) return "open"
+    const answers = names.map((name) => this.#member(name, access))
+    return answers.find((answer) => answer === "made") ?? answers.find((answer) => answer === "open") ?? "harmless"
+  }
+  #member(name: string, access: Node | undefined): Answer {
+    if (HARMLESS_MEMBERS.has(name)) return "harmless"
+    const call = access === undefined ? undefined : callOf(access)
+    if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
+    const args = call === undefined ? undefined : view(call).arguments!
+    const isPlain = args !== undefined && !args.some(isSpread)
+    switch (name) {
       case "toString":
-        // `Object.prototype.toString.call(x)`: a number is given its base by a second argument.
-        return args === undefined ? textOf(view(call).name) === "call" && view(outermost(call).parent!).arguments?.length === 1 : args.length === 0
+        // A number is given its base. The source of a function has its own place.
+        if (isPlain && args.length === 0) return "harmless"
+        return access !== undefined && isCalledByCall(access) ? "harmless" : "open"
+      case "then":
+        // The second function is given what was thrown.
+        return isPlain && args.length < 2 ? "harmless" : "open"
+      case GETS_DESCRIPTION:
+        return this.#readByCall(call)
       case "join":
-        return args !== undefined && (args.length === 0 || between(args[0]!))
+        if (isPlain) return args.length === 0 ? "harmless" : this.#joined(args[0]!)
+        break
       case "repeat":
         // The word does not begin with letters that it ends with, so where the text three times has it, the text twice has it.
-        return args !== undefined && (this.#repeated(view(access).expression!) & this.#done) === 0
+        if (isPlain) return this.#seam((unknown) => this.#twice(view(access!).expression!, unknown))
+        break
       default:
-        return false
     }
+    if (PUTS_TOGETHER.has(name)) return isDone(this.#listed((state) => state)) ? "made" : "open"
+    return membersOfTheRealm().has(name) || (access !== undefined && view(access).name !== undefined && this.#facts.isOfLibrary(view(access).name!)) ? "open" : "harmless"
   }
 
+  #seam(after: (unknown: Unknown) => State): Answer {
+    if (!isDone(after("any"))) return "harmless"
+    return isDone(after("written")) ? "made" : "open"
+  }
+  #joined(by: Node): Answer {
+    if (!isDone(this.#throughUnknown(this.#after(ANYWHERE, by, "any"), "any"))) return "harmless"
+    return isDone(this.#listed((state) => this.#after(state, by, "written"))) ? "made" : "open"
+  }
+  /** The state after a list of texts that the program writes, in any order and number, with something `between` two of them. */
+  #listed(between: (state: State) => State): State {
+    let state = this.#throughUnknown(START, "written")
+    for (;;) {
+      const next = state | this.#throughUnknown(between(state), "written")
+      if (next === state) return state
+      state = next
+    }
+  }
   /** The state after a text that stands twice. */
-  #repeated(node: Node): State {
+  #twice(node: Node, unknown: Unknown): State {
     const at = strip(node)
-    const { whenTrue, whenFalse, left, right, operatorToken } = view(at)
-    if (at.kind === SyntaxKind.ConditionalExpression) return this.#repeated(whenTrue!) | this.#repeated(whenFalse!)
-    if (operatorToken?.kind === SyntaxKind.QuestionQuestionToken) return this.#repeated(left!) | this.#repeated(right!)
-    const values = at.kind === SyntaxKind.Identifier ? this.#facts.constantAt(at) : undefined
-    if (values !== undefined && this.#depth < DEPTH) {
-      this.#depth += 1
-      const state = values.reduce((all, value) => all | this.#repeated(value), START)
-      this.#depth -= 1
-      return state
-    }
-    return this.#isGiven(at) ? START : this.#after(this.#after(START, at), at)
+    const { whenTrue, whenFalse } = view(at)
+    if (at.kind === SyntaxKind.ConditionalExpression) return this.#twice(whenTrue!, unknown) | this.#twice(whenFalse!, unknown)
+    // Each of the values that a `const` can hold for itself: the text is the same both times.
+    const held = this.#depth < DEPTH ? this.#facts.constantAt(at) : undefined
+    if (held === undefined) return this.#after(this.#after(START, at, unknown), at, unknown)
+    return this.#deeper(() => held.reduce((all, one) => all | this.#twice(one, unknown), START))
   }
-  /** `x.indent`, a member that no code of the program writes: a caller, a package or the host has written the text. Whether it can
-   * make that name is asked in the same way. There the members of the other repeated texts count as given, since each is asked here for itself. */
-  #isGiven(at: Node): boolean {
-    const name = at.kind === SyntaxKind.PropertyAccessExpression ? textOf(view(at).name) : undefined
-    return name !== undefined && !GIVE_BACK.has(name) && (this.#word !== WORD || new TextMakers(this.#files, this.#facts, name).find().length === 0)
-  }
-
-  /** `\u0063` in a text is a letter to `JSON.parse`. */
-  #hasEscape(text: string): boolean {
-    return /\\(?:$|u(?!\{|[0-9a-f]{4}))/i.test(text) || [...text.matchAll(/\\u([0-9a-f]{4})/gi)].some(([, code]) => [...fold(String.fromCharCode(parseInt(code!, 16)))].some((letter) => this.#word.includes(letter)))
-  }
-
-  /** The state after the value of `node` as a text. */
-  #after(state: State, node: Node): State {
-    const at = strip(node)
-    const known = this.#known.get(at) ?? new Map<State, State>()
-    this.#known.set(at, known)
-    const found = known.get(state) ?? this.#follow(state, at)
-    known.set(state, found)
-    return found
-  }
-  #follow(state: State, at: Node): State {
-    const { whenTrue, whenFalse, head, templateSpans } = view(at)
-    if (this.#depth > DEPTH) return this.#throughAny(state)
+  #deeper<T>(ask: () => T): T {
     this.#depth += 1
     try {
-      switch (at.kind) {
-        case SyntaxKind.StringLiteral:
-        case SyntaxKind.NoSubstitutionTemplateLiteral:
-        case SyntaxKind.NumericLiteral:
-          return this.#through(state, textOf(at) ?? "")
-        case SyntaxKind.TemplateExpression:
-          return templateSpans!.reduce((before, span) => this.#through(this.#after(before, view(span).expression!), textOf(view(span).literal) ?? ""), this.#through(state, textOf(head) ?? ""))
-        case SyntaxKind.ConditionalExpression:
-          return this.#after(state, whenTrue!) | this.#after(state, whenFalse!)
-        case SyntaxKind.BinaryExpression:
-          return isSum(at) ? this.#sum(state, at) : this.#throughAny(state)
-        case SyntaxKind.Identifier:
-        case SyntaxKind.CallExpression: {
-          const values = at.kind === SyntaxKind.Identifier ? this.#facts.constantAt(at) : this.#resultsOf(strip(view(at).expression!))
-          return values === undefined ? this.#throughAny(state) : values.reduce((all, value) => all | this.#after(state, value), START)
-        }
-        default:
-          return this.#throughAny(state)
-      }
+      return ask()
     } finally {
       this.#depth -= 1
     }
   }
-  #sum(state: State, sum: Node): State {
+
+  #throughUnknown(state: State, unknown: Unknown): State {
+    // It can end a word that has begun.
+    if (unknown === "any") return ANYWHERE | (state === START ? START : DONE)
+    let after = this.#afterWritten.get(state)
+    if (after === undefined) {
+      after = [...this.#written].reduce((all, text) => all | through(state, text), START)
+      this.#afterWritten.set(state, after)
+    }
+    return after
+  }
+  /** The state after the value of `node` as a text. */
+  #after(state: State, node: Node, unknown: Unknown): State {
+    const at = strip(node)
+    const known = this.#known[unknown].get(at) ?? new Map<State, State>()
+    this.#known[unknown].set(at, known)
+    const before = known.get(state)
+    if (before !== undefined) return before
+    // A value that is given itself is any text there.
+    known.set(state, this.#throughUnknown(state, unknown))
+    if (this.#depth <= DEPTH) known.set(state, this.#deeper(() => this.#follow(state, at, unknown)))
+    return known.get(state)!
+  }
+  #follow(state: State, at: Node, unknown: Unknown): State {
+    const shown = this.#shows(at, unknown)
+    if (shown !== undefined) return through(state, String(shown.is))
+    const { whenTrue, whenFalse, head, templateSpans, expression } = view(at)
+    switch (at.kind) {
+      case SyntaxKind.TemplateExpression:
+        return templateSpans!.reduce((before, span) => through(this.#after(before, view(span).expression!, unknown), textOf(view(span).literal) ?? ""), through(state, textOf(head) ?? ""))
+      case SyntaxKind.ConditionalExpression:
+        return this.#after(state, whenTrue!, unknown) | this.#after(state, whenFalse!, unknown)
+      case SyntaxKind.BinaryExpression:
+        return isSum(at) ? this.#sum(state, at, unknown) : this.#throughUnknown(state, unknown)
+      case SyntaxKind.Identifier:
+      case SyntaxKind.CallExpression: {
+        const values = at.kind === SyntaxKind.Identifier ? this.#facts.constantAt(at) : this.#resultsOf(strip(expression!))
+        return values === undefined ? this.#throughUnknown(state, unknown) : values.reduce((all, one) => all | this.#after(state, one, unknown), START)
+      }
+      default:
+        return this.#throughUnknown(state, unknown)
+    }
+  }
+  #sum(state: State, sum: Node, unknown: Unknown): State {
     const parts: Node[] = []
     for (let at = sum; ; at = strip(view(at).left!)) {
       parts.push(view(at).right!)
       if (isSum(strip(view(at).left!))) continue
       parts.push(view(at).left!)
-      return parts.reduceRight((before, part) => this.#after(before, part), state)
+      return parts.reduceRight((before, part) => this.#after(before, part, unknown), state)
     }
   }
 
@@ -250,28 +356,175 @@ export class TextMakers {
    * "undefined", which neither ends the word nor is a part of it.) */
   #resultsOf(callee: Node): readonly Node[] | undefined {
     const values = this.#facts.constantAt(callee)?.map(strip)
-    if (values?.every((value) => value.kind === SyntaxKind.ArrowFunction) !== true) return undefined
+    if (values?.every((value) => value.kind === SyntaxKind.ArrowFunction && !isAsync(value)) !== true) return undefined
     return values.flatMap((value) => (view(value).body!.kind === SyntaxKind.Block ? returnedBy(view(value).body!) : [view(value).body!]))
+  }
+
+  // --- values that the source shows whole ----------------------------------
+
+  /** The text or the number that the expression is, where literals, constants and pure functions of the library alone make it: `"jo" + "in"`,
+   * `"JOIN".toLowerCase()`. For the answer "cannot" nothing can have changed it. */
+  #shows(node: Node, unknown: Unknown): Shown | undefined {
+    const value = this.#computes(node)
+    return value === undefined || typeof value.is === "object" || (unknown === "any" && !value.isSure) ? undefined : value
+  }
+  #computes(node: Node): Shown | undefined {
+    const at = strip(node)
+    if (this.#shown.has(at)) return this.#shown.get(at)
+    // While it is asked, and where it is given itself.
+    this.#shown.set(at, undefined)
+    const value = this.#depth > DEPTH ? undefined : this.#deeper(() => this.#compute(at))
+    this.#shown.set(at, value)
+    return value
+  }
+  #compute(at: Node): Shown | undefined {
+    const { left, right, head, templateSpans, elements, properties, expression } = view(at)
+    switch (at.kind) {
+      case SyntaxKind.StringLiteral:
+      case SyntaxKind.NoSubstitutionTemplateLiteral:
+        return sure(textOf(at) ?? "")
+      case SyntaxKind.NumericLiteral:
+        return sure(Number(textOf(at)))
+      case SyntaxKind.BigIntLiteral:
+        return sure(BigInt(textOf(at)!.replace(/n$/, "")))
+      case SyntaxKind.Identifier: {
+        const values = this.#facts.constantAt(at)
+        const value = values?.length === 1 ? this.#computes(values[0]!) : undefined
+        return value !== undefined && typeof value.is === "object" ? { is: value.is, isSure: false } : value
+      }
+      case SyntaxKind.TemplateExpression:
+        return this.#combined(templateSpans!.map((span) => view(span).expression!), (parts) => (textOf(head) ?? "") + parts.map((part, i) => String(part) + (textOf(view(templateSpans![i]!).literal) ?? "")).join(""))
+      case SyntaxKind.BinaryExpression: {
+        const sum = isSum(at) ? this.#combined([left!, right!], ([a, b]) => (typeof a === "string" || typeof b === "string" ? String(a) + String(b) : undefined)) : undefined
+        return sum?.is === undefined ? undefined : sum
+      }
+      case SyntaxKind.ArrayLiteralExpression:
+        return this.#combined(elements!, (values) => values, true)
+      case SyntaxKind.ObjectLiteralExpression: {
+        const isPlain = properties!.every((property) => property.kind === SyntaxKind.PropertyAssignment && view(property).name!.kind !== SyntaxKind.ComputedPropertyName)
+        return isPlain ? this.#combined(properties!.map((property) => view(property).initializer!), (values) => Object.fromEntries(values.map((value, i) => [textOf(view(properties![i]!).name) ?? "", value])), true) : undefined
+      }
+      case SyntaxKind.PropertyAccessExpression:
+      case SyntaxKind.ElementAccessExpression: {
+        const [key, from] = [this.#memberOf(at), this.#computes(expression!)]
+        if (key === undefined || from === undefined || !isPlainValue(from.is) || !Object.hasOwn(Object(from.is) as object, String(key.is))) return undefined
+        return { is: (from.is as Record<string, unknown>)[String(key.is)], isSure: key.isSure && from.isSure }
+      }
+      case SyntaxKind.CallExpression:
+        return this.#calls(at)
+      default:
+        return undefined
+    }
+  }
+  /** What `of` makes of the values of the parts, each of them a text or a number; `whole`: or a list or an object. */
+  #combined(parts: readonly Node[], of: (values: readonly unknown[]) => unknown, whole = false): Shown | undefined {
+    const values = parts.map((part) => (whole ? this.#computes(part) : this.#shows(part, "written")))
+    return values.every((value) => value !== undefined) ? { is: of(values.map(({ is }) => is)), isSure: values.every(({ isSure }) => isSure) } : undefined
+  }
+  #memberOf(access: Node): Shown | undefined {
+    const { name, argumentExpression } = view(access)
+    return name === undefined ? this.#shows(argumentExpression!, "written") : sure(textOf(name))
+  }
+  #calls(call: Node): Shown | undefined {
+    const args = this.#combined(view(call).arguments!, (values) => values, true)
+    const callee = strip(view(call).expression!)
+    if (args === undefined) return undefined
+    const values = args.is as readonly unknown[]
+    const run = (method: unknown, owner: unknown, isSure: boolean): Shown | undefined => {
+      if (typeof method !== "function" || !isShort(owner, values)) return undefined
+      try {
+        return { is: Reflect.apply(method, owner, values) as unknown, isSure: isSure && args.isSure }
+      } catch {
+        return undefined
+      }
+    }
+    if (callee.kind === SyntaxKind.Identifier) return this.#facts.isGlobal(callee) ? run(PURE.get(textOf(callee)!), undefined, true) : undefined
+    if (callee.kind !== SyntaxKind.PropertyAccessExpression && callee.kind !== SyntaxKind.ElementAccessExpression) return undefined
+    const key = this.#memberOf(callee)
+    const from = strip(view(callee).expression!)
+    if (key === undefined) return undefined
+    if (from.kind === SyntaxKind.Identifier && this.#facts.isGlobal(from)) return run(PURE.get(`${textOf(from)}.${String(key.is)}`), String, key.isSure)
+    const owner = this.#computes(from)
+    const isBuiltIn = owner !== undefined && isPlainValue(owner.is) && (typeof owner.is !== "object" || Array.isArray(owner.is)) && PURE_METHODS.has(String(key.is))
+    return isBuiltIn ? run((Object(owner.is) as Record<string, unknown>)[String(key.is)], owner.is, key.isSure && owner.isSure) : undefined
   }
 }
 
+// --- functions of the library that are run here ----------------------------
+
+const PURE: ReadonlyMap<string, (...args: never[]) => unknown> = new Map<string, (...args: never[]) => unknown>([
+  ["decodeURI", decodeURI], ["decodeURIComponent", decodeURIComponent], ["atob", atob], ["btoa", btoa], ["String", String],
+  ["String.fromCharCode", String.fromCharCode], ["String.fromCodePoint", String.fromCodePoint], ["JSON.parse", (text: string) => JSON.parse(text) as unknown], ["Object.keys", Object.keys],
+])
+const PURE_METHODS: ReadonlySet<string> = new Set([
+  "at", "charAt", "concat", "join", "normalize", "padEnd", "padStart", "repeat", "replace", "replaceAll", "slice", "split", "substring", "toLowerCase", "toString", "toUpperCase", "trim",
+])
+/** A longer text is not computed: the place is judged as one that the source does not show. */
+const LONGEST = 100_000
+
+const isPlainValue = (value: unknown): boolean => value !== null && value !== undefined && typeof value !== "function"
+/** The call gives no long text: `repeat(n)`, `padEnd(n)`. */
+function isShort(owner: unknown, args: readonly unknown[]): boolean {
+  const most = Math.max(1, ...args.filter((arg) => typeof arg === "number" || typeof arg === "bigint").map(Number))
+  return most * (typeof owner === "string" ? Math.max(1, owner.length) : 1) <= LONGEST
+}
+
+function hasWord(value: unknown): boolean {
+  if (typeof value === "string") return fold(value).includes(WORD)
+  return typeof value === "object" && value !== null && Object.entries(value).some(([name, member]) => hasWord(name) || hasWord(member))
+}
+
+function through(state: State, text: string): State {
+  let at = state & ~DONE
+  let done = state & DONE
+  for (const letter of fold(text)) {
+    let next = 0
+    for (let n = 0; n < WORD.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && WORD[n] === letter) next |= 1 << (n + 1)
+    done |= next & DONE
+    at = next & ~DONE
+  }
+  return at | done
+}
+
+// --- the shape of the code -------------------------------------------------
+
+/** They put texts together that they are given. */
+const PUTS_TOGETHER: ReadonlySet<string> = new Set(["concat", "join", "padEnd", "padStart", "raw", "repeat", "replace", "replaceAll"])
+const GETS_DESCRIPTION = "getOwnPropertyDescriptor"
+const TEXTS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateHead, SyntaxKind.TemplateMiddle, SyntaxKind.TemplateTail])
+/** An expression of these kinds can be a text that no other place has. */
+const COMPUTES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.CallExpression, SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression, SyntaxKind.TemplateExpression, SyntaxKind.BinaryExpression])
 const ADDS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PlusToken, SyntaxKind.PlusEqualsToken])
 const isSum = (node: Node | undefined): boolean => node?.kind === SyntaxKind.BinaryExpression && view(node).operatorToken!.kind === SyntaxKind.PlusToken
+const isSpread = (node: Node): boolean => node.kind === SyntaxKind.SpreadElement
+const isField = (member: Node): boolean => member.kind === SyntaxKind.PropertyDeclaration
+const isAsync = (node: Node): boolean => (view(node).modifiers ?? []).some(({ kind }) => kind === SyntaxKind.AsyncKeyword)
 
-/** The name can lead to the function of the library: it stands in a text, in an access or in a pattern, or is the name of a global. */
-function isMember(at: Node, name: string): boolean {
-  const { parent } = at
-  if (at.kind !== SyntaxKind.Identifier || name in globalThis) return true
-  if (isAccessed(at)) return true
-  switch (parent?.kind) {
-    case SyntaxKind.BindingElement:
-      return same(view(parent).propertyName ?? view(parent).name, at)
-    case SyntaxKind.PropertyAssignment:
-    case SyntaxKind.ShorthandPropertyAssignment:
-      return same(view(parent).name, at) && isAssignmentTarget(outermost(parent.parent!))
-    default:
-      return false
+/** The call `x.m(…)` of the access `x.m`. */
+function callOf(access: Node): Node | undefined {
+  const callee = outermost(access)
+  const { parent } = callee
+  return parent?.kind === SyntaxKind.CallExpression && same(view(parent).expression, callee) ? parent : undefined
+}
+/** `Object.prototype.toString.call(x)`, which gives the function no argument. */
+function isCalledByCall(access: Node): boolean {
+  const { parent } = outermost(access)
+  const call = parent?.kind === SyntaxKind.PropertyAccessExpression && textOf(view(parent).name) === "call" ? callOf(parent) : undefined
+  return call !== undefined && view(call).arguments!.length < 2 && !view(call).arguments!.some(isSpread)
+}
+
+/** The innermost functions and classes of the file whose source has the word: a program can turn each into a text. */
+function functionsWithTheWord(file: SourceFile): readonly Node[] {
+  const found = new Set<Node>()
+  for (const { index } of file.text.matchAll(IN_A_SOURCE)) {
+    let holder: Node | undefined
+    // (A comment that stands before a function is no part of its source.)
+    for (let at: Node | undefined = file; at !== undefined; at = children(at).find(({ pos, end }) => pos <= index && index < end)) {
+      if (at.getStart(file) <= index && ((isFunctionLike(at) && at.kind !== SyntaxKind.Constructor && at.kind !== SyntaxKind.ClassStaticBlockDeclaration) || at.kind === SyntaxKind.ClassDeclaration || at.kind === SyntaxKind.ClassExpression)) holder = at
+    }
+    if (holder !== undefined) found.add(holder)
   }
+  return [...found]
 }
 
 /** The values that `at` turns into a text. */
@@ -282,19 +535,7 @@ function turnedIntoText(at: Node): readonly Node[] {
   if (at.kind !== SyntaxKind.CallExpression) return []
   const callee = strip(expression!)
   if (callee.kind !== SyntaxKind.PropertyAccessExpression) return textOf(callee) === "String" ? args!.slice(0, 1) : []
-  if (textOf(view(callee).name) === "toString") return [view(callee).expression!]
-  // `Function.prototype.toString.call(f)`. That of `Object.prototype` gives the kind of its value and no source.
-  const method = strip(view(callee).expression!)
-  if (textOf(view(method).name) !== "toString") return []
-  const owner = view(strip(view(method).expression!))
-  return textOf(owner.name) === "prototype" && textOf(owner.expression) === "Object" ? [] : args!.slice(0, 1)
-}
-/** `at.slice(1)`, `at[0]`. */
-function isCut(at: Node): boolean {
-  const whole = outermost(at)
-  const { parent } = whole
-  if (parent === undefined || !same(view(parent).expression, whole)) return false
-  return parent.kind === SyntaxKind.ElementAccessExpression || (parent.kind === SyntaxKind.PropertyAccessExpression && CUTS.has(textOf(view(parent).name) ?? ""))
+  return textOf(view(callee).name) === "toString" ? [view(callee).expression!] : []
 }
 
 /** The name gives nobody a text: `x.name` reads under it, `name.x` and `const x = name` read a variable, and `const name = 1` makes one. (An assignment of a function to it stands by itself.) */
@@ -326,8 +567,7 @@ function returnedBy(block: Node): readonly Node[] {
 
 /** A type. */
 const isNoCode = (at: Node): boolean =>
-  (at.kind >= SyntaxKind.FirstTypeNode && at.kind <= SyntaxKind.LastTypeNode && at.kind !== SyntaxKind.ExpressionWithTypeArguments) ||
-  at.kind === SyntaxKind.InterfaceDeclaration || at.kind === SyntaxKind.TypeAliasDeclaration
+  (at.kind >= SyntaxKind.FirstTypeNode && at.kind <= SyntaxKind.LastTypeNode) || at.kind === SyntaxKind.InterfaceDeclaration || at.kind === SyntaxKind.TypeAliasDeclaration || at.kind === SyntaxKind.TypeParameter
 
 /** A text of the source, or a name: a program can ask for the names of its members and of its functions. */
 function textIn(at: Node): string | undefined {
@@ -349,12 +589,11 @@ function textIn(at: Node): string | undefined {
 
 /** `x.name`. */
 const isAccessed = (name: Node): boolean => name.parent?.kind === SyntaxKind.PropertyAccessExpression && same(view(name.parent).name, name)
-/** The name stands for a variable, or for a member of the global object. (`window` counts itself.) */
-function isGlobalName(name: Node): boolean {
+/** The name stands for a variable. What is declared here is named here, too, and `{ name: 1 }` names a member. */
+function isVariable(name: Node): boolean {
   const { parent } = name
-  if (isAccessed(name)) return textOf(strip(view(parent!).expression!)) === "globalThis"
-  // What is declared here is named here, too, and `{ name: 1 }` names a member.
-  return parent?.kind === SyntaxKind.ShorthandPropertyAssignment || !(same(view(parent!).name, name) || same(view(parent!).propertyName, name))
+  if (parent?.kind === SyntaxKind.ShorthandPropertyAssignment) return !isAssignmentTarget(parent.parent!)
+  return !(same(view(parent!).name, name) || same(view(parent!).propertyName, name))
 }
 
 /** The text names a module that an import loads (`require` is a global of the host): the library of Node puts texts together in many ways, and a file of data

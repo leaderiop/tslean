@@ -94,25 +94,27 @@ export const go = (code: string): void => { const s = String(f); const at = s.in
 `, "refused"],
   "a key that it cuts out of the source of what can be a text or an object": [`class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const d = D as string | object; run(String(d).split("; ")[1]!.slice(0, 11), code) }
-`, "refused"],
+`, "conditional"],
   "a key that a global of the host in an object makes": [`const o = { URLSearchParams }
 export const go = (code: string): void => run(new o.URLSearchParams("a=%63onstructor").get("a")!, code)
-`, "refused"],
+`, "conditional"],
   "a key that it cuts out of the source of a function": [`class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
 `, "refused"],
   "a key that it cuts out of a message": [`export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { run((e as Error).message.slice(6, 17), code) } }
-`, "refused"],
+`, "conditional"],
   "a key that its caller gives in two parts": [`export const go = (a: string, b: string, code: string): void => run(a + b, code)
-`, "refused"],
+`, "conditional"],
 }
-/** A text of the engine that another expression cuts is not seen, and the entry says so: with it a program makes the name, and no place is found. */
-const ENGINE: Readonly<Record<string, string>> = {
-  "the message of an error": `export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { const s = (e as Error).message; run(s.slice(6, 17), code) } }
-`,
-  "the source of an unknown value": `class D { readonly v; constructor() { this.v = 1 } }
+/** Programs that make the name in a way that the source does not show: the entry names the place. */
+const OPEN: Readonly<Record<string, readonly [text: string, lines: string]>> = {
+  "the message of an error": [`export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { const s = (e as Error).message; run(s.slice(6, 17), code) } }
+`, "a.ts:5,6"],
+  "the source of an unknown value": [`class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const d: unknown = D; const s = String(d); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
-`,
+`, "a.ts:5,6"],
+  "a global of the host": [`export const go = (code: string): void => run(new URLSearchParams("a=%63onstructor").get("a")!, code)
+`, "a.ts:5,6"],
 }
 
 const evaluate = (at: string, call: (code: string) => string): string => {
@@ -131,16 +133,27 @@ describe("a key that a caller decides", () => {
   it.each(Object.entries(BESIDE))("a program that has %s", async (_, [text, expected]) => {
     const { at, extracted, conditions, notes } = await verdict({ "a.ts": START + RUN + text })
     expect({ extracted: extracted.includes("read"), condition: conditions.includes("read") }).toEqual({ extracted: expected === "conditional", condition: expected === "conditional" })
-    for (const note of notes) expect(note).toContain("call a value the source does not show: a.ts:5")
+    for (const note of notes) {
+      expect(note).toContain("The read at a.ts:5 gives no member that its object has only from its prototype, such as `constructor`, and nothing of Node that loads or runs code")
+      expect(note).toContain("It is not known whether these places give it such a key: a.ts:5")
+      expect(note).toContain("call a value the source does not show: a.ts:5")
+    }
     // The condition is false where the caller gives "constructor": the claim holds under it only.
     expect(evaluate(at, (code) => `a.run("constructor", ${code})`)).toBe("2")
   })
 
-  it.each(Object.entries(ENGINE))("%s is not seen, and the entry says it", async (_, text) => {
+  it.each(Object.entries(OPEN))("a key that comes out of %s is a condition, and the entry names the place", async (_, [text, lines]) => {
     const { at, extracted, notes } = await verdict({ "a.ts": START + RUN + text })
     expect(extracted).toContain("read")
-    expect(notes[0]).toContain("or the program cuts it in one place out of a text that the engine writes in another (the source of a function that the types do not show, the message of an error)")
+    expect(notes[0]).toContain(`It is not known whether these places give it such a key: ${lines}.`)
     expect(evaluate(at, (code) => `a.go(${code})`)).toBe("2")
+  })
+
+  it("the claim about the state carries the condition, not the function that reads, which has no model", async () => {
+    const { extracted, conditions } = await verdict({ "a.ts": START + RUN })
+    expect(extracted).not.toContain("run")
+    expect(conditions).toContain("read")
+    expect(conditions).toContain("S")
   })
 })
 
@@ -157,7 +170,7 @@ describe("the refusal says how many reads and calls there are", () => {
     expect(message).toContain("The program calls a value that the source does not show, at a.ts:")
     if (counted === undefined) expect(message).not.toContain("These are the first of")
     else expect(message).toContain(counted)
-    expect(message).toContain("The program can make that name itself or hand on the global object, at a.ts:5:39; where no place can, the reads are a condition of the claims and refuse nothing. ")
+    expect(message).toContain("The program makes that name itself, at a.ts:5:19; where no place does, the reads are a condition of the claims and refuse nothing. ")
   })
 
   it("and how many places make the name", async () => {
