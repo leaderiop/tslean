@@ -3,7 +3,7 @@ id: T-P6-329
 title: "The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T14:42Z
 size: M
@@ -119,3 +119,12 @@ Rows 1 to 22, 24, 32 to 34 and 50 of appendix H. TScert's best public asset is a
 - EL-COMP-016: unary `+` and `-`, `new C(…)` of a class of the program, a method that calls a method (`TSL-E213`, in the status now), the type alias, and `await` of a promise that was held (`TSL-E406`) or of `Promise.resolve` (`TSL-E407`). Each has a sample.
 - EL-COMP-012 §13 and §14: `toLocaleUpperCase` and `toLocaleLowerCase` are opaque externals. EL-COMP-006 §7: a division by zero and `1 / Math.sign(n)` are accepted and fail in the model.
 - **Ran**: construct-coverage 9 of 9, the registries, links and CCR checks. No gate part was run again.
+
+### 2026-12-29T15:19Z · obj-O1-rev-262 · review → done
+- **Approved:** a23712790, with one sentence of mine on top (the class row read as if a method that calls another were accepted; it is refused `TSL-E213`). On `tsl/T-P6-329-reviewed`.
+- **First round, on 86669702d:** `TSL-E300` and `TSL-E306` have programs; four texts of EL-COMP-016 and one each of EL-COMP-006 and EL-COMP-012 did not say what the pipeline does. All are repaired, and each repair but the texts of 006 has a sample.
+- **By trial:** about 110 small programs, held against the lowering column, EL-COMP-006 and EL-COMP-012. No program found for `TSL-E112`, `E301`, `E307`, `E501`, `E503` and `E505`.
+- **By hand, both red:** another code for `for…in` in `stmt.ts` (4 rows), a status in the table (1 row).
+- **Correcting the documents is right:** an opaque external states no result, and no rule changed. A `Proxy` beside a class is T-P6-631.
+- **Ran:** construct-coverage 9 of 9; on 86669702d also gate-table and step-lanes, 61 of 61. The branch joins main without a conflict.
+- **Not run by me:** the gate parts, the unsound programs, the false theorems, the full check. The author's gate parts were green on 7e58e9462, before the second round.
