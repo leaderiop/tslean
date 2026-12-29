@@ -59,7 +59,7 @@ Measured before a change (obj-O2): the time is not the interpretation of the aud
 ## Decision (coordinator, 2026-12-27)
 - A, this task: `TsLean` imports the two parts of Lean it needs. No rule of the audit is touched. All libraries, the corpus, the foreign projects and the examples build; what a user's proof may lose is listed, documented and named by `verify`; a guard with the number of modules as a ceiling.
 - B, T-P6-424, not started: the kernel replay of `TsLean` is not made again by every project.
-- C, the audit as a compiled program: no.
+- C, the audit as a compiled program: no. **Replaced on 2026-12-29 by the coordinator:** T-P6-614 does it, under the five conditions written there.
 
 ## Read first
 - `packages/cli/src/lean/kernel-audit.ts`, ADR-EL-013.

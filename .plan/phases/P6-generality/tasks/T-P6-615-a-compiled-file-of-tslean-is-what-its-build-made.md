@@ -14,7 +14,7 @@ touches:
   - "packages/cli/src/lean/judge-build.ts"
   - "packages/cli/src/lean/compiled.ts"
   - "packages/cli/src/pipeline/verify.ts"
-  - "packages/cli/test/judge-build.test.ts"
+  - "packages/cli/test/lean-compiled-files.test.ts"
   - "spec/components/013-tsl-report.md"
 kpis: []
 adrs: []
@@ -32,7 +32,7 @@ evidence: []
 Lake does not look at a compiled file again. One byte of an `.olean` changed after the build: `lake build` says that all is well, also with `--rehash`, because it believes the `.hash` file beside it (measured at T-P6-614, Lean 4.34.0). A theorem about `f` is about the `f` of that file.
 
 ## Instructions
-1. For each module of ours that the run loads: the hash of the bytes (`lakeHash` of `judge-build.ts`, T-P6-614) is the one in the trace of its build. Only what a run loads has to be hashed.
+1. For each module of ours that the run loads: the hash of the bytes (Lake's own function: MurmurHash64A of the bytes with the seed 11, then mixed with 1723; written and compared with 222 files at T-P6-614) is the one in the trace of its build. Only what a run loads has to be hashed.
 2. Where they differ: refuse, or build that module again. Never go on.
 3. Measure what it costs for each `verify`, in processor time.
 4. The spec says plainly what this covers: damage and stray changes. It does not cover somebody who writes both the file and its trace.

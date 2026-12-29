@@ -14,10 +14,11 @@ touches:
   - "lakefile.toml"
   - "lean/TsLeanJudge.lean"
   - "packages/cli/src/lean/"
+  - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/axiom-audit.test.ts"
-  - "packages/cli/test/judge-build.test.ts"
+  - "packages/cli/test/lean-judge-build.test.ts"
   - "packages/cli/test/library-takes-no-part.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/verify-matcher-deps.test.ts"
@@ -26,6 +27,7 @@ touches:
   - "scripts/check-lean-seam.mjs"
   - "scripts/gen-judge.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "spec/changes/CCR-EL-614.md"
   - "spec/components/013-tsl-report.md"
   - "vitest.config.ts"
 kpis: []
@@ -49,6 +51,16 @@ A file runs in one process, so the longest one sets how long a gate and the chec
 3. Remove the repeated work, first in `verify-shipped-build` and `verdict`. A file whose rows need nothing of each other may be divided too: that shortens the check, not the processor time, and the two are given apart.
 4. T-P6-517 (a store of built packages) and T-P6-520 (records by the results of the extractions) come first where they bring the same gain.
 5. When `packages/cli/src/pipeline/verify.ts` is touched: the refusal "was changed after the generated library was built" also says that starting `verify` again is safe.
+
+## Decision (coordinator, 2026-12-29)
+Measured: nearly all of the time of each Lean run of `verify` goes into reading our own audit program, the same 1,970 lines each time. Decision C of T-P6-419 ("the audit as a compiled program: no") is replaced by this task, because the hash condition there (instruction 3) can be met. The conditions:
+1. The SHA-256 of the compiled program is committed, for each Lean version, and compared in every run before the file is used, on the same bytes that are then loaded (copy first, hash the copy, load the copy). Lake's trace is not enough: it lies beside the file. If the hash differs or there is none, the text is read, and the report says which of the two was used.
+2. The committed hash can only come from a build of the committed text: a row builds it afresh and compares, and the gate asks for that row when the text, its imports or the Lean version change.
+3. The compiled part and the text give the same report, over the corpus and over the rows with cheating libraries, and a row shows that the compiled one was really used.
+4. A library with a constant named like one of ours gets the same answer from both forms, without the false sentence that Lean's compiler declares it.
+5. Nothing else of the judge moves: where `verify` distrusts compiled files, the text is read.
+
+Where another machine makes other bytes, it only loses the gain; look at GitHub's run and say it in the handoff log. The reviewer writes `done` only when all five hold.
 
 ## Acceptance criteria
 - [ ] A table: each changed file, processor seconds and elapsed seconds before and after, measured in the same way.
