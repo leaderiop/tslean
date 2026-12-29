@@ -199,12 +199,12 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
 }
 
 /** How a run of the model ends, each a pattern of its own: a throw of JavaScript, a failure of the model and no result at all
- * are three different things, and none of them is a value. `error` is what is asked of the thrown value `e`. */
+ * are three different things, and none of them is a value. A failure of the model has its name (T-P6-528). `error` is what is asked of the thrown value `e`. */
 export const ENDS = {
   /** `test` is asked of the value `v`. */
   value: (test: string): string => `some (.ok v) => ${test}`,
   throws: (error?: string): string => (error === undefined ? "some (.error (.thrown _)) => true" : `some (.error (.thrown e)) => ${error}`),
-  modelFails: (reason?: "unsafeNumber" | "nonIntegral" | "signOfZero" | "unsupported"): string => `some (.error (.model ${reason === undefined ? "_" : `.${reason}`})) => true`,
+  modelFails: (reason: "unsafeNumber" | "nonIntegral" | "signOfZero" | "unsupported"): string => `some (.error (.model .${reason})) => true`,
   noResult: "none => true",
   /** A row whose program claims what is not so: Node goes on and Lean may stop as it can, but it gives no value. */
   noValue: "some (.ok _) => false | _ => true",

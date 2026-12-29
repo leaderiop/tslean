@@ -107,7 +107,7 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: Outcome
   const fn = e.mod.functions.find((f) => f.name === name)!
   const err = defOf(e, name).includes("{ε : Type}") ? "(ε := Empty) " : ""
   const call = `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => term(args[i], p.type, e.mod)).join(" ")})`
-  const expected = node === "model failure" ? `| ${ENDS.modelFails()}` : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : fn.result.k === "map"
+  const expected = node === "model failure" ? `| ${ENDS.modelFails("unsupported")}` : "thrown" in node ? `| ${ENDS.throws(thrownTest(node.thrown, fn.throws, e.mod))}` : fn.result.k === "map"
         ? `| some (.ok v) => TsLean.Unknown.obj (TsLean.JsMap.ownEntries v) == ${unknownTerm(node.value)}`
         : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
   return `-- ${name}(${args.map(shown).join(", ")}) ${node === "model failure" ? node : `Node: ${"thrown" in node ? "throws" : shown(node.value)}`}\n#guard (match ${call}.run with ${expected} | _ => false)`

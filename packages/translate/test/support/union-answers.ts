@@ -9,7 +9,7 @@ import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
 /** What Node and Lean answer for the functions without parameters of some modules (T-P6-572). */
 
-/** `refused` by the front end or the translator, `model` where the model fails, `=` where Lean has Node's value, or how else it ends. */
+/** `refused` by the front end or the translator, `model` where the model fails with `unsupported`, `=` where Lean has Node's value, or how else it ends. */
 export type Answer = "refused" | "model" | "=" | string
 type Exports = Readonly<Record<string, () => unknown>>
 
@@ -46,13 +46,13 @@ export async function answers(modules: readonly TsirModule[], names: ReadonlyMap
       const { result } = module.functions.find((f) => f.name === name)!
       const given = node[name]!()
       const value = printed(() => print(given, result))
-      prints.push(`(match (show TsLean.JsResult TsLean.TslValue _ from ${own.lean}).run with | some (.ok v) => if ${value === undefined ? "false" : `v == (${value} : type_of% v)`} then "=" else "another value" | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
+      prints.push(`(match (show TsLean.JsResult TsLean.TslValue _ from ${own.lean}).run with | some (.ok v) => if ${value === undefined ? "false" : `v == (${value} : type_of% v)`} then "=" else "another value" | some (.error (.model .unsupported)) => "model" | some (.error (.thrown _)) => "throws" | some (.error _) => "another failure" | none => "no end")`)
     }
   }
   const { output, status } = await lean(`${text.join("\n")}\n${derivingInstance("BEq", compared, text.join("\n"))}\n`, { name: probe, prints, runTimeoutMs: 400000 })
   const errors = output.split("\n").filter((line) => /: error/.test(line))
   if (errors.length > 0 || status !== 0) throw new Error(`Lean rejects the text (exit ${status}): ${errors.slice(0, 5).join("\n")}`)
-  const lines = output.split("\n").filter((line) => /^(?:=|model|throws|no end|another value)$/.test(line))
+  const lines = output.split("\n").filter((line) => /^(?:=|model|throws|no end|another value|another failure)$/.test(line))
   if (lines.length !== asked.length) throw new Error(`${lines.length} answers to ${asked.length} questions`)
   asked.forEach((key, i) => found.set(key, lines[i]!))
   return found

@@ -31,6 +31,15 @@ const PRINTS = [
 const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
 const prints = (source: string): boolean => PRINTS.some((each) => each.test(withoutComments(source)))
 
+/** T-P6-528. A pattern that takes any failure of the model: the row stays green when Lean stops for another reason than the one it was written
+ * for. No file is excepted but this one, which plants them. */
+const ANY_FAILURE = /\.model (?:_|\(_\))(?!\w)|\.model [a-z]\w*\)+ =>|\bmodelFails\(\s*(?:undefined\s*)?\)/
+const anyFailure = (source: string): boolean => ANY_FAILURE.test(withoutComments(source))
+/** Every TypeScript file below a folder, but the fixtures. */
+const below = (dir: string): readonly string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === "fixtures" ? [] : below(join(dir, entry.name))) : entry.name.endsWith(".ts") ? [join(dir, entry.name)] : []))
+const TESTS = [...below(DIR), ...below(join(DIR, "../../drt/test"))]
+
 /** T-P6-503. What a value of Node may not be written as: a word, or the constructor of a union, that is taken because the value is nothing
  * else. `v ? "true" : "false"` writes `undefined` as `false`, and `v.tag === "a" ? … : "(Union_U.b {})"` each other tag as `b`. The word of
  * one value stands behind a test for that value, and what no test names is an error. The files are parsed, so the rule is about the form. */
@@ -154,6 +163,23 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
   it("no file writes a value of Node as what is left over (T-P6-503)", () => {
     const found = FILES.map((name) => [name, leftOvers(readFileSync(join(DIR, name), "utf8"))] as const).filter(([, places]) => places.length > 0)
     expect(Object.fromEntries(found)).toEqual(NO_VALUE)
+  })
+
+  it("no file takes any failure of the model (T-P6-528)", () => {
+    expect(TESTS.filter((file) => file !== join(DIR, "value-printer-guard.test.ts") && anyFailure(readFileSync(file, "utf8")))).toEqual([])
+    // Both packages are read, and the folders in them.
+    for (const seen of ["value-printer.test.ts", "support/value-printer.ts", "../../drt/test/unknown-carrier.test.ts", "../../drt/test/support/stretch.ts"]) expect(TESTS).toContain(join(DIR, seen))
+  })
+
+  it.each([
+    ["the pattern", "`#guard (match ${call}.run with | some (.error (.model _)) => true | _ => false)`"],
+    ["the pattern, named and not read", "`#guard (match ${call}.run with | some (.error (.model m)) => true | _ => false)`"],
+    ["the pattern as an answer", '`(match ${call}.run with | some (.error (.model _)) => "model" | _ => "other")`'],
+    ["the word without a name", "endGuard(call, ENDS.modelFails())"],
+    ["the word with nothing", "endGuard(call, ENDS.modelFails(undefined))"],
+  ])("sees a planted row that takes any failure of the model: %s", (_, source) => {
+    expect(anyFailure(source)).toBe(true)
+    for (const reason of ["unsupported", "nonIntegral"]) expect(anyFailure(source.replace(/\.model \w+\)/, `.model .${reason})`).replace(/modelFails\(\w*\)/, `modelFails("${reason}")`))).toBe(false)
   })
 
   it.each([

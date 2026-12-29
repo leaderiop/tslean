@@ -147,7 +147,7 @@ describe("a recursive function given to another function (T-P6-358)", () => {
         // In Node a `TypeError`, which `assertedCaught` answers itself. The model has no value for either.
         if (name === "assertedCaught") expect(f(n)).toBe(n * 2)
         else expect(() => f(n)).toThrow(TypeError)
-        return endGuard(callOf(text, name, n), ENDS.modelFails())
+        return endGuard(callOf(text, name, n), ENDS.modelFails("unsupported"))
       })
     })
     const outcome = await lean(`${probe(modules, text, []).replace(/open [^\n]*Input\n/, (line) => line.replace("Input", "Failing"))}${rows.join("\n")}\n`, { name: "RecursiveFailing", runTimeoutMs: 400000 })

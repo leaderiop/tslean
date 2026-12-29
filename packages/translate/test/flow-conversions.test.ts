@@ -52,7 +52,7 @@ const OPTIONAL_RESULT = new Set(["idxNonNull", "idxNonNullChain"])
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"error"`: Lean must NOT produce `.ok` (the ASSUMED fact is violated, a model failure). Node's outcome is
+  /** `"error"`: Lean fails with `unsupported` (the ASSUMED fact is violated). Node's outcome is
    * recorded in `node`: a throw, or the value the assumption excludes. */
   readonly lean?: "error"
   readonly node?: "throws" | "undefined" | "NaN"
@@ -153,7 +153,7 @@ function guardFor(row: Row, f: Fn): string {
     if (row.node === "throws") expect(outcome).toEqual({ threw: true })
     else if (row.node === "undefined") expect(outcome).toEqual({ value: undefined })
     else expect(Number.isNaN((outcome as { value: number }).value)).toBe(true)
-    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED nonNull fact is violated)\n${endGuard(call, ENDS.modelFails())}`
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED nonNull fact is violated)\n${endGuard(call, ENDS.modelFails("unsupported"))}`
   }
   if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
   const expected = OPTIONAL_RESULT.has(row.fn) ? (outcome.value === undefined ? "none" : `(some ${term(outcome.value)})`) : term(outcome.value)
@@ -494,7 +494,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
       }
       // The ASSUMED fact violated: Node returns `undefined`, Lean fails as a model failure.
       expect((exports[fn] as Fn)(undefined)).toBeUndefined()
-      guards.push(endGuard(`${fn} (ε := Empty) none`, ENDS.modelFails()))
+      guards.push(endGuard(`${fn} (ε := Empty) none`, ENDS.modelFails("unsupported")))
       await compile(guards)
     }
   })
@@ -516,7 +516,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
     const nr = noted("c", "e", "n")
     expect((exports.castBang as Fn)(nr)).toBe(nr)
-    await compile([OK(`(castBang (ε := Empty) (some ${notedTerm(nr)}))`, isRule(nr)), endGuard("castBang (ε := Empty) none", ENDS.modelFails())])
+    await compile([OK(`(castBang (ε := Empty) (some ${notedTerm(nr)}))`, isRule(nr)), endGuard("castBang (ε := Empty) none", ENDS.modelFails("unsupported"))])
   })
 
   it("castTo: siteOf never offers a check-only site to the conversion", async () => {

@@ -121,7 +121,7 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     const patterns = { value: ENDS.value("v == 1"), throws: ENDS.throws("e == 1"), modelFails: ENDS.modelFails("unsupported"), noResult: ENDS.noResult }
     const ends = Object.entries(RUNS).flatMap(([end, run]) => [
       ...Object.entries(patterns).map(([asked, pattern]) => (asked === end ? endGuard(run, pattern) : refused(endGuard(run, pattern)))),
-      ...([["throws", ENDS.throws()], ["modelFails", ENDS.modelFails()]] as const).map(([asked, pattern]) => (asked === end ? endGuard(run, pattern) : refused(endGuard(run, pattern)))),
+      end === "throws" ? endGuard(run, ENDS.throws()) : refused(endGuard(run, ENDS.throws())),
       end === "value" ? refused(endGuard(run, ENDS.noValue)) : endGuard(run, ENDS.noValue),
     ])
     const outcome = await lean(program([...apart, ...ends, refused(endGuard(RUNS.throws, ENDS.throws("e == 2"))), refused(endGuard(RUNS.modelFails, ENDS.modelFails("nonIntegral")))]), { name: "ValuePrinter" })
