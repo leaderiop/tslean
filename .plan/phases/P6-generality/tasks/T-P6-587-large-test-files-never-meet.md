@@ -20,6 +20,10 @@ touches:
   - "scripts/lib/test-reuse.mjs"
   - "scripts/test-record.mjs"
   - "tests/test-reuse.test.ts"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/file-memory.mjs"
+  - "tests/vitest-projects.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
