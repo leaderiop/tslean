@@ -35,6 +35,9 @@ export function reversedFirst(): { readonly start: (cwd: string, start: () => Ch
     start: (_cwd, start) => {
       const process = start()
       return {
+        get client() {
+          return process.client
+        },
         updateSnapshot: (opening) => {
           const snapshot = process.updateSnapshot(opening)
           for (const project of snapshot.getProjects()) askAll(project)

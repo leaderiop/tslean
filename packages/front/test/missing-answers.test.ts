@@ -74,6 +74,12 @@ const MAY_BE_NONE: Readonly<Record<string, readonly [why: string, ...questions: 
   parameters: ["a function may have no parameter", ({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("now")); return () => shape.parameters }],
   typeParameters: ["a function may have no type parameter", ({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("now")); return () => shape.typeParameters }],
   baseConstraint: ["a type parameter may write no constraint; who asks looks at `declaresConstraint` too", ({ adapter, typeOf }) => { const n = typeOf("N"); return () => adapter.baseConstraint(n) }],
+  predicateOf: [
+    "a function may claim nothing; the checker finds a predicate in a body too, and gives no sign of it",
+    ({ adapter, signatureOf }) => { const small = signatureOf("isSmall"); return () => adapter.predicateOf(small) },
+    // The signature of a union, made of one with a predicate and one without.
+    ({ adapter, signatureOf }) => { const test = signatureOf("test"); return () => adapter.predicateOf(test) },
+  ],
   parentOf: ["a file has no parent", ({ adapter, at }) => { const file = adapter.sourceFileOf(at("pair"))!; return () => adapter.parentOf(file) }],
   typeParameterDefault: ["a type parameter may write no default", ({ adapter, at }) => () => adapter.typeParameterDefault(at("S extends string", SyntaxKind.TypeParameter))],
   typeArgumentsOf: ["a function without type parameters", ({ adapter, signatureOf }) => { const now = signatureOf("now"); return () => adapter.typeArgumentsOf(now) }],
@@ -124,6 +130,11 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   parameters: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.parameters }],
   rest: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.rest }],
   returnType: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.returnType }],
+  predicateOf: [
+    ({ adapter, signatureOf }) => { const box = signatureOf("isBox"); return () => adapter.predicateOf(box) },
+    ({ adapter, signatureOf }) => { const box = signatureOf("mustBox"); return () => adapter.predicateOf(box) },
+  ],
+  primitiveType: [({ adapter }) => () => adapter.primitiveType("symbol")],
   parameterType: [({ adapter, signatureOf }) => { const either = signatureOf("either"); return () => adapter.parameterType(either, 0) }],
   declaresConstraint: [({ adapter, typeOf }) => { const s = typeOf("S"); return () => adapter.declaresConstraint(s) }],
   mentionsTypeParameter: [({ adapter, typeOf }) => { const [rec, s] = [typeOf("Rec"), typeOf("S")]; return () => adapter.mentionsTypeParameter(rec, [s]) }],
@@ -184,7 +195,7 @@ describe("the adapter's source", () => {
   it("asks the checker nothing outside `contain`, but for the helpers that are called in it", () => {
     const from = ADAPTER.indexOf("function checkerAdapter("), to = ADAPTER.indexOf("export function bindingKind(")
     const outside = [...ADAPTER.slice(from, to).matchAll(/\bchecker\.\w+\(|\.resolve\(\)|\.get[A-Z]\w*\??\.?\(/g)].map((found) => from + found.index).filter((place) => !contained.some((one) => one.from < place && place < one.end))
-    expect([...new Set(outside.map(helperOf))]).toEqual(["emptyTupleType", "typeAtNode", "partsOf", "members", "hasSymbol", "match", "matchSignatures", "mentions", "inSignature"])
+    expect([...new Set(outside.map(helperOf))]).toEqual(["emptyTupleType", "typeAtNode", "partsOf", "members", "textOnce", "symbolAtOnce", "hasSymbol", "writesPredicate", "match", "matchSignatures", "mentions", "inSignature"])
   })
 })
 

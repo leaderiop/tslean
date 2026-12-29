@@ -48,3 +48,11 @@ export function captures(): number {
 }
 export const detached = (xs: readonly number[]): ((x: number) => boolean) => xs.includes
 export const indexed = (open: Readonly<Record<string, number>>): number => open.first ?? 0
+
+export const isBox = (e: Either): e is Box => "held" in e
+export function mustBox(e: Either): asserts e is Box {
+  if (!("held" in e)) throw new Error("no box")
+}
+export const isSmall = (n: number): boolean => n < 3
+export const isWord = (v: string | number) => typeof v === "string"
+export const oneOf = (test: ((e: Either) => e is Box) | ((e: Either) => boolean), e: Either): boolean => test(e)

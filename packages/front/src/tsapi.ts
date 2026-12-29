@@ -774,6 +774,17 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return !isUnusable(typeAtNode(node))
   }
 
+  /** The signatures that an object type has itself. That of a union is made by the checker: it has the declaration of one member, and no
+   * predicate where another member has none. */
+  const ofOneType = new WeakSet<Signature>()
+  /** Whether the declaration of a signature writes a type predicate (`x is T`, `asserts x`), so the signature has one. One that the checker
+   * finds in a body is written nowhere. */
+  const writesPredicate = (signature: Signature): boolean => {
+    if (!ofOneType.has(signature)) return false
+    const declaration = (signature.declaration as DeclarationHandle | undefined)?.resolve() as { readonly type?: Node } | undefined
+    return declaration?.type?.kind === SyntaxKind.TypePredicate
+  }
+
   const adapter: CheckerAdapter = {
     symbolAt: (node) => wrapSymbol(contain(() => symbolAtOnce(node), undefined, (symbol) => symbol === undefined && hasSymbol(node))),
     symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined), (symbols) => symbols.some((symbol, i) => symbol === undefined && hasSymbol(nodes[i]!))) as readonly (SymbolRef | undefined)[])),
@@ -931,7 +942,12 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     isAssignable: (source, target) => contain<boolean | undefined>(() => checker.isTypeAssignableTo(unwrapType(source), unwrapType(target)), undefined, isNone),
 
-    callSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Call), [], MAY_BE_NONE)),
+    callSignatures: (ref) => {
+      const type = unwrapType(ref)
+      const signatures = contain(() => checker.getSignaturesOfType(type, SignatureKind.Call), [], MAY_BE_NONE)
+      if (has(view(type).flags, TypeFlags.Object)) for (const signature of signatures) ofOneType.add(signature)
+      return wrapSignatures(signatures)
+    },
     constructSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Construct), [], MAY_BE_NONE)),
     signatureOfDeclaration: (declaration) => wrapSignature(contain(() => checker.getSignatureFromDeclaration(declaration), undefined, isNone)),
     resolvedSignature: (call) => {
@@ -970,10 +986,13 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       contain(() => {
         const predicate = checker.getTypePredicateOfSignature(unwrapSignature(signature))
         if (predicate === undefined) return undefined
-        return { isAssertion: predicate.kind === TypePredicateKind.AssertsThis || predicate.kind === TypePredicateKind.AssertsIdentifier, name: predicate.parameterName ?? "this", type: predicate.type === undefined ? undefined : wrapType(predicate.type) }
-      }, undefined),
+        const isAssertion = predicate.kind === TypePredicateKind.AssertsThis || predicate.kind === TypePredicateKind.AssertsIdentifier
+        // `asserts x` names no type, `x is T` does.
+        const type = isAssertion ? predicate.type : given(predicate.type)
+        return { isAssertion, name: predicate.parameterName ?? "this", type: type === undefined ? undefined : wrapType(type) }
+      }, undefined, (predicate) => predicate === undefined && writesPredicate(unwrapSignature(signature))),
     primitiveType: (kind) =>
-      wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType() })[kind](), undefined)),
+      wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType() })[kind](), undefined, isNone)),
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined
