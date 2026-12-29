@@ -41,12 +41,12 @@ export async function samplesOf(part: Sample["part"]): Promise<Sample[]> {
   const { program, outcomes } = await extractTypeValid(join(REPO, SAMPLES, part, "tsconfig.json"), { repoRoot: REPO })
   const translation = translate(program.modules)
   const measured = (file: string, from: number, line: number, member: string | undefined, end: number): Pick<Sample, "is" | "externals"> => {
-    const here = outcomes.filter(({ decl, span }) => span.file === file && (member === undefined ? span.line === line : decl.endsWith(`#${member}`)))
+    const here = outcomes.filter(({ decl, span }) => span?.file === file && (member === undefined ? span.line === line : decl.endsWith(`#${member}`)))
     // A class and its members can stand on one line: the class begins first.
-    const outcome = here.sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end)[0]
+    const outcome = here.sort((a, b) => a.span!.start - b.span!.start || b.span!.end - a.span!.end)[0]
     if (outcome === undefined) return { is: "without an outcome", externals: [] }
     if (outcome.status === "refused") return { is: `refused ${[...outcome.codes].sort().join(", ")}`, externals: [] }
-    const reported = program.diagnostics.filter(({ code, span }) => code.startsWith("TSL-E26") && span.file === file && span.line > from && span.line <= end)
+    const reported = program.diagnostics.filter(({ code, span }) => code.startsWith("TSL-E26") && span?.file === file && span.line > from && span.line <= end)
     if (reported.length > 0) return { is: `reports ${[...new Set(reported.map(({ code }) => code))].sort().join(", ")}`, externals: [] }
     const declaration = translation.declarations.get(outcome.decl)
     if (declaration?.status === "refused") return { is: `refused ${declaration.code}`, externals: [] }

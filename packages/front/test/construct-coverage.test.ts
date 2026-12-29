@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { SyntaxKind } from "../src/tsapi.ts"
@@ -97,6 +97,13 @@ function rowOf(construct: string, samples: readonly Sample[]): Row {
   return { construct, status: samples.length === 0 ? "n/a" : codes === "" ? "modelled" : `${accepted ? "partial" : "refused"} (${codes})`, opaque: opaque === "" ? "—" : opaque }
 }
 
+/** The TypeScript files below `folder`, with their texts. */
+const sourcesOf = (folder: string): { file: string; text: string }[] => readdirSync(join(REPO, folder), { withFileTypes: true }).flatMap((entry) => {
+  const file = `${folder}/${entry.name}`
+  if (entry.isDirectory()) return sourcesOf(file)
+  return file.endsWith(".ts") ? [{ file, text: readFileSync(join(REPO, file), "utf8") }] : []
+})
+
 const rows = parseTable(SPEC)
 const samples: Sample[] = []
 const projects = new Map<string, readonly string[]>()
@@ -149,7 +156,7 @@ describe("every code that can refuse", () => {
 
   it("has a program, or the reason why there is none", () => {
     // The registries are quoted text too, and so is what gives a code without a row in them.
-    const sources = globSync(["packages/front/src/**/*.ts", "packages/translate/src/**/*.ts"], { cwd: REPO }).sort().map((file) => ({ file, text: readFileSync(join(REPO, file), "utf8") }))
+    const sources = ["packages/front/src", "packages/translate/src"].flatMap(sourcesOf)
     const named = [...new Set(sources.flatMap(({ text }) => [...text.matchAll(/"(TSL-E\d{3})"/g)].map(([, code]) => code!)))].sort()
     expect(named.length).toBeGreaterThan(110)
     const known = new Set([...shown(), ...projects.keys()])

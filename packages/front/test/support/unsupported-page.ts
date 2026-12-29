@@ -1,6 +1,5 @@
 /** The text of `docs/unsupported-features.md` (T-P6-329), made from the samples of EL-COMP-016 and the registered titles and
  * hints. `scripts/gen-unsupported-features.mjs` writes it, and `../construct-coverage.test.ts` compares it. */
-import { TRANSLATOR_CODES } from "../../../translate/src/refusal.ts"
 import { CODES } from "../../src/diagnostics.ts"
 import { TYPE_CODES } from "../../src/types/codes.ts"
 import type { Sample } from "./construct-samples.ts"
@@ -28,18 +27,27 @@ export const INSTEAD: Readonly<Record<string, string>> = {
   "TSL-E512": "Build a value of the declared type, with an object literal or `map`, instead of passing the other one on.",
 }
 
-/** The titles of the codes without a row in a registry of the code. */
+/** The titles of the codes without a row in a registry of the front end. */
 const TITLES: Readonly<Record<string, string>> = {
   "TSL-E260": "A contract cannot be read",
   "TSL-E261": "A contract stands above no function that is verified",
   "TSL-E262": "The expression of a contract has a type error, or uses something that is refused",
   "TSL-E263": "A function with a contract has a parameter with the name `__result`",
+  "TSL-E500": "The translator has no Lean form for this",
+  "TSL-E502": "The value of a module constant is computed by something that can fail",
+  "TSL-E504": "`return`, `break` or `continue` in a `finally` block",
+  "TSL-E506": "A `break` leaves a `switch` case from a place that cannot be restructured",
+  "TSL-E507": "The declaration uses one that the translator refused",
+  "TSL-E508": "A variable is declared without a value, and its type has no `undefined`",
+  "TSL-E509": "The type of a thrown value has no form in a report",
   "TSL-E510": "The path of a file gives no name of a Lean module",
+  "TSL-E511": "Two modules that import one another both need the other in Lean",
+  "TSL-E512": "A value flows into a declared type that it cannot be converted to",
 }
 
 /** The first sentence about a code. */
 export function titleOf(code: string): string {
-  const text = TITLES[code] ?? (CODES as Record<string, { title: string }>)[code]?.title ?? (TYPE_CODES as Record<string, { title: string }>)[code]?.title ?? (TRANSLATOR_CODES as Record<string, string>)[code]
+  const text = TITLES[code] ?? (CODES as Record<string, { title: string }>)[code]?.title ?? (TYPE_CODES as Record<string, { title: string }>)[code]?.title
   if (text === undefined) throw new Error(`${code} is in no registry`)
   return text.replace(/\.$/, "")
 }

@@ -900,7 +900,7 @@ export const f = (): Effect.Effect<number> => Effect.succeed(1)
 
 ## What the translator cannot write in Lean
 
-### TSL-E500: The translator has no emission for this TSIR construct
+### TSL-E500: The translator has no Lean form for this
 
 Instead: Write it with a form that the page of the constructs calls modelled: for a tuple, read its members by their index.
 
@@ -909,7 +909,7 @@ export function tupleMap(t: readonly [number, number]): readonly number[] { retu
 export function e500(t: readonly [number, number]): number { return t.map((x) => x + 1).length }
 ```
 
-### TSL-E502: A module constant has a fallible initialiser (it is not a pure term)
+### TSL-E502: The value of a module constant is computed by something that can fail
 
 Instead: Give the constant a value without a loop or an operation that can fail, or make it a function.
 
@@ -917,7 +917,7 @@ Instead: Give the constant a value without a loop or an operation that can fail,
 export const e502 = whiles(3)
 ```
 
-### TSL-E504: `return`, `break` or `continue` inside a `finally` block
+### TSL-E504: `return`, `break` or `continue` in a `finally` block
 
 Instead: Return, break or continue after the `try` statement, not in its `finally` block.
 
@@ -926,7 +926,7 @@ export function finallyReturns(n: number): number { try { return throws(n) } fin
 export function e504(n: number): number { try { return whiles(n) } finally { return 0 } }
 ```
 
-### TSL-E506: A `break` leaves a `switch` case from a position the translator cannot restructure
+### TSL-E506: A `break` leaves a `switch` case from a place that cannot be restructured
 
 Instead: End the case with its `break`, and put what decides it into an `if`.
 
@@ -935,7 +935,7 @@ export function breaksInTry(k: "a" | "b", n: number): number { let r = 0; switch
 export function e506(k: "a" | "b", n: number): number { let r = 0; switch (k) { case "a": try { if (n > 1) break; r = 1 } catch { r = 2 } r += 1; break; default: r = 3 } return r }
 ```
 
-### TSL-E507: The declaration uses a function or constant the translator refused, or a declaration the translated program does not contain
+### TSL-E507: The declaration uses one that the translator refused
 
 Instead: Repair the declaration that the message names.
 
@@ -943,7 +943,7 @@ Instead: Repair the declaration that the message names.
 export function e507(n: number): number { return e504(n) }
 ```
 
-### TSL-E508: A local is declared without an initialiser and its type has no `undefined`
+### TSL-E508: A variable is declared without a value, and its type has no `undefined`
 
 Instead: Give the variable a value where it is declared, or a type with `undefined`.
 
@@ -951,7 +951,7 @@ Instead: Give the variable a value where it is declared, or a type with `undefin
 export function e508(n: number): number { let b: Box; if (n > 0) b = { a: 1 }; else b = { a: 2 }; return b.a }
 ```
 
-### TSL-E509: A thrown value's type has no `tsl-value/0` form (null, bigint, a function, an option of null, an alias-only cycle, or a refused declaration)
+### TSL-E509: The type of a thrown value has no form in a report
 
 Instead: Throw an `Error`, a string, a number or a plain record.
 
@@ -968,7 +968,7 @@ Instead: Give the file and its folders names that begin with a letter and have l
 export function f(n: number): number { return n }
 ```
 
-### TSL-E511: The declaration mentions a declaration of another module on the same import cycle; a Lean import cannot be cyclic
+### TSL-E511: Two modules that import one another both need the other in Lean
 
 Instead: Put the declarations that need one another into one module.
 
@@ -981,7 +981,7 @@ import { even } from "./a.ts"
 export function odd(n: number): boolean { return n <= 0 ? false : even(n - 1) }
 ```
 
-### TSL-E512: A value flows into a declared type the translation cannot convert to
+### TSL-E512: A value flows into a declared type that it cannot be converted to
 
 Instead: Build a value of the declared type, with an object literal or `map`, instead of passing the other one on.
 
