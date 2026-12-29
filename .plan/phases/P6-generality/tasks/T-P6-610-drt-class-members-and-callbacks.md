@@ -3,7 +3,7 @@ id: T-P6-610
 title: "The differential test never runs a class member on its own, nor a function that takes a callback"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T09:54Z
 size: L
@@ -81,10 +81,10 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 5. **A drawn value that belongs to no member of a union** (from instruction 5 of T-P6-313, which that task did not do): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. Draw one member, then its keys. The TSIR does not say which keys a member has: read T-P6-298 first.
 
 ## Acceptance criteria
-- [ ] for each situation, a seeded defect is found with the new generator and not with the old one
-- [ ] no case holds a value of no member of an untagged union of records, or the report counts such cases by name (instruction 5)
-- [ ] the number of declarations under `notRun` for these two reasons, before and after, on the corpus, qadi and tempo
-- [ ] the corpus gate still ends within its time budget
+- [x] for each situation, a seeded defect is found with the new generator and not with the old one
+- [x] no case holds a value of no member of an untagged union of records, or the report counts such cases by name (instruction 5)
+- [x] the number of declarations under `notRun` for these two reasons, before and after, on the corpus, qadi and tempo
+- [x] the corpus gate still ends within its time budget
 - [ ] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -97,6 +97,26 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 ### 2026-12-29T09:54Z · obj-O6 · todo → claimed
 - Claimed before T-P6-313 is done, on the coordinator's word. Branch `tsl/T-P6-610`, on c683003ec of `tsl/T-P6-313`; it lands after it.
 - Order: class members, then callbacks.
+
+### 2026-12-29T15:43Z · obj-O6 · claimed → review
+- Did: (1) a method and a get accessor run on an object that the constructor makes, a constructor and a static by themselves (`oracle.ts` `renderMade`, `Oracle.lean` `onMade`, the worker's `exportOf`). What the object holds is compared before and after the member; a change is a `shape` divergence, also when the object is too large to be read only after the call. (2) A parameter that is a function gets one that gives one of three answers of the request. One number picks it: it starts from a drawn text of the request and goes on over all the arguments, each encoded at its type (`inputOf`, `TsLean.Oracle.digest` and `callback`, `packages/drt/src/handed.ts`). In Node it also writes, reads further arguments or answers for `void`, unless an entry `a:function-input` of the declaration, or of the constructor of its object, assumes that it does not. (3) A case that holds a record of an untagged union is counted (`untagged-union`), and its divergence says so. (4) `notCompared` in the row of each function, and a line before the number of compared functions, name what no case can show of it.
+- The two reviews (a16a6959638695214). Of f72f24dd6: each of its programs is a row of `drt-blind-spots.test.ts`. Of ab864c841: without the text, two arguments whose numbers have one rest by three shared their answer in every case; `sorted` and `orTwo` are rows. 4,000 texts of my own, 300 pairs of values: no pair is always tied, the most tied is `""` against `[]` (0.88).
+- On top of T-P6-604 (one conflict, `tsrunner.ts`): a member and the constructor of its object run inside `during`, so a fault that the constructor leaves behind comes from its call; the module still loads from a message, after `handed.ts`.
+- Acceptance, on b29ca9e20 (base 4223e3273). The head is the same change on 5bdea8c6a, which has the same code as 4223e3273 (`git diff` of `packages lean spec scripts` is empty); there the types, the five test files of this task (96 passed), `check-front-hygiene`, the spec checks and `check-lean-axioms TsLean` exit 0 again:
+  - `pnpm ts-lean drt --profile pr`: exit 0, 229 of 229 compared, 44,407 cases in 8.9 s, 0 divergences, 0 flaky, 0 harness; `.reports/tsl/drt/pr.json` is byte-identical to the committed one.
+  - `npx vitest run` of `packages/drt/test/` and of the files of `translate` and `cli` that the change touches (`oracle*`, `mutation-emit-oracle*`, `drt-*`, `effect-gate-corpus`, `record-class-instances`, `analyze*`, `replay*`): exit 0, 82 files, 1301 passed, 1 skipped.
+  - `tsc -p packages/tsconfig.json --noEmit`: exit 0. `lake build TsLean.Tests.Oracle`: exit 0 (before the rebase; no Lean file of mine changed in it).
+  - Before the rebase onto 4223e3273, on `main` of the day, exit 0 each: `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `check-doc-examples`, `check-lean-axioms TsLean`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `gen-lean-tokens --check`, `record-tsir --check` (504 recordings). `check-plan --touches-diff T-P6-610`: exit 0, all inside.
+- `notRun`: exported declarations that run, before → after: corpus 227 → 229 of 229; qadi (`tsconfig.whole.json`) 72 → 73 of 73; tempo (`tsconfig.ts-lean.json`, from its own folder) 13 → 13 of 60, none of whose refusals is one of the two reasons. The new one of qadi, `fieldsClause`: 80 cases agree, 120 are outside the model, 0 divergences.
+- Probes, by hand. The first round, 72: 42 killed; of the 30 that lived, 24 got rows and were killed, five were of code that is gone since, and the last is under *Living* (`analyze.ts`). The second round, 44, on ab864c841: 25 killed. **The other 19 proved nothing**, because one row was red on the clean code; they were run again after a green clean run, and 16 are killed, six of them only with a new row or a new assertion and one by a `#guard` of `Tests/Oracle.lean`. For the text and the growth, 6: all killed, one with a new row; without the text on both sides `sorted` has 0 divergences. For the lines shared with T-P6-604, 4: 2 killed. The 25 and the first round were run before the text was added and are not run again.
+- Living, 6: the limit on the size of a picture (`MAX_NODES`) and `handed` left out when no call needs it cost time only; `if (!(error instanceof Refused)) throw error` in `inputOf` needs a fault of `codecOf`; that the module waits for `handed.ts` is an order that no input decides every time; the message when `handed.ts` does not load needs a broken installation; `inputs: "given"` in `analyze.ts`: no test of `analyze*` or `replay*` sees it (123 pass without it). The view itself has a row in `drt-blind-spots.test.ts`, and what `analyze` does with a method is T-P6-628.
+- Tree: 87dbca916f392b991f2f1cb3c1304bd07fd17ccc before this entry; base 5bdea8c6a (place 1, not on `main` yet when this was written).
+- Regenerated artifacts: `.reports/tsl/drt/pr.json`, one recording.
+- Flakes: none.
+- Not ticked: the hand mistakes, since 6 live (above), for the reviewer to judge; `pnpm check`, deferred to the sentinel.
+- Deviations: 1. Instruction 5 is met by the count, not by drawing one member: the TSIR does not say which keys a member has, and two unions with the same fields are one record on purpose (T-P6-298). 2. Instruction 2 asks for a table from arguments to answers: it saw only the part that its rows named, so a number of all the arguments picks the answer. 3. A function in a record, a list or an answer, one that an Effect function takes, and one that throws are not drawn; the blind spot says so. 4. A made entry whose constructor or member writes an argument, or whose two throw types differ, is refused with the reason. 5. The whole suites of `translate` and `cli` were not run (coordinator, 2026-12-29: only what the change touches). 6. Estimate miss: seven files more in `touches` (06b1c1d28).
+- Open: T-P6-628 (`ts-lean analyze` on a counterexample of a method). An object with more than 50,000 rows before the call is not compared.
+- Next: it lands after T-P6-604.
 
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
