@@ -25,6 +25,7 @@ touches:
   - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/effect-gate-corpus.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/drt/src/as-called.ts"
   - "packages/drt/src/compare.ts"
   - "packages/drt/src/effect.ts"
@@ -98,3 +99,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T17:21Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/cli/test/drt.test.ts`, `packages/translate/test/no-codec-agreement.test.ts`, `packages/translate/test/unknown-codec.test.ts`: rows of T-VAL-06, T-TRK-55 and T-P6-412 expect that a parameter which is itself a function is refused; this task gives it an entry. Found by ab8aa09ce4c03d8c2.
+
+### 2026-12-29T17:42Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/cli/test/golden/corpus.report.digest.json`: the report of the corpus says of `Directory.findUser` and `SignatureHistory.signaturesFor` that they are compared themselves, no longer through a function that uses the class. All claims in the digest are the same; its size and hash are not.
