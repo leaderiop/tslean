@@ -28,6 +28,7 @@ touches:
   - "packages/drt/test/tsrunner.test.ts"
   - "packages/translate/test/oracle-native.test.ts"
   - "tests/heavy-guards.test.ts"
+  - "tests/test-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
