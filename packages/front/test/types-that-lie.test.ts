@@ -222,12 +222,10 @@ const CLAIMED_A_TEXT: Readonly<Record<string, string>> = {
   "a type parameter that only the result has": `const id = <A,>(): A => obj as A\nexport const go = (): void => { f(id<string>()) }`,
   "a comment that turns the compiler off": `export const go = (): void => {\n// @ts-expect-error\nf(obj)\n}`,
 }
-/** The same by a prototype. What every module assumes of the realm excludes these two: `a:realm.1`, the builtins are unmodified, and
- * `a:realm.6`, a declared property is the object's own. */
-const BY_A_PROTOTYPE: Readonly<Record<string, string>> = {
-  "the prototype of a dictionary": `const d: Record<string, string> = {}\nexport const go = (): void => { Object.assign(Object.prototype, { zz: obj }); f(d["zz"] ?? "") }`,
-  "a prototype that is set": `const x: { h?: string } = {}\nexport const go = (): void => { Object.setPrototypeOf(x, { h: obj }); if (x.h !== undefined) f(x.h) }`,
-}
+/** The same by a prototype. The first program changes a built-in, so what uses one is refused (T-P6-490). The second changes an object of
+ * its own; `a:realm.6`, a declared property is the object's own, excludes it. */
+const BY_THE_BUILTIN = `const d: Record<string, string> = {}\nexport const go = (): void => { Object.assign(Object.prototype, { zz: obj }); f(d["zz"] ?? "") }`
+const BY_A_PROTOTYPE = `const x: { h?: string } = {}\nexport const go = (): void => { Object.setPrototypeOf(x, { h: obj }); if (x.h !== undefined) f(x.h) }`
 /** `undefined` under the type of a text has no member at all: the call throws, and nothing is written. */
 const NO_VALUE: Readonly<Record<string, string>> = {
   "`!`": `const m: Record<string, string> = {}\nexport const go = (): void => { try { f(m["x"]!) } catch {} }`,
@@ -267,7 +265,7 @@ const HONEST: Readonly<Record<string, string>> = {
 
 interface Judged {
   readonly root: string
-  readonly outcomes: readonly { readonly decl: string; readonly status: string }[]
+  readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[]
   readonly read: string | undefined
   readonly believed: readonly { readonly id: string; readonly note: string }[]
   readonly assumptions: readonly { readonly id: string; readonly note: string }[]
@@ -343,12 +341,19 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe("extracted")
     expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
   })
-  it.each(Object.entries(BY_A_PROTOTYPE))("an object is a text by %s: the assumption names the call, beside those of the realm", async (_, text) => {
-    const { node: [before, after], read, believed, assumptions } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
+  it("an object is a text by the prototype of every dictionary: the program changes a built-in, so the constant and its reader are refused", async () => {
+    const { node: [before, after], read, outcomes, believed } = await judged(`${OWN_REPLACE}${OBJECT}${BY_THE_BUILTIN}`)
+    expect(after).not.toBe(before)
+    expect(read).toBe("refused")
+    for (const name of ["K", "read", "d"]) expect(outcomes.find(({ decl }) => decl === `v:a.ts#${name}`), name).toMatchObject({ status: "refused", codes: ["TSL-E244"] })
+    expect(believed).toEqual([])
+  })
+  it("an object is a text by a prototype that is set: the assumption names the call, beside the one of the realm", async () => {
+    const { node: [before, after], read, believed, assumptions } = await judged(`${OWN_REPLACE}${OBJECT}${BY_A_PROTOTYPE}`)
     expect(after).not.toBe(before)
     expect(read).toBe("extracted")
     expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
-    expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:realm.1", "a:realm.6"]))
+    expect(assumptions.map(({ id }) => id)).toContain("a:realm.6")
   })
   it.each(Object.entries(NO_VALUE))("%s gives no object, so nothing is written", async (_, text) => {
     const { node: [before, after], read } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)

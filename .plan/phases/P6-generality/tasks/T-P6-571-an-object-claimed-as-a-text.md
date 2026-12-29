@@ -74,3 +74,9 @@ The goal cannot be reached this way, and step 3 is not built. "The second is a p
 - **By hand:** the rejected rule in `believe`: 19 rows red, as the handoff says.
 - **Ran:** `types-that-lie.test.ts`, 246 of 246 on 98be63779; the rows of this task on ca5e1e64b, green. The branch joins main without a conflict.
 - **Not run by me:** the gate and the full check.
+
+### 2026-12-29T18:42Z · obj-O7-rev-421 · on `main` with T-P6-490 (1c0d0dd1b)
+- **One verdict is another now, and it is right.** Of the 2 programs by a prototype, the one that puts a member on `Object.prototype` changes a built-in. T-P6-490 refuses its `K`, `read` and `d` with `TSL-E244`, where they were extracted under `a:realm.1`. The row says so, and it has a test of its own.
+- The other one (`Object.setPrototypeOf` of the program's own object) is extracted under its entry and `a:realm.6`, as before.
+- **The 17 are not touched**: all are extracted, with the entry that names the call. So the reason in EL-COMP-005 §2.1 and in CCR-EL-630, which counts only these 17, stands. Of the 31 programs, the rule of step 3 would turn 18 rows red now and no longer 19 (counted from the rows, not run again).
+- **Ran**: the whole of `types-that-lie.test.ts` on this state.
