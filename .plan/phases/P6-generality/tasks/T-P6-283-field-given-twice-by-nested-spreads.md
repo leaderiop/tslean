@@ -110,3 +110,10 @@ Both are extracted and emitted as `{ o with b := x, b := (!x) }`. Lean answers `
 - **Mutant:** `once-lands` by hand: the new row of the front test is red, 1 of 36.
 - **Commands, all on this head:** both `field-given-twice` tests and `name-capture` 71 of 71; the static steps passed (exit 3 for a partial run).
 - **Valid for:** this head with T-P6-287, and one move in which range-diff shows only "=".
+
+### 2026-12-29T23:06Z · obj-O1-rev-430 · confirmed on the base of place 2, done (head 8093b1470)
+- **Did:** range-diff ffcb23ede on d01c70d34 → 8093b1470 on 1caf77ea8: eight of the nine commits "="; the second differs only in that the recording `ccebb8a8…` is taken from the base. The new commit makes that recording again. I compared it decoded with the base's: apart from the hash, one replaced field of a nested literal is gone, which is what this task does.
+- **Commands, all on this head:** the six touched test files, `literal-at-a-union` among them, with `program-config`, `same-node-guard`, `builtin-facts-guard` and `source-rows-guard`: 10 files, 223 of 223.
+- **By the author, not repeated by me:** `record-tsir.mjs --check` named no other recording as stale; the static steps, exit 0.
+- **Whole suites: in the gate** (PROTOCOL §9.2).
+- **Valid for:** this head with T-P6-287, and one move in which range-diff shows only "=".

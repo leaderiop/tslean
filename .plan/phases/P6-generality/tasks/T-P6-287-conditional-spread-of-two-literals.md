@@ -93,3 +93,6 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 - **`isDemanded`:** a mutant that lets a `satisfies` demand is killed by `satisfiedRecord` in the Lean test; the front test alone does not see it.
 - **Limits:** a call, a function or an assertion beside a conditional that decides the tag stays refused (`TSL-E214`), as on main.
 - **Valid for:** this head, and one move in which range-diff shows only "=".
+
+### 2026-12-29T23:06Z · obj-O1-rev-430 · confirmed on the base of place 2, done (head 8093b1470)
+- The entry of this time in T-P6-283 is for both tasks. **Whole suites: in the gate** (PROTOCOL §9.2).
