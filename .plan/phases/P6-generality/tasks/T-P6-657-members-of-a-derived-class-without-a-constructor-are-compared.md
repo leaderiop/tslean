@@ -7,7 +7,7 @@ status: todo
 owner: null
 claimed_at: null
 size: M
-priority: high
+priority: normal
 depends_on: [T-P6-610]
 human_gate: null
 ccr: CCR-EL-647
@@ -30,7 +30,7 @@ evidence: []
 
 # T-P6-657 — members of a derived class without a constructor of its own
 
-> **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O6, on the coordinator's order. Found in the repair of `throw-free` for the landing of T-P6-610. Obj-O6 takes it after T-P6-647 and T-P6-256.
+> **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O6, on the coordinator's order, who ranks it high: first among the normal ones. Found in the repair of `throw-free` for the landing of T-P6-610. Obj-O6 takes it after T-P6-647 and T-P6-256.
 
 ## Goal
 The members of `class D extends B { … }` without a `constructor` run on an object that Node and Lean both make, in `drt` and in `throw-free`.
