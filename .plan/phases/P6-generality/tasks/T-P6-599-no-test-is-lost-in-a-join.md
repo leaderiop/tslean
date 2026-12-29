@@ -3,9 +3,9 @@ id: T-P6-599
 title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T04:23Z
 size: M
 priority: critical-path
 depends_on: []
@@ -42,7 +42,7 @@ On the same day a line of T-P6-455 in `packages/front/src/lower/module-init.ts` 
 5. Lines: for each file of source, test or spec that both main and the branch changed, print each line that main added since the FIRST base of the branch and that the joined tree lacks, and each that main deleted since and that is there again. Red, unless a commit of the branch says that it removes them on purpose.
    - The first base, not the last: a loss in an earlier rebase looks like a deletion by the author afterwards. Search it over all commits of the task by its number, reflogs included. By the title of the commit it is missed, since titles change.
    - "The author's own branch deletes the line" is for the same reason no excuse. The first two scripts of this day (obj-O7 and obj-O6) missed the known case, for these two reasons.
-   - On gate A this gave 72 lines and on gate B 141, nearly all a line that was edited. Find what makes the list short without hiding a loss: say, a line whose replacement stands in the same place and holds all its words.
+   - On gate A this gave 72 lines and on gate B 156, nearly all a line that was edited. Find what makes the list short without hiding a loss: say, a line whose replacement stands in the same place and holds all its words.
    - Generated files, recordings, goldens and plan files are left out: they are made again and compared.
    - A script to begin with: `lines2.py` of obj-O7, below in the handoff.
 6. Write in PROTOCOL §9.2 how a removal is named.
