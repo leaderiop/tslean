@@ -20,6 +20,8 @@ touches:
   - "spec/README.md"
   - "spec/changes/CCR-EL-632.md"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

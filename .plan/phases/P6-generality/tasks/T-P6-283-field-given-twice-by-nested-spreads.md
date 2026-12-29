@@ -21,6 +21,9 @@ touches:
   - "spec/README.md"
   - "spec/changes/CCR-EL-631.md"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "packages/front/test/literal-at-a-union.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
