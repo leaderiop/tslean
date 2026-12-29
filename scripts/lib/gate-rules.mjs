@@ -99,7 +99,7 @@ export const DOCUMENT_READERS = [
  * The tests that read the task files of this repository as they are (T-P6-601), so a change of a task alone can make them red: `scripts/plan-checks.mjs` runs
  * them. `scripts/check-gate-readers.mjs` is red when the record of another test says that it read one.
  */
-export const PLAN_READERS = named("tests", "check-plan check-step-10-adapter check-step-10-plan-lint lean-canary unsound-programs-open-tasks")
+export const PLAN_READERS = named("tests", "check-plan check-step-10-adapter check-step-10-plan-lint lean-canary qadi-figure-guard unsound-programs-open-tasks")
 
 /**
  * The `script:` steps of the full check: their command, whether it starts Lean, and what they read. No record says what a script reads, so
@@ -339,7 +339,7 @@ export const CHECKS = [
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 103, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it or of the library that it is built against moves it (T-P6-613). ${LEFT_TO_THE_SENTINEL}`],
-    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json"], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
+    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json"], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
