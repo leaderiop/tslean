@@ -773,7 +773,9 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
 
     it("a program that is killed while it looks: what it was not told is no input", () => {
       // Killed at 60 moments: at the entry and at the exit of a call, and while `bwrap` makes its mounts.
-      const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do timeout -s KILL 0.0$i$j bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; done'; done; done; test -e a/one.txt`)
+      // On a busy machine none of them may get as far as the first look, so there are longer ones, until one says that it has looked.
+      const killed = (after: string) => `timeout -s KILL ${after} bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; echo looked; done'`
+      const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do ${killed("0.0$i$j")} > /dev/null; done; done; for s in 0.1 0.4 2 10 30; do ${killed("$s")} | grep -q looked && break; done; test -e a/one.txt`)
       expect(looks).toEqual(expect.arrayContaining(["a/none", "a/one.txt"]))
       expect(none).toBeNull()
     }, 60_000)
