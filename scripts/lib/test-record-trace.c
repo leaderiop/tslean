@@ -860,8 +860,6 @@ static void enter_there(pid_t tid, struct thread *t, const uint64_t *args) {
     put_there('x', real[0] == 0 ? ENOENT : 0, path, end);
     if (real[0] != 0 || t->call->dir >= 0) t->format = !started(tid, file, 1, 0);
   }
-  /* One of the two is in a file system of the run: the other one is only looked at. */
-  if (t->call->path2 >= 0 && t->path[0] == 0) put('s', 0, t->second, "");
 }
 
 /* The same for a thread that sees what this process sees. */
@@ -1019,7 +1017,8 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
   if (t->call->number == SYS_fstatfs && asks_only_the_kind(tid)) kind = 's';
   /* How full a tmpfs of the run is depends on the memory of the machine. */
   if (kind == 'f' && t->path[0] == 0 && t->second[0] == 0) put(kind, error, inner, "");
-  else if (kind == 'm') put(kind, error, t->path, t->second);
+  /* The new name is in a file system of the run, so the call fails, and the old one is only looked at. */
+  else if (kind == 'm' && t->path[0] == 0) put('s', error, t->second, "");
   else put_there(kind, error, t->path, t->second);
   t->call = NULL;
 }

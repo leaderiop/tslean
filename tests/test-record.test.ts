@@ -612,6 +612,15 @@ int main(void) {
       expect(behind("", "cat /proc/stat > /dev/null").none).toBe(load)
     })
 
+    it("a file that is linked into a file system of the run: a look, also when it is not there", () => {
+      writeFileSync(path.join(dir, "link.c"), "#include <unistd.h>\nint main(int c, char **v) { return link(v[1], \"/tmp/x\") == 0; }\n")
+      expect(spawnSync("cc", ["-o", path.join(dir, "link"), path.join(dir, "link.c")]).status).toBe(0)
+      const { status, looks, none } = behind(`--ro-bind ${dir}/link /link --ro-bind ${root}/a /data`, "/link /data/one.txt && /link /data/none")
+      expect(status).toBe(0)
+      expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a/none"]))
+      expect(none).toBeNull()
+    })
+
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
