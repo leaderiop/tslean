@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/index.ts"
-import type { CheckerAdapter, SymbolFact, TypeFact } from "../src/tsapi.ts"
+import { CheckerPanicError, type CheckerAdapter, type SymbolFact, type TypeFact } from "../src/tsapi.ts"
 import { noteMapped, plainTypes } from "../src/types/plain-types.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -81,7 +81,7 @@ ${takes(plain)}`, { "b.ts": "export interface Other { readonly o: number }\n" })
 
 /** The rule by itself, on types that a program that passes the type checker hardly has. */
 describe("what makes an id plain (T-P6-647)", () => {
-  interface Fake { readonly facts: readonly TypeFact[]; readonly symbol?: readonly SymbolFact[]; readonly bases?: readonly Fake[]; readonly parts?: readonly Fake[]; readonly extending?: true }
+  interface Fake { readonly facts: readonly TypeFact[]; readonly symbol?: readonly SymbolFact[]; readonly bases?: readonly Fake[]; readonly parts?: readonly Fake[]; readonly extending?: true; readonly panics?: string }
   const literal: Fake = { facts: ["object"], symbol: ["interface"] }
   const conditional: Fake = { facts: ["conditional"] }
   const ofClass: Fake = { facts: ["object"], symbol: ["class"] }
@@ -100,6 +100,10 @@ describe("what makes an id plain (T-P6-647)", () => {
       baseTypes: (type: unknown) => (fake(type).bases ?? []).map((base) => ({ type: base, paths: [] })),
       declarationsOf: (type: unknown) => [fake(type).extending === true ? { heritageClauses: [] } : {}],
     } as unknown as CheckerAdapter
+    // The query of this type that throws, as one does whose panic was contained.
+    for (const [query, answer] of Object.entries(adapter) as [string, (type: unknown) => unknown][]) {
+      Object.assign(adapter, { [query]: (type: unknown) => { if (fake(type).panics === query) throw new CheckerPanicError(query, true); return answer(type) } })
+    }
     for (const type of types) noteMapped(adapter, type as never, mapped)
     return plainTypes(adapter).has("t:a.ts#X")
   }
@@ -116,10 +120,20 @@ describe("what makes an id plain (T-P6-647)", () => {
       any: { facts: ["any"] }, error: { facts: ["error"] }, unknown: { facts: ["unknown"] }, "no symbol": { facts: ["object"] },
       "a base that is not found": { facts: ["object"], symbol: ["interface"], extending: true },
       "a base that stands for another": { facts: ["object"], symbol: ["interface"], bases: [conditional] },
-      // It throws, as a query does whose panic was contained.
-      "a panic": { facts: ["union"] },
     }
     for (const [name, type] of Object.entries(unsaid)) expect(plainBy([literal, type]), name).toBe(false)
+  })
+
+  it("a type of which one query panics is not plain, and is without the panic (the sweep of the fixtures reaches none of these)", () => {
+    const interfaceOf: Fake = { ...literal, bases: [literal] }
+    const asked: readonly (readonly [string, Fake])[] = [
+      ["unionParts", { facts: ["union"], parts: [literal] }], ["intersectionParts", { facts: ["intersection"], parts: [literal] }],
+      ["typeSymbol", interfaceOf], ["baseTypes", interfaceOf], ["declarationsOf", interfaceOf],
+    ]
+    for (const [query, type] of asked) {
+      expect(plainBy([type]), query).toBe(true)
+      expect(plainBy([literal, { ...type, panics: query }]), query).toBe(false)
+    }
   })
 
   it("an optional type is asked about what it holds", () => {
