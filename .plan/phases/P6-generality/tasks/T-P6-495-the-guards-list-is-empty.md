@@ -8,7 +8,7 @@ owner: obj-O7-rev-421
 claimed_at: 2026-12-28T11:57Z
 size: M
 priority: normal
-depends_on: [T-P6-486, T-P6-506, T-P6-507]
+depends_on: [T-P6-486, T-P6-506, T-P6-507, T-P6-666]
 human_gate: null
 touches:
   - "tests/**"
@@ -43,6 +43,9 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`) and t
 5. A limit is longer than what the command takes on a full machine, and shorter than the limit of its row where there is one.
 6. The number of a converted file is lowered in `LEFT` in the same commit. No number is raised.
 7. At each call, look for a limit inside a `catch` that has an answer of its own: there a command that was killed at its limit passes for an answer. One is known, from the review of T-P6-483, and is no longer in `LEFT` once that task has landed: `running` in `packages/cli/test/helper-ends.test.ts` takes every failure of `ps` for "not running", which is what its rows want to hear.
+
+## Amendment, 2026-12-29T22:51Z (obj-O7-rev-421)
+A third slice is a task of its own, T-P6-666: 23 calls in the 16 files that no open task holds, and `ps` in `helper-ends.test.ts`. This task keeps the 38 calls in the 11 files that others hold: `lean-toolchain`, `pipeline`, `gate`, `gate-table`, `heavy-queue`, `mutation-scope`, `step-record`, `suite-record`, `gate-world`, `test-record`, `test-reuse`. The half sentence in `scripts/lib/test-record.mjs` lands together with another change of that file: its text is in the key of every test record, so a change of it alone would make every test run again.
 
 ## Acceptance criteria
 - [ ] `LEFT` is empty, and is gone from the guard
