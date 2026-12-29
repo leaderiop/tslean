@@ -89,3 +89,13 @@ The comparison with Node takes a value whatever its depth, on Node 22 as on Node
 - Not run: the pinned Node 22.22.0, whole suites, `pnpm check` (sentinel). `spec-changes --check` misses only the row that the landing makes.
 - Open: (1) on Node 22.23.1 a fault that a timer raises is listed twice, on main too: the 20 rows above; no task filed. (2) `erasedIn`, `recordParts` and `bigintPaths` look 64 levels deep, as before: an instance or an undeclared field below that is not seen. (3) A request deeper than Lean's 10,000 levels is outside, not compared.
 - Next: a review by another agent.
+
+### 2026-12-29T05:20Z · obj-O2 · review → review (after the first look of a16a6959638695214)
+- Did: head d6830c3d5. (1) The first version counted every case with a value too deep for Lean as `lean-depth`, also when the levels Lean did write differed: a real difference was hidden. Now Lean's answer keeps what it wrote, with the mark `unwritten` at the cut (a kind of its own in `TslValue`, equal to nothing), and is compared like any other: value, channel, post-state and Node's own observations. Only what would be an agreement becomes `lean-depth`. The same for each Effect channel. (2) Whether an outcome that cannot be inspected is the engine's stack is decided in the worker, by the thrown object; the host no longer matches the text. That check cannot throw for a hostile Proxy. EL-COMP-009 §7.4 and §8.1, EL-BEH-006 and CCR-EL-598 say it.
+- Correction of the entry above: with the real oracle, `build` and `chain` of 10,000 are `node-stack` now, and no longer `lean-depth`: Node cannot pass them on, and that comes first.
+- Acceptance: `build` 1,100, 3,000, 10,000 and `chain` 10,000 with the real oracle on Node 26.13.0 and 22.23.1: 0 divergences, 0 harness, each under 0.7 s. The rest of the table was not repeated.
+- Tests on Node 26: 20 drt files 554, 7 tsir files 231, 13 of translate, cli and the guards 267, all green. Both `deep-values` files on Node 22.23.1: 56 of 56.
+- Probes: 11 mistakes in the new rules, all red.
+- From the review: the new `value.ts` equals the old one on 120,000 generated pairs of value and type in result, message and path, apart from the text for a bare null, number or array, which is split on purpose.
+- Not run: the cost over the corpus was not measured again after this change.
+- The 20 red rows on Node 22.23.1 are T-P6-604: the build of Fedora, not the version.
