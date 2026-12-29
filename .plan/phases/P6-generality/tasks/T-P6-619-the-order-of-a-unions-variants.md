@@ -3,15 +3,16 @@ id: T-P6-619
 title: "The order of a union's variants does not depend on the order in which the checker is asked"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T22:47Z
 size: M
 priority: normal
 depends_on: [T-P6-605]
 human_gate: null
 touches:
-  - "packages/front/src/types/**"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/member-order.ts"
   - "packages/front/test/order-of-questions.test.ts"
 kpis: []
 adrs: []
@@ -49,3 +50,6 @@ The product asks in one fixed order today, so its results are stable. Two things
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T22:47Z · obj-O6 · claimed
+- `touches` narrowed to the two modules that order. Found before the claim: the four programs of the task give the same bytes in both orders on main (T-P6-504, `byVariantName`).

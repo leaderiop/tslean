@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 197 |
-| `claimed` | 43 |
+| `todo` | 196 |
+| `claimed` | 44 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1091,7 +1091,7 @@ Sizes: S = 551, M = 479, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `done` | obj-O2 |
 | [T-P6-617](phases/P6-generality/tasks/T-P6-617-the-canary-list-follows-the-imports.md) | The list of the TypeScript canary names each module that we import and the candidate does not have | process | S | ★ | T-P6-501 |  | `done` | obj-O3-rev-409 |
 | [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `done` | obj-O7-rev-421 |
-| [T-P6-619](phases/P6-generality/tasks/T-P6-619-the-order-of-a-unions-variants.md) | The order of a union's variants does not depend on the order in which the checker is asked | front | M |  | T-P6-605 |  | `todo` | — |
+| [T-P6-619](phases/P6-generality/tasks/T-P6-619-the-order-of-a-unions-variants.md) | The order of a union's variants does not depend on the order in which the checker is asked | front | M |  | T-P6-605 |  | `claimed` | obj-O6 |
 | [T-P6-620](phases/P6-generality/tasks/T-P6-620-a-landing-pays-its-gate-once.md) | A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours | process | M |  | — |  | `done` | obj-O3-375 |
 | [T-P6-621](phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md) | Who asks for one row of a test file waits for the preparation of that row only | process | M |  | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-622](phases/P6-generality/tasks/T-P6-622-tests-that-ran-twice-or-for-nothing.md) | Three test files are green when they run alone, and ten ask only for the scripts that they load | process | S |  | — |  | `done` | obj-O3-375 |
