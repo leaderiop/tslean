@@ -3,7 +3,7 @@ id: T-P6-605
 title: "An answer that the checker does not give is never read as harmless, and the order of the questions changes no result"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T05:06Z
 size: M
@@ -127,3 +127,20 @@ TypeScript reports TS7006 for it, so it is refused today: TSL-E001, and TSL-E002
 - The sweep with the answer "none", again on the joined tree: 1,660 runs. 15 lines are left where the result differs without a refusal (17 before). Two are new in the list, both in code that came with main: `constructSignatures` at `module-init.ts:2789` (`isFunction`, a value that is no class) and `properties` at `member-order.ts:76` (an empty record). Both rules are `MAY_BE_NONE`, where "none" can be true. At the second the first recorded difference is a thrown internal error, not an accepted program.
 - Checks at the head: `compare-outputs --package front` 0 of 731 programs changed, 1 new; the front tests selected for it 4,247 of 4,247; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (9 paths) and `affected-tests` exit 0. In the last, the three cases of `evaluate-decision.differential.test.ts` fail as the listed known failures (the effect version of ../qadi). No full check was run (§9.2). The censuses were not run again after the rebase.
 - Next: a868d9042a7000864 reviews the range-diff, then a7951d5ea849e3dc6 lands it.
+
+### 2026-12-29T14:19Z · obj-O1-rev-430 · review → done (head 7bf163c59)
+
+- **Did**: read the range-diff from f6b4189fd (two commits "=", the differences of the other two are main's new code in `tsapi.ts`) and commit 5 whole: `predicateOf`, `primitiveType`, the test that silences the checker at one node.
+- **Acceptance**: the rules are listed with the answer for each; each repaired rule has a row; the orders were compared; the overloaded call is refused in both orders; a signature at a node that is no call fails loudly.
+- **The two new lines of the "none" sweep** are accepted as `MAY_BE_NONE`: `constructSignatures` in `isFunction` (`module-init.ts:2789`), as most types have none, and `properties` at `member-order.ts:76`, where a record without a member has no order.
+- **Tree**: 7bf163c59 on 7bbdbda60; main has only plan commits since. The task file is main's, with this entry.
+- **Recordings**: none changed.
+- **Probes**, on this head: the checker without an answer at one node, 2,113 runs over 38 programs, and at one place of our code, 1,425 runs over 25 programs. Nothing refused is accepted. Four entries that stay say more than before. The entries that go (`a:cast.1`, `a:trust-1`) speak of a function that is refused with and without the fault.
+- **Mutants**: none by me on this head; 54 by obj-O9, the two survivors were judged at f6b4189fd.
+- **Commands**: `npx tsc -p packages/tsconfig.json` 0; missing-answers, a-node-without-an-answer, order-of-questions, member-order, src-memo-order, lower-panic and the tests of predicates 436 passed.
+- **Not run by me**: `compare-outputs` (0 of 731 changed) and the 4,247 selected front tests, both by obj-O9; the whole front suite; the censuses, which nobody ran after the rebase; `pnpm check` (deferred to the sentinel, §9.2).
+- **Limits**: a wrong "none" where `MAY_BE_NONE` stands is not seen. 51,816 comparisons with the source in 594 projects found none (at f6b4189fd).
+- **Valid for**: this head, and one more move if range-diff shows only "=" and no recording, report or digest changes.
+- **Baseline-only**: no
+- **Regenerated artifacts**: none
+- **Flakes**: none
