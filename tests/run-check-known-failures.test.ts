@@ -11,7 +11,8 @@ useCompileCache()
 
 type Entry = { id: string; reason: string; owner: string; retiredBy: string }
 const ROOT = process.cwd()
-const listed: Entry[] = JSON.parse(readFileSync("tests/known-failures.json", "utf8"))
+/** A list as it could be: the real one is empty, and shows nothing of the ratchet. */
+const listed: Entry[] = ["one", "two", "three"].map((name) => ({ id: `tests/listed.test.ts > suite > ${name}`, reason: "a program outside this repository", owner: "somebody", retiredBy: "a task" }))
 const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-ratchet-test-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -42,20 +43,29 @@ const knownIds = listed.map((entry) => entry.id)
 const healthy = (): Array<[string, string]> => [[OTHER, "passed"], ["tests/some-other.test.ts > suite > second", "passed"]]
 const stillFailing = (): Array<[string, string]> => knownIds.map((id) => [id, "failed"])
 
-/** Run the real CLI entry (`run-check.mjs --ratchet-report`) on a saved report. */
+/** Run the real CLI entry (`run-check.mjs --ratchet-report`) on a saved report, with the list above. */
+const LISTED = path.join(scratch, "listed.json")
+writeFileSync(LISTED, JSON.stringify(listed))
 function cli(body: unknown, env: Record<string, string> = {}, extraArgs: string[] = []) {
   const file = path.join(scratch, `report-${Math.random().toString(36).slice(2)}.json`)
   writeFileSync(file, JSON.stringify(body))
   // TSL_PARTIAL_OK=1 by default: this mode is a partial run, which exits 3 when green (tested below without it).
-  const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", ...env } })
+  const result = runCommand(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: LISTED, ...env } })
   return { status: result.code, out: `${result.stdout}${result.stderr}` }
 }
 
 describe("tests/known-failures.json", () => {
-  it("is a valid list of { id, reason, owner, retiredBy } and starts with the three evaluate-decision differential tests", () => {
-    expect(validateList(listed)).toEqual([])
-    expect(listed).toHaveLength(3)
-    for (const entry of listed) expect(entry.id.startsWith("tests/differential/evaluate-decision.differential.test.ts > ")).toBe(true)
+  it("is empty: every test is green, and only the owner accepts one that is not", () => {
+    expect(JSON.parse(readFileSync("tests/known-failures.json", "utf8"))).toEqual([])
+    expect(validateList(listed), "the list of the rows below").toEqual([])
+  })
+  it("the gate adds the files of its entries to the tests it chooses, once each", () => {
+    mkdirSync(path.join(scratch, "tests"))
+    writeFileSync(path.join(scratch, "tests/known-failures.json"), JSON.stringify(listed))
+    const ask = `import { withKnownFailures } from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}; console.log(JSON.stringify(withKnownFailures(["tests/a.test.ts"])))`
+    const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "-e", ask], { cwd: scratch, env: { ...process.env } })
+    expect(code, stderr).toBe(0)
+    expect(JSON.parse(stdout)).toEqual(["tests/a.test.ts", "tests/listed.test.ts"])
   })
 })
 
@@ -99,7 +109,7 @@ describe("ratchet semantics (pure function)", () => {
   it("matches the FULL id: a same-named test in another file does not satisfy or hide an entry", () => {
     const [file, ...rest] = (knownIds[0] as string).split(" > ")
     expect(file).toBeDefined()
-    const sameNameElsewhere = ["tests/differential/other.differential.test.ts", ...rest].join(" > ")
+    const sameNameElsewhere = ["tests/other.test.ts", ...rest].join(" > ")
     const result = evaluateRatchet(report([...healthy(), [sameNameElsewhere, "failed"], ...stillFailing().slice(1)]), listed, ROOT)
     expect(result.ok).toBe(false)
     expect(result.unexpected.map((u: { id: string }) => u.id)).toEqual([sameNameElsewhere])
@@ -141,7 +151,7 @@ describe("run-check.mjs --ratchet-report (the real entry point)", () => {
   it("exit 1 when a listed test passes, and when it is missing", () => {
     const passes = cli(report([...healthy(), [knownIds[0] as string, "passed"], ...stillFailing().slice(1)]))
     expect(passes.status).toBe(1)
-    expect(passes.out).toContain("remove it from tests/known-failures.json")
+    expect(passes.out).toContain(`remove it from ${LISTED}`)
     const missing = cli(report([...healthy(), ...stillFailing().slice(1)]))
     expect(missing.status).toBe(1)
     expect(missing.out).toContain("did not run")

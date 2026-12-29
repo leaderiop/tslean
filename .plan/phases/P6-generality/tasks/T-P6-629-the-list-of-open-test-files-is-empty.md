@@ -1,9 +1,9 @@
 ---
 id: T-P6-629
-title: "The list of test files with type errors is empty"
+title: "49 of the 61 test files with type errors have none, and the three known failures are gone"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T13:31Z
 size: M
@@ -11,6 +11,9 @@ priority: normal
 depends_on: [T-P6-606]
 human_gate: null
 touches:
+  - ".plan/PROTOCOL.md"
+  - "tests/known-failures.json"
+  - "tests/run-check-known-failures.test.ts"
   - "features/step-definitions/DrtSteps.ts"
   - "features/step-definitions/SharedWorld.ts"
   - "features/step-definitions/TransferSteps.ts"
@@ -78,12 +81,12 @@ evidence: []
 ccr: null
 ---
 
-# T-P6-629 — The list of test files with type errors is empty
+# T-P6-629 — 49 of the 61 test files with type errors have none, and the three known failures are gone
 
 > **Filed 2026-12-29T13:31Z under PROTOCOL §16** (O3) by obj-O7-rev-421, on the coordinator's order. Reviewer: a16a6959638695214.
 
 ## Goal
-`tests/type-errors-open.json` names no file, so every test in `tests/` and `features/` says of the code only what the compiler can confirm.
+`tests/type-errors-open.json` goes from 61 files with 719 errors to 12 files with 174. The 12 are held by other open tasks and are the work of T-P6-630. `tests/known-failures.json` is empty: its three entries failed as `evaluate-decision` ran qadi with our effect, and with qadi's own they pass.
 
 ## Why
 T-P6-606 holds the types of the tests against a list of 61 files with 719 errors. An error in a listed file can stand for a row that tests nothing, as the one of T-P6-608 did.
@@ -93,11 +96,14 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 2. The type is repaired. No cast, no `any`, no comment and no `!` silences an error.
 3. A wrong type of a script is repaired in the script, in its JSDoc or its `.d.mts`, and what the script does stays the same.
 4. An error that shows a test which did not test what it says is told to the coordinator on its own, and repaired in a commit of its own.
-5. The `touches` name the files of the portion that is under way.
+5. The `touches` name the files of the portions that were made.
+
+**Cut in two 2026-12-29T14:12Z** on the coordinator's order, since only a task that is `done` can land: the 12 files that other open tasks hold are T-P6-630.
 
 ## Acceptance criteria
-- [ ] The list is empty, and the check needs it no longer or says why it stays
-- [ ] Every changed test file was run
+- [ ] The list names 12 files with 174 errors, each in the `touches` of another open task
+- [ ] `evaluate-decision.differential` passes without an entry in `tests/known-failures.json`, and the list is empty
+- [ ] Every changed test file was run, or the handoff names what kept it from running
 - [ ] The handoff names each test that did not test what it says, or that there was none
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -116,3 +122,9 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 
 ### 2026-12-29T14:03Z · obj-O7-rev-421 · first part, after the review of caf77c3d0
 **Did.** `attestPackage` and `measureAdvisory` ask for every stage: a table with one stage had no type error and ended in a TypeError. `openQadi` asks for its argument. The report of Stryker has types in `buildReport` and is `unknown` in `fullDenominatorScore`, so no `any` is left among the new types. Comments only; the list stays at 12 files with 174 errors.
+
+### 2026-12-29T14:13Z · obj-O7-rev-421 · claimed → review
+**Cut.** The 12 files that are left are T-P6-630, so this task ends here.
+**A thing the entry above did not say.** `evaluate-decision.differential` was red on main, not only wrongly typed: its three rows were the three entries of `tests/known-failures.json` ("`fiber.succeedWith` is not a function"). qadi was built with effect 4.x and the test ran it with our 4.0.0-rc.117. With the effect that qadi itself installs all three pass, and nothing in `../qadi` changed. So the list is empty; with the entries the check would be red, as it asks that a listed test fails.
+**Did.** `tests/known-failures.json` is `[]`. The rows of the ratchet in `run-check-known-failures.test.ts` have a list of their own, given through `TSL_KNOWN_FAILURES_FILE`, as the real one shows nothing now. A new row holds `withKnownFailures` of the gate, since the line about it in `gate-table.test.ts` is true of an empty list whatever the gate does. PROTOCOL §7 says that no test may fail.
+**Ran, green.** evaluate-decision, run-check-known-failures, check-plan, gate-table, load-flakes: 380 tests in 5 files.
