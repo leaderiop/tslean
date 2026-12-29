@@ -18,10 +18,15 @@ touches:
   - "packages/cli/test/claims.test.ts"
   - "spec/components/013-tsl-report.md"
   - "docs/cli.md"
+  - "packages/cli/test/drt-gate.test.ts"
+  - "packages/cli/test/drt-nothing-compared.test.ts"
+  - "packages/cli/test/proven-limits.test.ts"
+  - "packages/drt/src/run.ts"
+  - "spec/changes/CCR-EL-607.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-607
 ---
 
 # T-P6-607 — verify reads what the comparison found
@@ -51,7 +56,7 @@ Check-step 80 fails on such a function by itself, so main was covered while that
 ## Instructions
 1. **A confirmed divergence of a function.** Every theorem that is about it, or rests on it through calls, says so in its own line, and `verify` fails with a reason of its own: not PROVEN with a remark. A divergence of a function that no theorem rests on is listed, and fails under `--gate`.
 2. **Not judged, a timer still pending after the runner's 100 ms, a DRT run that ended early or is of another state of the program:** not compared, with the reason. Go through the other warnings of the DRT report and say for each whether it belongs here.
-3. A flaky divergence and a `fault` are divergences here. The `divergences` of a function are 0 for a `fault`: it stands only in the report's list.
+3. A `fault` is a divergence here. A flaky one is not: nobody showed it again, `report` has always said `untested` of it, and the function is not compared, with that reason (decided 2026-12-29; first filed as a divergence). The `divergences` of a function are 0 for a `fault`: it stands only in the report's list.
 4. Decide what a function is that has both agreeing cases and harness failures, and write it down.
 5. A project without a DRT report stays as it is: `never compared with Node` is honest.
 6. `report` on the same documents: whether it is right on each of these rows, and that both commands say the same.
