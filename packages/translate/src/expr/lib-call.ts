@@ -80,6 +80,8 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
     if (emitted instanceof TranslatorRefusal) throw emitted
     return emitted
   }
+  // `ε × σ` in a block of a carrying `try`: a thrown value that the row writes is an `ε`, and the block lifts the call (T-P6-394)
+  const run = (applied: string): string => (ctx.carrying && FACADE[form].passesThrown === true ? `(${applied} : TsLean.JsResult ${ctx.errName} _)` : atDeclaredError(expr, applied, ctx))
   if (chain !== undefined) {
     if (resultType.k !== "option" && !isUnitType(resultType)) {
       return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
@@ -90,7 +92,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
     const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
     // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, narrowed as below
     const narrowing = predicateNarrowing(form, receiverType, memberResult, elementOption, ctx)
-    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run: (applied) => atDeclaredError(expr, applied, ctx) }, payload, relation, ctx, elementOption !== undefined, narrowing)
+    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run }, payload, relation, ctx, elementOption !== undefined, narrowing)
   }
   // The row writes `ROW_RECEIVER` where its receiver goes, and the receiver is put there: only what the row wrote counts
   // as a copy, whatever its arguments name. A row that writes it twice (the absent end of `slice` is its length) has two
@@ -102,7 +104,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   const applied = receiver === null ? written.join("") : written.join(arg((typed ? ascribed(receiver, expr.receiver!.type, ctx) : receiver).doc))
   const allBindings = [...(receiver?.bindings ?? []), ...bindings]
   if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? applied : `(${applied})`), elementOption) }
-  const bound = bindMonadic(fn.split(".").pop() ?? "lib", atDeclaredError(expr, applied, ctx), ctx)
+  const bound = bindMonadic(fn.split(".").pop() ?? "lib", run(applied), ctx)
   const value = flattenOption(ident(bound.name), elementOption)
   const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
   if (narrowing !== undefined) {

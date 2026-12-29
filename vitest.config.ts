@@ -441,6 +441,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/recursive-function-through-a-constant.test.ts",
   "packages/translate/test/local-named-rec.test.ts",
   "packages/translate/test/json-parse-of-a-tag.test.ts",
+  "packages/translate/test/json-parse-in-a-carrying-try.test.ts",
   "packages/translate/test/kept-functions.test.ts",
   "packages/translate/test/unknown-prototype.test.ts",
   "packages/translate/test/text-cast-to-a-tag.test.ts",

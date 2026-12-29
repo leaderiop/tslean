@@ -116,6 +116,7 @@ export function decoderOf(shape: JsonParseShape, lean: FacadeLean): string {
  * leave the model). A target the front would not have admitted is a translator refusal, never a guess. */
 export const JSON_PARSE_ROW: FacadeRow = {
   names: JSON_PARSE_NAMES,
+  passesThrown: true,
   emit: (call: FacadeCall): FacadeEmission | TranslatorRefusal => {
     const text = call.args[0]
     if (text === undefined) return new TranslatorRefusal("TSL-E500", "`JSON.parse` with no argument has no emission")

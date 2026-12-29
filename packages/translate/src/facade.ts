@@ -81,6 +81,9 @@ export interface FacadeRow {
   readonly dateSetter?: true
   /** The form reads the host clock: the Lean function applied to the declaration's clock and the read's site (T-P6-60). */
   readonly clockRead?: string
+  /** The term passes a value that the call may throw, at the declared error type, so the call runs at that type also in a block whose steps run at
+   * another one (`expr/lib-call.ts`, T-P6-394). `json-parse-in-a-carrying-try.test.ts` asks Lean which names take such a value. */
+  readonly passesThrown?: true
 }
 
 /** The `Date.UTC` arguments' defaults, by position (ECMA-262 §21.4.3.4 steps 2-8); the year is never absent (the form takes
