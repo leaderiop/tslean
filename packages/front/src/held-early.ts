@@ -371,8 +371,10 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     const holds = (outer: SourceSpan, inner: SourceSpan): boolean => inner.file === outer.file && outer.start <= inner.start && inner.end <= outer.end
     // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
     const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? holds(span, decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
-    // A class without a member that runs is a type alone. What makes one names it, and has an entry of its own.
-    const isTypeAlone = unit.statement.kind === SyntaxKind.ClassDeclaration && !children(unit.statement).some((part) => isFunctionLike(part) || part.kind === SyntaxKind.PropertyDeclaration)
+    // A class that became a type and none of whose members became a function or was refused has nothing that runs of its own. What makes one names
+    // it, and what it inherits is a function of the class above.
+    const became = outcomes.filter((outcome) => outcome.span !== undefined && holds(span, outcome.span))
+    const isTypeAlone = became.some(({ decl, status }) => decl.startsWith("t:") && status === "extracted") && !became.some(({ decl }) => decl.startsWith("v:"))
     if (declarations.length === 0 && isTypeAlone) continue
     // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
     if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && holds(outcome.span, span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {

@@ -1153,8 +1153,8 @@ no part of the contract (§2).
 its value, at any time. In Node a function can be called before the line of the constant has run. It finds `undefined`, or it throws a
 `ReferenceError`. A constant whose own value needs the missing one is refused (`TSL-E502`, `TSL-E249`), but a function is not: it is
 wrong only for a caller that comes too soon. An import is such a line too, whatever it brings, a `function` or a name of a package: unless all
-files are surely ES modules, it gives nothing before it has run, and so does a line that hands a name on. A class without a member that
-runs is a type alone, and has no entry. So a function, and a constant or a class that holds one, has an `external` assumption,
+files are surely ES modules, it gives nothing before it has run, and so does a line that hands a name on. A class none of
+whose own members became a function is a type alone, and has no entry. So a function, and a constant or a class that holds one, has an `external` assumption,
 `a:held-early.<name>.1`, when it reads, itself or through a function that it names, a value at module level that can come later than the
 function, and somebody can have the function by then:
 

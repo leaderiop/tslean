@@ -400,6 +400,16 @@ it("a class whose member nobody accounts for is an error too, and no type alone"
   expect(() => entries({ ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => !name.startsWith("K")) })) })).toThrow(/nothing says what became of it/)
 })
 
+it.each([
+  ["a field with a value", "export class B { readonly n: number; constructor() { this.n = limit } }\nexport class D extends B { readonly z: number = 1 }\n"],
+  ["a field without a value", "export class B { readonly n: number; constructor() { this.n = limit } }\nexport class D extends B { readonly z!: number }\n"],
+  ["an abstract method", "export class B { readonly n: number; constructor() { this.n = limit } }\nexport abstract class A extends B { abstract m(): number }\nexport class D extends A { m(): number { return 1 } }\n"],
+])("a class that is a type and has no function of its own is no error: %s", async (_, classes) => {
+  const { entries, extracted, refused } = await judged(at("commonjs", one(`${classes}export const mk = (): number => new D().n\ncall(mk)\n${LIMIT}`)))
+  expect([...Object.keys(entries), ...refused]).toEqual(expect.arrayContaining(["a.ts#B.constructor", "a.ts#mk"]))
+  expect(extracted).toContain("a.ts#limit")
+})
+
 it("a pattern that is refused is no error", async () => {
   const { entries, refused } = await judged(at("es", one(`export const { g } = { g: (): number => limit }\ncall(g)\n${LIMIT}`)))
   expect(entries).toEqual({})
