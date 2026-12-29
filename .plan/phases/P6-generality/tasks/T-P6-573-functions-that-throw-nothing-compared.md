@@ -3,7 +3,7 @@ id: T-P6-573
 title: "The functions that claim to throw nothing are compared with Node where a value can be compared"
 phase: P6
 lane: drt
-status: review
+status: in-progress
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -17,6 +17,13 @@ touches:
   - "packages/translate/test/fixtures/throw-free-compared/**"
   - "packages/translate/test/recorded/**"
   - "vitest.config.ts"
+  - "packages/translate/test/support/throw-rules.ts"
+  - "packages/translate/test/support/throw-free-shares.ts"
+  - "packages/translate/test/throw-free-programs-*.test.ts"
+  - "packages/translate/test/fixtures/throw-free-rules/**"
+  - "packages/tsir/src/builtins/throws.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/gate-table.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -59,3 +66,12 @@ Since T-P6-322, 646 functions of our programs say that they throw nothing. 338 o
 - The four questions of the coordinator (who relies on the claim, the 111, `byExternal`, the four wide calls) led to T-P6-592 and T-P6-593; the answers are in those tasks.
 - `source-readers`, `guards`, `static-steps` and `source-rows` of the gate were green; the first once more after its only finding was repaired (the test wrote its copy of a module into the repository).
 - Not done: `pnpm check`, and the whole suites. The whole run is by hand. No gate starts it.
+
+### 2026-12-29T02:40Z · obj-O7 · review → in-progress (head 692600317, written and NOT run)
+- The review of 9620b3a2e found rules of the harness that could hide a false claim later (none is hidden in the rows of today), and the coordinator asked that the comparison starts by itself. Both are written on 692600317, on 54852dab4. **Nothing of it has run, not even the types**: a quiet window is on.
+- **Findings of the review.** 1: the list excuses the one reason it names; a call with another value counts for a listed function too (`judge`, with rows). A stack that ends and a call that runs out of time are one reason. 2: each call that Node answers is compared; a function is listed only when Node answers none. 3: a function for which the model fails at every call is a group of its own, after 40 more calls with other values. 4: a result without a copy is run once more without the result, so its throw is compared.
+- **(a) Sample**: `fixtures/throw-free-rules`, a function for each rule by which a function throws nothing. The rules, where they stand and the function for each are `RULES` in `test/support/throw-rules.ts`. A new kind in the catalogue is an error of the types there; a call that throws nothing by no rule of the table makes the test red.
+- **(b) Whole**: six shares, `throw-free-programs-<n>.test.ts`. With `TSL_TEST_FRESH=1` they compare every recorded program, else one small one each.
+- **(c) Gate**: the check `throw-free`, for a change of the analyses, the catalogue, the Lean library or the checks of the claims.
+- Cost, from the whole run before these changes, Lean answers not kept: 22.7 minutes of one core.
+- Left to do: the recording of the sample, all runs, a shorter list, the numbers again. 894 functions are compared for the throw alone since their result (mostly a record) has no term that Lean compares: that reason is not removed here.
