@@ -3,7 +3,7 @@ id: T-P6-635
 title: "A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why"
 phase: P6
 lane: evidence
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T16:12Z
 size: M
@@ -135,3 +135,12 @@ What can fail, each with a row:
 ### 2026-12-29T19:52Z · landing-2 · one call without a spread
 - `annotatedBy` in `packages/cli/src/pipeline/extract.ts` took the least place with `Math.min(...below.map(…))`: with a function per element, that overflows the stack in a large module. It asks `minOf` of `@ts-lean/tsir` now, as `verify.ts` does. The answer is the same, Infinity for an empty list included.
 - Found by `packages/tsir/test/spread-calls.test.ts` on the joined tree of the landing.
+
+### 2026-12-29T20:33Z · obj-O7 · done → review (red in the gate of place 2)
+- **Red:** 17 of the 19 rows of `library-takes-no-part.test.ts`. The author had not run the file. Its made-up translation had a function `G.f` and an empty source map, which the new rule refuses; it has its map now, and no expectation changed. 19 of 19.
+- **The coordinator's question, does a real map have every name:** no. A type predicate that claims a field makes the translator write a type of its own (`Sum_XHeld`), which no declaration has. In the fixture `container-of-a-claimed-record`, 1 right theorem of 180 lost PROVEN by it (`effectKinds`). The source map names these types now (`made`), and the rule knows them. No committed map changes. What Lean makes private to a module (`match_1.splitter`) counts to its declaration.
+- **Rows** (`every-name-has-an-owner.test.ts`): each name in the text of the 431 recorded programs (41,235 declarations); each constant that Lean has of the corpus (3,655) and of that fixture; a theorem about each function of the fixture is PROVEN.
+- **Known and left:** the `opaque` type that stands for a refused type is unknown: whatever uses it is refused too. The `Oracle` files are not in the library that a proof imports.
+- **Mistakes planted, 2:** the types of the translator not known, the private names not known. Both found.
+- **Not run yet:** the whole suites of cli, translate and drt on this head; once, after the yes to the content (§9.2).
+- **Next:** a868d9042a7000864.

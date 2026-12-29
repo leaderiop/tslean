@@ -3,7 +3,7 @@ id: T-P6-636
 title: "`drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make"
 phase: P6
 lane: evidence
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T17:19Z
 size: S
@@ -90,3 +90,7 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 - **Limits:** as the documents say: who writes the traces too is not found; the program of `--oracle` is the user's and is not looked at.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** this head, and one move onto main if range-diff shows only "=".
+
+### 2026-12-29T20:33Z · obj-O7 · done → review (stands on T-P6-635)
+- Nothing of this task changed. It lands with T-P6-635, whose repair is on top, and needs the same run of the whole suites of cli and drt.
+- **Next:** a868d9042a7000864.
