@@ -33,11 +33,13 @@ import {
   workerEnv,
 } from "../scripts/mutation-enumerate.mjs"
 import { PACKAGES, reportPath } from "../stryker.config.gate.mjs"
+import { present } from "./support/present.ts"
 
 const ROOT = "/repo/root"
 const FIXTURE = "tests/fixtures/mutation-enumerate"
 const STATIC_REASON = 'Static mutant (and "ignoreStatic" was enabled)'
 
+type Captured = Parameters<typeof assertCaptured>[0]
 type Plans = { mutantPlans: Array<{ plan: string; mutant: Record<string, unknown> }> }
 
 /** The recorded plan event, with `<root>` replaced by ROOT. */
@@ -45,7 +47,7 @@ const planEvent = (): Plans => JSON.parse(readFileSync(path.join(FIXTURE, "plan-
 
 /** The reporter's snapshot of the recorded event. */
 const snapshots = (event = planEvent()) => {
-  const into = { plans: undefined as unknown[] | undefined, tested: 0 }
+  const into: Captured = { plans: undefined, tested: 0 }
   capturePlan(event, into)
   return into.plans ?? []
 }
@@ -88,14 +90,14 @@ describe("mutant keys (D-15: evidence merges by file, mutator, location, replace
   it("an enumerated mutant and the same mutant in a mutation-testing report (schema positions, files key) share a key", () => {
     const plan = fixturePlan()
     const reported = { mutatorName: "ConditionalExpression", replacement: "true", location: { start: { line: 15, column: 7 }, end: { line: 15, column: 21 } } }
-    expect(plan.files["src/a.ts"].mutants.map((m: { key: string }) => m.key)).toContain(mutantKey("src/a.ts", reported))
+    expect(present(plan.files["src/a.ts"]).mutants.map((m: { key: string }) => m.key)).toContain(mutantKey("src/a.ts", reported))
   })
 })
 
 describe("the plan reporter (stops Stryker before any mutant runs)", () => {
   it("copies the announced plan and empties the array Stryker would execute; a second announcement is an error", () => {
     const event = planEvent()
-    const into = { plans: undefined as unknown[] | undefined, tested: 0 }
+    const into: Captured = { plans: undefined, tested: 0 }
     capturePlan(event, into)
     expect(event.mutantPlans).toEqual([])
     expect(into.plans).toHaveLength(6)
@@ -113,7 +115,7 @@ describe("the plan reporter (stops Stryker before any mutant runs)", () => {
     expect(() => capturePlan(planEvent(), into)).toThrow("the mutation plan was announced twice")
     // A plan made without coverage data carries no `static` flag: the snapshot says false, never undefined.
     const bare = planEvent()
-    delete bare.mutantPlans[0].mutant.static
+    delete present(bare.mutantPlans[0]).mutant.static
     expect(snapshots(bare)[0]).toHaveProperty("static", false)
   })
 
@@ -130,7 +132,7 @@ describe("the plan reporter (stops Stryker before any mutant runs)", () => {
 
   it("declares a Reporter plugin in the shape @stryker-mutator/api's declareClassPlugin returns, under the name the options list", async () => {
     const api = await import(pathToFileURL(path.join(coreDir, "../api/dist/src/plugin/index.js")).href)
-    const [plugin] = strykerPlugins
+    const plugin = present(strykerPlugins[0])
     expect(strykerPlugins).toHaveLength(1)
     expect(plugin).toEqual(api.declareClassPlugin(api.PluginKind.Reporter, REPORTER, plugin.injectableClass))
     expect(plugin.injectableClass.inject).toEqual([])
@@ -189,8 +191,8 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
     const plan = fixturePlan()
     expect(plan.format).toBe(FORMAT)
     expect(Object.keys(plan.files).sort()).toEqual(["src/a.ts", "src/nested/b.ts"])
-    expect(plan.files["src/a.ts"].counts).toEqual({ total: 5, static: 2, hybrid: 1, onlyStatic: 1 })
-    expect(plan.files["src/nested/b.ts"].counts).toEqual({ total: 1, static: 0, hybrid: 0, onlyStatic: 0 })
+    expect(present(plan.files["src/a.ts"]).counts).toEqual({ total: 5, static: 2, hybrid: 1, onlyStatic: 1 })
+    expect(present(plan.files["src/nested/b.ts"]).counts).toEqual({ total: 1, static: 0, hybrid: 0, onlyStatic: 0 })
     expect(plan.counts).toEqual({ total: 6, static: 2, hybrid: 1, onlyStatic: 1 })
   })
 
@@ -204,7 +206,7 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
 
   it("orders a file's mutants by location, converts to 1-based positions, and keeps an early result's status (an Ignored only-static mutant still counts)", () => {
     const plan = fixturePlan()
-    const mutants = plan.files["src/a.ts"].mutants
+    const mutants = present(plan.files["src/a.ts"]).mutants
     expect(mutants.map((m: { key: string }) => m.key)).toEqual([KEY.hybrid, KEY.onlyStatic, KEY.body, KEY.cond, KEY.disabled])
     expect(mutants[1]).toEqual({
       key: KEY.onlyStatic,
@@ -226,13 +228,13 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
     })
     // Ends 1 and 10: their keys ("…-2:1 Z", "…-11:1 A") sort the other way round as strings.
     const plan = buildPlan({ pkg: "tsir", mutate: [], ignoreStatic: false, snapshots: [entry(10, "B"), entry(1, "Z"), entry(10, "A")], root: ROOT })
-    expect(plan.files["a.ts"].mutants.map((m: { mutator: string }) => m.mutator)).toEqual(["Z", "A", "B"])
+    expect(present(plan.files["a.ts"]).mutants.map((m: { mutator: string }) => m.mutator)).toEqual(["Z", "A", "B"])
   })
 
   it("sums the covering-test netTime per file and in total only with timing (a clock reading, kept out of the canonical output)", () => {
     const timed = fixturePlan(true)
-    expect(timed.files["src/a.ts"].netTime).toBe(23.5)
-    expect(timed.files["src/nested/b.ts"].netTime).toBe(0)
+    expect(present(timed.files["src/a.ts"]).netTime).toBe(23.5)
+    expect(present(timed.files["src/nested/b.ts"]).netTime).toBe(0)
     expect(timed.netTime).toBe(23.5)
     const plain = fixturePlan()
     expect(plain).not.toHaveProperty("netTime")
@@ -240,7 +242,7 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
   })
 
   it("refuses a duplicate key", () => {
-    const [first] = snapshots()
+    const first = present(snapshots()[0])
     expect(() => buildPlan({ pkg: "tsir", mutate: [], ignoreStatic: false, snapshots: [first, { ...first }], root: ROOT })).toThrow(/^duplicate mutant key src\/a\.ts:15:7-15:21/)
   })
 
@@ -396,7 +398,7 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
       expect(plan.mutate).toEqual(["packages/tsir/src/ids.ts"])
       expect(plan.ignoreStatic).toBe(false)
       expect(Object.keys(plan.files)).toEqual(["packages/tsir/src/ids.ts"])
-      const mutants = plan.files["packages/tsir/src/ids.ts"].mutants
+      const mutants = present(plan.files["packages/tsir/src/ids.ts"]).mutants
       expect(mutants.length).toBe(plan.counts.total)
       expect(plan.counts.total).toBeGreaterThan(20)
       // Every mutant was planned, none executed (the worker fails on a tested mutant): a Run plan has no status.
@@ -405,7 +407,7 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
       expect(canonicalJson(plan)).not.toContain(process.cwd())
       // --timing carries the dry run's covering-test time through to the enumeration.
       expect(plan.netTime).toBeGreaterThan(0)
-      expect(plan.files["packages/tsir/src/ids.ts"].netTime).toBe(plan.netTime)
+      expect(present(plan.files["packages/tsir/src/ids.ts"]).netTime).toBe(plan.netTime)
     },
   )
 

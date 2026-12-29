@@ -207,6 +207,16 @@ function registerKey(entry) {
  *
  * Mutants are keyed with mutantKey (scripts/mutation-enumerate.mjs). Scores are percentages, or null when their
  * denominator is 0; a key listed twice in the report or the enumeration is an error.
+ *
+ * @typedef {{ line: number, column: number }} Position
+ * @typedef {{ key: { file: string, mutator: string, location: { start: Position, end: Position }, replacement: string } }} RegisterEntry
+ * @param {any} report a report as Stryker wrote it, read from JSON
+ * @param {{
+ *   enumerated?: Iterable<string> | { files: Record<string, { mutants: readonly { key: string }[] }> } | undefined,
+ *   confirmedTimeouts?: Iterable<string>,
+ *   unconfirmedKills?: Iterable<string>,
+ *   register?: readonly (string | { key: string } | RegisterEntry)[],
+ * }} [options]
  */
 export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [], unconfirmedKills = [], register = [] } = {}) {
   const confirmed = new Set(confirmedTimeouts)

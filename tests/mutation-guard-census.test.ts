@@ -26,6 +26,7 @@ import {
   sourcesAt,
 } from "../scripts/mutation-guard-census.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 type Json = any
 type Location = { start: { line: number; column: number }; end: { line: number; column: number } }
@@ -851,7 +852,7 @@ describe("T-P2-155: the front refusal-guard census selector (D-16 decision 2b)",
     const okTrue = mutant("ok", "ConditionalExpression", "true")
     const emptied = mutant('"TSL-E131"', "StringLiteral", '""')
     const selection = selectGuardMutants({ enumeration: { format: "tsl-mutation-plan/1", package: "front", files: { [F]: { mutants: [asFalse, asOr, okTrue, emptied] } } }, sources: new Map([[F, text]]) })
-    expect(selection.sites[0].mutants).toEqual([asFalse.key, asOr.key, okTrue.key].sort())
+    expect(present(selection.sites[0]).mutants).toEqual([asFalse.key, asOr.key, okTrue.key].sort())
   })
 
   it("resolveImport: relative specifiers with .ts, .js or no extension, and index files; bare specifiers resolve to nothing", () => {

@@ -27,6 +27,7 @@ import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { formatScore, fullDenominatorScore, reportPath } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/65-mutation.mjs"
 import { outputOf } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const roots: string[] = []
@@ -97,7 +98,7 @@ describe("the equivalence register (T-P2-109, D-15 decision 10)", () => {
     expect(enclosingSource(SOURCE_V1, KEY.location, FILE)).toBe(CLAMP_V1)
     // A mutant that is a whole function encloses in the next function out, or the file.
     const arrow = { start: { line: 5, column: 22 }, end: { line: 5, column: 42 } }
-    expect(SOURCE_V1.split("\n")[4].slice(21, 41)).toBe("(n: number) => n * 2")
+    expect(present(SOURCE_V1.split("\n")[4]).slice(21, 41)).toBe("(n: number) => n * 2")
     expect(enclosingSource(SOURCE_V1, arrow, FILE)).toBe(SOURCE_V1)
     // A module-level mutant has no enclosing function: the whole file is its unit, so any edit voids it.
     expect(enclosingSource(SOURCE_V1, { start: { line: 1, column: 18 }, end: { line: 1, column: 19 } }, FILE)).toBe(SOURCE_V1)

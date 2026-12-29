@@ -30,6 +30,7 @@ import {
 } from "../scripts/mutation-incremental.mjs"
 import { inputHash } from "../scripts/mutation-ledger.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 type Json = any
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -494,21 +495,21 @@ describe("real Stryker runs: the stale kill Stryker keeps, and the re-run the wr
 
   it("a weakened shared assertion helper: Stryker alone keeps sign's kills; the wrapper re-runs them and they survive", () => {
     // sign is on line 4 of calc.ts: its mutants are killed only through the helper the edit weakens.
-    expect(statusOf(outcomes["helper:raw"].report, 4).length).toBeGreaterThan(0)
-    expect(new Set(statusOf(outcomes["helper:raw"].report, 4))).toEqual(new Set(["Killed"]))
-    expect(outcomes["helper:wrapped"].log).toContain(`mutation-incremental: demo: prune ${TEST}`)
-    expect(statusOf(outcomes["helper:wrapped"].report, 4)).toContain("Survived")
+    expect(statusOf(present(outcomes["helper:raw"]).report, 4).length).toBeGreaterThan(0)
+    expect(new Set(statusOf(present(outcomes["helper:raw"]).report, 4))).toEqual(new Set(["Killed"]))
+    expect(present(outcomes["helper:wrapped"]).log).toContain(`mutation-incremental: demo: prune ${TEST}`)
+    expect(statusOf(present(outcomes["helper:wrapped"]).report, 4)).toContain("Survived")
   })
 
   it("an edited describe-level beforeEach: Stryker alone keeps the lower-bound kill; the wrapper re-runs it and it survives", () => {
     // `if (value < low)` on line 8 mutated to `if (false)` is killed only by the value the beforeEach set (-5, now 0).
-    expect(statusOf(outcomes["beforeEach:raw"].report, 8, "false")).toEqual(["Killed"])
-    expect(outcomes["beforeEach:wrapped"].log).toContain(`mutation-incremental: demo: prune ${TEST}`)
-    expect(statusOf(outcomes["beforeEach:wrapped"].report, 8, "false")).toEqual(["Survived"])
+    expect(statusOf(present(outcomes["beforeEach:raw"]).report, 8, "false")).toEqual(["Killed"])
+    expect(present(outcomes["beforeEach:wrapped"]).log).toContain(`mutation-incremental: demo: prune ${TEST}`)
+    expect(statusOf(present(outcomes["beforeEach:wrapped"]).report, 8, "false")).toEqual(["Survived"])
   })
 
   it("an in-body-only edit keeps the seed: results are reused and the statuses stay exact", () => {
-    const run = outcomes["inBody:wrapped"]
+    const run = present(outcomes["inBody:wrapped"])
     expect(run.log).toMatch(/mutation-incremental: demo: keep: /)
     const reused = /(\d+) of (\d+) mutant result\(s\) are reused/.exec(run.log)
     expect(reused).not.toBeNull()

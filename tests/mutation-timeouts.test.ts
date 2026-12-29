@@ -45,6 +45,7 @@ import {
 } from "../scripts/mutation-ledger.mjs"
 import { HIT_LIMIT_REASON, fullDenominatorScore } from "../stryker.config.gate.mjs"
 import { outputOf } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-timeouts/repo")
@@ -263,7 +264,7 @@ describe("the re-confirmation stage (seeded primitive, load <= 24, timeoutFactor
 })
 
 describe("outcomes: a repeat timeout or a non-flaky kill is detected, anything else undetected", () => {
-  const outcome = (key: string) => verifyOf(reconfirmed).reconfirmation.outcomes.find((o: Json) => o.key === key)
+  const outcome = (key: string) => present(verifyOf(reconfirmed).reconfirmation).outcomes.find((o: Json) => o.key === key)
 
   it("a repeated timeout counts as detected; a non-repeating one as undetected", () => {
     const result = verifyOf(reconfirmed)
@@ -271,23 +272,23 @@ describe("outcomes: a repeat timeout or a non-flaky kill is detected, anything e
     for (const key of realTimeouts) expect(outcome(key)).toMatchObject({ reason: "time-based-timeout", before: "Timeout", after: "Timeout", detected: true, why: "timed out again at timeoutFactor x2" })
     expect(outcome(fakeSurvivor)).toMatchObject({ reason: "time-based-timeout", before: "Timeout", after: "Survived", detected: false, why: "Survived in the re-run: the timeout did not repeat" })
     expect(outcome(fakeKilledTimeout)).toMatchObject({ reason: "time-based-timeout", before: "Timeout", after: "Killed", detected: true })
-    expect(outcome(fakeKilledTimeout).why).toMatch(/^killed in the re-run by a test that is not known-flaky/)
-    expect(result.score.timeouts).toEqual({ hitLimit: 0, timeBased: realTimeouts.length, confirmed: realTimeouts.length })
+    expect(present(outcome(fakeKilledTimeout)).why).toMatch(/^killed in the re-run by a test that is not known-flaky/)
+    expect(present(result.score).timeouts).toEqual({ hitLimit: 0, timeBased: realTimeouts.length, confirmed: realTimeouts.length })
   })
 
   it("a flaky-only kill is re-verified: killed again only by the flaky test is undetected, killed by another test is detected", () => {
     const result = verifyOf(reconfirmed)
     for (const key of flakyKills) expect(outcome(key)).toMatchObject({ reason: "flaky-only-kill", before: "Killed", after: "Killed", detected: false, why: "killed again only by known-flaky tests" })
     expect(outcome(fakeFlakyKill)).toMatchObject({ reason: "flaky-only-kill", before: "Killed", after: "Killed", detected: true })
-    expect(result.score.kills).toEqual({ unconfirmed: flakyKills.length })
+    expect(present(result.score).kills).toEqual({ unconfirmed: flakyKills.length })
   })
 
   it("the strict score counts exactly the detected outcomes, from the re-run's statuses", () => {
     const result = verifyOf(reconfirmed)
     const merged = mutantsOf(result.merged)
     const expected = [...merged].filter(([key, { mutant }]) => (mutant.status === "Killed" && !flakyKills.includes(key)) || (mutant.status === "Timeout" && realTimeouts.includes(key))).length
-    expect(result.score.counts.detected).toBe(expected)
-    expect(result.score.counts.total).toBe(keys.length)
+    expect(present(result.score).counts.detected).toBe(expected)
+    expect(present(result.score).counts.total).toBe(keys.length)
     // the same evidence judged with no flaky list: the `double` kills count, and the stage's R is then not R
     expect(verify(reconfirmed, C, { root }).failures.join("\n")).toMatch(/timeouts: .* not R = /)
   })
@@ -327,8 +328,8 @@ describe("the manifest records each re-run (key, load samples, factor, outcome)"
     expect(manifest.provenance.at(-1)).toMatchObject({ id: RECONFIRM_RUN, kind: "seeded", seedFrom: ["cold"] })
     const read = readAttestation(root, dir, { flakyTests: FLAKY })
     expect(read.integrity).toEqual([])
-    expect(read.result.verdict).toBe(manifest.verdict)
-    expect(read.result.reconfirmation.outcomes).toEqual(manifest.reconfirmation.outcomes)
+    expect(present(read.result).verdict).toBe(manifest.verdict)
+    expect(present(present(read.result).reconfirmation).outcomes).toEqual(manifest.reconfirmation.outcomes)
     expect(git(root, "rev-parse", "HEAD")).toBe(C)
   }, 180_000)
 

@@ -246,7 +246,8 @@ export function shareFailure(pkg, equivalents, population) {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
-/** The CLI: `--check` validates the committed register; `--pin <key json> [--commit <sha>]` prints the value to pin. */
+/** The CLI: `--check` validates the committed register; `--pin <key json> [--commit <sha>]` prints the value to pin.
+ * @param {readonly string[]} argv @param {import("./mutation-enumerate.mjs").Io} [io] */
 export function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {
   let root = ROOT
   let mode

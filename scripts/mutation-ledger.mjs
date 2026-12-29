@@ -1268,6 +1268,9 @@ export function executedOf(plans, seedKeys) {
  * `force` off (so Stryker reuses what the seed holds), the ledger reporter alone, and `timeoutFactor` when one is
  * given (the timeout re-confirmation's x2). The worker's environment drops TSL_STRYKER_MUTATE, so the run has the
  * package's full scope; `mutate` is set only to a scoped attestation's committed scope (scopeMutate, D-16).
+ * @param {{ plugins?: readonly string[], [option: string]: unknown }} base
+ * @param {string} configFile @param {string} seedFile @param {string} pluginPath @param {number} [timeoutFactor] @param {readonly string[]} [mutate]
+ * @returns {{ configFile: string, plugins: string[], reporters: string[], incremental: boolean, incrementalFile: string, force: boolean, timeoutFactor?: number, mutate?: readonly string[] }}
  */
 export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFactor, mutate) {
   const options = { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: true, incrementalFile: seedFile, force: false }

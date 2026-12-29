@@ -27,6 +27,16 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { PACKAGES } from "../stryker.config.gate.mjs"
 
+/** Where a command writes: the streams of the process, or a test's own.
+ * @typedef {{ readonly stdout: { write(text: string): unknown }, readonly stderr: { write(text: string): unknown } }} Io */
+/** @typedef {{ line: number, column: number }} Position */
+/** A plan entry as the reporter keeps it: the positions are Stryker's, from 0.
+ * @typedef {{ fileName: string, mutatorName: string, replacement: string, location: { start: Position, end: Position }, static: boolean, tests: number, plan: string, status?: string | undefined, netTime: number }} Snapshot */
+/** @typedef {{ total: number, static: number, hybrid: number, onlyStatic: number }} Counts */
+/** A mutant of an enumeration: its positions are the report schema's, from 1.
+ * @typedef {{ key: string, mutator: string, replacement: string, location: { start: Position, end: Position }, static: boolean, tests: number, plan: string, status?: string }} PlannedMutant */
+/** @typedef {{ format: string, package: string, mutate: readonly string[], ignoreStatic: boolean, counts: Counts, files: Record<string, { counts: Counts, mutants: PlannedMutant[], netTime?: number }>, netTime?: number }} Plan */
+
 /** The format tag of an enumeration. */
 export const FORMAT = "tsl-mutation-plan/1"
 
@@ -76,7 +86,8 @@ export function enumerationOptions(base, pkg, pluginPath) {
 // ---------------------------------------------------------------------------------------------------------------
 // The reporter (runs inside Stryker, in the worker process).
 
-/** What the reporter saw: the plan snapshot, and how many mutants were tested anyway (must stay 0). */
+/** What the reporter saw: the plan snapshot, and how many mutants were tested anyway (must stay 0).
+ * @type {{ plans: Snapshot[] | undefined, tested: number }} */
 export const captured = { plans: undefined, tested: 0 }
 
 /** A plan entry reduced to what the enumeration keeps; Stryker's own 0-based location. */
@@ -159,6 +170,8 @@ function count(counts, mutant) {
  * the counts { total, static, hybrid, onlyStatic } (hybrid = covered at load time and by a test; only-static = at load
  * time only) and, with `timing`, the summed `netTime` of the run plans. A duplicate key is an error: D-15 merges
  * evidence by key.
+ * @param {{ pkg: string, mutate: readonly string[], ignoreStatic: boolean, snapshots: readonly Snapshot[], root: string, timing?: boolean }} run
+ * @returns {Plan}
  */
 export function buildPlan({ pkg, mutate, ignoreStatic, snapshots, root, timing = false }) {
   const files = {}
@@ -295,7 +308,8 @@ export function workerEnv(base, pkg, mutate) {
   return env
 }
 
-/** Throws unless the reporter captured a plan and no mutant ran (the worker's last check). */
+/** Throws unless the reporter captured a plan and no mutant ran (the worker's last check).
+ * @param {{ plans: Snapshot[] | undefined, tested: number }} state */
 export function assertCaptured(state) {
   if (state.plans === undefined) throw new Error("Stryker announced no mutation plan (the reporter plugin did not run, or nothing was mutated)")
   if (state.tested !== 0) throw new Error(`${state.tested} mutant(s) ran: the plan was not emptied`)
@@ -353,6 +367,8 @@ export function render(plan, args) {
   return `${[...rows, `${plan.package}: ${counts.total} mutants (${counts.static} static: ${counts.hybrid} hybrid, ${counts.onlyStatic} only-static)`].join("\n")}\n`
 }
 
+/** The command: resolves to its exit code.
+ * @param {readonly string[]} argv @param {Io} [io] */
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {
   let args
   try {
