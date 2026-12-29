@@ -37,7 +37,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { counts as isCurrent } from "./marks.mjs"
-import { harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -727,30 +727,35 @@ export function buildTracer(dir) {
 }
 
 const HARD_LIMIT_MS = 30 * 60_000
+/** How long an ended run waits for what does not end, or holds its output. */
+const PATIENCE_MS = 5_000
 
 /**
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
- * interrupted check exits right after it. The answer is never green then. `limitMs` and `kill`: other ones, for the tests.
+ * interrupted check exits right after it. The answer is never green then, and comes when what was told to end has ended too. `limitMs` and `kill`: other ones, for the tests.
  */
 export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
   new Promise((resolve) => {
     let ended = false
     let givenUp
+    let told = new Map()
     const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
       clearTimeout(limit)
       clearTimeout(givenUp)
       signal?.removeEventListener("abort", end)
-      resolve({ status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() })
+      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, output: `${stdout}${stderr}`, memory: stop() }
+      // Node waits for the command only, and what is below it can take longer to die.
+      endOf(told, PATIENCE_MS).then(() => resolve(answer))
     })
     const stop = child.pid === undefined ? () => 0 : watchTree(child.pid)
     const end = () => {
       ended = true
       if (child.pid === undefined) return
       // Once Node has collected the command, its number is free, and can be that of somebody else.
-      if (child.exitCode === null && child.signalCode === null) kill(child.pid)
+      if (child.exitCode === null && child.signalCode === null) told = kill(child.pid)
       // What has left the tree can hold the output open for as long as it lives: the answer waits a moment for the last lines, and not for that.
-      givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), 5_000)
+      givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), PATIENCE_MS)
     }
     const limit = setTimeout(end, limitMs)
     if (signal?.aborted) end()

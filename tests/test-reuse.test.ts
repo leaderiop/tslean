@@ -4,6 +4,7 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { finished, readRecord, readRecords, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
+import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
@@ -289,7 +290,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
       expect([pid, started].map(runs)).toEqual([true, true])
       interrupt.abort()
       expect(await run).toMatchObject({ green: false, ended: 128 })
-      expect(existsSync(`/proc/${pid}`), "collected, not only told to end").toBe(false)
+      // Not whether it is collected: its parent is gone, so that is done by systemd, at its time (T-P6-600).
+      expect(runs(pid), "ended, not only told to end").toBe(false)
       await ends(started)
     } finally {
       if (runs(started)) process.kill(started, "SIGKILL")
@@ -299,11 +301,12 @@ describe.runIf(linux)("what runs, and what is reused", () => {
 
 describe.runIf(linux)("the end of a command", () => {
   /** Starts `body` with our own way to kill, which also notes the numbers it was called with. */
-  const command = (body: string, options: { signal?: AbortSignal; limitMs?: number }) => {
+  const command = (body: string, options: { signal?: AbortSignal; limitMs?: number }, below = () => new Map<number, string | null>()) => {
     const killed: number[] = []
     const kill = (pid: number) => {
       killed.push(pid)
       if (runs(pid)) process.kill(pid, "SIGKILL")
+      return below()
     }
     return { killed, answer: finished(process.execPath, ["-e", body], { ...options, kill }) }
   }
@@ -327,6 +330,33 @@ describe.runIf(linux)("the end of a command", () => {
       expect(runs(holder), "it was still there, so the answer did not wait for it").toBe(true)
     } finally {
       if (runs(holder)) process.kill(holder, "SIGKILL")
+    }
+  })
+
+  it.each<readonly [string, (pid: number) => string | null, boolean]>([
+    ["waits for a process below the command that takes a while to die", startOf, false],
+    ["does not wait for another program that has the number now", () => "1", true],
+    ["does not wait for ever", startOf, true],
+  ])("the answer %s", async (_, start, goesOn) => {
+    const [own, below] = ["own", "below"].map((name) => path.join(dir, name))
+    const interrupt = new AbortController()
+    let pid = 0
+    // Our way to kill leaves the process below alone: it ends later, as a large one does.
+    const { answer } = command(`
+      const { spawn } = require("node:child_process"), { writeFileSync } = require("node:fs")
+      writeFileSync(${JSON.stringify(below)}, String(spawn("sleep", ["150"], { detached: true, stdio: "ignore" }).pid))
+      writeFileSync(${JSON.stringify(own)}, String(process.pid))
+      setInterval(() => {}, 1000)`, { signal: interrupt.signal }, () => new Map([[pid, start(pid)]]))
+    await written(own)
+    pid = await written(below)
+    try {
+      expect(runs(pid)).toBe(true)
+      interrupt.abort()
+      if (!goesOn) setTimeout(() => process.kill(pid, "SIGKILL"), 500)
+      expect(await answer).toMatchObject({ status: 128 })
+      expect(runs(pid)).toBe(goesOn)
+    } finally {
+      if (runs(pid)) process.kill(pid, "SIGKILL")
     }
   })
 

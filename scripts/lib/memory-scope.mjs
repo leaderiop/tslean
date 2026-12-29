@@ -87,6 +87,27 @@ function send(pid, signal) {
   }
 }
 
+/** When `pid` began, in the kernel's own count: with it a number that was given again is known from the process that had it before. Null when it is gone. */
+export const startOf = (pid) => processOf(pid)?.start ?? null
+
+/** One that has ended and waits to be collected runs no more: whoever collects it can be a program we know nothing of. Its first thread can have ended before the others. */
+function isRunning(pid, start) {
+  if (startOf(pid) !== start) return false
+  let threads = []
+  try {
+    threads = readdirSync(`/proc/${pid}/task`)
+  } catch {
+    // ended meanwhile
+  }
+  return threads.some((thread) => /\) [^ZX]/.test(text(`/proc/${pid}/task/${thread}/stat`) ?? ""))
+}
+
+/** Waits until each process of `tree` has ended, at most `limitMs`. A large one needs a while to die: 600 MiB took up to 167 ms on a busy machine (T-P6-600). */
+export async function endOf(tree, limitMs) {
+  const until = performance.now() + limitMs
+  for (const [pid, start] of tree) while (isRunning(pid, start) && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 5))
+}
+
 /** The scope of this repository that `group`, the text of a `/proc/<pid>/cgroup`, names, and the process that made it, by its name; or undefined. */
 const scopeIn = (group) => /^0::(.*\/tsl-(?:run|check)-(\d+)-[^/]+\.scope)(?:\/|$)/m.exec(group ?? "")
 
@@ -140,7 +161,7 @@ export function killOrder(pid, seen) {
 
 /**
  * Ends `pid`, a child of this process whose end it has not been told yet, and all that it started: also what starts while this looks (T-P6-510). It returns when
- * every signal is sent.
+ * every signal is sent, with the start of each process that it signalled (pid -> start): they have not ended yet (`endOf`).
  *
  * What it started is what is below it, and what is in a group or a session that one of these leads, though its parent has ended. All of it is stopped, and looked
  * for again until nothing new is there and nothing can start any more; only then it is killed. A scope of its own the kernel ends as a whole.
@@ -163,7 +184,7 @@ export function killTree(pid, machine = MACHINE) {
     const all = processes()
     if (all === null) {
       for (const one of [-pid, pid]) send(one, "SIGKILL")
-      return
+      return known
     }
     // The number of one that has ended still names its group, until another process has it.
     const ours = new Set([pid, ...known.keys()].filter((one) => !known.has(one) || !all.has(one) || all.get(one).start === known.get(one)))
@@ -199,6 +220,7 @@ export function killTree(pid, machine = MACHINE) {
   for (const one of killOrder(pid, new Map(left.map((one) => [one, seen.get(one)])))) if (isKnown(one)) send(one, "SIGKILL")
   // Last, since a group may hold the parent of another one.
   for (const group of groups) if (isOurGroup(group)) send(-group, "SIGKILL")
+  return known
 }
 
 /** Ends what is left in the scope `unit` of `scoped`, when its command has ended and nothing of the run may go on. Without systemd there is nothing like it: a child with
