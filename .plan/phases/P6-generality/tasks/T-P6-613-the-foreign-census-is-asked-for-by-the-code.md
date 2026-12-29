@@ -3,7 +3,7 @@ id: T-P6-613
 title: "A change of the front end, the TSIR or the translator asks for the census of the foreign projects"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T09:17Z
 size: S
@@ -37,3 +37,10 @@ The table asks for it only when the foreign projects, their census or the script
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T09:18Z — implementer → review [obj-O7]
+- **Head:** 2954769c6 on `tsl/T-P6-613`, one commit on main, worktree `/home/yopu/Project/Perso/tsl-O7-random`.
+- **Did:** the row `generality-census` also has `packages/front/src/`, `packages/tsir/src/` and `packages/translate/src/`. A change of `packages/cli/src`, `packages/drt/src` or `lean/` alone is still left to the sentinel, which the test about declared inputs now says.
+- **Cost:** 103 s more, 140 s under load, for each gate that touches one of the three.
+- **Ran:** `gate-table` 39 of 39; `gate`, `gate-readers`, `gate-together` 85 of 85. The gate itself has not run.
+- Next: a reviewer. It can land with T-P6-599, which changes the same two files.
