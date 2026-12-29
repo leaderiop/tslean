@@ -59,6 +59,22 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     expect(await left).toMatchObject([{ pid: child.pid, command: "sleep 600" }])
     await isGone(child.pid!)
   })
+  it("one that another starts while that one is ended is ended too", async () => {
+    const mark = newMark()
+    const [first, second] = [spawn("sleep", ["600"], { stdio: "ignore" }), spawn("sleep", ["601"], { stdio: "ignore" })]
+    try {
+      const { proc } = table(first.pid!, `${MARK}=${mark}\0`, "sleep\x00600\x00")
+      first.on("exit", () => {
+        table(second.pid!, `${MARK}=${mark}\0`, "sleep\x00601\x00")
+        rmSync(path.join(proc, String(first.pid)), { recursive: true })
+      })
+      second.on("exit", () => rmSync(path.join(proc, String(second.pid)), { recursive: true }))
+      expect(await endMarked(mark, 0, proc)).toMatchObject([{ pid: first.pid, command: "sleep 600" }])
+      await isGone(second.pid!)
+    } finally {
+      for (const child of [first, second]) child.kill("SIGKILL")
+    }
+  })
   it("one that never gets through its start is named, and not ended: the answer is not that none is left", async () => {
     const child = spawn("sleep", ["600"], { stdio: "ignore" })
     try {
