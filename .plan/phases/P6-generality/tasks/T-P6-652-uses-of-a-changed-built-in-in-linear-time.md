@@ -42,8 +42,8 @@ A user can have it: one polyfill, one constructor that a package is given, or on
 
 ## Acceptance criteria
 - [x] A row counts the lookups for two sizes of a program with a changed built-in and many constants made by package calls, and is red when they grow worse than about linearly; the same for several constructors and several kinds of write
-- [ ] The front goldens and the extraction of all our programs are the same bytes as before, but for entries lost as above; each of these is named in the handoff log
-- [ ] The time of the program that showed it, before and after, is in the handoff log
+- [x] The front goldens and the extraction of all our programs are the same bytes as before, but for entries lost as above; each of these is named in the handoff log
+- [x] The time of the program that showed it, before and after, is in the handoff log
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -55,3 +55,8 @@ A user can have it: one polyfill, one constructor that a package is given, or on
 - **Mistakes planted:** the order of the rounds, lost names, a lost constant, the order of joined lists, the first use by place, keys and unnamed reads left out, the chain of constants, names added again: found by the new rows; constants that are not asked: by the table. Three had no effect (the name in the declaration itself, a name added twice, the order of two uses at one place), so that code is gone. Not found, and only time: one `Source` for each question, and every node asked for each constructor.
 - **Not run yet:** the whole front suite and the time of the program that showed it (box 3); both after the yes to the content.
 - **Review by a868d9042a7000864:** yes to the content of 4a300081a. For `done`: the comparison, the whole front suite and the time, on one head.
+
+### 2026-12-29T22:10Z · obj-O7 · the comparison and the time
+- **Same answers:** 0 of 739 programs changed (`compare-outputs --package front`, 4847b24f4 to 6531fc2da, exit 0), so there is no difference to name.
+- **Time of the program that showed it** (the test files directly in `packages/translate/test`, 809 modules, 13,259 declarations): before, not ended after 10 min; now 187 s on the clock and 93 s of processor time, 2.0 GiB, load 40 to 50. Only 12 declarations are extracted there: two of the files reach `node:inspector`, and TSL-E248 refuses what is beside them. The question about changed built-ins is asked before that.
+- **Not run by me:** the whole front suite; ae7abec53ee039d37 runs it once on the head above T-P6-574, 652, 646 and 653.
