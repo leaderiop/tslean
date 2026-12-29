@@ -3,7 +3,7 @@ id: T-P6-600
 title: "An interrupted run answers when all that it was told to end has ended, not only its first process"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:20Z
 size: S
@@ -45,3 +45,14 @@ The row "a run that is interrupted has ended when the answer comes" was red once
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T04:30Z · obj-O3-rev-409 · ready for review at db97480f9, on T-P6-589 (9b71b3fca)
+- **The red run:** the worker still had its entry in `/proc` when the answer came. Whether it was dying or only not collected that time, the output does not say.
+- **Before:** 60 repeats of the row at low weight: once the worker had ended and waited for systemd (`Z`), never alive. Then `finished` alone, with a process below the command: alive in 1 of 60 plain ones, in 4 of 25 with 600 MiB (25, 45, 51 and 167 ms), in 0 of 60 that write files.
+- **After:** alive in 0 of 185, at a load of 28 to 45; the row 60 of 60.
+- **Rows:** "waits for a process below the command that takes a while to die" is red on the old code each time, since the test itself decides when that process dies. The other two hold for the old code too: a number given again, and no wait without end.
+- **What is waited for** is the tree that `killTree` lists, each thread of it. A process counts as ended when it waits to be collected. After 5 s the answer comes all the same; it is never green.
+- **Limits:** a process of the group whose own parent had ended is told to end, but not waited for. One that is started between the listing and the signal is not in the list; that was so before.
+- **Callers:** `heavy.mjs` and `step-lanes.mjs` use `killTree` as before and do not wait. Not looked at whether they should.
+- **Run on db97480f9:** 11 test files that name the changed scripts or their neighbours, 485 of 485; the typecheck. No deliberate mistakes: the change is in code that ends processes, and the closed box was not used. Not run: the whole suites, `pnpm check`.
+- **Conflict to come:** `test-record.mjs` is also changed by T-P6-520 and T-P6-594.
