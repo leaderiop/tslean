@@ -1562,14 +1562,15 @@ Each end-to-end value has one verdict:
 
 | Verdict | Meaning |
 |---|---|
-| `equal` | At least one case has an answer on both sides, a value or a throw, and no case differs |
+| `equal` | At least one case gave a value on both sides, and no case differs |
+| `threw` | Every case inside the model threw the same on both sides: nothing says what it does when it does not throw |
 | `different` | At least one case differs. The smallest input found is named |
 | `outside` | It ran, and every case is outside the model (§7.4, §8.1), with the count for each reason |
 | `not-run` | It cannot be run, with the reason: a type without a form (§1, §7.3) or no oracle entry |
 
 - **`equal` is a comparison of some inputs and no proof.** So the report gives for
-  each function the cases, how many were equal with a value, how many with a
-  throw, and how many are outside the model.
+  each function the cases, how many gave an equal value, how many threw the
+  same on both sides, and how many are outside the model.
 - **Functions and constants are counted apart.** A constant has one case.
 - **A type has nothing to run.** Type-only declarations are in the end-to-end
   number and in none of these counts.

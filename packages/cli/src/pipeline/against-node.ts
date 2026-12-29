@@ -1,6 +1,6 @@
 /**
  * A whole project compared with Node (T-P6-314, EL-COMP-009 §8.8): every value that the front end extracts is run in Node and in the Lean
- * that the translator emits for it, on the same generated inputs, and gets one of four verdicts. The generality census runs it over the
+ * that the translator emits for it, on the same generated inputs, and gets one of five verdicts. The generality census runs it over the
  * scored libraries (`scripts/tsl-census-against-node.mjs`) and prints the counts beside the end-to-end number.
  *
  * Node runs a private copy of the project, emitted as CommonJS by the repository's `tsc`: a foreign project imports without extensions and
@@ -16,9 +16,10 @@ import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
 import { processProgramOracleAsync } from "./oracle-build.ts"
 
-/** `equal`: at least one case has an answer on both sides, and all of those are equal. `different`: one is not. `outside`: it ran, and no
- * case is inside the model. `not-run`: it cannot be run, for the reason given. */
-export type NodeVerdict = "equal" | "different" | "outside" | "not-run"
+/** `equal`: at least one case gave a value on both sides, and no case differs. `threw`: every case inside the model threw the same on both
+ * sides, so nothing says what it does when it does not throw. `different`: a case differs. `outside`: it ran, and no case is inside the
+ * model. `not-run`: it cannot be run, for the reason given. */
+export type NodeVerdict = "equal" | "threw" | "different" | "outside" | "not-run"
 
 /** What the comparison says of one value. */
 export interface ComparedWithNode {
@@ -109,7 +110,7 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
         const found = report.divergences.find((d) => d.key === id)
         return { id, kind, verdict: "different", ...counts, reason: `smallest input found: ${JSON.stringify(found?.minimal?.input ?? null)}` }
       }
-      return { id, kind, verdict: f.ok + f.throw > 0 ? "equal" : "outside", ...counts }
+      return { id, kind, verdict: f.ok > 0 ? "equal" : f.throw > 0 ? "threw" : "outside", ...counts }
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }

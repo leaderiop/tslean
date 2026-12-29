@@ -7,7 +7,7 @@ CCR-EL-633 — T-P6-314 (TSL-S3, TSL-C3; EL-COMP-009 §8.8, EL-PROC-02): the end
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-633 — T-P6-314: §8.8: a foreign project against Node, its four verdicts, and the guarded numbers.
+CCR-EL-633 — T-P6-314: §8.8: a foreign project against Node, its five verdicts, and the guarded numbers.
 
 ## spec/process/definitions-of-done.md
 

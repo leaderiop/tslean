@@ -79,16 +79,16 @@ The 124 declarations of today's score are "accepted by Lean", not "tested": no N
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2026-12-29T15:39Z · obj-O7-rev-421 · claimed → review
-Every end-to-end value of the three libraries is run in Node and in Lean. **No value differs.** 42 of the 112 are compared: 16 of 75 functions and 26 of 37 constants.
+Every end-to-end value of the three libraries is run in Node and in Lean. **No value differs.** 41 of the 112 are compared: 15 of 75 functions and 26 of 37 constants.
 
-| Library | Functions: end to end, equal, different, outside, not run | Constants: the same |
+| Library | Functions: end to end, equal, threw, different, outside, not run | Constants: the same |
 |---|---|---|
-| std-semver | 13, 9, 0, 4, 0 | 16, 16, 0, 0, 0 |
-| tempo | 58, 4, 0, 6, 48 | 9, 8, 0, 0, 1 |
-| zod | 4, 3, 0, 0, 1 | 12, 2, 0, 0, 10 |
+| std-semver | 13, 9, 0, 0, 4, 0 | 16, 16, 0, 0, 0, 0 |
+| tempo | 58, 3, 1, 0, 6, 48 | 9, 8, 0, 0, 0, 1 |
+| zod | 4, 3, 0, 0, 0, 1 | 12, 2, 0, 0, 0, 10 |
 
 - **How.** `compareProjectWithNode` (`packages/cli/src/pipeline/against-node.ts`) over a private CommonJS copy that also exports the inner names. The census calls it in its own process with `TZ=UTC` (`scripts/tsl-census-against-node.mjs`), and `scripts/lib/census-against-node.mjs` counts, guards and renders. The cases of each function are in `against-node.md`.
-- **Weak results that count as equal.** `fixedLengthByOffset` threw on both sides in all 200 cases, `parseNumber` in 193. The page shows it.
+- **Counted apart, on the coordinator's order:** `fixedLengthByOffset` threw on both sides in all 200 cases, so it is `threw` and not `equal`. `parseNumber` threw in 193 and is `equal` by 7 values. T-P6-632 gives both inputs that the library itself passes.
 - **Not run:** 47 of tempo want `Date` or `null` in the exchange format (T-P6-632), 11 values hold a regular expression, `isNumeric` has one in a record, `OK__null` is `null`.
 - **Outside in every case:** 9 functions reach an operation without a model or a fraction on every input (`padStart` in `two` and `four`, `toFixed` in `formatNumber` and what calls it), and `fourDigitYear` reads the clock.
 - **Red before:** neither the module nor the numbers existed. A mistake put into the emitted Lean of `compareNumber`, seen only where both numbers are equal, is reported with its input.

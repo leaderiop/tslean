@@ -119,7 +119,8 @@ describe("the verdict", () => {
 
   it.each([
     ["one equal case", { ok: 1, outside: { "none:external": 3 } }, "equal"],
-    ["both sides threw the same", { throw: 1, outside: { "none:external": 3 } }, "equal"],
+    ["no case with a value, and both sides threw the same", { throw: 1, outside: { "none:external": 3 } }, "threw"],
+    ["one case with a value among those that threw", { ok: 1, throw: 3 }, "equal"],
     ["no case inside the model", { outside: { "none:external": 4 } }, "outside"],
     ["one case that differs among equal ones", { ok: 3, divergences: 1 }, "different"],
   ])("%s", (_, f, expected) => {

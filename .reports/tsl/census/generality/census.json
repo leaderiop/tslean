@@ -67,6 +67,7 @@
         "functions": {
           "endToEnd": 13,
           "equal": 9,
+          "onlyThrew": 0,
           "different": 0,
           "outside": 4,
           "notRun": 0
@@ -74,6 +75,7 @@
         "constants": {
           "endToEnd": 16,
           "equal": 16,
+          "onlyThrew": 0,
           "different": 0,
           "outside": 0,
           "notRun": 0
@@ -457,7 +459,8 @@
         "casesPerFunction": 200,
         "functions": {
           "endToEnd": 58,
-          "equal": 4,
+          "equal": 3,
+          "onlyThrew": 1,
           "different": 0,
           "outside": 6,
           "notRun": 48
@@ -465,6 +468,7 @@
         "constants": {
           "endToEnd": 9,
           "equal": 8,
+          "onlyThrew": 0,
           "different": 0,
           "outside": 0,
           "notRun": 1
@@ -539,7 +543,7 @@
           {
             "id": "v:src/common.ts#fixedLengthByOffset",
             "kind": "function",
-            "verdict": "equal",
+            "verdict": "threw",
             "cases": 200,
             "returned": 0,
             "threw": 200,
@@ -1277,6 +1281,7 @@
         "functions": {
           "endToEnd": 4,
           "equal": 3,
+          "onlyThrew": 0,
           "different": 0,
           "outside": 0,
           "notRun": 1
@@ -1284,6 +1289,7 @@
         "constants": {
           "endToEnd": 12,
           "equal": 2,
+          "onlyThrew": 0,
           "different": 0,
           "outside": 0,
           "notRun": 10
