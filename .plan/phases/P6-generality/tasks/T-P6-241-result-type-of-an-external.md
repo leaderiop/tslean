@@ -3,7 +3,7 @@ id: T-P6-241
 title: "A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:30Z
 size: S
@@ -95,6 +95,12 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 - Deviations: 1. The programs `Array.from({ length: 1 })` and `Reflect.getPrototypeOf(o) === null` are no longer emitted: the front end refuses both (`TSL-E214`), so they have no row. 2. No extracted program gives such a call after `?.`; the row changes the type of an extracted call by hand. A result that holds a function (`Object.values` of a record of functions) is refused by the front end (`TSL-E100`).
 - Open: `o.xs?.flat()` where the elements of `xs` are records and no lists is emitted, and Lean rejects the module, with and without this change. Another cause; noted under O6.
 - Next: nothing
+
+### 2026-12-29T16:43Z · obj-O1-rev-262 · review → done
+- Read: the diff in full. The type that is stated and the type in the signature come from the same TSIR type, and an external has no body, so to state it can only narrow what Lean takes.
+- A wrong type, real Lean. In the emitted text, ten rows: numbers, another record, an option, no list, a list in an option, for `named`, `assigned`, `entries` and `count`: Lean rejects nine. It accepts one, `inALoop` with a list of numbers, where nothing reads an element. In the TSIR, for `named`: the translator emits no such function.
+- More programs, each built in real Lean: an empty list as the argument and as the receiver, `undefined`, a list that is assigned to, an instance of a generic function, a union without a tag, a result inside another call, one that is returned or filtered. All build.
+- Ran: the new test file, 4 of 4. No mistakes by hand of my own; the author's seven are in his entry. Not run: `pnpm check` (sentinel).
 
 ### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
