@@ -8,7 +8,7 @@ owner: obj-O5
 claimed_at: 2026-12-29T19:11Z
 size: S
 priority: normal
-depends_on: [T-P6-574, T-P6-568]
+depends_on: [T-P6-574, T-P6-652]
 human_gate: null
 ccr: CCR-EL-645
 touches:

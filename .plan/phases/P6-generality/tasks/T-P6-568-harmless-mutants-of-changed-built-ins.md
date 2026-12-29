@@ -8,7 +8,7 @@ owner: obj-O5
 claimed_at: 2026-12-29T17:29Z
 size: S
 priority: normal
-depends_on: ["T-P6-490"]
+depends_on: ["T-P6-490", T-P6-653]
 human_gate: null
 touches:
   - "packages/front/test/changed-built-in-table.test.ts"
