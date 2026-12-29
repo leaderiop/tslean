@@ -84,6 +84,7 @@ import { currentVersions } from "../scripts/mutation-incremental.mjs"
 import { STATIC_REASON } from "../stryker.config.gate.mjs"
 import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 import { LIMIT_MS, outputOf, runCommand } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 const REPO = path.resolve(import.meta.dirname, "..")
 const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
@@ -95,6 +96,14 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "
 const RUN_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TSL_LEDGER_")))
 
 type Json = any
+
+/** What a run that held its lock came to: one that found the lock taken, or no spool, fails the row. */
+async function passOf(run: ReturnType<typeof runOnce> | ReturnType<typeof runJobs>) {
+  const pass = await run
+  if (pass.busy) throw new Error("another run holds the lock")
+  if (!("results" in pass)) throw new Error(pass.error)
+  return pass
+}
 const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 
 /** A throwaway bare repository: a remote reached by its local path, no network. */
@@ -281,7 +290,7 @@ describe("one run attests the pinned main into the ledger and writes nothing els
     expect(dir).toMatch(new RegExp(`^attestations/demo/${C1}/[0-9a-f]{64}$`))
     const { manifest, result, integrity } = readAttestation(root, dir)
     expect(integrity).toEqual([])
-    expect(result.verdict).toBe("green")
+    expect(present(result).verdict).toBe("green")
     expect(manifest.profile).toBe("audit")
     // A package whose Phase A does not set ignoreStatic: Phase A, a cold run, is the whole audit.
     expect(manifest.provenance).toEqual([{ id: "phase-A", kind: "cold" }])
@@ -382,7 +391,7 @@ describe("the heartbeat (T-P4-16): a skipped package posts one, and the liveness
   it("liveness refuses a heartbeat that confirms an older attestation's input hash, not the newest one's", () => {
     const newest = latestAttestations(root).get("demo").dir.split("/")[3]
     expect(outcomes.otherHash.failed).toBe(true)
-    expect(outcomes.otherHash.lines[0]).toMatch(new RegExp(`^demo: STALE: newest attestation ${C2.slice(0, 12)} of 2026-01-02 is 45 days old \\(> ${STALE_DAYS}\\); the heartbeat confirms input hash ${greenDir().split("/")[3].slice(0, 12)}, not ${newest.slice(0, 12)}$`))
+    expect(outcomes.otherHash.lines[0]).toMatch(new RegExp(`^demo: STALE: newest attestation ${C2.slice(0, 12)} of 2026-01-02 is 45 days old \\(> ${STALE_DAYS}\\); the heartbeat confirms input hash ${present(greenDir().split("/")[3]).slice(0, 12)}, not ${newest.slice(0, 12)}$`))
   })
 
   it("liveness fails on a repository with no ledger and on a package with no attestation", () => {
@@ -417,22 +426,22 @@ describe("the heartbeat (T-P4-16): a skipped package posts one, and the liveness
 })
 
 describe("the ledger push (T-P4-20): every run that held the lock pushes mutation-ledger to origin, fast-forward only", () => {
-  const ledgerOnly = (name: string) => [`${LEDGER_REF} ${pushed[name].local}`]
+  const ledgerOnly = (name: string) => [`${LEDGER_REF} ${present(pushed[name]).local}`]
 
   it("a run that attests leaves the remote's mutation-ledger equal to the local one (a new remote branch)", () => {
-    expect(outcomes.green.push).toBe(`(none)..${pushed.green.local.slice(0, 12)}`)
+    expect(outcomes.green.push).toBe(`(none)..${present(pushed.green).local.slice(0, 12)}`)
     expect(outcomes.green.pushError).toBeUndefined()
-    expect(pushed.green.remote).toEqual(ledgerOnly("green"))
-    expect(pushed.red.remote).toEqual(ledgerOnly("red"))
+    expect(present(pushed.green).remote).toEqual(ledgerOnly("green"))
+    expect(present(pushed.red).remote).toEqual(ledgerOnly("red"))
     expect(outcomes.red.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
     expect(logs.some((line) => line.endsWith(`ledger push: ${outcomes.red.push}`))).toBe(true)
   })
 
   it("a run that posts a heartbeat leaves the remote's mutation-ledger equal to the local one", () => {
-    expect(outcomes.again.results[0].heartbeat).toBe(pushed.again.local)
+    expect(outcomes.again.results[0].heartbeat).toBe(present(pushed.again).local)
     expect(outcomes.again.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
-    expect(pushed.again.remote).toEqual(ledgerOnly("again"))
-    expect(pushed.nextDay.remote).toEqual(ledgerOnly("nextDay"))
+    expect(present(pushed.again).remote).toEqual(ledgerOnly("again"))
+    expect(present(pushed.nextDay).remote).toEqual(ledgerOnly("nextDay"))
   })
 
   it("a second run with nothing new logs up to date", () => {
@@ -445,14 +454,14 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
   it("a failed package still pushes what the run wrote (a filing request)", () => {
     expect(outcomes.staleFail.results[0]).toMatchObject({ outcome: "failed", request: expect.any(String) })
     expect(outcomes.staleFail.push).toMatch(/^[0-9a-f]{7,}\.\.[0-9a-f]{7,}$/)
-    expect(pushed.staleFail.remote).toEqual(ledgerOnly("staleFail"))
+    expect(present(pushed.staleFail).remote).toEqual(ledgerOnly("staleFail"))
     const request = JSON.parse(git(origins.get(root) as string, "show", `${LEDGER_REF}:${outcomes.staleFail.results[0].request}/request.json`))
     expect(request).toMatchObject({ kind: "stale", package: "demo", commit: C3 })
     expect(outcomes.freshFail.push).toBe("up to date")
   })
 
   it("the remote never receives main or any ref but mutation-ledger", () => {
-    for (const name of Object.keys(pushed)) expect(pushed[name].remote).toEqual(ledgerOnly(name))
+    for (const name of Object.keys(pushed)) expect(present(pushed[name]).remote).toEqual(ledgerOnly(name))
     expect(Object.keys(pushed)).toEqual(["green", "again", "sameDay", "nextDay", "red", "freshFail", "staleFail", "staleAgain", "killed"])
   })
 
@@ -464,7 +473,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
     const foreign = outputOf("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "written elsewhere"], { cwd: remote, env: { ...GIT_ENV, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim()
     git(remote, "update-ref", LEDGER_REF, foreign)
     const lines: string[] = []
-    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })
+    const outcome = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } }))
     expect(outcome.push).toBeUndefined()
     expect(outcome.pushError).toMatch(/^git push .*: refs\/heads\/mutation-ledger \[rejected\]/)
     expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringContaining(`ledger push failed: ${outcome.pushError}`)])
@@ -488,7 +497,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
   it("TSL_LEDGER_PUSH=0 pushes nothing (logged as disabled)", async () => {
     const remote = bareRepo()
     const lines: string[] = []
-    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0", TSL_LEDGER_REMOTE: remote } })
+    const outcome = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0", TSL_LEDGER_REMOTE: remote } }))
     expect(outcome.push).toBe("disabled")
     expect(lines.filter((line) => line.includes("ledger push"))).toEqual([expect.stringMatching(/ledger push: disabled$/)])
     expect(remoteRefs(remote)).toEqual([])
@@ -496,7 +505,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
 
   it("TSL_LEDGER_REMOTE names the remote; an unreachable one fails without prompting", async () => {
     const remote = bareRepo()
-    const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } })
+    const outcome = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_REMOTE: remote } }))
     expect(outcome.push).toBe(`(none)..${git(root, "rev-parse", LEDGER_REF).slice(0, 12)}`)
     expect(remoteRefs(remote)).toEqual([`${LEDGER_REF} ${git(root, "rev-parse", LEDGER_REF)}`])
     const gone = path.join(tmpdir(), "tsl-runner-no-such-remote", "x.git")
@@ -578,7 +587,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
       const env = { ...RUN_ENV, GIT_SSH_COMMAND: path.join(bin, "hang-ssh"), TSL_LEDGER_REMOTE: "ssh://git@example.invalid/x.git", TSL_LEDGER_PUSH_TIMEOUT: "1" }
       const lines: string[] = []
       const started = Date.now()
-      const outcome = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env })
+      const outcome = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: (line: string) => lines.push(line), now: day("2026-02-16"), env }))
       const elapsed = Date.now() - started
       expect(outcome.push).toBeUndefined()
       expect(outcome.pushError).toBe("git push ssh://git@example.invalid/x.git: timed out after 1 s (TSL_LEDGER_PUSH_TIMEOUT)")
@@ -602,7 +611,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
         rmSync(dir, { recursive: true, force: true })
       }
       // An invalid bound is a push failure too, never a silent default.
-      const invalid = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...env, TSL_LEDGER_PUSH_TIMEOUT: "soon" } })
+      const invalid = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: { ...env, TSL_LEDGER_PUSH_TIMEOUT: "soon" } }))
       expect(invalid.pushError).toBe('TSL_LEDGER_PUSH_TIMEOUT must be a positive number of seconds, not "soon"')
     } finally {
       rmSync(bin, { recursive: true, force: true })
@@ -612,7 +621,7 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
   it("the push stage is called once, after the package loop, with the repository, the remote and the environment", async () => {
     const order: string[] = []
     const env = { ...RUN_ENV, TSL_LEDGER_REMOTE: "elsewhere" }
-    const outcome = await runOnce({
+    const outcome = await passOf(runOnce({
       repo: root,
       stateDir,
       packages: ["demo"],
@@ -621,10 +630,10 @@ describe("the ledger push (T-P4-20): every run that held the lock pushes mutatio
       log: () => {},
       now: day("2026-02-16"),
       env,
-    })
+    }))
     expect(order).toEqual(["cold", "push true elsewhere true"])
     expect(outcome.push).toBe("a..b")
-    const thrown = await runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")), push: () => { throw new Error("no access\ndetail") } }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: RUN_ENV })
+    const thrown = await passOf(runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")), push: () => { throw new Error("no access\ndetail") } }), slot: quiet, log: () => {}, now: day("2026-02-16"), env: RUN_ENV }))
     expect(thrown.pushError).toBe("no access")
     expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
     expect(lockHolder(stateDir)).toBeNull()
@@ -739,7 +748,7 @@ describe("filing requests", () => {
     expect(request.score.strict).toBe(result.strict)
     const survivors = JSON.parse(git(root, "show", `${LEDGER_REF}:${request.survivors}`))
     const { result: verified } = readAttestation(root, result.dir)
-    expect(survivors.length).toBe(verified.score.counts.total - verified.score.counts.detected)
+    expect(survivors.length).toBe(present(present(verified).score).counts.total - present(present(verified).score).counts.detected)
     expect(survivors.length).toBeGreaterThan(0)
     expect(survivors.every((s: Json) => s.status !== "Killed")).toBe(true)
   })
@@ -756,8 +765,8 @@ describe("filing requests", () => {
     expect(outcomes.staleAgain.results[0].request).toBeUndefined()
     const stale = filingRequests(root).filter(({ request }: Json) => request.kind === "stale")
     expect(stale).toHaveLength(1)
-    expect(stale[0].request).toMatchObject({ kind: "stale", package: "demo", commit: C3, attestation: latest.dir, survivors: null })
-    expect(stale[0].request.reason).toMatch(/44 days old .*boom/)
+    expect(present(stale[0]).request).toMatchObject({ kind: "stale", package: "demo", commit: C3, attestation: latest.dir, survivors: null })
+    expect(present(stale[0]).request.reason).toMatch(/44 days old .*boom/)
   })
 
   it("an attestation exactly STALE_DAYS old is not stale; one day older is", () => {
@@ -766,7 +775,7 @@ describe("filing requests", () => {
     const daysAfter = (days: number) => new Date(Date.parse(`${manifest.date}T12:00:00Z`) + days * 86_400_000)
     expect(ageInDays(manifest.date, daysAfter(STALE_DAYS))).toBe(STALE_DAYS)
     expect(staleRequest(root, "demo", C3, "no run", daysAfter(STALE_DAYS))).toBeNull()
-    const stale = staleRequest(root, "demo", C3, "no run", daysAfter(STALE_DAYS + 1))
+    const stale = present(staleRequest(root, "demo", C3, "no run", daysAfter(STALE_DAYS + 1)))
     expect(stale).toMatchObject({ dir: requestDir("demo", "stale", manifest.commit, manifest.inputHash), request: { format: REQUEST_FORMAT, kind: "stale", package: "demo", commit: C3, attestation: latest.dir } })
     expect(stale.request.reason).toMatch(new RegExp(`is ${STALE_DAYS + 1} days old .*no run$`))
   })
@@ -915,19 +924,19 @@ describe("the systemd --user units", () => {
 
   it("the service runs the runner once, at nice 19 and the idle I/O class, without a start timeout", () => {
     const { Service } = unit("tsl-mutation-runner.service")
-    expect(Service.Type).toEqual(["oneshot"])
-    expect(Service.Nice).toEqual(["19"])
-    expect(Service.IOSchedulingClass).toEqual(["idle"])
-    expect(Service.CPUSchedulingPolicy).toEqual(["batch"])
-    expect(Service.TimeoutStartSec).toEqual(["infinity"])
-    expect(Service.ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" run'`])
+    expect(present(Service).Type).toEqual(["oneshot"])
+    expect(present(Service).Nice).toEqual(["19"])
+    expect(present(Service).IOSchedulingClass).toEqual(["idle"])
+    expect(present(Service).CPUSchedulingPolicy).toEqual(["batch"])
+    expect(present(Service).TimeoutStartSec).toEqual(["infinity"])
+    expect(present(Service).ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" run'`])
   })
 
   it("the timer starts the service an hour after each run ends", () => {
     const { Timer, Install } = unit("tsl-mutation-runner.timer")
-    expect(Timer.Unit).toEqual(["tsl-mutation-runner.service"])
-    expect(Timer.OnUnitInactiveSec).toEqual(["1h"])
-    expect(Install.WantedBy).toEqual(["timers.target"])
+    expect(present(Timer).Unit).toEqual(["tsl-mutation-runner.service"])
+    expect(present(Timer).OnUnitInactiveSec).toEqual(["1h"])
+    expect(present(Install).WantedBy).toEqual(["timers.target"])
   })
 
   it("parseUnit keeps repeated keys and refuses a line outside a section", () => {
@@ -985,7 +994,7 @@ describe("the runner lock, the state directory, the CLI", () => {
       const otherSha = commitAll(repo, "on another branch")
       const pinned: string[] = []
       const lines: string[] = []
-      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ audit: async (options: Json) => (pinned.push(git(options.root, "rev-parse", "HEAD")), Promise.reject(new Error("probe only"))) }), slot: quiet, log: (line: string) => lines.push(line), env: RUN_ENV })
+      const outcome = await passOf(runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ audit: async (options: Json) => (pinned.push(git(options.root, "rev-parse", "HEAD")), Promise.reject(new Error("probe only"))) }), slot: quiet, log: (line: string) => lines.push(line), env: RUN_ENV }))
       expect(otherSha).not.toBe(mainSha)
       expect(outcome.commit).toBe(mainSha)
       // No ledger was ever written: the push has nothing to push, and that is not a failure (no other ref is pushed).
@@ -1330,7 +1339,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
   it("the default run attests tsir, translate, then front-core, front over exactly the committed front-core list", async () => {
     const { repo, state } = unitsRepo()
     const seen: Json[] = []
-    const outcome = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    const outcome = await passOf(runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } }))
     expect(outcome.results.map((result: Json) => [result.package, result.outcome])).toEqual([
       ["tsir", "attested"],
       ["translate", "attested"],
@@ -1351,7 +1360,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     const { repo, state, commit } = unitsRepo()
     ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", { scope: { name: "front-core", files: [A, B] } }]], "2026-12-14")
     const seen: Json[] = []
-    const outcome = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    const outcome = await passOf(runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } }))
     expect(outcome.results.map((result: Json) => result.outcome)).toEqual(["skipped", "skipped", "attested"])
   })
 
@@ -1359,12 +1368,12 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     const { repo, state, commit } = unitsRepo()
     ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14")
     const seen: Json[] = []
-    const off = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    const off = await passOf(runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } }))
     expect(off.results.map((result: Json) => result.outcome)).toEqual(["skipped", "skipped", "skipped"])
     expect(seen.some((entry) => entry.stage === "cold")).toBe(false)
 
     const lines: string[] = []
-    const on = await runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    const on = await passOf(runOnce({ repo, stateDir: state, stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } }))
     expect(on.results.map((result: Json) => [result.package, result.outcome])).toEqual([
       ["tsir", "skipped"],
       ["translate", "skipped"],
@@ -1380,7 +1389,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     expect(latestAttestations(repo).get("front").dir.startsWith(`attestations/front/${commit}/`)).toBe(true)
     expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF, "--", "attestations/").split("\n").some((line) => line.includes("front-rest"))).toBe(false)
     // Measured once per input hash.
-    const again = await runOnce({ repo, stateDir: state, stages: fakeStages([]), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    const again = await passOf(runOnce({ repo, stateDir: state, stages: fakeStages([]), slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } }))
     expect(again.results[3]).toMatchObject({ package: "front-rest", outcome: "skipped" })
     expect(statusLines({ repo, stateDir: state })).toContain(`front-rest: 100.00 at ${commit.slice(0, 12)} (advisory, D-16)`)
   })
@@ -1390,7 +1399,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
     ledgerOf(repo, commit, [["tsir", {}], ["translate", {}], ["front", CORE]], "2026-12-14")
     const seen: Json[] = []
     const lines: string[] = []
-    const outcome = await runOnce({ repo, stateDir: state, packages: ["tsir"], stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } })
+    const outcome = await passOf(runOnce({ repo, stateDir: state, packages: ["tsir"], stages: fakeStages(seen), slot: quiet, log: (line: string) => lines.push(line), now: NOW, env: { TSL_LEDGER_PUSH: "0", TSL_RUNNER_ADVISORY: "1" } }))
     expect(outcome.results.map((result: Json) => [result.package, result.outcome])).toEqual([["tsir", "skipped"]])
     expect(seen.filter((entry) => entry.stage === "enumerate" || entry.stage === "cold")).toEqual([])
     expect(lines.some((line) => line.includes("idle:"))).toBe(false)
@@ -1409,7 +1418,7 @@ describe("D-16 (T-P2-154): the runner's units are tsir, translate and front-core
       plan.files[A] = { mutants: [{ key: `${A}:1:18-1:22 BooleanLiteral "false"` }] }
       return plan
     }
-    const outcome = await runOnce({ repo, stateDir: state, packages: ["front-rest"], stages: { ...stages, enumerate }, slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } })
+    const outcome = await passOf(runOnce({ repo, stateDir: state, packages: ["front-rest"], stages: { ...stages, enumerate }, slot: quiet, log: () => {}, now: NOW, env: { TSL_LEDGER_PUSH: "0" } }))
     expect(outcome.results).toEqual([expect.objectContaining({ package: "front-rest", outcome: "advisory", strict: 100 })])
     const hash = inputHash(repo, commit, "front", currentVersions(repo))
     const summary = JSON.parse(git(repo, "show", `${LEDGER_REF}:${advisoryDir("front-rest", commit, hash)}/summary.json`))
@@ -1468,12 +1477,13 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
   })
   const mutant = (line: number, status: string, extra: Json = {}) => ({ id: String(line), mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line, column: 1 }, end: { line, column: 5 } }, status, ...extra })
   /** A fake Stryker report over a.ts: `statuses` per mutant (line 1, 2, …), the sources as given (default: the commit's). */
+  const testFilesOf = (sources: Record<string, string>): Record<string, { source: string | undefined; tests: { id: string; name: string }[] }> => ({ [T]: { source: sources[T] ?? SOURCES[T], tests: [{ id: "t1", name: "a" }] } })
   const reportOf = (statuses: string[], sources: Record<string, string> = {}) => ({
     schemaVersion: "1",
     thresholds: { high: 80, low: 60 },
     config: { incremental: false },
     files: { [A]: { language: "typescript", source: sources[A] ?? SOURCES[A], mutants: statuses.map((status, index) => mutant(index + 1, status, status === "Killed" ? { killedBy: ["t1"], coveredBy: ["t1"] } : {})) } },
-    testFiles: { [T]: { source: sources[T] ?? SOURCES[T], tests: [{ id: "t1", name: "a" }] } },
+    testFiles: testFilesOf(sources),
   })
   const keysOf = (report: Json) => Object.entries(report.files).flatMap(([file, slot]: [string, Json]) => slot.mutants.map((m: Json) => mutantKey(file, m)))
   const planOf = (keys: string[], netTime: number) => ({ format: "tsl-mutation-plan/1", package: "front", files: { [A]: { mutants: keys.map((key) => ({ key })), netTime } } })
@@ -1586,7 +1596,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       let slept = 0
       const samples = await waitForSlot({ kind: "job", sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as Json, sleep: async () => void slept++, log: (line: string) => void logged.push(line) })
       expect(samples.map((sample: Json) => sample.load)).toEqual([30, 24.5, 10, 10, 10])
-      expect(samples[0].running).toBeNull()
+      expect(present(samples[0]).running).toBeNull()
       expect(slept).toBe(4)
       expect(logged[0]).toBe("backing off (job slot): 1-minute load 30 (limit 24, cap 2)")
       expect(logged[2]).toBe("backing off (job slot): 1-minute load 10, 1 Stryker run(s) (attestation 0, job 0, other 1) (limit 24, cap 2)")
@@ -1608,7 +1618,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       }
       const stages = fakeStages(calls)
       const traced = { ...stages, enumerate: (pkg: string, options: Json) => (events.push("enumerate"), stages.enumerate(pkg, options)), cold: (options: Json) => (events.push("cold"), stages.cold(options)) }
-      const outcome = await jobsRun(repo, state, traced, { slot })
+      const outcome = await passOf(jobsRun(repo, state, traced, { slot }))
       expect(outcome.results.map((r: Json) => r.outcome)).toEqual(["published"])
       expect(events).toEqual(["load 30", "sleep", "load 5", "enumerate", "load 26", "sleep", "load 5", "cold"])
       // While the job runs, the slot counter sees its own lock holder as the job slot.
@@ -1646,7 +1656,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
         cold: (options: Json) => (events.push("cold"), stages.cold(options)),
         seeded: (seed: Json, targets: string[], options: Json) => (events.push("seeded"), stages.seeded(seed, targets, options)),
       }
-      const outcome = await jobsRun(repo, state, traced, { slot })
+      const outcome = await passOf(jobsRun(repo, state, traced, { slot }))
       expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
         ["S-1", "published"],
         ["C-1", "published"],
@@ -1667,7 +1677,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const release = takeLock(state) as () => void
       try {
         expect(slotOwners(state)).toEqual({ attestation: process.pid, job: null })
-        const outcome = await jobsRun(repo, state, fakeStages([]))
+        const outcome = await passOf(jobsRun(repo, state, fakeStages([])))
         expect(outcome.busy).toBeUndefined()
         expect(outcome.results).toEqual([])
       } finally {
@@ -1688,7 +1698,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const calls: Json[] = []
       // 4 mutants whose covering tests take 4 h in all: 1.418 machine-h at the model's k (D-20: 0.155 + 0.665 × 0.3),
       // above the stop line of 1 (T-P2-159: was 1 h, 2 machine-h at the retired SURVEY_COST_FACTOR 2).
-      const outcome = await jobsRun(repo, state, fakeStages(calls, { netTime: 4 * 3_600_000 }))
+      const outcome = await passOf(jobsRun(repo, state, fakeStages(calls, { netTime: 4 * 3_600_000 })))
       expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
       expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
       expect(calls[0].options).toMatchObject({ mutate: A, timing: true })
@@ -1700,7 +1710,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       // At the stop line exactly, the run starts.
       const { repo: at, state: atState } = spoolRepo((c) => [survey(c, { stopLine: 4 * modelK() })])
       const atCalls: Json[] = []
-      expect((await jobsRun(at, atState, fakeStages(atCalls, { netTime: 4 * 3_600_000 }))).results[0].outcome).toBe("published")
+      expect(present((await passOf(jobsRun(at, atState, fakeStages(atCalls, { netTime: 4 * 3_600_000 })))).results[0]).outcome).toBe("published")
       expect(atCalls.map((call) => call.stage)).toEqual(["enumerate", "cold"])
     })
 
@@ -1708,7 +1718,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const { repo, state, commit } = spoolRepo((at) => [survey(at)])
       const before = { refs: git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/main"), status: git(repo, "status", "--porcelain"), head: git(repo, "rev-parse", "HEAD") }
       const calls: Json[] = []
-      const outcome = await jobsRun(repo, state, fakeStages(calls))
+      const outcome = await passOf(jobsRun(repo, state, fakeStages(calls)))
       expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "published", strict: 75 }])
       expect(outcome.push).toBe("disabled")
       const cold = calls.find((call) => call.stage === "cold")
@@ -1756,8 +1766,8 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       ]
       for (const [name, options, failure] of cases) {
         const { repo, state } = spoolRepo((at) => [survey(at)])
-        const outcome = await jobsRun(repo, state, fakeStages([], options))
-        expect([name, outcome.results[0].outcome]).toEqual([name, "failed"])
+        const outcome = await passOf(jobsRun(repo, state, fakeStages([], options)))
+        expect([name, present(outcome.results[0]).outcome]).toEqual([name, "failed"])
         const record = manifestOf(repo, "S-1")
         expect(record.failures.some((line: string) => failure.test(line))).toBe(true)
         expect([name, record.reportSha256, git(repo, "ls-tree", "-r", "--name-only", LEDGER_REF)]).toEqual([name, null, `${jobDir("S-1")}/manifest.json`])
@@ -1781,7 +1791,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       ])
       const calls: Json[] = []
       const stages = { ...fakeStages(calls), cold: () => Promise.reject(new Error("Stryker failed (boom)")) }
-      const outcome = await jobsRun(repo, state, stages)
+      const outcome = await passOf(jobsRun(repo, state, stages))
       expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
         ["bad-requester", "refused"],
         ["bad-scope", "refused"],
@@ -1861,7 +1871,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       census.testFiles[FLAKY] = { source: SOURCES[FLAKY], tests: [{ id: "f1", name: "sweep" }] }
       census.files[A].mutants[5].killedBy = ["f1"]
       const seeded = (seed: Json, targets: string[], options: Json) => ({ id: options.id, kind: "seeded", scope: "full", dryRun: "green", report: census, seedFrom: options.seedFrom, targets, executed: [...targets], sampledLoad: [1, 1] })
-      const outcome = await jobsRun(repo, state, fakeStages(calls, { report, seeded }))
+      const outcome = await passOf(jobsRun(repo, state, fakeStages(calls, { report, seeded })))
       expect(outcome.results.map((r: Json) => [r.id, r.outcome])).toEqual([
         ["S-1", "published"],
         ["C-1", "published"],
@@ -1990,15 +2000,15 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
         const { code, stdout } = runCommand("git", ["show", `${commit}:${file}`], { cwd: green.repo })
         return code === 0 ? stdout : null
       }
-      const problem = (manifest: Json) => recordProblem(green.repo, { dir: entry.dir, manifest }, green.commit, read)
-      expect(problem(entry.manifest)).toBeNull()
-      expect(problem({ ...entry.manifest, reportSha256: "0".repeat(64) })).toBe("jobs/C-1: report.json.gz does not hash to the record's reportSha256")
-      expect(problem({ ...entry.manifest, evidenceSha256: "0".repeat(64) })).toBe("jobs/C-1: evidence.json.gz does not hash to the record's evidenceSha256")
-      expect(problem({ ...entry.manifest, commit: "f".repeat(40) })).toBe(`jobs/C-1: its evidence is not the guard-census evidence of front at ${"f".repeat(40)}`)
-      expect(problem({ ...entry.manifest, mutants: [mutantKey(C, cond)] })).toBe(`jobs/C-1: its census set (1 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
+      const problem = (manifest: Json) => recordProblem(green.repo, { dir: present(entry).dir, manifest }, green.commit, read)
+      expect(problem(present(entry).manifest)).toBeNull()
+      expect(problem({ ...present(entry).manifest, reportSha256: "0".repeat(64) })).toBe("jobs/C-1: report.json.gz does not hash to the record's reportSha256")
+      expect(problem({ ...present(entry).manifest, evidenceSha256: "0".repeat(64) })).toBe("jobs/C-1: evidence.json.gz does not hash to the record's evidenceSha256")
+      expect(problem({ ...present(entry).manifest, commit: "f".repeat(40) })).toBe(`jobs/C-1: its evidence is not the guard-census evidence of front at ${"f".repeat(40)}`)
+      expect(problem({ ...present(entry).manifest, mutants: [mutantKey(C, cond)] })).toBe(`jobs/C-1: its census set (1 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
       // A set of the same size but other content is refused too (the comparison is by key, not by count).
-      expect(problem({ ...entry.manifest, mutants: [mutantKey(C, cond), mutantKey(C, string)] })).toBe(`jobs/C-1: its census set (2 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
-      expect(problem({ ...entry.manifest, mutants: [...R, mutantKey(C, string)] })).toMatch(/its census set \(3 mutant\(s\)\) is not the selection at [0-9a-f]{12} \(2; 0 selected mutant\(s\) not censused\)$/)
+      expect(problem({ ...present(entry).manifest, mutants: [mutantKey(C, cond), mutantKey(C, string)] })).toBe(`jobs/C-1: its census set (2 mutant(s)) is not the selection at ${green.commit.slice(0, 12)} (2; 1 selected mutant(s) not censused, e.g. ${mutantKey(C, block)})`)
+      expect(problem({ ...present(entry).manifest, mutants: [...R, mutantKey(C, string)] })).toMatch(/its census set \(3 mutant\(s\)\) is not the selection at [0-9a-f]{12} \(2; 0 selected mutant\(s\) not censused\)$/)
       expect(censusRecords(green.state)).toEqual([])
       // A later commit that changes the census package's input is not covered by the record.
       writeFileSync(path.join(green.repo, B), "export const b = 3\n")
@@ -2070,8 +2080,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       writeFileSync(path.join(repo, JOBS_PATH), "{")
       commitAll(repo, "plan: broken spool")
       expect(jobStatusLines({ repo, stateDir: state })[1]).toMatch(/^jobs: the spool cannot be read: .*does not parse/)
-      const broken = await jobsRun(repo, state, fakeStages([]))
-      expect(broken.error).toMatch(/does not parse/)
+      expect(await jobsRun(repo, state, fakeStages([]))).toMatchObject({ error: expect.stringMatching(/does not parse/) })
     })
 
     it("the CLI runs the spool with `jobs`; its exit status", async () => {
@@ -2100,11 +2109,11 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     it("the jobs units run `jobs` as a nice, idle-class guest under their own timer", () => {
       const unit = (name: string) => parseUnit(readFileSync(path.join(REPO, "scripts/mutation-runner", name), "utf8"))
       const { Service } = unit("tsl-mutation-jobs.service")
-      expect(Service.ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" jobs'`])
+      expect(present(Service).ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" jobs'`])
       expect(Service).toMatchObject({ Type: ["oneshot"], Nice: ["19"], IOSchedulingClass: ["idle"], TimeoutStartSec: ["infinity"], KillMode: ["control-group"], EnvironmentFile: ["%h/.config/tsl-mutation-runner.env"] })
       const { Timer, Install } = unit("tsl-mutation-jobs.timer")
-      expect(Timer.Unit).toEqual(["tsl-mutation-jobs.service"])
-      expect(Install.WantedBy).toEqual(["timers.target"])
+      expect(present(Timer).Unit).toEqual(["tsl-mutation-jobs.service"])
+      expect(present(Install).WantedBy).toEqual(["timers.target"])
     })
 
     it("a job whose record cannot be written is unpublished and stays queued", async () => {
@@ -2120,7 +2129,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       }
       expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "unpublished", error: expect.stringMatching(/^Command failed: git update-ref refs\/heads\/mutation-ledger /) }])
       expect(outcome.push).toBeUndefined()
-      expect((await jobsRun(repo, state, fakeStages([]))).results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
+      expect((await passOf(jobsRun(repo, state, fakeStages([])))).results).toMatchObject([{ id: "S-1", outcome: "projection-above-stop-line" }])
     })
 
     it("runOnce's stages wait in the attestation slot: a running job never holds them back", async () => {
@@ -2128,7 +2137,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       dirs.push(state)
       // Even a slot option naming the job kind cannot move the attestation run into the job slot.
       const slot = { kind: "job", sampleLoad: () => 1, countRunning: () => ({ attestation: 0, job: 1, other: 0 }), sleep: async () => Promise.reject(new Error("waited behind a job")) }
-      const outcome = await runOnce({ repo: root, stateDir: state, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0" } })
+      const outcome = await passOf(runOnce({ repo: root, stateDir: state, packages: ["demo"], stages: stages({ cold: () => Promise.reject(new Error("boom")) }), slot, log: () => {}, now: day("2026-02-16"), env: { ...RUN_ENV, TSL_LEDGER_PUSH: "0" } }))
       expect(outcome.results).toMatchObject([{ package: "demo", outcome: "failed", error: "boom" }])
     })
 
@@ -2200,7 +2209,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const { repo, commit } = spoolRepo(() => [])
       const head = publishJob(repo, { format: JOB_RECORD_FORMAT, attestation: false, id: "X-0", kind: "survey", package: "front", commit, requester: "T-P2-1", outcome: "refused", reason: "r" }) as string
       // Another writer moves the ledger just before the swap of the first attempt.
-      let moved: string | undefined
+      let moved: string | null = null
       const written = commitToLedger(repo, head, { "jobs/X-1/manifest.json": { id: "X-1" } }, "x-1", () => true, (attempt: number) => {
         if (attempt === 1) moved = commitToLedger(repo, head, { "heartbeat/front.json": { id: "beat" } }, "beat")
       })
@@ -2249,7 +2258,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     it("(a) a job withdrawn between two jobs is skipped and gets no record", async () => {
       const { repo, state } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" }), survey(at, { id: "S-3" })])
       const lines: string[] = []
-      const outcome = await jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => jobs.filter((job) => job.id !== "S-2"))), { log: (line: string) => lines.push(line) })
+      const outcome = await passOf(jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => jobs.filter((job) => job.id !== "S-2"))), { log: (line: string) => lines.push(line) }))
       expect(ranIds(outcome)).toEqual([
         ["S-1", "published"],
         ["S-3", "published"],
@@ -2263,7 +2272,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       const target = git(repo, "rev-parse", "HEAD")
       expect(target).not.toBe(commit)
       const calls: Json[] = []
-      const outcome = await jobsRun(repo, state, duringStages(calls, (id) => id === "S-1" && respool(repo, (jobs) => jobs.map((job) => (job.id === "S-2" ? { ...job, commit: target, stopLine: 0.00001 } : job)))))
+      const outcome = await passOf(jobsRun(repo, state, duringStages(calls, (id) => id === "S-1" && respool(repo, (jobs) => jobs.map((job) => (job.id === "S-2" ? { ...job, commit: target, stopLine: 0.00001 } : job))))))
       expect(ranIds(outcome)).toEqual([
         ["S-1", "published"],
         ["S-2", "projection-above-stop-line"],
@@ -2274,7 +2283,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
 
     it("(c) a job appended during the pass runs in the same pass", async () => {
       const { repo, state, commit } = spoolRepo((at) => [survey(at)])
-      const outcome = await jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => [...jobs, survey(commit, { id: "S-2" })])))
+      const outcome = await passOf(jobsRun(repo, state, duringStages([], (id) => id === "S-1" && respool(repo, (jobs) => [...jobs, survey(commit, { id: "S-2" })]))))
       expect(ranIds(outcome)).toEqual([
         ["S-1", "published"],
         ["S-2", "published"],
@@ -2285,11 +2294,11 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
     it("(d) request order is unchanged otherwise; a job withdrawn while it runs is not stopped and the log names it", async () => {
       const { repo, state } = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" }), survey(at, { id: "S-3" })])
       const order: string[] = []
-      const quiet = await jobsRun(repo, state, duringStages([], (id) => void order.push(id)))
+      const quiet = await passOf(jobsRun(repo, state, duringStages([], (id) => void order.push(id))))
       expect(ranIds(quiet).map(([id]: string[]) => id)).toEqual(["S-1", "S-2", "S-3"])
       expect(order).toEqual(["S-1", "S-2", "S-3"])
       // A second pass starts at the first job with no record: here none, so it runs nothing.
-      expect((await jobsRun(repo, state, duringStages([], (id) => void order.push(id)))).results).toEqual([])
+      expect((await passOf(jobsRun(repo, state, duringStages([], (id) => void order.push(id))))).results).toEqual([])
       expect(order).toEqual(["S-1", "S-2", "S-3"])
       // Appended jobs run after the queued ones, in their request order; S-4 is withdrawn while it runs.
       const again = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
@@ -2330,7 +2339,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
       expect(attempts).toBe(2)
       // A spool that stops parsing mid-pass ends it with the error; the records already written stay.
       const broken = spoolRepo((at) => [survey(at), survey(at, { id: "S-2" })])
-      const ended = await jobsRun(
+      const ended = await passOf(jobsRun(
         broken.repo,
         broken.state,
         duringStages([], (id) => {
@@ -2338,7 +2347,7 @@ describe("T-P2-156 (D-16 decision 3): the job spool, surveys and guard-census ru
           writeFileSync(path.join(broken.repo, JOBS_PATH), "{")
           commitAll(broken.repo, "plan: broken spool")
         }),
-      )
+      ))
       expect(ranIds(ended)).toEqual([["S-1", "published"]])
       expect(ended.error).toMatch(/does not parse/)
       expect(ended.commit).toBe(git(broken.repo, "rev-parse", "HEAD~1"))

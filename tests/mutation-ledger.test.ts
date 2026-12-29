@@ -65,6 +65,7 @@ import {
   writeSeedFile,
 } from "../scripts/mutation-ledger.mjs"
 import { attestationLine, run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
+import { present } from "./support/present.ts"
 import { canonicalJson } from "../scripts/mutation-enumerate.mjs"
 import { REGISTER_PATH, gitSource, pin } from "../scripts/mutation-equivalents.mjs"
 import { STATIC_REASON, fullMutateScope } from "../stryker.config.gate.mjs"
@@ -167,10 +168,8 @@ beforeAll(async () => {
   staleNarrow = await seededRerun(stale, [], { root, id: "narrow", seedFrom: ["shard-810"], ...NARROW, env: { DEMO_MUTATE: `${FILE}:8-10` } })
 
   // C2: a register entry (pinned at C1) for the survivor of line 3.
-  const [location, mutator] = staleKey.slice(FILE.length + 1).split(" ")
-  const [start, end] = location.split("-").map((pos) => pos.split(":").map(Number))
-  const replacement = JSON.parse(staleKey.slice(staleKey.indexOf(`${mutator} `) + mutator.length + 1))
-  const key = { file: FILE, location: { start: { line: start[0], column: start[1] }, end: { line: end[0], column: end[1] } }, mutator, replacement }
+  const { line, column, endLine, endColumn, mutator, replacement } = present(/^(?<line>\d+):(?<column>\d+)-(?<endLine>\d+):(?<endColumn>\d+) (?<mutator>\w+) (?<replacement>.*)$/s.exec(staleKey.slice(FILE.length + 1))?.groups)
+  const key = { file: FILE, location: { start: { line: Number(line), column: Number(column) }, end: { line: Number(endLine), column: Number(endColumn) } }, mutator: present(mutator), replacement: JSON.parse(present(replacement)) }
   const entry = { commit: C1, enclosingSourceSha256: pin(gitSource(root), C1, key), key, reason: "x < low and x <= low agree on every tested input", reviewedBy: "test" }
   mkdirSync(path.join(root, ".plan"), { recursive: true })
   writeFileSync(path.join(root, REGISTER_PATH), canonicalJson({ entries: [entry] }))
@@ -216,7 +215,7 @@ describe("merge by key (D-15 decision 3)", () => {
     expect(entry?.mutant.status).toBe("Survived")
     expect(entry?.mutant.id).toBe(firstKey)
     expect(reportKeys(merged).sort()).toEqual(keys)
-    expect(merged.files[FILE].source).toBe(cold.report.files[FILE].source)
+    expect(present(merged.files[FILE]).source).toBe(cold.report.files[FILE].source)
     expect(reportKeys(withoutTargets(merged, R)).sort()).toEqual(keys.filter((key) => !R.includes(key)))
     expect(() => normalizeReport({ files: { [FILE]: { mutants: [first, first] } } })).toThrow(/twice/)
   })
@@ -290,8 +289,8 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
       const result = verify(evidenceOf(C1, runs), C1, { root })
       expect(result.failures).toEqual([])
       expect(result.verdict).toBe("green")
-      expect(result.score.counts.total).toBe(keys.length)
-      expect(result.score.strict).toBeCloseTo(((keys.length - survivors.length) / keys.length) * 100)
+      expect(present(result.score).counts.total).toBe(keys.length)
+      expect(present(result.score).strict).toBeCloseTo(((keys.length - survivors.length) / keys.length) * 100)
     }
   })
 
@@ -300,7 +299,7 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     const result = verify(evidenceOf(C3, [coldC3], { enumeration }), C3, { root })
     expect(result.failures).toEqual([])
     expect(result.verdict).toBe("red")
-    expect(result.score.strict).toBeLessThan(80)
+    expect(present(result.score).strict).toBeLessThan(80)
   })
 
   it("format: refuses anything but evidence of C", () => {
@@ -366,8 +365,8 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     const recorded = evidenceOf(C1, [shard810, { ...staleNarrow, scope: [`${FILE}:8-10`] }])
     const result = verify(recorded, C1, { root })
     const outside = keys.filter((key) => {
-      const [start, end] = key.slice(FILE.length + 1).split(" ")[0].split("-").map((pos) => Number(pos.split(":")[0]))
-      return start < 5 || end > 10
+      const lines = present(/^(\d+):\d+-(\d+):\d+ /.exec(key.slice(FILE.length + 1)))
+      return Number(lines[1]) < 5 || Number(lines[2]) > 10
     })
     expect(outside).toContain(staleKey)
     expect(result.verdict).toBe("refused")
@@ -397,7 +396,7 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     expect(failuresOf(extra)).toEqual([`enumeration: 1 merged mutant(s) are not in the enumeration at ${C1}: ${body}`])
     expect(failuresOf(evidenceOf(C1, [cold], { enumeration: { ...enumerationOf(keys), package: "tsir" } }))).toEqual(['enumeration: the enumeration is of package "tsir", not "demo"'])
     expect(failuresOf(evidenceOf(C1, [cold], { enumeration: { files: {} } }))).toEqual(["enumeration: the enumeration is not a tsl-mutation-plan/1 plan"])
-    expect(failuresOf(evidenceOf(C1, [cold], { enumeration: enumerationOf([...keys, keys[0]]) }))[0]).toMatch(/^enumeration: the enumeration lists mutant .* twice/)
+    expect(failuresOf(evidenceOf(C1, [cold], { enumeration: enumerationOf([...keys, present(keys[0])]) }))[0]).toMatch(/^enumeration: the enumeration lists mutant .* twice/)
   })
 
   it("kind: a cold run is not incremental; a seeded run is incremental and names its seed, R and what it executed", () => {
@@ -525,9 +524,9 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     // At C2 the register holds it: accepted, and it leaves the denominator.
     const registered = verify(evidenceOf(C2, [cold], { equivalents: [staleKey] }), C2, { root })
     expect(registered.failures).toEqual([])
-    expect(registered.score.counts.equivalent).toBe(1)
+    expect(present(registered.score).counts.equivalent).toBe(1)
     // Without a claim the register still applies; a survivor not in it is refused.
-    expect(verify(evidenceOf(C2, [cold]), C2, { root }).score.counts.equivalent).toBe(1)
+    expect(present(verify(evidenceOf(C2, [cold]), C2, { root }).score).counts.equivalent).toBe(1)
     const other = survivors.find((key) => key !== staleKey) as string
     expect(failuresOf(evidenceOf(C2, [cold], { equivalents: [other] }))[0]).toMatch(/^equivalents: 1 claimed equivalent\(s\) are not applicable entries/)
   })
@@ -805,7 +804,7 @@ describe("reports larger than one JS string (T-P4-25)", () => {
     expect(bytes.length).toBeGreaterThan(MAX_STRING)
     expect(sameJsonText(seed, bytes, { canonical: true })).toBe(true)
     const flipped = Buffer.from(bytes.subarray(0, 4096))
-    flipped[100] ^= 1
+    flipped.writeUInt8(flipped.readUInt8(100) ^ 1, 100)
     expect(sameJsonText(seed, Buffer.concat([flipped, bytes.subarray(4096)]), { canonical: true })).toBe(false)
     expect(sameJsonText(seed, bytes.subarray(0, bytes.length - 1), { canonical: true })).toBe(false)
     expect(sameJsonText(seed, Buffer.concat([bytes, Buffer.from(" ")]), { canonical: true })).toBe(false)
@@ -1073,7 +1072,7 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
     expect(result.verdict).toBe("green")
     expect(result.scope).toEqual({ name: "front-core", files: [A] })
     expect(reportKeys(result.merged)).toEqual([keyOf(A)])
-    expect(result.score.counts.total).toBe(1)
+    expect(present(result.score).counts.total).toBe(1)
   })
 
   it("refuses a front attestation that records no scope (a whole-package measurement), the front-rest scope, or a scope with no name", () => {
@@ -1117,7 +1116,7 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
     // The enumeration at C lacks the scope's mutant, or holds one more in scope.
     expect(check(repo, frontEvidence(repo, { enumeration: enumerationOfFront([B]) })).failures).toEqual([`enumeration: 1 merged mutant(s) are not in the enumeration at ${repo.commit}: ${keyOf(A)}`])
     const more = enumerationOfFront()
-    more.files[A].mutants.push({ key: `${A}:9:1-9:2 BooleanLiteral "x"` })
+    present(more.files[A]).mutants.push({ key: `${A}:9:1-9:2 BooleanLiteral "x"` })
     expect(check(repo, frontEvidence(repo, { enumeration: more })).failures).toEqual([`enumeration: 1 enumerated mutant(s) are missing from the merged report: ${A}:9:1-9:2 BooleanLiteral "x"`])
   })
 
@@ -1165,7 +1164,8 @@ describe("a scoped front attestation (D-16, T-P2-154): front is attested over th
   it("the timeout re-confirmation of a scoped attestation re-runs over its scope (SCOPE_ENV from the evidence)", async () => {
     const repo = frontRepo()
     const report = reportOf(repo.root, [A])
-    report.files[A].mutants[0] = { ...report.files[A].mutants[0], status: "Timeout", killedBy: [] }
+    const { mutants } = present(report.files[A])
+    mutants[0] = { ...present(mutants[0]), status: "Timeout", killedBy: [] }
     const seen: Json[] = []
     const seeded = async (_seed: Json, targets: string[], options: Json) => (seen.push({ targets, env: options.env }), { id: options.id, kind: "seeded", scope: "full", dryRun: "green", report, seedFrom: options.seedFrom, targets, executed: targets })
     const scoped = await reconfirmTimeouts(frontEvidence(repo, {}, report), { root: repo.root, seeded, sampleLoad: () => 0, sleep: async () => {} })

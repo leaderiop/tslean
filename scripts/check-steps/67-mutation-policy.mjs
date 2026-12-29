@@ -23,7 +23,8 @@ export function prEvidenceOf(env = process.env) {
   return JSON.parse(readFileSync(file, "utf8"))
 }
 
-/** The step. `root` is the repository (tests pass a throwaway one); `options` reach evaluate(). */
+/** The step. `root` is the repository (tests pass a throwaway one); `options` reach evaluate().
+ * @param {{ root?: string, log?: (line: string) => unknown, error?: (line: string) => unknown, env?: NodeJS.ProcessEnv, [option: string]: unknown }} [given] */
 export function run({ root = process.cwd(), log = console.log, error = console.error, env = process.env, ...options } = {}) {
   let prEvidence
   try {

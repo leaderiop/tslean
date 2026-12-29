@@ -289,6 +289,7 @@ const SOURCE = /^packages\/([a-z]+)\/src\/.+\.ts$/
 /**
  * The PR-scoped run's input: the changed paths grouped by measured package, keeping only TypeScript sources of a
  * measured package (no declaration files) that still exist. Order inside a package follows the input.
+ * @param {Iterable<string>} changedPaths @param {(file: string) => boolean} [exists]
  */
 export function mutatedByPackage(changedPaths, exists = existsSync) {
   const groups = new Map()
@@ -504,6 +505,8 @@ export function templateDefines(literals, segment) {
  *   that file (templateDefines, T-P2-136). A renamed, truncated or deleted test or describe block would otherwise
  *   leave an entry that silently skips nothing.
  *   What is not checked: that the segments nest in that order, or that the literal is a describe/it title.
+ * @param {string} root @param {unknown} [profiles] a table in any shape: what is wrong with it is among the reasons
+ * @returns {string[]}
  */
 export function consistencyFailures(root, profiles = PROFILES) {
   const failures = profileFailures(profiles)

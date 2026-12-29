@@ -40,8 +40,17 @@ import {
 import { LEDGER_REF, spawnWorker, stopWorker } from "../scripts/mutation-ledger.mjs"
 import { mutantKey } from "../scripts/mutation-enumerate.mjs"
 import { outputOf } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 type Json = any
+
+/** What a run that held its lock came to: one that found the lock taken, or no spool, fails the row. */
+async function passOf(run: ReturnType<typeof runJobs>) {
+  const pass = await run
+  if (pass.busy) throw new Error("another run holds the lock")
+  if (!("results" in pass)) throw new Error(pass.error)
+  return pass
+}
 const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
 const git = (root: string, ...args: string[]): string => outputOf("git", args, { cwd: root, env: GIT_ENV }).trim()
 const commitAll = (root: string, message: string): string => {
@@ -213,7 +222,7 @@ describe("the calibrated cost model (D-20 decision 1)", () => {
     const { repo, state, commit } = spoolRepo((at) => [survey(at, { id: "S-2", stopLine: 0.5 })])
     publishJob(repo, { format: JOB_RECORD_FORMAT, attestation: false, id: "S-1", kind: "survey", package: "front", commit, requester: "T-P2-151", stopLine: 100, outcome: "published", measured: { wallMs: 1, concurrencySamples: [], workerH: 0.5, k: 0.5 } })
     const calls: Json[] = []
-    const outcome = await jobsRun(repo, state, fakeStages(clock, { calls }), quietSlot(clock))
+    const outcome = await passOf(jobsRun(repo, state, fakeStages(clock, { calls }), quietSlot(clock)))
     expect(outcome.results).toMatchObject([{ id: "S-2", outcome: "projection-above-stop-line" }])
     const record = manifestOf(repo, "S-2")
     expect(record.projection.k).toBeCloseTo(0.625, 10)
@@ -222,7 +231,7 @@ describe("the calibrated cost model (D-20 decision 1)", () => {
     expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
     // With no measured survey on the ledger the model admits the same job.
     const fresh = spoolRepo((at) => [survey(at, { id: "S-2", stopLine: 0.5 })])
-    expect((await jobsRun(fresh.repo, fresh.state, fakeStages(fakeTime()), quietSlot(fakeTime()))).results).toMatchObject([{ id: "S-2", outcome: "published" }])
+    expect((await passOf(jobsRun(fresh.repo, fresh.state, fakeStages(fakeTime()), quietSlot(fakeTime())))).results).toMatchObject([{ id: "S-2", outcome: "published" }])
     expect(manifestOf(fresh.repo, "S-2").projection).toMatchObject({ k: modelK(), kSource: { rule: "model" } })
   })
 })
@@ -232,7 +241,7 @@ describe("measured fields and the hard in-run budget (D-20 decision 1)", () => {
     const clock = fakeTime()
     const { repo, state } = spoolRepo((at) => [survey(at)])
     // Enumeration 30 min at concurrency 1, then the run 30 min at concurrency 6 (load 0): 0.5 + 3 = 3.5 worker-h.
-    const outcome = await jobsRun(repo, state, fakeStages(clock, { enumerateMs: 30 * MIN, runMs: 30 * MIN, netTime: 2 * H }), quietSlot(clock))
+    const outcome = await passOf(jobsRun(repo, state, fakeStages(clock, { enumerateMs: 30 * MIN, runMs: 30 * MIN, netTime: 2 * H }), quietSlot(clock)))
     expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "published" }])
     const record = manifestOf(repo, "S-1")
     expect(record.concurrency).toBe(MAX_CONCURRENCY)
@@ -254,7 +263,7 @@ describe("measured fields and the hard in-run budget (D-20 decision 1)", () => {
     const { repo, state } = spoolRepo((at) => [survey(at, { stopLine: 2 })])
     // At concurrency 6 every 10-minute sample adds 1 worker-h: the second sample reaches 2 and stops the 10 h run.
     const calls: Json[] = []
-    const outcome = await jobsRun(repo, state, fakeStages(clock, { runMs: 10 * H, netTime: 60_000, calls }), quietSlot(clock))
+    const outcome = await passOf(jobsRun(repo, state, fakeStages(clock, { runMs: 10 * H, netTime: 60_000, calls }), quietSlot(clock)))
     expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "aborted-over-budget" }])
     const cold = calls.find((call) => call.stage === "cold")
     expect(cold.options.signal.aborted).toBe(true)
@@ -275,13 +284,13 @@ describe("measured fields and the hard in-run budget (D-20 decision 1)", () => {
   it("a stage that ignores the stop still publishes no status, and a job whose budget the enumeration used up starts no run", async () => {
     const clock = fakeTime()
     const { repo, state } = spoolRepo((at) => [survey(at, { stopLine: 2 })])
-    expect((await jobsRun(repo, state, fakeStages(clock, { runMs: 10 * H, netTime: 60_000, ignoreAbort: true }), quietSlot(clock))).results).toMatchObject([{ id: "S-1", outcome: "aborted-over-budget" }])
+    expect((await passOf(jobsRun(repo, state, fakeStages(clock, { runMs: 10 * H, netTime: 60_000, ignoreAbort: true }), quietSlot(clock)))).results).toMatchObject([{ id: "S-1", outcome: "aborted-over-budget" }])
     expect(manifestOf(repo, "S-1").score).toBeUndefined()
     const clock2 = fakeTime()
     const used = spoolRepo((at) => [survey(at, { stopLine: 0.5 })])
     const calls: Json[] = []
     // 40 min of enumeration at concurrency 1 reach 0.5 worker-h.
-    expect((await jobsRun(used.repo, used.state, fakeStages(clock2, { enumerateMs: 40 * MIN, netTime: 60_000, calls }), quietSlot(clock2))).results).toMatchObject([{ id: "S-1", outcome: "aborted-over-budget" }])
+    expect((await passOf(jobsRun(used.repo, used.state, fakeStages(clock2, { enumerateMs: 40 * MIN, netTime: 60_000, calls }), quietSlot(clock2)))).results).toMatchObject([{ id: "S-1", outcome: "aborted-over-budget" }])
     expect(calls.map((call) => call.stage)).toEqual(["enumerate"])
     expect(manifestOf(used.repo, "S-1").reason).toMatch(/during enumeration/)
   })
@@ -451,7 +460,7 @@ describe("throughput (D-20 decision 2)", () => {
     const samples = await waitForSlot({
       kind: "job",
       sampleLoad: () => loads.shift() as number,
-      countRunning: () => (counted++, running.shift()),
+      countRunning: () => (counted++, present(running.shift())),
       sleep: async () => {},
     })
     expect(samples.map((sample: Json) => [sample.load, sample.running === null])).toEqual([
@@ -463,14 +472,14 @@ describe("throughput (D-20 decision 2)", () => {
     ])
     // The run counter is never read at a load above 24; the job is admitted only on the idle sample.
     expect(counted).toBe(2)
-    expect(samples.at(-1).running).toEqual({ attestation: 0, job: 0, other: 1, attestationIdle: true })
+    expect(present(samples.at(-1)).running).toEqual({ attestation: 0, job: 0, other: 1, attestationIdle: true })
   })
 
   it("runJobs runs a survey in the borrowed slot at the load's concurrency", async () => {
     const clock = fakeTime()
     const { repo, state } = spoolRepo((at) => [survey(at)])
     const calls: Json[] = []
-    const outcome = await jobsRun(repo, state, fakeStages(clock, { calls }), quietSlot(clock, { sampleLoad: () => 6, countRunning: () => ({ attestation: 0, job: 0, other: 1, attestationIdle: true }) }))
+    const outcome = await passOf(jobsRun(repo, state, fakeStages(clock, { calls }), quietSlot(clock, { sampleLoad: () => 6, countRunning: () => ({ attestation: 0, job: 0, other: 1, attestationIdle: true }) })))
     expect(outcome.results).toMatchObject([{ id: "S-1", outcome: "published" }])
     expect(calls.find((call) => call.stage === "cold").options.env.TSL_STRYKER_CONCURRENCY).toBe("6")
   })

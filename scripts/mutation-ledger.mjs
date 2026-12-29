@@ -147,6 +147,7 @@ export function resultFingerprint(mutant) {
  * Merges normalized entries into one mutation-testing-report-schema report: each mutant once, by key, the last
  * entry winning; mutant ids are their keys and test ids their test keys (so the result is also a valid Stryker
  * incremental file). `sources` maps file to source text (the latest report's), `tests` is the union of test entries.
+ * @returns {{ schemaVersion: string, thresholds: { high: number, low: number }, files: Record<string, { language: string, source: string, mutants: any[] }>, testFiles: Record<string, { source?: string, tests: any[] }> }}
  */
 function buildReport({ mutants, sources, tests, testSources, base }) {
   const files = {}
@@ -1224,7 +1225,8 @@ function judgeTimeouts(evidence, includes, flaky, fail) {
 // ---------------------------------------------------------------------------------------------------------------
 // The same-commit seeded re-run primitive (Stryker in a worker process).
 
-/** What the worker's reporter saw. */
+/** What the worker's reporter saw.
+ * @type {{ dryRun?: unknown, plans: { key: string, plan: string }[] | undefined, report: object | undefined }} */
 export const recorded = { dryRun: undefined, plans: undefined, report: undefined }
 
 /** Copies the plan: each planned mutant's key (relative to `root`) and its plan kind (Run or EarlyResult). */
@@ -1337,7 +1339,8 @@ export const WORKER_KILL_GRACE_MS = 30_000
 /**
  * Stops a worker started in a process group of its own (pid = the group id), Stryker's test runners included: SIGTERM
  * to the group, then SIGKILL after `grace` ms unless `exited()` says it is gone. `kill` is process.kill (a test's fake).
- */
+ * @param {number} pid
+ * @param {{ kill?: (pid: number, signal: string) => unknown, exited?: () => boolean, grace?: number, later?: (then: () => void, ms: number) => unknown }} [how] */
 export function stopWorker(pid, { kill = process.kill.bind(process), exited = () => false, grace = WORKER_KILL_GRACE_MS, later = (fn, ms) => setTimeout(fn, ms).unref?.() } = {}) {
   const signalGroup = (name) => {
     try {
@@ -1357,7 +1360,9 @@ export function stopWorker(pid, { kill = process.kill.bind(process), exited = ()
  * (1 when a signal ended it). With an AbortSignal `signal` the worker runs in a process group of its own and, when the
  * signal aborts, the whole group is stopped (`stop`, default stopWorker) and the promise resolves `"aborted"` (at once,
  * spawning nothing, when the signal is already aborted).
- */
+ * @param {string} command @param {readonly string[]} args
+ * @param {{ cwd?: string, env?: NodeJS.ProcessEnv, signal?: AbortSignal | undefined, stop?: (pid: number, how: { exited: () => boolean }) => unknown }} [how]
+ * @returns {Promise<number | "aborted">} */
 export function spawnWorker(command, args, { cwd, env, signal, stop = stopWorker } = {}) {
   // A signal that is already aborted starts nothing.
   if (signal?.aborted) return Promise.resolve("aborted")
@@ -1469,6 +1474,7 @@ export function isSeedWriteOverflow(error, mode, into = recorded) {
 /**
  * Runs Stryker (`run`, the worker's `runMutationTest`) and returns once it is done; a failure that isSeedWriteOverflow
  * accepts is reported on `warn` and does not fail the run, any other failure is thrown.
+ * @param {() => Promise<unknown>} run @param {string} mode @param {typeof recorded} [into] @param {(line: string) => unknown} [warn]
  */
 export async function runStryker(run, mode, into = recorded, warn = (line) => console.error(line)) {
   try {
@@ -1482,6 +1488,8 @@ export async function runStryker(run, mode, into = recorded, warn = (line) => co
 /**
  * The Stryker options of a cold run over its config file: incremental off, the ledger reporter alone; `mutate` is
  * overridden only by a scoped attestation's committed scope (scopeMutate, D-16), else the package's full scope.
+ * @param {{ plugins?: readonly string[], [option: string]: unknown }} base @param {string} configFile @param {string} pluginPath @param {readonly string[]} [mutate]
+ * @returns {{ configFile: string, plugins: string[], reporters: string[], incremental: boolean, mutate?: readonly string[] }}
  */
 export function coldOptions(base, configFile, pluginPath, mutate) {
   const options = { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: false }

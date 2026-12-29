@@ -277,6 +277,25 @@ export function slotAdmits(kind, running, cap = STRYKER_CAP) {
 
 const describeRunning = (running) => (typeof running === "number" ? `${running} Stryker run(s)` : `${running.attestation + running.job + running.other} Stryker run(s) (attestation ${running.attestation}, job ${running.job}, other ${running.other}${running.attestationIdle === true ? ", attestation slot idle" : ""})`)
 
+/** The Stryker runs on the machine: their number, or by slot (strykerRunsByOwner).
+ * @typedef {number | { attestation: number, job: number, other: number, attestationIdle?: boolean }} Running */
+/** @typedef {(line: string) => unknown} Log */
+/** What a run asks of the machine and of the clock; a test gives its own.
+ * @typedef {{
+ *   sampleLoad?: () => number, countRunning?: () => Running, sleep?: (ms: number) => Promise<unknown>,
+ *   limit?: number, cap?: number, interval?: number, now?: () => number,
+ *   every?: (ms: number, tick: () => void) => () => void, sampleEvery?: number,
+ * }} Slot */
+/** The stages of a run that a caller replaces (DEFAULT_STAGES has all of them), whatever each takes.
+ * @typedef {{ [stage in keyof typeof DEFAULT_STAGES]?: (...given: never[]) => unknown }} Stages */
+/** What one package, or one job of the spool, came to.
+ * @typedef {{ id?: string, package?: string, outcome: string, verdict?: string, dir?: string, strict?: number | null, request?: string, reason?: string, error?: string, heartbeat?: string | null, heartbeatError?: string, ledgerCommit?: string }} UnitResult */
+/** What a run that held its lock came to.
+ * @typedef {{ busy?: undefined, commit: string, results: UnitResult[], push?: string | null, pushError?: string, error?: string }} Pass */
+/** @typedef {{ busy: true }} Busy */
+/** @typedef {{ commit: string, error: string, busy?: undefined }} NoSpool */
+/** @typedef {{ repo?: string | undefined, stateDir?: string | undefined, packages?: readonly string[] | undefined, ref?: string, stages?: Stages, slot?: Slot, log?: Log, now?: () => Date, env?: Record<string, string | undefined> }} RunOptions */
+
 /** The concurrency of a cold run at a 1-minute load of at most IDLE_LOAD (D-20 decision 2). */
 export const MAX_CONCURRENCY = 6
 
@@ -319,7 +338,8 @@ export function concurrencyFor(load, { max = MAX_CONCURRENCY, busy = BUSY_CONCUR
  * `kind` (`attestation`, the default, or `job`) under the cap `cap` (2) with the runs `countRunning()` returns,
  * re-checking every `interval` ms (PROTOCOL §14: wait rather than start anyway). Returns the samples
  * `[{ load, running }]`, the last one admitting the run.
- */
+ * @param {Slot & { kind?: string, log?: Log }} [slot]
+ * @returns {Promise<{ load: number, running: Running | null }[]>} */
 export async function waitForSlot({ limit = LOAD_LIMIT, cap = STRYKER_CAP, kind = "attestation", sampleLoad = () => loadavg()[0], countRunning = strykerRunning, sleep = pause, interval = 60_000, log = () => {} } = {}) {
   const samples = []
   for (;;) {
@@ -335,7 +355,8 @@ export async function waitForSlot({ limit = LOAD_LIMIT, cap = STRYKER_CAP, kind 
 // ---------------------------------------------------------------------------------------------------------------
 // The systemd units (parsed by the test; the runner itself never reads them).
 
-/** Parses a systemd unit file into `{ <Section>: { <Key>: [values] } }` (comments and blank lines dropped). */
+/** Parses a systemd unit file into `{ <Section>: { <Key>: [values] } }` (comments and blank lines dropped).
+ * @param {string} text @returns {Record<string, Record<string, string[]>>} */
 export function parseUnit(text) {
   const unit = {}
   let section
@@ -561,7 +582,8 @@ export function appendRequest(root, dir, request, files = {}) {
  * rebuilt on the new head, at most LEDGER_CAS_ATTEMPTS times; a ref that did not move is a real failure, thrown at
  * once. `beforeSwap(attempt)` is called just before each compare-and-swap (a test moves the ledger there). Never
  * touches HEAD, the index, the working tree or `main`.
- */
+ * @param {string} root @param {string} parent @param {Record<string, unknown>} entries @param {string} message
+ * @param {(env: Record<string, string>) => boolean} [wanted] @param {(attempt: number) => void} [beforeSwap] */
 export function commitToLedger(root, parent, entries, message, wanted = () => true, beforeSwap = () => {}) {
   const scratch = mkdtempSync(path.join(tmpdir(), "tsl-runner-index-"))
   const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
@@ -861,7 +883,8 @@ const sameFiles = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length ===
  * `attested` (with `verdict`, `dir`, `strict`, and `request` when red), `skipped` (with `reason`) or `failed` (with
  * `error`, and `request` when the latest attestation is stale; the error's stack is logged). With `stateDir`, Phase A
  * is saved there before Phase B and resumed from there (see the header, "Saved Phase A"), keyed by the unit.
- */
+ * @param {{ root: string, pkg: string, commit: string, stages?: Stages, slot?: Slot, log?: Log, now?: (() => Date) | undefined, stateDir?: string }} run
+ * @returns {Promise<UnitResult>} */
 export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date(), stateDir }) {
   const unit = unitOf(pkg)
   const ledgerPkg = unit.package
@@ -996,7 +1019,8 @@ export function latestAdvisory(root, unit) {
  * summary to `advisory/<unit>/<commit>/<input hash>/summary.json` and logs advisoryLine. Skipped when that summary is
  * already on the ledger. Returns `{ package, outcome: "advisory" | "skipped", … }`: a failure is logged and returned as
  * `skipped` with the reason `advisory measurement failed: …`, so it never makes the run fail (advisory, D-16).
- */
+ * @param {{ root: string, pkg: string, commit: string, stages?: Stages, slot?: Slot, log?: Log, now?: (() => Date) | undefined }} run
+ * @returns {Promise<UnitResult>} */
 export async function measureAdvisory({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
   const unit = unitOf(pkg)
   try {
@@ -1053,7 +1077,8 @@ export async function measureAdvisory({ root, pkg, commit, stages = DEFAULT_STAG
  * TSL_LEDGER_PUSH, TSL_LEDGER_REMOTE and TSL_LEDGER_PUSH_TIMEOUT are read, default process.env).
  * Returns `{ commit, results, push }` (push: the ledger push's summary, `disabled`, or null when there was no ledger to
  * push) or `{ commit, results, pushError }` when the push failed, or `{ busy: true }` when another run holds the lock.
- */
+ * @param {RunOptions} [options]
+ * @returns {Promise<Pass | Busy>} */
 export async function runOnce(options = {}) {
   const repo = options.repo ?? ROOT
   const stateDir = options.stateDir ?? stateDirOf()
@@ -1148,7 +1173,8 @@ export const JOB_WORKTREES = "job-worktrees"
  */
 export const COST_MODEL = Object.freeze({ base: 0.155, slope: 0.665, sigma: 0.3 })
 
-/** The model k at survivor share `sigma` (default COST_MODEL.sigma, admission): base + slope × σ. */
+/** The model k at survivor share `sigma` (default COST_MODEL.sigma, admission): base + slope × σ.
+ * @param {number} [sigma] */
 export const modelK = (sigma = COST_MODEL.sigma) => COST_MODEL.base + COST_MODEL.slope * sigma
 
 /**
@@ -1734,7 +1760,8 @@ const slotOf = (stateDir, given = {}) => ({ countRunning: () => slotCounts(state
  * packages a job may name (default PACKAGES). Returns `{ commit, results, push | pushError }` (`commit`: the first pin;
  * with `error` too when a re-read spool cannot be read, which ends the pass), `{ busy: true }` when another job run
  * holds the lock, or `{ commit, error }` when the spool cannot be read at the first pin.
- */
+ * @param {RunOptions} [options]
+ * @returns {Promise<Pass | Busy | NoSpool>} */
 export async function runJobs(options = {}) {
   const repo = options.repo ?? ROOT
   const stateDir = options.stateDir ?? stateDirOf()
@@ -1929,7 +1956,8 @@ export function parseArgs(argv) {
  * For `jobs` (T-P2-156), 1 when the spool cannot be read, a job record could not be written (the job stays queued),
  * the ledger push failed or the run threw, else 0: a job recorded `failed`, `refused` or above its stop line is a
  * finished job, shown by `status`. `jobs` is its one-run function (default runJobs).
- */
+ * @param {readonly string[]} argv @param {import("./mutation-enumerate.mjs").Io} [io]
+ * @param {(options: RunOptions) => Promise<Pass | Busy>} [run] @param {(options: RunOptions) => Promise<Pass | Busy | NoSpool>} [jobs] */
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce, jobs = runJobs) {
   let args
   try {

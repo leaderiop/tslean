@@ -56,6 +56,7 @@ import {
 } from "../scripts/mutation-policy.mjs"
 import { run as runPolicyStep } from "../scripts/check-steps/67-mutation-policy.mjs"
 import { outputOf } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 const roots: string[] = []
 afterEach(() => {
@@ -892,19 +893,19 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
       const result = verifyOf(audit())
       expect(result.failures).toEqual([])
       expect(result.verdict).toBe("green")
-      const statuses = Object.fromEntries(result.merged.files[FILE].mutants.map((m: Json) => [m.id, m.status]))
+      const statuses = Object.fromEntries(present(present(result.merged).files[FILE]).mutants.map((m: Json) => [m.id, m.status]))
       expect(statuses).toEqual({ [keyOf(1)]: "Killed", [keyOf(2)]: "Killed", [keyOf(3)]: "Killed", [keyOf(4)]: "Survived", [keyOf(5)]: "Timeout", [keyOf(6)]: "Killed" })
       // 5 detected of 6: nothing excluded (Phase A alone would have counted the only-static mutant undetected).
-      expect([result.score.counts.detected, result.score.counts.total, result.score.counts.ignored]).toEqual([5, 6, 0])
+      expect([present(result.score).counts.detected, present(result.score).counts.total, present(result.score).counts.ignored]).toEqual([5, 6, 0])
     })
 
     it("a Phase C reversal replaces Phase A's kill, and a Phase B survivor counts undetected", () => {
       const reversed = verifyOf(evidenceOf([phaseA(), phaseB(), phaseC("Survived")]))
       expect(reversed.failures).toEqual([])
-      expect([reversed.score.counts.detected, reversed.score.counts.survived, reversed.verdict]).toEqual([4, 2, "red"])
+      expect([present(reversed.score).counts.detected, present(reversed.score).counts.survived, reversed.verdict]).toEqual([4, 2, "red"])
       const survivorB = verifyOf(evidenceOf([phaseA(), phaseB("Survived"), { ...phaseC(), report: reportOf(replace(phaseAMutants(), 2, mutant(2, "Survived", { static: true, coveredBy: [] })), { ignoreStatic: false, incremental: true }) }]))
       expect(survivorB.failures).toEqual([])
-      expect(survivorB.score.counts.detected).toBe(4)
+      expect(present(survivorB.score).counts.detected).toBe(4)
     })
 
     it("the manifest records the phase of every run and every result (a seeded run produces only what it executed)", () => {
@@ -928,7 +929,7 @@ describe("the audit profile: iterate and audit, Phases A, B and C (T-P2-100, D-1
       const unphased = (run: Json): Json => ({ ...run, phase: undefined })
       const cold = async (options: Json) => (calls.push({ run: "cold", ...options }), unphased({ ...phaseA(), id: options.id }))
       const seeded = async (seed: Json, targets: string[], options: Json) => {
-        calls.push({ run: "seeded", seed: mergeReports([seed]).files[FILE].mutants.map((m: Json) => `${m.id.split(":")[1]} ${m.status}`), targets, ...options })
+        calls.push({ run: "seeded", seed: present(mergeReports([seed]).files[FILE]).mutants.map((m: Json) => `${m.id.split(":")[1]} ${m.status}`), targets, ...options })
         return unphased(options.id === "phase-B" ? phaseB() : phaseC())
       }
       const runs = await auditRuns({ root: "/r", configFile: "c.mjs", env: { TSL_STRYKER_PACKAGE: "translate" }, cold, seeded })
@@ -1308,7 +1309,7 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(clean.lines).toContain("mutation policy: translate is red; the merge does not touch it")
 
       commit(repo.root, "T-P2-901: tsir src", { "packages/tsir/src/a.ts": "export const a = 10\n" })
-      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["front is red", "translate is red"])
+      expect(policy(repo).errors.map((line) => present(line.split(":")[1]).trim())).toEqual(["front is red", "translate is red"])
 
       const reached = policyRepo()
       attest(reached, "translate", pgit(reached.root, ["rev-parse", "HEAD"]), { ...red, merged: { files: {}, testFiles: {} } })
@@ -1690,7 +1691,7 @@ describe("the main-line mutation policy, check-step 67 (T-P2-108, D-15 decisions
       expect(policy(repo).status).toBe(0)
       commit(repo.root, "T-PS-EXIT: report", { "docs/notes.md": "ps\n" })
       pgit(repo.root, ["checkout", "-q", "--detach"])
-      expect(policy(repo).errors.map((line) => line.split(":")[1].trim())).toEqual(["T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT"])
+      expect(policy(repo).errors.map((line) => present(line.split(":")[1]).trim())).toEqual(["T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT", "T-PS-EXIT"])
     })
   })
 
