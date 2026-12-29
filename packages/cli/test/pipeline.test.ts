@@ -1246,7 +1246,7 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
     // A user is any file whose code (comments aside) names `extractTypeValid`: a call, or a reference such as the
     // default of `runExtract`'s `ExtractDeps` seam (T-P6-39), which a call-only pattern would miss.
     const users = walk(SRC).filter((f) => /\bextractTypeValid\b/.test(withoutComments(readFileSync(f, "utf8")))).map(rel).sort()
-    expect(users).toEqual(["commands/analyze.ts", "commands/extract.ts", "pipeline/extract.ts", "pipeline/target.ts"])
+    expect(users).toEqual(["commands/analyze.ts", "commands/extract.ts", "pipeline/against-node.ts", "pipeline/extract.ts", "pipeline/target.ts"])
     for (const f of users.filter((u) => u !== "pipeline/extract.ts")) {
       const from = imports(readFileSync(join(SRC, f), "utf8")).filter((i) => /\bextractTypeValid\b/.test(i.names)).map((i) => i.from)
       expect(from.length, f).toBe(1)
