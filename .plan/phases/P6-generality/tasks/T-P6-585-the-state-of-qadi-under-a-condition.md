@@ -3,7 +3,7 @@ id: T-P6-585
 title: "qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter"
 phase: P6
 lane: front
-status: review
+status: claimed
 owner: obj-O6
 claimed_at: 2026-12-29T01:05Z
 size: M
@@ -123,3 +123,14 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
   2. For the reviewer: `Object.prototype.toString.call(x)` is known by its spelling, so a program that declares its own `Object` is not seen there.
   3. Found on the way and closed, each with a row: `("uctor, con" + "str").repeat(2)`, `o.constructor = 1` with `Object.keys(o)`, a global such as `URLSearchParams`, `Intl.ListFormat`.
 - Next: a868d9042a7000864 reads `text-makers.ts` whole. The weakest places are the list `MAKERS`, `HARMLESS_OF_HOST`, `#isGiven` (a member whose name no code of the program can write) and `isOnlyRead`. The rebase follows that of T-P6-461/497/498.
+
+### 2026-12-29T02:28Z · obj-O6 · review → claimed
+- Did: nothing built. a868d9042a7000864 did not approve b0dde982f: 35 programs make "constructor" themselves, are accepted, and Node changes the state. Do not land that head.
+- Two statements of the last entry and its code are wrong: that a name of more than 31 letters is "found too early, never missed" (it is missed), and that "no text and no code of the project can make the name", which the report says and which is false for all 35. The generated programs did not find them, since each form in the generator writes the name of the function that makes the text.
+- Order of the coordinator: the default is turned round. Harmless is only what the module shows, by the declared symbol; all else can make the name. The 35 become rows.
+- Measured on qadi before anything is built (a throwaway script that sorts the calls, the reads and the conversions; no module written, so the list can miss some): with that default none of the twelve comes back, since each of these places alone refuses all twelve:
+  - 5 callees under a key that the source does not show: `Compare.ts:172`, `CustomPredicate.ts:278`, `PortRemote.ts:183`, `RenderablePredicate.ts:418`, `Walk.ts:151`;
+  - 11 `String(x)` of an unknown value: `CustomPredicate.ts:88`, `DecisionLog.ts:228`, `DecisionSinkForwarding.ts:99,127,189`, `EncodeRefusalReport.ts:43`, `Explanation.ts:459`, `JsonHazard.ts:183`, `PortWireEncode.ts:79,99`, `SinkCodec.ts:386`;
+  - 3 `JSON.parse` of a text from outside (`Policy.ts:1029`, `SinkCodec.ts:538,621`), 1 `repeat` of a text of the caller (`Decision.ts:575`), and 2 reads under a key by the library (`Reflect.get`, `JsonHazard.ts:147`; a descriptor, `SinkCodec.ts:454`).
+- Runs on b0dde982f, out of date with the repair: 12,000 generated programs without a miss; of 42 hand mutants of the first round 38 are caught (2 of them by an error of the whole file). Left: the cache of states, the first statement of a file, a name without a symbol, the sort of the lines.
+- Next: the coordinator decides what the places above become.
