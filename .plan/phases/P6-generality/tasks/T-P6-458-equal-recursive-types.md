@@ -75,6 +75,9 @@ touches:
   - ".plan/mutation-scope.json"
   - "packages/translate/test/shared-types.test.ts"
   - "spec/changes/CCR-EL-484.md"
+  - "tests/import-layers-translate.test.ts"
+  - "lean/TsLeanJudge.lean"
+  - "packages/cli/src/lean/judge-built.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
