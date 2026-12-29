@@ -233,6 +233,12 @@
       "fail:unsafeNumber": 872,
       "fail:unsupported": 240
     },
+    "situations": {
+      "aliases": {
+        "cases": 3132,
+        "outside": 214
+      }
+    },
     "divergences": 0,
     "flaky": 0,
     "harness": 0
@@ -249,7 +255,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 39,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/class-service-port.ts#lookupName",
@@ -288,7 +300,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 55,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/combining-algorithms.ts#firstApplicable",
@@ -301,7 +319,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 49,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/combining-algorithms.ts#soloDecision",
@@ -329,7 +353,13 @@
       },
       "outOfModelRatio": 0.03,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 41,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/decisions-fail-closed.ts#evaluate",
@@ -485,7 +515,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 49,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -513,7 +549,13 @@
       },
       "outOfModelRatio": 0.075,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 34,
+          "outside": 6
+        }
+      }
     },
     {
       "key": "v:apps/field-path-shape.ts#parseFieldPath",
@@ -552,7 +594,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 35,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/inline-object-param.ts#makeStamp",
@@ -593,7 +641,13 @@
       },
       "outOfModelRatio": 0.215,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 13,
+          "outside": 2
+        }
+      }
     },
     {
       "key": "v:apps/iterative-role-names.ts#flattenAll",
@@ -606,7 +660,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 72,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -619,7 +679,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 91,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/iterative-role-names.ts#roleNames",
@@ -632,7 +698,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 86,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -647,7 +719,13 @@
       },
       "outOfModelRatio": 0.225,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 13,
+          "outside": 4
+        }
+      }
     },
     {
       "key": "v:apps/json-get-by-path.ts#getByPath",
@@ -660,7 +738,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/json-keys.ts#amountField",
@@ -987,7 +1071,13 @@
       },
       "outOfModelRatio": 0.14,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 49,
+          "outside": 12
+        }
+      }
     },
     {
       "key": "v:apps/json-predicates.ts#isObject",
@@ -1000,7 +1090,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/json-predicates.ts#isPlainObject",
@@ -1013,7 +1109,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/json-predicates.ts#lengthOf",
@@ -1026,7 +1128,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/label-lattice.ts#compareLabels",
@@ -1041,7 +1149,13 @@
       },
       "outOfModelRatio": 0.285,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 42,
+          "outside": 8
+        }
+      }
     },
     {
       "key": "v:apps/label-lattice.ts#covers",
@@ -1054,7 +1168,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 47,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/label-lattice.ts#joinLabel",
@@ -1069,7 +1189,13 @@
       },
       "outOfModelRatio": 0.25,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 36,
+          "outside": 12
+        }
+      }
     },
     {
       "key": "v:apps/label-lattice.ts#labelDominates",
@@ -1084,7 +1210,13 @@
       },
       "outOfModelRatio": 0.29,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 48,
+          "outside": 14
+        }
+      }
     },
     {
       "key": "v:apps/label-lattice.ts#meetLabel",
@@ -1099,7 +1231,13 @@
       },
       "outOfModelRatio": 0.31,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 47,
+          "outside": 13
+        }
+      }
     },
     {
       "key": "v:apps/ledger-service.ts#applyCredit",
@@ -1115,7 +1253,13 @@
       },
       "outOfModelRatio": 0.13,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 22,
+          "outside": 5
+        }
+      }
     },
     {
       "key": "v:apps/ledger-service.ts#lookupBalance",
@@ -1128,7 +1272,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/ledger-service.ts#transfer",
@@ -1144,7 +1294,13 @@
       },
       "outOfModelRatio": 0.14,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 25,
+          "outside": 6
+        }
+      }
     },
     {
       "key": "v:apps/matcher-eval.ts#evaluateMExpr",
@@ -1315,7 +1471,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 3,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/matcher-union.ts#someMatch",
@@ -1395,7 +1557,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 66,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/payment-port.ts#findReceipt",
@@ -1408,7 +1576,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 68,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/payment-service.ts#findReceipt",
@@ -1421,7 +1595,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 64,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/payment-service.ts#initialPaymentState",
@@ -1463,7 +1643,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 61,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/payment-service.ts#withStoredReceipt",
@@ -1476,7 +1662,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 61,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/permission-key.ts#grantOf",
@@ -1515,7 +1707,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 90,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/permission-support.ts#permissionKey__str_str",
@@ -1567,7 +1765,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 16,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/policy-relationship-signature.ts#hasRelationship",
@@ -1636,7 +1840,13 @@
       },
       "outOfModelRatio": 0.255,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 36,
+          "outside": 4
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#evalAny2",
@@ -1651,7 +1861,13 @@
       },
       "outOfModelRatio": 0.2,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 38,
+          "outside": 5
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#evalMatcher",
@@ -1697,7 +1913,13 @@
       },
       "outOfModelRatio": 0.45,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 37,
+          "outside": 15
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#explainAny2",
@@ -1713,7 +1935,13 @@
       },
       "outOfModelRatio": 0.435,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 37,
+          "outside": 14
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#explainCompare",
@@ -1760,7 +1988,13 @@
       },
       "outOfModelRatio": 0.225,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 46,
+          "outside": 7
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#runAny2",
@@ -1775,7 +2009,13 @@
       },
       "outOfModelRatio": 0.175,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 38,
+          "outside": 4
+        }
+      }
     },
     {
       "key": "v:apps/predicate-agreement.ts#runFilter",
@@ -1820,7 +2060,13 @@
       },
       "outOfModelRatio": 0.045,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 66,
+          "outside": 5
+        }
+      }
     },
     {
       "key": "v:apps/predicate-tree.ts#evalTreeDirect",
@@ -1835,7 +2081,13 @@
       },
       "outOfModelRatio": 0.025,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 71,
+          "outside": 3
+        }
+      }
     },
     {
       "key": "v:apps/predicate-tree.ts#explainTree",
@@ -1848,7 +2100,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 68,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/record-unknown-widening.ts#resourceIdentity",
@@ -1861,7 +2119,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 39,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/record-unknown-widening.ts#stamp",
@@ -1874,7 +2138,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 39,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/role-permissions.ts#flattenPermissions",
@@ -1887,7 +2157,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 75,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/role-permissions.ts#roleNames",
@@ -1900,7 +2176,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 79,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#allOf",
@@ -1913,7 +2195,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 54,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#hasRole",
@@ -1939,7 +2227,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 34,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#makeRule",
@@ -1952,7 +2246,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 35,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#not",
@@ -1965,7 +2265,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 33,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#ruleCount",
@@ -1978,7 +2284,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 31,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#ruleEffect",
@@ -1991,7 +2303,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 25,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/rule-policy-mutual.ts#rules",
@@ -2004,7 +2322,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 50,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/schema-alias-widening.ts#describeRole",
@@ -2030,7 +2354,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 30,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/schema-struct-widening.ts#describeSignature",
@@ -2072,7 +2402,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 1,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/schema-union-widening.ts#literal",
@@ -2085,7 +2421,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/schema-union-widening.ts#refText",
@@ -2098,7 +2440,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 3,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/schema-union-widening.ts#resource",
@@ -2152,7 +2500,13 @@
       },
       "outOfModelRatio": 0.235,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 39,
+          "outside": 8
+        }
+      }
     },
     {
       "key": "v:apps/security-label.ts#join",
@@ -2167,7 +2521,13 @@
       },
       "outOfModelRatio": 0.25,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 36,
+          "outside": 8
+        }
+      }
     },
     {
       "key": "v:apps/security-label.ts#labelDominates",
@@ -2182,7 +2542,13 @@
       },
       "outOfModelRatio": 0.215,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 38,
+          "outside": 8
+        }
+      }
     },
     {
       "key": "v:apps/security-label.ts#meet",
@@ -2197,7 +2563,13 @@
       },
       "outOfModelRatio": 0.24,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 34,
+          "outside": 6
+        }
+      }
     },
     {
       "key": "v:apps/service-port.ts#activate",
@@ -2236,7 +2608,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 17,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/spec-claims.ts#grantIgnoringRevocation",
@@ -2353,7 +2731,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#anyValue",
@@ -2368,7 +2752,13 @@
       },
       "outOfModelRatio": 0.33,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 3
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#boolArm",
@@ -2381,7 +2771,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#elementAt",
@@ -2394,7 +2790,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#elementsOf",
@@ -2407,7 +2809,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#everyText",
@@ -2420,7 +2828,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#firstOf",
@@ -2433,7 +2847,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#forgotten",
@@ -2459,7 +2879,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#hasToString",
@@ -2472,7 +2898,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 14,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#hasUndefined",
@@ -2485,7 +2917,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#holdsUndefined",
@@ -2498,7 +2936,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 6,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isIn",
@@ -2513,7 +2957,13 @@
       },
       "outOfModelRatio": 0.42,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 58,
+          "outside": 31
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isList",
@@ -2526,7 +2976,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 5,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isNoText",
@@ -2539,7 +2995,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 12,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isNotNull",
@@ -2552,7 +3014,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 12,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isNotUndefined",
@@ -2565,7 +3033,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isNull",
@@ -2578,7 +3052,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isNumber",
@@ -2593,7 +3073,13 @@
       },
       "outOfModelRatio": 0.035,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isText",
@@ -2606,7 +3092,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 3,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isTrue",
@@ -2619,7 +3111,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isTruthyText",
@@ -2632,7 +3130,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 6,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#isUndefined",
@@ -2645,7 +3149,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 12,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#itself",
@@ -2658,7 +3168,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#keysOf",
@@ -2671,7 +3187,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 13,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#kindBySwitch",
@@ -2684,7 +3206,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#kindOf",
@@ -2697,7 +3225,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#kindOfEach",
@@ -2710,7 +3244,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#kindsOf",
@@ -2723,7 +3263,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#letterA",
@@ -2736,7 +3282,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 12,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#listHas",
@@ -2751,7 +3303,13 @@
       },
       "outOfModelRatio": 0.14,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 59,
+          "outside": 11
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#namesOf",
@@ -2764,7 +3322,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#nanIn",
@@ -2777,7 +3341,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#notNullArm",
@@ -2790,7 +3360,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#notUndefinedArm",
@@ -2803,7 +3379,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#nullArm",
@@ -2816,7 +3398,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#nullIn",
@@ -2829,7 +3417,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#nullValue",
@@ -2842,7 +3436,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#numberArm",
@@ -2855,7 +3455,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 11,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#ownValue",
@@ -2868,7 +3474,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#ownsFirst",
@@ -2881,7 +3493,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 11,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#ownsKey",
@@ -2894,7 +3512,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#ownsLength",
@@ -2907,7 +3531,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 8,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#ownsUndefined",
@@ -2920,7 +3550,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 5,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#recordOf",
@@ -2933,7 +3569,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 7,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#sameKind",
@@ -2946,7 +3588,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 59,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#someNull",
@@ -2959,7 +3607,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 11,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#standardNames",
@@ -2972,7 +3626,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#stillPlain",
@@ -2985,7 +3645,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#undefinedArm",
@@ -2998,7 +3664,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#undefinedIn",
@@ -3011,7 +3683,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#unitsAfterReturn",
@@ -3024,7 +3702,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 6,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#unitsOf",
@@ -3037,7 +3721,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 9,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/unknown-questions.ts#valuesOf",
@@ -3050,7 +3740,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 10,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/visible-fields.ts#unionFields",
@@ -3063,7 +3759,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "aliases": {
+          "cases": 18,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/void-and-return-record.ts#fieldsKey",
@@ -3584,7 +4286,7 @@
     "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
     "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
-    "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
+    "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
     "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
     "a function or a port operation that answers two equal calls differently: no case holds one (a declaration with a function-typed parameter is not run, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
     "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)"
