@@ -135,3 +135,12 @@ The runner starts only from the command that made this check, with the same word
 - a16a6959638695214 approved the code at 7cb7ada1b, and for this head on the condition that both of these hold. He judged the commit about `tsl-low-…` in `killTree` by reading only; nothing was planted there.
 - Merges without a conflict with main and with the stacks of the gates A and B as they are now (463eeee23 or later, tsl/O7-B5).
 - Open: the user's answer about the hand mutants. No `done` before it.
+
+### 2026-12-29T22:25Z · obj-O3-375 · claimed → claimed, hand mutants: what is allowed, and which do not run
+- The coordinator passed on the user's answer of 2026-12-29, about 18:35: "yes, run the deliberate mistakes". I have it through the coordinator only. Limits: T-P6-447, 452 and 477 only inside the closed box of the entry of 2026-12-28T09:45Z, first its six lines without a mutant; one mutant at a time, low weight, never in a quiet window; it gives way to a landing. A refused call is not done another way.
+- **Not run, waiting for the user's own yes** (coordinator, 2026-12-29: the first yes is not stretched to them). They came with the repair 1f463cb16 (a process in the middle of its start is seen):
+  - a starting process is not waited for: would show that a row notices when a look that meets one says "none left" at once;
+  - the second look, between the environment and the command, is left out: would show that a row notices a process that starts between the two;
+  - the wait has no end: would show that a row notices when a process that never gets through its start holds the run for ever.
+- **Not run, and never:** the two of the note at the top. Each has a row that watches its rule: "what is ended is what the tracer traces, and no process beside it" (`tests/test-record.test.ts`, never seen red), and the first row of `tests/leftovers.test.ts` (a process with another mark lives on).
+- After the 5 s of that wait 1f463cb16 answered "none left", which nobody knew. fbed9bdf3 names the process as not known, does not end it, and the run is red.
