@@ -3,9 +3,9 @@ id: T-P6-492
 title: "With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T23:06:49Z
 size: S
 priority: normal
 depends_on: [T-P6-488]
