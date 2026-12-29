@@ -3,7 +3,7 @@ id: T-P6-636
 title: "`drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T17:19Z
 size: S
@@ -54,9 +54,22 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 5. `docs/cli.md` says since T-P6-615 that only `verify` compares; change that.
 
 ## Acceptance criteria
-- [ ] Rows: another program in the place of `tsl-oracle`, for `drt` and for `analyze`; another `.olean`, for `check-lean-axioms`. Each ends with an exit code that is not 0 and names the folder.
-- [ ] A planted mistake that takes each comparison out is found by a row.
-- [ ] The price is in the handoff log.
+- [x] Rows: another program in the place of `tsl-oracle`, for `drt` and for `analyze`; another `.olean`, for `check-lean-axioms`. Each ends with an exit code that is not 0 and names the folder.
+- [x] A planted mistake that takes each comparison out is found by a row.
+- [x] The price is in the handoff log.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T17:58Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-636-on-place-2`, code head 2cdb75bfe, one commit on T-P6-635. `lean/built.ts` holds the comparison of T-P6-615 (moved out of `compiled.ts`) and `alteredProgram`; it is a file of its own, so that who only starts Lean does not load the judge.
+- **What is compared before `tsl-oracle` is asked:** the program with its trace; each object file that its trace names, with the trace of that file; the C of it and the compiled file of the module, with the trace of the module. In every package of the workspace, so for `analyze --project` also in the repository, whose object files are linked into the new program. A program without a trace that names a hash was compared with nothing, and is refused.
+- **What happens then:** `drt` ends with 2, also with `--no-build`. `analyze` has no result: exit 5, no report, also of a project. It is not one of the unavailable oracles, with which `analyze` goes on and ends with 0. `check-lean-axioms` ends with 1. Each names the folder to remove.
+- **Rows** (`oracle-is-what-its-build-made.test.ts`, 14, real Lean): in most of them the file of another source lies there and `lake build` says that all is well. In one the program was linked from a wrong object: it says 8 where the source says 7, its own trace fits, and the object is named.
+- **Not found, and said in the documents:** a program linked from a file that is right again now, for its trace has the hash that Lake believed; somebody who writes the traces as well. The program of `--oracle` is the user's and is not looked at. A build that fails is not compared: no program answers, and `analyze` goes on without Lean, as before.
+- **Price:** 2.8 to 3.1 s of processor time for the corpus (a program of 124 MB, 20 MB of C and objects, the compiled files), once in each `drt` or `analyze` that asks Lean; under load. The shards of `--jobs` do not compare again. `check-lean-axioms`: about 1 s, as `verify`.
+- **Commands:** 17 test files, 455 of 455, with `analyze`, `drt`, `drt-gate`, `oracle-build` and `lean-audit`, on the same code before it moved onto the handoff commit of T-P6-635. Type check 0, `check-lean-seam` ok.
+- **Mistakes planted, 13, all found:** the program not compared; a trace without a hash believed; the object, the C or the compiled file not compared; only the first package looked at; not compared after a build; not with `--no-build`; `analyze` goes on as with no oracle, of the corpus and of a project; it does not end; `check-lean-axioms` does not compare; the folder not named.
+- **The number of the CCR** is 637: 636 belongs to T-P6-632.
+- **Not run:** `pnpm check`, whole suites, macOS and Windows.
+- **Next:** review by a868d9042a7000864.
