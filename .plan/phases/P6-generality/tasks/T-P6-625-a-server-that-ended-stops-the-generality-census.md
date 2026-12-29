@@ -40,3 +40,8 @@ A TypeScript server that was ended from outside, or by its memory, never gives a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T12:40Z · obj-O2 · note, the committed census files hold no such row today
+- `.reports/tsl/census` on main has one row with a problem, "project refused by extract (exit 2)", which is a refusal and no ended server. "extraction failed" was never in a committed generality census (`git log -S`). Two commits of 2026-09-28 (a9e8f8a59, 597d382c5) added and removed `extraction-failed` in the files of qadi.
+- So nothing that is written now is false by this. A later run can still write one: it is a visible failure, and not a library that looks better than it is. Not tried yet.
+- **Order** (the coordinator): after T-P6-616.
