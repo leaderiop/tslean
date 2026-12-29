@@ -164,3 +164,11 @@ What can fail, each with a row:
 - **Limits:** the first `done` of this task was given without the whole cli suite, and the gate found 17 red rows; that is why this entry names who ran what. The memory of the whole cli suite came to 15.0 of 16 GB before the repair of the row in `lean-compiled-files`; the gate shows it with the repair.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** the corpus report and its digest, made again by their generator (author); landing place 2 ran all nine generators, and nothing moved.
 - **Valid for:** b92880c05, and for one move if range-diff shows only "=".
+
+### 2026-12-29T23:34Z · obj-O7 · a red test found at the joint gate: the test was wrong, not the rule
+- **Red:** `packages/cli/test/statement-assumptions.test.ts` (T-P6-454): 58 of 110 theorems were UNPROVEN. I had not run that file; no list of mine named it.
+- **Why:** the test plants a private definition `between` in the generated library. No declaration of the program has it and the translator did not write it, so nobody can say what a theorem rests on there. The rule is right to take the word away, and it is unchanged.
+- **The rule and private names:** `unknownNames` takes `_private.<module>.0.` off and looks for the name, or for what it is below, in the source maps. So a private definition of a declaration has its owner.
+- **A real program:** the translator writes no private definition (nothing in `packages/translate/src`, none in the corpus), and what Lean makes for itself is below the declaration. `every-name-has-an-owner.test.ts` holds both. I know of no program that loses PROVEN through this.
+- **Repair:** the test plants `viaSafe.between`, below the declaration that uses it. Lean still names it `_private.…`, so the rows ask what T-P6-454 asks. 76 of 76.
+- **Other tests that change the generated library during a run:** only `module-isolation.test.ts`, which breaks a file and plants no definition.

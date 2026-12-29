@@ -218,7 +218,8 @@ beforeAll(async () => {
   writeFileSync(join(proofDir, "HidProofs.lean"), `${PRELUDE}${TWICE}${DEEP}${ALIKE}${Object.entries(ROWS).map(([name, r]) => `theorem ${name} ${r.lean}\n`).join("")}end HidProofs\n`)
   const out = join(dir, "report.json")
   // The generated library holds a private definition between `viaSafe` and `safe` (the translator writes none today):
-  // Lean names it `_private.…`, so a search by name stops there.
+  // Lean names it `_private.…`, so a search by name stops there. It is below `viaSafe`, as what Lean makes for itself is: a theorem that
+  // rests on a definition of no declaration of the program is not PROVEN (T-P6-635).
   const real = processToolchain(resolveLake())
   const toolchain: LeanToolchain = {
     ...real,
@@ -229,7 +230,7 @@ beforeAll(async () => {
       const text = readFileSync(file, "utf8")
       const at = text.indexOf("def viaSafe ")
       if (at >= 0 && !text.includes("private def")) {
-        writeFileSync(file, `${text.slice(0, at)}private def between {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε Bool := TsLeanProject.A.safe n\n${text.slice(at).replace("← TsLeanProject.A.safe n", "← between n")}`)
+        writeFileSync(file, `${text.slice(0, at)}private def viaSafe.between {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε Bool := TsLeanProject.A.safe n\n${text.slice(at).replace("← TsLeanProject.A.safe n", "← viaSafe.between n")}`)
       }
       return real.buildAsync!(workspace, targets, o)
     },
