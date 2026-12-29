@@ -207,7 +207,11 @@ every target. The lakefiles that `verify` writes, here and for `--project`, say
 `LAKE_ARTIFACT_CACHE=false`, which holds for a package that says nothing: Lake
 believes what lies in its artifact cache. The repository's own `lakefile.toml`
 says it too, so its compiled files are in nobody's cache: a cache holds hard
-links, and a new link changes the time by which `verify` sees a changed file.
+links, and a new link changes the time by which `verify` sees a changed file. Any
+other program that links one of these files, moves it or changes its rights while
+`verify` runs (a backup, or the removal of a cache that an older version of
+`ts-lean` let Lake fill) still makes the audit red, with the same bytes: start
+`verify` again without it.
 
 **The wall (T-P6-472).** The packages of a user are built behind a wall, and so is a
 library of `--proofs` with `--project`. It is made by `bwrap`, with namespaces of

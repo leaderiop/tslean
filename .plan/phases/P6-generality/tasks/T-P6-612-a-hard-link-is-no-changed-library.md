@@ -3,7 +3,7 @@ id: T-P6-612
 title: "A Lake that fills its artifact cache beside `verify` does not make the audit red"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T08:21Z
 size: S
@@ -20,7 +20,7 @@ touches:
   - "spec/changes/CCR-EL-612.md"
 kpis: []
 adrs: []
-evidence: []
+evidence: ["751d89d76", "e70de7e58"]
 ---
 
 # T-P6-612 — A hard link is no changed library
@@ -47,10 +47,10 @@ The result is wrong in the safe direction: `verify` refuses what is true, and cl
 4. Mistakes planted in the marks or in the wall only in the closed box.
 
 ## Acceptance criteria
-- [ ] A row: after the row about the cache the compiled files of the repository have the ctime from before it.
-- [ ] The rows of T-P6-465 about a change that is undone stay as they are.
-- [ ] `verify.test.ts` and `verify-shipped-build.test.ts` started together in one worktree are green three times.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A row: after the row about the cache the compiled files of the repository have the ctime from before it.
+- [x] The rows of T-P6-465 about a change that is undone stay as they are.
+- [x] `verify.test.ts` and `verify-shipped-build.test.ts` started together in one worktree are green three times.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -68,3 +68,10 @@ The result is wrong in the safe direction: `verify` refuses what is true, and cl
 - **Gate without a merge:** green, 34 checks on tree 788459576, among them the translate suite, the cli suite, `features` and both DRT checks.
 - `verify.test.ts` and `verify-shipped-build.test.ts` together: three times green, 32 of 32 each.
 - Next: a reviewer. Nothing is merged.
+
+### 2026-12-29T09:57Z · obj-O3-375 · review, approved; review → done
+- **Read:** d6e3ece73, laid on main without a change. Two code changes: one line in `lakefile.toml`, and the comparison in the cache row.
+- **Ran, in a worktree of my own at d6e3ece73:** the cache row is green with the line and red without it (`expected [ …(145) ] to deeply equal [ …(145) ]`, the place and time of the files of TsLean). It still shows in both cases that a changed entry is not used.
+- **By the author's word, not run again by me:** the gate (34 checks) and the two test files together three times. The rows of T-P6-465 are not in the diff.
+- **Can a user still get the false refusal?** Not through Lake's cache. The audit asks only for the files of the generated library and of what it imports. Those lie in this repository, or in a workspace whose lakefile we write with the cache off; `--lake-root` builds copies of the user's packages, with the cache off too. Lake asks a package's own setting before the variable and before the package that is built (`Lake/Config/Monad.lean`, `isArtifactCacheWritable`).
+- **What is left:** another program that links, moves or changes the rights of these files during a run, and the removal of a cache that was filled before this line. The bytes are the same and `verify` refuses, so it is the safe direction. Instruction 3: EL-COMP-013 says it now, with what to do (my sentence). The message of `verify` itself does not say it.
