@@ -3,9 +3,9 @@ id: T-P6-665
 title: "The name of an instance of a generic record does not double with each level, and two instances never share one"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T23:51Z
 size: M
 priority: normal
 depends_on: [T-P6-649]
