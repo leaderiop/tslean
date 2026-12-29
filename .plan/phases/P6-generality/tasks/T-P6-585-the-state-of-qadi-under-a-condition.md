@@ -57,7 +57,27 @@ By reading the 225 calls, five call what one of the reads gave: `Compare.ts:172`
 3. **A read out of a table that the source writes** as a literal, and that nothing touches, gives by one key what stands in it or a member of `Object.prototype`, never Function. It leaves the list. Mind the attacks in T-P6-498 ("Measured"): a called `T[k](…)` can be `__defineGetter__`.
 4. The rows of `SEEN_CALLED` and `SEEN_STEPS` in `function-keys.ts` stay refused. A row that turns into a condition is named one by one in the handoff, with its reason, and the reviewer judges it.
 
+## Measured before the work (a throwaway copy of the front end on 0d21174ae; no row and no recording moved)
+**Who decides the key of each of the 36 reads of qadi.** In 35 the key comes from a caller, at least in part: a parameter, a member of one, `this`, or what a package decoded. The other is a counter (`Role.ts:187`). So no read of qadi is shown by the source alone to be Function, and none of the twelve needs a refusal.
+
+| kept constant | read, and what decides its key |
+| --- | --- |
+| `ERROR_CODES` (with `errorCode`) | `Errors.ts:461` `ERROR_CODES[self._tag]`: `self` is the caller's |
+| `ENFORCEMENT_ERROR_CLASSES` (with `classifyEnforcementError` and the four lists of tags) | `Errors.ts:549` `ENFORCEMENT_ERROR_CLASSES[self._tag]`: the same |
+| `MEANINGS` (with `hydrationDropMeaning`) | `HydrationMetrics.ts:200` `MEANINGS[reason]`: `reason` is the caller's |
+| `sharedQuestionKeys`, `SIGNATURE_MEANINGS` | none of its own; they are lost with the rest |
+
+**The rule to build:** a read refuses only where the program itself makes the key (`["con", "structor"].join("")`) and the text is not in sight. A key that a caller decides makes the read a condition. What calls the value is asked for the first kind only, as today.
+
+**Tried on the 457 refused rows of `function-keys.ts`:** 360 are refused by a read together with a call that is not shown. By this rule 8 of them turn into a condition, and Node leaves the state in all 8 (rows of `STILL_REFUSED`). No row that changes the state is let through. The looser rule, "a caller decides it at least in part", lets two through (`Reflect.get`: `parameter` and `twice`), so it is out.
+
+**Not solved by the copy:** five reads of qadi still count as made by the program, because it goes by the names of members and does not follow a function's result: `LAWS[strategy]` (`defaultFieldStrategy("AnyOf")`), `FLIP[ctx.polarity]`, `frame.keys[frame.cursor]`, and `frame.items[index]` and `frame.keys[index]`. The function of T-P6-560 has to follow results and the values of a table.
+
+**The other way was tried and is no good:** to ask of each unshown call whether a keyed read can reach it. Followed by the names of members, 121 of 246 calls of qadi reach one, nearly all by names that only happen to be the same (`cause`, `value`, `length`).
+
 ## Acceptance criteria
+- [ ] The refusal says how many reads there are, and names the first form as a way out (from T-P6-498, where it is met in part: the refusal names the first read and the first call)
+- [ ] A row for a key that a caller decides, false in Node when the caller gives "constructor", accepted with the entry that names the read
 - [ ] The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines (word for word from T-P6-498; it stood at 36 reads and twelve lost of 115 when that landed)
 - [ ] Each of the twelve is named in the handoff: extracted again, or which read and which call refuse it and what the source would have to show
 - [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result that no entry names
