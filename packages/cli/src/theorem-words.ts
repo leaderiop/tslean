@@ -1,6 +1,6 @@
 import type { Assumption } from "@ts-lean/tsir"
 import type { CALLERS_KIND } from "./caller-inputs.ts"
-import type { COMPILED_BEFORE_KIND, INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
+import type { INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
 
 /** What the screen says beside a theorem of each boundary and assumption that the report file has (T-P6-593). Both tables have a key for
  * each kind that the report can hold, so a new kind without words does not type-check. */
@@ -9,7 +9,7 @@ import type { COMPILED_BEFORE_KIND, INPUT_DOMAIN_KIND, TheoremBoundary } from ".
 export type AssumptionKind =
   | Assumption["k"]
   | "realm-reliance" | "exact-boundary" | "fixture-deviation" | "external-hypothesis" | "model-boundary"
-  | typeof INPUT_DOMAIN_KIND | typeof CALLERS_KIND | typeof COMPILED_BEFORE_KIND
+  | typeof INPUT_DOMAIN_KIND | typeof CALLERS_KIND
 
 export const BOUNDARY_WORDS: Readonly<Record<TheoremBoundary, string>> = {
   "model-fault": "the model may stop where Node does not, and says nothing of Node there",
