@@ -44,6 +44,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - "packages/tsir/test/reported-value.test.ts"
   - "scripts/lib/gate-rules.mjs"
+  - "packages/translate/test/support/random-unions.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []

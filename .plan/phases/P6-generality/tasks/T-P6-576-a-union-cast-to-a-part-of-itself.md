@@ -41,6 +41,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-576.md"
   - "fixtures/README.md"
+  - ".reports/tsl/drt/mutation.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
