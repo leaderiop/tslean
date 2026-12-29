@@ -13,7 +13,7 @@ import { READ_UNNAMED, usersOf, type BuiltInChange, type ChangeInputs } from "..
 import { withProject } from "../src/project.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
-import { BELIEVED_TYPES, CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
+import { CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, NOT_SHOWN, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
 
 // The hand-written `node:module` declaration of the workspace does not have it.
 const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeScriptTypes: (code: string) => string }
@@ -35,6 +35,9 @@ function project(files: Readonly<Record<string, string>>): string {
   }
   return root
 }
+
+/** An entry of `f` for writes whose target the source does not show. */
+const UNSHOWN = /^v:a\.ts#f (?:uses .* in line \d+|holds or reads module state), which the program could change at b\.ts:\d+:\d+ \(reaches \d+\)(?:, b\.ts:\d+:\d+ \(reaches \d+\))*(?:, and \d+ more)?: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library \(a key can also be `constructor` or `__proto__`\)(?:\. Only the type says that these keys are numbers, and `Number\(…\)` around one would show it: `\w+` \(b\.ts:\d+:\d+\)(?:, `\w+` \(b\.ts:\d+:\d+\))*)? \(spec 007 §10\)$/
 
 /** The answer of `call` in a realm of its own, after the code of the files ran there. */
 function inNode(files: readonly string[], call: string): string {
@@ -139,6 +142,7 @@ const PROGRAMS: readonly (readonly [title: string, write: string, use: Case])[] 
   ["a member that a dictionary finds", "(Object.prototype as any).n = 7", { use: "export const f = (o: Readonly<Record<string, number>>, k: string): number => o[k] ?? 0", call: 'f({}, "n")' }],
   ["an index past the end of a list", "(Array.prototype as any)[3] = 7", { use: "export const f = (xs: readonly number[], i: number): number => xs[i] ?? 0", call: "f([], 3)" }],
   ["a function that gives it is handed on", `const get = (): any => Math; [get].forEach((g) => { g().abs = ${G} })`, abs],
+  ["in a function that is refused itself", "function w(o: any): void { for (const k in o) eval(k); Math.max = () => 1 }; w({})", { use: "export const f = (): number => Math.max(0, 0)", call: "f()" }],
   ["stored by a list that is a prototype", "Array.prototype.push(7)", { use: "export const f = (xs: readonly number[]): number => xs[0] ?? 0", call: "f([])" }],
   ["stored by a list that is a prototype, called by call", "Array.prototype.push.call(Array.prototype, 7)", { use: "export const f = (xs: readonly number[]): number => xs[0] ?? 0", call: "f([])" }],
   ["used under a key", `Math.abs = ${G}`, { use: 'export const f = (x: number, k: "abs" | "sign"): number => Math[k](x)', call: 'f(-1, "abs")' }],
@@ -164,6 +168,17 @@ describe("a program whose other file writes to a built-in", () => {
   })
 })
 
+it("refuses the use in the file of the write too", async () => {
+  const clash = "export function f(x: number): number { return Math.max(0, 0) }"
+  expect(inNode(["Math.max = () => 1", clash], "f(0)")).not.toBe(inNode([clash], "f(0)"))
+  const said = async (write: string) => {
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${write}\n${clash}\n` }) })
+    return [outcomes.find((o) => o.decl === "v:a.ts#f")?.status, ...program.diagnostics.filter((d) => d.message.includes("Math")).map((d) => `${d.code} ${d.message.split(": ").at(-1)}`)]
+  }
+  expect(await said("Math.max = () => 1")).toEqual(["refused", "TSL-E244 f uses `Math.max` in line 2, and a.ts:1 changes it"])
+  expect(await said("Math.min = () => 1")).toEqual(["extracted"])
+})
+
 describe("a program of the review", () => {
   it.each([...WAYS_TO_A_WRITE, ...UNDER_A_FALSE_TYPE, ...WAYS_TO_USE])("$title", async ({ write, use, call, files }) => {
     // (What an import or a script does is not run here.)
@@ -173,29 +188,26 @@ describe("a program of the review", () => {
     expect(outcomes.find((o) => o.decl === "v:a.ts#f")?.status).toBe("refused")
     expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(use.includes("for (const k in") ? /^for…in is outside/m : / changes it$/m)
   })
-  it.each(BELIEVED_TYPES)("$title: the type that is believed is an assumption", async ({ write, use, call }) => {
-    expect(inNode([write, use], call), "Node gives the changed answer").not.toBe(inNode([use], call))
-    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${use}\n`, "b.ts": `import "./a.ts"\n${write}\nexport {}\n` }) })
+  it.each(NOT_SHOWN)("$title: what is written to is not shown, so it is an assumption", async ({ write, use, call, files }) => {
+    if (files === undefined) expect(inNode([write, use], call), "Node gives the changed answer").not.toBe(inNode([use], call))
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${use}\n`, "b.ts": `import "./a.ts"\n${write}\nexport {}\n`, ...files }) })
     expect(outcomes.find((o) => o.decl === "v:a.ts#f")?.status).toBe("extracted")
-    expect(program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.f.")).map(({ id, k, note }) => ({ id, k, note }))).toEqual([
-      { id: "a:realm.1.f.types", k: "realm", note: expect.stringMatching(/^v:a\.ts#f uses .* in line 1, which the program could change at b\.ts:2:\d+(?:, b\.ts:2:\d+)*, if a key or a value there were another one than its type says, by a cast for example: none is assumed to be(?:\. Only the type says that these parameters are numbers, .*)? \(spec 007 §10\)$/) },
-    ])
+    expect(program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.f.")).map(({ id, k, note }) => ({ id, k, note }))).toEqual([{ id: "a:realm.1.f.unshown", k: "realm", note: expect.stringMatching(UNSHOWN) }])
   })
-  it("a list that is written under a number counts where the constructor that is used went out of sight", async () => {
-    const files = (b: string) => ({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\n", "b.ts": `${b}\nexport const put = (l: number[], i: number): void => { l[i] = 1 }\n` })
-    const ids = async (b: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project(files(b)) })).program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.endsWith(".types"))
-    expect(await ids("")).toEqual([])
-    expect(await ids("const l = [Set]")).toEqual([])
-    expect(await ids("const l = [Number]")).toEqual(["a:realm.1.f.types"])
+  it("a write under a key that is a number by its type reaches every built-in, one under a shown number an index", async () => {
+    const files = (key: string) => ({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\nexport const at = (xs: readonly number[]): number => xs[0] ?? 0\n", "b.ts": `export const put = (l: number[], i: number): void => { l[${key}] = 1 }\n` })
+    const ids = async (key: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project(files(key)) })).program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.endsWith(".unshown"))
+    expect(await ids("i")).toEqual(["a:realm.1.at.unshown", "a:realm.1.f.unshown"])
+    expect(await ids("Number(i)")).toEqual(["a:realm.1.at.unshown"])
   })
   it.each([
-    ["(l: any[], i: number): void => { l[i] = 1 }", "i"], ["(l: any[], i: number): void => { l[i]!.x = 1 }", "i"], ["(l: any[], i: number): unknown => l[i]", undefined],
-    ["(l: any[], k: string): void => { l[k as any] = 1 }", undefined], ["(l: any[], i: number): void => { l[Number(i)] = 1; l[i + 1] = 1 }", undefined], ["(l: any[]): void => { const i = l.length; l[i] = 1 }", undefined],
-  ] as const)("the entry names the parameters that are numbers by their type alone: %s", async (put, name) => {
-    const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\n", "b.ts": `export const hold: any[] = [Number]\nexport const put = ${put}\nexport const other = (l: number[], k: string): void => { l[k as any] = 1 }\n` }) })
-    const [note] = program.modules.flatMap((m) => m.assumptions).filter(({ id }) => id === "a:realm.1.f.types").map(({ note }) => note)
+    ["(l: any[], i: number): void => { l[i] = 1 }", "i"], ["(l: any[], i: number): void => { l[i]!.x = 1 }", undefined], ["(l: any[], i: number): unknown => l[i]", undefined],
+    ["(l: any[], k: string): void => { l[k as any] = 1 }", undefined], ["(l: any[], i: number): void => { l[Number(i)] = 1; l[i + 1] = 1 }", undefined], ["(l: any[]): void => { const i = l.length; l[i] = 1 }", "i"], ["(l: any[]): void => { const i = [1].length; l[i] = 1 }", undefined],
+  ] as const)("the entry names the keys that are numbers by their type alone: %s", async (put, name) => {
+    const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\n", "b.ts": `export const hold: any[] = []\nexport const put = ${put}\nexport const other = (l: number[], k: string): void => { l[k as any] = 1 }\n` }) })
+    const [note] = program.modules.flatMap((m) => m.assumptions).filter(({ id }) => id === "a:realm.1.f.unshown").map(({ note }) => note)
     expect(note).toContain("which the program could change at")
-    const named = /Only the type says that these parameters are numbers, and `Number\(…\)` around one would show it: (.*) \(spec 007 §10\)$/.exec(note!)?.[1]
+    const named = /Only the type says that these keys are numbers, and `Number\(…\)` around one would show it: (.*) \(spec 007 §10\)$/.exec(note!)?.[1]
     if (name === undefined) expect(named).toBeUndefined()
     else expect(named).toMatch(new RegExp(`^\`${name}\` \\(b\\.ts:2:\\d+\\)$`))
   })
@@ -203,15 +215,15 @@ describe("a program of the review", () => {
     const b = "export const some = (xs: readonly (number | undefined)[]): unknown => xs.map(Number)\nexport const put = (o: any, k: string): void => { o[k] = () => 1 }"
     const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\nexport const m = (n: number): number => Math.abs(n)\n", "b.ts": `${b}\n` }) })
     expect(outcomes.filter((o) => /#[fm]$/.test(o.decl)).map((o) => o.status)).toEqual(["extracted", "extracted"])
-    expect(program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.startsWith("a:realm.1."))).toContain("a:realm.1.f.types")
+    expect(program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.startsWith("a:realm.1."))).toContain("a:realm.1.f.unshown")
   })
   it.each([
     ["let i = 0; i < l.length; i++", "l[i]"], ["let i = l.length - 1; i >= 0; i -= 1", "l[i]"], ["let i = 0; i < 9; i = i + 2", "l[i]"], ["let i = 0; i < 9; i += 2", "l[i]"], ["let i = 0; i < 9; ++i", "l[i % 3]"],
     ["const s of ['1']", "l[Number(s)]"], ["const s of ['1']", "l[-parseInt(s, 10)]"], ["const s of ['1']", "l[s ? 1 : ~~s]"],
-  ])("a key that the source shows to be a number is none of a prototype, so nothing is assumed of its type: for (%s) %s", async (loop, read) => {
-    const ids = async (loop: string, read: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0\n", "b.ts": `const hold: unknown[] = [Number]\nexport const put = (l: any[], j: number, g: (n: unknown) => void): void => { for (${loop}) { g(${read.replace("l[", "[1][")}); ${read} = 1 } }\n` }) })).program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.endsWith(".f.types"))
+  ])("a key that the source shows to be a number is none of a prototype, so what it writes is an index: for (%s) %s", async (loop, read) => {
+    const ids = async (loop: string, read: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (n: number): boolean => Number.isInteger(n)\n", "b.ts": `export const put = (l: any[], j: number, g: (n: unknown) => void): void => { for (${loop}) { g(${read.replace("l[", "[1][")}); ${read} = 1 } }\n` }) })).program.modules.flatMap((m) => m.assumptions).map(({ id }) => id).filter((id) => id.endsWith(".f.unshown"))
     expect(await ids(loop, read)).toEqual([])
-    expect(await ids("const _ of [1]", "l[j]")).toEqual(["a:realm.1.f.types"])
+    expect(await ids("const _ of [1]", "l[j]")).toEqual(["a:realm.1.f.unshown"])
   })
 })
 
@@ -233,7 +245,7 @@ describe("code on a built-in object can be called on Function", () => {
     expect(runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", run]).stdout, "Node reads the changed state").toBe("2")
     const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
     expect(outcomes.filter((o) => o.decl === "v:a.ts#read" || o.decl === "v:a.ts#S").map((o) => o.status)).toEqual(["refused", "refused"])
-    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .* puts code on a built-in object \(a\.ts:/)
+    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:puts code on a built-in object|it may build code at run time) \(a\.ts:/)
   })
   it("a program that also builds code is refused for that: a change of the built-in would not help it", async () => {
     const both = "(Object.prototype as any).valueOf = function (this: any) { return this }; new Function(code)()"
@@ -472,8 +484,8 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
     describe("can give a built-in object", () => {
       const files = (b: string, use: string) => ({
         "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "type": "module", "main": "index.js", "types": "index.d.ts" }',
-        "node_modules/pkg/index.js": "export const own = Math\nexport const Text = String\nexport const all = globalThis\nexport const give = () => Math\nexport const later = async () => Math\nexport const holds = { own: Math, list: [Math] }\nexport const on = (f) => f(Math)\nexport const run = ({ f }) => f(Math)\nexport const keep = () => {}\n",
-        "node_modules/pkg/index.d.ts": "export declare const own: any\nexport declare const Text: any\nexport declare const all: any\nexport declare function give<T>(): T\nexport declare function later(): Promise<any>\nexport declare const holds: { own: unknown; list: any[] }\nexport declare function on(f: (o: any) => void): void\nexport declare function run(o: { f: (o: any) => void }): void\nexport declare function keep(o: unknown): void\n",
+        "node_modules/pkg/index.js": "export const own = Math\nexport const Text = String\nexport const all = globalThis\nexport const give = () => Math\nexport const later = async () => Math\nexport const holds = { own: Math, list: [Math] }\nexport const on = (f) => f(Math)\nexport const run = ({ f }) => f(Math)\nexport const keep = () => {}\nexport const list = Array.prototype\n",
+        "node_modules/pkg/index.d.ts": "export declare const own: any\nexport declare const Text: any\nexport declare const all: any\nexport declare function give<T>(): T\nexport declare function later(): Promise<any>\nexport declare const holds: { own: unknown; list: any[] }\nexport declare function on(f: (o: any) => void): void\nexport declare function run(o: { f: (o: any) => void }): void\nexport declare function keep(o: unknown): void\nexport declare const list: any\n",
         "node_modules/pkg/global.d.ts": "declare const loose: any",
         "a.ts": `${use}\n`, "b.ts": `${b}\nexport {}\n`,
       })
@@ -482,7 +494,6 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project(all) })
         return [outcomes.find((o) => o.decl === "v:a.ts#f")?.status, ...program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.f.")).map((a) => a.note)]
       }
-      const ASSUMED = /^v:a\.ts#f uses .* in line \d+, and b\.ts:\d+ writes it to a value that a package can have given, which is assumed to be no built-in object \(spec 007 §10\)$/
       const math = (b: string) => [b, abs] as const
       it.each<readonly [string, Case]>([
         ...[
@@ -555,6 +566,18 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
           'import { give } from "pkg"; function put<T extends {} | undefined>(): void { (give<T>() as any).abs = () => 7 }; put()',
         ].map(math),
         ['import { Text } from "pkg"; Text.prototype.trim = () => "x"', trim],
+        // The library writes to what it makes.
+        ...[
+          "class L extends Array<number> { constructor() { super(); return list } }; L.from([1, 2, 3, 4])",
+          "class L extends Array<number> { constructor() { super(); return list } }; const l: any = [1, 2, 3, 4]; l.constructor = L; l.map((n: number) => n)",
+          "Array.from.call(function () { return list } as any, [1, 2, 3, 4] as any, undefined as any)",
+          "Array.of.call(function () { return list } as any, 1, 2, 3, 4)",
+          "const from: any = Array.from; from.call(function () { return list }, [1, 2, 3, 4])",
+          "const { from }: any = Array; from.call(function () { return list }, [1, 2, 3, 4])",
+          "new (new Proxy(Array, { construct: () => list }))(); (new Proxy(Array, { construct: () => list }) as any).from([1, 2, 3, 4])",
+          "class L extends Array<number> { static get [Object.getOwnPropertySymbols(Array)[0]!](): any { return function () { return list } } }; const l = new L(); l.push(1, 2, 3, 4); l.map((n) => n)",
+          "const make: any = { [Object.getOwnPropertySymbols(Array)[0]!]: function () { return list } }; const l: any = [1, 2, 3, 4]; l.constructor = make; l.map((n: number) => n)",
+        ].map((b): readonly [string, Case] => [`import { list } from "pkg"; ${b}`, { use: "export const f = (xs: readonly number[]): number => xs[3] ?? 0", call: "f([])" }]),
       ])("%s", async (b, { use, call }) => {
         const all = files(b, use)
         const root = project(all)
@@ -564,13 +587,26 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         const [status, ...notes] = await said(all)
         expect(status).toBe("extracted")
         expect(notes.length).toBeGreaterThan(0)
-        for (const note of notes) expect(note).toMatch(ASSUMED)
+        for (const note of notes) expect(note).toMatch(UNSHOWN)
       })
-      const note = (what: string, at: string) => `v:a.ts#f uses ${what}, and ${at} writes it to a value that a package can have given, which is assumed to be no built-in object (spec 007 §10)`
+      const note = (what: string, ...at: readonly string[]) => `v:a.ts#f ${what}, which the program could change at ${at.join(", ")}: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`) (spec 007 §10)`
       it("each function that uses the member names each write, through a constant too", async () => {
         const b = 'import { own } from "pkg"\nconst o: any = own\no.abs = () => 7\nObject.assign(o, { abs: 1 })\no.max = 1'
-        expect(await said(files(b, abs.use))).toEqual(["extracted", note("`abs` of some built-in object in line 1", "b.ts:3"), note("`abs` of some built-in object in line 1", "b.ts:4")])
-        expect(await said(files('import { own } from "pkg"; own.abs = 1', "const SEVEN = Math.abs(-7)\nexport const f = (): number => SEVEN"))).toEqual(["extracted", note("`SEVEN`, which uses `abs` of some built-in object in line 1", "b.ts:1")])
+        expect(await said(files(b, abs.use))).toEqual(["extracted", note("uses `abs` of some built-in object in line 1", "b.ts:3:1 (reaches 1)", "b.ts:4:1 (reaches 1)")])
+        expect(await said(files('import { own } from "pkg"; own.abs = 1', "const SEVEN = Math.abs(-7)\nexport const f = (): number => SEVEN"))).toEqual(["extracted", note("uses `SEVEN`, which uses `abs` of some built-in object in line 1", "b.ts:1:28 (reaches 2)")])
+      })
+      it("a list and a text have a length of their own, another object can lack one", async () => {
+        const b = 'import { own } from "pkg"; own.length = 1'
+        expect(await said(files(b, "export const f = (xs: readonly number[], s: string, p: readonly [number, number]): number => xs.length + s.length + p.length"))).toEqual(["extracted"])
+        expect((await said(files(b, "export const f = (o: { readonly length?: number }): number => o.length ?? 0"))).slice(1)).toEqual([expect.stringMatching(/^v:a\.ts#f uses `length` /)])
+      })
+      it("a use is named by the member that is written, before any member", async () => {
+        const b = 'import { own } from "pkg"; export const put = (k: string): void => { own[k] = 1 }; own.abs = 1'
+        expect(await said(files(b, abs.use))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f uses `abs` of /)])
+      })
+      it("the places that reach most come first", async () => {
+        const use = "export const f = (n: number): number => Math.abs(n) + Math.max(n, 1)\nexport const g = (n: number): number => Math.max(n, 2)"
+        expect(await said(files('import { own } from "pkg"\nown.abs = 1\nown.max = 1', use))).toEqual(["extracted", expect.stringContaining("could change at b.ts:3:1 (reaches 2), b.ts:2:1 (reaches 1):")])
       })
       it.each([
         ["used in another file", 'import { on } from "pkg"; on(() => 0)', 1],
@@ -578,53 +614,62 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         ["there for a name that it puts on the global object", '/// <reference path="./node_modules/pkg/global.d.ts" />\nexport const all: unknown[] = [loose]', 1],
         ["required there", 'declare const require: (name: string) => unknown\nexport const all: unknown[] = [require("pkg")]', 1],
         ["handed on there", 'export { own } from "pkg"', 1],
-        ["there for its types", 'import type { own } from "pkg"; export type T = typeof own; export type { own as t } from "pkg"', 0],
+        ["there for its types alone", 'import type { own } from "pkg"; export type T = typeof own; export type { own as t } from "pkg"', 1],
       ])("a value that nobody knows is one where a package is %s", async (_, c, count) => {
         const [status, ...notes] = await said({ ...files("export const put = (o: any): void => { o.abs = () => 7 }", abs.use), "c.ts": `${c}\n` })
         expect([status, notes.length]).toEqual(["extracted", count])
       })
-      it("such a value can be the global object, and each place that writes to one has an entry of its own", async () => {
+      it("such a value can be the global object, and one entry names each place that writes to one", async () => {
         const uses = async (b: string): Promise<string[]> => {
           const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project(files(b, "export const f = (s: string): number => parseInt(s, 10)")) })
           return program.modules.flatMap((m) => m.assumptions).flatMap(({ id }) => (id.startsWith("a:realm.1.f.") ? [id] : [])).sort()
         }
-        expect(await uses('import { all } from "pkg"; all.parseInt = () => 7')).toEqual(["a:realm.1.f.1"])
-        expect(await uses('import { all } from "pkg"; const k: string = ["parse", "Int"].join(""); all[k] = () => 7')).toEqual(["a:realm.1.f.1"])
-        expect(await uses('import { all } from "pkg"; all.parseInt = () => 7\nall.parseInt = () => 8')).toEqual(["a:realm.1.f.1", "a:realm.1.f.2"])
+        expect(await uses('import { all } from "pkg"; all.parseInt = () => 7')).toEqual(["a:realm.1.f.unshown"])
+        expect(await uses('import { all } from "pkg"; const k: string = ["parse", "Int"].join(""); all[k] = () => 7')).toEqual(["a:realm.1.f.unshown"])
+        expect(await uses('import { all } from "pkg"; all.parseInt = () => 7\nall.parseInt = () => 8')).toEqual(["a:realm.1.f.unshown"])
       })
       it("code on such a value can write module state", async () => {
         const state = "export const SEVENS: number[] = [7]\nexport const f = (): number => SEVENS.length"
-        expect(await said(files('import { own } from "pkg"; own.abs = () => 7', state))).toEqual(["extracted", "v:a.ts#f holds or reads module state, and b.ts:1 puts code on a value that a package can have given, which is assumed to be no built-in object (spec 007 §10)"])
+        expect(await said(files('import { own } from "pkg"; own.abs = () => 7', state))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
         expect(await said(files('import { own } from "pkg"; own.abs = 7', state))).toEqual(["extracted"])
-        expect(await said(files('import { own } from "pkg"; own.includes = () => true', "const L: number[] = [7]\nexport const o = (): boolean => L.includes(7)\nexport const f = (): number => L.length"))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f holds or reads module state, and b\.ts:1 puts code on a value/)])
+        const plain = "export const S: { readonly v: number } = { v: 1 }\nexport const f = (): number => S.v"
+        expect(await said(files('import { own } from "pkg"; own[Symbol.iterator] = () => 7', plain))).toEqual(["extracted", note("holds or reads module state", "b.ts:1:28 (reaches 2)")])
+        // (Under any key, the read of `v` is a use, and the state itself uses nothing.)
+        const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project(files('import { own } from "pkg"; export const put = (k: string): void => { own[k] = () => 7 }', plain)) })
+        expect(program.modules.flatMap((m) => m.assumptions).map(({ note }) => note)).toContainEqual(expect.stringMatching(/^v:a\.ts#S holds or reads module state, which the program could change at b\.ts:1:70 /))
+        expect(await said(files('import { own } from "pkg"; own.label = () => 7', state))).toEqual(["extracted"])
+        expect(await said(files('import { own } from "pkg"; own.includes = () => true', "const L: number[] = [7]\nexport const o = (): boolean => L.includes(7)\nexport const f = (): number => L.length"))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f holds or reads module state, which the program could change at b\.ts:1:28 /)])
       })
-      it("code on such a value can be what a call gives, whatever its type says", async () => {
-        const b = (value: string) => `import { own } from "pkg"\nown.valueOf = ${value}\nexport const g = (o: Date): void => { Object.assign(o, { max: 1 }) }`
-        expect(await said(files(b("function (this: unknown) { return this }"), "export const f = (x: number): number => Math.max(x, 1)"))).toEqual(["extracted", note("`max` of some built-in object in line 1", "b.ts:3")])
-        expect(await said(files(b("1"), "export const f = (x: number): number => Math.max(x, 1)"))).toEqual(["extracted"])
+      it("a parameter can be such a value, whatever its type says", async () => {
+        const b = 'import { own } from "pkg"\nexport const all: unknown = own\nexport const g = (o: Date): void => { Object.assign(o, { max: 1 }) }'
+        expect(await said(files(b, "export const f = (x: number): number => Math.max(x, 1)"))).toEqual(["extracted", note("uses `max` of some built-in object in line 1", "b.ts:3:39 (reaches 1)")])
       })
       it("a member that the function does not use says nothing of it", async () => {
         expect(await said(files('import { own } from "pkg"; own.abs = 1', isInteger.use))).toEqual(["extracted"])
       })
       it("nobody asks where the value comes from", async () => {
-        expect(await said(files('import { own } from "pkg"; const make = (): any => ({ own }); make().abs = () => 7', abs.use))).toEqual(["extracted", note("`abs` of some built-in object in line 1", "b.ts:1")])
+        expect(await said(files('import { own } from "pkg"; const make = (): any => ({ own }); make().abs = () => 7', abs.use))).toEqual(["extracted", expect.stringMatching(/^v:a\.ts#f uses `abs` of some built-in object in line 1, which the program could change at b\.ts:1:\d+ \(reaches 1\): /)])
       })
       it.each([
         ["a name that no built-in has", 'import { own } from "pkg"; own.label = () => 7'],
         ["an object that stands there", 'import { own } from "pkg"; const o: any = { own }; o.abs = () => 7'],
-        ["a value whose type says what it is", 'import { give } from "pkg"; give<{ abs: number }>().abs = 1'],
-        ["one of two, whose types both say it", 'import { give } from "pkg"; const m = give<{ abs: number } | { abs: number; n: 1 } | null>(); if (m) m.abs = 1'],
         ["a class", 'import { own } from "pkg"; class A { n = own }; (A as any).abs = 1'],
-        ["a field under one of its names", 'import { give } from "pkg"; const o = give<{ at: number; abs: number }>(); const put = (k: "at" | "abs"): void => { (o as any)[k] = 1 }; put("abs")'],
       ])("%s is not one", async (_, b) => {
         expect(await said(files(b, abs.use))).toEqual(["extracted"])
+      })
+      it.each([
+        ["a value whose type says that it is another object", 'import { give } from "pkg"; give<{ abs: number }>().abs = 1'],
+        ["one of two, whose types both say it", 'import { give } from "pkg"; const m = give<{ abs: number } | { abs: number; n: 1 } | null>(); if (m) m.abs = 1'],
+        ["a field under one of its names", 'import { give } from "pkg"; const o = give<{ at: number; abs: number }>(); const put = (k: "at" | "abs"): void => { (o as any)[k] = 1 }; put("abs")'],
+      ])("%s can be one", async (_, b) => {
+        expect(await said(files(b, abs.use))).toEqual(["extracted", expect.stringMatching(UNSHOWN)])
       })
       // (The sweep of `lower-panic-fixtures.test.ts` compares no assumptions.)
       it("where the checker fails to answer, each function that has an entry keeps it or is refused", { timeout: 300_000 }, async () => {
         const use = "export const f = (n: number): number => Math.abs(n)\nexport const g = (n: number): boolean => Number.isInteger(n)\nexport const SEVENS: number[] = [7]\nexport const h = (): number => SEVENS.length\nconst CLOSED: number[] = [7]\nexport const l = (): boolean => CLOSED.includes(7)\nexport const m = (): number => CLOSED.length\nexport const p = (): number => parseInt(\"7\")\nconst SEVEN = Math.abs(-7)\nexport const k = (): number => SEVEN"
         const root = project(files('import { keep, own } from "pkg"\nown.abs = () => 7\nown.includes = () => true\nown.parseInt = () => 7\nkeep(Number)\nexport const put = (o: { n: number } | { m: number }, key: "abs" | "at"): void => { (o as any)[key] = 1 }', use))
         /** The read, and who asks for it: many reads go through one function. */
-        const ASKED_BY = /(?:built-in-writes|built-in-source|changed-built-in)\.ts:\d+:\d+/g
+        const ASKED_BY = /(?:built-in-writes|built-in-source|built-in-unshown|shown-value|changed-built-in)\.ts:\d+:\d+/g
         /** With a failure at the read `at` of these files, and, if it recurs, at every later one from the same place. */
         const run = async (at?: number, recurs = false) => {
           const places: string[] = []
@@ -644,7 +689,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
           }
         }
         const { places, entries } = await run()
-        expect([...entries].sort()).toEqual(["CLOSED.state", "SEVEN.n", "SEVENS.state", "f.n", "g.Number.pkg", "g.n", "h.n", "h.state", "k.n", "l.n", "l.state", "m.n", "m.state", "p.n"])
+        expect([...entries].sort()).toEqual(["CLOSED.unshown", "SEVEN.unshown", "SEVENS.unshown", "f.unshown", "g.Number.pkg", "g.unshown", "h.unshown", "k.unshown", "l.unshown", "m.unshown", "p.unshown"])
         const lost: string[] = []
         for (const place of new Set(places)) for (const [at, recurs] of [[places.indexOf(place), false], [places.lastIndexOf(place), false], [places.indexOf(place), true]] as const) {
           const got = await run(at, recurs)
@@ -652,16 +697,14 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         }
         expect(lost).toEqual([])
       })
-      // A strict rule for such a write took 63 of these functions away.
-      it("tempo keeps its functions, and each that uses a built-in names the write", async () => {
+      it("tempo keeps its functions, and each that uses a built-in or state has one entry", async () => {
         const { outcomes, program } = await extractProgram("fixtures/generality/tempo@e80e7f2/tsconfig.json", { repoRoot: join(import.meta.dirname, "../../..") })
-        const src = "fixtures/generality/tempo@e80e7f2/src"
         expect(outcomes.filter((o) => o.status === "extracted")).toHaveLength(69)
-        const notes = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.") && a.note.includes(`${src}/ap.ts:25 writes it to a value that a package can have given`))
-        expect(notes).toHaveLength(53)
-        expect(notes.map((a) => a.id)).toContain("a:realm.1.addDay.1")
+        const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1."))
+        expect(entries.map((a) => a.id)).toContain("a:realm.1.addDay.unshown")
+        expect(entries.every((a) => /\/src\/ap\.ts:10:28 \(reaches 65\)/.test(a.note))).toBe(true)
         // Of the four others, three have nothing to do with built-ins or state, and one calls a function that says it.
-        const noted = new Set(program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1.")).map((a) => a.note.split(" ")[0]))
+        const noted = new Set(entries.map((a) => a.note.split(" ")[0]))
         expect(outcomes.filter((o) => o.status === "extracted" && !noted.has(o.decl)).map((o) => o.decl.split("#")[1])).toEqual(["specDate", "timeZoneTokens", "minsToOffset", "DAY"])
       }, 60_000)
     })

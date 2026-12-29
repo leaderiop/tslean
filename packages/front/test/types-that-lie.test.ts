@@ -272,11 +272,13 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe("extracted")
     expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(["a.ts:3"])
   })
-  it.each(Object.entries(MAKERS))("a text that has its own replace, by %s: an assumption names the call", async (_, text) => {
+  // (Object or the global object is out of sight there, so T-P6-490 refuses what uses a built-in.)
+  const OUT_OF_SIGHT: readonly string[] = ["a member of Object under a computed name", "Object that is handed on", "globalThis that is handed on", "a descriptor"]
+  it.each(Object.entries(MAKERS))("a text that has its own replace, by %s: an assumption names the call", async (by, text) => {
     const { node: [before, after], read, believed } = await judged(`${OWN_REPLACE}${text}\nexport const go = (): void => { f(make() as string) }`)
     expect(after).not.toBe(before)
-    expect(read).toBe("extracted")
-    expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(["a.ts:3"])
+    expect(read).toBe(OUT_OF_SIGHT.includes(by) ? "refused" : "extracted")
+    expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(OUT_OF_SIGHT.includes(by) ? [] : ["a.ts:3"])
   })
   it.each([
     ["in place", `const f = (s: string): void => { const r: any = s.concat(K as never); r[0].v = 2 }\nexport const go = (): void => { f([] as never) }`],

@@ -33,7 +33,7 @@ const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPro
 /** What the reader of a refused constant is refused for. These writers reach the prototype of `Object` or of every function too, so the reader
  * is refused itself: the member it reads can stand there (T-P6-490). Behind the others it is refused with its constant. */
 const REACHES_A_PROTOTYPE: ReadonlySet<string> = new Set([
-  "descrs", "valuesD", "protoSet", "read_assignedDefault", "read_bound", "read_listEveryDescriptor",
+  "descrs", "valuesD", "protoSet", "read_assignedDefault", "read_bound",
   "a reader of prototypes as an argument", "the prototype of Object, read by its name", "getOwnPropertyDescriptor by an element access, with such a key",
   "every descriptor of a function",
 ])

@@ -27,7 +27,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `project-references.ts` (T-P6-545, new code), `node-file.ts` and `imported-files.ts` (T-P6-546, new code),
  * `script-files.ts` (T-P6-563, new code), `types/member-order.ts` (T-P6-504, new code), `lower/function-through-a-key.ts` (T-P6-461, new code),
  * `lower/load-order.ts` (T-P6-543, new code), `keyed-reads.ts`, `lower/project-code.ts` and `lower/visible-calls.ts` (T-P6-498, new code),
- * `lower/built-in-source.ts`, `lower/built-in-writes.ts` and `lower/changed-built-in.ts` (T-P6-490, new code),
+ * `lower/built-in-source.ts`, `lower/built-in-unshown.ts`, `lower/built-in-writes.ts` and `lower/changed-built-in.ts` (T-P6-490, new code),
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
@@ -42,6 +42,7 @@ const FRONT_CORE = front([
   "imported-files.ts",
   "keyed-reads.ts",
   "lower/built-in-source.ts",
+  "lower/built-in-unshown.ts",
   "lower/built-in-writes.ts",
   "lower/call-flows.ts",
   "lower/changed-built-in.ts",

@@ -14,7 +14,7 @@ export function onAnyType<T extends object>(o: T): void { (o as any).isInteger =
 export function onAnyKey<T extends { isInteger: unknown }>(o: T, k: string): void { (o as any)[k] = 1 }
 export function onBoth(o: { readonly a: number } & { readonly b: number }): void { (o as any).c = 1 }
 export function onEither(k: "trim" | "at"): void { (give<{ trim: number } | { trim: string }>() as any)[k] = 1 }
-export const inLists = (xs: number[], pair: readonly [number, number]): boolean => xs.includes(Number as any) || pair.includes(Number as any)
+export const inLists = (xs: number[], pair: readonly [number, number]): boolean => xs.includes(Math as any) || pair.includes(Math as any)
 export const shorthand = (): void => { const isFinite = 1; Object.assign(Number, { isFinite }) }
 
 // Refused: what each uses is changed above.

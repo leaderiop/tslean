@@ -656,13 +656,13 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "substitution-base": ["substitutionBase"],
   "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "unionParts", "typeSymbol", "primaryDeclaration", "get parameters [as parameters]", "parameterType", "isAssignable"],
   "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]", "symbolAt"],
-  "other-modules": ["symbolAt", "typeSymbol", "shorthandValueSymbol"],
+  "other-modules": ["symbolAt", "typeSymbol"],
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
-  "panic-changed-built-in/given": ["resolvedSignature", "declaredSignature", "parameterType", "intersectionParts", "baseConstraint", "isAssignable", "unionParts", "indexInfos"],
+  "panic-changed-built-in/given": ["resolvedSignature", "declaredSignature", "parameterType", "intersectionParts", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

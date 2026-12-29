@@ -104,7 +104,7 @@ const WRITES: readonly (readonly [code: string, ...written: string[]])[] = [
   ["Array.prototype.push.call(Array.prototype, 1)", "Array.prototype.*"],
   ["Array.prototype.slice.call(Array.prototype, 1)"],
   ["function h(this: any): void { }; h.call(Math)", "Math.*"],
-  ["function h(this: any): void { }; h.apply(null, Math as any)", "Math.*"],
+  ["function h(this: any): void { }; h.apply(null, Math as any)"],
   ["Object.assign.call(null, Math, { abs: 1 })", "Math.abs"],
   ["Object.assign(Math, { abs: 1, [k]: 1 })", "Math.abs", "Math.*"],
   ["Object.assign({}, Math)"],
@@ -118,7 +118,7 @@ const WRITES: readonly (readonly [code: string, ...written: string[]])[] = [
   ...["Object.values(globalThis)", "Object.entries(globalThis)", "Object.assign({}, globalThis)", "({ ...globalThis })", "const { ...rest } = globalThis", "let rest: any; ({ ...rest } = globalThis)"].map((code) => [code, "globalThis.*"] as const),
   // (A key that nobody knows can be `global`.)
   ...['for (const k in globalThis) if (k === "global") (globalThis as any)[k].Math.abs = 1', '(globalThis as any)["glo" + "bal"].Math.abs = 1', 'const { ["glo" + "bal"]: v } = globalThis as any; v.Math.abs = 1'].map((code) => [code, "Math.abs"] as const),
-  ["(globalThis as any).Math = Array; (Math as any).from = 1", "globalThis.Math", "Math.from", "Array.from", "*.prototype.from"],
+  ["(globalThis as any).Math = Array; (Math as any).from = 1", "globalThis.Math", "Math.from", "*.prototype.from"],
   ["Object.create(Math)", "Math.*"],
   ["Object.setPrototypeOf({}, Math)", "Math.*"],
   ["new Set<any>().add(Math)", "Math.*"],
@@ -134,9 +134,17 @@ const spelled = ({ owner, side, member }: BuiltInChange): string => `${owner}${s
 /** The same, each in a project of its own: a constructor that went out of sight counts for each write to a value that can be it. A second text
  * is another file, and a text that starts with `// script` has no import and no export. */
 const ALONE: readonly (readonly [code: string | readonly [string, string], ...written: string[]])[] = [
+  // Nothing gets what stands before a text as an argument.
+  ["(Math as any)`a`"],
+  // `Math` is the program's own there, and only the prototype of that object can be another now.
+  ["const o: any = { Math: { max: 0 } }; o.Math.max = 1; (Math as any).abs = Object.prototype.valueOf", "*.prototype.max", "Math.abs"],
   ["// script\nvar h = () => globalThis; (globalThis as any).h().Math.abs = 1", "globalThis.*"],
   ["// script\nfunction h() { return globalThis }\n(globalThis as any).h().Math.abs = 1", "globalThis.*"],
   ["// script\nconst h = () => globalThis"],
+  // (What a pattern takes out of a value is not the value.)
+  ["// script\ndeclare const q: any; var { valueOf: h } = 1; q.abs = 1", "*.prototype.abs"],
+  ["// script\ndeclare const q: any; var h = 1; q.abs = 1"],
+  ["// script\ndeclare const q: any; var h: any; q.abs = 1"],
   ["(globalThis as any).JSON = Array; (Math as any).from = 1", "globalThis.JSON", "Math.from"],
   ['(Math as any).__defineGetter__("abs", any)', "Math.abs"],
   ["(Math as any).__defineSetter__(k, any)", "Math.*"],
@@ -150,17 +158,17 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["(Math as any).max = 1; const n: number = Math.max(); (n as any).abs = 1", "Math.max"],
   ["const l = [Number]; any.isInteger = 1; any.now = 1; any.prototype.x = 1; any[k] = 1", "Number.isInteger", "Number.prototype.x", "Number.*"],
   ["const l = [Number]; const put = (o: { isInteger: unknown }): void => { o.isInteger = 1 }", "Number.isInteger"],
-  ["const l = [Number]; const put = (o: { isInteger: unknown; here: 1 }): void => { o.isInteger = 1 }", "Number.isInteger"],
+  ["const l = [Number]; const put = (o: { isInteger: unknown; here: 1 }): void => { o.isInteger = 1 }"],
   ["const l = [Number]; const put = <T,>(o: T): void => { (o as any).isInteger = 1 }", "Number.isInteger"],
   ["const l = [Number]; const put = <T extends { isInteger: unknown }>(o: T): void => { (o as any).isInteger = 1 }", "Number.isInteger"],
-  ["const l = [Number]; const put = <T extends { here: 1; isInteger: unknown }>(o: T): void => { (o as any).isInteger = 1 }", "Number.isInteger"],
+  ["const l = [Number]; const put = <T extends { here: 1; isInteger: unknown }>(o: T): void => { (o as any).isInteger = 1 }"],
   ["const l = [Number]; const put = (o: Record<string, any>): void => { o[k] = 1; Object.assign(o, k) }"],
   ["const l = [Number]; const put = (o: Record<string, any>): void => { o.isInteger = 1 }", "Number.isInteger"],
   ["const l = [Number]; const o: any = { a: 1 }; o[k] = 1; o.isInteger = 1"],
   ["const l = [Number]; let o: any = { a: 1 }; o[k] = 1", "Number.*"],
   ["const l = [Number]; const s = 'a' as any as string; (s as any).isInteger = 1; ([1] as any).isInteger = 1"],
   ["const l = [Number]; class C { static n = 1 }; (C as any).isInteger = 1; (C as any).prototype.x = 1; const D = class { }; (D as any).isInteger = 1"],
-  ["const l = [Number]; class C { static n = 1; static put(): void { (this as any).isInteger = 1; this.n = 2 } }", "Number.isInteger"],
+  ["const l = [Number]; class C { static n = 1; static put(): void { (this as any).isInteger = 1; this.n = 2 } }"],
   ["const l = [Number]; class C { }; const put = (T: typeof C): void => { (T.prototype as any).x = 1 }; const see = (T: new () => object): void => { T.prototype.x = 1 }", "Number.prototype.x"],
   ["const l = [Number]; function F(): void { }; F.prototype.x = 1; (F as any).isInteger = 1", "Number.isInteger"],
   ["const l = [k.constructor]; any.isInteger = 1; any.other = 1; any.prototype.x = 1", "*.prototype.isInteger", "*.prototype.x"],
@@ -241,7 +249,7 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["Object.getOwnPropertyDescriptor(Array, 'prototype')", "Array.prototype.*"],
   ["Object.getOwnPropertyDescriptor(Array, 'from')"],
   ["Object.getOwnPropertyDescriptors(Array)", "Function.prototype.*", "Array.prototype.*"],
-  ["(Object as any)[k]([]).x = 1", "Array.x", "Array.prototype.x", "*.prototype.x", "Object.prototype.x"],
+  ["(Object as any)[k]([]).x = 1", "Array.x", "Array.prototype.x", "*.prototype.x"],
   ["Object.getPrototypeOf(Math).x = 1; Object.getPrototypeOf(Array.prototype).y = 1", "Object.prototype.x", "*.prototype.x", "Object.prototype.y", "*.prototype.y"],
   ["Object(Math).abs = 1", "Math.abs"],
   ["class C { }; Object.getPrototypeOf(C.prototype).x = 1", "*.prototype.x"],
@@ -303,6 +311,35 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["(Math as any).abs = { m() { return super.valueOf() } }.m", "Math.abs"],
   ["(Math as any).abs = function () { return eval('this') }", "Math.abs"],
   ["(Math as any).n += 1; ++(Math as any).m", "Math.n", "Math.m"],
+  // Where the object goes to.
+  ["const l: number[] = []; l.push(Math as any)", "Math.*"],
+  ["function f() { return Math }; f().abs(1)"],
+  ['Reflect.get(globalThis as any, "Math").max = 1', "Math.max"],
+  ["class A extends Array<number> { }; (A as any).__proto__.prototype.x = 1", "*.prototype.x"],
+  ["const f = (m: Math): void => { const { __defineGetter__: d } = m as any }", "Math.*", "globalThis.*", "*.prototype.*"],
+  ['const l = [Number]; any.__defineGetter__("isInteger", any)', "Number.isInteger", "*.prototype.isInteger"],
+  ['Object.getOwnPropertyDescriptor(Array.prototype, "__proto__")', "Object.prototype.*"],
+  // What a value can be.
+  ["const m: Math = any; (m as unknown as JSON).parse = 1 as any", "Math.parse", "JSON.parse"],
+  ["const f = <T extends Math>(m: T): void => { (m as any).max = 1 }", "Math.max"],
+  ["const f = (C: NumberConstructor): void => { (C as any)[k].toFixed = 1 }", "*.prototype.toFixed", "Number.prototype.toFixed", "Function.toFixed", "Function.prototype.toFixed"],
+  ["const l = [Number]; class C { }; (C as any).prototype.toFixed = 1"],
+  ["const l = [Number]; class A { static { (this as any).isInteger = 1 } }"],
+  ["const o = { }; Object.setPrototypeOf(o, Number); (o as any).prototype.toFixed = 1", "Number.prototype.toFixed"],
+  ["const n = Number, a: { isInteger(n: unknown): boolean } = Number; holder.takes(n); holder.takes(a); const f = (c: { isInteger: any; MAX_VALUE: number }): void => { c.isInteger = 1 }", "Number.isInteger"],
+  ["const a: any = b, b: any = a; any[a] = 1"],
+  // `super` and `this` of a class.
+  ["class A { }; class B extends A { static { (super.prototype as any).x = 1 } }"],
+  ["class B extends any { static { (super.prototype as any).x = 1 } }", "*.prototype.x"],
+  ["class A { static f(): void { (super.prototype as any).toFixed = 1 } }; Object.setPrototypeOf(A, Number)", "Object.prototype.toFixed", "Number.prototype.toFixed"],
+  ['const l = [Number]; function g(this: any): void { class C { static [(this.isInteger = 1, "a")](): void { } } }', "Number.isInteger"],
+  ["const l = [Number]; function g(this: any): void { class C { @((this.isInteger = 1, any)) static m(): void { } } }", "Number.isInteger"],
+  // Only what is a built-in and real gets others.
+  ["class Date { }; holder.takes(Date.prototype); any.max = 1"],
+  ["holder.takes(any.prototype); any.max = 1"],
+  ["(Object.prototype as any).f = any; const d: Date & { a: 1 } = any; (d as any).Math.max = 1", "Object.prototype.f", "*.prototype.max"],
+  // What is followed only for such code can bring more to follow.
+  ['(Object.prototype as any).f = any; const g = (j: JSON): void => { any.Reflect.set(j, "max", 1) }', "Object.prototype.f", "JSON.max", "*.prototype.max"],
   ["// script\nfunction DOMRect(): void { }; interface Mine { }; var Mine: any"],
 ]
 
@@ -445,6 +482,8 @@ describe("code on a built-in object", () => {
 
 /** Declarations, and the members that each uses and does not use. */
 const USERS: readonly (readonly [text: string, uses: readonly string[], not: readonly string[]])[] = [
+  ["(xs: readonly [number], s: string) => xs.length + s.length", [], ["Array.prototype.length", "Object.prototype.length", "Object.prototype.toString"]],
+  ["(o: number[] | { length?: number; n: 1 }) => o.length", ["Object.prototype.length"], []],
   ["(x: number) => Math.abs(x)", ["Math.abs", "Math.*", "globalThis.Math", "globalThis.*", "Function.prototype.abs"], ["Math.max", "Number.abs", "Array.prototype.abs", "Math.@@iterator", "Number.*"]],
   ["(x: number) => globalThis.Math.abs(x)", ["Math.abs", "globalThis.Math"], ["globalThis.Number"]],
   ["(x: number) => x + 1", [], ["globalThis.*", "Number.prototype.*", "Number.prototype.valueOf", "Object.prototype.valueOf", "Object.prototype.*"]],
