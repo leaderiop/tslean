@@ -143,11 +143,15 @@ export function resultFingerprint(mutant) {
   return canonicalJson({ killedBy: mutant.killedBy ?? [], status: mutant.status, statusReason: mutant.statusReason ?? null, testsCompleted: mutant.testsCompleted ?? null })
 }
 
+/** What the report of Stryker says of a mutant and of a test, as far as it is read here.
+ * @typedef {{ id: string, mutatorName: string, replacement: string, status: string, statusReason?: string, testsCompleted?: number, killedBy?: string[], coveredBy?: string[], static?: boolean, location: { start: { line: number, column: number }, end: { line: number, column: number } } }} ReportMutant */
+/** @typedef {{ id: string, name: string }} ReportTest */
+
 /**
  * Merges normalized entries into one mutation-testing-report-schema report: each mutant once, by key, the last
  * entry winning; mutant ids are their keys and test ids their test keys (so the result is also a valid Stryker
  * incremental file). `sources` maps file to source text (the latest report's), `tests` is the union of test entries.
- * @returns {{ schemaVersion: string, thresholds: { high: number, low: number }, files: Record<string, { language: string, source: string, mutants: any[] }>, testFiles: Record<string, { source?: string, tests: any[] }> }}
+ * @returns {{ schemaVersion: string, thresholds: { high: number, low: number }, files: Record<string, { language: string, source: string, mutants: ReportMutant[] }>, testFiles: Record<string, { source?: string, tests: ReportTest[] }> }}
  */
 function buildReport({ mutants, sources, tests, testSources, base }) {
   const files = {}

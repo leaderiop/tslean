@@ -113,3 +113,6 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 **Not run (D-21).** mutation-ledger, mutation-runner and mutation-timeouts as they are: their `beforeAll` starts Stryker. In a trial copy without it, 16 rows of the ledger test and 43 of the runner test were green; nine were red, as they read what the `beforeAll` makes; 89 were left out. Of mutation-timeouts no row ran, only the compiler has read its changes. These three have to run when the runs of Stryker begin again.
 **Not run.** drt-mutation-fresh, -key and -real-runs: only the types they read changed. The full `pnpm check` (PROTOCOL §9.2).
 **Touches.** The branch stands on that of T-P6-606, so `--touches-diff` names the files of T-P6-606 until that has landed.
+
+### 2026-12-29T14:03Z · obj-O7-rev-421 · first part, after the review of caf77c3d0
+**Did.** `attestPackage` and `measureAdvisory` ask for every stage: a table with one stage had no type error and ended in a TypeError. `openQadi` asks for its argument. The report of Stryker has types in `buildReport` and is `unknown` in `fullDenominatorScore`, so no `any` is left among the new types. Comments only; the list stays at 12 files with 174 errors.

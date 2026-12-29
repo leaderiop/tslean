@@ -286,15 +286,15 @@ const describeRunning = (running) => (typeof running === "number" ? `${running} 
  *   limit?: number, cap?: number, interval?: number, now?: () => number,
  *   every?: (ms: number, tick: () => void) => () => void, sampleEvery?: number,
  * }} Slot */
-/** The stages of a run that a caller replaces (DEFAULT_STAGES has all of them), whatever each takes.
- * @typedef {{ [stage in keyof typeof DEFAULT_STAGES]?: (...given: never[]) => unknown }} Stages */
+/** Every stage of a run, whatever each takes: who runs one package calls them as they come.
+ * @typedef {{ [stage in keyof typeof DEFAULT_STAGES]: (...given: never[]) => unknown }} Stages */
 /** What one package, or one job of the spool, came to.
  * @typedef {{ id?: string, package?: string, outcome: string, verdict?: string, dir?: string, strict?: number | null, request?: string, reason?: string, error?: string, heartbeat?: string | null, heartbeatError?: string, ledgerCommit?: string }} UnitResult */
 /** What a run that held its lock came to.
  * @typedef {{ busy?: undefined, commit: string, results: UnitResult[], push?: string | null, pushError?: string, error?: string }} Pass */
 /** @typedef {{ busy: true }} Busy */
 /** @typedef {{ commit: string, error: string, busy?: undefined }} NoSpool */
-/** @typedef {{ repo?: string | undefined, stateDir?: string | undefined, packages?: readonly string[] | undefined, ref?: string, stages?: Stages, slot?: Slot, log?: Log, now?: () => Date, env?: Record<string, string | undefined> }} RunOptions */
+/** @typedef {{ repo?: string | undefined, stateDir?: string | undefined, packages?: readonly string[] | undefined, ref?: string, stages?: Partial<Stages>, slot?: Slot, log?: Log, now?: () => Date, env?: Record<string, string | undefined> }} RunOptions */
 
 /** The concurrency of a cold run at a 1-minute load of at most IDLE_LOAD (D-20 decision 2). */
 export const MAX_CONCURRENCY = 6

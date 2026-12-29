@@ -210,7 +210,7 @@ function registerKey(entry) {
  *
  * @typedef {{ line: number, column: number }} Position
  * @typedef {{ key: { file: string, mutator: string, location: { start: Position, end: Position }, replacement: string } }} RegisterEntry
- * @param {any} report a report as Stryker wrote it, read from JSON
+ * @param {unknown} report a report as Stryker wrote it, read from JSON
  * @param {{
  *   enumerated?: Iterable<string> | { files: Record<string, { mutants: readonly { key: string }[] }> } | undefined,
  *   confirmedTimeouts?: Iterable<string>,
