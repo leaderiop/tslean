@@ -158,8 +158,10 @@ function waive(root, record, { waives }, { shared, texts }) {
 
 /**
  * What a red run read, in `read`, with the `inputs` that a verdict about it holds for: those that a key of a green run would be made of (T-P6-638).
- * They are taken now and not when vitest has answered, so a repair in between ends the verdict. Null when one of them changed while the
- * run went on, or when nobody knows what was read: then there is nothing that a verdict could hold for.
+ * They are taken now and not when vitest has answered, so a repair in between ends the verdict. Null when somebody changed a file of the
+ * repository while the run went on, or when nobody knows what was read: then there is nothing that a verdict could hold for. What git does
+ * not know (a temporary file, a counter outside the worktree) is most often the run's own: the verdict holds it as it is after the run,
+ * which may not be what the run saw, and only its next change ends the verdict.
  */
 function whatEnds({ root, shared, texts, declared }, { read, ...red }, ignores = () => false) {
   if (read === undefined) return { ...red, read: null }
@@ -169,11 +171,8 @@ function whatEnds({ root, shared, texts, declared }, { read, ...red }, ignores =
   const what = { file: red.file, looks, lists }
   // First the texts, then whether one of them changed.
   const ends = { looks, lists, inputs: keyOf(what), marks: keyOf.marks(what) }
-  const { names, startedAt } = read
-  // Every run makes and removes folders in the root. In a view no tracer saw which, and its names are compared.
-  const came = names !== undefined && tree.names("") !== names
-  const changed = came || changedDuring(root, tree, { ...read, looks, lists }, startedAt, (name) => ignores(name) || (name === "" && names !== undefined)) !== undefined
-  return { ...red, read: changed ? null : ends }
+  const own = new Set(git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0").filter((name) => name !== ""))
+  return { ...red, read: changedDuring(root, tree, read, read.startedAt, (name) => !own.has(name) || ignores(name)) === undefined ? ends : null }
 }
 
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
@@ -295,7 +294,7 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
     none.push("depends on the date")
     run = await inView({}, false)
   }
-  const read = { ...list, installed: [], seen: new Map(), startedAt, names }
+  const read = { ...list, installed: [], seen: new Map(), startedAt }
   if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, read }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)

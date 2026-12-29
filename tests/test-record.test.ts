@@ -1287,9 +1287,9 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   /** The test file has just been written: later than one clock tick before the run is a change during it. */
-  const measured = async (file: string) => {
+  const measured = async (file: string, by = tracer) => {
     await new Promise((resolve) => setTimeout(resolve, 40))
-    return measure({ root, file, settings, shared: "tools", tracer })
+    return measure({ root, file, settings, shared: "tools", tracer: by })
   }
   const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
 
@@ -1306,6 +1306,31 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     git("init", "-q")
     git("add", "-A")
     git("commit", "-qm", "1")
+  })
+
+  it("a red run says what it read, and nothing where that is not known: the log is not whole, or a list cannot be made (T-P6-638)", async () => {
+    put("data/in.txt", "8\n")
+    const red = { red: expect.stringContaining("expected '8\\n' to be '7\\n'") }
+    expect(await measured("tests/reads.test.ts")).toMatchObject({ ...red, read: { looks: expect.arrayContaining(["data/in.txt", "src/a.ts", "src/b.ts"]) } })
+    const cut = path.join(dir, "cut")
+    writeFileSync(cut, `#!/bin/sh\n'${tracer}' "$@"\nstatus=$?\nprintf 'x\\0' >> "$1"\nexit $status\n`, { mode: 0o755 })
+    const broken = await measured("tests/reads.test.ts", cut)
+    expect(broken).toMatchObject(red)
+    expect(broken).not.toHaveProperty("read")
+    // The text of the test is read for its imports, and there this one cannot be followed.
+    put("packages/zz/package.json", "not JSON")
+    test("reads", '  if (Date.now() < 0) void import("@ts-lean/zz")\n  expect(fs.readFileSync("data/in.txt", "utf8")).toBe("7\\n")')
+    const unknown = await measured("tests/reads.test.ts")
+    expect(unknown).toMatchObject(red)
+    expect(unknown).not.toHaveProperty("read")
+  })
+
+  it("a red run over a build that is not that of its sources has no list: the next build changes what it read, and no source", async () => {
+    put(".lake/build/lib/lean/Gone.olean", "old")
+    test("reads", '  expect(fs.readFileSync(".lake/build/lib/lean/Gone.olean", "utf8")).toBe("new")')
+    const old = await measured("tests/reads.test.ts")
+    expect(old).toMatchObject({ red: expect.stringContaining("expected 'old' to be 'new'") })
+    expect(old).not.toHaveProperty("read")
   })
 
   it.each([["alone", () => null], ["under the tracer", () => tracer]] as const)("a test that never ends is ended at the limit, or when the check is stopped, with the worker that runs it: %s", async (_, traced) => {

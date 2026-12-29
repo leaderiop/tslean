@@ -409,7 +409,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const run = async ({ file }) => {
     running.set(file, Date.now())
       const earlier = readRecords(directory, file, now)
-    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message, read: null }))
+    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
@@ -437,7 +437,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
-      redAlone.set(file, { kept, read: record.read })
+      redAlone.set(file, { kept, read: record.read ?? null })
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
       return
