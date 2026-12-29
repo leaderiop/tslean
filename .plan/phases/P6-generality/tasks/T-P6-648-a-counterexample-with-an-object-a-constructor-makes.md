@@ -3,9 +3,9 @@ id: T-P6-648
 title: "A counterexample that holds an object of a class is confirmed where a call of its constructor gives it"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T23:24Z
 size: M
 priority: normal
 depends_on: [T-P6-647]
@@ -18,6 +18,12 @@ touches:
   - "packages/smt/src/replay-target.ts"
   - "packages/smt/test/reify.test.ts"
   - "packages/cli/src/class-objects.ts"
+  - "packages/cli/src/plain-objects.ts"
+  - "packages/front/src/types/plain-types.ts"
+  - "packages/front/test/plain-types.test.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/drt/test/probe.test.ts"
+  - "packages/cli/test/class-objects.test.ts"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/replay-target.ts"

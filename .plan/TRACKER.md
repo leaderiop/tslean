@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 51 |
+| `todo` | 192 |
+| `claimed` | 52 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1119,7 +1119,7 @@ Sizes: S = 555, M = 480, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-645](phases/P6-generality/tasks/T-P6-645-what-only-reads-sources-runs-first.md) | A test whose verdict rests only on reading source or test files runs at the start of the gate, and a guard keeps the list whole | process | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-646](phases/P6-generality/tasks/T-P6-646-missing-member-of-another-object-is-none-of-math.md) | A member that may be missing from another object is no use of a changed `Math` | front | S |  | T-P6-574, T-P6-652 |  | `claimed` | obj-O5 |
 | [T-P6-647](phases/P6-generality/tasks/T-P6-647-analyze-refutes-with-an-object-no-constructor-makes.md) | `analyze` says REFUTED with an object of a class that its constructor refuses | drt | S | ★ | T-P6-639 |  | `claimed` | obj-O6 |
-| [T-P6-648](phases/P6-generality/tasks/T-P6-648-a-counterexample-with-an-object-a-constructor-makes.md) | A counterexample that holds an object of a class is confirmed where a call of its constructor gives it | drt | M |  | T-P6-647 |  | `todo` | — |
+| [T-P6-648](phases/P6-generality/tasks/T-P6-648-a-counterexample-with-an-object-a-constructor-makes.md) | A counterexample that holds an object of a class is confirmed where a call of its constructor gives it | drt | M |  | T-P6-647 |  | `claimed` | obj-O6 |
 | [T-P6-649](phases/P6-generality/tasks/T-P6-649-the-extraction-of-packages-translate-does-not-end.md) | The extraction of our own package translate, with its tests, ends, or says which file it cannot do | front | M | ★ | T-P6-652 |  | `claimed` | obj-O7 |
 | [T-P6-650](phases/P6-generality/tasks/T-P6-650-a-replaced-module-takes-part-in-a-shared-worker.md) | A test that replaces a module does not trust that nobody loaded it before in the same worker | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-651](phases/P6-generality/tasks/T-P6-651-four-more-test-files-without-type-errors.md) | Four more test files have no type error, and a step without qadi is skipped and not red | process | S |  | T-P6-629 |  | `claimed` | obj-O7-rev-421 |
