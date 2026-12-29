@@ -81,3 +81,9 @@ No test file runs twice in a check because it is red alone, and none runs becaus
 **Not run.** The gate, and `pnpm check` (deferred to the sentinel, §9.2: its box is ticked for that). test-reuse-changes, -during and -modules were not traced and not run by me. No mistake was planted in the row on "collected", as the author planted none: that code ends processes.
 
 **Valid for** 71de688b9.
+
+### 2026-12-29T15:40Z · a091-successor-2 · done, rebased onto 1cb0dcd50 (with T-P6-520, T-P6-600 and T-P6-624)
+- **Range-diff:** 2 of 3 commits equal. 581e685fa differs from 917fcb7f8 in one place, the conflict in `tests/test-reuse.test.ts`: the check of T-P6-600 that the worker has ended at once stays, in place of the weaker wait (`await ends(pid)`), and the check of this task that the run itself is collected stands beside it.
+- **Commands:** `node scripts/test-record.mjs run --jobs 2` on check-order, step-record, memory-scope, load-flakes, declared-inputs, test-reuse and drt-mutation-key: exit 0, 384 tests.
+- **One red run whose cause is not known:** in that run `check-order` was red alone and green in vitest, at a load of about 48, beside another file. Its output is not kept. Alone again, four times: green four times, so it is not the old fault of the clock, which was red each time.
+- **Not run:** the gate, and `pnpm check`.
