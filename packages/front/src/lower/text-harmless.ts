@@ -62,7 +62,7 @@ export const HARMLESS_MEMBERS: ReadonlySet<string> = new Set(names([
   "all any finally race reject resolve try withResolvers done value next return throw drop take toArray adopt defer disposed disposeAsync move use",
   "cause error errors isError message suppressed",
   // Bytes.
-  "BYTES_PER_ELEMENT buffer byteLength byteOffset detached grow growable isView maxByteLength resizable resize subarray transfer transferToFixedLength",
+  "BYTES_PER_ELEMENT buffer byteLength byteOffset detached grow growable isView maxByteLength resizable resize subarray transferToFixedLength",
 ]))
 
 const members = (list: string): ReadonlySet<string> => new Set(names([list]))
@@ -104,9 +104,13 @@ export function membersOfTheRealm(): ReadonlySet<string> {
     if ((typeof at !== "object" && typeof at !== "function") || at === null || seen.has(at)) continue
     seen.add(at)
     queue.push(Object.getPrototypeOf(at))
-    for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
+    for (const name of Object.getOwnPropertyNames(at)) {
       found.add(name)
-      queue.push(value)
+      try {
+        queue.push((at as Record<string, unknown>)[name])
+      } catch {
+        // A getter of a prototype, which has no object to read from.
+      }
     }
   }
   found.delete("constructor")

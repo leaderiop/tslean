@@ -126,9 +126,10 @@ describe("an object literal at a string-keyed plain object (T-P6-185)", () => {
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)
   })
 
-  it("a table of functions, one of them taken by a key nobody knows and called: the table is refused, and so is its reader", async () => {
-    const { outcomes } = await recorded(`${DIR}/tsconfig.any-code.json`)
-    expect(Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], o.codes]))).toEqual({ OPS: ["TSL-E244"], op: ["TSL-E217"] })
+  it("a table of functions, one of them taken by a key that a caller gives and called: the claims about the table and its reader rest on that read", async () => {
+    const { outcomes, program } = await recorded(`${DIR}/tsconfig.any-code.json`)
+    expect(Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], o.codes]))).toEqual({ OPS: [], op: [] })
+    expect(program.modules.flatMap(({ assumptions }) => assumptions.map(({ id }) => id)).filter((id) => id.startsWith("a:keyed-reads.")).sort()).toEqual(["a:keyed-reads.OPS.1", "a:keyed-reads.op.1"])
   })
 
   it("refused: a record value that is no literal, a member with no static key, and a value that may hold an unseen key", { timeout: 900000 }, async () => {

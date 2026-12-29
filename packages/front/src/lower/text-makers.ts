@@ -196,7 +196,7 @@ export class TextMakers {
     if (members?.has(member) === true) return "harmless"
     const call = callOf(user)
     if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
-    // `Reflect.get(o, k)`, which reads as `o[k]` does.
+    // `get` and `getOwnPropertyDescriptor` of `Reflect` read `k` of `o` as `o[k]` does.
     return name === "Reflect" && (member === "get" || member === GETS_DESCRIPTION) ? this.#readByCall(call) : "open"
   }
 
