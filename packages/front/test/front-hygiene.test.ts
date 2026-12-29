@@ -168,7 +168,7 @@ describe("front hygiene: the rule tables and the self-test", () => {
   it("only `believe` lets a constant of a module be because of the type of a value at its use (T-P6-560)", () => {
     // The others ask a type for something else. One that is added here says why no lie of a type can matter to it.
     const elsewhere = {
-      isPlainKey: "part of what `believe` is asked",
+      showsAFunction: "one that shows a function only refuses more",
       declaredType: "what `believe` has judged",
       isPlain: "the same type as the declared one",
       takesPrimitives: "of a constant used as it is declared",

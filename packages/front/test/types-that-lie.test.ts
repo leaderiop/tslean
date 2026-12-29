@@ -97,7 +97,6 @@ const LIES: Record<string, string> = {
 const P = `const K = /a/\nexport const read = (): boolean => K.test("a")\nexport const w = (o: any): void => { o.test = () => false }\n`
 const FREE: Record<string, string> = {
   "a type that a constant of the model claims": `const str = (s: string): string => s\nconst PUSH = str("push") as "at"\nexport const xs: number[] = [1]\nconst a = xs[PUSH](7)\nexport const read = (): string => PUSH\nexport const go = (): void => { void a }`,
-  "a member of any name, of a Map that the program makes": `const str = (s: string): string => s\nexport const m = new Map<string, number>([["a", 1]])\nconst a = m[str("clear") as "keys"]()\nexport const o: { v: number } = { v: 1 }\nexport const read = (): number => o.v\nexport const go = (): void => { void a }`,
   "a Map that the program makes, written beside it": K + `const cache = new Map<string, number>()\nexport const remember = (key: string): object => { cache.set(key, 1); return K }\nexport const go = (): void => { remember("a") }`,
   "the library's own isFrozen beside an overload of freeze": `interface Odd { odd: 1 }\ndeclare global { interface ObjectConstructor { freeze(o: Odd): null } }\n` + K + `export const go = (): void => { const x: any = Object.isFrozen(K); void x }`,
   "the library's own values beside an overload of values": `declare global { interface ObjectConstructor { values(o: { k: { v: number } }): number[] } }\n` + K + `export const go = (): void => { const x: any = Object.values(K); x[0] = 2 }`,
@@ -221,6 +220,7 @@ interface Judged {
   readonly outcomes: readonly { readonly decl: string; readonly status: string }[]
   readonly read: string | undefined
   readonly believed: readonly { readonly id: string; readonly note: string }[]
+  readonly assumptions: readonly { readonly id: string; readonly note: string }[]
 }
 
 async function extracted(text: string, files: Readonly<Record<string, string>> = {}, options: object = {}): Promise<Judged> {
@@ -233,8 +233,9 @@ async function extracted(text: string, files: Readonly<Record<string, string>> =
   writeFileSync(join(root, "a.ts"), `${text}\n`)
   writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["a.ts"] }))
   const { outcomes, program } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
-  const believed = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ note }) => note.includes("where its type does not show one"))
-  return { root, outcomes, read: outcomes.find(({ decl }) => decl === "v:a.ts#read")?.status, believed }
+  const assumptions = program.modules.flatMap((module) => module.assumptions)
+  const believed = assumptions.filter(({ note }) => note.includes("where its type does not show one"))
+  return { root, outcomes, read: outcomes.find(({ decl }) => decl === "v:a.ts#read")?.status, believed, assumptions }
 }
 
 async function judged(text: string, files: Readonly<Record<string, string>> = {}): Promise<Judged & { readonly node: readonly string[] }> {
@@ -331,22 +332,19 @@ describe("a type that lies (T-P6-560)", () => {
     expect([after, read]).toEqual([before, "extracted"])
     expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(["a.ts:4"])
   })
-  it("keeps a constant of a script under an assumption where the value that a member is read out of is no function by its type alone", async () => {
+  it("a script whose code calls what it read under a name that nobody knows is refused, whatever the type of the value says", async () => {
     // `get` gives the Function constructor, whose code sees every name of a script.
     const script = `const K = { v: 1 }\nconst read = (): number => K.v\nconst get = (o: string, k: string): unknown => (o as unknown as Record<string, unknown>)[k]\nconst go = (): void => { ((get((() => {}) as never, ["constr", "uctor"].join("")) as (t: string) => () => void)("K.v = 2"))() }`
-    const { read, believed } = await extracted(script)
-    expect(read).toBe("extracted")
-    expect(believed.map(({ id, note }) => [id, / at a\.ts:3:\d+\./.test(note)])).toEqual([["a:unwritten.K.2", true]])
+    expect((await extracted(script)).read).toBe("refused")
   })
   it("says it at the members of a class, and at the declarations that name what has no entry of its own", async () => {
-    const byKey = `const at = (o: { a: number; b: number }, k: "a" | "b"): number => o[k]`
-    const { believed } = await extracted(`export class C { m(): number { return 1 } }\nexport const read = (): number => 1\n${byKey}\nexport const go = (): number => at({ a: 1, b: 2 }, "a")`)
+    const { believed } = await extracted(`export class C { m(): number { return 1 } }\nexport const read = (): number => 1\nexport const w = (o: any): void => { o.prototype.m = () => 2 }\nexport const go = (s: string): unknown => { const q: any = 1; void q; return s.concat(C as any) }`)
     expect(believed.map(({ id }) => id)).toEqual(["a:unwritten.C.constructor.1", "a:unwritten.C.m.1"])
     const tagged = "packages/front/test/fixtures/dictionary-prototype/tsconfig.json"
     const { outcomes, program } = await extractTypeValid(tagged, { repoRoot: process.cwd() })
-    const named = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ note }) => note.includes("where its type does not show one")).map(({ id }) => id)
-    // The tags `Port` and `Table` are types here.
-    expect(named).toEqual(["a:unwritten.byPort.1", "a:unwritten.byPortValue.1", "a:unwritten.byPortYield.1"])
+    const named = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id.startsWith("a:keyed-reads.")).map(({ id }) => id)
+    // The tags `Port` and `Table` are types here. A read under an unknown name is what could change them.
+    expect(named).toEqual(["a:keyed-reads.byPort.1", "a:keyed-reads.byPortValue.1", "a:keyed-reads.byPortYield.1"])
     expect(outcomes.filter(({ decl, status }) => /#byPort/.test(decl) && status === "extracted")).toHaveLength(3)
   })
   const TABLE = `const K = { v: 1 }\nexport const read = (): number => K.v\n`
@@ -363,14 +361,14 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe("refused")
   })
   it.each([
-    ["constructor", "object", "refused"],
-    ["push", "object", "refused"],
-    ["valueOf", "object", "refused"],
-    ["size", "object", "extracted"],
-    ["constructor", "Record<string, any>", "refused"],
-    ["constructor", "Record<string, number>", "extracted"],
-  ])("a member read by a key of the type %j out of a value of the type %s: %s", async (key, type, status) => {
-    expect((await extracted(`export const K = { v: 1 }\nexport const read = (): number => K.v\nexport const go = (o: ${type}, k: ${JSON.stringify(key)}): unknown => (o as any)[k]`)).read).toBe(status)
+    ["constructor", "object"],
+    ["size", "object"],
+    ["constructor", "Record<string, any>"],
+    ["constructor", "Record<string, number>"],
+  ])("no type of the key (%j) or of the value (%s) lets a member of an unknown name be: the condition of the keyed reads carries it", async (key, type) => {
+    const { read, assumptions } = await extracted(`export const K = { v: 1 }\nexport const read = (): number => K.v\nexport const go = (o: ${type}, k: ${JSON.stringify(key)}): unknown => (o as any)[k]`)
+    expect(read).toBe("extracted")
+    expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:keyed-reads.K.1", "a:keyed-reads.read.1"]))
   })
   it("an object that is written out is no function, also where its type is one that a function has", async () => {
     const text = `const K = { v: 1 }\nexport const read = (): number => K.v\nexport const w = (o: any): void => { o.v = 2 }\nexport const go = (): void => { JSON.stringify({ k: K, toJSON: { length: 0 } }) }`

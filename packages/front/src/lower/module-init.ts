@@ -1261,7 +1261,7 @@ class ModuleInitAnalysis {
     const key = every ? undefined : strip(args[1]!)
     const members = key === undefined ? undefined : this.stringKeys(key)
     // Any member: of a function, the Function constructor too; of another object (`Array.prototype`), one that writes.
-    if (members === undefined && !this.mayBeCallable(args[0]!, key)) {
+    if (members === undefined && !this.showsAFunction(args[0]!)) {
       out.writes.add("any")
       out.prototypes = true
     } else this.takes(members, at.parent!, out)
@@ -1340,7 +1340,7 @@ class ModuleInitAnalysis {
     }
     out.prototypes = true
     // `o[k].use = v` calls nothing: it changes a prototype at most.
-    if (!onlyWrittenTo(access) && this.mayBeCallable(base, key)) this.buildsAnything(out, access, "global")
+    if (!onlyWrittenTo(access) && this.showsAFunction(base)) this.buildsAnything(out, access, "global")
     // One that writes any object says more than one that chooses a `this`.
     else if (handedOn(access, (outer) => this.isNamedIn(outer, GIVES_ITSELF))) out.writes.add("any")
   }
@@ -1412,21 +1412,12 @@ class ModuleInitAnalysis {
     return at.kind === SyntaxKind.Identifier && textOf(at) === "Symbol" && this.isGlobal(at)
   }
 
-  /** Whether the member that `key` names can be one of a function. Where only a type that no function fits, or the type of the key, says that
-   * it is none, that is believed, and said in an assumption. */
-  private mayBeCallable(node: Node, key: Node | undefined): boolean {
-    if (this.values.isNoFunction(node)) return false
-    return !this.believe(node, (type) => !this.runs(type) && (this.fitsNoFunction(type) || (key !== undefined && this.isPlainKey(key))))
-  }
-
-  /** By its type the key is a number, or one of some names that lead a function to nothing that runs. */
-  private isPlainKey(key: Node): boolean {
-    const type = certain(() => this.adapter.typesAt([strip(key)]))[0]
-    return type !== undefined && certain(() => this.adapter.unionParts(type)).every((part) => {
-      if (this.hasFact(part, "numberLike")) return true
-      const name = this.hasFact(part, "stringLike") ? certain(() => this.adapter.stringLiteralText(part)) : undefined
-      return name !== undefined && name !== "constructor" && !MUTATING_NAMES.has(name) && !GIVES_ITSELF.has(name)
-    })
+  /** The type of `node` shows a function. One that shows none proves nothing, and nothing is let be for it: what a read under a key that nobody
+   * knows gives, whatever it is read out of, is judged by where it goes ({@link KeyReads}). */
+  private showsAFunction(node: Node): boolean {
+    const type = certain(() => this.adapter.typesAt([node]))[0]
+    const parts = type === undefined ? [] : this.hasFact(type, "union") ? certain(() => this.adapter.unionParts(type)) : [type]
+    return parts.length === 0 || parts.some((part) => this.callable(part) || certain(() => this.adapter.constructSignatures(part)).length > 0)
   }
 
   /** The type says that the member is no function, and that is believed, but not of the library's own object under a cast:
