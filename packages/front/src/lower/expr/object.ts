@@ -225,7 +225,8 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
         if (once && (demanded === undefined || !isRecord)) return { k: "spreadUpdate", base, fields, type: deferredType(typed), span }
         const type = once && demanded !== undefined ? updatedRecord(ctx, base.type, demanded, fields) : undefined
         // Where a copied field has another type in the demanded record, the merge converts each one. No earlier property has a key
-        // of the spread value, so a key that holds `undefined` overrides nothing ({@link checkMergeSource}).
+        // of the spread value, so a key that holds `undefined` overrides nothing ({@link checkMergeSource}). A merge at the checker's
+        // own type has not landed: what holds it keeps the checker's type too.
         return landsIf(demanded !== undefined, type !== undefined ? { k: "spreadUpdate", base, fields, type, span } : { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span })
       }
     }

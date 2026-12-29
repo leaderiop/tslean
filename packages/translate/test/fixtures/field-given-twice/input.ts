@@ -74,3 +74,5 @@ export function joinedInElse(o: R, x: boolean): R { return { ...o, ...(x ? {} : 
 export function failsDemanded(o: K, n: number): K { return { ...o, kids: [], ...{ a: boom(n, 1) }, a: 7 } }
 /** What holds a merge keeps its own type. */
 export function failsHeld(o: R, n: number): number { const h = { r: { ...o, ...{ a: boom(n, 1) }, a: 7 } }; return h.r.a }
+/** The same where the place of the holder is wider than the literal. */
+export function failsHeldWider(o: R, n: number): { readonly r: P } { return { r: { ...o, ...{ a: boom(n, 1) }, a: 7 } } }

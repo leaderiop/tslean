@@ -31,7 +31,8 @@ const extracted = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   const functions = program.modules.flatMap((m: TsirModule) => m.functions)
   const returned = (name: string): TsirExpr => (functions.find((f) => f.name === name)!.body.find((s) => s.k === "return") as Extract<TsirStmt, { readonly k: "return" }>).value!
-  return { returned, refused: outcomes.filter((each) => each.status === "refused").map((each) => [each.decl.split("#")[1], each.codes.join()]) }
+  const types = program.modules.flatMap((m: TsirModule) => m.types)
+  return { returned, types, refused: outcomes.filter((each) => each.status === "refused").map((each) => [each.decl.split("#")[1], each.codes.join()]) }
 })
 
 describe("a field that nested object literals give twice (T-P6-283)", () => {
@@ -80,6 +81,13 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
     ["swapped", "spreadMerge [s!][a!]"],
   ])("%s is %s", { timeout: 120000 }, async (name, expected) => {
     expect(shape((await extracted()).returned(name))).toBe(expected)
+  })
+
+  it("keeps the checker's type of what holds a merge whose own type is the checker's", { timeout: 120000 }, async () => {
+    const { returned, types } = await extracted()
+    const holder = returned("failsHeldWider") as Extract<TsirExpr, { readonly k: "object" }>
+    const record = types.find((each) => each.id === holder.decl) as Extract<TsirModule["types"][number], { readonly k: "record" }>
+    expect(record.fields.map((field) => field.type)).toEqual([holder.fields[0]!.value.type])
   })
 
   it("reads the key order only of a literal that is one list of fields, and refuses a merge with a value that is no record", { timeout: 120000 }, async () => {

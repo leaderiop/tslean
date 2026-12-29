@@ -32,7 +32,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("otherTypeInBranches otherTypeInElse", [o, "x", true], [o, "y", true], [o, "x", false], [o, "y", false]),
   ["otherTypeKept", [[1, "x"], [2, "x"], [3, "x"], [4, "x"]]],
   ["oneBranch", [[o, true, true], [o, true, false]]],
-  ...each("fails failsUndef failsHeld", [o, 1], [o, 2]),
+  ...each("fails failsUndef failsHeld failsHeldWider", [o, 1], [o, 2]),
   ["failsDemanded", [[{ a: 5, kids: [1] }, 1], [{ a: 5, kids: [1] }, 2]]],
   ["failsInOrder", [1, 2, 3, 4].map((n) => [{ s: "s", a: 5 }, n])],
   ["orderKept", [[{ s: "s", a: 5 }, 1, 9], [{ s: "s", a: 5 }, 2, 9]]],
@@ -89,7 +89,7 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
     expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
     const runs = [...CASES].flatMap(([name, rows]) => rows.map((args) => ({ name, args, outcome: run(node[name]!, args) })))
     // Each value that is replaced and may fail does so in a row.
-    expect(new Set(runs.filter((row) => row.outcome.threw).map((row) => row.name))).toEqual(new Set("fails failsUndef failsDemanded failsHeld failsInOrder orderKept swapped failsBefore failsPlain failsInBranch failsAfterBranch otherTypeKept dict dictPlaces dictFirstPlaces replacedByCall replacedBeforeCall".split(" ")))
+    expect(new Set(runs.filter((row) => row.outcome.threw).map((row) => row.name))).toEqual(new Set("fails failsUndef failsDemanded failsHeld failsHeldWider failsInOrder orderKept swapped failsBefore failsPlain failsInBranch failsAfterBranch otherTypeKept dict dictPlaces dictFirstPlaces replacedByCall replacedBeforeCall".split(" ")))
     const outcome = await lean(probe(e, runs.map((row) => guardFor(row.name, row.args, row.outcome, e))), { name: "FieldGivenTwice", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
