@@ -3,7 +3,7 @@ id: T-P6-394
 title: "`JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:19Z
 size: S
@@ -82,3 +82,10 @@ Measured on 2a1143335: `Application type mismatch: Json.syntaxError has type Tsl
 - Deviations: 1. `JSON.parse(s) as unknown` is refused by the front end (`TSL-E101`), so the row writes `const u: unknown = JSON.parse(s)`. 2. The field write is on a `let` of a union, the form that T-P6-296 admits; the others are `TSL-E314`.
 - Open: none
 - Next: nothing
+
+### 2026-12-29T16:43Z · obj-O1-rev-262 · review → done
+- Read: the diff in full. A row that passes a thrown value runs at the declared error type and the block lifts it, so the state that goes with the throw is the one at the call. In a closure the mark `carrying` is off, so nothing changes there.
+- My own programs, each compared with Node through the DRT, 60 cases, real Lean: 15 functions that are equal, among them two nested carrying `try`s with two locals, three levels, `finally` that assigns, that parses and throws itself, and that runs after an early `return`; `continue` and `break` with `finally` in a loop, `while` in the block, `switch`, `&&`, two parses in one expression, a parse in a callback of the block and a `try` in a callback, a helper that throws. None differs.
+- The front end refuses (`TSL-E240`, `TSL-E101`, `TSL-E205`) a second kind of throw beside `JSON.parse` in one function, `throw e` of the caught value, and `instanceof` on it: these were not compared.
+- Seen, and not of this task: where the `SyntaxError` leaves the function (also without any `try`) the DRT says "different", since Lean throws the text `SyntaxError` and Node an error with a message.
+- Ran: the new test file, 3 of 3. No mistakes by hand of my own; the author's six are in his entry. Not run: `pnpm check` (sentinel).
