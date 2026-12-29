@@ -333,7 +333,8 @@ function finish(code) {
     console.error(`run-check: ${describeDeath({ limit: memoryLimit, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
     code = OUT_OF_MEMORY
   }
-  // Counted where they are taken: that a forced check reuses nothing is no promise only.
+  // Counted where they are taken: that a forced check reuses nothing is no promise only. It is the count of this process. What a program that it starts takes from
+  // a record (a step that opens one of its own, `heavy.mjs`, an answer of Lean in a test) is not in it; these say so themselves.
   if ((code === 0 || code === PARTIAL_EXIT) && fresh !== null && Object.values(takenResults()).some((count) => count > 0)) code = 1
   printSummary()
   endRunning() // before the cleanups, which remove its folder and give the slot back

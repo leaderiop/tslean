@@ -255,7 +255,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       const isRight = (file) => {
         if (!unexplained) marks.clear(file)
       }
-      for (const [file, { green }] of results) if (green && found.get(file)?.record === undefined) isRight(file)
       for (const [file, { record }] of known) {
         const result = results.get(file)
         const is = result === undefined ? "did not run" : describe(result.counts)

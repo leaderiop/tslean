@@ -258,6 +258,20 @@ describe.runIf(linux)("the marks of a run", () => {
     expect(readRecord(store, LEAF)).toBeNull()
   })
 
+  it("the red end of a file whose record did not count at the start ends the one that another run has made since", async () => {
+    // A forced run that was ended left its mark, so the next one finds no record of LEAF to compare with.
+    const ended = await forced()
+    ended.reporter.starts(LEAF)
+    const { env, settle } = await start({ fresh: "--fresh" })
+    markerIn(root, env)!.starts(LEAF)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    writeRecord(store, { ...readRecord(store, LEAF)!, startedAt: Date.now(), endedAt: Date.now() })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(await reusedNow()).toContain(LEAF)
+    await settle(green({ [LEAF]: RED }), { red: true })
+    expect(await reusedNow()).not.toContain(LEAF)
+  })
+
   it("two forced runs: the green end of one leaves the mark of the other", async () => {
     const one = await forced()
     const other = await start({ fresh: "--fresh" })
