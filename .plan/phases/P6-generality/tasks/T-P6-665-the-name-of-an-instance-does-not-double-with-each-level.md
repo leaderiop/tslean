@@ -13,11 +13,14 @@ human_gate: null
 touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/deep-types-cost.test.ts"
-  - "packages/tsir/src/shared-types.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/src/types/structural.ts"
+  - "spec/changes/CCR-EL-665.md"
+  - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-665
 ---
 
 # T-P6-665 — The names of nested instances
@@ -47,11 +50,12 @@ No wrong result, and no real program is known to show it.
 3. Two instances never get the same name: a clash is refused, not resolved in silence. A row makes one.
 4. A name that is short today stays as it is, so that no golden moves without need.
 5. Look at every other place that writes a type out in full: the output on the screen, the messages, the TSIR, the Lean text, the source maps. Else the doubling only moves there.
-6. A library type with several arguments becomes a type that can double, for the walks and for the written form. The second changes what a TSIR file can hold: read `openSharedTypes` and `closeSharedTypes` first, and the schema.
+6. The library types with several arguments are T-P6-672 (coordinator, 2026-12-30): they change what a TSIR file can hold.
+7. The name of a digest begins with the generic. The digest is SHA-256 of the whole name, all digits. No user can write such a name, and it is the same in every run and on every machine. Where the program holds the name for another type, it is refused (coordinator, 2026-12-30).
 
 ## Acceptance criteria
 - [ ] The measurement of step 1 is in the handoff log
-- [ ] `deep-types-cost.test.ts` has a chain of generic records, for an interface, a class, a union and `Effect`, and no function goes along each path; 30 levels end
+- [ ] `deep-types-cost.test.ts` has a chain of generic records, for an interface, an alias and a union, and no function goes along each path; 30 levels end
 - [ ] A clash of two names is refused, with a row
 - [ ] None of the 739 programs changes, or each change is named with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)

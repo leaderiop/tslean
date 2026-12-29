@@ -1,0 +1,51 @@
+---
+id: T-P6-672
+title: "A library type with several arguments is written once and walked once, as a tuple is"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-665]
+human_gate: null
+touches:
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/test/deep-types-cost.test.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/test/shared-types.test.ts"
+  - "packages/tsir/src/shared-types.ts"
+  - "packages/tsir/test/shared-types.test.ts"
+  - "spec/components/005-tsir-v0.md"
+kpis: [TSL-S8]
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-672 — Nested library types
+
+> **Filed 2026-12-30 under PROTOCOL §16** (O7) by obj-O7 on the coordinator's order. It was step 6 of T-P6-665, which lands with the names of instances alone.
+
+## Goal
+A program with nested library types of several arguments (`Effect<A, E>`, `Result<A, E>`) is extracted, written and translated in a time and a size that grow with its types, and not with the paths to them.
+
+## Why
+`isShareable` (`packages/tsir/src/shared-types.ts`) knows only tuples and functions as types that can double. A library type with two arguments doubles too: it is walked and written along each path. Measured by obj-O7 on 71ddd7b25, `T1 = Effect.Effect<T0, T0>` and so on: 1.5 s at 8 levels, 2.0 s at 12, 5.1 s at 15; `Result.Result<T0, T0>` 1.4 s at 12 and 3.3 s at 15.
+
+No wrong result, and no real program is known to show it.
+
+## Instructions
+1. `isShareable` holds for a library type with two arguments or more. Then read each place that asks it, and each that tells a tuple from a function by what is left (`k === "tuple" ? … : …`).
+2. The written form (EL-COMP-005 §3) names such a type once, as an alias with a name of its own beside `Tuple-<h>` and `Function-<h>`. This changes what a TSIR document can hold: a CCR, the decoder (`SHARED_NAME`, `openSharedTypes`), and the question whether the schema needs a new version, since an older reader would take the alias for a type of the user.
+3. The Lean text: the translator writes a shared tuple or function as an `abbrev` in `Shapes.lean`; a library type needs one too, or a reason why not.
+4. A type below 16 nodes, or one that repeats no part, keeps its text.
+
+## Acceptance criteria
+- [ ] `deep-types-cost.test.ts` has a chain of `Effect` and of `Result`: no function goes along each path, and 30 levels end
+- [ ] Such a program goes through `verify`, and its TSIR and Lean text grow with the levels
+- [ ] None of the programs of `compare-outputs` changes, front end and translator, or each change is named with its reason
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
