@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 35 |
+| `claimed` | 34 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 21 |
+| `review` | 22 |
 | `done` | 811 |
 | `dropped` | 27 |
 | **total** | **1118** |
@@ -1063,7 +1063,7 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-588](phases/P6-generality/tasks/T-P6-588-lake-is-the-first-process-behind-the-wall.md) | Lake is the first process behind the wall, so nothing writes any more once its end is told | process | S | ★ | T-P6-472 |  | `in-progress` | obj-O1 |
 | [T-P6-589](phases/P6-generality/tasks/T-P6-589-a-record-goes-before-the-run.md) | A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only | process | M | ★ | — |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-590](phases/P6-generality/tasks/T-P6-590-the-import-reader-misses-no-import.md) | The reader of imports misses no import that TypeScript sees | process | S | ★ | — |  | `claimed` | obj-O3-375 |
-| [T-P6-591](phases/P6-generality/tasks/T-P6-591-open-security-notices.md) | The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean | process | S | ★ | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-591](phases/P6-generality/tasks/T-P6-591-open-security-notices.md) | The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean | process | S | ★ | — |  | `review` | obj-O7-rev-421 |
 | [T-P6-592](phases/P6-generality/tasks/T-P6-592-a-wrong-type-predicate-is-named.md) | A type predicate that is wrong is named by no assumption of the report | front | S | ★ | T-P6-560 |  | `claimed` | obj-O1 |
 | [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `in-progress` | obj-O9 |
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `todo` | — |

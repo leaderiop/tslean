@@ -3,7 +3,7 @@ id: T-P6-591
 title: "The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:59Z
 size: S
@@ -63,13 +63,41 @@ of the root only through `@effect/vitest`; the root is private and nothing is pu
 
 ## Acceptance criteria
 
-- [ ] `pnpm audit` names none of the packages above, and each notice's range excludes the version in the lock file
-- [ ] The lock file changes only the packages named here and what they need; no package with an install script is new
-- [ ] The points of instruction 3 are listed in the handoff log with the test that shows each
-- [ ] Stryker loads and its patterns choose the same files before and after
-- [ ] The committed binary of tools/tsgoparse is unchanged
+- [x] `pnpm audit` names none of the packages above, and each notice's range excludes the version in the lock file
+- [x] The lock file changes only the packages named here and what they need; no package with an install script is new
+- [x] The points of instruction 3 are listed in the handoff log with the test that shows each
+- [x] Stryker loads and its patterns choose the same files before and after
+- [x] The committed binary of tools/tsgoparse is unchanged
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T01:33Z · obj-O7-rev-421 · claimed → review
+**Head:** d1d0c19fa on `tsl/T-P6-591` (two commits). Reviewer: a6787355dd8cca3ec. Lands together with T-P6-589.
+
+**Changed:** `pnpm-lock.yaml`, `pnpm-workspace.yaml` (`overrides`), `tools/tsgoparse/go.mod` and `go.sum`. `package.json` is as it was.
+- vitest 5.0.3, vite 8.3.7, undici 8.12.2, cross-spawn 7.1.1, minimatch 11.0.10, qs 6.16.1, source-map-js 1.2.2, compress 1.20.2.
+- Two notices that GitHub does not list yet, found by `pnpm audit`: ws 8.21.3 (high, closes at 8.23.0; needed by `@effect/platform-node`, tests only), and minimatch 11.0.6 to 11.0.9 (low), so 11.0.10 and not 11.0.8.
+- Overrides: minimatch and qs, because Stryker 10.3.0 (the last) still asks for the old ones; vitest and vite, as the exact pins. undici, cross-spawn, ws and source-map-js are in the range their user asks for, so the lock file holds them.
+- **Another place than instruction 2 says.** The pins are in `pnpm-workspace.yaml`: the text of the root `package.json` is in the name of the recorded programs, so an edit there renames them. My first commit did that and `recorded-tsir-faults` was red.
+- What came with them: rolldown 1.2.18, postcss 8.5.32, nanoid 3.3.20, `@oxc-project/types` 0.156.0, why-is-node-running 3.2.1; new is `@isaacs/nonrecursive-glob-match` 1.1.0 (of minimatch 11), taken at the smallest version, not the one published yesterday. No package asked for an install script.
+
+**What we rely on in vitest.** I read the difference of the two builds (5.0.1, 5.0.3), not only the notes.
+- JSON report, summary lines, counts: unchanged. `suite-record` 83, `load-flakes` 38, `run-check` 28, `run-check-known-failures` 31, `test-reuse-commands` 10.
+- Workers as processes, `isolate: false`, projects, `groupOrder`: one change, the id of a pool is no longer given twice; nothing of ours reads it. `vitest-projects` 11, `check-pool` 7, `memory-scope` 27.
+- Sequencer and `vitest/node`: `longest-first-order` 3, `blocking-calls-guard` 38, `test-record` 175.
+- Reuse of results: `test-reuse` 56, `-answers` 1, `-changes` 21, `-during` 18, `step-record` 138, `declared-inputs` 26, `stress-lane` 45.
+- **The module cache of T-P6-479** is what 5.0.3 changed: the imports of a cached module are looked up again, and the key generator is of one project. Tried on a joined tree with `tsl/T-P6-589-taken` (525311b3f): `test-reuse-modules` 19, `test-reuse` 71, `test-record` 180 and five others, all green. The time it saves was not measured again.
+- `toMatchObject` is stricter about a matcher inside it. Of 2,597 calls 8 hold one; one of them names an object, in `builtins-lib`: 36 green. The search sees only a matcher written inside the call.
+- vitest now removes its own temporary folder at the end.
+
+**Stryker:** core, the runner and typed-rest-client load; both patches apply; `stryker-lean-skip` 17, `stryker-coverage-copy` 13. Its ignore and mutate patterns choose the same of 8,749 paths with minimatch 10.2.6 and 11.0.10. No mutation run was made (D-21).
+**tools/tsgoparse:** the binary is unchanged (sha256 eb1ab694…). It is a build for macOS and its list of modules has no compress. No file pins its hash. The build script does not read this go.mod: it builds in the TypeScript checkout. go is not on this machine, so nothing was built; the two hashes are those of sum.golang.org.
+**Also:** `record-tsir --check`: 483 recordings are what the front end gives; `recorded-tsir-faults` 12; two feature files 18; the type check exits 0; `--touches-diff` clean.
+
+**To look at**
+- 24 test files ran on the first commit, five of them again on the head. Between the two only the place of the pins differs; the installed versions are the same.
+- Every kept result ends with this lock file. The sentinel installs with `--offline`: the packages are in the store of this machine.
+- Not run: `pnpm check` (the sentinel, §9.2).
