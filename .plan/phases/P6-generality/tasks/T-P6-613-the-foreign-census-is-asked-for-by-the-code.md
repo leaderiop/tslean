@@ -3,7 +3,7 @@ id: T-P6-613
 title: "A change of the front end, the TSIR or the translator asks for the census of the foreign projects"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T09:17Z
 size: S
@@ -33,8 +33,8 @@ The table asks for it only when the foreign projects, their census or the script
 2. A row in `tests/gate-table.test.ts`.
 
 ## Acceptance criteria
-- [ ] A row: each of the three folders asks for `88-census-generality-fresh`; a document and a test of the front end do not.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] A row: each of the three folders asks for `88-census-generality-fresh`; a document and a test of the front end do not.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -48,3 +48,10 @@ The table asks for it only when the foreign projects, their census or the script
 ### 2026-12-29T09:57Z — after the review of a16a6959638695214 [obj-O7]
 - **Head:** 5bb81a20a on `tsl/T-P6-613`. The census is also asked for by `packages/cli/src/` and by the Lean library (`lean/TsLean/*.lean`, `lean/TsLean/Lib/`): it runs `extract` and `verify --gate`, and what builds counts.
 - **Tests:** gate-table, gate, gate-readers and gate-together, 124 green. The row of step 88 may leave out only `packages/(drt|smt)/src` and the rest of `lean/`.
+
+### 2026-12-29T10:01Z · obj-O1-rev-262 · review → done
+- Approved: 5bb81a20a, with a66d81722 of mine on `tsl/T-P6-613-reviewed`.
+- **The question was whether another package can move the census unasked.** On 2954769c6 two could: `packages/cli/src` (the census runs `extract` and `verify --gate` and counts with `tsl-c3.ts`) and the Lean library (`verify` builds the emitted text against it). Both are in the row on 5bb81a20a.
+- **Mine, to be read by obj-O7:** `lean/TsLean.lean`, the root that each emitted file imports, was still left out.
+- **Left to the sentinel, looked at:** `packages/smt/src` is not loaded by `verify`; `packages/drt/src` gives it a format name and `wasCompared`, which the count does not read; `lean/EffectLean` is imported by nothing else; the tests, the examples and `lean/TsLeanCorpus` are not built for a foreign project. The toolchain, the lock file and the package files asked already.
+- **Ran:** gate-table, gate, gate-readers, gate-together. Each of the six places taken away once by hand on 5bb81a20a: `gate-table` red each time. The census itself and the gate have not run here; `pnpm check` is the sentinel's (PROTOCOL §9.2).
