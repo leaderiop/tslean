@@ -211,4 +211,18 @@ describe.concurrent("hand-mutants: a landing that waits (T-P6-447)", { timeout: 
       rmSync(left, { force: true })
     }
   })
+
+  it("a part whose tests changed a file is an error, and leaves nothing to go on from", async () => {
+    const root = repository()
+    writeFileSync(path.join(root, "src/place.json"), '{ "left": "left.txt" }\n')
+    waiting(root, true)
+    const first = await run(root, [{ ...less, id: "leaves", tests: ["test/leaves.test.ts"] }, size])
+    expect(first.code).toBe(3)
+    // The run without a mutant for the second one, and then the first mutant.
+    const second = await startOn(root, restOf(first.output)!).ended
+    expect(second.code).toBe(3)
+    const { code, output } = await startOn(root, restOf(second.output)!).ended
+    expect(output).toContain("the worktree is not what it was at the start, by a test or by somebody else: left.txt")
+    expect(code).toBe(2)
+  })
 })
