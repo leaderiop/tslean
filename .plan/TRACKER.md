@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 206 |
-| `claimed` | 26 |
+| `claimed` | 25 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
+| `review` | 15 |
 | `done` | 856 |
 | `dropped` | 28 |
 | **total** | **1147** |
@@ -1093,7 +1093,7 @@ Sizes: S = 530, M = 461, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-619](phases/P6-generality/tasks/T-P6-619-the-order-of-a-unions-variants.md) | The order of a union's variants does not depend on the order in which the checker is asked | front | M |  | T-P6-605 |  | `todo` | — |
 | [T-P6-620](phases/P6-generality/tasks/T-P6-620-a-landing-pays-its-gate-once.md) | A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours | process | M |  | — |  | `done` | obj-O3-375 |
-| [T-P6-621](phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md) | Who asks for one row of a test file waits for the preparation of that row only | process | M |  | — |  | `claimed` | obj-O1-rev-262 |
+| [T-P6-621](phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md) | Who asks for one row of a test file waits for the preparation of that row only | process | M |  | — |  | `review` | obj-O1-rev-262 |
 | [T-P6-622](phases/P6-generality/tasks/T-P6-622-tests-that-ran-twice-or-for-nothing.md) | Three test files are green when they run alone, and ten ask only for the scripts that they load | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-624](phases/P6-generality/tasks/T-P6-624-the-age-of-a-file-by-the-clock-of-files.md) | Two stores of kept results measure the age of a file by the clock of the files, not by that of the process | process | S |  | — |  | `claimed` | obj-O3-375 |
 | [T-P6-625](phases/P6-generality/tasks/T-P6-625-a-server-that-ended-stops-the-generality-census.md) | the generality census stops when the TypeScript server of a library was ended, and writes no row for it | evidence | S |  | T-P6-602 |  | `todo` | — |
