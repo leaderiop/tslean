@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/missing-answers.test.ts"
+  - "packages/front/test/a-node-without-an-answer.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/support/asked-before.ts"
   - "packages/front/test/fixtures/missing-answers/**"
