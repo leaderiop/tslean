@@ -11,6 +11,7 @@ import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
+import { earlyReads, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
@@ -2724,6 +2725,13 @@ class ModuleInitAnalysis {
     })
   }
 
+  private earlyUnits: ReturnType<typeof earlyReads<Unit>> | undefined
+  /** What the code that runs at load reads of a file that has not run yet. No other rule changes it, so it is asked once. */
+  private early(): ReturnType<typeof earlyReads<Unit>> {
+    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), files: this.files, unitsOf: (file) => this.unitsByFile.get(relPath(this.repoRoot, file.fileName)) ?? [], unitOf: (file, declaration) => this.unitOf(file, declaration) })
+    return this.earlyUnits
+  }
+
   /** Every unit of the code of the project (`project-code.ts`). */
   private allUnits(): readonly Unit[] {
     return [...this.unitsByFile.values()].flat()
@@ -3188,6 +3196,9 @@ class ModuleInitAnalysis {
       if (universal === "scope") scopes.add(unit.rel)
       if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
+    // What is read before it has a value (T-P6-543, `load-order.ts`).
+    const early = this.early()
+    for (const key of early.keys()) taint(key, this.unitByKey.get(key)!)
     const blanket = new Set<string>()
     let everything: Builder | undefined
     const fallenOf = this.falling(present)
@@ -3260,7 +3271,8 @@ class ModuleInitAnalysis {
       const unit = this.unitByKey.get(key) as Unit
       const decls = this.declsOf(unit, present)
       if (decls.length > 0) readRoots.add(root)
-      const reason = via === root ? "it is refused (TSL-E244)" : `it reads ${idOf(root)}, which is refused (TSL-E244)`
+      const code = early.has(root) ? "TSL-E249" : "TSL-E244"
+      const reason = via === root ? `it is refused (${code})` : `it reads ${idOf(root)}, which is refused (${code})`
       for (const decl of decls) {
         refusals.push({ decl, code: "TSL-E217", message: `${idName(decl)} uses ${idOf(via)}, and ${reason}`, span: spanOf(unit.statement, unit.file, this.repoRoot) })
       }
@@ -3268,14 +3280,16 @@ class ModuleInitAnalysis {
     for (const [key, cause] of tainted) {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
+      const read = early.get(key)
+      const code = read === undefined ? "TSL-E244" : "TSL-E249"
       const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
-      const message = `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
+      const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
-      for (const decl of decls) refusals.push({ decl, code: "TSL-E244", message, span })
+      for (const decl of decls) refusals.push({ decl, code, message, span })
       // Not in the program (already refused, an enum, a class type) but read
       // by a declaration that is: the refusal its readers name, located.
-      if (decls.length === 0 && readRoots.has(key)) refusals.push({ decl: idOf(key) as DeclId, code: "TSL-E244", message, span })
+      if (decls.length === 0 && readRoots.has(key)) refusals.push({ decl: idOf(key) as DeclId, code, message, span })
     }
     return { refusals: refusals.sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)), isBuilt }
   }
@@ -3342,6 +3356,13 @@ class ModuleInitAnalysis {
     }
     return out.sort()
   }
+}
+
+function tooEarly(unit: Unit, { at, name, from, isKept }: EarlyRead, repoRoot: string): string {
+  const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
+  const where = `${name} of ${relPath(repoRoot, from.fileName)}`
+  if (isKept === true) return `${unit.name} reads ${where} (${place.file}:${place.line}:${place.column}) through files whose imports lead back to each other. CommonJS copies an \`export *\` and an \`export =\` once, perhaps before ${name} is there, and then no later read finds it`
+  return `${unit.name} needs ${where} while the modules load (${place.file}:${place.line}:${place.column}), and ${unit.rel} can run before ${name} has a value: the imports of the two files lead back to each other, or the import stands below the code`
 }
 
 /** A class whose construction defines a member on `this`: a field, or a parameter that is one. */

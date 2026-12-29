@@ -204,7 +204,9 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
 
   it("a constant whose initialiser leads back to it writes no tag: it is refused, and so is the function that reads it", async () => {
     const all = await modules()
-    const { declarations } = translate(CYCLE.map((path) => all.get(path)!))
+    const [a, b] = CYCLE.map((path) => all.get(path)!) as [TsirModule, TsirModule]
+    const back = JSON.parse(JSON.stringify(a.constants.find((c) => c.name === "first")!.value).replaceAll("cycle-b.ts", "cycle-a.ts").replaceAll("second", "first")) as TsirModule["constants"][number]["value"]
+    const { declarations } = translate([a, { ...b, constants: b.constants.map((c) => ({ ...c, value: back })) }])
     for (const id of [`v:${CYCLE[0]}#first`, `v:${CYCLE[0]}#made`, `v:${CYCLE[1]}#second`]) expect(declarations.get(id), id).toMatchObject({ status: "refused" })
   })
 

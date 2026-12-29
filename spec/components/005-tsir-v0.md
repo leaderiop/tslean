@@ -518,6 +518,26 @@ A constant that no module exports is not kept here. A worker and a child process
 started them: the child opens it by a signal. Known limits: a worker whose file is one of the project is code that was read, and counts all the same; a value of
 a type that nobody knows may be `process`, which the condition on keyed reads names (T-P6-498).
 
+*An import cycle* (T-P6-543). A constant also denotes its value only where every read of it comes after its module has run. Of two modules whose imports lead
+back to each other, the one that is loaded first runs last, and each module of the program can be the first. So a constant, a class or an `export default` whose
+value needs a value of the other one while the modules load is refused `TSL-E249`, and what names it `TSL-E217`. The load runs the code outside functions, and all the code of
+what is called there or handed to a call. A function that is called later is free, and so is a function declaration of the other module that reads nothing: it exists
+before the code runs, but not under `export default f` or `export = f`, which hand on the value that `f` has when they run. CommonJS gives it only to the module that imports
+it directly, so with `module` other than `ES2015` to `ESNext` and `Preserve` any other way counts.
+
+*What has run is proven, not guessed.* An import can load a file or only seem to: TypeScript drops one that only types or a `const enum` need, and nobody knows whether a `require` in a
+function runs. A possible load is enough to make a cycle. Only certain ones show that a file has run before the reader: an import of a value that the code uses as one, one without
+names, and any under `verbatimModuleSyntax` or in a JavaScript file. Where all loads of a cycle are certain, the front end follows the order for each file that can be the first. Where one is not, or where a
+module waits (a top-level `await`, or a package, whose code nobody read), a file counts as run only if the reader surely loads it by a way that meets no module of the cycle. CommonJS loads
+a file where its import stands, so there a value whose import stands below the code comes too late even without a cycle. It also puts what an import gives into a variable of the
+importing file, there and then: another file of the cycle can stand at its first import that leads into the cycle, and what it imports there or below has no variable yet, even where the
+imported file has run.
+
+*What CommonJS copies.* `export *` copies the names that the other file has at that moment, and `export = v` puts another object in the place of the one that the files of
+the cycle may hold already. No later read is right then, so with a file of a cycle that has one of the two, every declaration that names a value by way of it is refused, whenever it runs.
+
+An `import()` is no load, for the module that it asks for runs later. Known limit: a cycle through a package, whose code nobody reads.
+
 *A debugger* changes more than state. A session of `node:inspector` replaces a local or a parameter of a function that is running and a constant that is a
 number, and on Node 22.22.0 the code of a function. So a program that takes `node:inspector`, `node:inspector/promises`, `node:repl` or
 `node:ffi`, which writes any address, has every function and constant refused `TSL-E248`: by an import or a re-export of a value, or by its name in `import()`, `require` or

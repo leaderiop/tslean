@@ -158,15 +158,15 @@ export function hides(c: boolean, g: N2): number { return apply(c ? g : (...a: r
 
 /* The search for the function of such a name ends (T-P6-523). Before, it ended by running out of stack, and the front end refused all three
  * (`TSL-E241`); a circle of number constants went to the translator already. */
-it("two constants that are each other's value, in two modules, are extracted, and neither they nor their user are emitted (T-P6-303)", async () => {
+it("two constants that are each other's value, in two modules, are refused, for Node has no value of either (T-P6-303, T-P6-543)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-circular-names-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, files: ["a.ts"] }))
     writeFileSync(join(dir, "a.ts"), 'import { b } from "./b.ts"\nexport const a: (n: number) => number = b\nexport function use(): readonly number[] { return [1].map(a) }\n')
     writeFileSync(join(dir, "b.ts"), 'import { a } from "./a.ts"\nexport const b: (n: number) => number = a\n')
     const { outcomes, program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-    expect(outcomes.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])).toEqual([["a", []], ["use", ["TSL-E309"]], ["b", []]])
-    expect([...translate(program.modules).declarations.values()].map((d) => [d.id.replace(/^.*#/, ""), d.status, d.status === "refused" ? d.code : ""]).sort()).toEqual([["a", "refused", "TSL-E511"], ["b", "refused", "TSL-E511"]])
+    expect(outcomes.map((o) => [o.decl.replace(/^.*#/, ""), o.codes])).toEqual([["a", ["TSL-E249"]], ["use", ["TSL-E309"]], ["b", ["TSL-E249"]]])
+    expect([...translate(program.modules).declarations.values()]).toEqual([])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

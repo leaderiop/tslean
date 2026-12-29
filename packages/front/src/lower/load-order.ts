@@ -1,0 +1,499 @@
+import { dirname, resolve } from "node:path"
+import { pushAll, stronglyConnected } from "@ts-lean/tsir"
+import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import { isOfNode } from "./node-modules.ts"
+import { isWrapper, same } from "./syntax-shape.ts"
+
+/**
+ * Which code runs before a value of another module exists (T-P6-543, EL-COMP-005 §2.1).
+ *
+ * A module runs after the modules it imports, but not where they import it in turn: of two modules on such a cycle, the one that is
+ * reached first runs last. Each module of the program can be the first one that somebody loads. So for a module and each other module of
+ * its cycle there is a way to load the program in which the first runs before the second has given its constants, classes and enums a
+ * value. Under CommonJS a read gives `undefined` then; as ES modules the load fails.
+ *
+ * Whether a file loads another one is not always known: TypeScript drops an import that only types need, and a `require` in a function may
+ * never run. So each load is possible or certain. The possible ones decide what a cycle is; only certain ones show that a file has run.
+ */
+
+/** A top-level statement, or one variable of it. */
+export interface LoadedUnit {
+  readonly key: string
+  readonly file: SourceFile
+  readonly statement: Node
+  readonly node: Node
+}
+
+export interface EarlyRead {
+  readonly at: Node
+  /** What is read, and the file that gives it its value later. */
+  readonly name: string
+  readonly from: SourceFile
+  /** The reader keeps what it got too early, so a read that comes later is wrong as well. */
+  readonly isKept?: true
+}
+
+export interface LoadedProgram<U extends LoadedUnit> {
+  readonly adapter: CheckerAdapter
+  readonly options: { readonly module?: number; readonly verbatimModuleSyntax?: boolean; readonly emitDecoratorMetadata?: boolean }
+  /** By path in lower case. */
+  readonly files: ReadonlyMap<string, SourceFile>
+  readonly unitsOf: (file: SourceFile) => readonly U[]
+  readonly unitOf: (file: SourceFile, declaration: Node) => U | undefined
+}
+
+const keyOf = (file: SourceFile): string => file.fileName.toLowerCase()
+const textOf = (node: Node | undefined): string | undefined => (node as unknown as { readonly text?: string } | undefined)?.text
+const nameOf = (node: Node): Node | undefined => (node as unknown as { readonly name?: Node }).name
+const has = (node: Node, kind: SyntaxKind): boolean => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some((modifier) => modifier.kind === kind)
+function children(node: Node): Node[] {
+  const out: Node[] = []
+  node.forEachChild((child) => {
+    out.push(child)
+  })
+  return out
+}
+
+const withoutEnding = (path: string): string => path.replace(/\.[cm]?[jt]sx?$/, "")
+
+const isType = (node: Node): boolean =>
+  (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || has(node, SyntaxKind.DeclareKeyword)
+
+/** Code that runs when somebody calls it. The static block of a class runs with the class. */
+const FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction, SyntaxKind.MethodDeclaration, SyntaxKind.Constructor, SyntaxKind.GetAccessor, SyntaxKind.SetAccessor])
+const isDeferred = (node: Node): boolean => FUNCTIONS.has(node.kind) || (node.kind === SyntaxKind.PropertyDeclaration && !has(node, SyntaxKind.StaticKeyword))
+/** A member that can run without a call that the source shows: `o.size`, `${o}`. */
+const holdsMethod = (node: Node): boolean => node.kind === SyntaxKind.GetAccessor || node.kind === SyntaxKind.MethodDeclaration || children(node).some(holdsMethod)
+
+/** `ES2015` to `ESNext`, and `Preserve`: all imports of a module come before its code, and its functions exist before any code of the
+ * program runs. What goes by the kind of each file (`Node16` to `NodeNext`) is taken for CommonJS, which promises less. */
+const isEs = (module: number | undefined): boolean => module !== undefined && ((module >= 5 && module < 100) || module === 200)
+
+interface Load {
+  readonly path: string
+  /** Where it stands: CommonJS loads the file there. */
+  readonly at: number
+  readonly isCertain: boolean
+}
+
+interface Imports {
+  /** The files that this one loads, in the order of its text. */
+  readonly loads: readonly Load[]
+  /** Where the last import stands, one of a package too. A `require` gives its value to a variable that has its place in this file. */
+  readonly lastAt: number
+  /** The file that the import of a name asks for. */
+  readonly names: ReadonlyMap<string, Load>
+  /** The files whose names it hands on with `export *`. */
+  readonly stars: readonly string[]
+  /** `export = …` */
+  readonly isReplaced: boolean
+  /** It waits, or it loads code that nobody read and that may wait. A module that waits lets the modules beside it run. */
+  readonly waits: boolean
+}
+
+interface ImportView {
+  readonly isTypeOnly?: boolean
+  readonly moduleSpecifier?: Node
+  readonly moduleReference?: Node & { readonly expression?: Node }
+  readonly importClause?: Node & { readonly isTypeOnly?: boolean; readonly phaseModifier?: SyntaxKind; readonly name?: Node; readonly namedBindings?: Node & { readonly elements?: readonly Node[] } }
+  readonly exportClause?: Node & { readonly elements?: readonly Node[] }
+}
+
+/** The units whose value at load can depend on a value that does not exist yet, by key. */
+export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, EarlyRead> {
+  const found = new Map<string, EarlyRead>()
+  const imports = new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
+  const hoists = isEs(program.options.module)
+  const handedOn = handedOnByValue(program)
+  const cycles = stronglyConnected(imports.keys(), (key) => imports.get(key)!.loads.map(({ path }) => path))
+  for (const cycle of cycles) {
+    const lateFor = lateFiles(cycle, imports, hoists)
+    for (const key of cycle) {
+      for (const unit of program.unitsOf(program.files.get(key)!)) {
+        // Outside of a cycle only an import that stands below the code comes too late, and only CommonJS loads it there.
+        if (cycle.length < 2 && (hoists || imports.get(key)!.lastAt < unit.node.pos)) continue
+        const read = new Loading(program, imports, new Set(cycle), lateFor(key, unit.node.pos), handedOn, unit).read()
+        if (read !== undefined) found.set(unit.key, read)
+      }
+    }
+  }
+  if (!hoists) for (const [key, read] of keptReads(program, imports, cycles)) found.set(key, read)
+  return found
+}
+
+type IsLate = (file: string) => boolean
+
+/** Whether a file can still be without its values when the code at `pos` of the file `reader` runs. */
+function lateFiles(cycle: readonly string[], imports: ReadonlyMap<string, Imports>, hoists: boolean): (reader: string, pos: number) => IsLate {
+  const members = new Set(cycle)
+  const loads = (key: string): readonly string[] => imports.get(key)!.loads.map(({ path }) => path)
+  const orders = cycle.map((entry) => new Map(runOrder(entry, loads).map((key, at) => [key, at] as const)))
+  const isKnown = [...orders[0]!.keys()].every((key) => !imports.get(key)!.waits && imports.get(key)!.loads.every(({ isCertain }) => isCertain))
+  return (reader, pos) => {
+    const own = imports.get(reader)!.loads.filter(({ at }) => hoists || at < pos)
+    if (isKnown && own.length === imports.get(reader)!.loads.length) {
+      // Each file of the cycle can be the first one that is loaded. The rest of the way is known then. A member that is loaded first runs last.
+      return (file) => orders.some((order) => (order.get(file) ?? order.size) > order.get(reader)!)
+    }
+    // A member of the cycle may have got nowhere yet. What the reader loads without going through one has run.
+    const ready = new Set<string>()
+    const open = [...own]
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      if (!next.isCertain || members.has(next.path) || ready.has(next.path)) continue
+      ready.add(next.path)
+      pushAll(open, imports.get(next.path)!.loads)
+    }
+    return (file) => !ready.has(file)
+  }
+}
+
+/** The files in the order in which their code runs, when `entry` is loaded first. */
+function runOrder(entry: string, loads: (key: string) => readonly string[]): string[] {
+  const seen = new Set([entry])
+  const order: string[] = []
+  const open = [{ key: entry, next: loads(entry)[Symbol.iterator]() }]
+  for (let at = open.at(-1); at !== undefined; at = open.at(-1)) {
+    const { done, value } = at.next.next()
+    if (done === true) {
+      order.push(at.key)
+      open.pop()
+    } else if (!seen.has(value)) {
+      seen.add(value)
+      open.push({ key: value, next: loads(value)[Symbol.iterator]() })
+    }
+  }
+  return order
+}
+
+/** What the file loads while it runs. An import that only types need is none, unless the project keeps it. */
+function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProgram<U>, file: SourceFile): Imports {
+  const loads: Load[] = []
+  const names = new Map<string, Load>()
+  const stars: string[] = []
+  let isReplaced = false
+  let isUnread = false
+  let lastAt = -1
+  const load = (specifier: Node, at: number, isCertain: boolean): Load | undefined => {
+    lastAt = Math.max(lastAt, at)
+    try {
+      const symbol = certain(() => adapter.symbolAt(specifier))
+      const path = symbol === undefined ? undefined : adapter.declarationPaths(symbol)[0]?.toLowerCase()
+      if (path === undefined || !files.has(path)) {
+        if (!isOfNode(textOf(specifier) ?? "")) isUnread = true
+        return undefined
+      }
+      const found = { path, at, isCertain }
+      loads.push(found)
+      return found
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      // It can be any file.
+      pushAll(loads, [...files.keys()].map((path) => ({ path, at, isCertain: false })))
+      return undefined
+    }
+  }
+  // Node runs a JavaScript file as it is, and TypeScript drops no import of one.
+  const isKept = options.verbatimModuleSyntax === true || /\.[cm]?jsx?$/i.test(file.fileName)
+  // An element of JSX uses a name that it does not show.
+  const isAnyUsed = options.emitDecoratorMetadata === true || /\.tsx$/i.test(file.fileName)
+  let used: ReadonlyMap<string, readonly Node[]> | undefined
+  const usesOf = (node: Node): readonly Node[] => (used ??= namesUsed(file)).get(textOf(nameOf(node)) ?? "") ?? []
+  for (const statement of children(file)) {
+    const at = statement.pos
+    const { isTypeOnly, moduleSpecifier, moduleReference, importClause: clause, exportClause } = statement as unknown as ImportView
+    if (statement.kind === SyntaxKind.ExportAssignment && (statement as unknown as { readonly isExportEquals?: boolean }).isExportEquals === true) isReplaced = true
+    if (isTypeOnly === true || clause?.isTypeOnly === true || clause?.phaseModifier === SyntaxKind.TypeKeyword) continue
+    if (statement.kind === SyntaxKind.ImportDeclaration) {
+      const bindings = clause?.namedBindings
+      const taken = [...(clause?.name === undefined ? [] : [clause]), ...(bindings === undefined ? [] : (bindings.elements ?? [bindings]))].filter((node) => (node as unknown as ImportView).isTypeOnly !== true)
+      if (clause !== undefined && !isKept && !isAnyUsed && !taken.some((node) => usesOf(node).length > 0)) continue
+      const found = load(moduleSpecifier!, at, clause === undefined || isKept || taken.some((node) => usesOf(node).some((use) => isValueOf(adapter, node, use))))
+      if (found !== undefined) for (const node of taken) names.set(textOf(nameOf(node))!, found)
+    } else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) {
+      if (moduleReference?.kind !== SyntaxKind.ExternalModuleReference) continue
+      const found = load(moduleReference.expression!, at, isKept || usesOf(statement).some((use) => isValueOf(adapter, statement, use)))
+      if (found !== undefined) names.set(textOf(nameOf(statement))!, found)
+    } else if (statement.kind === SyntaxKind.ExportDeclaration && moduleSpecifier !== undefined) {
+      const elements = exportClause?.elements
+      if (!isKept && elements !== undefined && !elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && !namesOnlyType(adapter, element))) continue
+      const found = load(moduleSpecifier, at, isKept || elements === undefined || elements.some((element) => (element as unknown as ImportView).isTypeOnly !== true && isValue(declarationsAt(adapter, nameOf(element)!))))
+      if (found !== undefined && exportClause === undefined) stars.push(found.path)
+    }
+  }
+  const { asked, waits } = requiresOf(file)
+  for (const { argument, at } of asked) {
+    // The checker resolves no name in a `require` (T-P6-539).
+    const name = textOf(argument)
+    const path = name === undefined ? undefined : resolve(dirname(file.fileName), name).toLowerCase()
+    const isOfProgram = name === undefined || /^[./]/.test(name)
+    if (isOfProgram) pushAll(loads, [...files.keys()].filter((key) => path === undefined || withoutEnding(key) === withoutEnding(path) || withoutEnding(key) === `${path}/index`).map((key) => ({ path: key, at, isCertain: false })))
+  }
+  return { loads, lastAt, names, stars, isReplaced, waits: waits || isUnread }
+}
+
+/** The declarations of what a name stands for; none where the checker does not say. */
+function declarationsAt(adapter: CheckerAdapter, name: Node): readonly Node[] {
+  try {
+    const symbol = certain(() => (name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(name.parent) : adapter.symbolAt(name)))
+    return symbol === undefined ? [] : certain(() => adapter.declarationsOf(adapter.canonicalSymbol(symbol)))
+  } catch (error) {
+    if (!(error instanceof CheckerPanicError)) throw error
+    return []
+  }
+}
+
+const IMPORTED: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportSpecifier, SyntaxKind.ImportClause, SyntaxKind.NamespaceImport, SyntaxKind.ImportEqualsDeclaration])
+const VALUES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.VariableDeclaration, SyntaxKind.BindingElement, SyntaxKind.FunctionDeclaration, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ExportAssignment])
+/** TypeScript writes the value of a `const enum` in its place, and needs no import for it. */
+const isValue = (declarations: readonly Node[]): boolean => declarations.some((node) => VALUES.has(node.kind) && !has(node, SyntaxKind.ConstKeyword))
+
+/** Whether the code at `use` surely needs what the import `binding` gives, so that TypeScript keeps the import. In doubt it does not. */
+function isValueOf(adapter: CheckerAdapter, binding: Node, use: Node): boolean {
+  const target = declarationsAt(adapter, nameOf(binding)!)
+  const used = declarationsAt(adapter, use)
+  if (target.length === 0 || !used.some((declaration) => same(declaration, target[0]))) return false
+  if (target[0]!.kind !== SyntaxKind.SourceFile) return isValue(target)
+  const parent = use.parent as (Node & { readonly expression?: Node; readonly name?: Node }) | undefined
+  if (parent?.kind === SyntaxKind.PropertyAccessExpression) return same(parent.expression, use) && isValue(declarationsAt(adapter, parent.name!))
+  // The object of a module is a value; only on the way to a member can a type or a `const enum` be all that is meant.
+  return parent !== undefined && parent.kind !== SyntaxKind.ElementAccessExpression && parent.kind !== SyntaxKind.QualifiedName && !isWrapper(parent)
+}
+
+function namesOnlyType(adapter: CheckerAdapter, element: Node): boolean {
+  try {
+    const symbol = certain(() => adapter.symbolAt(nameOf(element)!))
+    const declarations = symbol === undefined ? [] : certain(() => adapter.declarationsOf(adapter.canonicalSymbol(symbol)))
+    return declarations.length > 0 && declarations.every(({ kind }) => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration)
+  } catch (error) {
+    if (!(error instanceof CheckerPanicError)) throw error
+    return false
+  }
+}
+
+/** The names that the code of the file uses as values, an `export { x }` with them, and where: possibly, for a member and a parameter can
+ * have such a name too. */
+function namesUsed(file: SourceFile): ReadonlyMap<string, readonly Node[]> {
+  const names = new Map<string, Node[]>()
+  const queue = children(file)
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+    if (isType(node) || node.kind === SyntaxKind.ImportDeclaration || isImplements(node)) continue
+    if (node.kind === SyntaxKind.ImportEqualsDeclaration && !has(node, SyntaxKind.ExportKeyword)) {
+      const reference = (node as unknown as ImportView).moduleReference
+      if (reference?.kind !== SyntaxKind.ExternalModuleReference) queue.push(reference!)
+      continue
+    }
+    if (node.kind === SyntaxKind.Identifier) {
+      const uses = names.get(textOf(node)!)
+      if (uses === undefined) names.set(textOf(node)!, [node])
+      else uses.push(node)
+    }
+    pushAll(queue, children(node))
+  }
+  return names
+}
+
+const isImplements = (node: Node): boolean => node.kind === SyntaxKind.HeritageClause && (node as unknown as { readonly token?: SyntaxKind }).token === SyntaxKind.ImplementsKeyword
+
+/** The functions that a file hands on as the value of `export default f` or `export = f`: they are there when that statement has run. */
+function handedOnByValue<U extends LoadedUnit>({ adapter, files, unitOf }: LoadedProgram<U>): ReadonlySet<string> {
+  const keys = new Set<string>()
+  for (const file of files.values()) {
+    for (const statement of children(file)) {
+      if (statement.kind !== SyntaxKind.ExportAssignment) continue
+      const name = innerOf((statement as unknown as { readonly expression: Node }).expression)
+      if (name.kind !== SyntaxKind.Identifier) continue
+      for (const declaration of declarationsAt(adapter, name)) {
+        const from = declaration.getSourceFile() as SourceFile
+        const unit = files.has(keyOf(from)) ? unitOf(from, declaration) : undefined
+        if (unit !== undefined) keys.add(unit.key)
+      }
+    }
+  }
+  return keys
+}
+
+/** The units that name what CommonJS copied too early (T-P6-543). `export *` copies the names that the other file has at that moment, and a file
+ * with `export =` puts another object in the place of the one that the files of its cycle may have already. No later read is right then. */
+function keptReads<U extends LoadedUnit>(program: LoadedProgram<U>, imports: ReadonlyMap<string, Imports>, cycles: readonly (readonly string[])[]): ReadonlyMap<string, EarlyRead> {
+  const { adapter, files, unitsOf } = program
+  const found = new Map<string, EarlyRead>()
+  const cycleOf = new Map(cycles.filter((cycle) => cycle.length > 1).flatMap((cycle) => cycle.map((key) => [key, cycle] as const)))
+  const inCycle = (a: string, b: string): boolean => cycleOf.get(a) !== undefined && cycleOf.get(a) === cycleOf.get(b)
+  const wrong = [...imports].filter(([key, { stars, isReplaced }]) => cycleOf.has(key) && (isReplaced || stars.length > 0)).map(([key]) => key)
+  if (wrong.length === 0) return found
+  const reaching = new Map<string, boolean>()
+  const reaches = (key: string): boolean => {
+    const known = reaching.get(key)
+    if (known !== undefined) return known
+    const order = runOrder(key, (next) => imports.get(next)!.loads.map(({ path }) => path))
+    const answer = wrong.some((file) => order.includes(file))
+    reaching.set(key, answer)
+    return answer
+  }
+  for (const [key, file] of files) {
+    const { names } = imports.get(key)!
+    for (const unit of unitsOf(file)) {
+      if (unit.statement.kind === SyntaxKind.ImportDeclaration || isType(unit.statement)) continue
+      const queue = [unit.node]
+      for (let node = queue.pop(); node !== undefined && !found.has(unit.key); node = queue.pop()) {
+        if (isType(node)) continue
+        pushAll(queue, children(node))
+        if (node.kind !== SyntaxKind.Identifier) continue
+        const parent = node.parent as (Node & { readonly expression?: Node; readonly name?: Node }) | undefined
+        const isMember = parent?.kind === SyntaxKind.PropertyAccessExpression && same(parent.name, node)
+        const asked = names.get(textOf(firstOf(isMember ? parent!.expression! : node)) ?? "")
+        if (asked === undefined) continue
+        const from = declarationsAt(adapter, node)[0]?.getSourceFile() as SourceFile | undefined
+        // The object of a module shows every name that it has.
+        const isWhole = parent?.kind !== SyntaxKind.PropertyAccessExpression && declarationsAt(adapter, node).some(({ kind }) => kind === SyntaxKind.SourceFile)
+        const isOwn = !isWhole && from !== undefined && keyOf(from) === asked.path
+        if ((imports.get(asked.path)!.isReplaced && inCycle(key, asked.path)) || (!isOwn && reaches(asked.path))) found.set(unit.key, { at: node, name: textOf(node)!, from: from ?? files.get(asked.path)!, isKept: true })
+      }
+    }
+  }
+  return found
+}
+
+/** The name that a chain of members begins with. */
+function firstOf(node: Node): Node {
+  const at = innerOf(node)
+  return at.kind === SyntaxKind.PropertyAccessExpression ? firstOf((at as unknown as { readonly expression: Node }).expression) : at
+}
+
+/** The names that `require` asks for, wherever it is called, and whether the file waits (`await` outside a function). `import()` is no
+ * such load: the file it asks for runs after this one, or waits for it. */
+function requiresOf(file: SourceFile): { readonly asked: readonly { readonly argument: Node | undefined; readonly at: number }[]; readonly waits: boolean } {
+  const asked: { readonly argument: Node | undefined; readonly at: number }[] = []
+  let waits = false
+  if (!/\bawait\b|\brequire\b|\\/.test((file as unknown as { readonly text?: string }).text ?? "")) return { asked, waits }
+  const queue = children(file).map((node) => ({ node, isLater: false }))
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    const { node } = at
+    const isLater = at.isLater || isDeferred(node)
+    if (!isLater && (node.kind === SyntaxKind.AwaitExpression || (node as unknown as { readonly awaitModifier?: Node }).awaitModifier !== undefined)) waits = true
+    if (node.kind === SyntaxKind.CallExpression) {
+      const { expression, arguments: args } = node as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+      if (textOf(innerOf(expression)) === "require") asked.push({ argument: args[0], at: node.pos })
+    }
+    pushAll(queue, children(node).map((child) => ({ node: child, isLater })))
+  }
+  return { asked, waits }
+}
+
+/** The code that runs while one unit loads. */
+class Loading<U extends LoadedUnit> {
+  private readonly program: LoadedProgram<U>
+  private readonly imports: ReadonlyMap<string, Imports>
+  private readonly cycle: ReadonlySet<string>
+  private readonly isLate: IsLate
+  private readonly handedOn: ReadonlySet<string>
+  private readonly unit: U
+  private readonly home: string
+  /** The units that are called, all of whose code can run, and whether the way to one left the file. */
+  private readonly open: { readonly unit: U; readonly isAway: boolean }[] = []
+  private readonly seen = new Set<string>()
+
+  constructor(program: LoadedProgram<U>, imports: ReadonlyMap<string, Imports>, cycle: ReadonlySet<string>, isLate: IsLate, handedOn: ReadonlySet<string>, unit: U) {
+    this.program = program
+    this.imports = imports
+    this.cycle = cycle
+    this.isLate = isLate
+    this.handedOn = handedOn
+    this.unit = unit
+    this.home = keyOf(unit.file)
+  }
+
+  /** The first value the unit reads too early. */
+  read(): EarlyRead | undefined {
+    const { statement, node } = this.unit
+    if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ImportEqualsDeclaration || statement.kind === SyntaxKind.ExportDeclaration || isType(statement)) return undefined
+    try {
+      let read = this.inCode(this.unit, false, false)
+      for (let next = this.open.pop(); read === undefined && next !== undefined; next = this.open.pop()) read = this.inCode(next.unit, true, next.isAway)
+      return read
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      return { at: node, name: "a name that the checker cannot resolve", from: this.unit.file }
+    }
+  }
+
+  /** `runsAll`: the functions in it run too, for the code is called, or what it holds is handed to a call. */
+  private inCode(unit: U, runsAll: boolean, isAway: boolean): EarlyRead | undefined {
+    const queue = [{ node: unit.node, runsAll }]
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      const { node } = at
+      if (isType(node)) continue
+      if (!at.runsAll && isDeferred(node)) {
+        // Only its name runs, where it is computed, and what decorates it.
+        pushAll(queue, children(node).filter(({ kind }) => kind === SyntaxKind.ComputedPropertyName || kind === SyntaxKind.Decorator).map((child) => ({ node: child, runsAll: false })))
+        continue
+      }
+      if (node.kind === SyntaxKind.Identifier) {
+        const read = this.inName(node, at.runsAll, unit, isAway)
+        if (read !== undefined) return read
+        continue
+      }
+      const isCall = node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression || node.kind === SyntaxKind.TaggedTemplateExpression || node.kind === SyntaxKind.Decorator
+      pushAll(queue, children(node).reverse().map((child) => ({ node: child, runsAll: at.runsAll || isCall })))
+    }
+    return undefined
+  }
+
+  private inName(identifier: Node, isCalled: boolean, unit: U, wasAway: boolean): EarlyRead | undefined {
+    const { adapter, files, options } = this.program
+    const parent = identifier.parent as (Node & { readonly expression?: Node; readonly name?: Node }) | undefined
+    const isMember = parent?.kind === SyntaxKind.PropertyAccessExpression && same(parent.name, identifier)
+    const symbol = certain(() => (parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(parent) : adapter.symbolAt(identifier)))
+    if (symbol === undefined) return undefined
+    if (!isMember && !isEs(options.module) && !this.isBound(symbol, unit)) return { at: identifier, name: textOf(identifier)!, from: unit.file }
+    for (const declaration of certain(() => adapter.declarationsOf(adapter.canonicalSymbol(symbol), (path) => files.has(path.toLowerCase())))) {
+      const from = declaration.getSourceFile() as SourceFile
+      const file = keyOf(from)
+      if (declaration.kind === SyntaxKind.SourceFile) {
+        // The object of a module. A member that is read there is looked at by its own name.
+        if ((parent?.kind !== SyntaxKind.PropertyAccessExpression || isMember) && this.isLate(file)) return { at: identifier, name: "the module", from }
+        continue
+      }
+      const target = this.program.unitOf(from, declaration)
+      if (target === undefined || target.key === unit.key || isType(declaration) || isType(target.statement)) continue
+      // A member of an object that a unit declares is no name of the unit.
+      if (isMember && !same(target.node, declaration)) continue
+      const isAway = wasAway || file !== this.home
+      const isLate = file === this.home ? wasAway && target.node.pos >= this.unit.node.pos : this.isLate(file)
+      if (isLate && !(declaration.kind === SyntaxKind.FunctionDeclaration && !this.handedOn.has(target.key) && this.exists(isMember ? innerOf(parent!.expression!) : identifier, unit, file, isEs(options.module)))) return { at: identifier, name: textOf(nameOf(declaration)) ?? "the default", from }
+      // What is no part of the cycle imports nothing of it.
+      if (!this.cycle.has(file) || !(isCalled || holdsMethod(target.node)) || this.seen.has(`${isAway}${target.key}`)) continue
+      this.seen.add(`${isAway}${target.key}`)
+      this.open.push({ unit: target, isAway })
+    }
+    return undefined
+  }
+
+  /** CommonJS puts what an import gives into a variable of the file where the import stands. Another file of the cycle that has not ended can
+   * stand at its first import that leads into the cycle, and has no variable for that one and those below it. */
+  private isBound(symbol: SymbolRef, unit: U): boolean {
+    const file = keyOf(unit.file)
+    if (file !== this.home && !this.cycle.has(file)) return true
+    const until = file === this.home ? this.unit.node.pos : this.imports.get(file)!.loads.reduce((first, { path, at }) => (this.cycle.has(path) ? Math.min(first, at) : first), Infinity)
+    return certain(() => this.program.adapter.declarationsOf(symbol)).every((declaration) => {
+      if (!IMPORTED.has(declaration.kind)) return true
+      let statement = declaration
+      while (statement.parent !== undefined && statement.parent.kind !== SyntaxKind.SourceFile) statement = statement.parent
+      return statement.pos < until
+    })
+  }
+
+  /** A function declaration has no value to wait for. But CommonJS hands it on at the start of its own file, so only the file that asks
+   * for it directly has it for sure: any other one on the way may not have got to its imports. */
+  private exists(name: Node, unit: U, file: string, isEsModule: boolean): boolean {
+    const asked = this.imports.get(this.home)!.names.get(textOf(name) ?? "")
+    return isEsModule || (unit.key === this.unit.key && asked?.path === file)
+  }
+}
+
+function innerOf(node: Node): Node {
+  let at = node
+  while (isWrapper(at)) at = (at as unknown as { readonly expression: Node }).expression
+  return at
+}

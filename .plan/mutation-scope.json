@@ -15,6 +15,7 @@
     "packages/front/src/lower/claimed-results.ts",
     "packages/front/src/lower/expr/own-parameters.ts",
     "packages/front/src/lower/function-through-a-key.ts",
+    "packages/front/src/lower/load-order.ts",
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/node-exports.ts",
     "packages/front/src/lower/node-modules.ts",

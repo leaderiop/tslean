@@ -263,8 +263,8 @@ const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
  *
  * A declaration walked in full is followed through functions and constants alike (the chain `D = f(); f() reads LATER`).
  * A constant that is only READ (not called, not passed on) is not walked: it was initialised at its own place, and is
- * checked on its own. A declaration of another module is never in a dead zone (imports are ordered by the importer
- * graph, cycles are `TSL-E511`); the constant itself is not either (that is the reference cycle, `TSL-E500`). */
+ * checked on its own. A declaration of another module has its value: the front end refuses a read that can come
+ * before it, on an import cycle (`TSL-E249`); the constant itself is not either (that is the reference cycle, `TSL-E500`). */
 function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | null {
   const id = constant.id as string
   const home = program.declaration(id)?.module

@@ -231,6 +231,11 @@ export const CODES = {
     title: "Module state that code the model does not run can change",
     hint: "Keep the state out of reach of the unmodelled code (the message names it), or make that code extractable: its writes are invisible to the model.",
   },
+  "TSL-E249": {
+    block: "module",
+    title: "A value of another module is read before it exists, on an import cycle or above the import",
+    hint: "Move what both modules need into a third one that imports neither, read the value in a function that is called later, or put the import at the top.",
+  },
   "TSL-E239": {
     block: "stmt",
     title: "catch binds an unknown-thrown value without rethrowing",
