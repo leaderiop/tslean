@@ -54,6 +54,36 @@
       }
     },
     {
+      "name": "null",
+      "json": {
+        "null": true
+      }
+    },
+    {
+      "name": "date_epoch",
+      "json": {
+        "date": "0"
+      }
+    },
+    {
+      "name": "date_largest",
+      "json": {
+        "date": "8640000000000000"
+      }
+    },
+    {
+      "name": "date_smallest",
+      "json": {
+        "date": "-8640000000000000"
+      }
+    },
+    {
+      "name": "date_invalid",
+      "json": {
+        "date": "NaN"
+      }
+    },
+    {
       "name": "str_plain",
       "json": "tsl-value"
     },
@@ -342,6 +372,36 @@
     },
     {
       "undef": 1
+    },
+    {
+      "null": false
+    },
+    {
+      "date": "8640000000000001"
+    },
+    {
+      "date": "-8640000000000001"
+    },
+    {
+      "date": "-0"
+    },
+    {
+      "date": "01"
+    },
+    {
+      "date": "1.5"
+    },
+    {
+      "date": ""
+    },
+    {
+      "date": "nan"
+    },
+    {
+      "date": 0
+    },
+    {
+      "date": null
     },
     {
       "frac": 1

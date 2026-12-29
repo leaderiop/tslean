@@ -162,6 +162,20 @@ def decOption {α : Type} (dec : Dec α) : Dec (Option α)
   | .undef => .ok none
   | v => some <$> dec v
 
+/-- `null` alone is the unit carrier, as `undefined` is: the form says which of the two it is (T-P6-632). -/
+def encNull (_ : Unit) : TslValue := .null
+def decNull : Dec Unit
+  | .null => .ok ()
+  | v => malformed "null" v
+
+/-- `T | null` is `Option T`; `none` is `null`, and `undefined` is no value of it (T-P6-632). -/
+def encNullable {α : Type} (enc : α → TslValue) : Option α → TslValue
+  | none => .null
+  | some x => enc x
+def decNullable {α : Type} (dec : Dec α) : Dec (Option α)
+  | .null => .ok none
+  | v => some <$> dec v
+
 /-- `T | null | undefined` is `Nilable T` (T-P6-56): `undefined` and `null` are each their own value, never one
 `none` (`null === undefined` is false). -/
 def encNilable {α : Type} (enc : α → TslValue) : Nilable α → TslValue
@@ -487,6 +501,8 @@ partial def digest (h : UInt32) : TslValue → UInt32
   | .bool value => mix h (if value then 6 else 7)
   | .undef => mix h 8
   | .null => mix h 9
+  | .date none => mix h 17
+  | .date (some time) => textDigest (mix h 18) (JsString.ofString (toString time))
   | .str value => textDigest (mix h 10) value
   | .arr items => items.foldl digest (mix (mix h 11) items.length.toUInt32)
   | .recV fields => digest h (.dictV (fields.map fun (name, value) => (JsString.ofString name, value)))

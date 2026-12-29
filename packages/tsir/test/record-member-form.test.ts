@@ -70,10 +70,13 @@ describe("the form of a union with a record member (T-P6-135)", () => {
 })
 
 describe("what refuses the union (T-P6-135)", () => {
-  const { noCodec, date, bigint, fn } = FORM_REFUSALS
-  it("a `Date` or a `bigint` member, beside the record", () => {
+  const { noCodec, bigint, fn } = FORM_REFUSALS
+  it("a `bigint` member beside the record; a `Date` member does not, and is told from the record (T-P6-632)", () => {
     const types = typeTable([...DECLS, union("SDO", str, DATE_VALUE_TYPE, ref("Options")), union("BO", { k: "bigint" }, ref("Options"))])
-    expect(valueCodec(types).form(ref("SDO"))).toEqual({ refused: noCodec("SDO", `member object: ${date}`) })
+    const codec = valueCodec(types)
+    for (const value of [new Date(1), { text: "a" }, "a"]) expect(codec.decode(codec.encode(value, ref("SDO")), ref("SDO"))).toEqual(value)
+    expect(codec.encode(new Date(1), ref("SDO"))).toEqual({ k: "date", time: "1" })
+    expect(codec.encode({ text: "a" }, ref("SDO")).k).toBe("rec")
     expect(valueCodec(types).form(ref("BO"))).toEqual({ refused: noCodec("BO", `member bigint: ${bigint}`) })
   })
 
@@ -93,7 +96,7 @@ describe("what refuses the union (T-P6-135)", () => {
   })
 
   it("a refusal inside a recursive family reaches every declaration of it through the union", () => {
-    const types = typeTable([record("A", ["b", ref("SB")]), union("SB", str, ref("B")), record("B", ["a", ref("SA")], ["n", { k: "null" }]), union("SA", num, ref("A"))])
-    for (const name of ["A", "B", "SA", "SB"]) expect(valueCodec(types).form(ref(name)), name).toMatchObject({ refused: expect.stringContaining(FORM_REFUSALS.null) })
+    const types = typeTable([record("A", ["b", ref("SB")]), union("SB", str, ref("B")), record("B", ["a", ref("SA")], ["n", { k: "bigint" }]), union("SA", num, ref("A"))])
+    for (const name of ["A", "B", "SA", "SB"]) expect(valueCodec(types).form(ref(name)), name).toMatchObject({ refused: expect.stringContaining(bigint) })
   })
 })

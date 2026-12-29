@@ -132,7 +132,8 @@ describe("`string | Date` agrees with Node in the real Lean compiler (T-P6-57)",
     expect(emitted).toMatch(/def isDate [^\n]*\n {2}do\n {4}return \([^\n]*Sum_StringOrDate\.tsTypeof x == \(TsLean\.JsString\.ofUtf16 "object"\)\)\n/)
     expect(emitted).toMatch(/def plainIsDate [^\n]*\n {2}do\n {4}return true\n/)
     expect(emitted).toMatch(/def isList [^\n]*\n {2}do\n {4}return false\n/)
-    expect(emitted).toContain("no codec for Options: field date: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding")
+    // The codec of the union tells its members by the value of the wire (T-P6-632).
+    expect(emitted).toMatch(/def dec_Record_Options [^]*\| TsLean\.TslValue\.date _ => [^\n]*Sum_StringOrDate\.object <\$> TsLean\.JsDate\.decCell v/)
   })
 })
 

@@ -6,11 +6,11 @@ import { typeTable } from "../src/decls.ts"
 import { decodeTsirModule, decodeTsirProgram, isDateMember, typeofTagOfMember } from "../src/schema.ts"
 import type { TsirType, TsirTypeDecl, TypeId } from "../src/schema.ts"
 import { SCHEMA_VERSION, TSIR_0_16, TSIR_0_17, versionAtLeast } from "../src/version.ts"
-import { FORM_REFUSALS, valueCodec } from "../src/value.ts"
+import { valueCodec } from "../src/value.ts"
 
 /** T-P6-57 (`tsir/0.17`, CCR-EL-360): a `typeofUnion` may hold the ES-lib `Date` as its member of tag `object` (`string |
  * Date`), and a `typeTest` has the operation `instanceof`, whose constructor is `"Date"`. A union with a `Date` member has
- * no tsl-value/0 form: no wire value is a `Date`. */
+ * a tsl-value/0 form (T-P6-632): `{date}` for that member. */
 
 const str: TsirType = { k: "str" }
 const strings: TsirType = { k: "array", elem: str, readonly: false }
@@ -87,11 +87,21 @@ describe("the decoder accepts the `Date` member and the `instanceof` test from t
   })
 })
 
-describe("tsl-value/0: a union with a `Date` member has no form (T-P6-57)", () => {
-  it("is refused with the member and the reason, alone and inside a type that holds it", () => {
-    const codec = valueCodec(typeTable([union([str, DATE_VALUE_TYPE])]))
-    const refused = { refused: FORM_REFUSALS.noCodec("StringOrDate", `member object: ${FORM_REFUSALS.date}`) }
-    expect(codec.form({ k: "ref", decl: SD })).toEqual(refused)
-    expect(codec.form({ k: "array", elem: { k: "ref", decl: SD }, readonly: true })).toEqual(refused)
+describe("tsl-value/0: a union with a `Date` member (T-P6-57, T-P6-632)", () => {
+  const codec = valueCodec(typeTable([union([str, DATE_VALUE_TYPE])]))
+  const ref: TsirType = { k: "ref", decl: SD }
+
+  it("each value goes to its own member and back, the invalid date too", () => {
+    for (const [value, wire] of [["2020", { k: "str", value: "2020" }], [new Date(5), { k: "date", time: "5" }], [new Date(Number.NaN), { k: "date", time: null }]] as const) {
+      expect(codec.encode(value, ref)).toEqual(wire)
+      expect(codec.inhabits(wire, ref)).toBeNull()
+      expect(codec.decode(wire, ref)).toEqual(value)
+    }
+  })
+
+  it("a number, a list, a plain object and `null` are none of it", () => {
+    for (const value of [5, [new Date(0)], {}, null]) expect(codec.encodeAt(value, ref)).toMatchObject({ ok: false, path: "$" })
+    expect(codec.inhabits({ k: "arr", items: [] }, ref)).not.toBeNull()
+    expect(codec.inhabits({ k: "rec", fields: [] }, ref)).not.toBeNull()
   })
 })

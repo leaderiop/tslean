@@ -27,6 +27,7 @@ export function digest(h: number, v: TslValue): number {
     case "bool": return mix(h, v.value ? 6 : 7)
     case "undef": return mix(h, 8)
     case "null": return mix(h, 9)
+    case "date": return v.time === null ? mix(h, 17) : textDigest(mix(h, 18), v.time)
     case "str": return textDigest(mix(h, 10), v.value)
     case "arr": return v.items.reduce(digest, mix(mix(h, 11), v.items.length))
     case "rec": {

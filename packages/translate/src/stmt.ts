@@ -3,7 +3,7 @@ import { isEffectScope } from "./effect-types.ts"
 import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { decided, leanDo, paren, raw } from "./leandoc.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
+import { CodecRefused, codecView, leanEncoder, noCodecReason, thrownRefusal } from "./codec.ts"
 import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
@@ -1166,9 +1166,8 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *    thrown record, union or tuple is encoded by its declaring module's
  *    `<Module>.Codec.enc_<decl>`. A value already of the carrier (an opaque
  *    library value: the `raw` form) is thrown as it is. A type that holds an
- *    `unknown` (`UNKNOWN_THROWN`), a `RegExp`, a `Date` or an Effect value (`noCodecReason`, the
- *    oracle's own check), and a type with no form (`null`, a `bigint`, a function, an option of
- *    `null`, an alias-only cycle, a refused declaration) is `TSL-E509` with
+ *    `unknown` (`UNKNOWN_THROWN`), a `RegExp` or an Effect value (`noCodecReason`, the
+ *    oracle's own check), and a type that holds a `null` or a `Date` (`thrownRefusal`), or with no form (a `bigint`, a function, an alias-only cycle, a refused declaration) is `TSL-E509` with
  *    the form's own reason, never an ill-typed `throwJs`. A `void` in it is
  *    `TSL-E500`: the carrier would say `undefined`.
  *  - Under a declared record or union: the value coerced to it (a variant
@@ -1180,6 +1179,8 @@ function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emissi
     const outcome = ctx.program.facts.codec.form(type)
     if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
     if (outcome.form.k === "raw") return e
+    const untyped = thrownRefusal(outcome.form, ctx.program.facts.codec)
+    if (untyped !== undefined) return refuse("TSL-E509", untyped)
     // The encoding says `undefined`, and a `void` may be any value (T-P6-262).
     if (holdsVoid(type, ctx.program.facts.types)) return refuse("TSL-E500", `the thrown value holds a \`void\`: ${VOID_READ}`)
     try {

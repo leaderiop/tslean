@@ -1,4 +1,5 @@
 import TsLean.Oracle
+import TsLean.Lib.DateOracle
 /-!
 Guards for the DRT oracle runtime (T-P4-02, EL-COMP-009 §7): the carrier
 codecs, the outcome classification (a model failure, a thrown value and a
@@ -212,6 +213,9 @@ def digests : List (String × UInt32) := [
   ("false", 34363494),
   ("{\"undef\":true}", 218917303),
   ("{\"null\":true}", 202139684),
+  ("{\"date\":\"NaN\"}", 336360636),
+  ("{\"date\":\"0\"}", 2699506116),
+  ("{\"date\":\"-1\"}", 2413195163),
   ("\"\"", 2374983655),
   ("\"ab\"", 1745475986),
   ("{\"utf16\":[55296]}", 2582672956),
@@ -231,5 +235,23 @@ def digests : List (String × UInt32) := [
 #guard ["", "s", "t"].map (fun salt => callback ("a", "b", "c", JsString.ofString salt) []) == ["b", "a", "b"]
 #guard ["", "s", "t"].map (fun salt => [.int 0, .int 1, .int 2, .int 3].map fun n => callback (0, 1, 2, JsString.ofString salt) [encNum n, encBool true])
   == [[0, 2, 1, 1], [2, 1, 1, 0], [2, 2, 0, 1]]
+
+/-! ## The two nils and `Date` (T-P6-632) -/
+
+/-- Whether `dec` reads `v` and `enc` writes it back as it was. -/
+def back {α : Type} (dec : Dec α) (enc : α → TslValue) (v : TslValue) : Bool :=
+  match dec v with
+  | .ok x => render (enc x) == render v
+  | .error _ => false
+
+-- `T | null` holds `null` and no `undefined`, `T | undefined` the reverse; `null` alone and `undefined` alone take the other for malformed.
+#guard [TslValue.null, .int 3].all (back (decNullable decNum) (encNullable encNum))
+#guard [TslValue.undef, .int 3].all (back (decOption decNum) (encOption encNum))
+#guard !back (decNullable decNum) (encNullable encNum) .undef && !back (decOption decNum) (encOption encNum) .null
+#guard back decNull encNull .null && !back decNull encNull .undef && !back decUnit encUnit .null
+-- A date comes back as it was, the invalid one and both ends too; what is no time value has no cell.
+#guard [none, some 0, some (-1), some 8640000000000000, some (-8640000000000000)].all fun t => back JsDate.decCell JsDate.encCell (.date t)
+#guard [TslValue.date (some 8640000000000001), .int 0, .nan, .null, .undef].all fun v => !back JsDate.decCell JsDate.encCell v
+#guard back (decNullable JsDate.decCell) (encNullable JsDate.encCell) .null && back (decNullable JsDate.decCell) (encNullable JsDate.encCell) (.date none)
 
 end TsLean.Tests.Oracle

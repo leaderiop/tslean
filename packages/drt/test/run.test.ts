@@ -358,7 +358,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const report = await runDrt({
       functions: [
         fn("echo", [{ k: "bigint" }], NUM), fn("quarter", [{ k: "fn", params: [], result: NUM, throws: null }], NUM),
-        fn("negZero", [{ k: "option", some: NUM, none: "null" }], NUM), fn("typeError", [{ k: "opaque", origin: "unknown" as never }], NUM),
+        fn("negZero", [{ k: "option", some: { k: "bigint" }, none: "null" }], NUM), fn("typeError", [{ k: "opaque", origin: "unknown" as never }], NUM),
         fn("counter", [{ k: "ref", decl: LOOP }], NUM), { ...fn("pure", [NUM], NUM), refused: "the oracle has no entry" },
       ],
       codec: loopCodec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
@@ -366,7 +366,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const reason = (name: string): string | undefined => report.notRun.find((n) => n.key === `v:fx.ts#${name}`)?.reason
     expect(reason("echo")).toBe(`no oracle: ${FORM_REFUSALS.bigint}`)
     expect(reason("quarter")).toBe(`no oracle: ${FORM_REFUSALS.fn}`)
-    expect(reason("negZero")).toBe(`no oracle: ${FORM_REFUSALS.option("null")}`)
+    expect(reason("negZero")).toBe(`no oracle: ${FORM_REFUSALS.bigint}`)
     expect(reason("typeError")).toBe("no generator: no generator for a raw position")
     expect(reason("counter")).toMatch(/^no generator: tsl-value: type Loop has no finite value/)
     expect(reason("pure")).toBe("no oracle: the oracle has no entry")

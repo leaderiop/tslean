@@ -31,8 +31,10 @@ inductive TslValue where
   | negInf
   | bool (value : Bool)
   | undef
-  /-- `null`, a nil of a `T | null | undefined` value only (T-P6-56, spec 009 §1): `{"null": true}`. -/
+  /-- `null`: `{"null": true}`. It is not `undef` (T-P6-56, T-P6-632). -/
   | null
+  /-- A `Date` by its time value in ms, `none` for the invalid one (T-P6-632): `{"date": "<digits>"}`, `{"date": "NaN"}`. -/
+  | date (time : Option Int)
   | str (value : JsString)
   | arr (items : List TslValue)
   | recV (fields : List (String × TslValue))
@@ -114,6 +116,7 @@ def toJsonWith : Nat → TslValue → Lean.Json
     | .bool b => .bool b
     | .undef => Lean.Json.mkObj [("undef", .bool true)]
     | .null => Lean.Json.mkObj [("null", .bool true)]
+    | .date time => Lean.Json.mkObj [("date", .str ((time.map toString).getD "NaN"))]
     | .str s =>
         match JsString.toString? s with
         | some plain =>
@@ -207,6 +210,18 @@ private def jsonToUInt16 (j : Lean.Json) : Option UInt16 :=
         none
   | _ => none
 
+/-- An integer from its canonical digits only (spec 009 §6): `-?(0|[1-9][0-9]*)`, never `-0`. -/
+private def canonicalInt (payload : Lean.Json) : Option Int := do
+  let digits ← payload.getStr?.toOption
+  let negative := digits.startsWith "-"
+  let body := if negative then (digits.drop 1).toString else digits
+  -- `String.all` is pattern-based on this toolchain (ForwardPattern typeclass), so the digit check goes through a plain fold.
+  let allDigits := body.foldl (fun acc c => acc && c.isDigit) true
+  let noLeadingZero := body.length == 1 || !body.startsWith "0"
+  if body.isEmpty || !allDigits || !noLeadingZero || (negative && body == "0") then none else
+    let magnitude := body.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
+    some (if negative then -(magnitude : Int) else (magnitude : Int))
+
 /-- The name in a `{rec}` row: a JSON string, or `{utf16}` for one with a lone surrogate (§4). -/
 private def rowName (decode : Lean.Json → Option TslValue) (j : Lean.Json) : Option JsString :=
   match j with
@@ -221,18 +236,7 @@ private def rowName (decode : Lean.Json → Option TslValue) (j : Lean.Json) : O
 def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
     (env : List TslValue) (tag : String) (payload : Lean.Json) : Option TslValue :=
   match tag with
-  | "int" => do
-      -- Canonical digits only (spec 009 §6): `-?(0|[1-9][0-9]*)`, never `-0`.
-      let digits ← payload.getStr?.toOption
-      let negative := digits.startsWith "-"
-      let body := if negative then (digits.drop 1).toString else digits
-      -- `String.all` is pattern-based on this toolchain (ForwardPattern typeclass),
-      -- so the digit check goes through a plain fold.
-      let allDigits := body.foldl (fun acc c => acc && c.isDigit) true
-      let noLeadingZero := body.length == 1 || !body.startsWith "0"
-      if body.isEmpty || !allDigits || !noLeadingZero || (negative && body == "0") then none else
-        let magnitude := body.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
-        some (.int (if negative then -(magnitude : Int) else (magnitude : Int)))
+  | "int" => (canonicalInt payload).map .int
   | "negZero" => if payload == .bool true then some .negZero else none
   | "frac" => do
       -- The magnitude is erased on this side (§2), but the payload must still be a string.
@@ -240,6 +244,11 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
       some .frac
   | "undef" => if payload == .bool true then some .undef else none
   | "null" => if payload == .bool true then some .null else none
+  | "date" =>
+      -- The invalid date, or the digits of a time value: at most 8.64e15 in magnitude (ECMA-262 §21.4.1.1).
+      if payload == .str "NaN" then some (.date none) else do
+        let time ← canonicalInt payload
+        if time.natAbs ≤ 8640000000000000 then some (.date (some time)) else none
   | "utf16" => do
       let arr ← payload.getArr?.toOption
       let units ← arr.toList.mapM jsonToUInt16

@@ -6,7 +6,6 @@ import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE, isDateValueType } from "@ts-lean/tsi
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
-import { DATE_NO_CODEC, mentionsDate } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -168,29 +167,16 @@ describe("a `Date` has no tsl-value/0 codec (T-P6-52): the DRT never builds one,
     ({ k: "record", id: id(name), name, exact: true, fields: fields.map((f) => ({ name: f.name, type: f.type, optional: false, readonly: false })) }) as never
   const one = (name: string, params: Record<string, TsirType>) => functionOf("p.ts", name, { params, result: NUM, body: [{ k: "return", value: { k: "lit", value: 1, type: NUM, span: SPAN } }] as never })
 
-  it("mentionsDate sees the cell inside elements, options, tuples, maps and functions, and no other opaque value", () => {
-    expect(mentionsDate(DATE_VALUE_TYPE)).toBe(true)
-    expect(mentionsDate({ k: "array", elem: DATE_VALUE_TYPE, readonly: true })).toBe(true)
-    expect(mentionsDate({ k: "option", some: DATE_VALUE_TYPE, none: "undef" } as never)).toBe(true)
-    expect(mentionsDate({ k: "tuple", elems: [NUM, DATE_VALUE_TYPE] } as never)).toBe(true)
-    expect(mentionsDate({ k: "map", key: { k: "str" }, value: DATE_VALUE_TYPE } as never)).toBe(true)
-    expect(mentionsDate({ k: "fn", params: [], result: DATE_VALUE_TYPE, throws: null } as never)).toBe(true)
-    expect(mentionsDate(ERROR_VALUE_TYPE)).toBe(false)
-    expect(mentionsDate({ k: "array", elem: NUM, readonly: true })).toBe(false)
-    expect(isDateValueType(ERROR_VALUE_TYPE)).toBe(false)
-  })
-
-  it("a record holding one is a codec comment with the reason; an oracle position of that type is refused", () => {
+  it("a record that holds one has a codec, and a position of that type an oracle (T-P6-632)", () => {
     const types = [record("Stamp", [{ name: "at", type: DATE_VALUE_TYPE }]), record("Ok", [{ name: "n", type: NUM }])]
     const translation = translate([moduleOf("p.ts", { types, functions: [one("takesDate", { d: DATE_VALUE_TYPE }), one("takesStamp", { s: { k: "ref", decl: id("Stamp") } as never }), one("takesNum", { n: NUM })] })])
     const file = translation.files[translation.modules.get("p.ts")!.file]!
-    expect(file).toContain("-- no codec for Stamp: ")
-    expect(file).toContain(DATE_NO_CODEC)
-    expect(file).toContain("def enc_Record_Ok ")
-    expect(file).not.toMatch(/def (enc|dec)_Record_Stamp /)
+    expect(file).not.toContain("-- no codec for Stamp: ")
+    expect(file).toMatch(/def enc_Record_Stamp [^]*TsLean\.JsDate\.encCell/)
+    expect(file).toMatch(/def dec_Record_Stamp [^]*TsLean\.JsDate\.decCell/)
     const refused = new Map(translation.oracle.map((e) => [e.key.replace(/.*#/, ""), e.refused]))
-    expect(refused.get("takesDate")).toBe(DATE_NO_CODEC)
-    expect(refused.get("takesStamp")).not.toBeNull()
+    expect(refused.get("takesDate")).toBeNull()
+    expect(refused.get("takesStamp")).toBeNull()
     expect(refused.get("takesNum")).toBeNull()
   })
 })

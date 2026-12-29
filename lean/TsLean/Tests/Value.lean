@@ -43,6 +43,21 @@ open TsLean
 -- undef
 #guard (TslValue.fromJsonString "{\"undef\":true}").map (fun v => (TslValue.toJson v).compress) = some "{\"undef\":true}"
 #guard (TslValue.toJson TslValue.undef).compress = "{\"undef\":true}"
+-- null
+#guard (TslValue.fromJsonString "{\"null\":true}").map (fun v => (TslValue.toJson v).compress) = some "{\"null\":true}"
+#guard (TslValue.toJson TslValue.null).compress = "{\"null\":true}"
+-- date_epoch
+#guard (TslValue.fromJsonString "{\"date\":\"0\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"date\":\"0\"}"
+#guard (TslValue.toJson (TslValue.date (some 0))).compress = "{\"date\":\"0\"}"
+-- date_largest
+#guard (TslValue.fromJsonString "{\"date\":\"8640000000000000\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"date\":\"8640000000000000\"}"
+#guard (TslValue.toJson (TslValue.date (some 8640000000000000))).compress = "{\"date\":\"8640000000000000\"}"
+-- date_smallest
+#guard (TslValue.fromJsonString "{\"date\":\"-8640000000000000\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"date\":\"-8640000000000000\"}"
+#guard (TslValue.toJson (TslValue.date (some (-8640000000000000)))).compress = "{\"date\":\"-8640000000000000\"}"
+-- date_invalid
+#guard (TslValue.fromJsonString "{\"date\":\"NaN\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"date\":\"NaN\"}"
+#guard (TslValue.toJson (TslValue.date none)).compress = "{\"date\":\"NaN\"}"
 -- str_plain
 #guard (TslValue.fromJsonString "\"tsl-value\"").map (fun v => (TslValue.toJson v).compress) = some "\"tsl-value\""
 #guard (TslValue.toJson (TslValue.str (JsString.ofString "tsl-value"))).compress = "\"tsl-value\""
@@ -107,6 +122,16 @@ open TsLean
 #guard (TslValue.fromJsonString "{\"negZero\":false}").isNone
 #guard (TslValue.fromJsonString "{\"undef\":false}").isNone
 #guard (TslValue.fromJsonString "{\"undef\":1}").isNone
+#guard (TslValue.fromJsonString "{\"null\":false}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"8640000000000001\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"-8640000000000001\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"-0\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"01\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"1.5\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":\"nan\"}").isNone
+#guard (TslValue.fromJsonString "{\"date\":0}").isNone
+#guard (TslValue.fromJsonString "{\"date\":null}").isNone
 #guard (TslValue.fromJsonString "{\"frac\":1}").isNone
 #guard (TslValue.fromJsonString "{\"utf16\":[70000]}").isNone
 #guard (TslValue.fromJsonString "{\"utf16\":[-1]}").isNone

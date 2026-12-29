@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { typeTable } from "../src/decls.ts"
 import type { TsirField, TsirType, TsirTypeDecl } from "../src/schema.ts"
+import { DATE_VALUE_TYPE } from "../src/builtins/index.ts"
 import { FORM_REFUSALS, toJson, TslValueError, valueCodec } from "../src/value.ts"
 import type { FormOutcome, TslValue } from "../src/value.ts"
 
@@ -50,7 +51,7 @@ const decls: TsirTypeDecl[] = [
   rec("t:m#Far", "Far", field("next", ref("t:m#Farther"))),
   rec("t:m#Farther", "Farther", field("next", ref("t:m#UsesBad"))),
   uni("t:m#BadU", "BadU", "kind", ["a", "t:m#BadField"]),
-  rec("t:m#P", "P", field("q", ref("t:m#Q")), field("bad", { k: "null" })),
+  rec("t:m#P", "P", field("q", ref("t:m#Q")), field("bad", { k: "bigint" })),
   rec("t:m#Q", "Q", field("p", ref("t:m#P"), true)),
   rec("t:m#OptNull", "OptNull", field("o", { k: "option", some: num, none: "null" }, true)),
   // Alias cycles.
@@ -100,7 +101,7 @@ const FORM_TABLE = {
   str: [["str", str, { form: { k: "str" } }]],
   bool: [["bool", bool, { form: { k: "bool" } }]],
   undef: [["undef", undef, { form: { k: "undef" } }]],
-  null: [["null", { k: "null" }, { refused: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)" }]],
+  null: [["null", { k: "null" }, { form: { k: "null" } }]],
   void: [["void", { k: "void" }, { form: { k: "void" } }]],
   lit: [
     ["string literal", lit("x"), { form: { k: "strIn", members: ["x"] } }],
@@ -128,7 +129,7 @@ const FORM_TABLE = {
   ],
   option: [
     ["option", opt(num), { form: { k: "option", some: { k: "num" } } }],
-    ["option whose none is null", { k: "option", some: num, none: "null" }, { refused: "an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)" }],
+    ["option whose none is null", { k: "option", some: num, none: "null" }, { form: { k: "nullable", some: { k: "num" } } }],
     // `T | null | undefined` (T-P6-56): the form `nilable`, `{undef}`, `{null}` or the payload.
     ["option whose none is both", { k: "option", some: num, none: "both" }, { form: { k: "nilable", some: { k: "num" } } }],
   ],
@@ -146,7 +147,10 @@ const FORM_TABLE = {
   ],
   fn: [["fn", { k: "fn", params: [], result: num, throws: null }, { refused: "a function value cannot cross the oracle boundary" }]],
   lib: [["lib", { k: "lib", model: "lib:x/y#Z" as never, args: [] }, { form: { k: "raw" } }]],
-  opaque: [["opaque", { k: "opaque", origin: { k: "lib", name: "x" } }, { form: { k: "raw" } }]],
+  opaque: [
+    ["opaque", { k: "opaque", origin: { k: "lib", name: "x" } }, { form: { k: "raw" } }],
+    ["Date", DATE_VALUE_TYPE, { form: { k: "date" } }],
+  ],
 } satisfies Record<TsirType["k"], readonly FormRow[]>
 
 describe("form: every TsirType kind", () => {
@@ -165,7 +169,7 @@ describe("form: every TsirType kind", () => {
   })
 
   it("a record that mentions a refused record in a cycle is refused too (closed over references)", () => {
-    expect(refused(ref("t:m#P"))).toContain("field bad: `null` is not a tsl-value/0 value")
+    expect(refused(ref("t:m#P"))).toContain("field bad: `bigint` has no tsl-value/0 encoding")
     expect(refused(ref("t:m#Q"))).toContain("type P has no codec")
   })
 
@@ -195,11 +199,7 @@ describe("form: every TsirType kind", () => {
 
   it("refusal texts are byte-equal to translate/src/oracle.ts", () => {
     expect(refused({ k: "bigint" })).toBe("`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)")
-    expect(refused({ k: "null" })).toBe("`null` is not a tsl-value/0 value (EL-COMP-009 §1)")
     expect(refused({ k: "fn", params: [], result: num, throws: null })).toBe("a function value cannot cross the oracle boundary")
-    expect(refused({ k: "option", some: num, none: "null" })).toBe(
-      "an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)",
-    )
     expect(refused(ref("t:m#Nope"))).toBe("type t:m#Nope has no declaration")
     expect(refused(ref("t:m#X"))).toBe("type alias X is recursive through aliases only")
   })
@@ -333,7 +333,12 @@ describe("encodeAt never throws", () => {
     ["a duplicate set key after SameValueZero", new DupSet(), setOf(num), "$[1]", /duplicate set key/],
     ["null where a number is expected", null, num, "$", /expected a number/],
     ["a tuple of the wrong length", [1], tup(num, num), "$", /tuple of 2/],
-    ["an option whose none is null", 1, { k: "option", some: num, none: "null" }, "$", /none is null/],
+    ["undefined where the nil is null", undefined, { k: "option", some: num, none: "null" }, "$", /expected a number, got a undefined/],
+    ["null where the nil is undefined", null, opt(num), "$", /expected a number, got null/],
+    ["undefined where null is expected", undefined, { k: "null" }, "$", /expected null/],
+    ["a number where a Date is expected", 0, DATE_VALUE_TYPE, "$", /expected a Date, got a number/],
+    ["an object with the prototype of Date", Object.create(Date.prototype), DATE_VALUE_TYPE, "$", /expected a Date/],
+    ["a Date where a record is expected", new Date(0), R, "$", /got a Date/],
     ["an alias cycle", 1, ref("t:m#X"), "$", /recursive through aliases only/],
     ["an unknown declaration", 1, ref("t:m#Nope"), "$", /has no declaration/],
   ]
@@ -445,7 +450,6 @@ describe("inhabits (ported from drt encodingInhabits, T-P4-10/11)", () => {
 
   it("a refused type is inhabited by nothing", () => {
     expect(codec.inhabits(i(1), { k: "bigint" })).toBe(`$: ${FORM_REFUSALS.bigint}`)
-    expect(codec.inhabits(i(1), { k: "option", some: num, none: "null" })).toMatch(/none is null/)
     expect(codec.inhabits(recV(["n", i(1)]), ref("t:m#BadField"))).toMatch(/has no codec/)
   })
 

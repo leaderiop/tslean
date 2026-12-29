@@ -331,6 +331,7 @@ try {
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
 // The Error constructor and the NativeErrors, by identity, read before user code runs (T-P6-06): a user class of the same name is not one.
 const NATIVE_ERRORS = new Map(${JSON.stringify(NATIVE_ERROR_CONSTRUCTORS)}.map((name) => [globalThis[name], name]))
+const dateProto = Date.prototype
 const MAX_FACTS = 8
 const MAX_NODES = 50000
 const isView = ArrayBuffer.isView
@@ -360,8 +361,10 @@ function visit(v, path, out, state) {
   const data = !PLAIN.has(proto) && state.isData !== null && state.isData(v)
   if (!PLAIN.has(proto) && !data) {
     const ctor = proto && proto.constructor && proto.constructor.name
-    out.push({ path, what: "instance", detail: ctor || "an anonymous class" })
-    if (isView(v)) return
+    // A \`Date\` too: the host knows where the type says it is one (T-P6-632). The clone keeps its time value and nothing that the program put on it.
+    const name = proto === dateProto ? (Object.getOwnPropertyNames(v).length === 0 ? "Date" : "Date with own properties") : ctor === "Date" ? "a class named Date" : ctor || "an anonymous class"
+    out.push({ path, what: "instance", detail: name })
+    if (isView(v) || proto === dateProto) return
   }
   // A data instance's symbol keys are the runtime's own annotations (a failure's span), not data: its record is its string keys.
   if (!data && Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })

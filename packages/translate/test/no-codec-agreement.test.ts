@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { FORM_REFUSALS, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
-import { DATE_NO_CODEC, EFFECT_NO_CODEC, REGEXP_NO_CODEC, UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
+import { DATE_THROWN, EFFECT_NO_CODEC, NULL_THROWN, REGEXP_NO_CODEC, UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
 import type { OracleCallback } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
@@ -98,7 +98,6 @@ const CARRIERS: readonly { readonly name: string; readonly type: TsirType; reado
   // A value typed `unknown` has a form (T-P6-412, its own rows below), but not where no codec reaches it.
   { name: "a set of unknown", type: setOf(UNKNOWN_TYPE), why: UNKNOWN_NO_CODEC, field: UNKNOWN_NO_CODEC },
   { name: "RegExp", type: REGEXP_VALUE_TYPE, why: REGEXP_NO_CODEC, field: REGEXP_NO_CODEC },
-  { name: "Date", type: DATE_VALUE_TYPE, why: DATE_NO_CODEC, field: DATE_NO_CODEC },
   { name: "Effect", type: EFFECT, why: EFFECT_NO_CODEC, field: EFFECT_NO_CODEC, run: true },
   { name: "Effect Option", type: lib("pkg:effect/Option#Option", [NUM]), why: EFFECT_NO_CODEC, field: EFFECT_NO_CODEC },
   { name: "Effect Result", type: lib("pkg:effect/Result#Result", [NUM, STR]), why: EFFECT_NO_CODEC, field: EFFECT_NO_CODEC },
@@ -132,7 +131,7 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     })
   }
 
-  it("two carriers in one value: the order is a set of unknown, RegExp, Date, Effect at every position", () => {
+  it("two carriers in one value: the order is a set of unknown, RegExp, Effect at every position", () => {
     for (const [i, first] of CARRIERS.entries()) {
       for (const second of CARRIERS.slice(i + 1)) {
         const label = `${first.name} before ${second.name}`
@@ -183,6 +182,22 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
       for (const { name, type, why } of CARRIERS) expect(verdicts(tupleOf(UNKNOWN_TYPE, type)), name).toMatchObject(everywhere(why))
       expect(verdicts(tupleOf(UNKNOWN_TYPE, { k: "bigint" } as TsirType))).toMatchObject(everywhere(FORM_REFUSALS.bigint))
     })
+  })
+
+  describe("a `Date` and `null` (T-P6-632): encoded where a type names them, refused where a value is thrown and no type does", () => {
+    const VALUES: readonly (readonly [string, TsirType, string])[] = [["Date", DATE_VALUE_TYPE, DATE_THROWN], ["null", { k: "null" }, NULL_THROWN], ["T | null", { k: "option", some: NUM, none: "null" }, NULL_THROWN]]
+    const REACHED = new Set(["an array's element", "a tuple's component", "an option", "a map's value"])
+    for (const [name, type, why] of VALUES) {
+      it(name, () => {
+        for (const [position, inside] of [["alone", (t: TsirType) => t] as const, ...HOLDERS.filter(([p]) => REACHED.has(p))]) {
+          const { text: _text, ...got } = verdicts(inside(type))
+          expect(got, position).toEqual({ parameter: null, result: null, thrown: why })
+          const { text, ...field } = verdicts(arrayOf(HOLDER), [holder([NUM, inside(type)])])
+          expect(text, position).not.toContain("-- no codec for Holder")
+          expect(field, position).toEqual({ parameter: null, result: null, thrown: why })
+        }
+      })
+    }
   })
 
   it("a type that holds none of them keeps the form's own verdict at every position", () => {

@@ -1,0 +1,81 @@
+// T-P6-632 (EL-COMP-009 §1, §8.8): `Date` and `null` cross between Node and the model. Real `tsc`, real Lean.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { compareProjectWithNode } from "../src/pipeline/against-node.ts"
+import type { ProjectAgainstNode } from "../src/pipeline/against-node.ts"
+import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const dirs: string[] = []
+const fresh = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), "tsl-dates-against-node-"))
+  dirs.push(dir)
+  return dir
+}
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+const SOURCE = `export interface Span { readonly start: Date; readonly end: Date | null }
+export const isBefore = (a: Date, b: Date): boolean => a.getTime() < b.getTime()
+export const isValid = (d: Date): boolean => !Number.isNaN(d.getTime())
+export const later = (d: Date, days: number): Date => new Date(d.getTime() + days * 86400000)
+export const monthOf = (d: Date): number => d.getUTCMonth()
+export const endOf = (s: Span): Date => (s.end === null ? s.start : s.end)
+export const closed = (s: Span): Span => ({ start: s.start, end: s.end ?? s.start })
+export const firstOf = (ds: readonly Date[]): Date | null => ds.at(0) ?? null
+export const orNull = (n: number): number | null => (n > 0 ? n : null)
+export const orUndefined = (n: number | null): number | undefined => (n === null ? undefined : n)
+export const nothing = (): null => null
+export const timeOf = (x: string | Date): number => (typeof x === "string" ? x.length : x.getTime())
+`
+
+/** The project of {@link SOURCE} against Node; with `mistake`, the Lean oracle is built after that text was replaced in the emitted module. */
+async function compare(mistake?: { readonly after: string; readonly from: string; readonly to: string }): Promise<ProjectAgainstNode> {
+  const dir = fresh()
+  mkdirSync(join(dir, "src"))
+  writeFileSync(join(dir, "src/dates.ts"), SOURCE)
+  const tsconfig = join(dir, "tsconfig.json")
+  writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  const real = processToolchain(resolveLake())
+  return compareProjectWithNode({
+    tsconfig, repository: REPO, work: fresh(), seed: 0x5eed0632, casesPerFunction: 200, timeoutMs: 8000,
+    buildOracle: async (program, at) => buildProgramOracle({
+      id: real.id,
+      elaborate: (workspace, p) => real.elaborate(workspace, p),
+      inspect: (workspace, p, options) => real.inspect(workspace, p, options),
+      version: (workspace) => real.version(workspace),
+      build: (workspace, targets) => {
+        const file = join(workspace, "TsLeanProject/Src/Dates.lean")
+        const text = readFileSync(file, "utf8")
+        if (mistake !== undefined) {
+          const start = text.indexOf(mistake.from, text.indexOf(mistake.after))
+          if (start < 0) throw new Error(`no ${mistake.from} after ${mistake.after} in\n${text}`)
+          writeFileSync(file, text.slice(0, start) + mistake.to + text.slice(start + mistake.from.length))
+        }
+        return real.build(workspace, targets)
+      },
+    }, program, at),
+  })
+}
+const verdicts = (r: ProjectAgainstNode): Record<string, string> => Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.verdict]))
+
+describe("`Date` and `null` against Node", () => {
+  it("every function that takes or gives one is compared, and no value differs", { timeout: 600000 }, async () => {
+    const r = await compare()
+    expect(r.trouble).toEqual([])
+    expect(verdicts(r)).toEqual(Object.fromEntries(["closed", "endOf", "firstOf", "isBefore", "isValid", "later", "monthOf", "nothing", "orNull", "orUndefined", "timeOf"].map((name) => [name, "equal"])))
+    const counts = Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.returned]))
+    for (const [name, returned] of Object.entries(counts)) if (name !== "nothing" && name !== "later") expect(returned, name).toBeGreaterThan(150)
+  })
+
+  it("a model that gives `null` where Node gives a value, and one that is a millisecond off, are found", { timeout: 600000 }, async () => {
+    const nil = await compare({ after: "def orNull ", from: "(TsLean.JsNum.int 0)", to: "(TsLean.JsNum.int 1)" })
+    expect(verdicts(nil)).toMatchObject({ orNull: "different", orUndefined: "equal" })
+    const off = await compare({ after: "def later ", from: "86400000", to: "86400001" })
+    expect(verdicts(off)).toMatchObject({ later: "different", isBefore: "equal" })
+  })
+})

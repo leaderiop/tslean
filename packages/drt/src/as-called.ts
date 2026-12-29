@@ -1,4 +1,4 @@
-import { deeper, walked } from "@ts-lean/tsir"
+import { deeper, encodeDate, isDate, walked } from "@ts-lean/tsir"
 import type { TslValue, ValueCodec, Walk } from "@ts-lean/tsir"
 import type { DrtCase, DrtFunction } from "./run.ts"
 
@@ -165,6 +165,9 @@ export function shareEqual(args: unknown[], apart: readonly number[]): boolean {
     } else if (x instanceof Set) {
       kind = "set"
       for (const value of x) parts.push(String(numberOf(value)))
+    } else if (isDate(x)) {
+      // It has no own keys: its time value is its content.
+      kind = `date ${encodeDate(x).time}`
     } else {
       kind = "object"
       for (const [key, value] of Object.entries(x)) {

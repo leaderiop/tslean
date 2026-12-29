@@ -19,6 +19,9 @@ export const TSL_VALUE_FORMAT = "tsl-value/0"
  * - `"NaN"`, `"+Inf"`, `"-Inf"`  the IEEE sentinels
  * - `true` / `false`       booleans
  * - `{ undef: true }`      `undefined`
+ * - `{ null: true }`       `null`
+ * - `{ date: "<digits>" }` a `Date` by its time value, in ms since the epoch;
+ *                          `{ date: "NaN" }` the invalid one
  * - a JSON string          a string with no lone surrogate
  * - `{ utf16: [units] }`   a string containing a lone surrogate, as UTF-16 units
  *                          (a wire form only: in memory it is a plain `str`)
@@ -33,9 +36,8 @@ export const TSL_VALUE_FORMAT = "tsl-value/0"
  * A captured root may additionally be `{ shared: { slots: [v, …], root: v } }`
  * (acyclic; a slot may reference earlier slots). JSON numbers occur only for
  * UTF-16 code units and slot indices — never for modeled values — so no
- * encoding depends on float precision. `null` is a modeled value only inside a
- * value whose type also admits `undefined` (`T | null | undefined`, the TSIR option
- * whose `none` is `both`, T-P6-56): `{ null: true }`. Anywhere else it is refused.
+ * encoding depends on float precision. `null` and `undefined` are two values, each
+ * with its own form (T-P6-56, T-P6-632).
  *
  * Canonical rule (spec 009 §6). `int` digits are `-?(0|[1-9][0-9]*)` and never
  * `-0` (negative zero is `{negZero: true}` only); `{negZero}` and `{undef}`
@@ -67,8 +69,9 @@ export type TslValue =
   | { readonly k: "negInf" }
   | { readonly k: "bool"; readonly value: boolean }
   | { readonly k: "undef" }
-  /** `null`, encoded only as a nil of a `T | null | undefined` value (T-P6-56; spec 009 §1). */
   | { readonly k: "null" }
+  /** A `Date` by its time value (T-P6-632; ECMA-262 §21.4.1.1): the digits of an integer of at most {@link MAX_TIME_VALUE} in magnitude; `null`: the invalid one. */
+  | { readonly k: "date"; readonly time: string | null }
   | { readonly k: "str"; readonly value: string }
   | { readonly k: "arr"; readonly items: ReadonlyArray<TslValue> }
   | { readonly k: "rec"; readonly fields: ReadonlyArray<readonly [string, TslValue]> }
@@ -80,6 +83,26 @@ export type TslValue =
   /** What the Lean side left out because it lies below the last level it writes (`fromJson`, `unwritten`): it says nothing of the value there. Only
    * in an answer of Lean; no codec makes it, and it is equal to no value (T-P6-598). */
   | { readonly k: "unwritten" }
+
+/** The largest time value of a `Date`, and the magnitude of the smallest (ECMA-262 §21.4.1.1). */
+export const MAX_TIME_VALUE = 8.64e15
+
+/** A `Date` as a value: its own time value, whatever members were put on the object. */
+export const encodeDate = (x: Date): Extract<TslValue, { readonly k: "date" }> => {
+  const time = Date.prototype.getTime.call(x)
+  return { k: "date", time: Number.isNaN(time) ? null : String(time) }
+}
+const decodeDate = (time: string | null): Date => new Date(time === null ? Number.NaN : Number(time))
+/** A `Date` of this realm or another: the slot decides, so `Object.create(Date.prototype)` is none. */
+export const isDate = (x: unknown): x is Date => {
+  if (typeof x !== "object" || x === null) return false
+  try {
+    Date.prototype.getTime.call(x)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const isLoneHigh = (s: string, i: number): boolean => {
   const u = s.charCodeAt(i)
@@ -194,6 +217,11 @@ function* decode(raw: unknown, path: string, scope: number | undefined, writer: 
     case "null":
       if (payload !== true) throw new TslValueError("{null} payload must be true", at)
       return { k: "null" }
+    case "date": {
+      if (payload === "NaN") return { k: "date", time: null }
+      if (typeof payload !== "string" || !/^(?:0|-?[1-9][0-9]*)$/.test(payload) || Math.abs(Number(payload)) > MAX_TIME_VALUE) throw new TslValueError("{date} payload must be \"NaN\" or the digits of a time value", at)
+      return { k: "date", time: payload }
+    }
     case "utf16": {
       if (!Array.isArray(payload)) throw new TslValueError("{utf16} payload must be a unit array", at)
       let value = ""
@@ -367,6 +395,7 @@ function leafJson(v: TslValue): unknown {
     case "bool": return v.value
     case "undef": return { undef: true }
     case "null": return { null: true }
+    case "date": return { date: v.time ?? "NaN" }
     case "unwritten": return null // as Lean writes it
     case "str":
       return hasLoneSurrogate(v.value) || NUMBER_SENTINEL_TEXTS.has(v.value)
@@ -475,6 +504,10 @@ export type ValueForm =
   | { readonly k: "option"; readonly some: ValueForm }
   /** `T | null | undefined` (the option whose `none` is `both`, T-P6-56): `{undef}`, `{null}` or the payload's encoding. */
   | { readonly k: "nilable"; readonly some: ValueForm }
+  /** `T | null` (T-P6-632): `{null}` or the payload's encoding, never `{undef}`. */
+  | { readonly k: "nullable"; readonly some: ValueForm }
+  /** `null` alone, and a `Date` (T-P6-632). */
+  | { readonly k: "null" } | { readonly k: "date" }
   | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm; /** A string-keyed plain object, not a `Map`. */ readonly plain?: true } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
@@ -531,11 +564,10 @@ const shortened = (why: string): string =>
 /** The refusal texts. They are byte-equal to the translator oracle's `Refused`
  * messages (`packages/translate/src/oracle.ts`), which T-VAL-05 makes reuse them. */
 export const FORM_REFUSALS = {
-  null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
+  null: "a `null` that no type names has no tsl-value/0 encoding (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
-  date: "a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)",
+  date: "a `Date` that no type names has no tsl-value/0 encoding (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
-  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
   /** A value the carrier holds only as `TsLean.Unknown.other` (T-P6-412): its contents are not in the model. */
   other: (what: string): string => `${what} typed \`unknown\` has no tsl-value/0 encoding: the model keeps only its \`typeof\` (\`TsLean.Unknown.other\`, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
@@ -621,7 +653,7 @@ const ownKeyOrder = (keys: readonly string[]): readonly string[] => [
 ]
 
 const describeJs = (x: unknown): string =>
-  x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
+  x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : isDate(x) ? "a Date" : `a ${typeof x}`
 
 /** What an object is whose prototype is not `Object.prototype`, for a message. */
 const notPlain = (x: object): string => {
@@ -687,11 +719,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
   /** The kind of member a JS value is: an array is the array member (`object`, `tsir/0.16`, T-P6-22), any other object but
    * `null` the record member (`tsir/0.18`, T-P6-135; no union that has a form holds another object). */
   const jsKind = (x: unknown): MemberKind | undefined =>
-    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : Array.isArray(x) ? "object" : typeof x === "object" && x !== null ? "record" : undefined
+    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : Array.isArray(x) || isDate(x) ? "object" : typeof x === "object" && x !== null ? "record" : undefined
   /** The kind of member a tsl-value encodes (`bigint` has no encoding; a list `{arr}` is the array member, a `{rec}` the
    * record member). */
   const valueKind = (v: TslValue): MemberKind | undefined =>
-    v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : v.k === "arr" ? "object" : v.k === "rec" ? "record" : undefined
+    v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : v.k === "arr" || v.k === "date" ? "object" : v.k === "rec" ? "record" : undefined
   /** The member of `decl` of kind `kind`. */
   const memberOf = (decl: Extract<TsirTypeDecl, { k: "typeofUnion" }>, kind: MemberKind | undefined): TsirType | undefined =>
     kind === undefined ? undefined : decl.members.find((m) => kindOfMember(m) === kind)
@@ -714,10 +746,10 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "bool": return { form: { k: "bool" } }
       case "undef": return { form: { k: "undef" } }
       case "void": return { form: { k: "void" } }
-      case "null": return { refused: FORM_REFUSALS.null }
+      case "null": return { form: { k: "null" } }
       case "bigint": return { refused: FORM_REFUSALS.bigint }
       case "fn": return { refused: FORM_REFUSALS.fn }
-      case "lib": case "opaque": return { form: { k: isUnknownType(ty) ? "unknown" : "raw" } }
+      case "lib": case "opaque": return { form: { k: isUnknownType(ty) ? "unknown" : isDateMember(ty) ? "date" : "raw" } }
       case "lit":
         if (typeof ty.value === "string") return { form: { k: "strIn", members: [ty.value] } }
         if (typeof ty.value === "number") return { form: { k: "numLit", value: ty.value } }
@@ -743,10 +775,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return outcome
       }
       case "option": {
-        if (ty.none === "null") return { refused: FORM_REFUSALS.option(ty.none) }
         const inner = build(ty.some, aliases, deps)
         if ("refused" in inner) return inner
-        return { form: ty.none === "both" ? { k: "nilable", some: inner.form } : { k: "option", some: inner.form } }
+        return { form: { k: ty.none === "both" ? "nilable" : ty.none === "null" ? "nullable" : "option", some: inner.form } }
       }
       case "map": {
         const value = build(ty.value, aliases, deps)
@@ -772,8 +803,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           const kind = kindOfMember(member)
           const at = (why: string): string => FORM_REFUSALS.noCodec(decl.name, `member ${kind}: ${why}`)
           const local: DeclDep[] | null = deps === null ? null : []
-          // A `Date` member (`tsir/0.17`, T-P6-57) refuses the union, as a `bigint` member does: no wire value is a `Date`.
-          const inner = isDateMember(member) ? { refused: FORM_REFUSALS.date } : build(member, aliases, local)
+          const inner = build(member, aliases, local)
           if ("refused" in inner) return { refused: at(inner.refused) }
           for (const dep of local ?? []) deps!.push({ id: dep.id, wrap: (why) => at(dep.wrap(why)) })
           members.push({ tag: kind, form: inner.form })
@@ -970,6 +1000,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (typeof x === "bigint") return fail(FORM_REFUSALS.bigint, path)
     if (typeof x === "function") return fail(FORM_REFUSALS.fn, path)
     if (typeof x !== "object") return fail(`a ${typeof x} is outside the model`, path)
+    if (isDate(x)) return fail(FORM_REFUSALS.date, path)
     if (above.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
     above.add(x)
     const at = (part: unknown, where: string): Walk<TslValue> => deeper(encodeUntypedAt(part, `${path}${where}`, above))
@@ -1036,7 +1067,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const encodeRecordAt = function* (x: unknown, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): Walk<TslValue> {
     const info = recordForm(decl.id)
     if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
-    if (x === null || typeof x !== "object" || Array.isArray(x)) return fail(`expected a ${decl.name} record, got ${describeJs(x)}`, path)
+    if (x === null || typeof x !== "object" || Array.isArray(x) || isDate(x)) return fail(`expected a ${decl.name} record, got ${describeJs(x)}`, path)
     const o = x as Record<string, unknown>
     const pairs: (readonly [string, TslValue])[] = []
     for (const f of decl.fields) {
@@ -1070,7 +1101,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "undef":
         if (x !== undefined) return fail(`expected undefined, got ${describeJs(x)}`, path)
         return { k: "undef" }
-      case "null": return fail(FORM_REFUSALS.null, path)
+      case "null":
+        if (x !== null) return fail(`expected null, got ${describeJs(x)}`, path)
+        return { k: "null" }
       case "bigint": return fail(FORM_REFUSALS.bigint, path)
       case "fn": return fail(FORM_REFUSALS.fn, path)
       case "lit":
@@ -1096,9 +1129,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return { k: "arr", items }
       }
       case "option": {
-        if (ty.none === "null") return fail(FORM_REFUSALS.option(ty.none), path)
-        if (x === undefined) return { k: "undef" }
-        if (x === null && ty.none === "both") return { k: "null" }
+        // The nil that the type does not name is no nil here: it meets the payload's own check.
+        if (x === undefined && ty.none !== "null") return { k: "undef" }
+        if (x === null && ty.none !== "undef") return { k: "null" }
         // `option` consumes no component: meeting the same option again is an alias cycle.
         if (opts.has(ty)) return fail(FORM_REFUSALS.aliasRecursion("<option cycle>"), path)
         return yield* deeper(encodeAtPath(x, ty.some, path, new Set(opts).add(ty)))
@@ -1131,7 +1164,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (dup !== undefined) return fail("duplicate set key (SameValueZero)", `${path}[${dup}]`)
         return { k: "set", values }
       }
-      case "lib": case "opaque": return yield* deeper(isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set()))
+      case "lib": case "opaque":
+        if (isDateMember(ty)) return isDate(x) ? encodeDate(x) : fail(`expected a Date, got ${describeJs(x)}`, path)
+        return yield* deeper(isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set()))
       case "ref": {
         const r = types.resolve(ty)
         if (r.k === "unresolved") return fail(unresolvedText(r), path)
@@ -1246,7 +1281,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "str": return v.k === "str" ? null : mm(path, `expected a string, got ${show(v)}`)
       case "bool": return v.k === "bool" ? null : mm(path, `expected a boolean, got ${show(v)}`)
       case "undef": case "void": return v.k === "undef" ? null : mm(path, `expected undefined, got ${show(v)}`)
-      case "null": return mm(path, FORM_REFUSALS.null)
+      case "null": return v.k === "null" ? null : mm(path, `expected null, got ${show(v)}`)
       case "bigint": return mm(path, FORM_REFUSALS.bigint)
       case "fn": return mm(path, FORM_REFUSALS.fn)
       case "lit":
@@ -1258,7 +1293,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   const check = function* (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Walk<Mismatch | null> {
     switch (ty.k) {
-      case "lib": case "opaque": return isUnknownType(ty) ? yield* deeper(checkUnknown(v, path)) : null // decRaw
+      case "lib": case "opaque":
+        if (isDateMember(ty)) return v.k === "date" ? null : mm(path, `expected a Date, got ${show(v)}`)
+        return isUnknownType(ty) ? yield* deeper(checkUnknown(v, path)) : null // decRaw
       default: return checkLeaf(v, ty, path)
       case "array": {
         if (v.k !== "arr") return mm(path, `expected an array, got ${show(v)}`)
@@ -1279,9 +1316,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return null
       }
       case "option":
-        if (ty.none === "null") return mm(path, FORM_REFUSALS.option(ty.none))
-        if (v.k === "undef") return null
-        if (v.k === "null" && ty.none === "both") return null
+        if (v.k === "undef" && ty.none !== "null") return null
+        if (v.k === "null" && ty.none !== "undef") return null
         if (opts.has(ty)) return mm(path, FORM_REFUSALS.aliasRecursion("<option cycle>"))
         return yield* deeper(check(v, ty.some, path, new Set(opts).add(ty)))
       case "map": {
@@ -1353,6 +1389,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "bool": case "str": return v.value
       case "undef": return undefined
       case "null": return null
+      case "date": return decodeDate(v.time)
       case "arr": return yield* each(v.items, decodeUntypedValue)
       case "rec": {
         const parts = yield* each(v.fields, ([, x]) => decodeUntypedValue(x))
@@ -1404,7 +1441,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return isNumberValue(v) ? decodeNumber(v) : (v as { value?: unknown }).value
       case "str": case "bool": return (v as { value: unknown }).value
       case "undef": case "void": return undefined
-      case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
+      case "null": return null
+      case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
     }
   }
 

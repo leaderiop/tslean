@@ -232,9 +232,9 @@ describe("arbitraryFor refusals (T-VAL-06: the form decides)", () => {
     return outcome.refused
   }
 
-  it("refuses a function, bigint, null and a `null`-none option with the codec's own refusal text, as a TslValueError", () => {
+  it("refuses a function, bigint and what holds one with the codec's own refusal text, as a TslValueError", () => {
     const fn: TsirType = { k: "fn", params: [], result: numTy, throws: null }
-    const cases: readonly TsirType[] = [fn, { k: "bigint" }, { k: "null" }, { k: "option", some: numTy, none: "null" }, { k: "array", elem: { k: "bigint" }, readonly: true }]
+    const cases: readonly TsirType[] = [fn, { k: "bigint" }, { k: "option", some: { k: "bigint" }, none: "null" }, { k: "array", elem: { k: "bigint" }, readonly: true }]
     for (const ty of cases) {
       let thrown: unknown
       try { arbitraryFor(ty, codec) } catch (error) { thrown = error }

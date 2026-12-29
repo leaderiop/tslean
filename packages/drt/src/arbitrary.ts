@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, deeper, isUnknownType, maxOf, memberKindOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
+import { MAX_TIME_VALUE, TslValueError, deeper, isDate, isUnknownType, maxOf, memberKindOf, tagsLeftOut, typeofOfKind, typeKey, walked } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm, Walk } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -520,9 +520,29 @@ export const PLAIN_OBJECT_KEYS: readonly string[] = ["toString", "constructor", 
 
 /** The absent side of an option: `undefined` for `T | undefined`; for `T | null | undefined` (the option whose `none` is
  * `both`, T-P6-56) each nil, `undefined` and `null`, equally often (`null === undefined` is false, so each is its own
- * case). An option whose none is `null` alone has no form and never reaches a builder. */
+ * case); `null` for `T | null`. */
 const noneOf = (ty?: Extract<TsirType, { readonly k: "option" }>): fc.Arbitrary<unknown> =>
-  ty?.none === "both" ? fc.constantFrom<unknown>(undefined, null) : fc.constant(undefined)
+  ty?.none === "both" ? fc.constantFrom<unknown>(undefined, null) : fc.constant(ty?.none === "null" ? null : undefined)
+
+const DAY_MS = 86_400_000
+/** Instants beside which two dates are easily mixed up: the epoch, both sides of a year, of a leap day and of a month of 30 days, the years
+ * that `new Date(y, …)` reads as 19xx, and both changes of the clock of a year in Europe and in America. */
+const NEAR_INSTANTS: readonly number[] = [
+  0, Date.UTC(2000, 0, 1), Date.UTC(1999, 11, 31), Date.UTC(2024, 1, 29), Date.UTC(2023, 1, 28), Date.UTC(2023, 2, 1), Date.UTC(1900, 1, 28), Date.UTC(2021, 3, 30), Date.UTC(2020, 11, 31),
+  new Date(0).setUTCFullYear(0, 0, 1), new Date(0).setUTCFullYear(99, 11, 31), Date.UTC(2023, 2, 26, 1), Date.UTC(2023, 9, 29, 1), Date.UTC(2023, 2, 12, 7), Date.UTC(2023, 10, 5, 6),
+]
+/** A `Date` (T-P6-632): an invalid one in one draw of eight; the two ends of the range; days near {@link NEAR_INSTANTS}, on the day, one
+ * millisecond beside it and within it; any day of the years a program is likely to meet; and any instant. */
+const dateArb = (): fc.Arbitrary<unknown> => {
+  const end = MAX_TIME_VALUE
+  return fc.oneof(
+    { weight: 2, arbitrary: fc.constant(Number.NaN) },
+    { weight: 1, arbitrary: fc.constantFrom(end, -end, end - 1, 1 - end) },
+    { weight: 6, arbitrary: fc.tuple(fc.constantFrom(...NEAR_INSTANTS), fc.integer({ min: -2, max: 2 }), fc.oneof(fc.constantFrom(-1, 0, 1), fc.integer({ min: 0, max: DAY_MS - 1 }))).map(([at, days, ms]) => at + days * DAY_MS + ms) },
+    { weight: 6, arbitrary: fc.integer({ min: Date.UTC(1970, 0, 1), max: Date.UTC(2040, 0, 1) }) },
+    { weight: 1, arbitrary: fc.integer({ min: -end, max: end }) },
+  ).map((time) => new Date(time))
+}
 
 /** The values a key form admits, and only those (`KeyForm`): the primitive
  * kinds draw as a leaf of that kind (literal pools included), the `*In`
@@ -548,6 +568,8 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
     case "str": return withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.strings, DIRECTED_WEIGHT)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
+    case "null": return fc.constant(null)
+    case "date": return dateArb()
     case "numLit": return fc.constant(form.value)
     case "boolLit": return fc.constant(form.value)
     case "strIn": return fc.constantFrom(...form.members)
@@ -971,6 +993,11 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
   const visit = (x: unknown, ty: TsirType, get: () => unknown, set: (v: unknown) => void, depth: number, field?: string): void => {
     if (isUnknownType(ty)) return visitUnknown(x, get, set, depth, 0)
     if (depth > 64 || x === undefined || x === null) return
+    if (isDate(x)) {
+      // Two dates meet, or are a moment apart. A `Date` member of a union is a position of the same kind.
+      out.push({ key: "date", leaf: true, pinned: false, get, set })
+      return
+    }
     switch (ty.k) {
       case "num":
       case "str":
@@ -1095,7 +1122,7 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     const others = group.filter((s) => s !== target)
     const source = nearest(others, tie.source, 1)
     const v = source.get()
-    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : structuredClone(v))
+    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : isDate(v) ? new Date(v.getTime() + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
     // sequence would detach the positions collected inside them.
     if (tie.all && group[0]!.leaf) {

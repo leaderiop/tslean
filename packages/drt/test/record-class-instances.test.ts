@@ -129,7 +129,7 @@ describe("captureNode: an instance of an admitted record class is its record (T-
   })
 
   it("an instance where the type reads no record still diverges: a primitive or unguided result, a path the type does not reach, an opaque thrown type", () => {
-    expect(capture(fn({ k: "opaque" } as unknown as TsirType), returned(init(), [instance("$")])).violations).toContain("$: an instance of Init (the model has plain values only)")
+    expect(capture(fn({ k: "opaque", origin: { k: "lib", name: "x" } }), returned(init(), [instance("$")])).violations).toContain("$: an instance of Init (the model has plain values only)")
     expect(capture(fn(ref(OUTER)), returned({ inner: init(), n: 1 }, [instance("$.n")])).violations).toEqual(["$.n: an instance of Init (the model has plain values only)"])
     expect(capture(fn(ref(INIT)), returned(init(), [instance("$.a")])).violations).toEqual(["$.a: an instance of Init (the model has plain values only)"])
     const opaque = fn(NUM, { throws: "opaque" })

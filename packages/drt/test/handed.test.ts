@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { STACK_LIMIT, fromJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { DATE_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { notComparedOf } from "../src/as-called.ts"
 import { declsOf, digest, handedOver } from "../src/handed.ts"
 import { captureNode, describeNode } from "../src/run.ts"
@@ -25,7 +26,7 @@ const codec = valueCodec(typeTable(decls))
 describe("the number of the arguments", () => {
   it("is that of Lean", () => {
     const rows = [...readFileSync(resolve(import.meta.dirname, "../../../lean/TsLean/Tests/Oracle.lean"), "utf8").matchAll(/^ {2}\((".*"), (\d+)\)[,\]]/gm)]
-    expect(rows.length).toBe(24)
+    expect(rows.length).toBe(27)
     for (const [, json, number] of rows) expect(digest(2166136261, fromJson(JSON.parse(JSON.parse(json!) as string))), json).toBe(Number(number))
   })
 
@@ -33,7 +34,7 @@ describe("the number of the arguments", () => {
     const of = (...values: unknown[]) => values.map((v) => fromJson(v)).reduce(digest, 2166136261)
     const rec = (...fields: unknown[]) => ({ rec: fields })
     expect([of({ negZero: true }), of({ frac: "0.5" }), of(rec(["a", { undef: true }]))]).toEqual([of({ int: "0" }), of({ frac: "1.5" }), of(rec())])
-    const apart = [of(), of({ int: "1" }), of("1"), of({ int: "1" }, { int: "2" }), of({ int: "2" }, { int: "1" }), of({ arr: [{ int: "1" }, { int: "2" }] }), of({ arr: [{ int: "2" }, { int: "1" }] }), of(rec(["a", "b"])), of(rec(["b", "a"])), of("ab"), of("a", "b"), of({ map: [["a", "b"]] }), of({ set: ["a", "b"] }), of({ variant: ["a", "b"] }), of({ undef: true }), of({ null: true })]
+    const apart = [of(), of({ int: "1" }), of("1"), of({ int: "1" }, { int: "2" }), of({ int: "2" }, { int: "1" }), of({ arr: [{ int: "1" }, { int: "2" }] }), of({ arr: [{ int: "2" }, { int: "1" }] }), of(rec(["a", "b"])), of(rec(["b", "a"])), of("ab"), of("a", "b"), of({ map: [["a", "b"]] }), of({ set: ["a", "b"] }), of({ variant: ["a", "b"] }), of({ undef: true }), of({ null: true }), of({ date: "NaN" }), of({ date: "0" }), of({ date: "1" })]
     expect(new Set(apart).size).toBe(apart.length)
   })
 
@@ -66,7 +67,7 @@ describe("the number of the arguments", () => {
   it("starts from the salt: no two arguments share their answer with every one", () => {
     const LIST: TsirType = { k: "array", elem: NUM, readonly: true }
     const read = handedOver([])
-    const values = ([[{ k: "str" }, ["asc", "desc", "on", "off", "", "a", "b"]], [NUM, [0, 1, 2, 3, 0.5, NaN, Infinity, -Infinity]], [{ k: "bool" }, [true, false]], [{ k: "null" }, [null]], [{ k: "undef" }, [undefined]], [LIST, [[], [1]]]] as unknown as [TsirType, unknown[]][])
+    const values = ([[{ k: "str" }, ["asc", "desc", "on", "off", "", "a", "b"]], [NUM, [0, 1, 2, 3, 0.5, NaN, Infinity, -Infinity]], [{ k: "bool" }, [true, false]], [{ k: "null" }, [null]], [DATE_VALUE_TYPE, [new Date(0), new Date(1), new Date(NaN)]], [{ k: "undef" }, [undefined]], [LIST, [[], [1]]]] as unknown as [TsirType, unknown[]][])
       .flatMap(([type, all]) => all.map((value) => ({ value, answers: Array.from({ length: 100 }, (_, i) => read([type], false, `s${i}`, [value]).answer) })))
     for (const [i, a] of values.entries()) {
       expect(new Set(a.answers), String(a.value)).toEqual(new Set([0, 1, 2]))

@@ -73,7 +73,7 @@ describe(`values of ${LEVELS} levels`, () => {
   it("without a type: records, lists, maps, sets, and a cycle at the bottom", () => {
     const value = nest({ v: 1 }, (x, i) => (i % 4 === 0 ? [x] : i % 4 === 1 ? { x } : i % 4 === 2 ? new Map([["a", x]]) : new Set([x])))
     const encoded = codec.encodeUntyped(value)
-    expect(jsonText(codec.encodeUntyped(codec.decode(encoded, { k: "opaque" } as unknown as TsirType)))).toBe(jsonText(encoded))
+    expect(jsonText(codec.encodeUntyped(codec.decode(encoded, { k: "opaque", origin: { k: "lib", name: "x" } })))).toBe(jsonText(encoded))
     const loop: { again?: unknown } = {}
     loop.again = nest(loop, (x) => [x])
     expect(() => codec.encodeUntyped(loop)).toThrow("a cyclic value has no tsl-value/0 encoding")
@@ -81,7 +81,7 @@ describe(`values of ${LEVELS} levels`, () => {
 
   it("variants that no type declares are read", () => {
     const value = nest({ k: "undef" }, (x) => ({ k: "variant", tag: "a", value: x })) as TslValue
-    let at = codec.decode(value, { k: "opaque" } as unknown as TsirType) as { value?: unknown } | undefined
+    let at = codec.decode(value, { k: "opaque", origin: { k: "lib", name: "x" } }) as { value?: unknown } | undefined
     let levels = 0
     for (; at !== undefined; at = at.value as typeof at) levels += 1
     expect(levels).toBe(LEVELS)

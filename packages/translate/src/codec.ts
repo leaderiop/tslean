@@ -12,7 +12,6 @@ import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
 import { mentionsRegExp } from "./regex-term.ts"
-import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { ctorIdent, tagTerm } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
@@ -29,7 +28,7 @@ import { ctorIdent, tagTerm } from "./unions.ts"
  * is the value the oracle decodes and observes.
  *
  * This module adds three refusals to the form's own. A type that holds a
- * `RegExp`, a `Date` or an Effect value has a form (`raw`) but a
+ * `RegExp` or an Effect value has a form (`raw`) but a
  * Lean carrier that is no `TslValue`: `noCodecReason` decides that, for the
  * record codecs here, the oracle and a thrown value alike, and each asks it
  * before `ValueCodec.form` (T-TRK-55). An `unknown` has a codec
@@ -41,6 +40,7 @@ import { ctorIdent, tagTerm } from "./unions.ts"
  * ------------------------------------------------------------------ */
 
 const O = "TsLean.Oracle"
+const DATE = "TsLean.JsDate"
 
 /** A form (or declaration) that has no Lean codec term, and why. */
 export class CodecRefused extends Error {}
@@ -146,6 +146,10 @@ function formParts(form: ValueForm): readonly ValueForm[] {
     switch (part.k) {
       case "list": visit(part.elem); return
       case "option": case "nilable": visit(part.some); return
+      case "nullable":
+        parts.push({ k: "null" })
+        visit(part.some)
+        return
       case "tuple": part.elems.forEach(visit); return
       case "typeofUnion": for (const member of part.members) visit(member.form); return
       case "map": visit(part.value); return
@@ -190,7 +194,7 @@ function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
   switch (form.k) {
     case "map": return form.plain === true || holdsPlain(form.value, met)
     case "list": return holdsPlain(form.elem, met)
-    case "option": case "nilable": return holdsPlain(form.some, met)
+    case "option": case "nilable": case "nullable": return holdsPlain(form.some, met)
     case "tuple": return form.elems.some((part) => holdsPlain(part, met))
     default: return false
   }
@@ -247,6 +251,10 @@ function encoderTerm(form: ValueForm, view: RenderView, mode: "typed" | "structu
     case "option": return `(${O}.encOption ${inner(form.some)})`
     // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): each nil its own tag, the payload by its form.
     case "nilable": return `(${O}.encNilable ${inner(form.some)})`
+    // `T | null` is `Option T` as `T | undefined` is: the form says which nil its `none` is (T-P6-632).
+    case "nullable": return `(${O}.encNullable ${inner(form.some)})`
+    case "null": return `${O}.encNull`
+    case "date": return `${DATE}.encCell`
     case "map": return `(${O}.${mode === "structural" && form.plain === true ? "encDict" : "encMap"} ${inner(form.value)})`
     case "set": return `${O}.encSet`
     case "tuple": return leanTupleEncoder(form.elems.map(inner))
@@ -305,6 +313,9 @@ function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm)
     case "list": return `(${O}.decList ${inner(form.elem)})`
     case "option": return `(${O}.decOption ${inner(form.some)})`
     case "nilable": return `(${O}.decNilable ${inner(form.some)})`
+    case "nullable": return `(${O}.decNullable ${inner(form.some)})`
+    case "null": return `${O}.decNull`
+    case "date": return `${DATE}.decCell`
     case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${inner(form.value)})`
     case "set": return `(${O}.decSet ${leanKeyKind(form.key)})`
     case "tuple": return leanTupleDecoder(form.elems.map(inner))
@@ -316,7 +327,7 @@ function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm)
       // Dispatch on the value's kind (a string, a number, a boolean, a list, a record), then the member's own decoder: exactly
       // `ValueCodec.inhabits`, which checks the value at the member its kind names.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${inner(m.form)} v`)
+      const arms = form.members.map((m) => `| ${m.form.k === "date" ? "TsLean.TslValue.date _" : VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${inner(m.form)} v`)
       return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.tag)).join(" or ")} (${union.name})`)} v)`
     }
     case "unknown": return `${O}.decUnknown`
@@ -562,9 +573,27 @@ export const REGEXP_NO_CODEC = "a regular expression (`TsLean.RegExp`) has no ts
 
 export { EFFECT_NO_CODEC }
 
-/** Why a `Date` has no codec (T-P6-52): the tsl-value/0 wire format has no `Date` value, and realm.7 is no DRT premise (a
- * generator only produces real Dates, so the assumption cannot be falsified by one; spec 007 §10). */
-export const DATE_NO_CODEC = "a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0 codec (the wire format has no `Date` value; T-P6-52)"
+/** Why a value thrown under the opaque error carrier is refused when it holds a `null` or a `Date` (T-P6-632). Nothing types it when Node's
+ * throw is captured (`ValueCodec.encodeUntyped`), and what the model does with a caught value (`TsLean.Logic`) knows no nil but `undefined`. */
+export const NULL_THROWN = "a thrown value that is or holds `null` has no tsl-value/0 codec: no type says how to read it (T-P6-632)"
+export const DATE_THROWN = "a thrown value that holds a `Date` has no tsl-value/0 codec: no type says how to read it (T-P6-632)"
+
+/** Why a value of this form cannot be thrown under the opaque carrier: it holds a `null` or a `Date`, down to the declarations it names. */
+export function thrownRefusal(form: ValueForm, codec: ValueCodec): string | undefined {
+  const met = new Set<string>()
+  const left = [form]
+  for (const next of left) {
+    for (const part of formParts(next)) {
+      if (part.k === "null") return NULL_THROWN
+      if (part.k === "date") return DATE_THROWN
+      if ((part.k !== "record" && part.k !== "union") || met.has(part.decl)) continue
+      met.add(part.decl)
+      if (part.k === "record") for (const field of codec.recordForm(part.decl).fields ?? []) left.push(field.form)
+      else for (const variant of codec.unionForm(part.decl).variants ?? []) left.push({ k: "record", decl: variant.record })
+    }
+  }
+  return undefined
+}
 
 /** Why a TSIR type has no tsl-value/0 codec because it holds a carrier the wire cannot encode; `undefined` otherwise
  * (`ValueCodec.form` then decides). The oracle, the thrown-value encoder and the record codecs ask it before
@@ -573,12 +602,6 @@ export const DATE_NO_CODEC = "a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0
 export function noCodecReason(type: TsirType): string | undefined {
   if (unknownOutOfReach(type)) return UNKNOWN_NO_CODEC
   if (mentionsRegExp(type)) return REGEXP_NO_CODEC
-  if (mentionsDate(type)) return DATE_NO_CODEC
   if (mentionsEffect(type)) return EFFECT_NO_CODEC
   return undefined
 }
-
-/** Does `type` mention the `Date` value anywhere inside it (an element, a component, a parameter or the result of a
- * function type, a library type argument)? References are not followed: a declaration's codec is refused on its own
- * field, and the codec closure refuses every declaration that holds it (as for the regular expression, `mentionsRegExp`). */
-export const mentionsDate = (type: TsirType): boolean => someType(type, isDateValueType)

@@ -2,8 +2,9 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { FORM_REFUSALS, fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { compareValues } from "../../drt/src/compare.ts"
+import { NULL_THROWN } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -198,10 +199,10 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(result.status).toBe(0)
   })
 
-  it("a thrown value whose type has no form is refused TSL-E509 with the codec's own reason, never emitted ill-typed", async () => {
+  it("a thrown `null` is refused TSL-E509 with its reason, never emitted ill-typed", async () => {
     const { mod } = await fixture()
     const emitted = moduleText(mod).join("\n")
-    expect(emitted).toContain(`-- TSL-E509: function nullThrower: ${FORM_REFUSALS.null}`)
+    expect(emitted).toContain(`-- TSL-E509: function nullThrower: ${NULL_THROWN}`)
     expect(emitted).not.toMatch(/def nullThrower/)
     // the records, unions and tuples T-P2-39 refused are emitted
     expect(emitted).not.toMatch(/-- TSL-E509: function (recordListThrower|optionalListThrower|unionListThrower|nestedUnionThrower)/)

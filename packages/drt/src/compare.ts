@@ -1,4 +1,4 @@
-import { deeper, fromJson, jsonText, memberKindOf, resolveShared, tagsLeftOut, variantName, walked } from "@ts-lean/tsir"
+import { deeper, fromJson, isDate, isDateMember, jsonText, memberKindOf, resolveShared, tagsLeftOut, variantName, walked } from "@ts-lean/tsir"
 import type { Walk, TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
@@ -257,7 +257,7 @@ function* cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guid
   // Lean says nothing of this part, so nothing differs here. That the values are equal is not known: `classify` makes no agreement of it.
   if (lean.k === "unwritten") return null
   const { ty, decl } = resolveGuide(declared, g)
-  // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below). `T | null | undefined`
+  // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below). `T | null`, and `T | null | undefined`
   // (T-P6-56): two `null`s are equal below (`case "null"`), and `null` against `undefined` is a kind mismatch.
   if (ty !== null && ty.k === "option") return yield* deeper(cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path))
   const guided = !structural(ty)
@@ -283,6 +283,10 @@ function* cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guid
     case "undef":
     case "null":
       return null
+    case "date": {
+      const other = lean as typeof node
+      return node.time === other.time ? null : `${path}: ${show(node)} vs ${show(other)}`
+    }
     case "arr": {
       const other = lean as typeof node
       if (node.items.length !== other.items.length) return `${path}: array length ${node.items.length} vs ${other.items.length}`
@@ -590,13 +594,18 @@ interface RecordPart {
 
 /** Every record-typed object part of a Node value, reached along its declared type `ty`, with the paths the runner's
  * erasure facts use (`$`, `.<field>`, `[i]`, `<key #i>`, `<value #i>`, `{#i}`, `.<key>` of a plain object, `tsrunner.ts`).
- * A part the type does not guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
-function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: string): RecordPart[] {
+ * `onDate` gets the path of every `Date` at a type that says it is one. A part the type does not guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
+function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: string, onDate?: (at: string) => void): RecordPart[] {
   const out: RecordPart[] = []
   const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
     if (depth > 64 || v === null || typeof v !== "object") return
     const { ty: r, decl } = resolveGuide(t, { types })
-    if (r === null || structural(r)) return
+    if (r === null) return
+    if (isDate(v) && r.k !== "option") {
+      if (isDateMember(r) || (decl?.k === "typeofUnion" && decl.members.some(isDateMember))) onDate?.(at)
+      return
+    }
+    if (structural(r)) return
     if (r.k === "option") return walk(v, r.some, at, depth + 1)
     if (Array.isArray(v)) {
       if (r.k === "array") v.forEach((e, i) => walk(e, r.elem, `${at}[${i}]`, depth + 1))
@@ -663,7 +672,11 @@ export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTab
  * function builds an instance only through an admitted class's `Class.constructor` (`new` of any other class is refused,
  * TSL-E205/E217, T-P6-09), so such an instance is compared by its own enumerable data properties, which the clone keeps and
  * the record's encoder reads; an extra own property is still an undeclared field (`undeclaredFields`). An instance at any
- * other path (a position typed by another record, by a non-record type or unguided) stays an `instance` divergence. */
+ * other path (a position typed by another record, by a non-record type or unguided) stays an `instance` divergence.
+ *
+ * A `Date` where the type says it is one stands among them under the name `Date` (T-P6-632): its time value is compared. */
 export function recordClassPaths(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): ReadonlyMap<string, string> {
-  return new Map(recordParts(x, ty, types, path).map((part) => [part.at, part.record.name] as const))
+  const dates: string[] = []
+  const parts = recordParts(x, ty, types, path, (at) => dates.push(at))
+  return new Map([...parts.map((part) => [part.at, part.record.name] as const), ...dates.map((at) => [at, "Date"] as const)])
 }

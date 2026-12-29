@@ -826,7 +826,7 @@ function bigintPaths(v: unknown, path: string, out: string[], depth: number): vo
   }
 }
 
-/** Whether an erased fact is an instance of a class the front end admitted as a record, at a path the declared type reads
+/** Whether an erased fact is a `Date` where the declared type is one (T-P6-632), or an instance of a class the front end admitted as a record, at a path the declared type reads
  * as that class's record (T-P6-49, `recordClassPaths`): the model's value there is the record, so the instance is compared
  * by its own data properties (the structured clone keeps them; a getter or method is on the prototype, which the record
  * never holds) and is no `instance` divergence. Its root is the result (`$`), the thrown value (`$<thrown>`, at a declared
