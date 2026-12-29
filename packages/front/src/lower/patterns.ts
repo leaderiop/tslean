@@ -21,9 +21,9 @@ import type { LoweredStatements } from "./lowered-statements.ts"
 
 /** The `let` that binds the name at `node`, which the checker types `type`, to `init`. A name whose value may be absent
  * where the checker types it as the element (`held`, T-P6-90) is declared at what it holds, `T | undefined`, as with
- * `noUncheckedIndexedAccess` on, and its uses are judged one by one (`expr.ts` `lowerIdentifier`). Refused `TSL-E246`
+ * `noUncheckedIndexedAccess` on, and its uses are judged one by one (`expr/var.ts` `lowerIdentifier`). Refused `TSL-E246`
  * instead: a name that is assigned again, since the assignment changes what the checker and the tests of the program
- * (`expr.ts` `provenPresent`) say of it; and one declared at a type that is neither the element's nor that option
+ * (`expr/present.ts` `provenPresent`) say of it; and one declared at a type that is neither the element's nor that option
  * (`const x: T | undefined = xs[i]`). A name declared `unknown` holds the absent value as any other, and the checker reads
  * it as `unknown` whatever is assigned to it: it is declared at its own type (T-P6-217). */
 export function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: ElementOption | undefined, mutable: boolean, init: TsirExpr | null): Extract<TsirStmt, { k: "let" }> | Diagnostic {
@@ -151,7 +151,7 @@ export function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, m
 }
 
 /** The refusal of `pattern` over a value of type `type`, `undefined` when the pattern reads it: a value whose type the
- * mapper refused (a deferred refusal, `expr.ts` `deferredType`) is refused with that refusal, as the declaration-level
+ * mapper refused (a deferred refusal, `expr/lowered.ts` `deferredType`) is refused with that refusal, as the declaration-level
  * guard refuses the hand-written `const t = e` (not as a non-array receiver); an array pattern needs an array or a
  * tuple, an object pattern a record. */
 function refusePatternReceiver(ctx: LowerContext, pattern: Node, type: TsirType): Diagnostic | undefined {

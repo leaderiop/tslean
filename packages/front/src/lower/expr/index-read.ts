@@ -159,7 +159,7 @@ export function patternReceiver(ctx: LowerContext, type: TsirType): "array" | "t
  * read `arr[index]` a hand-written `const name = arr[index]` lowers to (T-P6-19). Its type is the checker's at the
  * name; with `noUncheckedIndexedAccess` off, an ARRAY element read whose type does not admit `undefined` is refused
  * `TSL-E246` under a nested pattern, and read as `T | undefined` under a name, whose uses are then judged one by one
- * (T-P6-90, `stmt.ts` `bindName`) as those of the hand-written declaration; a tuple member is read as it is. */
+ * (T-P6-90, `patterns.ts` `bindName`) as those of the hand-written declaration; a tuple member is read as it is. */
 export function lowerPatternElementRead(ctx: LowerContext, at: Node, arr: TsirExpr, index: number): Lowered {
   const span = ctxSpan(ctx, at)
   const key: TsirExpr = { k: "lit", value: index, type: { k: "lit", value: index }, span }

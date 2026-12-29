@@ -46,7 +46,10 @@ REQUIREMENT: The TSIR schema SHALL have no node kind specific to a library.
   whose `lib` names its owner (`pkg:effect/Effect#gen`), a library type a
   `lib` type whose `model` names it (`pkg:effect/Effect#Effect`).
 REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
-  lowering `packages/front/src/adapters/effect.ts`, the registry area
+  lowering `packages/front/src/adapters/effect.ts` with
+  `packages/front/src/adapters/effect-types.ts` (what it says of a type or a
+  declaration, with no lowering) and `packages/front/src/adapters/effect-syntax.ts`
+  (what it reads of a syntax node), the registry area
   `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`: the one table of
   the admitted rows), the translator `packages/translate/src/effect.ts` and
   `packages/translate/src/effect-types.ts` (what it says of a type or of a

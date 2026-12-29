@@ -61,8 +61,8 @@
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / libraryTypeName / literalValue / typeFacts / typeId / admitsUndefined
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
- *   callSignatures / constructSignatures  lower/default-params.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
- *   signatureOfDeclaration        lower/default-params.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
+ *   callSignatures / constructSignatures  lower/context.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
+ *   signatureOfDeclaration        lower/context.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
  *   signaturePath                 lower/expr/member-sources.ts (T-P6-544): who writes the overload that a call of a library function takes; lower/module-init.ts (T-P6-560): whether a call gives what the library declares
  *   resolvedSignature             lower/module.ts external declarations and generic instances' conditionals (T-P6-15), lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts

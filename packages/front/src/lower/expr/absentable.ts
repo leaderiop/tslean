@@ -79,7 +79,7 @@ const ABSENT_FACTS: readonly TypeFact[] = ["unknown", "any", "undefined"]
  * T-P6-217); or a position whose contextual type admits `undefined` (a returned value, an argument, an arrow body, the
  * operand of `as T`; not an item of an enclosing literal or conditional), an argument whose parameter is declared `any`
  * included (`Number(value?: any)`). The initializer of a local takes it too: every use of the name is then judged by this
- * same rule (T-P6-90, `stmt.ts` `bindName`).
+ * same rule (T-P6-90, `patterns.ts` `bindName`).
  * Not the value of an assignment to a variable declared `T | undefined`: the checker narrows the variable to the
  * value's (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 export function useTakesAbsent(ctx: LowerContext, node: Node): boolean {

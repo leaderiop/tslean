@@ -98,6 +98,10 @@ entries:
     file: "024-one-lean-type-per-type.md"
     title: "A TypeScript type has one Lean type in the whole program; a conversion between two copies is not enough"
     status: Proposed
+  - id: "ADR-EL-025"
+    file: "025-front-layers.md"
+    title: "The front end has layers that import in one direction; its recursions go through the contexts"
+    status: Proposed
   - id: "ADR-EL-026"
     file: "026-translator-layers.md"
     title: "The translator has layers that import in one direction; the recursion of its emitters goes through the scope"

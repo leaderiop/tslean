@@ -75,7 +75,7 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
  * typed `unknown` or `any` such as a user predicate's or `includes` on a list of `unknown`, a value returned from a
  * function whose result is `unknown`, a member of a literal or an arm of a conditional that lands at `unknown`, T-P6-204,
  * T-P6-218: {@link landsAtUnknown}, as the checker gives a member of a literal at `unknown` no contextual type), or
- * the value of a `const`, which holds the carrier (`stmt.ts` `carriedType`, T-P6-215): the uses of the name are judged.
+ * the value of a `const`, which holds the carrier (`patterns.ts` `carriedType`, T-P6-215): the uses of the name are judged.
  * Parentheses are looked through. Any other read (a return at the narrowed type, the value of a
  * `let`, an argument of a typed parameter, a numeric or string operand) is a value read. */
 function inspectionOperand(ctx: LowerContext, node: Node): boolean {

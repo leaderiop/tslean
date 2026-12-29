@@ -527,6 +527,7 @@ the foundational Lean library imports it (the umbrella `lean/TsLean.lean`
 builds it), and it imports only core modules.
 **Source**: `packages/tsir/src/schema.ts` (the node kinds; `genBlock.lib`);
 the adapter: `packages/front/src/adapters/effect.ts`,
+`packages/front/src/adapters/effect-syntax.ts`, `packages/front/src/adapters/effect-types.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
 `packages/translate/src/effect.ts`, `packages/translate/src/effect-types.ts`, `packages/drt/src/effect.ts`,
 `packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason

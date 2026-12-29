@@ -12,7 +12,7 @@ import { same } from "../syntax-shape.ts"
 
 /** Does a test of the program prove, at `node`, that the local `name` is not `undefined` (T-P6-90)? The checker's own
  * narrowing does not say: it types the name as the element everywhere. The name is never assigned again
- * (`stmt.ts` `bindName`), so a test that ran before `node` still holds at it, in a closure too: the condition of an
+ * (`patterns.ts` `bindName`), so a test that ran before `node` still holds at it, in a closure too: the condition of an
  * enclosing `if`, `?:`, `while` or `for`, the left operand of an enclosing `&&` or `||`, or an earlier `if` of the same
  * statement list whose other branch leaves it. Any other way to know it (a test held in a variable, a type predicate) is
  * not followed. A read proved present that is absent all the same fails the model, as every narrowed read does. */

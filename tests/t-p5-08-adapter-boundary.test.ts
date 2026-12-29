@@ -58,7 +58,9 @@ const read = (file: string): string => readFileSync(path.join(ROOT, file), "utf8
 const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
   "packages/drt/src/effect.ts", // the DRT runner of Effect programs (`EFFECT_WORKER_SOURCE`)
   "packages/drt/src/effect-gate.ts", // the DRT gate of an Effect run: port-reply sampling, channel capture, classification
-  "packages/front/src/adapters/effect.ts", // the front-end lowering: recognition by origin, rows, refusals
+  "packages/front/src/adapters/effect.ts", // the front-end lowering: rows, port operations, `yield*`, refusals
+  "packages/front/src/adapters/effect-syntax.ts", // the front-end adapter: what it reads of a syntax node
+  "packages/front/src/adapters/effect-types.ts", // the front-end adapter: recognition by origin, and what it says of a type or a declaration
   "packages/front/src/registry/effect.ts", // the registry area: `EFFECT_ROWS`, the one table of admitted rows
   "packages/translate/src/effect.ts", // the translator adapter: emission into `TsLean.Lib.Effect`
   "packages/translate/src/effect-types.ts", // the translator adapter: what it says of a type or a row, with no emission
@@ -155,7 +157,10 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     const sources = packageSources()
     for (const module of EFFECT_ADAPTER_MODULES) expect(sources).toContain(module)
     const importersOf = (module: string): string[] => sources.filter((file) => importsOf(file).some((i) => i.target === module))
-    expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/no-prototype.ts", "packages/front/src/ownership/external.ts"])
+    expect(importersOf("packages/front/src/registry/effect.ts")).toEqual(["packages/front/src/adapters/effect-types.ts", "packages/front/src/adapters/effect.ts", "packages/front/src/no-prototype.ts", "packages/front/src/ownership/external.ts"])
+    expect(importersOf("packages/front/src/adapters/effect.ts")).toEqual(["packages/front/src/extract.ts", "packages/front/src/index.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/field.ts", "packages/front/src/lower/expr/index-read.ts", "packages/front/src/lower/expr/var.ts", "packages/front/src/lower/expr/yield-star.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module-init.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-syntax.ts")).toEqual(["packages/front/src/adapters/effect-types.ts", "packages/front/src/adapters/effect.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
     expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/lib-call.ts"])
