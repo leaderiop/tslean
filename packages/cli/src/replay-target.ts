@@ -147,10 +147,10 @@ export interface ReplayTargetOptions {
   /** The one encoder of the run (the program's type table). Default: each request's own module's table, which is
    * enough for a program of one module (a test). */
   readonly codec?: ValueCodec
-  /** The probe's function for a declaration id: the oracle table's entry (with its refusal), or `refused`; `undefined`
+  /** The probe's function for a declaration id: the oracle table's entry (with its refusal), used as it is; `undefined`
    * for a declaration the table does not know (then `drtFunctionOf(request)`); `skipLean` runs the TypeScript side
    * and skips the Lean side with that reason, verbatim. Default: every function is derived. */
-  readonly functions?: (fnId: string, request: ReplayRequest) => DrtFunction | { readonly refused: string } | { readonly skipLean: string } | undefined
+  readonly functions?: (fnId: string, request: ReplayRequest) => DrtFunction | { readonly skipLean: string } | undefined
   /** Lazy: called at most once, at the first attempt that can reach the Lean side (it may be asynchronous: `analyze`'s
    * build does not block the event loop, T-RUN-09). `{ unavailable }` is the reason
    * every Lean side is then `skipped` (the oracle did not build, the toolchain is missing, a project has no oracle).
@@ -190,7 +190,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
-      const fn = "key" in found ? found : { ...drtFunctionOf(request), ...("refused" in found ? { refused: found.refused } : {}) }
+      const fn = "skipLean" in found ? drtFunctionOf(request) : found
       // The translator's refusal is `no oracle entry: <reason>`; an argument with no tsl-value form is the more specific
       // reason for THIS attempt (it names the argument), so it is checked first: the refusal is the skip the probe applies
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.

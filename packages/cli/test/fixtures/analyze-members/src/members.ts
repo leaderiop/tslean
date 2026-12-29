@@ -1,4 +1,4 @@
-// T-P6-628: declarations with a counterexample. Node can call `Low.less`, `Low.plain` and `field` with its values, and none of the others.
+// T-P6-628: declarations with a counterexample. Node can call `field` and four static methods with its values, and none of the others.
 export class Low {
   readonly n: number
   constructor(n: number) {
@@ -13,12 +13,18 @@ export class Low {
   static less(x: number): number {
     return x - 1
   }
-  // The TSIR of `own` looks like that of a method; that of `plain` does not, by the type.
+  // The TSIR of `own` looks like that of a method. That of the others does not, by the type or by the name.
   static own(self: Low, x: number): number {
     return self.n - x
   }
   static plain(self: number): number {
     return self - 1
+  }
+  static of(self: Point, x: number): number {
+    return self.n - x
+  }
+  static from(low: Low, x: number): number {
+    return low.n - x
   }
 }
 class Hidden {

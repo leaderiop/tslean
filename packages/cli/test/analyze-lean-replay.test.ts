@@ -504,8 +504,8 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     for (const fn of ["ignored", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject(skipped(handed))
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
     // Static methods, and a function that takes an object of a class whose fields are all it has.
-    for (const fn of ["Low.less", "Low.plain", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 8 }, leanOutcomes: { agree: 3, harness: 0, skipped: 8 } })
+    for (const fn of ["Low.less", "Low.plain", "Low.of", "Low.from", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 8 }, leanOutcomes: { agree: 5, harness: 0, skipped: 8 } })
     expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
     expect(r.stdout).toContain("analyze:   1 (src/members.ts Hidden.less): not replayed: `Hidden` is not exported, so Node cannot call `Hidden.less`. To compare them, export it.\n")
     expect(r.stdout).toContain(`analyze:   2 (src/members.ts ignored, src/members.ts perhaps): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
