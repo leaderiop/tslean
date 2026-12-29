@@ -12,7 +12,7 @@ import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert
 import { mangleIdent } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
-import { assertNever, refuse } from "./refusal.ts"
+import { assertNever, inSource, refuse } from "./refusal.ts"
 import { flatLadderFits } from "./elaboration.ts"
 import { placeRootId, thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -1523,16 +1523,15 @@ function callsBackward(stmt: TsirStmt, ctx: DeclarationScope): boolean {
   return found
 }
 
-const quoted = (names: readonly string[]): string => names.map((w) => `\`${w}\``).join(", ")
-
 function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   // The body, the handler and the finalizer are separate `do` terms: they
   // cannot assign the enclosing block's locals. A `try` that assigns some
   // carries them (T-P2-33): the blocks complete, and throw, with their values.
   const writes = outerWrites([stmt], ctx)
   if (writes.length > 0) {
-    if (ctx.backward !== null) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, in a function that writes back to its parameters`)
-    if (callsBackward(stmt, ctx)) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, and calls a function that writes back to its arguments`)
+    const assigned = inSource(...writes.map((name) => `l:${name}`))
+    if (ctx.backward !== null) return refuse("TSL-E505", `the \`try\` statement assigns ${assigned}, declared outside it, in a function that writes back to its parameters`)
+    if (callsBackward(stmt, ctx)) return refuse("TSL-E505", `the \`try\` statement assigns ${assigned}, declared outside it, and calls a function that writes back to its arguments`)
   }
   const names = writes.map(mangleIdent)
   const base = names.length > 0 ? ctx.names.fresh("try") : ""

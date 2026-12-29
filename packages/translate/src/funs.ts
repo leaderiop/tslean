@@ -127,7 +127,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     const writtenBack = writtenBackOf(fn, program)
     for (const p of fn.params) {
       if (writtenBack.has(String(p.id)) && !mutated.includes(String(p.id))) {
-        refuse("TSL-E501", `passes its parameter \`${p.name}\` (${String(p.id)}) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
+        refuse("TSL-E501", `passes its parameter \`${p.name}\` at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
       }
     }
     // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a

@@ -11,6 +11,7 @@
  * (`oracle.ts`) report the refusal with its code. Every code has a row in
  * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */
 
+import { idName } from "@ts-lean/tsir"
 import { lineCommentText } from "./print.ts"
 
 export const TRANSLATOR_CODES = {
@@ -47,6 +48,13 @@ export class TranslatorRefusal extends Error {
 /** Refuse the enclosing declaration. */
 export function refuse(code: TranslatorCode, detail: string): never {
   throw new TranslatorRefusal(code, detail)
+}
+
+/** The names of a refusal's text for the bindings `ids`, as the source spells them: `` `x`, `y` `` (T-P6-252). A declaration is
+ * emitted from a function whose local ids were chosen for Lean (`l:some#0`, `l:x#2`; `scoped-names.ts`), and the source
+ * contains none of them. Two bindings of one spelling are named once. */
+export function inSource(...ids: readonly string[]): string {
+  return [...new Set(ids.map(idName))].map((name) => `\`${name}\``).join(", ")
 }
 
 /** Exhaustiveness guard: a TSIR kind added to the schema without an emission

@@ -1,6 +1,6 @@
 import { exprParts, idName, stmtParts } from "@ts-lean/tsir"
 import type { Place, TsirExpr, TsirFunction, TsirPart, TsirStmt } from "@ts-lean/tsir"
-import { assertNever, refuse } from "./refusal.ts"
+import { assertNever, inSource, refuse } from "./refusal.ts"
 import type { ProgramIndex } from "./program.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
@@ -38,14 +38,14 @@ export function backwardModeOf(fn: TsirFunction): FunctionMode {
   const escaping = new Set((fn.ownership?.escapingLocals ?? []).map(String))
   const params = fn.params.filter((p) => written.has(String(p.id)))
   const stray = [...written].filter((id) => !fn.params.some((p) => String(p.id) === id))
-  if (stray.length > 0) return { k: "refused", detail: `its effect summary writes ${stray.map((id) => `\`${id}\``).join(", ")}, which is not a parameter` }
+  if (stray.length > 0) return { k: "refused", detail: `its effect summary writes ${inSource(...stray)}, which is not a parameter` }
   for (const p of params) {
     const id = String(p.id)
-    if (escaping.has(id)) return { k: "refused", detail: `writes its parameter \`${p.name}\` (${id}), which escapes (spec 007 §3): its update cannot be returned to one caller` }
+    if (escaping.has(id)) return { k: "refused", detail: `writes its parameter \`${p.name}\`, which escapes (spec 007 §3): its update cannot be returned to one caller` }
   }
   for (const p of params) {
     const id = String(p.id)
-    if (!owned.has(id)) return { k: "refused", detail: `writes its parameter \`${p.name}\` (${id}), which is not proven uniquely owned at every call site (spec 007 §4 R-UniqueParam)` }
+    if (!owned.has(id)) return { k: "refused", detail: `writes its parameter \`${p.name}\`, which is not proven uniquely owned at every call site (spec 007 §4 R-UniqueParam)` }
   }
   return { k: "backward", mutated: params.map((p) => String(p.id)) }
 }

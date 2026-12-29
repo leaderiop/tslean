@@ -9,7 +9,7 @@ import type { Emission } from "../emission.ts"
 import { isUnplaced } from "../held-types.ts"
 import { ident } from "../leandoc.ts"
 import { assignPlace } from "../place-text.ts"
-import { refuse } from "../refusal.ts"
+import { inSource, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { atDeclaredError, emitArgs } from "./arguments.ts"
 import { calleeType, claimedResult } from "./claims.ts"
@@ -26,7 +26,7 @@ export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: D
   const stored = localType(callee, ctx)
   const [value, called] = [stored === undefined ? undefined : presentType(stored, ctx), { k: "fn", params: [], result: expr.type, throws: null } as const]
   if (value !== undefined && claimsAnotherKind(value, called, ctx)) return refuseKind(value, called, ctx)
-  if (isUnplaced(expr)) return refuse("TSL-E500", `the call of \`${name}\` has no emission: a type predicate or a type claims that it takes its arguments in another way than it is declared, and they have no place in the parameters it declares`)
+  if (isUnplaced(expr)) return refuse("TSL-E500", `the call of ${inSource(callee)} has no emission: a type predicate or a type claims that it takes its arguments in another way than it is declared, and they have no place in the parameters it declares`)
   // A local callee (`l:f`, a lambda bound in the body) is never a module
   // function, even when one has the same spelling (T-P0-54).
   const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -39,7 +39,7 @@ export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: D
   // narrowing failure, as for an `Option`).
   const calleeDeclared = localType(callee, ctx)
   // No constructor of the carrier holds a function to apply (T-P6-198: a name a type predicate claims is one).
-  if (holdsCarrier(callee, ctx)) return refuse("TSL-E500", `a call of \`${name}\`, which holds an \`unknown\` value, has no emission: the carrier holds no function`)
+  if (holdsCarrier(callee, ctx)) return refuse("TSL-E500", `a call of ${inSource(callee)}, which holds an \`unknown\` value, has no emission: the carrier holds no function`)
   const calleeRef = calleeDeclared !== undefined && bothOption(calleeDeclared, ctx) !== undefined ? `(TsLean.Nilable.val? ${optionRef(callee, ctx)})` : optionRef(callee, ctx)
   const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${calleeRef}.getDM (${NARROW_FAIL})`, ctx) : undefined
   assertCalleeApplicable(callee, unwrapped !== undefined, ctx)
@@ -119,7 +119,7 @@ function omittedArguments(callee: string, given: number, ctx: DeclarationScope):
     if (resolved.k === "undef") return "()"
     if (resolved.k === "void") return "TsLean.JsVoid.dropped"
     if (resolved.k !== "option") {
-      return refuse("TSL-E500", `the call of \`${ctx.lean.local(callee)}\` omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
+      return refuse("TSL-E500", `the call of ${inSource(callee)} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
     }
     // `x?: T | null` (T-P6-56): the omitted argument is the carrier's own `undefined`.
     return resolved.none === "both" ? "TsLean.Nilable.undef" : "none"

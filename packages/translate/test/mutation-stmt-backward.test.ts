@@ -94,26 +94,26 @@ describe("backwardModeOf: the one place that decides a function's mode", () => {
   it("an effect summary that writes a non-parameter is refused, naming every such id", () => {
     expect(backwardModeOf(fn({ params: ["a"], writes: ["a", "x", "y"], owned: ["a"] }))).toEqual({
       k: "refused",
-      detail: "its effect summary writes `l:x`, `l:y`, which is not a parameter",
+      detail: "its effect summary writes `x`, `y`, which is not a parameter",
     })
   })
 
   it("a written parameter that escapes is refused, even when it is owned", () => {
     expect(backwardModeOf(fn({ params: ["a"], writes: ["a"], owned: ["a"], escaping: ["a"] }))).toEqual({
       k: "refused",
-      detail: "writes its parameter `a` (l:a), which escapes (spec 007 §3): its update cannot be returned to one caller",
+      detail: "writes its parameter `a`, which escapes (spec 007 §3): its update cannot be returned to one caller",
     })
   })
 
   it("a written parameter that is not proven uniquely owned is refused; missing ownership facts own nothing", () => {
-    const detail = "writes its parameter `b` (l:b), which is not proven uniquely owned at every call site (spec 007 §4 R-UniqueParam)"
+    const detail = "writes its parameter `b`, which is not proven uniquely owned at every call site (spec 007 §4 R-UniqueParam)"
     expect(backwardModeOf(fn({ params: ["a", "b"], writes: ["a", "b"], owned: ["a"] }))).toEqual({ k: "refused", detail })
     expect(backwardModeOf(fn({ params: ["b"], writes: ["b"], owned: null }))).toEqual({ k: "refused", detail })
   })
 
   it("an escaping parameter is reported before an unowned one, whatever the parameter order", () => {
     const mode = backwardModeOf(fn({ params: ["a", "b"], writes: ["a", "b"], owned: ["b"], escaping: ["b"] }))
-    expect(mode).toMatchObject({ k: "refused", detail: expect.stringContaining("`b` (l:b), which escapes") })
+    expect(mode).toMatchObject({ k: "refused", detail: expect.stringContaining("`b`, which escapes") })
   })
 })
 

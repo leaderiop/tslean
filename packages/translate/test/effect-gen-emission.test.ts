@@ -227,7 +227,7 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
       // a declared thrower: its exception would be a defect, whose channel carries an untyped value
       declaredThrower: /^a call of `v:.*refused\.ts#strict`, which throws a declared type, inside an Effect computation has no emission/,
       // a function value: its exception could not be routed to the defect channel
-      functionValue: /^a call of the function value `l:f` inside an Effect computation has no emission/,
+      functionValue: /^a call of the function value `f` inside an Effect computation has no emission/,
       // an external (an ES call no form models): its exception could not be routed to the defect channel
       externalInGen: /^the external call `x:es\/Math#hypot` inside an Effect computation has no emission: its exception could not be routed to the defect channel/,
       // a variant record into the union channel of `Effect.fail`: no flow site converts a library call's argument (v0)

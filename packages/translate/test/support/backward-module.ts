@@ -378,3 +378,17 @@ export const FUNCTIONS: readonly TsirFunction[] = [
 ]
 
 export const MODULE: TsirModule = moduleOf(REL, { types: TYPES, functions: FUNCTIONS })
+
+/** `MODULE` with its locals respelled (ids and names), all at once. */
+export function respelled(to: Readonly<Record<string, string>>): TsirModule {
+  const visit = (value: unknown): unknown => {
+    if (typeof value === "string") return value.startsWith("l:") ? `l:${to[value.slice(2)] ?? value.slice(2)}` : value
+    if (Array.isArray(value)) return value.map(visit)
+    if (value === null || typeof value !== "object") return value
+    const node = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)]))
+    // A binding (`let`, a parameter) spells its name next to its id.
+    if (typeof node["id"] === "string" && node["id"].startsWith("l:")) node["name"] = node["id"].slice(2)
+    return node
+  }
+  return { ...MODULE, functions: MODULE.functions.map((f) => visit(f) as TsirFunction) }
+}

@@ -178,7 +178,7 @@ describe("reads of locals, constants and functions", () => {
     expect(outcome(global("g", { k: "fn", params: [], result: NUM, throws: null }), { functions: [fnOf("g", [ret(lit(1))])] })).toBe("<function>")
   })
   it("an unknown name, a type read as a value, and a constant read while it runs are undecided", () => {
-    expect(outcome(local("x"))).toBe("undecided: the unknown local `l:x`")
+    expect(outcome(local("x"))).toBe("undecided: the unknown local `x`")
     expect(outcome(global("nope"))).toBe("undecided: the unknown declaration `v:input.ts#nope`")
     expect(outcome(at({ k: "var", ref: "t:input.ts#T" }), { types: [typeT] })).toBe("undecided: the type `t:input.ts#T` read as a value")
     expect(outcome(add(global("C"), lit(1)))).toBe("undecided: `C` is read while it is being evaluated")
@@ -186,7 +186,7 @@ describe("reads of locals, constants and functions", () => {
   it("a constant that fails, throws or is undecided blocks the read, with its reason and the constants on the path to it (T-P6-209)", () => {
     const division = at({ k: "num", op: "div", args: [lit(1), lit(0)] })
     expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", division)] })).toBe(outcome(division).replace("fails", "blocked"))
-    const unknown = "blocked: the unknown local `l:x`"
+    const unknown = "blocked: the unknown local `x`"
     expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", local("x"))] })).toBe(unknown)
     const thrower = fnOf("g", [stmt({ k: "throw", value: lit("no") })])
     expect(outcome(add(global("K"), lit(1)), { functions: [thrower], constants: [constOf("K", call("g"))] })).toBe("blocked: its evaluation throws, which fails the load of the module")
@@ -194,9 +194,9 @@ describe("reads of locals, constants and functions", () => {
     const [K, J] = [constOf("K", local("x")), constOf("J", global("K"))]
     const L = constOf("L", add(global("J"), lit(1)))
     const program = indexProgram([moduleOf(PATH, { constants: [K, J, L] })])
-    const blocked = (...reads: readonly string[]): unknown => ({ k: "blocked", reads: reads.map((name) => `v:${PATH}#${name}`), why: "the unknown local `l:x`" })
+    const blocked = (...reads: readonly string[]): unknown => ({ k: "blocked", reads: reads.map((name) => `v:${PATH}#${name}`), why: "the unknown local `x`" })
     expect(checkConstant(L, program)).toEqual(blocked("J", "K"))
-    expect(checkConstant(K, program)).toEqual({ k: "undecided", why: "the unknown local `l:x`" })
+    expect(checkConstant(K, program)).toEqual({ k: "undecided", why: "the unknown local `x`" })
     expect(checkConstant(J, program)).toEqual(blocked("K"))
     expect(checkConstant(L, program)).toEqual(blocked("J", "K"))
   })
@@ -296,11 +296,11 @@ describe("calls", () => {
   })
   it("an unknown callee, a callee that is not a function, and an absent local function", () => {
     expect(outcome(call("nope"))).toBe("undecided: the unknown function `v:input.ts#nope`")
-    expect(body([ret(call("l:nope"))])).toBe("undecided: the unknown local function `l:nope`")
-    expect(outcome(call("K"), { constants: [constOf("K", lit(1))] })).toBe("undecided: a call of `v:input.ts#K`, which is not a function")
-    expect(outcome(at({ k: "call", callee: "t:input.ts#T", args: [] }), { types: [typeT] })).toBe("undecided: a call of `t:input.ts#T`, which is not a function")
+    expect(body([ret(call("l:nope"))])).toBe("undecided: the unknown local function `nope`")
+    expect(outcome(call("K"), { constants: [constOf("K", lit(1))] })).toBe("undecided: a call of `K`, which is not a function")
+    expect(outcome(at({ k: "call", callee: "t:input.ts#T", args: [] }), { types: [typeT] })).toBe("undecided: a call of `T`, which is not a function")
     expect(body([letOf("h", lit(null)), ret(call("l:h"))])).toBe(fails(`calling an absent function at ${AT}`, "unsupported", false))
-    expect(body([letOf("h", lit(1)), ret(call("l:h"))])).toBe("undecided: a call of `l:h`, which is not a function")
+    expect(body([letOf("h", lit(1)), ret(call("l:h"))])).toBe("undecided: a call of `h`, which is not a function")
   })
   it("a function that ends without `return` answers `undefined` only at a void or optional result", () => {
     expect(body([], NUM)).toBe(fails("a function that ends without returning a value", "unsupported", false))

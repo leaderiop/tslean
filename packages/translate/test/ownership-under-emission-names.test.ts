@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
-import type { OwnershipFacts, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
+import type { OwnershipFacts, TsirStmt } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, isEmitterVocabulary } from "../src/lean-names.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
-import { MODULE, REL, NUM, attempt, e, fn, lambda, let_, lit, local, when } from "./support/backward-module.ts"
+import { MODULE, REL, NUM, attempt, e, fn, lambda, let_, lit, local, respelled, when } from "./support/backward-module.ts"
 import { declarationLines } from "./support/translate-one.ts"
 
 /** T-P6-246: the renaming for emission renames the ownership facts with the bindings they are about.
@@ -20,20 +20,6 @@ import { declarationLines } from "./support/translate-one.ts"
 
 const isVocabulary = (name: string): boolean => isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)
 
-/** `MODULE` with its locals respelled (ids and names), all at once. */
-function respelled(to: Readonly<Record<string, string>>): TsirModule {
-  const visit = (value: unknown): unknown => {
-    if (typeof value === "string") return value.startsWith("l:") ? `l:${to[value.slice(2)] ?? value.slice(2)}` : value
-    if (Array.isArray(value)) return value.map(visit)
-    if (value === null || typeof value !== "object") return value
-    const node = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)]))
-    // A binding (`let`, a parameter) spells its name next to its id.
-    if (typeof node["id"] === "string" && node["id"].startsWith("l:")) node["name"] = node["id"].slice(2)
-    return node
-  }
-  return { ...MODULE, functions: MODULE.functions.map((f) => visit(f) as TsirFunction) }
-}
-
 const outcomeIn = (t: Translation, name: string): DeclarationOutcome => t.declarations.get(`v:${REL}#${name}`)!
 const textIn = (t: Translation, name: string): string => declarationLines(t, outcomeIn(t, name) as never, t.files[t.modules.get(REL)!.file]!).join("\n")
 
@@ -47,8 +33,8 @@ describe("a parameter spelled like a word of the emitter keeps its ownership fac
   })
 
   it("an escaping one is refused because it escapes, one that is not owned because it is not", () => {
-    expect(outcomeIn(renamed, "bumpEscaping")).toMatchObject({ status: "refused", code: "TSL-E501", detail: expect.stringContaining("(l:some#0), which escapes") as string })
-    expect(outcomeIn(renamed, "bumpShared")).toMatchObject({ status: "refused", code: "TSL-E501", detail: expect.stringContaining("(l:some#0), which is not proven uniquely owned") as string })
+    expect(outcomeIn(renamed, "bumpEscaping")).toMatchObject({ status: "refused", code: "TSL-E501", detail: expect.stringContaining("`some`, which escapes") as string })
+    expect(outcomeIn(renamed, "bumpShared")).toMatchObject({ status: "refused", code: "TSL-E501", detail: expect.stringContaining("`some`, which is not proven uniquely owned") as string })
   })
 
   it("two parameters, of which one is renamed: each keeps its own facts, in parameter order", () => {
