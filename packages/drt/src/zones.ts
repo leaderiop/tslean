@@ -71,6 +71,9 @@ export function offsetTable(start: number = RANGE_START, end: number = RANGE_END
 /** A table in the form `TsLean.JsDate.Zone.parseTable` reads: `o0;t1:o1;…`. */
 export const tableText = (table: OffsetTable): string => [String(table.o0), ...table.transitions.map(([t, o]) => `${t}:${o}`)].join(";")
 
+/** The last `count` moments at which the clock of a zone changes, from its {@link DrtZone.table}: none for a zone that never changes it. */
+export const lastChanges = (table: string, count: number): number[] => table.split("|")[0]!.split(";").slice(1).slice(-count).map((change) => Number(change.split(":")[0]))
+
 /** This process's zone in the form the oracle reads from `TSL_ZONE` (`ZONE_ENV`, `TsLean.JsDate.Zone.parse`): its table,
  * and, when the zone still changes its offset after {@link RANGE_END}, `|RANGE_END|` and the table of the
  * {@link GREGORIAN_CYCLE} from there, which the oracle repeats for ever. */

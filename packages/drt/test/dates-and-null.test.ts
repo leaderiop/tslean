@@ -6,6 +6,7 @@ import { DATE_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { arbitraryFor, argumentsArbitrary } from "../src/arbitrary.ts"
 import { calledWith } from "../src/as-called.ts"
 import { compareValues, recordClassPaths } from "../src/compare.ts"
+import { lastChanges, zoneOf } from "../src/zones.ts"
 import { makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -44,6 +45,21 @@ describe("a drawn `Date`", () => {
     expect(apart.filter((ms) => ms === 0).length).toBeGreaterThan(20)
     expect(apart.filter((ms) => ms === 1).length).toBeGreaterThan(20)
     for (const [a, b, { at }] of cases) expect(new Set([a, b, at]).size).toBe(3)
+  })
+})
+
+describe("a `Date` in a zone that changes its clock", () => {
+  it("is often near its last changes: on either side of each, to the millisecond", async () => {
+    const changes = lastChanges((await zoneOf("Europe/Paris")).table, 4)
+    expect(changes.map((t) => new Date(t).toISOString())).toEqual(["2039-03-27T01:00:00.000Z", "2039-10-30T01:00:00.000Z", "2040-03-25T01:00:00.000Z", "2040-10-28T01:00:00.000Z"])
+    const drawn = (fc.sample(arbitraryFor(DATE_VALUE_TYPE, codec, { literals: { instants: changes } }), { numRuns: 1000, seed: 632 }) as Date[]).map((d) => d.getTime())
+    for (const at of changes) {
+      const near = drawn.map((t) => t - at).filter((ms) => Math.abs(ms) <= 3 * 3600_000 + 1)
+      expect(near.filter((ms) => ms < 0).length).toBeGreaterThan(20)
+      expect(near.filter((ms) => ms >= 0).length).toBeGreaterThan(20)
+    }
+    for (const ms of [-1, 0]) expect(changes.some((at) => drawn.includes(at + ms))).toBe(true)
+    expect(lastChanges((await zoneOf("UTC")).table, 4)).toEqual([])
   })
 })
 

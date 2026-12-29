@@ -1565,7 +1565,7 @@ both, and says beside the end-to-end number how many were compared (T-P6-314).
 
 `compareProjectWithNode` (`packages/cli/src/pipeline/against-node.ts`) extracts
 the project, builds its oracle, and calls the DRT run of this section with a
-fixed seed, 200 cases for each declaration with parameters, and `TZ=UTC`. Node
+fixed seed, 1000 cases for each declaration with parameters, and a stated zone (below). Node
 runs a private copy of the project, emitted as CommonJS. The copy also exports
 each module-level name that its module does not export, under the name
 `tsl:inner:<module>:<name>`, which no source has. So a declaration is compared whether or
@@ -1583,12 +1583,22 @@ and of the calls. Nobody chooses among them, and what a test expects is not
 read. The run takes them as cases beside the drawn ones (`DrtOptions.given`); a list that does not
 have the types of the parameters is no case. A test file that cannot be loaded to its end is named in the report.
 
+**The zone** (T-P6-632). A project that reads local time (realm.8, EL-COMP-007 §10) is
+run three times: in UTC, in `Europe/Paris`, which has summer time, and in `Asia/Kolkata`,
+which is half an hour off the whole ones. Node and the model have the same zone in each
+run, and each run is a process of its own (`scripts/tsl-census-against-node.mjs`). In a
+zone that changes its clock, two dates in five are drawn within three hours of one of its last four
+changes before 2041, to the millisecond on either side of a quarter of an hour. The
+worst zone decides the verdict, and the page names the zones: the result holds for those
+and for no other. A project that reads no local time is run in UTC only. What a
+program asks of the locale has no model, so such a case is outside it.
+
 Each end-to-end value has one verdict:
 
 | Verdict | Meaning |
 |---|---|
-| `equal` | At least 30 cases gave a value on both sides, in every zone that was run, and no case differs. One case is enough for a constant and for a function without parameters, which have no other |
-| `weak` | Some case gave an equal value and none differs, but in some zone fewer than 30 did: weakly compared, and not counted as compared |
+| `equal` | At least 30 cases gave a value on both sides, in every zone that was run, and no case differs, and these values are not all one and the same answer. One case is enough for a constant and for a function without parameters, which have no other |
+| `weak` | Some case gave an equal value and none differs, but in some zone fewer than 30 did, or all of them gave one and the same answer: weakly compared, and not counted as compared |
 | `threw` | Every case inside the model threw the same on both sides: nothing says what it does when it does not throw |
 | `different` | At least one case differs. The smallest input found is named |
 | `outside` | It ran, and every case is outside the model (§7.4, §8.1), with the count for each reason |
@@ -1598,10 +1608,17 @@ Each end-to-end value has one verdict:
   drawn, 30 equal cases in a row come up in about 4 of 100 runs (0.9^30). With fewer,
   equality says too little. The number was set before it was applied, and it is
   not moved to win or lose a function.
+- **One answer is no comparison.** A function that answers `false` in every equal
+  case agrees with a model that always says `false`. So the page gives the number of
+  different answers (the result, and what the call wrote into its arguments), and with one
+  only the function is `weak`. The exception is a result type that has only one value
+  (`null`, `undefined`, one literal, or a record of such fields).
 - **`equal` is a comparison of some inputs and no proof.** So the report gives for
   each function the cases, how many gave an equal value, how many of the
   library's own calls did, how many threw the
-  same on both sides, and how many are outside the model.
+  same on both sides, and how many are outside the model. These parts make up
+  all the cases, in each zone; the census fails when they do not. It gives their sums
+  over the `equal` functions too.
 - **Functions and constants are counted apart.** A constant has one case.
 - **A type has nothing to run.** Type-only declarations are in the end-to-end
   number and in none of these counts.
@@ -1610,7 +1627,7 @@ Each end-to-end value has one verdict:
   functions and how many constants are `equal`. The census fails when a library
   has fewer, and when it has more until the number is raised. A library that is
   refused or missing has none. It also fails on a
-  `different` value, on a failure of the harness, on a module that
+  `different` value in any zone, on a failure of the harness, on a module that
   fails outside of a call, on a difference that a second
   run does not show, and when a library was not compared.
 - **Every run compares every value.** No result is stored for a later run: the

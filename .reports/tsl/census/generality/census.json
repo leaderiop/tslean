@@ -1,5 +1,5 @@
 {
-  "censusVersion": "tsl-census-generality/4",
+  "censusVersion": "tsl-census-generality/5",
   "corpus": "generality",
   "corpusDir": "fixtures/generality",
   "tsconfig": "tsconfig.ts-lean.json",
@@ -63,14 +63,19 @@
       },
       "againstNode": {
         "seed": 1592606800,
-        "casesPerFunction": 200,
+        "casesPerFunction": 1000,
+        "readsLocalTime": false,
+        "zones": [
+          "UTC"
+        ],
         "tests": {
           "files": 24,
           "unread": []
         },
         "functions": {
           "endToEnd": 13,
-          "equal": 10,
+          "equal": 9,
+          "weak": 1,
           "onlyThrew": 0,
           "different": 0,
           "outside": 3,
@@ -79,6 +84,7 @@
         "constants": {
           "endToEnd": 16,
           "equal": 16,
+          "weak": 0,
           "onlyThrew": 0,
           "different": 0,
           "outside": 0,
@@ -250,12 +256,12 @@
             "id": "v:semver/_shared.ts#checkIdentifier",
             "kind": "function",
             "verdict": "equal",
-            "cases": 263,
-            "returned": 263,
+            "cases": 1061,
+            "returned": 1061,
             "threw": 0,
             "own": {
-              "cases": 63,
-              "returned": 63
+              "cases": 61,
+              "returned": 61
             },
             "outside": {},
             "differing": 0
@@ -264,15 +270,15 @@
             "id": "v:semver/_shared.ts#compareIdentifier",
             "kind": "function",
             "verdict": "equal",
-            "cases": 241,
-            "returned": 232,
+            "cases": 1039,
+            "returned": 1001,
             "threw": 0,
             "own": {
-              "cases": 41,
-              "returned": 41
+              "cases": 39,
+              "returned": 39
             },
             "outside": {
-              "fail:nonIntegral": 9
+              "fail:nonIntegral": 38
             },
             "differing": 0
           },
@@ -280,15 +286,15 @@
             "id": "v:semver/_shared.ts#compareNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 258,
-            "returned": 198,
-            "threw": 10,
+            "cases": 1042,
+            "returned": 736,
+            "threw": 39,
             "own": {
-              "cases": 58,
-              "returned": 56
+              "cases": 42,
+              "returned": 41
             },
             "outside": {
-              "fail:nonIntegral": 50
+              "fail:nonIntegral": 267
             },
             "differing": 0
           },
@@ -296,15 +302,15 @@
             "id": "v:semver/_shared.ts#isValidNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 221,
-            "returned": 218,
+            "cases": 1016,
+            "returned": 991,
             "threw": 0,
             "own": {
-              "cases": 21,
-              "returned": 21
+              "cases": 16,
+              "returned": 16
             },
             "outside": {
-              "fail:nonIntegral": 3
+              "fail:nonIntegral": 25
             },
             "differing": 0
           },
@@ -312,8 +318,8 @@
             "id": "v:semver/_shared.ts#isValidString",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 1000,
+            "returned": 1000,
             "threw": 0,
             "outside": {},
             "differing": 0
@@ -322,12 +328,12 @@
             "id": "v:semver/_shared.ts#isWildcardComparator",
             "kind": "function",
             "verdict": "equal",
-            "cases": 299,
-            "returned": 299,
+            "cases": 1098,
+            "returned": 1098,
             "threw": 0,
             "own": {
-              "cases": 99,
-              "returned": 99
+              "cases": 98,
+              "returned": 98
             },
             "outside": {},
             "differing": 0
@@ -336,9 +342,9 @@
             "id": "v:semver/_shared.ts#parseNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 206,
-            "threw": 193,
+            "cases": 1200,
+            "returned": 252,
+            "threw": 947,
             "own": {
               "cases": 200,
               "returned": 199
@@ -352,15 +358,15 @@
             "id": "v:semver/difference.ts#difference",
             "kind": "function",
             "verdict": "equal",
-            "cases": 212,
-            "returned": 177,
+            "cases": 1012,
+            "returned": 841,
             "threw": 0,
             "own": {
               "cases": 12,
               "returned": 12
             },
             "outside": {
-              "fail:nonIntegral": 35
+              "fail:nonIntegral": 171
             },
             "differing": 0
           },
@@ -368,16 +374,16 @@
             "id": "v:semver/format.ts#format",
             "kind": "function",
             "verdict": "outside",
-            "cases": 367,
+            "cases": 1165,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 167,
+              "cases": 165,
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 51,
-              "none:external": 316
+              "fail:nonIntegral": 235,
+              "none:external": 930
             },
             "differing": 0
           },
@@ -385,33 +391,33 @@
             "id": "v:semver/format.ts#formatNumber",
             "kind": "function",
             "verdict": "outside",
-            "cases": 205,
+            "cases": 1003,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 5,
+              "cases": 3,
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 58,
-              "none:external": 147
+              "fail:nonIntegral": 244,
+              "none:external": 759
             },
             "differing": 0
           },
           {
             "id": "v:semver/format_range.ts#formatComparator",
             "kind": "function",
-            "verdict": "equal",
-            "cases": 265,
-            "returned": 1,
+            "verdict": "weak",
+            "cases": 1063,
+            "returned": 2,
             "threw": 0,
             "own": {
-              "cases": 65,
-              "returned": 1
+              "cases": 63,
+              "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 42,
-              "none:external": 222
+              "fail:nonIntegral": 218,
+              "none:external": 843
             },
             "differing": 0
           },
@@ -419,7 +425,7 @@
             "id": "v:semver/format_range.ts#formatRange",
             "kind": "function",
             "verdict": "outside",
-            "cases": 253,
+            "cases": 1053,
             "returned": 0,
             "threw": 0,
             "own": {
@@ -427,8 +433,8 @@
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 26,
-              "none:external": 227
+              "fail:nonIntegral": 147,
+              "none:external": 906
             },
             "differing": 0
           },
@@ -436,15 +442,15 @@
             "id": "v:semver/parse_range.ts#isWildcard",
             "kind": "function",
             "verdict": "equal",
-            "cases": 214,
-            "returned": 128,
+            "cases": 1014,
+            "returned": 632,
             "threw": 0,
             "own": {
               "cases": 14,
               "returned": 0
             },
             "outside": {
-              "none:external": 86
+              "none:external": 382
             },
             "differing": 0
           }
@@ -510,14 +516,21 @@
       },
       "againstNode": {
         "seed": 1592606800,
-        "casesPerFunction": 200,
+        "casesPerFunction": 1000,
+        "readsLocalTime": true,
+        "zones": [
+          "UTC",
+          "Europe/Paris",
+          "Asia/Kolkata"
+        ],
         "tests": {
           "files": 70,
           "unread": []
         },
         "functions": {
           "endToEnd": 58,
-          "equal": 49,
+          "equal": 48,
+          "weak": 1,
           "onlyThrew": 2,
           "different": 0,
           "outside": 6,
@@ -526,6 +539,7 @@
         "constants": {
           "endToEnd": 9,
           "equal": 8,
+          "weak": 0,
           "onlyThrew": 0,
           "different": 0,
           "outside": 0,
@@ -537,91 +551,211 @@
             "id": "v:src/addDay.ts#addDay",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 241,
-            "threw": 59,
+            "cases": 1200,
+            "returned": 435,
+            "threw": 313,
             "own": {
               "cases": 200,
               "returned": 199
             },
             "outside": {
-              "clock-read": 78,
-              "fail:nonIntegral": 16,
-              "fail:unsafeNumber": 6
+              "clock-read": 350,
+              "fail:nonIntegral": 53,
+              "fail:unsafeNumber": 49
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1200,
+                "returned": 446,
+                "threw": 313,
+                "outside": {
+                  "clock-read": 350,
+                  "fail:nonIntegral": 54,
+                  "fail:unsafeNumber": 37
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1200,
+                "returned": 446,
+                "threw": 313,
+                "outside": {
+                  "clock-read": 350,
+                  "fail:nonIntegral": 54,
+                  "fail:unsafeNumber": 37
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/addHour.ts#addHour",
             "kind": "function",
             "verdict": "equal",
-            "cases": 211,
-            "returned": 50,
-            "threw": 63,
+            "cases": 1011,
+            "returned": 219,
+            "threw": 345,
             "own": {
               "cases": 11,
               "returned": 10
             },
             "outside": {
-              "clock-read": 77,
-              "fail:nonIntegral": 9,
-              "fail:unsafeNumber": 12
+              "clock-read": 356,
+              "fail:nonIntegral": 56,
+              "fail:unsafeNumber": 35
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1011,
+                "returned": 225,
+                "threw": 345,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 54,
+                  "fail:unsafeNumber": 31
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1011,
+                "returned": 225,
+                "threw": 345,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 54,
+                  "fail:unsafeNumber": 31
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/addMillisecond.ts#addMillisecond",
             "kind": "function",
             "verdict": "equal",
-            "cases": 206,
-            "returned": 50,
-            "threw": 70,
+            "cases": 1006,
+            "returned": 245,
+            "threw": 319,
             "own": {
               "cases": 6,
               "returned": 6
             },
             "outside": {
-              "clock-read": 67,
-              "fail:nonIntegral": 14,
-              "fail:unsafeNumber": 5
+              "clock-read": 356,
+              "fail:nonIntegral": 57,
+              "fail:unsafeNumber": 29
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1006,
+                "returned": 239,
+                "threw": 319,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 49,
+                  "fail:unsafeNumber": 43
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1006,
+                "returned": 239,
+                "threw": 319,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 49,
+                  "fail:unsafeNumber": 43
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/addMinute.ts#addMinute",
             "kind": "function",
             "verdict": "equal",
-            "cases": 210,
-            "returned": 52,
-            "threw": 71,
+            "cases": 1010,
+            "returned": 225,
+            "threw": 336,
             "own": {
               "cases": 10,
               "returned": 10
             },
             "outside": {
-              "clock-read": 65,
-              "fail:nonIntegral": 13,
-              "fail:unsafeNumber": 9
+              "clock-read": 366,
+              "fail:nonIntegral": 45,
+              "fail:unsafeNumber": 38
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1010,
+                "returned": 209,
+                "threw": 336,
+                "outside": {
+                  "clock-read": 366,
+                  "fail:nonIntegral": 51,
+                  "fail:unsafeNumber": 48
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1010,
+                "returned": 209,
+                "threw": 336,
+                "outside": {
+                  "clock-read": 366,
+                  "fail:nonIntegral": 51,
+                  "fail:unsafeNumber": 48
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/addSecond.ts#addSecond",
             "kind": "function",
             "verdict": "equal",
-            "cases": 210,
-            "returned": 47,
-            "threw": 72,
+            "cases": 1010,
+            "returned": 244,
+            "threw": 330,
             "own": {
               "cases": 10,
               "returned": 9
             },
             "outside": {
-              "clock-read": 76,
-              "fail:nonIntegral": 10,
-              "fail:unsafeNumber": 5
+              "clock-read": 352,
+              "fail:nonIntegral": 50,
+              "fail:unsafeNumber": 34
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1010,
+                "returned": 251,
+                "threw": 330,
+                "outside": {
+                  "clock-read": 352,
+                  "fail:nonIntegral": 39,
+                  "fail:unsafeNumber": 38
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1010,
+                "returned": 251,
+                "threw": 330,
+                "outside": {
+                  "clock-read": 352,
+                  "fail:nonIntegral": 39,
+                  "fail:unsafeNumber": 38
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#fixedLength",
@@ -631,27 +765,59 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#fixedLengthByOffset",
             "kind": "function",
-            "verdict": "equal",
-            "cases": 226,
+            "verdict": "weak",
+            "cases": 1026,
             "returned": 26,
-            "threw": 200,
+            "threw": 1000,
             "own": {
               "cases": 26,
               "returned": 26
             },
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1026,
+                "returned": 26,
+                "threw": 1000,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1026,
+                "returned": 26,
+                "threw": 1000,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#four",
             "kind": "function",
             "verdict": "outside",
-            "cases": 214,
+            "cases": 1014,
             "returned": 0,
             "threw": 0,
             "own": {
@@ -659,11 +825,35 @@
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 55,
-              "fail:unsafeNumber": 27,
-              "none:external": 132
+              "fail:nonIntegral": 261,
+              "fail:unsafeNumber": 157,
+              "none:external": 596
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1014,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 261,
+                  "fail:unsafeNumber": 157,
+                  "none:external": 596
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1014,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 261,
+                  "fail:unsafeNumber": 157,
+                  "none:external": 596
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#genitiveTokens",
@@ -673,21 +863,53 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#getOffsetFormat",
             "kind": "function",
             "verdict": "equal",
-            "cases": 221,
-            "returned": 221,
+            "cases": 1016,
+            "returned": 1016,
             "threw": 0,
             "own": {
-              "cases": 21,
-              "returned": 21
+              "cases": 16,
+              "returned": 16
             },
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1016,
+                "returned": 1016,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1016,
+                "returned": 1016,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#isNumeric",
@@ -698,39 +920,103 @@
             "threw": 0,
             "outside": {},
             "differing": 0,
-            "reason": "no oracle: type RecordHour12OptionPartNamePartValuePatternToken-59b75bbf5385 has no codec: the field `pattern` holds a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
+            "reason": "no oracle: type RecordHour12OptionPartNamePartValuePatternToken-59b75bbf5385 has no codec: the field `pattern` holds a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)",
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 0,
+                "returned": 0,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 0,
+                "returned": 0,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#minsToOffset",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 1000,
             "returned": 0,
             "threw": 0,
             "outside": {
-              "fail:nonIntegral": 134,
-              "fail:unsafeNumber": 34,
-              "none:external": 32
+              "fail:nonIntegral": 650,
+              "fail:unsafeNumber": 194,
+              "none:external": 156
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1000,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 650,
+                  "fail:unsafeNumber": 194,
+                  "none:external": 156
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1000,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 650,
+                  "fail:unsafeNumber": 194,
+                  "none:external": 156
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#secsToOffset",
             "kind": "function",
             "verdict": "outside",
-            "cases": 233,
+            "cases": 1032,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 33,
+              "cases": 32,
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 157,
-              "fail:unsafeNumber": 1,
-              "none:external": 75
+              "fail:nonIntegral": 692,
+              "fail:unsafeNumber": 30,
+              "none:external": 310
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1032,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 692,
+                  "fail:unsafeNumber": 30,
+                  "none:external": 310
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1032,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 692,
+                  "fail:unsafeNumber": 30,
+                  "none:external": 310
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#specDate",
@@ -740,7 +1026,23 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#styles",
@@ -750,7 +1052,23 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#timeZoneTokens",
@@ -760,48 +1078,110 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/common.ts#two",
             "kind": "function",
             "verdict": "outside",
-            "cases": 213,
+            "cases": 1012,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 13,
+              "cases": 12,
               "returned": 0
             },
             "outside": {
-              "fail:nonIntegral": 44,
-              "fail:unsafeNumber": 31,
-              "none:external": 138
+              "fail:nonIntegral": 254,
+              "fail:unsafeNumber": 131,
+              "none:external": 627
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1012,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 254,
+                  "fail:unsafeNumber": 131,
+                  "none:external": 627
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1012,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 254,
+                  "fail:unsafeNumber": 131,
+                  "none:external": 627
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/date.ts#date",
             "kind": "function",
             "verdict": "equal",
-            "cases": 398,
-            "returned": 267,
-            "threw": 63,
+            "cases": 1198,
+            "returned": 522,
+            "threw": 301,
             "own": {
               "cases": 198,
               "returned": 197
             },
             "outside": {
-              "clock-read": 67,
+              "clock-read": 374,
               "fail:unsupported": 1
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1198,
+                "returned": 522,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 374,
+                  "fail:unsupported": 1
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1198,
+                "returned": 522,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 374,
+                  "fail:unsupported": 1
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/date.ts#fromISO",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
+            "cases": 1200,
             "returned": 198,
             "threw": 0,
             "own": {
@@ -809,221 +1189,510 @@
               "returned": 198
             },
             "outside": {
-              "fail:unsupported": 202
+              "fail:unsupported": 1002
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1200,
+                "returned": 198,
+                "threw": 0,
+                "outside": {
+                  "fail:unsupported": 1002
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1200,
+                "returned": 198,
+                "threw": 0,
+                "outside": {
+                  "fail:unsupported": 1002
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/dayEnd.ts#dayEnd",
             "kind": "function",
             "verdict": "equal",
-            "cases": 201,
-            "returned": 57,
-            "threw": 67,
+            "cases": 1001,
+            "returned": 300,
+            "threw": 317,
             "own": {
               "cases": 1,
               "returned": 1
             },
             "outside": {
-              "clock-read": 77
+              "clock-read": 384
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1001,
+                "returned": 300,
+                "threw": 317,
+                "outside": {
+                  "clock-read": 384
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1001,
+                "returned": 300,
+                "threw": 317,
+                "outside": {
+                  "clock-read": 384
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/dayOfYear.ts#dayOfYear",
             "kind": "function",
             "verdict": "equal",
-            "cases": 209,
-            "returned": 84,
-            "threw": 62,
+            "cases": 1009,
+            "returned": 325,
+            "threw": 333,
             "own": {
               "cases": 9,
               "returned": 9
             },
             "outside": {
-              "clock-read": 63
+              "clock-read": 351
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1009,
+                "returned": 325,
+                "threw": 333,
+                "outside": {
+                  "clock-read": 351
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1009,
+                "returned": 325,
+                "threw": 333,
+                "outside": {
+                  "clock-read": 351
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/dayStart.ts#dayStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 201,
-            "returned": 60,
-            "threw": 68,
+            "cases": 1001,
+            "returned": 342,
+            "threw": 312,
             "own": {
               "cases": 1,
               "returned": 1
             },
             "outside": {
-              "clock-read": 73
+              "clock-read": 347
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1001,
+                "returned": 342,
+                "threw": 312,
+                "outside": {
+                  "clock-read": 347
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1001,
+                "returned": 342,
+                "threw": 312,
+                "outside": {
+                  "clock-read": 347
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffDays.ts#diffDays",
             "kind": "function",
             "verdict": "equal",
-            "cases": 215,
-            "returned": 19,
-            "threw": 89,
+            "cases": 1015,
+            "returned": 62,
+            "threw": 450,
             "own": {
               "cases": 15,
               "returned": 5
             },
             "outside": {
-              "clock-read": 92,
-              "fail:nonIntegral": 15
+              "clock-read": 456,
+              "fail:nonIntegral": 47
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1015,
+                "returned": 57,
+                "threw": 445,
+                "outside": {
+                  "clock-read": 445,
+                  "fail:nonIntegral": 68
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1015,
+                "returned": 57,
+                "threw": 445,
+                "outside": {
+                  "clock-read": 445,
+                  "fail:nonIntegral": 68
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffHours.ts#diffHours",
             "kind": "function",
             "verdict": "equal",
-            "cases": 207,
-            "returned": 16,
-            "threw": 84,
+            "cases": 1007,
+            "returned": 65,
+            "threw": 432,
             "own": {
               "cases": 7,
               "returned": 1
             },
             "outside": {
-              "clock-read": 93,
-              "fail:nonIntegral": 14
+              "clock-read": 469,
+              "fail:nonIntegral": 40,
+              "fail:unsafeNumber": 1
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1008,
+                "returned": 54,
+                "threw": 425,
+                "outside": {
+                  "clock-read": 474,
+                  "fail:nonIntegral": 55
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1008,
+                "returned": 54,
+                "threw": 425,
+                "outside": {
+                  "clock-read": 474,
+                  "fail:nonIntegral": 55
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffMilliseconds.ts#diffMilliseconds",
             "kind": "function",
             "verdict": "equal",
-            "cases": 219,
-            "returned": 39,
-            "threw": 86,
+            "cases": 1019,
+            "returned": 142,
+            "threw": 405,
             "own": {
               "cases": 19,
               "returned": 17
             },
             "outside": {
-              "clock-read": 94
+              "clock-read": 472
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1019,
+                "returned": 114,
+                "threw": 402,
+                "outside": {
+                  "clock-read": 503
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1019,
+                "returned": 114,
+                "threw": 402,
+                "outside": {
+                  "clock-read": 503
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffMinutes.ts#diffMinutes",
             "kind": "function",
             "verdict": "equal",
-            "cases": 209,
-            "returned": 16,
-            "threw": 92,
+            "cases": 1009,
+            "returned": 64,
+            "threw": 435,
             "own": {
               "cases": 9,
               "returned": 5
             },
             "outside": {
-              "clock-read": 84,
-              "fail:nonIntegral": 17
+              "clock-read": 456,
+              "fail:nonIntegral": 54
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1009,
+                "returned": 56,
+                "threw": 435,
+                "outside": {
+                  "clock-read": 460,
+                  "fail:nonIntegral": 58
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1009,
+                "returned": 56,
+                "threw": 435,
+                "outside": {
+                  "clock-read": 460,
+                  "fail:nonIntegral": 58
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffMonths.ts#diffMonths",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 216,
-            "threw": 83,
+            "cases": 1200,
+            "returned": 326,
+            "threw": 422,
             "own": {
               "cases": 200,
               "returned": 198
             },
             "outside": {
-              "clock-read": 101
+              "clock-read": 452
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1200,
+                "returned": 321,
+                "threw": 419,
+                "outside": {
+                  "clock-read": 460
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1200,
+                "returned": 321,
+                "threw": 419,
+                "outside": {
+                  "clock-read": 460
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffMonths.ts#timeOfDay",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 400,
+            "cases": 1199,
+            "returned": 1199,
             "threw": 0,
             "own": {
-              "cases": 200,
-              "returned": 200
+              "cases": 199,
+              "returned": 199
             },
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1199,
+                "returned": 1199,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1199,
+                "returned": 1199,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffRound.ts#diffRound",
             "kind": "function",
             "verdict": "equal",
-            "cases": 234,
-            "returned": 161,
+            "cases": 1034,
+            "returned": 742,
             "threw": 0,
             "own": {
               "cases": 34,
               "returned": 7
             },
             "outside": {
-              "fail:nonIntegral": 73
+              "fail:nonIntegral": 292
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1034,
+                "returned": 742,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 292
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1034,
+                "returned": 742,
+                "threw": 0,
+                "outside": {
+                  "fail:nonIntegral": 292
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffSeconds.ts#diffSeconds",
             "kind": "function",
             "verdict": "equal",
-            "cases": 207,
-            "returned": 18,
-            "threw": 83,
+            "cases": 1007,
+            "returned": 70,
+            "threw": 410,
             "own": {
               "cases": 7,
               "returned": 5
             },
             "outside": {
-              "clock-read": 94,
-              "fail:nonIntegral": 12
+              "clock-read": 475,
+              "fail:nonIntegral": 52
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1007,
+                "returned": 71,
+                "threw": 417,
+                "outside": {
+                  "clock-read": 465,
+                  "fail:nonIntegral": 54
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1007,
+                "returned": 71,
+                "threw": 417,
+                "outside": {
+                  "clock-read": 465,
+                  "fail:nonIntegral": 54
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffWeeks.ts#diffWeeks",
             "kind": "function",
             "verdict": "equal",
-            "cases": 210,
-            "returned": 16,
-            "threw": 86,
+            "cases": 1010,
+            "returned": 58,
+            "threw": 418,
             "own": {
               "cases": 10,
               "returned": 2
             },
             "outside": {
-              "clock-read": 98,
-              "fail:nonIntegral": 10
+              "clock-read": 491,
+              "fail:nonIntegral": 43
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1010,
+                "returned": 57,
+                "threw": 426,
+                "outside": {
+                  "clock-read": 470,
+                  "fail:nonIntegral": 57
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1010,
+                "returned": 57,
+                "threw": 426,
+                "outside": {
+                  "clock-read": 470,
+                  "fail:nonIntegral": 57
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/diffYears.ts#diffYears",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 73,
-            "threw": 81,
+            "cases": 1200,
+            "returned": 143,
+            "threw": 435,
             "own": {
               "cases": 200,
               "returned": 51
             },
             "outside": {
-              "clock-read": 92,
-              "fail:nonIntegral": 154
+              "clock-read": 451,
+              "fail:nonIntegral": 171
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1200,
+                "returned": 148,
+                "threw": 435,
+                "outside": {
+                  "clock-read": 453,
+                  "fail:nonIntegral": 164
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1200,
+                "returned": 146,
+                "threw": 435,
+                "outside": {
+                  "clock-read": 453,
+                  "fail:nonIntegral": 166
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/formatDuration.ts#msUnits",
@@ -1033,7 +1702,23 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/formatDuration.ts#order",
@@ -1043,13 +1728,29 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/fourDigitYear.ts#fourDigitYear",
             "kind": "function",
             "verdict": "outside",
-            "cases": 203,
+            "cases": 1003,
             "returned": 0,
             "threw": 0,
             "own": {
@@ -1057,135 +1758,311 @@
               "returned": 0
             },
             "outside": {
-              "clock-read": 203
+              "clock-read": 1003
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1003,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "clock-read": 1003
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1003,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "clock-read": 1003
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/hourEnd.ts#hourEnd",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 70,
-            "threw": 58,
+            "cases": 1004,
+            "returned": 343,
+            "threw": 310,
             "own": {
               "cases": 4,
               "returned": 4
             },
             "outside": {
-              "clock-read": 76
+              "clock-read": 351
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 343,
+                "threw": 310,
+                "outside": {
+                  "clock-read": 351
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 343,
+                "threw": 310,
+                "outside": {
+                  "clock-read": 351
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/hourStart.ts#hourStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 75,
-            "threw": 63,
+            "cases": 1004,
+            "returned": 355,
+            "threw": 301,
             "own": {
               "cases": 4,
               "returned": 4
             },
             "outside": {
-              "clock-read": 66
+              "clock-read": 348
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 355,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 348
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 355,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 348
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/isAfter.ts#isAfter",
             "kind": "function",
             "verdict": "equal",
-            "cases": 209,
-            "returned": 25,
-            "threw": 92,
+            "cases": 1008,
+            "returned": 110,
+            "threw": 419,
             "own": {
-              "cases": 9,
+              "cases": 8,
               "returned": 2
             },
             "outside": {
-              "clock-read": 92
+              "clock-read": 479
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1008,
+                "returned": 116,
+                "threw": 417,
+                "outside": {
+                  "clock-read": 475
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1008,
+                "returned": 116,
+                "threw": 417,
+                "outside": {
+                  "clock-read": 475
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/isBefore.ts#isBefore",
             "kind": "function",
             "verdict": "equal",
-            "cases": 209,
-            "returned": 29,
-            "threw": 92,
+            "cases": 1009,
+            "returned": 117,
+            "threw": 392,
             "own": {
               "cases": 9,
               "returned": 2
             },
             "outside": {
-              "clock-read": 88
+              "clock-read": 500
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1009,
+                "returned": 120,
+                "threw": 394,
+                "outside": {
+                  "clock-read": 495
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1009,
+                "returned": 120,
+                "threw": 394,
+                "outside": {
+                  "clock-read": 495
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/isEqual.ts#isEqual",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 27,
-            "threw": 88,
+            "cases": 1005,
+            "returned": 105,
+            "threw": 413,
             "own": {
               "cases": 5,
               "returned": 2
             },
             "outside": {
-              "clock-read": 90
+              "clock-read": 487
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 114,
+                "threw": 413,
+                "outside": {
+                  "clock-read": 478
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 114,
+                "threw": 413,
+                "outside": {
+                  "clock-read": 478
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/isFuture.ts#isFuture",
             "kind": "function",
             "verdict": "threw",
-            "cases": 202,
+            "cases": 1001,
             "returned": 0,
-            "threw": 100,
-            "own": {
-              "cases": 2,
-              "returned": 0
-            },
-            "outside": {
-              "clock-read": 102
-            },
-            "differing": 0
-          },
-          {
-            "id": "v:src/isPast.ts#isPast",
-            "kind": "function",
-            "verdict": "threw",
-            "cases": 201,
-            "returned": 0,
-            "threw": 90,
+            "threw": 440,
             "own": {
               "cases": 1,
               "returned": 0
             },
             "outside": {
-              "clock-read": 111
+              "clock-read": 561
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1001,
+                "returned": 0,
+                "threw": 440,
+                "outside": {
+                  "clock-read": 561
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1001,
+                "returned": 0,
+                "threw": 440,
+                "outside": {
+                  "clock-read": 561
+                },
+                "differing": 0
+              }
+            }
+          },
+          {
+            "id": "v:src/isPast.ts#isPast",
+            "kind": "function",
+            "verdict": "threw",
+            "cases": 1001,
+            "returned": 0,
+            "threw": 452,
+            "own": {
+              "cases": 1,
+              "returned": 0
+            },
+            "outside": {
+              "clock-read": 549
+            },
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1002,
+                "returned": 0,
+                "threw": 452,
+                "outside": {
+                  "clock-read": 550
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1002,
+                "returned": 0,
+                "threw": 452,
+                "outside": {
+                  "clock-read": 550
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/iso8601.ts#iso8601",
             "kind": "function",
             "verdict": "equal",
-            "cases": 400,
-            "returned": 400,
+            "cases": 1200,
+            "returned": 1200,
             "threw": 0,
             "own": {
               "cases": 200,
               "returned": 200
             },
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1200,
+                "returned": 1200,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1200,
+                "returned": 1200,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/iso8601.ts#iso8601Match",
@@ -1196,287 +2073,659 @@
             "threw": 0,
             "outside": {},
             "differing": 0,
-            "reason": "no oracle: a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
+            "reason": "no oracle: a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)",
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 0,
+                "returned": 0,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 0,
+                "returned": 0,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/minuteEnd.ts#minuteEnd",
             "kind": "function",
             "verdict": "equal",
-            "cases": 202,
-            "returned": 78,
-            "threw": 56,
+            "cases": 1002,
+            "returned": 347,
+            "threw": 319,
             "own": {
               "cases": 2,
               "returned": 2
             },
             "outside": {
-              "clock-read": 68
+              "clock-read": 336
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1002,
+                "returned": 347,
+                "threw": 319,
+                "outside": {
+                  "clock-read": 336
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1002,
+                "returned": 347,
+                "threw": 319,
+                "outside": {
+                  "clock-read": 336
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/minuteStart.ts#minuteStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 202,
-            "returned": 77,
-            "threw": 65,
+            "cases": 1002,
+            "returned": 339,
+            "threw": 324,
             "own": {
               "cases": 2,
               "returned": 2
             },
             "outside": {
-              "clock-read": 60
+              "clock-read": 339
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1002,
+                "returned": 339,
+                "threw": 324,
+                "outside": {
+                  "clock-read": 339
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1002,
+                "returned": 339,
+                "threw": 324,
+                "outside": {
+                  "clock-read": 339
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/monthDays.ts#monthDays",
             "kind": "function",
             "verdict": "equal",
-            "cases": 399,
-            "returned": 276,
-            "threw": 59,
-            "own": {
-              "cases": 199,
-              "returned": 199
-            },
-            "outside": {
-              "clock-read": 64
-            },
-            "differing": 0
-          },
-          {
-            "id": "v:src/monthEnd.ts#monthEnd",
-            "kind": "function",
-            "verdict": "equal",
-            "cases": 398,
-            "returned": 264,
-            "threw": 85,
+            "cases": 1198,
+            "returned": 548,
+            "threw": 301,
             "own": {
               "cases": 198,
               "returned": 198
             },
             "outside": {
-              "clock-read": 49
+              "clock-read": 349
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1199,
+                "returned": 549,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 349
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1199,
+                "returned": 549,
+                "threw": 301,
+                "outside": {
+                  "clock-read": 349
+                },
+                "differing": 0
+              }
+            }
+          },
+          {
+            "id": "v:src/monthEnd.ts#monthEnd",
+            "kind": "function",
+            "verdict": "equal",
+            "cases": 1197,
+            "returned": 515,
+            "threw": 340,
+            "own": {
+              "cases": 197,
+              "returned": 197
+            },
+            "outside": {
+              "clock-read": 342
+            },
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1198,
+                "returned": 516,
+                "threw": 340,
+                "outside": {
+                  "clock-read": 342
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1198,
+                "returned": 516,
+                "threw": 340,
+                "outside": {
+                  "clock-read": 342
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/monthStart.ts#monthStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 203,
-            "returned": 71,
-            "threw": 64,
+            "cases": 1003,
+            "returned": 352,
+            "threw": 313,
             "own": {
               "cases": 3,
               "returned": 3
             },
             "outside": {
-              "clock-read": 68
+              "clock-read": 338
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1003,
+                "returned": 352,
+                "threw": 313,
+                "outside": {
+                  "clock-read": 338
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1003,
+                "returned": 352,
+                "threw": 313,
+                "outside": {
+                  "clock-read": 338
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/parse.ts#normalizeLiteral",
             "kind": "function",
             "verdict": "outside",
-            "cases": 282,
+            "cases": 1079,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 82,
+              "cases": 79,
               "returned": 0
             },
             "outside": {
-              "none:external": 282
+              "none:external": 1079
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1079,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "none:external": 1079
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1079,
+                "returned": 0,
+                "threw": 0,
+                "outside": {
+                  "none:external": 1079
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameDay.ts#sameDay",
             "kind": "function",
             "verdict": "equal",
-            "cases": 206,
-            "returned": 31,
-            "threw": 84,
+            "cases": 1006,
+            "returned": 126,
+            "threw": 412,
             "own": {
               "cases": 6,
               "returned": 5
             },
             "outside": {
-              "clock-read": 91
+              "clock-read": 468
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1006,
+                "returned": 118,
+                "threw": 408,
+                "outside": {
+                  "clock-read": 480
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1006,
+                "returned": 118,
+                "threw": 408,
+                "outside": {
+                  "clock-read": 480
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameHour.ts#sameHour",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 29,
-            "threw": 86,
+            "cases": 1005,
+            "returned": 121,
+            "threw": 412,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 90
+              "clock-read": 472
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 112,
+                "threw": 410,
+                "outside": {
+                  "clock-read": 483
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 112,
+                "threw": 410,
+                "outside": {
+                  "clock-read": 483
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameMillisecond.ts#sameMillisecond",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 17,
-            "threw": 94,
+            "cases": 1005,
+            "returned": 105,
+            "threw": 431,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 94
+              "clock-read": 469
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 101,
+                "threw": 428,
+                "outside": {
+                  "clock-read": 476
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 101,
+                "threw": 428,
+                "outside": {
+                  "clock-read": 476
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameMinute.ts#sameMinute",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 17,
-            "threw": 89,
+            "cases": 1005,
+            "returned": 107,
+            "threw": 431,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 99
+              "clock-read": 467
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 102,
+                "threw": 426,
+                "outside": {
+                  "clock-read": 477
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 102,
+                "threw": 426,
+                "outside": {
+                  "clock-read": 477
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameMonth.ts#sameMonth",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 22,
-            "threw": 85,
+            "cases": 1005,
+            "returned": 109,
+            "threw": 422,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 98
+              "clock-read": 474
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 111,
+                "threw": 422,
+                "outside": {
+                  "clock-read": 472
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 111,
+                "threw": 422,
+                "outside": {
+                  "clock-read": 472
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameSecond.ts#sameSecond",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 23,
-            "threw": 82,
+            "cases": 1005,
+            "returned": 106,
+            "threw": 409,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 100
+              "clock-read": 490
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 111,
+                "threw": 404,
+                "outside": {
+                  "clock-read": 490
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 111,
+                "threw": 404,
+                "outside": {
+                  "clock-read": 490
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/sameYear.ts#sameYear",
             "kind": "function",
             "verdict": "equal",
-            "cases": 205,
-            "returned": 24,
-            "threw": 88,
+            "cases": 1005,
+            "returned": 107,
+            "threw": 416,
             "own": {
               "cases": 5,
               "returned": 4
             },
             "outside": {
-              "clock-read": 93
+              "clock-read": 482
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1005,
+                "returned": 103,
+                "threw": 432,
+                "outside": {
+                  "clock-read": 470
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1005,
+                "returned": 103,
+                "threw": 432,
+                "outside": {
+                  "clock-read": 470
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/setHour.ts#setHour",
             "kind": "function",
             "verdict": "equal",
-            "cases": 203,
-            "returned": 36,
-            "threw": 71,
+            "cases": 1003,
+            "returned": 199,
+            "threw": 332,
             "own": {
               "cases": 3,
               "returned": 3
             },
             "outside": {
-              "clock-read": 69,
-              "fail:nonIntegral": 17,
-              "fail:unsafeNumber": 10
+              "clock-read": 349,
+              "fail:nonIntegral": 69,
+              "fail:unsafeNumber": 54
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1003,
+                "returned": 184,
+                "threw": 332,
+                "outside": {
+                  "clock-read": 349,
+                  "fail:nonIntegral": 76,
+                  "fail:unsafeNumber": 62
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1003,
+                "returned": 184,
+                "threw": 332,
+                "outside": {
+                  "clock-read": 349,
+                  "fail:nonIntegral": 76,
+                  "fail:unsafeNumber": 62
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/setMilliseconds.ts#setMilliseconds",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 43,
-            "threw": 69,
+            "cases": 1004,
+            "returned": 200,
+            "threw": 312,
             "own": {
               "cases": 4,
               "returned": 3
             },
             "outside": {
-              "clock-read": 67,
-              "fail:nonIntegral": 17,
-              "fail:unsafeNumber": 8
+              "clock-read": 356,
+              "fail:nonIntegral": 77,
+              "fail:unsafeNumber": 59
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 210,
+                "threw": 312,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 67,
+                  "fail:unsafeNumber": 59
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 207,
+                "threw": 312,
+                "outside": {
+                  "clock-read": 356,
+                  "fail:nonIntegral": 67,
+                  "fail:unsafeNumber": 62
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/setMinutes.ts#setMinutes",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 38,
-            "threw": 59,
+            "cases": 1004,
+            "returned": 191,
+            "threw": 290,
             "own": {
               "cases": 4,
               "returned": 3
             },
             "outside": {
-              "clock-read": 79,
-              "fail:nonIntegral": 16,
-              "fail:unsafeNumber": 12
+              "clock-read": 404,
+              "fail:nonIntegral": 67,
+              "fail:unsafeNumber": 52
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 175,
+                "threw": 290,
+                "outside": {
+                  "clock-read": 404,
+                  "fail:nonIntegral": 69,
+                  "fail:unsafeNumber": 66
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 175,
+                "threw": 290,
+                "outside": {
+                  "clock-read": 404,
+                  "fail:nonIntegral": 69,
+                  "fail:unsafeNumber": 66
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/setSeconds.ts#setSeconds",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 41,
-            "threw": 69,
+            "cases": 1004,
+            "returned": 215,
+            "threw": 316,
             "own": {
               "cases": 4,
               "returned": 3
             },
             "outside": {
-              "clock-read": 67,
-              "fail:nonIntegral": 18,
-              "fail:unsafeNumber": 9
+              "clock-read": 342,
+              "fail:nonIntegral": 74,
+              "fail:unsafeNumber": 57
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 209,
+                "threw": 316,
+                "outside": {
+                  "clock-read": 342,
+                  "fail:nonIntegral": 72,
+                  "fail:unsafeNumber": 65
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 209,
+                "threw": 316,
+                "outside": {
+                  "clock-read": 342,
+                  "fail:nonIntegral": 72,
+                  "fail:unsafeNumber": 65
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/tzDate.ts#DAY",
@@ -1486,91 +2735,215 @@
             "returned": 1,
             "threw": 0,
             "outside": {},
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1,
+                "returned": 1,
+                "threw": 0,
+                "outside": {},
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/weekEnd.ts#weekEnd",
             "kind": "function",
             "verdict": "equal",
-            "cases": 204,
-            "returned": 49,
-            "threw": 70,
+            "cases": 1004,
+            "returned": 254,
+            "threw": 321,
             "own": {
               "cases": 4,
               "returned": 4
             },
             "outside": {
-              "clock-read": 65,
-              "fail:nonIntegral": 13,
-              "fail:unsafeNumber": 7
+              "clock-read": 336,
+              "fail:nonIntegral": 59,
+              "fail:unsafeNumber": 34
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1004,
+                "returned": 241,
+                "threw": 321,
+                "outside": {
+                  "clock-read": 336,
+                  "fail:nonIntegral": 70,
+                  "fail:unsafeNumber": 36
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1004,
+                "returned": 241,
+                "threw": 321,
+                "outside": {
+                  "clock-read": 336,
+                  "fail:nonIntegral": 70,
+                  "fail:unsafeNumber": 36
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/weekStart.ts#weekStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 399,
-            "returned": 240,
-            "threw": 73,
+            "cases": 1199,
+            "returned": 463,
+            "threw": 309,
             "own": {
               "cases": 199,
               "returned": 199
             },
             "outside": {
-              "clock-read": 76,
-              "fail:nonIntegral": 5,
-              "fail:unsafeNumber": 5
+              "clock-read": 352,
+              "fail:nonIntegral": 36,
+              "fail:unsafeNumber": 39
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1199,
+                "returned": 442,
+                "threw": 309,
+                "outside": {
+                  "clock-read": 352,
+                  "fail:nonIntegral": 61,
+                  "fail:unsafeNumber": 35
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1199,
+                "returned": 442,
+                "threw": 309,
+                "outside": {
+                  "clock-read": 352,
+                  "fail:nonIntegral": 61,
+                  "fail:unsafeNumber": 35
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/yearDays.ts#yearDays",
             "kind": "function",
             "verdict": "equal",
-            "cases": 209,
-            "returned": 65,
-            "threw": 70,
+            "cases": 1009,
+            "returned": 335,
+            "threw": 320,
             "own": {
               "cases": 9,
               "returned": 9
             },
             "outside": {
-              "clock-read": 74
+              "clock-read": 354
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1009,
+                "returned": 335,
+                "threw": 320,
+                "outside": {
+                  "clock-read": 354
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1009,
+                "returned": 335,
+                "threw": 320,
+                "outside": {
+                  "clock-read": 354
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/yearEnd.ts#yearEnd",
             "kind": "function",
             "verdict": "equal",
-            "cases": 201,
-            "returned": 67,
-            "threw": 63,
+            "cases": 1001,
+            "returned": 347,
+            "threw": 314,
             "own": {
               "cases": 1,
               "returned": 1
             },
             "outside": {
-              "clock-read": 71
+              "clock-read": 340
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1001,
+                "returned": 347,
+                "threw": 314,
+                "outside": {
+                  "clock-read": 340
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1001,
+                "returned": 347,
+                "threw": 314,
+                "outside": {
+                  "clock-read": 340
+                },
+                "differing": 0
+              }
+            }
           },
           {
             "id": "v:src/yearStart.ts#yearStart",
             "kind": "function",
             "verdict": "equal",
-            "cases": 201,
-            "returned": 75,
-            "threw": 55,
+            "cases": 1001,
+            "returned": 356,
+            "threw": 311,
             "own": {
               "cases": 1,
               "returned": 1
             },
             "outside": {
-              "clock-read": 71
+              "clock-read": 334
             },
-            "differing": 0
+            "differing": 0,
+            "inZones": {
+              "Europe/Paris": {
+                "cases": 1001,
+                "returned": 356,
+                "threw": 311,
+                "outside": {
+                  "clock-read": 334
+                },
+                "differing": 0
+              },
+              "Asia/Kolkata": {
+                "cases": 1001,
+                "returned": 356,
+                "threw": 311,
+                "outside": {
+                  "clock-read": 334
+                },
+                "differing": 0
+              }
+            }
           }
         ]
       },
@@ -1633,7 +3006,11 @@
       },
       "againstNode": {
         "seed": 1592606800,
-        "casesPerFunction": 200,
+        "casesPerFunction": 1000,
+        "readsLocalTime": false,
+        "zones": [
+          "UTC"
+        ],
         "tests": {
           "files": 58,
           "unread": []
@@ -1641,6 +3018,7 @@
         "functions": {
           "endToEnd": 4,
           "equal": 4,
+          "weak": 0,
           "onlyThrew": 0,
           "different": 0,
           "outside": 0,
@@ -1649,6 +3027,7 @@
         "constants": {
           "endToEnd": 12,
           "equal": 2,
+          "weak": 0,
           "onlyThrew": 0,
           "different": 0,
           "outside": 0,
@@ -1660,8 +3039,8 @@
             "id": "v:src/helpers/parseUtil.ts#OK__null",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 1000,
+            "returned": 1000,
             "threw": 0,
             "outside": {},
             "differing": 0
@@ -1670,8 +3049,8 @@
             "id": "v:src/helpers/parseUtil.ts#OK__str",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 1000,
+            "returned": 1000,
             "threw": 0,
             "outside": {},
             "differing": 0
@@ -1680,8 +3059,8 @@
             "id": "v:src/helpers/parseUtil.ts#OK__undef",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 1000,
+            "returned": 1000,
             "threw": 0,
             "outside": {},
             "differing": 0
@@ -1787,8 +3166,8 @@
             "id": "v:src/types.ts#isValidIP",
             "kind": "function",
             "verdict": "equal",
-            "cases": 221,
-            "returned": 221,
+            "cases": 1021,
+            "returned": 1021,
             "threw": 0,
             "own": {
               "cases": 21,

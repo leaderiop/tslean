@@ -10,8 +10,8 @@
 import { execFile } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { runDrt } from "@ts-lean/drt"
-import type { DrtFunction, DrtReport } from "@ts-lean/drt"
+import { lastChanges, runDrt } from "@ts-lean/drt"
+import type { DrtFunction, DrtReport, DrtZone } from "@ts-lean/drt"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
 import { processProgramOracleAsync } from "./oracle-build.ts"
@@ -45,6 +45,8 @@ export interface ComparedWithNode {
 export interface ProjectAgainstNode {
   readonly seed: number
   readonly casesPerFunction: number
+  /** Whether a value of the project reads local time. If none does, its zone cannot matter; if one does, this result holds for the zone of the run. */
+  readonly readsLocalTime: boolean
   readonly declarations: readonly ComparedWithNode[]
   /** The test files of the project whose calls were taken, and those that could not be loaded to their end. */
   readonly tests: { readonly files: number; readonly unread: readonly string[] }
@@ -61,6 +63,8 @@ export interface AgainstNodeOptions {
   readonly work: string
   readonly seed: number
   readonly casesPerFunction: number
+  /** The zone of the run, on both sides (realm.8); absent: UTC. The process must run with its name in `TZ` and its table in `TSL_ZONE`. */
+  readonly zone?: DrtZone
   /** Limit of one call on each side (ms). */
   readonly timeoutMs: number
   /** Builds the oracle; absent: the real toolchain. A test puts a mistake into the emitted Lean here. */
@@ -149,7 +153,10 @@ export function troubleOf(report: Pick<DrtReport, "harness" | "totals" | "diverg
   return report.verdict === "fail" && !told ? ["the run failed, and says of no value why"] : trouble
 }
 
-/** Compares every value of a project with Node. Local time is read as UTC on both sides, so the process must run with `TZ=UTC`. Throws when
+const CHANGES = 4
+
+/** Compares every value of a project with Node. Without a zone local time is read as UTC on both sides, so the process must run with `TZ=UTC`.
+ * In a zone that changes its clock, many dates are drawn near its last {@link CHANGES} changes. Throws when
  * the project is refused, or there is no JavaScript or no oracle: then nothing was compared, and no verdict says otherwise. */
 export async function compareProjectWithNode(options: AgainstNodeOptions): Promise<ProjectAgainstNode> {
   const sources = dirname(resolve(options.tsconfig))
@@ -163,7 +170,9 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const functions = exportInner(corpus.functions)
   const oracle = await (options.buildOracle ?? processProgramOracleAsync)({ modules: program.modules, repository: options.repository }, join(options.work, "lean"))
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
-  const { seed, casesPerFunction, timeoutMs } = options
-  const report = await runDrt({ functions, codec: corpus.codec, literals: corpus.literals, given: calls, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node" })
-  return { seed, casesPerFunction, declarations: verdictsOf(functions, report), tests: { files, unread }, trouble: troubleOf(report) }
+  const { seed, casesPerFunction, timeoutMs, zone } = options
+  const instants = zone === undefined ? [] : lastChanges(zone.table, CHANGES)
+  const literals = new Map([...corpus.literals].map(([module, pools]) => [module, { ...pools, instants }] as const))
+  const report = await runDrt({ functions, codec: corpus.codec, literals, given: calls, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node", ...(zone === undefined ? {} : { zone }) })
+  return { seed, casesPerFunction, readsLocalTime: functions.some((f) => f.readsLocalTime === true), declarations: verdictsOf(functions, report), tests: { files, unread }, trouble: troubleOf(report) }
 }

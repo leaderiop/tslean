@@ -11,14 +11,28 @@ import { isEndToEnd, outcomeDeclarations } from "../../packages/cli/src/tsl-c3.t
  * a reason in the change that does it.
  */
 export const COMPARED_WITH_NODE = Object.freeze({
-  "std-semver@f834d02": { functions: 10, constants: 16 },
-  "tempo@e80e7f2": { functions: 49, constants: 8 },
+  "std-semver@f834d02": { functions: 9, constants: 16 },
+  "tempo@e80e7f2": { functions: 48, constants: 8 },
   "zod@ca42965": { functions: 4, constants: 2 },
 })
 
 const KINDS = [["function", "functions"], ["constant", "constants"]]
-const VERDICTS = [["equal", "equal"], ["threw", "onlyThrew"], ["different", "different"], ["outside", "outside"], ["not-run", "notRun"]]
+const VERDICTS = [["equal", "equal"], ["weak", "weak"], ["threw", "onlyThrew"], ["different", "different"], ["outside", "outside"], ["not-run", "notRun"]]
+/** Fewer equal values than this, in any zone that was run, and a function is only weakly compared (EL-COMP-009 §8.8 says why this many). */
+export const ENOUGH_VALUES = 30
 const NOTHING = { cases: 0, returned: 0, threw: 0, outside: {}, differing: 0 }
+
+/** One value over the runs in every zone: the worst verdict of them, and `weak` when a run gave too few equal values. A function with one case has no parameters. */
+function overZones(inUtc, zones) {
+  const runs = [{ name: "UTC", d: inUtc }, ...zones]
+  const worst = ["different", "not-run", "outside", "threw"].map((verdict) => runs.find((r) => r.d.verdict === verdict)).find((r) => r !== undefined)
+  const enough = (d) => d.kind === "constant" || d.cases === 1 || d.returned >= ENOUGH_VALUES
+  const verdict = worst?.d.verdict ?? (runs.every((r) => enough(r.d)) ? "equal" : "weak")
+  const reason = worst?.d.reason === undefined ? {} : { reason: worst.name === "UTC" ? worst.d.reason : `in ${worst.name}: ${worst.d.reason}` }
+  const { reason: _, ...counts } = inUtc
+  const inZones = zones.map(({ name, d: { cases, returned, threw, outside, differing } }) => [name, { cases, returned, threw, outside, differing }])
+  return { ...counts, verdict, ...reason, ...(inZones.length === 0 ? {} : { inZones: Object.fromEntries(inZones) }) }
+}
 
 /**
  * The comparison of one measured library, over its end-to-end values. `againstNode: null` when it was not run. A value that the comparison
@@ -26,12 +40,18 @@ const NOTHING = { cases: 0, returned: 0, threw: 0, outside: {}, differing: 0 }
  */
 export function againstNodeOf(lib) {
   if (lib.againstNode === undefined || lib.againstNode === null || lib.verify === undefined || lib.verify === null) return { againstNode: null }
-  const { seed, casesPerFunction, tests, trouble } = lib.againstNode
+  const { seed, casesPerFunction, tests, readsLocalTime, zones } = lib.againstNode
+  const trouble = [...lib.againstNode.trouble, ...zones.flatMap((z) => z.trouble.map((t) => `in ${z.name}: ${t}`))]
   const known = new Map(lib.againstNode.declarations.map((d) => [d.id, d]))
+  const inZones = zones.map((z) => ({ name: z.name, known: new Map(z.declarations.map((d) => [d.id, d])) }))
+  const missing = (id, kind) => ({ id, kind, verdict: "not-run", ...NOTHING, reason: "the comparison has no entry for it" })
   const kinds = new Map((lib.translation ?? []).map((t) => [t.id, t.kind === "function" ? "function" : "constant"]))
   const values = outcomeDeclarations(lib.outcomes, lib.verify.declarations).filter((d) => d.id.startsWith("v:") && isEndToEnd(d))
   const declarations = values
-    .map(({ id }) => known.get(id) ?? { id, kind: kinds.get(id) ?? "constant", verdict: "not-run", ...NOTHING, reason: "the comparison has no entry for it" })
+    .map(({ id }) => {
+      const d = known.get(id) ?? missing(id, kinds.get(id) ?? "constant")
+      return overZones(d, inZones.map((z) => ({ name: z.name, d: z.known.get(id) ?? missing(id, d.kind) })))
+    })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const counts = Object.fromEntries(
     KINDS.map(([kind, name]) => {
@@ -39,8 +59,11 @@ export function againstNodeOf(lib) {
       return [name, { endToEnd: of.length, ...Object.fromEntries(VERDICTS.map(([verdict, key]) => [key, of.filter((d) => d.verdict === verdict).length])) }]
     }),
   )
-  return { againstNode: { seed, casesPerFunction, tests, ...counts, trouble, declarations } }
+  return { againstNode: { seed, casesPerFunction, readsLocalTime, zones: ["UTC", ...zones.map((z) => z.name)], tests, ...counts, trouble, declarations } }
 }
+
+const outsideOf = (c) => Object.values(c.outside).reduce((n, x) => n + x, 0)
+const casesIn = (d, zone) => (zone === "UTC" ? d : d.inZones[zone])
 
 const measured = (census) => census.libraries.filter((l) => l.problem === null)
 
@@ -57,7 +80,11 @@ export function againstNodeViolations(census, expected = COMPARED_WITH_NODE) {
       continue
     }
     for (const t of run.trouble) out.push(`${l.name}: compared with Node: ${t}`)
-    for (const d of run.declarations) if (d.verdict === "different") out.push(`${l.name}: ${d.id} differs from Node in ${d.differing} of ${d.cases} cases; ${d.reason}`)
+    for (const d of run.declarations) {
+      const runs = run.zones.map((zone) => ({ zone, c: casesIn(d, zone) }))
+      if (d.verdict === "different") out.push(`${l.name}: ${d.id} differs from Node in ${runs.map(({ zone, c }) => `${c.differing} of ${c.cases} cases in ${zone}`).join(", ")}; ${d.reason}`)
+      for (const { zone, c } of runs) if (c.returned + c.threw + outsideOf(c) + c.differing !== c.cases) out.push(`${l.name}: ${d.id}: the ${c.cases} cases in ${zone} are not all told`)
+    }
   }
   // Over the names that are expected: a library that is refused, not there or not compared has none.
   for (const [library, wanted] of Object.entries(expected)) {
@@ -81,8 +108,8 @@ export function againstNodeLine(census) {
   const both = (key) => sumOf(census, "functions", key) + sumOf(census, "constants", key)
   const of = (name) => `${sumOf(census, name, "equal")} of ${sumOf(census, name, "endToEnd")} ${name}`
   const ran = measured(census).flatMap(comparedFunctions)
-  const cases = (key) => ran.reduce((n, d) => n + d[key], 0)
-  return `compared with Node: ${both("equal")} of the ${both("endToEnd")} values end to end (${of("functions")}, ${of("constants")}); the functions among them gave an equal value in ${cases("returned")} of ${cases("cases")} cases; ${both("different")} differ, ${both("onlyThrew")} only threw, ${both("outside")} ran with every case outside the model, ${both("notRun")} were not run`
+  const cases = (count) => ran.reduce((n, d) => n + count(d), 0)
+  return `compared with Node: ${both("equal")} of the ${both("endToEnd")} values end to end (${of("functions")}, ${of("constants")}); of the ${cases((d) => d.cases)} cases of these functions in UTC, ${cases((d) => d.returned)} gave an equal value, in ${cases((d) => d.threw)} both sides threw the same, and ${cases(outsideOf)} are outside the model; ${both("weak")} weakly compared (fewer than ${ENOUGH_VALUES} equal values), ${both("different")} differ, ${both("onlyThrew")} only threw, ${both("outside")} ran with every case outside the model, ${both("notRun")} were not run`
 }
 
 const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ")
@@ -93,23 +120,33 @@ export function renderAgainstNode(census) {
   const out = ["# The end-to-end values compared with Node", ""]
   out.push(`> Generated by \`node scripts/tsl-census.mjs --corpus generality\` (${census.censusVersion}); do not edit. Data: [census.json](census.json). Checked by \`--check\`.`, "")
   out.push(`**${againstNodeLine(census)}.**`, "")
-  out.push("A value is *equal* when at least one case gave a value in Node and in Lean and no case differs. That is a comparison of the cases in the tables below, and no proof. A function that *threw* in every case that the model decides is counted apart: nothing says what it does when it does not throw. *Outside* means that it ran and the model says of every case that it cannot decide it. A type has nothing to run and is not in these counts (EL-COMP-009 §8.8).", "")
+  out.push(`A value is *equal* when at least ${ENOUGH_VALUES} cases gave a value in Node and in Lean, in every zone that was run, and no case differs; a constant, and a function without parameters, has one case only. With fewer it is *weak*, and not counted as compared. That is a comparison of the cases in the tables below, and no proof. A function that *threw* in every case that the model decides is counted apart: nothing says what it does when it does not throw. *Outside* means that it ran and the model says of every case that it cannot decide it. A type has nothing to run and is not in these counts (EL-COMP-009 §8.8).`, "")
   out.push("*Own calls* are the arguments that the library's own tests give the function, directly or through another function of the library, beside the drawn ones: how many of them gave an equal value, of how many.", "")
-  out.push("| Library | Functions end to end | equal | threw | different | outside | not run | Constants end to end | equal | threw | different | outside | not run |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-  const numbers = (c) => [c.endToEnd, c.equal, c.onlyThrew, c.different, c.outside, c.notRun].join(" | ")
-  for (const l of measured(census)) out.push(l.againstNode === null ? `| ${cell(l.name)} | not compared | | | | | | | | | | | |` : `| ${cell(l.name)} | ${numbers(l.againstNode.functions)} | ${numbers(l.againstNode.constants)} |`)
-  out.push("")
+  out.push("| Library | Functions end to end | equal | weak | threw | different | outside | not run | Constants end to end | equal | weak | threw | different | outside | not run |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+  const numbers = (c) => [c.endToEnd, c.equal, c.weak, c.onlyThrew, c.different, c.outside, c.notRun].join(" | ")
+  for (const l of measured(census)) out.push(l.againstNode === null ? `| ${cell(l.name)} | not compared | | | | | | | | | | | | | |` : `| ${cell(l.name)} | ${numbers(l.againstNode.functions)} | ${numbers(l.againstNode.constants)} |`)
+  out.push("", "The cases of the functions that are *equal*, in each zone that was run:", "")
+  out.push("| Library | Zone | Functions | Cases | Gave an equal value | Both threw the same | Outside the model |", "|---|---|---:|---:|---:|---:|---:|")
+  for (const l of measured(census)) {
+    const ran = comparedFunctions(l)
+    for (const zone of l.againstNode?.zones ?? []) {
+      const sum = (count) => ran.reduce((n, d) => n + count(casesIn(d, zone)), 0)
+      out.push(`| ${cell(l.name)} | ${zone} | ${ran.length} | ${sum((c) => c.cases)} | ${sum((c) => c.returned)} | ${sum((c) => c.threw)} | ${sum(outsideOf)} |`)
+    }
+  }
+  out.push("", "Node and the model run in the same zone, which is one of those named: what is said here holds for them and for no other zone. A library that reads no local time was run in UTC only, since its zone cannot matter. What a program asks of the locale (`localeCompare`, `Intl`) has no model, so such a case is outside it and never among the equal ones.", "")
   for (const l of measured(census)) {
     if (l.againstNode === null) continue
-    const { declarations, casesPerFunction, tests } = l.againstNode
-    out.push(`## ${l.name}`, "", `At most ${casesPerFunction} drawn cases for each function with parameters, and the calls of ${tests.files} test files of the library.`, "")
+    const { declarations, casesPerFunction, tests, readsLocalTime, zones } = l.againstNode
+    out.push(`## ${l.name}`, "", `At most ${casesPerFunction} drawn cases for each function with parameters, and the calls of ${tests.files} test files of the library. ${readsLocalTime ? `It reads local time: run in ${zones.join(", ")}. The table gives UTC, and the equal values in the others.` : "It reads no local time."}`, "")
     if (tests.unread.length > 0) out.push(`Test files that could not be loaded to their end: ${tests.unread.map((f) => `\`${cell(f)}\``).join(", ")}.`, "")
+    const others = zones.slice(1)
     const fewest = comparedFunctions(l).sort((a, b) => a.returned - b.returned || (a.id < b.id ? -1 : 1)).slice(0, 5)
     if (fewest.length > 0) out.push(`Compared on the fewest values: ${fewest.map((d) => `${short(d.id)} (${d.returned} of ${d.cases})`).join(", ")}.`, "")
     const ran = declarations.filter((d) => d.kind === "function" && d.verdict !== "not-run")
     if (ran.length > 0) {
-      out.push("| Function | Verdict | Cases | Gave an equal value | Own calls | Both threw the same | Differing | Outside the model |", "|---|---|---:|---:|---:|---:|---:|---|")
-      for (const d of ran) out.push(`| ${short(d.id)} | ${d.verdict} | ${d.cases} | ${d.returned} | ${d.own === undefined ? "none" : `${d.own.returned} of ${d.own.cases}`} | ${d.threw} | ${d.differing} | ${Object.entries(d.outside).map(([reason, n]) => `${cell(reason)}: ${n}`).join("; ") || "0"} |`)
+      out.push(`| Function | Verdict | Cases | Gave an equal value | Own calls | Both threw the same | Differing | Outside the model |${others.map((z) => ` Equal values in ${z} |`).join("")}`, `|---|---|---:|---:|---:|---:|---:|---|${others.map(() => "---:|").join("")}`)
+      for (const d of ran) out.push(`| ${short(d.id)} | ${d.verdict} | ${d.cases} | ${d.returned} | ${d.own === undefined ? "none" : `${d.own.returned} of ${d.own.cases}`} | ${d.threw} | ${d.differing} | ${Object.entries(d.outside).map(([reason, n]) => `${cell(reason)}: ${n}`).join("; ") || "0"} |${others.map((z) => ` ${d.inZones[z].returned} of ${d.inZones[z].cases} |`).join("")}`)
       out.push("")
     }
     const constants = declarations.filter((d) => d.kind === "constant" && d.verdict !== "not-run")

@@ -44,6 +44,8 @@ export interface LiteralPools extends LeafPool {
    * such as `terminal === "*"` included): the last part of a composite
    * string is drawn from them. */
   readonly compared?: readonly string[]
+  /** Moments that a `Date` is often drawn near, on either side: the changes of the clock in the zone of the run (T-P6-632). */
+  readonly instants?: readonly number[]
 }
 
 /** The share (per 100 draws) of a `str`/`num` leaf taken from its literal pool. */
@@ -532,8 +534,9 @@ const NEAR_INSTANTS: readonly number[] = [
   new Date(0).setUTCFullYear(0, 0, 1), new Date(0).setUTCFullYear(99, 11, 31), Date.UTC(2023, 2, 26, 1), Date.UTC(2023, 9, 29, 1), Date.UTC(2023, 2, 12, 7), Date.UTC(2023, 10, 5, 6),
 ]
 /** A `Date` (T-P6-632): an invalid one in one draw of eight; the two ends of the range; days near {@link NEAR_INSTANTS}, on the day, one
- * millisecond beside it and within it; any day of the years a program is likely to meet; and any instant. */
-const dateArb = (): fc.Arbitrary<unknown> => {
+ * millisecond beside it and within it; any day of the years a program is likely to meet; and any instant. With `instants`, two in five are
+ * within three hours of one of them, to the millisecond on either side of a quarter of an hour. */
+const dateArb = (instants: readonly number[] = []): fc.Arbitrary<unknown> => {
   const end = MAX_TIME_VALUE
   return fc.oneof(
     { weight: 2, arbitrary: fc.constant(Number.NaN) },
@@ -541,6 +544,7 @@ const dateArb = (): fc.Arbitrary<unknown> => {
     { weight: 6, arbitrary: fc.tuple(fc.constantFrom(...NEAR_INSTANTS), fc.integer({ min: -2, max: 2 }), fc.oneof(fc.constantFrom(-1, 0, 1), fc.integer({ min: 0, max: DAY_MS - 1 }))).map(([at, days, ms]) => at + days * DAY_MS + ms) },
     { weight: 6, arbitrary: fc.integer({ min: Date.UTC(1970, 0, 1), max: Date.UTC(2040, 0, 1) }) },
     { weight: 1, arbitrary: fc.integer({ min: -end, max: end }) },
+    ...(instants.length === 0 ? [] : [{ weight: 11, arbitrary: fc.tuple(fc.constantFrom(...instants), fc.integer({ min: -12, max: 12 }), fc.integer({ min: -1, max: 1 })).map(([at, quarters, ms]) => at + quarters * 900_000 + ms) }]),
   ).map((time) => new Date(time))
 }
 
@@ -569,7 +573,7 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
     case "null": return fc.constant(null)
-    case "date": return dateArb()
+    case "date": return dateArb(b.literals.instants)
     case "numLit": return fc.constant(form.value)
     case "boolLit": return fc.constant(form.value)
     case "strIn": return fc.constantFrom(...form.members)

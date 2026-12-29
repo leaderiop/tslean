@@ -56,7 +56,7 @@ import { idModule, idName } from "../../packages/tsir/src/ids.ts"
 import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
 import { againstNodeLine, againstNodeOf, againstNodeViolations } from "./census-against-node.mjs"
 
-export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/4"
+export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/5"
 
 /**
  * The census groups, as DATA (T-P6-29, D-13 §7): never inferred from a

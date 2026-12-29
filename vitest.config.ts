@@ -58,6 +58,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-class-member-kinds.test.ts",
   "packages/cli/test/dates-against-node.test.ts",
   "packages/cli/test/libraries-against-node.test.ts",
+  "packages/cli/test/zones-against-node.test.ts",
   "packages/cli/test/drt-derived-field-names.test.ts",
   "packages/cli/test/drt-gate.test.ts",
   "packages/cli/test/drt-nothing-compared.test.ts",
