@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { basename, dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import fc from "fast-check"
-import { programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsOutcome } from "../../../drt/src/tsrunner.ts"
@@ -122,6 +122,9 @@ function whole(print: () => string): string | undefined {
 export const throwFree = (m: TsirModule, translation: Translation): readonly TsirFunction[] =>
   m.functions.filter((fn) => fn.throws === null && fn.exported && !fn.name.includes("__") && translation.declarations.get(fn.id)?.status === "emitted")
 
+/** The parameters that the arguments of a call are for. */
+const paramsOf = (fn: TsirFunction, made: MadeBy | undefined): TsirFunction["params"] => (made === undefined ? fn.params : [...made.maker.params, ...fn.params.slice(1)])
+
 const hasTerm = (t: TsirType): boolean => ["num", "str", "bool", "lit", "undef", "null"].includes(t.k) || (t.k === "option" && hasTerm(t.some)) || (t.k === "array" && hasTerm(t.elem))
 
 /** How the text names a library function without a body. */
@@ -134,11 +137,12 @@ const DEFINITION = "^(?:partial |noncomputable |private )*"
 function emittedText(translation: Translation, modules: readonly TsirModule[]): { readonly readsClock: (lean: string) => boolean; readonly reachesOpaque: (lean: string) => boolean } {
   const bodies = new Map<string, string>()
   for (const m of modules) {
-    const text = translation.files[translation.modules.get(m.path)!.file]!
+    const { file, lean } = translation.modules.get(m.path)!
+    const text = translation.files[file]!
     for (const d of [...m.functions, ...m.constants]) {
       const entry = translation.declarations.get(d.id)
       if (entry?.status !== "emitted") continue
-      const at = text.search(new RegExp(`${DEFINITION}def ${escaped(entry.lean.split(".").pop()!)}[ \\n:{(]`, "m"))
+      const at = text.search(new RegExp(`${DEFINITION}def ${escaped(entry.lean.slice(lean.length + 1))}[ \\n:{(]`, "m"))
       const rest = text.slice(at + 4)
       const end = rest.search(new RegExp(`${DEFINITION}(?:def|theorem|end|structure|inductive|abbrev|mutual) `, "m"))
       bodies.set(entry.lean, at < 0 ? OPAQUE : text.slice(at, end < 0 ? undefined : at + 4 + end))
@@ -214,6 +218,31 @@ async function plainCopy(path: string): Promise<{ readonly path: string; readonl
 interface Call {
   readonly fn: TsirFunction
   readonly args: readonly unknown[]
+  readonly made?: MadeBy
+}
+
+/** The constructor of the object that a method or a get accessor is called on. The first arguments of the call are those of the constructor. */
+interface MadeBy {
+  readonly maker: TsirFunction
+  readonly args: number
+  readonly rest?: true
+}
+
+/** No call is made: a class that inherits its constructor has none of its own in the TSIR, and one that the translator refuses is not in Lean. */
+export const NO_OBJECT = "no object: Lean has no constructor of its class"
+
+/** Node takes an object of the class for such a member and no record of its fields, so the constructor makes one on both sides, as in `drt`
+ * (T-P6-610). `undefined`: `fn` is no such member. */
+function makers(modules: readonly TsirModule[], translation: Translation): (fn: TsirFunction) => MadeBy | typeof NO_OBJECT | undefined {
+  const functions = new Map(modules.flatMap((m) => m.functions).map((fn) => [String(fn.id), fn] as const))
+  const made = new Map(translation.oracle.flatMap((entry) => (entry.made === undefined ? [] : [[entry.made.member, entry.made] as const])))
+  return (fn) => {
+    const by = made.get(fn.id)
+    if (by === undefined) return undefined
+    const maker = functions.get(fn.id.replace(/[^.]*$/, "constructor"))
+    if (maker === undefined || translation.declarations.get(maker.id)?.status !== "emitted") return NO_OBJECT
+    return { maker, args: by.args, ...(by.rest === true ? { rest: true } : {}) }
+  }
 }
 
 const LIMITS_MS = [1000, 10_000] as const
@@ -227,7 +256,7 @@ async function runNode(path: string, calls: readonly Call[], patient: (id: strin
   const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = first): Promise<readonly TsOutcome[]> => {
     const runner = openTsRunner(file, { timeoutMs, isolation: "per-module", settleMs: 5 })
     try {
-      return await runner.run(some.map(({ fn, args }) => ({ exportName: fn.name, kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
+      return await runner.run(some.map(({ fn, args, made }) => ({ exportName: exportNameOf(fn), kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(made === undefined ? {} : { made: { args: made.args, ...(made.rest === true ? { rest: true } : {}) } }), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
     } finally {
       runner.close()
     }
@@ -314,12 +343,16 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules)
   const emitted = emittedText(translation, modules)
+  const madeBy = makers(modules, translation)
   const rows = new Map<string, Row>()
   const before = new Set(done)
   await round(options, (fn) => !before.has(fn.id))
   for (const id of rows.keys()) done.add(id)
   const never = new Set([...rows].filter(([, row]) => row.stopped > 0 && sawNothing(row)).map(([id]) => id))
-  if (never.size > 0) await round({ ...options, seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => fn.params.length > 0 && never.has(fn.id))
+  if (never.size > 0) await round({ ...options, seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => {
+    const made = madeBy(fn)
+    return never.has(fn.id) && made !== NO_OBJECT && paramsOf(fn, made).length > 0
+  })
   return [...rows].map(([id, row]) => {
     const { same, stopped, quiet, ran, tooLarge, faults, unasked } = row
     return { id, how: howOf(row), same, stopped, quiet, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
@@ -327,7 +360,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
 
   async function round({ seed, cases, patient = () => false, limits = LIMITS_MS }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
     const prints: string[] = []
-    const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
+    const asked: { readonly id: string; readonly text: string; readonly node: string; readonly threw: boolean; readonly wants: "same" | "stop" | "no throw" }[] = []
 
     for (const m of modules) {
       if (!exists(join(REPO, m.path))) continue
@@ -336,9 +369,15 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         if (!picked(fn)) continue
         const row: Row = rows.get(fn.id) ?? { same: 0, stopped: 0, quiet: 0, ran: 0, tooLarge: 0, unanswered: new Map(), faults: [], unasked: [] }
         rows.set(fn.id, row)
+        const made = madeBy(fn)
+        if (made === NO_OBJECT) {
+          row.unanswered.set(NO_OBJECT, 1)
+          continue
+        }
+        const params = paramsOf(fn, made)
         try {
-          const sets = fn.params.length === 0 ? [[]] : fc.sample(fc.tuple(...fn.params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed, numRuns: cases })
-          for (const args of sets) calls.push({ fn, args })
+          const sets = params.length === 0 ? [[]] : fc.sample(fc.tuple(...params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed, numRuns: cases })
+          for (const args of sets) calls.push({ fn, args, ...(made === undefined ? {} : { made }) })
         } catch (error) {
           row.noValue = general(`no value of its parameters: ${(error as Error).message}`)
         }
@@ -346,7 +385,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
       if (calls.length === 0) continue
       const outcomes = await runNode(join(REPO, m.path), calls, patient, limits)
       outcomes.forEach((o, i) => {
-        const { fn, args } = calls[i]!
+        const { fn, args, made } = calls[i]!
         const row = rows.get(fn.id)!
         const entry = translation.declarations.get(fn.id)
         if (o.k !== "returned" && o.k !== "threw") {
@@ -365,11 +404,14 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           else row.ran++
         }
         if (fn.effects.async) return alone("it is async")
-        if (emitted.readsClock(entry.lean)) return alone("it reads the clock")
-        if (emitted.reachesOpaque(entry.lean)) return alone("it reaches a library function without a body")
-        let terms: string
+        const maker = made === undefined ? undefined : translation.declarations.get(made.maker.id)
+        const names = [entry.lean, ...(maker?.status === "emitted" ? [maker.lean] : [])]
+        if (names.some(emitted.readsClock)) return alone("it reads the clock")
+        if (names.some(emitted.reachesOpaque)) return alone("it reaches a library function without a body")
+        let terms: readonly string[]
         try {
-          terms = args.map((arg, k) => `(${print(arg, fn.params[k]!.type)})`).join(" ")
+          const params = paramsOf(fn, made)
+          terms = args.map((arg, k) => ` (${print(arg, params[k]!.type)})`)
         } catch {
           return alone("a parameter has no Lean term")
         }
@@ -389,20 +431,26 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
             if (kept !== undefined) answer = `if v == (${kept} : type_of% v) then "same" else "value"`
           }
         }
-        prints.push(`"@${prints.length} " ++ (match (show TsLean.JsResult TsLean.TslValue _ from ${entry.lean} ${terms}).run with | some (.ok v) => ${answer} | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
-        asked.push({ id: fn.id, text, node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
+        const run = (call: string, error: string, ok: string, thrown: string): string =>
+          `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | some (.error (.model _)) => "model" | some (.error _) => "${thrown}" | none => "no end")`
+        const call = (some: readonly string[]): string => run(`${entry.lean}${some.join("")}`, "TsLean.TslValue", `v) => ${answer}`, "throws")
+        const asks = made === undefined ? call(terms)
+          : run(`${names[1]}${terms.slice(0, made.args).join("")}`, made.maker.throws === null ? "TsLean.TslValue" : "_", `self) => ${call([" self", ...terms.slice(made.args)])}`, "no object")
+        prints.push(`"@${prints.length} " ++ ${asks}`)
+        asked.push({ id: fn.id, text, threw: o.k === "threw", node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
       })
     }
 
     if (asked.length > 0) {
       const { output } = await lean(programText(translation, modules), { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
-      const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
+      const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no object|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
       const errors = output.split("\n").filter((line) => line.includes("error"))
-      asked.forEach(({ id, text, node, wants }, i) => {
+      asked.forEach(({ id, text, node, threw, wants }, i) => {
         const row = rows.get(id)!
         const answer = answers.get(i)
         if (answer === undefined) row.faults.push(`${text}: Node ${node}, and Lean gives no answer: ${(errors[0] ?? "no error").slice(0, 300)}`)
-        else if (answer === "model") row.stopped++
+        // The constructor may say that it throws, and the member still that it does not.
+        else if (answer === "model" || (answer === "no object" && threw)) row.stopped++
         else if (answer === "same") row.same++
         else if (answer === "value" && wants === "no throw") row.quiet++
         else row.faults.push(`${text}: Node ${node}, Lean ${answer === "value" ? "another value" : answer}`)

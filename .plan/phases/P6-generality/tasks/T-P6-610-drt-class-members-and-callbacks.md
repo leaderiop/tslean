@@ -172,3 +172,11 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T19:54Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `scripts/throw-free.mjs`: its text says what the list `not-compared.json` is for.
+
+### 2026-12-29T19:56Z · obj-O6 · note (done stays until the new commit is read; PROTOCOL M3)
+- The check `throw-free` of the gate was red on 137215563. `throw-free` called a method or a get accessor with a record as its first argument, which the runner answers with "not-callable"; 17 members of the new fixture `drt-blind-spots/members.ts` met that. Three faults of the comparison, repaired in `packages/translate/test/support/throw-free.ts`:
+  - the constructor makes the object of a member, on both sides, as in `drt`. Where Lean has no constructor of the class (an inherited one, a refused one) no call is made, and the reason is `no object: Lean has no constructor of its class`, which needs its entry in the list like every other;
+  - the export is asked by `exportNameOf`: with a class as the default export and another one under its name, the wrong class ran (`Positive.isOne` of `drt-blind-spots`, Node true and Lean false);
+  - the Lean text of a member was looked up under a part of its name and not found, so every member counted as one that reaches a library function without a body, and only its throw was compared.
+- `TZ=UTC node --experimental-strip-types scripts/throw-free.mjs`, all programs, on this commit: exit 0, 0 functions with a fault. No function that is compared for the first time gives another value than Node. 41 functions are named "COMPARED BY NOW": the landing takes them off the list with `--write`.
+- The list: 19 entries keep their function and get the new reason instead of "Node: not-callable"; 8 are new, all with the new reason: five members of `Longer` (`drt-blind-spots`) and three of `Wider`, a new class of the fixture. `drt` does not run them either, for the same reason.

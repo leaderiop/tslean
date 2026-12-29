@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
-import { type Compared, LIST_LIMIT, TEXT_LIMIT, UNASKED, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
+import { type Compared, LIST_LIMIT, NO_OBJECT, TEXT_LIMIT, UNASKED, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -49,11 +49,18 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       slow: "throw alone: it reaches a library function without a body",
       adder: "throw alone: its result has no copy",
       grown: `not compared: ${TEXT_LIMIT}`,
+      "Range.constructor": "throw alone: its result has no term that Lean compares",
+      "Range.inOrder": "value",
+      "Range.counts": "value",
+      "Above.next": "value",
+      "Wider.inOrder": `not compared: ${NO_OBJECT}`,
+      "Wider.counts": `not compared: ${NO_OBJECT}`,
+      "Wider.above": `not compared: ${NO_OBJECT}`,
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
     expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
     // A wrong claim is met, and so is a right one: a comparison in which every call stops says nothing.
-    for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf"]) {
+    for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf", "Range.inOrder", "Range.counts", "Above.next"]) {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
@@ -65,6 +72,21 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     const of = async (patient: boolean) => named(await compareThrowFree(await modules(), { ...OPTIONS, cases: 2, patient: (id) => patient && id.endsWith("#slow"), limits: [30, 20_000] })).get("slow")
     expect(await of(false)).toMatchObject({ how: { k: "not compared", why: "Node: does not end" }, ran: 0 })
     expect(await of(true)).toMatchObject({ how: { k: "throw alone" }, ran: 2 })
+  })
+
+  it("is found when it is a member, or the constructor of its object, and Lean gives another value", async () => {
+    const never = changed(await modules(), "Range.inOrder", (fn) => ({ ...fn, body: [{ k: "return", value: { k: "lit", value: false, type: fn.result, span: fn.span } }] as unknown as TsirFunction["body"] }))
+    const no = named(await compareThrowFree(never, OPTIONS)).get("Range.inOrder")!
+    expect(no.same).toBe(0)
+    expect(no.faults.join("\n")).toMatch(/#Range\.inOrder\(.*\): Node true, Lean another value/)
+    // The constructor without its test: Node still throws, and Lean has an object.
+    const row = named(await compareThrowFree(changed(await modules(), "Above.constructor", unsaid), OPTIONS)).get("Above.next")!
+    expect(row.same).toBeGreaterThan(0)
+    expect(row.faults).not.toEqual([])
+    for (const fault of row.faults) expect(fault).toMatch(/#Above\.next\(.*Node throws .*low.*Lean another value/)
+    // And with one that throws at every call.
+    const always = changed(await modules(), "Above.constructor", (fn) => ({ ...fn, body: (fn.body[0] as unknown as { readonly then: TsirFunction["body"] }).then }))
+    expect(named(await compareThrowFree(always, OPTIONS)).get("Above.next")!.faults.join("\n")).toMatch(/#Above\.next\(.*Lean no object/)
   })
 
   it("is found when it throws", async () => {

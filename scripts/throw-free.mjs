@@ -12,7 +12,8 @@
  *
  * `not-compared.json` beside the fixture lists each function with a call that Node does not answer (it does not load, or gives what has no copy; it
  * does not end, when that is so for each call), each that throws in Node where Lean has a library function without a body, so that nothing says whether
- * the model fails first, and each that ends at the greatest size of a list, or at each call at that of a text. The list excuses that one reason and
+ * the model fails first, each that ends at the greatest size of a list, or at each call at that of a text, and each member of a class whose
+ * constructor Lean does not have. The list excuses that one reason and
  * nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has for another reason, is a
  * fault. One that is compared by now is named, and so is one that no program has any more (seen without `--only`); `--write` takes both out. One whose
  * reason changes with the load of the machine (no end, a greatest size) stays. A function whose type has no value that can be written down is counted

@@ -45,3 +45,29 @@ export function grown(n: number): number {
 /** The two that throw, and say so. The tests take the word away. */
 export function checked(n: number): number { if (n > 0) throw new RangeError("large"); return n }
 export function tooMany(n: number): number { if (n > 0) throw new RangeError("Invalid array length"); return n }
+/** Its members need an object, and the constructor makes one: a record drawn field by field could have `low` above `high`. */
+export class Range {
+  readonly low: number
+  readonly high: number
+  readonly others: number
+  constructor(a: number, b: number, ...others: readonly string[]) {
+    this.low = a < b ? a : b
+    this.high = a < b ? b : a
+    this.others = others.length
+  }
+  get inOrder(): boolean { return !(this.high < this.low) }
+  counts(n: number, ...more: readonly string[]): number { return this.others + n + more.length }
+}
+/** Its constructor throws, and says so. The member throws nothing. */
+export class Above {
+  readonly n: number
+  constructor(n: number) {
+    if (n < 1) throw new RangeError("low")
+    this.n = n
+  }
+  get next(): number { return this.n + 1 }
+}
+/** It has no constructor of its own. */
+export class Wider extends Range {
+  get above(): boolean { return this.low < this.high }
+}
