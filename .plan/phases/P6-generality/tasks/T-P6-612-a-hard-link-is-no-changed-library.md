@@ -62,3 +62,9 @@ The result is wrong in the safe direction: `verify` refuses what is true, and cl
 - **What the collision did on 2026-12-29:** red once each in `verify.test.ts`, `verify-shipped-build.test.ts` and `lean-wall-reach.test.ts` with the known sentence. `lean-wall.test.ts:341` was red once with an output that was cut; the same line is red with the known sentence when a program beside it makes a hard link, and the file is green alone three times.
 - **Ran:** type check of the packages; 317 tests in 7 files that read a lakefile; `check-ccr`, `check-links`, `spec-changes --check`.
 - **Not done:** `verify.test.ts` and `verify-shipped-build.test.ts` together three times; the gate. `lakefile.toml` is an input of nearly every kept result, so the gate runs nearly everything.
+
+### 2026-12-29T09:07Z — the gate is green, for the reviewer [obj-O7]
+- **Head:** d6e3ece73 on `tsl/T-P6-612`, worktree `/home/yopu/Project/Perso/tsl-O7-591`: the same two commits, laid on main with T-P6-591.
+- **Gate without a merge:** green, 34 checks on tree 788459576, among them the translate suite, the cli suite, `features` and both DRT checks.
+- `verify.test.ts` and `verify-shipped-build.test.ts` together: three times green, 32 of 32 each.
+- Next: a reviewer. Nothing is merged.
