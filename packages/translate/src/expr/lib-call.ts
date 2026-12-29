@@ -6,6 +6,7 @@ import { arg, ascribed, bindMonadic, declsOf, pure, render, tyOf } from "../emis
 import type { Emission } from "../emission.ts"
 import { FACADE } from "../facade.ts"
 import type { FacadeEmission } from "../facade.ts"
+import { mayBeAList } from "../flat-elements.ts"
 import { app, ident, raw } from "../leandoc.ts"
 import { listItem, listTerm } from "../literal-size.ts"
 import { projName } from "../names.ts"
@@ -46,6 +47,12 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   if (FACADE[form].tupleElements === "refused" && receiverType !== null && receiverType.k === "array" && tupleOf(receiverType.elem, ctx) !== undefined) {
     return refuse("TSL-E500", `the library call \`${expr.model}\` over tuple elements has no emission (JavaScript flattens a tuple's members; the row takes a list of lists)`)
   }
+  const element = FACADE[form].otherElements === "kept" && receiverType !== null && receiverType.k === "array" ? receiverType.elem : undefined
+  const kept = element !== undefined && element.k !== "array"
+  const list = kept ? mayBeAList(element, declsOf(ctx)) : undefined
+  if (list !== undefined) {
+    return refuse("TSL-E500", `the library call \`${expr.model}\` has no emission here: an element may be ${list}, JavaScript takes apart each element that is a list, and the type does not say which are`)
+  }
   if (FACADE[form].tupleArgument === "refused" && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
     return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
   }
@@ -61,6 +68,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   const wraps = chain !== undefined && memberResult.k !== "option"
   const rowResult = wraps && resultType.k === "option" ? memberResult : resultType
   const rowCall = (receiverTerm: string | null): FacadeEmission => {
+    if (kept && receiverTerm !== null) return { fn: receiverTerm, monadic: false, args: [] }
     const emitted = FACADE[form].emit({
       form,
       model: expr.model,

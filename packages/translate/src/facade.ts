@@ -69,6 +69,9 @@ export interface FacadeRow {
   /** The row takes a list of LISTS, so a receiver whose elements are tuples has no emission: a tuple is an array in
    * JavaScript and a product in Lean. */
   readonly tupleElements?: "refused"
+  /** The row takes a list of lists, and JavaScript keeps an element that is no list: over a type of which no value is a list, the call is its
+   * receiver (T-P6-642). */
+  readonly otherElements?: "kept"
   /** The row appends a LIST, so an argument that is a tuple has no emission, for the same reason. */
   readonly tupleArgument?: "refused"
   /** The term names no type of its own, so it is emitted with the Lean type of the call's result (`(fn : T)`, C03.25). */
@@ -207,7 +210,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.reduce": receiverLast("TsLean.Array.reduceM"),
   "Array.reduce:idx": receiverLast("TsLean.Array.reduceIdxM"),
   // `xs.flat()` (depth 1): pure. It flattens the members that are arrays, tuples included (T-CHK-06 audit).
-  "Array.flat": { ...pureFirst("TsLean.Array.flat"), tupleElements: "refused" },
+  "Array.flat": { ...pureFirst("TsLean.Array.flat"), tupleElements: "refused", otherElements: "kept" },
   // `xs.slice(b?, e?)`: clamped relative bounds, BOTH explicit in the facade: an absent start is `0` and an absent
   // end is `xs.length` (ECMA-262 §23.1.3.27 steps 3-9). Fallible on a `frac` bound.
   "Array.slice": {
