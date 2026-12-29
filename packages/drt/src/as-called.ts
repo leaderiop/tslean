@@ -94,7 +94,7 @@ function turnKeys(record: object): boolean {
   return Object.keys(record).some((key, i) => key !== before[i])
 }
 
-const isObject = (x: unknown): x is object => x !== null && typeof x === "object"
+const hasParts = (x: unknown): x is object => x !== null && typeof x === "object"
 
 /** Makes every two equal objects in `args` ONE object, and says whether there were any. `args` is changed in place: it holds no
  * object twice yet and belongs to the call. `apart`: the parameters the declaration writes, whose arguments stay as they are,
@@ -116,7 +116,7 @@ export function shareEqual(args: unknown[], apart: readonly number[]): boolean {
   const firstOf = function* (x: object): Walk<object> {
     const parts: string[] = []
     const part = function* (value: unknown, put: (first: object) => void): Walk<void> {
-      if (!isObject(value)) return void parts.push(String(numberOf(value)))
+      if (!hasParts(value)) return void parts.push(String(numberOf(value)))
       const first = yield* deeper(firstOf(value))
       if (first !== value) put(first)
       parts.push(String(numberOf(first)))
@@ -151,6 +151,6 @@ export function shareEqual(args: unknown[], apart: readonly number[]): boolean {
     shared = true
     return first
   }
-  args.forEach((arg, i) => { if (!apart.includes(i) && isObject(arg)) args[i] = walked(firstOf(arg)) })
+  args.forEach((arg, i) => { if (!apart.includes(i) && hasParts(arg)) args[i] = walked(firstOf(arg)) })
   return shared
 }
