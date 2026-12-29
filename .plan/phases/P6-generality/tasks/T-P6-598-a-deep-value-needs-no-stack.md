@@ -19,6 +19,15 @@ touches:
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/src/effect-gate.ts"
   - "packages/drt/test/deep-values.test.ts"
+  - "packages/cli/src/lean-comparison.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/tsir/src/graph.ts"
+  - "packages/tsir/test/deep-values.test.ts"
+  - "packages/tsir/test/value.codec.test.ts"
+  - "spec/behaviors/006-p4-drt.md"
+  - "spec/changes/CCR-EL-598.md"
+  - "spec/components/009-drt-encoding.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
