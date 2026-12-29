@@ -484,6 +484,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/unknown-passthrough-params.test.ts",
   "packages/translate/test/unknown-record-entries.test.ts",
   "tests/affected-tests.test.ts",
+  "tests/asked-rows.test.ts",
   "tests/blocking-calls-guard.test.ts",
   "tests/compare-outputs.test.ts",
   "tests/census-generality-fresh.test.ts",

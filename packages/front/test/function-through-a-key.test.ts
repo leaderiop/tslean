@@ -7,6 +7,7 @@ import { extractTypeValid } from "../src/extract.ts"
 import { BUILT_FIRST, PROGRAMS } from "./support/function-keys.ts"
 import { BUILT_INS } from "./support/members-given.ts"
 import { programConfig } from "./support/program-config.ts"
+import { askedRows } from "../../../tests/support/asked-rows.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-461: what is read under a key that the source does not fix can be Function, and a call of it runs any text. Node runs each program,
@@ -39,7 +40,16 @@ const REPO = fileURLToPath(new URL("../../..", import.meta.url))
 const root = mkdtempSync(join(tmpdir(), "tsl-function-key-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 const folder = (at: number): string => join(root, String(at))
-let ran: { readonly given: readonly unknown[]; readonly functions: Readonly<Record<string, readonly string[]>> }
+interface Ran {
+  readonly given: readonly unknown[]
+  readonly functions: Readonly<Record<string, readonly string[]>>
+}
+/** What Node gives for the programs of these numbers, all in one process. */
+function inNode(ats: readonly number[]): Ran {
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(ats.map((at) => [pathToFileURL(join(folder(at), "a.ts")).href, PROGRAMS[at]!.node]))])
+  expect(code, stderr).toBe(0)
+  return JSON.parse(stdout) as Ran
+}
 
 beforeAll(() => {
   for (const [at, { text, other }] of PROGRAMS.entries()) {
@@ -48,14 +58,17 @@ beforeAll(() => {
     if (other !== undefined) writeFileSync(join(folder(at), "b.ts"), other)
     writeFileSync(join(folder(at), "tsconfig.json"), programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }))
   }
-  const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify(PROGRAMS.map(({ node }, at) => [pathToFileURL(join(folder(at), "a.ts")).href, node]))])
-  expect(code, stderr).toBe(0)
-  ran = JSON.parse(stdout) as typeof ran
 })
 
 describe("Function out of keys that nobody knows", () => {
+  const given = new Map<number, unknown>()
+  beforeAll(({}, suite) => {
+    const ats = askedRows([...PROGRAMS.keys()], (at) => PROGRAMS[at]!.name, suite)
+    for (const [i, value] of inNode(ats).given.entries()) given.set(ats[i]!, value)
+  })
+
   it.each(PROGRAMS.map(({ name, node, status }, at) => [name, at, node, status] as const))("%s", async (_, at, node, status) => {
-    expect(ran.given[at]).toBe(node)
+    expect(given.get(at)).toBe(node)
     const { outcomes, program } = await extractTypeValid(join(folder(at), "tsconfig.json"), { repoRoot: folder(at) })
     expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe(status === "conditional" ? "extracted" : status)
     // The entry stands at the claim that needs it, and names the line of the read.
@@ -74,14 +87,15 @@ it.each(BUILT_FIRST)("sees %s, which Node runs once it is built", async (name, t
   const built = runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", at])
   expect(built.code, built.stdout).toBe(0)
   const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", RUN, JSON.stringify([[pathToFileURL(join(at, "out/a.js")).href, 2]])])
-  expect((JSON.parse(stdout) as typeof ran).given, stderr).toEqual([2])
+  expect((JSON.parse(stdout) as Ran).given, stderr).toEqual([2])
   const { outcomes } = await extractTypeValid(join(at, "tsconfig.json"), { repoRoot: at })
   expect(outcomes.find((o) => o.decl.endsWith("#read"))!.status).toBe("refused")
 })
 
 describe("the table of what gives members back (T-P6-497)", () => {
+  let withoutPrograms: Ran | undefined
   it.each(["Object", "Reflect", "JSON", "Proxy"])("answers for every function of %s that Node has", (owner) => {
-    const functions = ran.functions[owner]!
+    const functions = (withoutPrograms ??= inNode([])).functions[owner]!
     expect(functions.length).toBeGreaterThan(0)
     expect(functions.filter((name) => !(name in BUILT_INS[owner as keyof typeof BUILT_INS]))).toEqual([])
   })

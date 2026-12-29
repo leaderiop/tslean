@@ -508,10 +508,13 @@ const verdictOf = async (dir: string) => {
 }
 
 describe("a value that a package is given and gives", () => {
-  let inNode: readonly number[] = []
   const dirs = new Map<string, string>()
   beforeAll(() => {
     for (const { name, files } of ROWS) dirs.set(name, write(name, files))
+  })
+
+  // Node runs all of them in one process, for this row alone: no other row reads what it gave.
+  it("changes the state in Node, or leaves it, as the rows say", { timeout: 90_000 }, () => {
     const script = `const out = []
 for (const at of JSON.parse(process.argv[1])) {
   const m = await import(at)
@@ -522,10 +525,7 @@ for (const at of JSON.parse(process.argv[1])) {
 process.stdout.write(JSON.stringify(out))`
     const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", script, JSON.stringify([...dirs.values()].map((dir) => pathToFileURL(join(dir, "a.ts")).href))])
     expect(code, stderr).toBe(0)
-    inNode = JSON.parse(stdout) as readonly number[]
-  }, 90_000)
-
-  it("changes the state in Node, or leaves it, as the rows say", () => {
+    const inNode = JSON.parse(stdout) as readonly number[]
     expect(ROWS.map(({ name }, i) => [name, inNode[i]])).toEqual(ROWS.map(({ name, node }) => [name, node]))
   })
 
