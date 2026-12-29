@@ -8,7 +8,7 @@ export class TypeofTests {
   /** By block and name, the first `if` in it that leaves unless the name holds a value of that kind. */
   readonly #guards = new Map<Node, ReadonlyMap<string, { readonly pos: number; readonly kind: string }>>()
 
-  /** What `typeof` gives of a name at `use`, where such a test was true on the way there. The name is never written again after it got its
+  /** The kind of primitive that a name holds at `use`, where such a test was true on the way there. The name is never written again after it got its
    * value: who asks has to know that. `scope`: what the name is declared in; further out the name is that of another variable. */
   kind(use: Node, scope: Node): string | undefined {
     const name = textOf(use)!
@@ -48,7 +48,8 @@ export class TypeofTests {
   }
 }
 
-/** By name what `typeof` gives of it where `condition` comes out as `outcome`, if that is known. */
+/** By name what `typeof` gives of it where `condition` comes out as `outcome`, if that is known and is no function and no object. (Who asks may take
+ * any answer as "no function": `function-through-a-key.ts`.) */
 function testedBy(condition: Node, outcome: boolean): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
   const queue = [{ condition, outcome }]
@@ -63,7 +64,8 @@ function testedBy(condition: Node, outcome: boolean): ReadonlyMap<string, string
     const [left, right] = [strip(view.left), strip(view.right)]
     const [asked, text] = left.kind === SyntaxKind.TypeOfExpression ? [left, right] : [right, left]
     const tested = asked.kind === SyntaxKind.TypeOfExpression ? strip((asked as unknown as { readonly expression: Node }).expression) : undefined
-    if (tested?.kind === SyntaxKind.Identifier && text.kind === SyntaxKind.StringLiteral) found.set(textOf(tested)!, textOf(text)!)
+    const kind = textOf(text) ?? ""
+    if (tested?.kind === SyntaxKind.Identifier && text.kind === SyntaxKind.StringLiteral && PRIMITIVE_KINDS.has(kind)) found.set(textOf(tested)!, kind)
   }
   return found
 }
@@ -73,3 +75,5 @@ function leaves(statement: Node): boolean {
   if (statement.kind === SyntaxKind.Block) return children(statement).some(leaves)
   return statement.kind === SyntaxKind.ReturnStatement || statement.kind === SyntaxKind.ThrowStatement || statement.kind === SyntaxKind.ContinueStatement || statement.kind === SyntaxKind.BreakStatement
 }
+
+const PRIMITIVE_KINDS: ReadonlySet<string> = new Set(["string", "number", "boolean", "bigint", "symbol", "undefined"])
