@@ -3,7 +3,7 @@ id: T-P6-584
 title: "The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-28T23:59Z
 size: M
@@ -60,10 +60,10 @@ T-P6-512 found that the census counts each file alone: 112 of 986, against 115 o
 4. Say of tempo, zod, luxon and the others whether a published number stands for files alone or for the whole project.
 
 ## Acceptance criteria
-- [ ] The command gives the same bytes twice, and with another commit or a changed file in `../qadi`
-- [ ] The step is red for a changed number, a file of another commit and a run that fails; its cost is in the handoff
-- [ ] The guard is red for a number of qadi typed into a live document, and for a block that is not what the file says
-- [ ] Point 4 is answered in the handoff
+- [x] The command gives the same bytes twice, and with another commit or a changed file in `../qadi`
+- [x] The step is red for a changed number, a file of another commit and a run that fails; its cost is in the handoff
+- [x] The guard is red for a number of qadi typed into a live document, and for a block that is not what the file says
+- [x] Point 4 is answered in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -122,3 +122,13 @@ Steps 89 and 71 cannot give the answer: 89 opens std-semver and tempo only, 71 o
 - The folder of the unpublished census is still made: `measureE2e` makes its `cacheDir`, which is that folder.
 - Run by me on ad27706f3: `qadi-publish` 15, `qadi-e2e-fresh` 5, `qadi-figure-guard` 7, `step-record` 141, `test-tree-purity` 37, all green. Not run by me: the generator, the step, the mutants of the author.
 - `done` waits for T-P6-512. After it the file and the documents are made again; a head that changes only those numbers and context needs no new review, and the step has to be green on it.
+
+### 2026-12-29T13:01Z · obj-O7-rev-421 · review → done
+- Verdict: done at 65db9273e, which stands on T-P6-512 (eaa8446df) and on the main that has T-P6-498 and T-P6-589.
+- The three approved commits are the same: `git range-diff` finds no difference against ad27706f3.
+- **1889a3721** makes `qadi-e2e.json` again: still 115 of 995, so no document changes. One translated type more (592), other names for unnamed unions, one refusal with another code.
+- **89d24b15d** follows T-P6-589: a run marks its record before it starts, and only a green end takes the mark away. So a run that is killed leaves no record that counts either, which was open in the entry before. Step 88 names `marks.mjs`; the row of the red ends asks that Lean is asked again, not that the file is gone.
+- **65db9273e**: two lines in the rules of the gate. A change of `marks.mjs` asks for step 88, and the plan checks run `qadi-figure-guard`, which reads `.plan/OBJECTIVES.md`. I had approved 89d24b15d without running `gate-table`, which was red there; the author found it.
+- Run by me on 65db9273e: `gate-table`, `ci-scope` and `qadi-figure-guard` with GitHub's variables, 90 of 90; `check-gate-readers --any` ok. On 89d24b15d: `qadi-publish`, `qadi-figure-guard`, `tsl-census-*` and `step-record`, 180 of 180.
+- By the author's word: step 88 green on 65db9273e, steps 88 and 71 on 89d24b15d. On 89d24b15d step 88 took Lean's answer from the record of 1889a3721, where Lean was asked (77 s); between the two only the step, a comment and a test changed. `settle(true)` planted: 7 of 15 rows red.
+- Not run: the gate. `--touches-diff` names the two files of T-P6-512 as long as that is not on main.
