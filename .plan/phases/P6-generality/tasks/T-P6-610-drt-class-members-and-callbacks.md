@@ -12,6 +12,7 @@ depends_on: [T-P6-313]
 human_gate: null
 touches:
   - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
   - "lean/TsLean/Oracle.lean"
   - "lean/TsLean/Tests/Oracle.lean"
@@ -102,3 +103,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T17:42Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/cli/test/golden/corpus.report.digest.json`: the report of the corpus says of `Directory.findUser` and `SignatureHistory.signaturesFor` that they are compared themselves, no longer through a function that uses the class. All claims in the digest are the same; its size and hash are not.
+
+### 2026-12-29T18:26Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `.reports/tsl/verify/report.json`: the command of §7 writes it together with the digest. Found by ab8aa09ce4c03d8c2.
