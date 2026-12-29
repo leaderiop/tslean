@@ -85,3 +85,16 @@ Check-step 80 fails on such a function by itself, so main was covered while that
 - Deviations: a flaky divergence is no refutation, the function is "not compared". Agreeing cases beside failures of the harness: not compared. The other warnings of a DRT run (outside ratio, clock, depth, cut short) take no claim away.
 - Open: `clash` itself is refused by T-P6-490 when that lands; the row then needs another program with a real divergence.
 - Next: review
+
+### 2026-12-29T10:57Z · obj-O2 · review → review
+- Did: the two remarks of the review and the rebase onto the repaired T-P6-604: `tsl/T-P6-607-on-604b`, a09bb4cbb (its own commits are the last four). (1) A listed divergence counts whether or not `functions` has its declaration, and the counts of two entries of one key are added. (2) A divergence for which the project has no translated function fails the verdict; verify names it in a line of its own and in the last one, and the report has `unplacedDivergences`, a key that is there only then. One of a module of the project whose TSIR has changed since stays with STALE COMPARISON.
+- Acceptance: rows for (1), and for a function, an untranslated declaration and a module that the project does not have. Eleven test files: 1,109 of 1,109.
+- Tree: clean
+- Baseline-only: none
+- Probes: ten mistakes, each red (one was green at first: the row named a type that is not in the project).
+- Regenerated artifacts: none
+- Flakes: none seen
+- Evidence: `spec/components/013-tsl-report.md` §2.3, CCR-EL-607. `report` already fails when the DRT report's own verdict is not `pass`.
+- Deviations: none
+- Open: what T-P6-604 says of a stopped worker goes through `notJudged`, so it arrives as not compared.
+- Next: review; the first acceptance row from the shell on the final head.
