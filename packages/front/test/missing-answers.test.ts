@@ -209,3 +209,20 @@ describe("resolvedSignature", () => {
     })
   })
 })
+
+describe("a constraint that is written and not given", () => {
+  it("never types the elements of a value whose iterator the program adds", async () => {
+    const target: Target = { fixture: "library-signature" }
+    const base = await run(target, undefined, true)
+    const asked = base.keys.flatMap((key, i) => (/^baseConstraint @ src\/lower\/expr\/member-sources\.ts/.test(key) ? [i] : []))
+    expect(asked.length).toBeGreaterThan(0)
+    for (const at of asked) expect(entryFailures(base, await run(target, at, false, false, "kept", "none"))).toEqual([])
+  }, 60_000)
+})
+
+describe("a name that TypeScript does not find, in a line whose error is silenced", () => {
+  it("has no symbol, and is refused as such", async () => {
+    const { outcomes } = await run({ fixture: "effects" }, undefined)
+    expect(outcomes["v:packages/front/test/fixtures/effects/input.ts#ignored"]).toBe("refused:TSL-E213")
+  }, 60_000)
+})

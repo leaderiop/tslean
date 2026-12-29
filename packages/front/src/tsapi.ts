@@ -597,9 +597,8 @@ function decodeTypeFacts(checker: TsChecker, type: Type): TypeFacts {
   if (has(f, TypeFlags.Void)) out.add("void")
   // Error types carry the `Any` bit too; the intrinsic name is the discriminator.
   if (has(f, TypeFlags.Any)) {
-    // Every `Any`-bit type is `any` or `error`: an intrinsic name other than "any"
-    // ("error", "unresolved", "intrinsic", ...) is an unusable type, never a usable one.
-    out.add(v.intrinsicName === "any" ? "any" : "error")
+    // Every `Any`-bit type is `any` or `error`.
+    out.add(isUnusable(type) ? "error" : "any")
   }
   if (has(f, TypeFlags.Unknown)) out.add("unknown")
   if (has(f, TypeFlags.Never)) out.add("never")
@@ -657,6 +656,9 @@ function tupleKind(flag: number): TupleElementKind {
   if (has(flag, ElementFlags.Optional)) return "optional"
   return "required"
 }
+
+/** An intrinsic name other than "any" ("error", "unresolved", "intrinsic", ...) is an unusable type, never a usable one. */
+const isUnusable = (type: Type | undefined): boolean => type !== undefined && has(view(type).flags, TypeFlags.Any) && view(type).intrinsicName !== "any"
 
 /** Where a name has no symbol: the labels, and the names of the elements of a tuple type. */
 const WITHOUT_SYMBOL: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement, SyntaxKind.NamedTupleMember])
@@ -763,7 +765,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
   }
 
   /** Whether an answer "no symbol" at `node` is wrong. A name in a program that type-checks has a symbol, but for a label, the name of a
-   * tuple's element, and a member that the type of its holder does not list (of an `any`). */
+   * tuple's element, and a member that the type of its holder does not list (of an `any`). One that TypeScript did not find, in a line
+   * whose error is silenced, has an error for its type. */
   const hasSymbol = (node: Node): boolean => {
     // An access has the symbol of its name.
     if (node.kind === SyntaxKind.PropertyAccessExpression) return hasSymbol((node as unknown as { readonly name: Node }).name)
@@ -774,7 +777,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const holder = typeAtNode(parent.expression!)
       return holder === undefined || checker.getPropertyOfType(holder, name) !== undefined
     }
-    return !WITHOUT_SYMBOL.has(parent.kind)
+    return !WITHOUT_SYMBOL.has(parent.kind) && !isUnusable(typeAtNode(node))
   }
 
   const adapter: CheckerAdapter = {
