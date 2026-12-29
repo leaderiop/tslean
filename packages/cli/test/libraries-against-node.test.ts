@@ -1,5 +1,5 @@
 // T-P6-314 (EL-COMP-009 §8.8): a foreign project is compared with Node, value by value. Real `tsc`, real Lean, a real library.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -169,6 +169,48 @@ describe("lib", () => {
     expect(of("at")).toEqual([[new Date(1), 1], [new Date(2), 2], [new Date(5), undefined], [new Date(Number.NaN), undefined]])
     expect(of("maybe")).toEqual([[null], [undefined]])
     expect(of("never") ?? []).toEqual([])
+  })
+
+  const ownOf = (test: string, limitMs?: number) => {
+    const [sources, work] = [fresh(), fresh()]
+    const tsconfig = projectIn(sources, { "lib.ts": "export const n = (x: unknown): number => (x === 0 ? 0 : 1)\n", "lib.test.ts": test })
+    return { sources, own: ownCalls({ tsconfig, sources, repository: REPO, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
+  }
+
+  it("no clock ends the recording: a late call is kept, a test that waits for ever loses nothing, and one that never rests is an error", { timeout: 120000 }, async () => {
+    const late = await ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+it("for ever", async () => { n(1); await new Promise(() => {}); n(2) })
+it("late", async () => { await new Promise((done) => setTimeout(done, 6000)); n(3) })
+`).own
+    expect(late.calls.get("v:src/lib.ts#n")).toEqual([[1], [3]])
+    await expect(ownOf(`import { it } from "vitest"\nimport { n } from "./lib"\nit("no rest", () => { n(1); setInterval(() => n(2), 50) })\n`, 3000).own).rejects.toThrow(/were not recorded/)
+  })
+
+  it("a test gets of Node's modules only those that compute: it writes no file, starts no program and cannot end the run", { timeout: 120000 }, async () => {
+    const { sources, own } = ownOf(`import { it } from "vitest"
+import { writeFileSync } from "node:fs"
+import { execFileSync } from "child_process"
+import { basename } from "path"
+import { n } from "./lib"
+it("x", async () => {
+  writeFileSync(__dirname + "/written", "x")
+  n(basename("a/b"))
+  const fs = await import("node:fs/promises")
+  await fs.writeFile(__dirname + "/written", "x")
+  execFileSync("touch", [__dirname + "/written"])
+  ;(process as never as { getBuiltinModule: (m: string) => typeof import("node:fs") }).getBuiltinModule("fs").writeFileSync(__dirname + "/written", "x")
+  await fetch("http://127.0.0.1:9/")
+  process.exit(0)
+  n(__dirname)
+})
+`)
+    const calls = (await own).calls.get("v:src/lib.ts#n")!
+    expect(calls[0]).toEqual(["b"])
+    // The last call gives the folder of the test's copy: nothing was written there.
+    expect(calls).toHaveLength(2)
+    expect(readdirSync(calls[1]![0] as string).filter((f) => f === "written")).toEqual([])
+    expect(readdirSync(join(sources, "src"))).not.toContain("written")
   })
 
   it("are cases of the comparison, but for one that the type does not hold, and a mistake that only they meet is found", { timeout: 600000 }, async () => {

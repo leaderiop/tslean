@@ -65,11 +65,10 @@ globalThis.__tslOwn = (key, given) => {
   return own
 }
 
-const pending = []
 const run = (f, args) => {
   try {
     const got = f(...args)
-    if (got instanceof Promise) pending.push(got.catch(() => {}))
+    if (got instanceof Promise) got.catch(() => {})
   } catch {}
 }
 const each = (table) => (_, f) => { if (Array.isArray(table) && typeof f === "function") for (const row of table) run(f, Array.isArray(row) ? row : [row]) }
@@ -87,8 +86,12 @@ const anything = new Proxy(function () {}, {
 })
 const expect = new Proxy(function () {}, { get: (_, key) => anything[key], apply: (_, __, [x]) => { if (typeof x === "function") run(x, []); return anything } })
 for (const name of ["describe", "it", "test", "expect", "beforeEach", "afterEach", "beforeAll", "afterAll", "vi", "jest", "Deno"]) globalThis[name] = name === "expect" ? expect : anything
+// Of Node's modules a test gets those that only compute: a pinned test writes no file, starts no program and opens no connection here.
+const COMPUTES = /^(?:node:)?(?:path|util|url|buffer|querystring|string_decoder|events)(?:\/|$)/
 const load = Module._load
-Module._load = (request, ...rest) => (/^\.{0,2}\//.test(request) || Module.isBuiltin(request) ? load(request, ...rest) : anything)
+Module._load = (request, ...rest) => (/^\.{0,2}\//.test(request) || COMPUTES.test(request) ? load(request, ...rest) : anything)
+for (const name of ["fetch", "WebSocket", "EventSource"]) globalThis[name] = anything
+for (const name of ["getBuiltinModule", "binding", "dlopen", "kill", "exit", "abort"]) process[name] = anything
 
 const unread = []
 process.on("unhandledRejection", () => {})
@@ -98,12 +101,9 @@ for (const file of files) {
   process.env.TZ = "UTC"
   try { require(join(root, file)) } catch { unread.push(file) }
 }
-const end = () => {
-  writeFileSync(out, JSON.stringify({ unread, calls: [...kept].map(([key, { texts }]) => [key, [...texts]]) }))
-  process.exit(0)
-}
-setTimeout(end, 5000)
-Promise.all(pending).then(end)
+// Node says so when nothing is left that could still go on: every test has ended, or waits for what never comes. No clock decides it, so a
+// loaded machine loses no call; a test that never comes to rest is stopped by the caller's limit, and that is an error.
+process.once("beforeExit", () => { writeFileSync(out, JSON.stringify({ unread, calls: [...kept].map(([key, { texts }]) => [key, [...texts]]) })) })
 `
 
 const exec = (file: string, args: readonly string[], options: { readonly cwd: string; readonly env?: Readonly<Record<string, string>>; readonly timeout?: number }): Promise<{ readonly error: Error | null; readonly text: string }> =>
@@ -132,7 +132,7 @@ const atParameters = (fn: DrtFunction, args: readonly unknown[]): unknown[] =>
   fn.params.map((_, i) => (fn.rest === true && i === fn.params.length - 1 ? args.slice(i) : args[i]))
 
 /** The calls that the tests under `sources` make of `functions`. `work`: an empty folder. A member of a class is not among them. */
-export async function ownCalls({ tsconfig, sources, repository, work, functions }: { readonly tsconfig: string; readonly sources: string; readonly repository: string; readonly work: string; readonly functions: readonly DrtFunction[] }): Promise<OwnCalls> {
+export async function ownCalls({ tsconfig, sources, repository, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly repository: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
   const tests = testsIn(sources).sort()
   if (tests.length === 0) return { calls: new Map(), files: 0, unread: [] }
   const root = join(work, "js")
@@ -159,7 +159,7 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions 
   const [recorder, listed, out] = [join(work, "record.cjs"), join(work, "files.json"), join(work, "calls.json")]
   writeFileSync(recorder, RECORDER)
   writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, now: NOW }))
-  const { error, text } = await exec(process.execPath, [recorder, root, listed, out], { cwd: root, env: { TZ: "UTC" }, timeout: LIMIT_MS })
+  const { error, text } = await exec(process.execPath, [recorder, root, listed, out], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
   const written = textOf(out)
   if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
   const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly calls: readonly (readonly [string, readonly string[]])[] }

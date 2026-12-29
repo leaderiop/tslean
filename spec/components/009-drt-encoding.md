@@ -1579,7 +1579,8 @@ given: `ownCalls` (`packages/cli/src/pipeline/own-calls.ts`) runs every test fil
 process of its own with a fixed clock and a test framework that only calls what
 it is given. It keeps the arguments of each call of a module-level function, by the
 test or by another function of the library: the first 200 different lists, in the order of the files
-and of the calls. Nobody chooses among them, and what a test expects is not
+and of the calls. The recording ends when nothing is left that could still go on, never by a clock; a test that
+does not come to rest is an error. Of Node's modules a test gets those that only compute (`path`, `util`, ...). Nobody chooses among them, and what a test expects is not
 read. The run takes them as cases beside the drawn ones (`DrtOptions.given`); a list that does not
 have the types of the parameters is no case. A test file that cannot be loaded to its end is named in the report.
 
