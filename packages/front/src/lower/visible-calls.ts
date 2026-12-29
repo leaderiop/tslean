@@ -106,31 +106,30 @@ export class VisibleCalls {
     this.facts = facts
   }
 
-  /** The first place that calls a value which the source does not show to be a function of the program or the library. */
-  find(): Node | undefined {
-    let at: Node | undefined
-    try {
-      const queue: Node[] = [...this.files]
-      for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-        at = node
-        this.nodes.push(node)
-        this.index(node)
-        pushAll(queue, [...children(node)].reverse())
+  /** The places that call a value which the source does not show to be a function of the program or the library. */
+  find(): readonly Node[] {
+    const found = new Set<Node>()
+    // Where the checker has no answer for a name, the source does not show what is called (T-CHK-13).
+    const isShown = (shows: () => boolean): boolean => {
+      try {
+        return shows()
+      } catch (error) {
+        if (!(error instanceof CheckerPanicError)) throw error
+        return false
       }
-      for (const name of CALLED_BY_NAME) for (const value of this.put.get(name) ?? []) {
-        at = value ?? this.texts.get(name)?.[0] ?? this.files[0]
-        if (value === undefined || !this.traced(value)) return at
-      }
-      for (const node of this.nodes) {
-        at = node
-        if (this.runs(node).some((run) => !this.traced(run.called) && !this.takesNoText(run))) return node
-      }
-      return undefined
-    } catch (error) {
-      // The checker has no answer for a name at this place, so the source does not show what it calls (T-CHK-13).
-      if (!(error instanceof CheckerPanicError)) throw error
-      return at
     }
+    const queue: Node[] = [...this.files]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      const at = node
+      this.nodes.push(at)
+      if (!isShown(() => (this.index(at), true))) found.add(at)
+      pushAll(queue, [...children(at)].reverse())
+    }
+    for (const name of CALLED_BY_NAME) {
+      for (const value of this.put.get(name) ?? []) if (value === undefined || !isShown(() => this.traced(value))) found.add(value ?? this.texts.get(name)?.[0] ?? this.files[0]!)
+    }
+    for (const node of this.nodes) if (!isShown(() => this.runs(node).every((run) => this.traced(run.called) || this.takesNoText(run)))) found.add(node)
+    return [...found]
   }
 
   // --- what the program puts under a name ----------------------------------

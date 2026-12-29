@@ -312,7 +312,7 @@ interface KeyedRead {
 }
 /** Code that builds code: of `eval` or Function, or a read under a key and the place that calls a value out of data. */
 interface Builder extends KeyedRead {
-  readonly call?: Node | undefined
+  readonly visible?: { readonly calls: readonly Node[]; readonly reads: number }
 }
 
 export interface ModuleInitInputs {
@@ -2951,9 +2951,9 @@ class ModuleInitAnalysis {
     const first = reads[0]
     if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
     const calls = this.visibleCalls()
-    const call = calls.find()
-    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, call })
-    if (call !== undefined) return { refusals: withReads, reads: undefined }
+    const visible = calls.find()
+    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, visible: { calls: visible, reads: reads.length } })
+    if (visible.length > 0) return { refusals: withReads, reads: undefined }
     // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
     const refusals = this.refused(present, tainted, handed, scopes, undefined)
     const anyway = new Set(refusals.map(({ decl }) => decl))
@@ -3028,7 +3028,7 @@ class ModuleInitAnalysis {
     for (const [key, cause] of tainted) {
       const unit = this.unitByKey.get(key) as Unit
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
-      const how = built === undefined ? "" : everything?.call !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.call) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
       const message = `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
@@ -3051,11 +3051,15 @@ class ModuleInitAnalysis {
   }
 
   /** Why a read under a key nobody knows refuses the state, and what ends it (T-P6-461): each way out is a row of `function-keys.ts`. */
-  private readUnderAKey(read: Node, where: string, call: Node): string {
+  private readUnderAKey(read: Node, where: string, { calls, reads }: NonNullable<Builder["visible"]>): string {
     const text = (read.getSourceFile() as SourceFile).text.slice(read.pos, read.end).trim().replace(/\s+/g, " ")
     const shown = text.length > 80 ? `${text.slice(0, 79)}…` : text
-    const called = this.placeOf(call)
-    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. `
+    // Accepted reads are looked at too, for what they would refuse: then there is no call.
+    const [first] = calls
+    if (first === undefined) return ""
+    const called = this.placeOf(first)
+    const counted = reads === 1 && calls.length === 1 ? "" : `These are the first of ${reads} such ${reads === 1 ? "read" : "reads"} and ${calls.length} such ${calls.length === 1 ? "call" : "calls"}. `
+    const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. ${counted}`
     // (Where nothing visibly calls one, the reads are a stated condition: `ModuleInitVerdict.reads`.)
     if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {
       return why + "Two changes end this. Read the value itself under the key with `Reflect.get`, keep it in a `const v`, and use `v` only where `typeof v === \"string\"` holds (or another kind that is no function and no object). Or take the members from `Object.entries(o)`: it gives those that `o` has itself and that are enumerable, and Function is never one. A comparison with `undefined` needs no change"
