@@ -680,6 +680,8 @@ export interface ReplayEvidence {
   readonly confirmed: boolean
   /** The program has no function to call (`TsReplay` `absent`): no other input was tried. */
   readonly absent?: true
+  /** The input holds a value that the program may not be able to make (`TsReplay` `unmade`): nothing ran, and another input may. */
+  readonly unmade?: true
   /** Why a counterexample is unconfirmed, or what confirmed it. */
   readonly reason?: string
   /** Block-and-re-solve rounds run after the first model did not confirm
@@ -769,8 +771,8 @@ export async function replayCounterexample(
   if (unable !== undefined) return notReplayed(cex, tsir, fn, unable)
   const first = await replayModel(target, modulePath, tsir, fn, cex, query)
   // An exact counterexample must confirm as it is: re-solving would hide an
-  // encoder bug behind another model.
-  if (first.confirmed || cex.exact !== false || first.absent === true) return first
+  // encoder bug behind another model. One that did not run hides nothing.
+  if (first.confirmed || first.absent === true || (cex.exact !== false && first.unmade !== true)) return first
   // Findings and faults are those of EVERY attempt (spec 010 §7), in order; the reported attempt
   // (its input, its Lean side, its request line) is the confirming one, else the first model's.
   let findings: readonly ReplayFinding[] = first.findings
@@ -969,6 +971,7 @@ async function replayOnce(
   const ran = await target.replay({ module: tsir, fn, modulePath: resolve(modulePath), args })
   const run: TsReplay = ran.ts
   const extras = attemptExtras(args, ran)
+  if (run.k === "unmade") return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "failed", detail: run.reason }, confirmed: false, reason: `not replayed: ${run.reason}`, unmade: true } }
   if (run.k === "absent") return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "failed", detail: run.reason }, confirmed: false, reason: `not replayed: ${run.reason}`, absent: true } }
   // `confirmed` below is the TS side's alone; `extras` only adds what the Lean side and the runner reported.
   if (run.k === "failed" || run.k === "timeout") {

@@ -17,6 +17,7 @@ import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, Ora
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirFunction, ValueCodec } from "@ts-lean/tsir"
+import { classObjectIn } from "./class-objects.ts"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -151,6 +152,8 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
   readonly listedExports?: ReadonlyMap<string, ReadonlyMap<string, string>>
+  /** The ids of the types that a class declares (`classTypes` of the front end). An input that holds an object of one is not run (T-P6-647). Default: none. */
+  readonly classTypes?: ReadonlySet<string>
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
   /** The one encoder of the run (the program's type table). Default: each request's own module's table, which is
@@ -198,10 +201,15 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
+      const notRun = (k: "absent" | "unmade", reason: string): ReplayRun => ({ ts: { k, reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` }, request: null, faults: [] })
       const exportName = nodeNameOf(request, options.listedExports)
-      if (exportName === undefined) {
-        const reason = `the module does not export \`${request.fn.name}\``
-        return { ts: { k: "absent", reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` }, request: null, faults: [] }
+      if (exportName === undefined) return notRun("absent", `the module does not export \`${request.fn.name}\``)
+      if (options.classTypes !== undefined) {
+        const { types } = options.codec ?? valueCodec(programTypeTable([request.module]))
+        for (const [i, param] of request.fn.params.entries()) {
+          const name = classObjectIn(request.args[i], param.type, types, options.classTypes)
+          if (name !== undefined) return notRun("unmade", `the parameter \`${param.name}\` holds an object of the class \`${name}\` by its fields, and whether its constructor makes one is not known`)
+        }
       }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
       const fn = "skipLean" in found ? drtFunctionOf(request) : found

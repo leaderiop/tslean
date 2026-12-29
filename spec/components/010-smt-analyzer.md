@@ -428,9 +428,18 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   none of its methods, and it may be one that no constructor makes. A static
   method whose first parameter is named `self` and has the type of its class
   looks the same in the TSIR and is treated the same. Then nothing runs.
-  Limit: a parameter whose type is a class is still made from its fields. If
-  its constructor refuses such values (`if (n < 1) throw …`), a counterexample
-  can be confirmed with an object that no constructor makes.
+- **An input that holds an object of a class (T-P6-647).** The model gives
+  the fields of such an object too, for a parameter of a class and for a class
+  inside a record, a list or a union. Whether its constructor makes an object
+  with these fields is not known (`if (n < 1) throw …`), so the input is not
+  run and confirms nothing: the row is `unconfirmed`, with the name of the
+  parameter and of the class. What counts is the value: `[]` for a list of the
+  class and `null` for `C | null` are run, and further models are asked for,
+  after an exact one too. In a union by a tag or by `typeof`, and in a map or a
+  set that is not empty, the type decides. Every class declared at the top level
+  of a module counts, a tagged data class of Effect among them. Limit: a real
+  fault is not confirmed either, also where the function does not read the
+  object. T-P6-648 looks for the call of the constructor.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

@@ -35,6 +35,8 @@ export interface ReplayRequest {
  *  - `failed` never confirms: the runner, not the program;
  *  - `absent` never confirms: the program has no function to call under this name, so nothing ran and nothing went
  *    wrong (T-P6-628). No other input is tried;
+ *  - `unmade` never confirms: the input holds a value that the program may not be able to make, so nothing ran
+ *    (T-P6-647). Other inputs are tried, after an exact model too;
  *  - `timeout` never confirms either: the call did not finish within its budget (reported apart from `failed`
  *    so a consumer can tell them without parsing prose, spec 010 §7 `replayStatus`).
  */
@@ -44,6 +46,7 @@ export type TsReplay =
   | { readonly k: "outside"; readonly reason: string }
   | { readonly k: "failed"; readonly reason: string }
   | { readonly k: "absent"; readonly reason: string }
+  | { readonly k: "unmade"; readonly reason: string }
   | { readonly k: "timeout"; readonly reason: string }
 
 /** What the Lean oracle said about the same input (T-RUN-03, D-06 Decision 6; spec 010 §7). */

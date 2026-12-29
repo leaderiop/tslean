@@ -22,11 +22,12 @@ export function annotatedBy(modules: readonly TsirModule[], d: Diagnostic): read
 }
 
 /** An extraction as the CLI reads it: the front's result, plus the candidate schema input domains of the project's
- * functions (`schemaInputDomains`, T-P5-07) and the names in the export lists of its modules (T-P6-643), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps
+ * functions (`schemaInputDomains`, T-P5-07) and the names in the export lists of its modules (T-P6-643) and the types that classes declare (T-P6-647), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps
  * those of the functions that were extracted and records them in the manifest. */
 export type CliExtractResult = ExtractResult & {
   readonly schemaDomains: readonly SchemaInputDomain[]
   readonly listedExports: ReadonlyMap<string, ReadonlyMap<string, string>>
+  readonly classTypes: ReadonlySet<string>
 }
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for

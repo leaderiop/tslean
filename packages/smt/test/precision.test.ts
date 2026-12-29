@@ -14,6 +14,7 @@ import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { inputClass, reifyInputs, replayCounterexample } from "../src/reify.ts"
+import type { ReplayTarget } from "../src/replay-target.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
 
@@ -281,6 +282,23 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false }, { target, refine: 0 })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.refinements).toBeUndefined()
+  }, 120_000)
+
+  it("a model that the program may not be able to make confirms nothing, and the next one is tried, also after an exact one (T-P6-647)", async () => {
+    const path = moduleFile(source)
+    // The first `most` inputs hold a value that nobody makes.
+    const unmade = (most: number): ReplayTarget => {
+      let asked = 0
+      return { replay: async (request) => ((asked += 1) > most ? target.replay(request) : { ts: { k: "unmade", reason: "nobody makes it" }, lean: { k: "skipped", reason: "not replayed: nobody makes it" }, request: null, faults: [] }) }
+    }
+    for (const exact of [true, false]) {
+      const cex = { model: "(define-fun |v:l:a| () JsNum (jsInt 1))", depth: 3, query: "spec", exact } as const
+      const confirmed = await replayCounterexample(path, band, "band", cex, { target: unmade(1) })
+      expect(confirmed).toMatchObject({ confirmed: true, refinements: 1 })
+      const none = await replayCounterexample(path, band, "band", cex, { target: unmade(99), refine: 2 })
+      expect(none).toMatchObject({ confirmed: false, refinements: 2, replay: { status: "failed", detail: "nobody makes it" }, lean: { k: "skipped" }, findings: [] })
+      expect(none.reason).toBe("not replayed: nobody makes it (2 further model(s) re-solved with the replayed inputs blocked, none confirmed)")
+    }
   }, 120_000)
 
   it("an exact counterexample is never re-solved: its non-confirmation stays an encoder bug", async () => {

@@ -40,6 +40,7 @@ export const GHERKIN_INCLUDE = ["features/**/*.steps.test.ts"]
 export const SPAWNING_TESTS = [
   "packages/cli/test/a-defect-is-loud.test.ts",
   "packages/cli/test/analyze-bigint.test.ts",
+  "packages/cli/test/analyze-class-objects.test.ts",
   "packages/cli/test/analyze-lean-replay.test.ts",
   "packages/cli/test/analyze-type-valid.test.ts",
   "packages/cli/test/clock-reads.test.ts",
