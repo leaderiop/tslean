@@ -30,7 +30,7 @@
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.20, strict decoder), 817 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.20, strict decoder), 818 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -45,7 +45,7 @@
       {
         "step": "theorems",
         "status": "pass",
-        "detail": "no proof library: 0 theorems, nothing is claimed; 817 of 817 translated declarations in the built environment; kernel replay of 0 declarations ok"
+        "detail": "no proof library: 0 theorems, nothing is claimed; 818 of 818 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
@@ -77,11 +77,11 @@
     "proven": 0,
     "e2eRate": 0.1156,
     "synthesizedTypes": {
-      "total": 591,
-      "translated": 591,
+      "total": 592,
+      "translated": 592,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 591,
+      "leanChecked": 592,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -175,10 +175,14 @@
       },
       {
         "code": "TSL-E102",
-        "count": 3
+        "count": 2
       },
       {
         "code": "TSL-E103",
+        "count": 2
+      },
+      {
+        "code": "TSL-E116",
         "count": 2
       },
       {
@@ -187,10 +191,6 @@
       },
       {
         "code": "TSL-E100",
-        "count": 1
-      },
-      {
-        "code": "TSL-E116",
         "count": 1
       },
       {
@@ -3567,7 +3567,7 @@
       "decl": "v:src/DecisionLog.ts#presented",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E102"
+        "TSL-E116"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -8666,6 +8666,11 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/DecisionRecord.ts#EnumCoalescedHitMiss",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/DecisionRecord.ts#EnumDischargedHandlerFailedNotRequiredRefused",
       "translation": "translated",
       "lean": "lean-checked"
@@ -9026,7 +9031,7 @@
       "lean": "lean-checked"
     },
     {
-      "decl": "t:src/Explanation.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-e0dd5ccc0173",
+      "decl": "t:src/Explanation.ts#UnionActionRefLiteralRefResourceRefSubjectIdRefSubjectRef-8705b9987800",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -10386,7 +10391,7 @@
       "lean": "lean-checked"
     },
     {
-      "decl": "t:src/Predicate.ts#RecordNegate-6d0b6515aca6",
+      "decl": "t:src/Predicate.ts#RecordNegate-9fe2453371d9",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -10426,12 +10431,12 @@
       "lean": "lean-checked"
     },
     {
-      "decl": "t:src/Predicate.ts#UnionCompareMemberOfAndOrNegate-bfa1617dff86",
+      "decl": "t:src/Predicate.ts#UnionActionRefLiteralRefResourceRefSubjectIdRefSubjectRef-5354259370d2",
       "translation": "translated",
       "lean": "lean-checked"
     },
     {
-      "decl": "t:src/Predicate.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-132a7ae35502",
+      "decl": "t:src/Predicate.ts#UnionAndCompareMemberOfNegateOr-2e508b835a6f",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -10921,7 +10926,7 @@
       "lean": "lean-checked"
     },
     {
-      "decl": "t:src/Simplify.ts#UnionHasPermissionHasRoleHasAttributeHasResourceAttribute-04eace2c0917",
+      "decl": "t:src/Simplify.ts#UnionHasActedHasActionHasAttributeHasCustomHasNotActedHasPermission-6a9c245d5dfa",
       "translation": "translated",
       "lean": "lean-checked"
     },
