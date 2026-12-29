@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/declared-types.ts"
   - ".plan/mutation-scope.json"
   - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
