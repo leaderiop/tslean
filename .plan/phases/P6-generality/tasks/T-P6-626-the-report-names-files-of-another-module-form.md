@@ -22,6 +22,7 @@ touches:
   - "packages/drt/test/module-form.test.ts"
   - "packages/cli/test/drt-module-form.test.ts"
   - "vitest.config.ts"
+  - "tests/translate-front-free-guard.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/changes/CCR-EL-626.md"
