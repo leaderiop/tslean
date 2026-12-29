@@ -89,3 +89,7 @@ Fedora builds Node without the start-up snapshot (`node_use_node_snapshot: false
 - Deviations: on Node 22 `AsyncLocalStorage` hooks promises, and an async recursion without end then ended the worker. The worker is therefore asked for with `--experimental-async-context-frame` where Node allows it. When Node refuses the options of the process for a worker (`--max-old-space-size` in execArgv), it runs without origins, and a late fault then leaves the module not judged.
 - Open: a module that adds its own `uncaughtException` listener is called twice by Node (out of scope).
 - Next: review; then T-P6-607 on top of it (`tsl/T-P6-607-on-604`).
+
+### 2026-12-29T09:54Z · obj-O2 · review → review
+- Did: nothing in the code. The coordinator settled what "less than 5 %" means: processor time. It is about 4 % on Node 26, 2.6 % less on 22.22.0, so the criterion holds.
+- Open: the wall time is not settled: 5.8 % more over 12 pairs on Node 26, standard error about 2 points, on a machine with a load of 55 to 80.
