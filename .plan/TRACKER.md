@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 197 |
-| `claimed` | 44 |
+| `todo` | 196 |
+| `claimed` | 45 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1041,7 +1041,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `done` | obj-O2 |
 | [T-P6-567](phases/P6-generality/tasks/T-P6-567-a-proven-name-that-looks-like-a-refused-one.md) | A proven name that looks like a refused one is named too, and each such pair is said once | process | S |  | T-P6-473 |  | `done` | obj-O9 |
-| [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `todo` | — |
+| [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `claimed` | obj-O5 |
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-570](phases/P6-generality/tasks/T-P6-570-the-files-of-the-program-change-from-run-to-run.md) | Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them | front | M | ★ | — |  | `done` | obj-O1-a091 |
 | [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `claimed` | obj-O7-rev-421 |

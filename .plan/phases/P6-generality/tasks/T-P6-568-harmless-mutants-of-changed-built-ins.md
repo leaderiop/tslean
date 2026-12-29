@@ -3,9 +3,9 @@ id: T-P6-568
 title: "The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T17:29Z
 size: S
 priority: normal
 depends_on: ["T-P6-490"]
