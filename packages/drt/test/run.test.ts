@@ -416,6 +416,7 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
     // Only this row has the other fast-check, in modules of its own: a file that ran before in the same worker may have loaded the real one.
     let failure: Error | null = null
     let undrawn: Error | null = null
+    let shrinking = false
     vi.resetModules()
     vi.doMock("fast-check", async (original) => {
       const real = await original<typeof import("fast-check")>()
@@ -423,6 +424,7 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
         const now = failure
         failure = null
         if (now !== null) throw now
+        shrinking = true
         return real.check(...args)
       }
       const sample = (...args: Parameters<typeof real.sample>): unknown => {
@@ -447,6 +449,18 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
       expect(undrawn).toBeNull()
       expect(without.notRun).toEqual([{ key: expect.any(String), exported: true, reason: "no generator: no value could be drawn: the engine had no stack left for one of at most 200 levels, so another run may differ (Maximum call stack size exceeded)" }])
       expect(without.functions).toHaveLength(1)
+      // The same while a smaller input is encoded: once, at the first step of the shrinking.
+      shrinking = false
+      let once = true
+      const full = Object.assign(Object.create(codec) as typeof codec, {
+        encodeAt: (...args: Parameters<typeof codec.encodeAt>): ReturnType<typeof codec.encodeAt> => {
+          if (!shrinking || !once) return codec.encodeAt(...args)
+          once = false
+          return { ok: false, path: "$", reason: "Maximum call stack size exceeded" }
+        },
+      })
+      const ended = await drt({ functions: functions.slice(0, 1), codec: full, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", maxShrinks: 40 })
+      expect([once, ended.divergences.map((d) => [d.key, d.status, d.shrinkEnded])]).toEqual([false, [["v:fx.ts#negZero", "confirmed", expect.stringContaining("so another run may find a smaller one")]]])
       // Any other failure ends the run, as before.
       failure = new RangeError("Invalid array length")
       await expect(run(functions, 5, 2000, drt)).rejects.toThrow("Invalid array length")
