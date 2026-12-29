@@ -97,6 +97,16 @@ describe("the audits and the introspection come from one run only when it is who
     expect(evidence.audits.map((a) => [a.library, a.clean, a.summary?.moduleNames, a.sourceFiles])).toEqual([["Gen", true, ["Gen"], 1], ["Prf", true, ["Prf"], 1]])
   })
 
+  it.each([
+    ["loaded", { loaded: true }, "compiled", [true, true]],
+    ["read as text", {}, "text", [undefined, undefined]],
+  ] as const)("our program was %s: the evidence and the record of each library say that and nothing else (T-P6-614)", async (_, how, program, records) => {
+    const { evidence, calls } = await verify((whole) => ({ ...answer(whole), ...how }))
+    expect(calls).toEqual(["verdict Gen+Prf"])
+    expect(evidence.auditProgram).toBe(program)
+    expect(evidence.audits.map((a) => a.loaded)).toEqual(records)
+  })
+
   it("without a proof library too", async () => {
     const { evidence, calls } = await verify((whole) => answer([whole[0]!, whole[2]!]), (t) => ({ ...t, audits: t.audits.slice(0, 1), proofs: null }))
     expect(calls).toEqual(["verdict Gen"])
