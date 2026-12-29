@@ -46,15 +46,15 @@ jobs:
       - run: node scripts/ci-scope.mjs --plan-checks
 
   check:
-    needs: scope
-    # Also when the decision failed or said nothing.
-    if: ${{ !cancelled() && needs.scope.outputs.kind != 'plan' }}
     runs-on: ubuntu-latest
     env:
       # T-P4-22, owner decision 2026-12-13: "do not run mutation tests on ci". The ci profile
       # (scripts/lib/check-profile.mjs) skips check-step 68, excludes the Stryker-launching test files and makes
       # step 65 refuse TSL_MUTATION=pr|nightly. Mutation testing runs on the owner's machine (the T-P2-101 runner).
       TSL_CHECK_PROFILE: ci
+    needs: scope
+    # Also when the decision failed or said nothing.
+    if: ${{ !cancelled() && needs.scope.outputs.kind != 'plan' }}
     steps:
       - uses: actions/checkout@v5
         with:
