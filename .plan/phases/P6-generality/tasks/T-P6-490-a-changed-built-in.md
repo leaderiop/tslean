@@ -155,3 +155,27 @@ A write that nobody can see stays with the reported assumption: in a package, in
 - Related tests: 18 files, running once at low weight as this is written; the result follows in the entry below.
 - Not run: the gate, a whole package suite, Stryker, `record-tsir --all` (105 recordings are stale until the joined tree; the row of `function-input-register.test.ts` that reads one is red until then).
 - Next: T-P6-574.
+
+### 2026-12-29T07:15Z · obj-O5 · review → review
+- **Tree:** ef9a8229c (2a2eb5890), on d78852617.
+- Answer to the review of d78852617 (22 of 65 new programs were silent): the reviewer was right. The rule took an object that the program has made as proof that it holds no function of the library. An object has what it inherits, so that is no proof.
+- Repair, in `packages/front/src/lower/built-in-unshown.ts`: a library function that writes, taken out of an object (called, by `call` or `apply`, held, handed on), is silent only where the program itself says what stands there (`#hasNoneOfLibrary`). A class says it by a static of its own or of a base that is one of the program, or by having no base. A literal says it by the member itself, with no spread behind it and no `delete` of it in the project, or by being plain: every key known, none of them `__proto__`, and nothing done to it later. A list never says it for `push` and its likes, unless they run on an object that the program has made. `constructor` of a literal that is not plain counts as `Function`; this closed 10 more programs that I found. EL-COMP-007 §10 says all this.
+- Rows, generated, not a list of the reported shapes (`shown-target.test.ts`, "a function of the library out of an object that the program has made"): each object it can come from × each way to take it × each function × the targets `own.t`, `Number`, `Object`, `String`. Node says which lines change the target; more than 300 do, and all are found. Ten objects that declare the member themselves, a list and a `Map` stay silent.
+- The reviewer's 22 programs, the rest of `f.mts`, `g.mts`, `d.mts` and `e.mts`, and my 10: no hole.
+- Outputs against 77e5a9568: 0 of 705 programs changed.
+- Two rules were measured. "Wide" is the wording of the coordinator: every call whose callee is not shown costs the entry if a built-in or a value of unknown origin is among its arguments (in brackets: or its receiver). Declarations with the entry / extracted, then the places the entry names:
+
+| project | before | this repair | wide |
+|---|---|---|---|
+| tempo, `tsconfig.ts-lean.json` | 63/67, 28 | 63, 28 | 63, 729 (1219) |
+| zod, `tsconfig.ts-lean.json` | 12/18, 59 | 12, 59 | 12, 293 (493) |
+| zod, `tsconfig.json` | 0/14, 72 | 0, 72 | 0, (4243) |
+| compare-versions | 2/5, 3 | 2, 3 | 4, (17) |
+| qadi core | 58/103, 61 | 58, 62 | 58, 792 (1310) |
+| qadi audit | 61/116, 66 | 61, 67 | 61, 945 (1578) |
+| qadi, the other seven | no entry changes | +1 or +2 places each | no entry changes, 797 to 1078 (1316 to 1836) |
+
+- Taken: this repair, not the wide rule. A program can call such a function under another name only after it took it out somewhere, and each taking-out that is not shown costs the entry there. That is an argument and not a proof; the generated rows are the evidence. What stays open is a function of a package that writes to a built-in by itself: the first realm assumption, named in the spec. The prototype of the wide rule is `refs/tsl/backup/T-P6-490-wide`.
+- Mutants of the repair: 33, all killed. Eight lived at first. Two conditions were needless and are gone. For the others the rows were wrong: a `delete` in one line hid the others of its project, and three lines were found for another reason than the one they were written for.
+- Related tests: 18 files, 2411 of 2414 passed. Red: the row of `function-input-register.test.ts` that waits for the recordings of the joined tree, and two of `lower-panic-fixtures.test.ts`. Those two were red at 77e5a9568 already, by this branch and not by its base: the list named `indexInfos` for a fixture that no longer is the first to ask it. The list is corrected; the whole file is green now, 198 passed.
+- Still running: the older probes that lived on an older source, again with both tests. The list with a reason for each follows here.
