@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 200 |
-| `claimed` | 32 |
+| `claimed` | 30 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 9 |
-| `done` | 867 |
+| `review` | 5 |
+| `done` | 873 |
 | `dropped` | 29 |
 | **total** | **1154** |
 
@@ -993,7 +993,7 @@ Sizes: S = 532, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515, T-P6-588 |  | `in-progress` | obj-O1 |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `done` | obj-O3-rev-409 |
-| [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519, T-P6-594 |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519, T-P6-594 |  | `done` | obj-O3-rev-409 |
 | [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `claimed` | obj-O1 |
 | [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `done` | obj-O1 |
 | [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `done` | obj-O7 |
@@ -1039,7 +1039,7 @@ Sizes: S = 532, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `done` | obj-O1-a091 |
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `done` | obj-O3-375 |
-| [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `review` | obj-O2 |
+| [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `done` | obj-O2 |
 | [T-P6-567](phases/P6-generality/tasks/T-P6-567-a-proven-name-that-looks-like-a-refused-one.md) | A proven name that looks like a refused one is named too, and each such pair is said once | process | S |  | T-P6-473 |  | `done` | obj-O9 |
 | [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `todo` | — |
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `done` | obj-O3-375 |
@@ -1076,16 +1076,16 @@ Sizes: S = 532, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-601](phases/P6-generality/tasks/T-P6-601-a-plan-push-runs-the-plan-checks.md) | On GitHub a push that changes only task files runs the plan checks, not the whole check | process | S |  | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-602](phases/P6-generality/tasks/T-P6-602-the-checker-ends-without-a-signal.md) | The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then | process | S |  | T-P6-578 |  | `done` | obj-O3-rev-409 |
 | [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `todo` | — |
-| [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged | drt | M | ★ | T-P6-598 |  | `review` | obj-O2 |
+| [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged | drt | M | ★ | T-P6-598 |  | `done` | obj-O2 |
 | [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `review` | obj-O9 |
 | [T-P6-606](phases/P6-generality/tasks/T-P6-606-the-tests-are-type-checked.md) | The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer | process | M |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-607](phases/P6-generality/tasks/T-P6-607-verify-reads-what-the-comparison-found.md) | A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared | drt | M | ★ | T-P6-604 |  | `review` | obj-O2 |
+| [T-P6-607](phases/P6-generality/tasks/T-P6-607-verify-reads-what-the-comparison-found.md) | A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared | drt | M | ★ | T-P6-604 |  | `done` | obj-O2 |
 | [T-P6-608](phases/P6-generality/tasks/T-P6-608-a-test-that-compares-nothing-fails.md) | A test that compares nothing fails, and the rows that compared nothing are repaired | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-609](phases/P6-generality/tasks/T-P6-609-the-exports-of-a-commonjs-file-can-be-written.md) | A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object | front | M | ★ | T-P6-543 |  | `claimed` | obj-O1 |
 | [T-P6-610](phases/P6-generality/tasks/T-P6-610-drt-class-members-and-callbacks.md) | The differential test never runs a class member on its own, nor a function that takes a callback | drt | L | ★ | T-P6-313 |  | `claimed` | obj-O6 |
 | [T-P6-611](phases/P6-generality/tasks/T-P6-611-the-decision-job-needs-no-pnpm.md) | The job on GitHub that decides which checks run no longer looks for pnpm, so a push of task files runs the plan checks | process | S | ★ | T-P6-601 |  | `done` | obj-O3-rev-409 |
 | [T-P6-612](phases/P6-generality/tasks/T-P6-612-a-hard-link-is-no-changed-library.md) | A Lake that fills its artifact cache beside `verify` does not make the audit red | process | S | ★ | — |  | `done` | obj-O7 |
-| [T-P6-613](phases/P6-generality/tasks/T-P6-613-the-foreign-census-is-asked-for-by-the-code.md) | A change of the front end, the TSIR or the translator asks for the census of the foreign projects | process | S |  | — |  | `review` | obj-O7 |
+| [T-P6-613](phases/P6-generality/tasks/T-P6-613-the-foreign-census-is-asked-for-by-the-code.md) | A change of the front end, the TSIR or the translator asks for the census of the foreign projects | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-614](phases/P6-generality/tasks/T-P6-614-the-longest-test-files-repeat-less.md) | The longest test files do no work twice: they set the length of every gate and of the check of main | process | M | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-615](phases/P6-generality/tasks/T-P6-615-a-compiled-file-of-tslean-is-what-its-build-made.md) | verify compares each compiled file of TsLean that it loads with what the build of that file wrote down | evidence | S | ★ | T-P6-614 |  | `claimed` | obj-O7 |
 | [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `claimed` | obj-O2 |
@@ -1095,7 +1095,7 @@ Sizes: S = 532, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-620](phases/P6-generality/tasks/T-P6-620-a-landing-pays-its-gate-once.md) | A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours | process | M |  | — |  | `done` | obj-O3-375 |
 | [T-P6-621](phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md) | Who asks for one row of a test file waits for the preparation of that row only | process | M |  | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-622](phases/P6-generality/tasks/T-P6-622-tests-that-ran-twice-or-for-nothing.md) | Three test files are green when they run alone, and ten ask only for the scripts that they load | process | S |  | — |  | `claimed` | obj-O3-375 |
-| [T-P6-624](phases/P6-generality/tasks/T-P6-624-the-age-of-a-file-by-the-clock-of-files.md) | Two stores of kept results measure the age of a file by the clock of the files, not by that of the process | process | S |  | — |  | `claimed` | obj-O3-375 |
+| [T-P6-624](phases/P6-generality/tasks/T-P6-624-the-age-of-a-file-by-the-clock-of-files.md) | Two stores of kept results measure the age of a file by the clock of the files, not by that of the process | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-625](phases/P6-generality/tasks/T-P6-625-a-server-that-ended-stops-the-generality-census.md) | the generality census stops when the TypeScript server of a library was ended, and writes no row for it | evidence | S |  | T-P6-602 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-626](phases/P6-generality/tasks/T-P6-626-the-report-names-files-of-another-module-form.md) | The DRT report names the files that Node runs as ES modules though the project says CommonJS | drt | S | ★ | T-P6-609 |  | `todo` | — |
 | [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `todo` | — |

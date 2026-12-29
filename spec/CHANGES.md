@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.541 | 2026-12-29 | [CCR-EL-566](changes/CCR-EL-566.md) | T-P6-566 | process/definitions-of-done | |
+| 1.540 | 2026-12-29 | [CCR-EL-607](changes/CCR-EL-607.md) | T-P6-607 | components/013-tsl-report | |
+| 1.539 | 2026-12-29 | [CCR-EL-604](changes/CCR-EL-604.md) | T-P6-604 | components/009-drt-encoding | |
 | 1.538 | 2026-12-29 | [CCR-EL-613](changes/CCR-EL-613.md) | T-P6-313 | components/009-drt-encoding, behaviors/006-p4-drt, decisions/014-differential-random-testing-gate | |
 | 1.537 | 2026-12-29 | [CCR-EL-593](changes/CCR-EL-593.md) | T-P6-593 | components/013-tsl-report | |
 | 1.536 | 2026-12-29 | [CCR-EL-598](changes/CCR-EL-598.md) | T-P6-598 | components/009-drt-encoding, behaviors/006-p4-drt | |
