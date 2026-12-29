@@ -3,7 +3,7 @@ id: T-P6-571
 title: "Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:12Z
 size: M
@@ -40,10 +40,27 @@ T-P6-560 keeps a constant such as `K` in `s.replace(K, "")` and says in `a:unwri
 The goal cannot be reached this way, and step 3 is not built. "The second is a place that can be looked for" is not so: 18 programs make an object a text by its type without any way of step 1, the front end records nothing of them, and each changes the constant in Node. An entry that is dropped where no such place is found would be a condition taken away wrongly. What is delivered in its place: those programs and the ones of step 1 as rows, the reason in EL-COMP-005 §2.1, and the measurement of step 4. No rule and no output changes, so nothing is recorded again.
 
 ## Acceptance criteria
-- [ ] Each way of step 1 is a row that runs in Node, and none is extracted without its entry.
-- [ ] The measured places of tempo, std-semver and qadi stand in the handoff.
-- [ ] The rule of step 3, put in by hand, turns the rows red.
-- [ ] No source of a package changes, so no recording, golden or census number does.
+- [x] Each way of step 1 is a row that runs in Node, and none is extracted without its entry.
+- [x] The measured places of tempo, std-semver and qadi stand in the handoff.
+- [x] The rule of step 3, put in by hand, turns the rows red.
+- [x] No source of a package changes, so no recording, golden or census number does.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T15:20Z · obj-O7-rev-421 · claimed → review
+- **Did**: 31 programs in `types-that-lie.test.ts`, each with Node's answer. 18 make an object a text without a word that says so, 10 by a type that the source makes up, and in 3 the value is `undefined`: there the call throws and nothing is written, so `!`, a variable without a value and an element past the end are no such way. EL-COMP-005 §2.1 says why no look for such places can take the entry away. No source of a package changes.
+- **Why step 3 is not built**: its list has to be complete. With it put in by hand (an entry only where the text of a file has a cast, an `any`, a predicate, an assertion, an overload, a `declare` or an `@ts-` comment) 19 rows are red: the 18, and `Object.setPrototypeOf`.
+- **Not a row**: `<T>x`, which Node does not run; the front end sees the same as for `as`. A declaration without a body and code of a package have the row "is a text only by its type" of T-P6-560. A caller outside is `c:callers`, as before.
+- **Step 4, by hand with a text search and not with the compiler** (places that say an object could be a text):
+
+| Library | Places | Entries that rest on a type |
+|---|---|---|
+| tempo | `ap.ts` 10, `common.ts` 326, `deviceTZ.ts` 7, `parts.ts` 64; two `any` in `formatDuration.ts` 81 and 129 | 1 now, `iso8601Match.2`; it was 4 when the task was filed. 48 of 67 extracted declarations read `iso8601Match`, itself among them |
+| std-semver | `_shared.ts` 163, a predicate | 2, `ANY.2` and `ALL.2`; nothing but `ANY` and `ALL` reads them |
+| qadi (a3ac039a) | no cast to a text, no predicate and no assertion; four `JSON.parse` | 0, by the count of T-P6-560; not counted again |
+
+- **What it would save**: no theorem would lose a condition. Each of the three constants has the entry `.1` too, that nothing writes it from outside, and stays under it.
+- **Following the calls** (for the coordinator): tempo has such places, so step 4 asks. I advise against it for now, for the same reason: with `iso8601Match.2` gone, the 48 declarations still rest on `iso8601Match.1`.
+- **Ran**: the whole of `types-that-lie.test.ts`, 246 of 246; types of the packages; registries, links, CCR. **Not run**: `verify`, `drt`, the censuses, step 89, since no source changes; the full check.
+- **Baseline-only**: no. **Regenerated artifacts**: none. **Flakes**: none.
