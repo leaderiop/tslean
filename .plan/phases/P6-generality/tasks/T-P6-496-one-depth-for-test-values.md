@@ -17,6 +17,10 @@ touches:
   - "packages/drt/test/arbitrary.test.ts"
   - "packages/drt/test/run.test.ts"
   - "spec/components/009-drt-encoding.md"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/drt/test/effect-gate.test.ts"
+  - "spec/changes/CCR-EL-587.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
