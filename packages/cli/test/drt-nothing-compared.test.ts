@@ -80,7 +80,7 @@ describe("the verdict of a run says how much it compared", () => {
       // It says that the oracle may be older than the Lean text, in each run that takes one (T-P6-459).
       expect(said.includes("drt: --no-build: .lake/build/bin/tsl-oracle is taken as it was last built")).toBe(verdict !== null)
       if (words !== null) expect(said).toContain(`drt: ${words}`)
-      expect(said).not.toMatch(/PASS|NOTHING TO COMPARE/)
+      expect(/PASS|NOTHING TO COMPARE/.test(said)).toBe(verdict === "pass")
       expect(verdict === null ? readdirSync(out) : JSON.parse(readFileSync(join(out, "pr.json"), "utf8")).verdict).toEqual(verdict ?? [])
     } finally {
       log.mockRestore()
