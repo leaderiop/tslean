@@ -3,9 +3,9 @@ id: T-P6-345
 title: "A failed proof that names a generic instance is reported with no TypeScript declaration"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T00:42Z
 size: S
 priority: normal
 depends_on: []
