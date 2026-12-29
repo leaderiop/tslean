@@ -103,3 +103,8 @@ export function f() {}
 - **Limits:** `compare-outputs --package front` against a base without this commit lists every program as changed, because of the new field `annotations`.
 - **Valid for:** this head, and one move in which range-diff shows only "=".
 - **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none.
+
+### 2026-12-29T17:11Z · landing-2 · two repairs before the landing
+- **`annotations` is a list of pairs and no Map** (found by obj-O1-rev-430): `canonicalText` of T-P6-520, on main since the approval, refuses a Map, so no extraction would have been noted. `tests/noted-extractions.test.ts` had 6 red rows and has none. What the front end finds does not change.
+- **`specification-text.test.ts`** writes its configurations with `programConfig`; `program-config.test.ts` was red.
+- **Ran, green:** 12 test files, 287 tests: noted-extractions, specification-text, comments-and-checker-panic, program-config, alias-chains, the four mutation-specs-effects files, specs, specs-scratch, specs-wiring; `tsc -p packages/tsconfig.json`. **Not run:** the whole front suite, `compare-outputs`.

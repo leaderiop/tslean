@@ -147,7 +147,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   let types: readonly string[] | undefined
-  let annotations: Annotations = new Map()
+  let annotations: Annotations = []
   const lowered = await extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     // Census plumbing (T-P0-13): the per-file workers restrict lowering to
