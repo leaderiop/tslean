@@ -1134,7 +1134,7 @@ export type CheckerProcess = Pick<API, "updateSnapshot" | "parseConfigFile" | "c
 
 /** The client of an `API`, which its types keep private: `echo` gives back the text it is asked with, `child` is the process. */
 interface Echoing {
-  readonly client: { echo(text: string): string; readonly channel?: { readonly child?: { kill?: () => boolean } } }
+  readonly client: { echo(text: string): string; readonly channel?: { readonly child?: { kill?: (signal?: string) => boolean } } }
 }
 
 /** The checker process ended before its work was done. No answer of the run counts, so no declaration is refused for it (T-P6-578). */
@@ -1267,14 +1267,17 @@ export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemor
   }
 }
 
-/** Closes the input of the process, on which it ends by itself, with 0 (T-P6-602).
+/** Closes the process with SIGKILL (T-P6-602).
  *
- * `close` of the package also sends SIGTERM right after that. When the process sees the signal first, it writes `context canceled` to our
- * stderr and ends with 1 (TypeScript 7.0.2). So `kill` does nothing while `close` runs. A client without this `child` is closed as the package does it. */
-function closeInput(api: CheckerProcess): void {
+ * `close` of the package closes the input of the process, on which it ends, and sends SIGTERM right after that. When the process sees the
+ * signal first, it writes `context canceled` to our stderr (TypeScript 7.0.2). Nothing can be written on SIGKILL, and it also ends a process that
+ * hangs. No answer is lost: {@link assertStillRuns} had the last one. The signal stays inside `close`, which first lets the process release its
+ * snapshots. A client without this `child` is closed as the package does it. */
+function closeNow(api: CheckerProcess): void {
   const child = api.client.channel?.child
-  if (child === undefined) return api.close()
-  child.kill = () => true // over the method of its class, which is there again after `delete`
+  const kill = child?.kill
+  if (child === undefined || kill === undefined) return api.close()
+  child.kill = () => kill.call(child, "SIGKILL") // over the method of its class, which is there again after `delete`
   try {
     api.close()
   } finally {
@@ -1282,7 +1285,7 @@ function closeInput(api: CheckerProcess): void {
   }
 }
 
-/** Ends the process, after {@link assertStillRuns}. One that did not answer also gets the signal: nobody knows what it still reads. */
+/** Ends the process, after {@link assertStillRuns}. */
 function endAfter(api: CheckerProcess): void {
   let ended: unknown
   try {
@@ -1291,8 +1294,7 @@ function endAfter(api: CheckerProcess): void {
     ended = error
   }
   try {
-    if (ended === undefined) closeInput(api)
-    else api.close()
+    closeNow(api)
   } catch (error) {
     // An ended process does not answer that it is released.
     ended ??= new CheckerEndedError(error)

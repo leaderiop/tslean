@@ -198,33 +198,55 @@ describe("the end of the TypeScript process (T-P6-602)", () => {
     }
   }
 
-  it("is the end of its input, and no signal: with one it sometimes wrote `context canceled` and ended with 1", async () => {
-    expect(await endOf(extract)).toEqual({ end: [0, null], signals: [] })
+  /** The end of the input comes first, so the process can also have ended by itself. With SIGTERM it could end with 1. */
+  const isKilled = ({ end, signals }: { end: unknown[]; signals: unknown[] }): void => {
+    expect(signals).toEqual(["SIGKILL"])
+    expect([[null, "SIGKILL"], [0, null]]).toContainEqual(end)
+  }
+
+  it("is SIGKILL and no other signal: on SIGTERM it sometimes wrote `context canceled`", async () => {
+    isKilled(await endOf(extract))
   })
 
-  it("is the same after an error in the work", async () => {
-    const failing = () => withApi(dir, () => { throw new Error("refused") })
-    expect(await endOf(failing)).toEqual({ end: [0, null], signals: [] })
+  it("is the same after an error in the work, and after a wrong answer", async () => {
+    isKilled(await endOf(() => withApi(dir, () => { throw new Error("refused") })))
+    isKilled(await endOf((started) => withApi(dir, () => void vi.spyOn(started().client, "echo").mockReturnValue("another text"))))
   })
 
-  it("one that gives a wrong answer also gets the signal", async () => {
-    const wrong = (started: () => CheckerProcess) => withApi(dir, () => void vi.spyOn(started().client, "echo").mockReturnValue("another text"))
-    expect((await endOf(wrong)).signals).toEqual(["SIGTERM"])
+  it("comes after the package has released what is open", async () => {
+    const asked: string[][] = []
+    await endOf((started) => withApi(dir, (session) => {
+      session.openProject(config)
+      asked.push(questionsOf(started()))
+    }))
+    expect(asked[0]!.slice(asked[0]!.indexOf("echo"))).toEqual(["echo", "release"])
   })
 
-  it("a signal of somebody else still reaches the process when it is closed", async () => {
+  it("another signal reaches the process again when it is closed", async () => {
     const { signals } = await endOf((started) => {
       withApi(dir, () => {})
       channelOf(started()).child.kill("SIGTERM")
     })
-    expect(signals).toEqual(["SIGTERM"])
+    expect(signals).toEqual(["SIGKILL", "SIGTERM"])
   })
 
-  it.runIf(onLinux)("needs nothing more from this process, whose thread can be blocked", () => {
-    let pid: number | undefined
+  it.runIf(onLinux)("comes also to a process that hangs, and while the thread of this one is blocked", () => {
+    let own: ReturnType<typeof channelOf>["child"] | undefined
     startCheckersWith((_cwd, start) => {
       const started = start()
-      pid = channelOf(started).child.pid
+      const { child } = channelOf(started)
+      own = child
+      // Stopped after its last answer, when the package closes it: it does not see the end of its input, and no SIGTERM either.
+      const close = started.close.bind(started)
+      started.close = () => {
+        const channel = channelOf(started) as unknown as { close(): void }
+        const end = channel.close.bind(channel)
+        channel.close = () => {
+          Object.getPrototypeOf(child).kill.call(child, "SIGSTOP")
+          end()
+        }
+        close()
+      }
       return started
     })
     try {
@@ -233,8 +255,12 @@ describe("the end of the TypeScript process (T-P6-602)", () => {
       startCheckersWith(undefined)
     }
     // It has ended, and waits for its parent to read how.
-    const state = () => /^State:\s+(\w)/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1]
-    for (let waited = 0; state() !== "Z" && waited < 20_000; waited += 20) nap(20)
-    expect(state()).toBe("Z")
+    const state = () => /^State:\s+(\w)/m.exec(readFileSync(`/proc/${own?.pid}/status`, "utf8"))?.[1]
+    try {
+      for (let waited = 0; state() !== "Z" && waited < 20_000; waited += 20) nap(20)
+      expect(state()).toBe("Z")
+    } finally {
+      own?.kill("SIGKILL") // a red row leaves no stopped process behind
+    }
   })
 })
