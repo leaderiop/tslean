@@ -3,7 +3,7 @@ id: T-P6-636
 title: "`drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T17:19Z
 size: S
@@ -78,3 +78,15 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 - **Added:** a program is named also when its own hash fits and none of the object files that its trace names is there, as a new Lake with another form of trace could write it. Two rows; the CCR says it.
 - **Commands on this head:** `oracle-is-what-its-build-made.test.ts` 16 of 16, type check and `check-test-types` clean, static steps. The other 16 test files of the entry before are not run again after the rebase.
 - **Not planted:** a mistake in the addition; its two rows are the case itself.
+
+### 2026-12-29T19:46Z · obj-O1-rev-430 · review → done (head 0e2c6ce35)
+- **Did:** read the whole branch on 61ea50d6b. My request (a program whose trace names no object file that is there) is in, with two rows.
+- **Acceptance:** boxes 1 to 3 by the rows, the author's 13 planted mistakes and my four; `pnpm check` stays unticked (§9.2).
+- **Tree:** no tracked file changed by me but this one. Below this commit stands my entry of T-P6-635 (task file only).
+- **Probes:** the corpus program: its trace names 135 of 135 linked objects, none altered, 2.7 s.
+- **Mutants, 4, all found:** three on the head before, and on this one the new refusal dropped (2 rows red).
+- **Commands:** `oracle-is-what-its-build-made.test.ts` 16 of 16; static steps passed (partial run) on 0e2c6ce35.
+- **Not run by me:** `lean-compiled-files.test.ts` met my time limit, so I have not seen it; nor `analyze`, `drt`, whole suites, `pnpm check`, macOS and Windows.
+- **Limits:** as the documents say: who writes the traces too is not found; the program of `--oracle` is the user's and is not looked at.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move onto main if range-diff shows only "=".
