@@ -469,6 +469,43 @@ int main(int count, char **names) {
       expect(behind(`--ro-bind ${root}/a /data --chdir /data`, "cat /proc/self/cwd/one.txt").none).toContain("looks at a file through /proc")
     })
 
+    it("a file that is mounted over one of a process: found under its number, and no key under `/proc/self`, where nobody can say it", () => {
+      const over = `--as-pid-1 --ro-bind ${root}/a/one.txt /proc/1/comm`
+      expect(behind(over, "cat /proc/1/comm")).toMatchObject({ stdout: "1\n", none: null, looks: expect.arrayContaining(["a/one.txt"]) })
+      expect(behind(over, "read -r x < /proc/self/comm; echo $x")).toMatchObject({ stdout: "1\n", none: expect.stringContaining("(/proc/self/comm)") })
+    })
+
+    it("a mounted folder that gets another name: the next look is at the new one", () => {
+      const { looks, stdout, none } = behind(`--bind ${root} ${root} --ro-bind ${root}/a /data`, `cat /data/one.txt; mv ${root}/a ${root}/c; cat /data/two.txt`)
+      expect(stdout).toBe("1\n2\n")
+      expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "a"]))
+      expect(none).toBe("moves a folder of the repository; removes a file it did not write")
+    })
+
+    it("no key: a program that enters the mounts of another one, and one that got an open folder from behind other mounts", () => {
+      expect(trace("unshare -rm nsenter --mount=/proc/self/ns/mnt true").none).toContain("whose place here is not known (/)")
+      writeFileSync(path.join(dir, "shared.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
+#include <signal.h>
+#include <sys/mount.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <unistd.h>
+int main(void) {
+  char b[9];
+  /* The child has the same open files, and mounts of its own. */
+  int child = syscall(SYS_clone, CLONE_FILES | SIGCHLD, 0, 0, 0, 0), status;
+  if (child == 0) _exit(unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0 || mount("a", "/mnt", 0, MS_BIND, 0) != 0 || dup2(open("/mnt", O_RDONLY), 9) != 9);
+  waitpid(child, &status, 0);
+  int file = openat(9, "one.txt", O_RDONLY);
+  return status != 0 || write(1, b, read(file, b, 9)) != 2;
+}
+`)
+      expect(spawnSync("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).status).toBe(0)
+      expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
+    })
+
     it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
       const script = `echo x > ${root}/a/one.txt; cat ${root}/a/one.txt; test -e ${root}/a/two.txt; ls ${root}/a ${root}/b > /dev/null`
       const { looks, lists, none, stdout } = behind(`--ro-bind ${root} ${root} --tmpfs ${root}/a`, script)
