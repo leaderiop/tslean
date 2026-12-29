@@ -1023,6 +1023,12 @@ describe("combineClaims: contradictions, freshness, the cross-property boundary,
     const old = build((w) => { w.verify.theorems[0].boundaries = ["fidelity-refuted", "model-fault"] })
     expect(decl(old, "v:a.ts#f").theorems[0].boundaries).toEqual(["model-fault"])
     expect(claimInvariants(plain(old))).toEqual([])
+    const own = build((w) => {
+      w.drt.divergences = [{ key: "v:a.ts#f", kind: "fault", status: "confirmed", input: [], replay: "r" }]
+      w.divergences.divergences = w.drt.divergences
+      resum(w)
+    })
+    expect(decl(own, "v:a.ts#f").theorems[0].boundaries, "refuted, which is not uncompared").toEqual(["fidelity-refuted", "model-fault"])
     const pending = build((w) => { w.drt.warnings = [pendingWarning("a.ts", 1)] })
     expect(decl(pending, "v:a.ts#f").fidelity.headline).toEqual({ level: "untested", reason: pendingWarning("a.ts", 1) })
     expect(decl(pending, "v:a.ts#f").theorems[0].boundaries).toEqual(["model-fault", "not-compared"])
