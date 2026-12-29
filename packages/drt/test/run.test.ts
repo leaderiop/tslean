@@ -743,7 +743,7 @@ describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", (
 
 /* ---------------- runner faults: which case's window each one surfaced in (D-06 A1; T-RUN-03 review F4) ---------------- */
 
-describe("placeFaults: a fault is placed on the case of the call after the one whose reply preceded it", () => {
+describe("placeFaults: a fault belongs to its call; without one, to the case after the last reply", () => {
   const caseAt = (index: number): DrtCase => ({ index, args: [], request: `r${index}`, illTyped: false, illTypedReason: null, outside: null })
   const fnNamed = (name: string): DrtFunction => ({ key: `v:m.ts#${name}`, module: "m.ts", name } as unknown as DrtFunction)
   const a = fnNamed("a")
@@ -767,6 +767,14 @@ describe("placeFaults: a fault is placed on the case of the call after the one w
   it("after the last reply (no later call) the fault belongs to the module's LAST case, in the last span", () => {
     expect(placed(4)).toEqual(["b", 1])
     expect(placed(40)).toEqual(["b", 1])
+  })
+
+  it("whenever it came, a fault with a call is that call's, and one of no call is the module's, at its first case (T-P6-604)", () => {
+    const of = (call: number | null, afterCall: number): [string, number] => {
+      const [p] = placeFaults(ledger, [{ message: "m", afterCall, call }])
+      return [p!.fn.name, p!.first.index]
+    }
+    for (const afterCall of [-1, 2, 4, 40]) expect([of(0, afterCall), of(2, afterCall), of(3, afterCall), of(null, afterCall)]).toEqual([["a", 0], ["a", 2], ["b", 0], ["a", 0]])
   })
 
   it("keeps the fault's own text and afterCall, and an empty or missing ledger places nothing", () => {

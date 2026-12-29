@@ -1127,7 +1127,7 @@ export const BLIND_SPOTS: readonly string[] = [
 
 /* ---------------- the run ---------------- */
 
-interface FunctionRun {
+export interface FunctionRun {
   readonly report: FunctionReport
   /** The evidence of each of the function's schema input domains, from its cases (T-P5-12). */
   readonly inputDomains: readonly DrtInputDomain[]
@@ -1239,23 +1239,41 @@ export interface PlacedFault {
   readonly first: DrtCase
   readonly message: string
   readonly afterCall: number
+  /** Whose fault it is (`TsFault.call`). */
+  readonly call?: number | null
   /** The runner gave up the settle and knows nothing about the module (`TsFault.undecided`): a harness record, not a divergence. */
   readonly undecided?: true
 }
 
-/** Where each of a module's runner faults surfaced. The fault was raised after call `afterCall` replied and
- * before the next reply, so the case of call `afterCall + 1` is the window; a fault after the last reply (or in
- * a module that served no later call) is attributed to the module's last case. It names the window only: the
- * runner cannot say which call, or timer, raised it. */
+/** Which case each of a module's runner faults belongs to: that of the call it comes from, whenever it arrived (T-P6-604). A fault that is no
+ * call's belongs to the module, and stands at its first case. Of a worker that died or was blocked between two calls only the last reply is known:
+ * it is placed on the case after it, or on the module's last one. */
 export function placeFaults(ledger: CallLedger | undefined, faults: readonly TsFault[]): PlacedFault[] {
   if (ledger === undefined || ledger.spans.length === 0) return []
-  const last = ledger.spans[ledger.spans.length - 1]!
+  const last = ledger.issued - 1
   return faults.map((fault): PlacedFault => {
-    const id = fault.afterCall + 1
-    const span = id >= ledger.issued ? last : ledger.spans.find((s) => id >= s.base && id < s.base + s.cases.length) ?? last
-    const at = id >= ledger.issued ? span.cases.length - 1 : Math.min(Math.max(id - span.base, 0), span.cases.length - 1)
-    return { fn: span.fn, first: span.cases[at]!, message: fault.message, afterCall: fault.afterCall, ...(fault.undecided === true ? { undecided: true } : {}) }
+    const id = Math.min(Math.max(fault.call === undefined ? fault.afterCall + 1 : fault.call ?? 0, 0), last)
+    const span = ledger.spans.find((s) => id >= s.base && id < s.base + s.cases.length)!
+    return { fn: span.fn, first: span.cases[id - span.base]!, message: fault.message, afterCall: fault.afterCall, ...(fault.call === undefined ? {} : { call: fault.call }), ...(fault.undecided === true ? { undecided: true } : {}) }
   })
+}
+
+/** What the record of a function says when its module left a fault that no known call answers for. */
+export function describeNotJudged({ message, afterCall, undecided }: Pick<PlacedFault, "message" | "afterCall" | "undecided">): string {
+  return `not judged: ${undecided === true ? describeUndecided(message, afterCall) : `the module left a runner fault that belongs to no known call (${JSON.stringify(message)})`}, and it may be this function's`
+}
+
+/** The run of a function whose agreeing cases say nothing, since `fault` may be its own: they become harness failures, so that no reader of the
+ * report counts the function as compared. */
+export function notJudged(run: FunctionRun, fault: PlacedFault): FunctionRun {
+  const { dropped: _dropped, ...report } = run.report
+  // The function where an undecided fault stands has its record already.
+  const said = fault.undecided === true && fault.fn.key === report.key
+  return {
+    ...run,
+    report: { ...report, ok: 0, throw: 0, harness: report.harness + report.ok + report.throw },
+    harness: said ? run.harness : [...run.harness, { key: report.key, caseIndex: -1, input: [], detail: reportedText(describeNotJudged(fault)) }],
+  }
 }
 
 /** How a runner fault is reported. `divergence` fails the gate as a section 8.3 observation (EL-COMP-009; the
@@ -1264,10 +1282,10 @@ export function placeFaults(ledger: CallLedger | undefined, faults: readonly TsF
  * the severity is set; the reversal is this one line plus a CCR amendment. */
 export const FAULT_SEVERITY: "divergence" | "warning" = "divergence"
 
-/** The report's wording of a runner fault: it names the window it surfaced in and says the runner cannot
- * attribute it any better (an unhandled rejection or an uncaught timer exception belongs to no call). */
-export function describeFault(message: string, afterCall: number): string {
-  return `the module left a runner fault: ${JSON.stringify(message)} (surfaced after call ${afterCall}; may originate from an earlier call or a timer)`
+/** The report's wording of a runner fault: the call it comes from, or that none is known. Where only the last reply is known, it names that. */
+export function describeFault({ message, afterCall, call }: Pick<PlacedFault, "message" | "afterCall" | "call">): string {
+  const from = call === undefined ? `surfaced after call ${afterCall}; may originate from an earlier call or a timer` : call === null ? "it belongs to no known call, like one that the module raises while it loads" : `raised by call ${call}, or by a timer, promise or request that it left behind`
+  return `the module left a runner fault: ${JSON.stringify(message)} (${from})`
 }
 
 /** The report's wording of a settle the runner gave up (T-P6-281): no statement about the module, so no `fault`. */
@@ -1803,12 +1821,21 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
             if (runner !== undefined) await runner.settle()
             if (runner !== undefined) {
               if (runner.pendingAtBound() > 0) pendingWarnings.push(pendingWarning(fn.module, runner.pendingAtBound()))
-              for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) {
+              const ledger = lane.ledgers.get(fn.module)
+              const all = placeFaults(ledger, runner.faults()).sort((a, b) => (a.call ?? -1) - (b.call ?? -1))
+              for (const placed of all) {
                 const run = runs.get(placed.fn.key)
                 if (run === undefined) continue
                 // Like a fault it belongs to no case, so the case counts stay as they are; the record itself fails the gate.
                 if (placed.undecided === true) pushHarness(run.harness, placed.fn, placed.first, describeUndecided(placed.message, placed.afterCall))
                 else run.faults.push(placed)
+              }
+              // It may be the fault of any function of the module, and one with a fault of its own has that in the report already (T-P6-604).
+              const nobodys = all.find((placed) => typeof placed.call !== "number")
+              for (const key of new Set(ledger?.spans.map((span) => span.fn.key))) {
+                const run = runs.get(key)
+                const fault = nobodys ?? all.find((placed) => placed.undecided === true && placed.fn.key === key)
+                if (run !== undefined && run.faults.length === 0 && fault !== undefined) runs.set(key, notJudged(run, fault))
               }
             }
             runner?.close()
@@ -1840,9 +1867,9 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     const firstFault = run.faults[0]
     if (firstFault !== undefined) {
       if (FAULT_SEVERITY === "warning") {
-        for (const [message, placed] of faultKinds) faultWarnings.push(`${FAULT_WARNING}${fn.key}: ${describeFault(message, placed[0]!.afterCall)} (${placed.length} time(s))`)
+        for (const [message, placed] of faultKinds) faultWarnings.push(`${FAULT_WARNING}${fn.key}: ${describeFault(placed[0]!)} (${placed.length} time(s))`)
       } else {
-        run.divergent.set("fault", { first: firstFault.first, firstVerdict: { bucket: "divergence", kind: "fault", detail: describeFault(firstFault.message, firstFault.afterCall) }, count: run.faults.length })
+        run.divergent.set("fault", { first: firstFault.first, firstVerdict: { bucket: "divergence", kind: "fault", detail: describeFault(firstFault) }, count: run.faults.length })
       }
     }
     for (const [kind, d] of [...run.divergent].sort(([a], [b]) => (a < b ? -1 : 1))) {

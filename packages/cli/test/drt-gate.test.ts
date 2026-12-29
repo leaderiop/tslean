@@ -7,11 +7,12 @@ import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeRe
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
 import { idModule, moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { claimInvariants } from "../src/claims.ts"
+import { claimInvariants, judgeFidelity } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { parseDrtArgs, pinLines, runDrtCommand, summaryLine } from "../src/commands/drt.ts"
+import { comparedFunctions } from "../src/commands/verify.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 
@@ -402,7 +403,7 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(found).toHaveLength(1)
     expect(found[0]).toMatchObject({ key: "v:src/m.ts#leakyRejection", kind: "fault", status: "confirmed" })
     expect(found[0]!.detail).toContain("rej")
-    expect(found[0]!.detail).toContain("may originate from an earlier call or a timer")
+    expect(found[0]!.detail).toMatch(/\(raised by call \d+, or by a timer, promise or request that it left behind\)$/)
     // One fault per call of the 20: the record counts every one of them (not a constant).
     expect(found[0]!.occurrences).toBe(20)
     expect(found[0]!.minimal).not.toBeNull()
@@ -536,7 +537,37 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(report.verdict).toBe("fail")
     expect(faults(report)).toHaveLength(1)
     expect(faults(report)[0]).toMatchObject({ key: "v:src/leaky.ts#badLeaky", status: "confirmed", caseIndex: 0 })
-    expect(faults(report)[0]!.detail).toContain("surfaced after call -1")
+    expect(faults(report)[0]!.detail).toContain("it belongs to no known call")
+  }, 120000)
+
+  // T-P6-604. The timer fires after the calls of `clean`, which stood in the window: the fault was placed there.
+  it.each([["before", 0], ["after", 1]] as const)("a late fault is the function's that left it, declared %s the other one", async (_, at) => {
+    const fns = [fnOf("m.ts", "clean")]
+    fns.splice(at, 0, fnOf("m.ts", "leakyLate15"))
+    const report = await run(fns)
+    expect(faults(report).map((d) => [d.key, d.occurrences])).toEqual([["v:src/m.ts#leakyLate15", 20]])
+    expect(report.functions.find((f) => f.key === "v:src/m.ts#clean")).toEqual((await run([fnOf("m.ts", "clean")])).functions[0])
+    expect(report.harness).toEqual([])
+  }, 120000)
+
+  it("more faults than the runner keeps of one call or of one module hide nobody's: each function has its own", async () => {
+    const report = await run([fnOf("m.ts", "leakyRejection"), fnOf("m.ts", "leakyRejectLate30")], 1100)
+    expect(faults(report).map((d) => d.key)).toEqual(["v:src/m.ts#leakyRejectLate30", "v:src/m.ts#leakyRejection"])
+  }, 120000)
+
+  it("a fault of no known call may be anybody's: no other function of the module counts as agreeing, and one of another module does", async () => {
+    const own = (name: string): DrtFunction => settleFn(name, { key: `v:drt/ticks.ts#${name}`, module: "drt/ticks.ts", modulePath: join(FIX, "drt", "ticks.ts") })
+    const report = await run([own("bad"), own("clean"), fnOf("m.ts", "clean")], 300)
+    expect(faults(report).map((d) => d.key)).toEqual(["v:drt/ticks.ts#bad"])
+    expect(report.harness).toEqual([{ key: "v:drt/ticks.ts#clean", caseIndex: -1, input: [], detail: `not judged: the module left a runner fault that belongs to no known call ("tick"), and it may be this function's` }])
+    const of = (key: string) => report.functions.find((f) => f.key === key)!
+    expect(of("v:drt/ticks.ts#clean")).toMatchObject({ ok: 0, throw: 0, divergences: 0 })
+    expect(of("v:drt/ticks.ts#clean").harness + of("v:drt/ticks.ts#clean").outOfModel).toBe(300)
+    expect(of("v:src/m.ts#clean").harness).toBe(0)
+    expect(report.totals.compared).toBe(2)
+    // What `verify` and `report` read.
+    expect(comparedFunctions(report, new Map()).compared).toEqual(["v:drt/ticks.ts#bad", "v:src/m.ts#clean"])
+    expect(judgeFidelity({ run: true, cases: 300, agree: 0, seed: 1, divergences: [], harness: of("v:drt/ticks.ts#clean").harness } as never, [])).toMatchObject({ level: "untested" })
   }, 120000)
 
   it("process shards merge into the single-process report, fault records included", async () => {

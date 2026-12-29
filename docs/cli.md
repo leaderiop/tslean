@@ -317,7 +317,11 @@ later cases of the module may see it, and each case is not judged alone.
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a
 divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3),
 under the same observability limit (a fault raised before a reply or within the
-100 ms settle bound; a later timer is not observed). A module that still
+100 ms settle bound; a later timer is not observed). The fault is reported for
+the function whose call left it, also when it comes while another one runs. A
+fault that belongs to no call, for example of a timer that the module starts
+while it loads, may be anybody's: the other functions of that module are then
+not judged, and none of their cases counts as agreeing. A module that still
 holds a pending timer or request at the bound gets a `drt: warning:` line
 (`<module>: still holds N pending timer(s)/request(s) after the 100 ms settle
 bound; a fault they raise later is not observable`) and the `drt:` summary line

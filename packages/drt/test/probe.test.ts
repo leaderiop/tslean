@@ -335,7 +335,7 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
           const run = await probe.run(fn("leakyRejection"), [1])
           expect(run.ts).toMatchObject({ k: "returned", value: 9 })
           expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
-          expect(run.faults).toEqual([{ message: "rej", afterCall: -1 }])
+          expect(run.faults).toEqual([{ message: "rej", afterCall: -1, call: 0 }])
           // The next call of the same probe reports only its own faults.
           const clean = await probe.run(fn("inc"), [1])
           expect(clean.faults).toEqual([])
@@ -369,7 +369,7 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
             expect(run.ts).toMatchObject({ k: "returned", value: 9 })
             expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
             // A per-call worker settles before its reply (placed before call 0's reply); a per-module worker is settled after it (placed after call 0).
-            expect(run.faults).toEqual([{ message, afterCall: isolation === "per-call" ? -1 : 0 }])
+            expect(run.faults).toEqual([{ message, afterCall: isolation === "per-call" ? -1 : 0, call: 0 }])
             expect((await probe.run(fn("inc"), [1])).faults).toEqual([])
           } finally {
             probe.close()

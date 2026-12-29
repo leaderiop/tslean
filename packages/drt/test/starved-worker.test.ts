@@ -75,15 +75,15 @@ describe.runIf(typeof (Worker.prototype as unknown as { cpuUsage?: unknown }).cp
       }
     }, 60000)
 
-    it(`a settle the runner gave up is a harness failure, not a \`fault\`: the case agrees and the gate fails (${isolation})`, async () => {
+    it(`a settle the runner gave up is a harness failure, not a \`fault\`: the function is not judged and the gate fails (${isolation})`, async () => {
       const report = await run("lostSettle", mutatesCaptures, { patienceMs: 400 })
       expect(report.divergences).toEqual([])
       expect(report.harness).toHaveLength(1)
       expect(report.harness[0]).toMatchObject({ key: "v:m.ts#lostSettle", caseIndex: 0, input: [] })
       expect(report.harness[0]!.detail).toContain("whether the module leaves a runner fault is undecided: ")
       expect(report.harness[0]!.detail).toContain("was given up 1500 ms after it started")
-      // It belongs to no case: the case counts are those of a run without it.
-      expect(report.functions[0]).toMatchObject({ cases: 1, ok: 1, harness: 0, divergences: 0 })
+      // It may be this function's fault, so its case does not count as agreeing (T-P6-604).
+      expect(report.functions[0]).toMatchObject({ cases: 1, ok: 0, harness: 1, divergences: 0 })
       expect(report.totals).toMatchObject({ harness: 1, divergences: 0 })
       expect(report.verdict).toBe("fail")
       expect(mergeReports([report])).toEqual(report)

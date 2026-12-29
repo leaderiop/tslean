@@ -127,10 +127,14 @@ export interface TsRunnerOptions {
 /** A fault the user's module raised that belongs to no call: an unhandled rejection or an uncaught exception
  * (for example a timer that throws after the call that armed it returned). `afterCall` is the id (0-based, in
  * the order calls were issued to this runner) of the last call whose reply preceded the fault, -1 if none did;
- * the fault was raised between that reply and the next one. */
+ * the fault was raised between that reply and the next one, which says when it came and not where from: a timer of one call
+ * can fire while a later one runs. `call` says that (T-P6-604): the id of the call that raised it, or that left behind what did. */
 export interface TsFault {
   readonly message: string
   readonly afterCall: number
+  /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell (Node 22 for a throw straight
+   * from `queueMicrotask`). Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
+  readonly call?: number | null
   /** Present when nothing is known about the module: the runner gave up a settle at `patienceMs`, and the worker was not seen to
    * use its budget. A consumer reports it as a failure of the run (a harness error), never as something the module did. */
   readonly undecided?: true
@@ -143,7 +147,7 @@ export interface TsRunner {
   readonly restarts: number
   /** Run Effect exports (`effect.ts`): one outcome per call, in order, in the same queue as `run`. Total like `run`. */
   runEffect(calls: readonly EffectCall[]): Promise<EffectOutcome[]>
-  /** Faults that belong to no call, in arrival order (bounded: the first 1000). A call's outcome never depends on them.
+  /** Faults that belong to no call, in arrival order (bounded: the first of each call, and 1000 in all). A call's outcome never depends on them.
    *
    * What is observable (the settle, T-RUN-03 review F1, F6, F7). A fault is observed when it is raised before its call's
    * reply, or by a timer, immediate or I/O request that the module still held when the call returned and that completes
@@ -212,6 +216,11 @@ const listenersOf = process.listeners.bind(process)
 const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
+// Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind.
+const { AsyncLocalStorage } = require("node:async_hooks")
+const origins = new AsyncLocalStorage()
+const originOf = origins.getStore.bind(origins)
+const during = origins.run.bind(origins)
 const beatEvery = setInterval
 // The system's number of this thread, by which the runner can read its processor time when it does not answer (left-threads.ts). Linux has one.
 try { store(workerData.ledger, ${LEDGER.thread}, toBig(require("node:fs").readlinkSync("/proc/thread-self").split("/").pop())) } catch {}
@@ -288,12 +297,18 @@ function errorInfo(e) {
   return { ctor, native, ownKeys, name: String(e.name), message: String(e.message) }
 }
 // A fault that belongs to no call is reported in band (D-06 A1): it travels on the same channel as the replies, so its position among them is fixed.
+// At most so many of one call, and of those that belong to none, as a module may throw without end. It is no limit of the module: the faults of one
+// function would hide those of every other (T-P6-604).
 const MAX_FAULTS = 64
-let faultsSent = 0
+const faultsSent = new Map()
 function reportFault(failure) {
-  if (faultsSent >= MAX_FAULTS) return
-  faultsSent += 1
-  try { post({ fault: describe(failure).slice(0, 500) }) } catch {}
+  try {
+    const call = originOf()
+    const sent = (faultsSent.get(call) ?? 0) + 1
+    if (sent > MAX_FAULTS) return
+    faultsSent.set(call, sent)
+    post({ fault: describe(failure).slice(0, 500), call })
+  } catch {}
 }
 // A Node 22 without its start-up snapshot (Fedora builds it so; \`--no-node-snapshot\`) reports every uncaught throw of a worker twice, one report directly after the
 // other (T-P6-604). A throw of our own, before the module is loaded, shows whether this one does. Then every second report is the same throw again: it is
@@ -411,7 +426,7 @@ async function drain() {
       reply = { id: call.id, ok: true, value: undefined, args: [], erased: [] }
     } else if (call.services !== undefined) {
       try {
-        reply = { id: call.id, ...(await effectCall(mod, call)) }
+        reply = { id: call.id, ...(await during(call.id, () => effectCall(mod, call))) }
       } catch (hostile) {
         reply = isStackOverflow(hostile) ? { id: call.id, stack: true } : { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
@@ -426,7 +441,7 @@ async function drain() {
           else {
             const last = call.args[call.args.length - 1]
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
-            const r = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
+            const r = during(call.id, call.rest === true && Array.isArray(last) ? () => target(...call.args.slice(0, -1), ...last) : () => target(...call.args))
             outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {
@@ -485,15 +500,24 @@ async function drain() {
 parentPort.on("message", (call) => { queue.push(call); void drain() })
 // Arguments that Node copied and cannot read here, which happens when the runner's own thread has more stack: it has sent one call and waits for this one.
 parentPort.on("messageerror", () => { post({ unread: true }) })
-import(workerData.moduleUrl).then(
-  (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
-  (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
-)
+// The import begins with a message, as a call does. The trial above makes Node finish what was queued from a setImmediate, and a module loaded from
+// there would have its own immediates run after the first call and not before it.
+const begins = new MessageChannel()
+begins.port1.once("message", () => {
+  begins.port1.close()
+  import(workerData.moduleUrl).then(
+    (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
+    (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
+  )
+})
+begins.port2.postMessage(null)
 `
 
 interface WorkerReply {
   readonly id?: number
   readonly fault?: string
+  /** The call that a `fault` comes from. */
+  readonly call?: number
   readonly ready?: boolean
   /** The call that was sent could not be read: its arguments are too deep. */
   readonly unread?: boolean
@@ -575,6 +599,8 @@ function outcomeOf(reply: WorkerReply): AnyOutcome {
 class Runner implements TsRunner {
   restarts = 0
   private readonly faultLog: TsFault[] = []
+  /** The calls of which a fault is kept; `null` and `undefined` stand for those of no call. */
+  private readonly faulty = new Set<number | null | undefined>()
   private lastReplied = -1
   private worker: Worker | null = null
   private ready = false
@@ -681,7 +707,7 @@ class Runner implements TsRunner {
         }
         if (reply.fault !== undefined) {
           // In band, so ordered with the replies: it belongs to no call and settles none.
-          if (this.faultLog.length < MAX_FAULT_LOG) this.faultLog.push({ message: reply.fault, afterCall: this.lastReplied })
+          this.logFault({ message: reply.fault, afterCall: this.lastReplied, call: reply.call ?? null })
           return
         }
         const head = this.queue[0]
@@ -880,17 +906,24 @@ class Runner implements TsRunner {
     if (this.queue.length > 0) this.start()
   }
 
+  /** Keep a fault. Past the limit only the first of a call is kept: it is enough to tell the function that it belongs to. */
+  private logFault(fault: TsFault): void {
+    if (this.faultLog.length >= MAX_FAULT_LOG && this.faulty.has(fault.call)) return
+    this.faulty.add(fault.call)
+    this.faultLog.push(fault)
+  }
+
   /** Record that the module's own timer or request killed or blocked the worker after the last reply. The text is the same for an idle worker
    * and for one that settles: which of the two it was depends on when the oracle answered, and a DRT report must not. So a block is given with the
    * settle bound, not with the limit that found it, which is that of the settle or that of the call that waited. */
-  private recordSettleFault(outcome: AnyOutcome): void {
-    if (this.faultLog.length >= MAX_FAULT_LOG) return
+  private recordSettleFault(outcome: AnyOutcome, call?: number): void {
+    const of = { afterCall: this.lastReplied, ...(call === undefined ? {} : { call }) }
     if (outcome.k === "runner" && outcome.cause === "starved") {
-      this.faultLog.push({ message: outcome.message, afterCall: this.lastReplied, undecided: true })
+      this.logFault({ message: outcome.message, ...of, undecided: true })
       return
     }
     const what = outcome.k === "timeout" ? `blocked the worker for more than ${Math.min(outcome.ms, this.settleMs)} ms` : outcome.k === "runner" ? `killed the worker (${outcome.message})` : "stopped the worker"
-    this.faultLog.push({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, afterCall: this.lastReplied })
+    this.logFault({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, ...of })
   }
 
   /** Whether a budget is processor time, so that a machine that is busy uses none of it. */
@@ -945,7 +978,7 @@ class Runner implements TsRunner {
     // A death or a timeout while the head call's worker settles (its reply is held): the call keeps its outcome, the fault is recorded.
     const kept = this.held
     // The same holds for a per-module worker's own settle call (id < 0): it is the runner's, it settles no call, and its death or block is the module's own timer.
-    if (kept !== null || (head !== undefined && head.id < 0)) this.recordSettleFault(outcome)
+    if (kept !== null || (head !== undefined && head.id < 0)) this.recordSettleFault(outcome, this.perCall && kept !== null ? next.id : undefined)
     if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
     this.stop(busy)

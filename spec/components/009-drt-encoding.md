@@ -858,13 +858,28 @@ The runner reports such a fault out of band (`TsRunner.faults()`, D-06 A1),
 never as the outcome of a call, because it belongs to none: the model has no
 stray asynchronous exception, so a module that raises one differs from its
 translation even when every case's value agrees. The gate treats it like
-every other observation here (a warning would let such a module pass). The
-report names the case whose window it surfaced in (the case after the one
-that replied last before the fault; a fault after the last case belongs to
-the module's last case) and says it may originate from an earlier call or a
-timer: the runner cannot attribute it any better. A fault never changes the
-verdict of any case, so the case counts and the agreeing totals are those of
-a run without it; the `fault` divergence is an additional record of the
+every other observation here (a warning would let such a module pass).
+
+*Whose fault it is (T-P6-604).* A fault belongs to the function of the call that raised it, or that
+left behind the timer, promise or request which did, whenever it surfaces: a timer of `f` that fires
+while `g` runs is a fault of `f`. Node says which call that is (`AsyncLocalStorage`). A fault of a
+known call changes no other function, and no case of its own: the case counts are those of
+a run without it.
+
+Some faults belong to no known call: one that the module raises while it loads, or by a timer it
+started then; a throw straight from `queueMicrotask` on Node 22; the death or the block of a worker between two
+calls of a shared worker. A fault of the first two kinds stands at the module's first case, a death or a block
+at the case after the last reply, or at the module's last case. It may be the fault of any function of the module. So **no other function
+of that module counts as agreeing**: one without a fault of its own is *not judged*, its agreeing cases
+become `harness` failures, and one `harness` record with `caseIndex` -1 gives the reason. The same holds for a
+declaration whose settle the runner gave up (§8.5).
+
+The worker sends at most 64 faults of one call, and at most 64 of no call; past 1,000 of one module, the runner
+keeps only the first of each call and of no call. So a limit never hides that a function has a fault.
+A build of Node 22 without the start-up snapshot (Fedora's) reports each uncaught throw of a worker twice:
+that is one fault.
+
+The `fault` divergence is an additional record of the
 function, confirmed under §8.5 (the re-run on a fresh worker reproduces a
 fault the module raises on every run, which is `confirmed`, or does not, which
 is `flaky` and fails the gate all the same).
@@ -878,7 +893,7 @@ and is cut where the bound falls, so a 60 ms timer that arms another 60 ms
 timer is not observed). A module whose function mutates captured state runs
 every call in a fresh worker, which settles after the call's reply is
 finished; a module that shares a worker is settled once, after its last case
-(a fault is then placed on the last case). **The settle never changes a
+(the fault of a timer is still that of the call which started it). **The settle never changes a
 call's outcome**: the worker posts the finished reply first and the runner
 holds it, so a timer of the module that exits the worker or blocks it during
 the settle leaves the case as `returned` (or `threw`) exactly as without the
@@ -982,7 +997,7 @@ and the runner cannot tell which. The text of the report names this limit, and
 nothing in it is a measured time. It is a failure of the run and no statement about
 the module: a call given up so is a `harness` case; a settle given up so is a
 `harness` record of the declaration it is placed on (like a fault, §8.3), which
-fails the gate and changes no case and no count of the declaration. Neither is a
+fails the gate and leaves the declaration not judged: its agreeing cases count as `harness` failures. Neither is a
 divergence, and neither passes. The reading is `Worker.cpuUsage`, which Node
 has from 24.6; on an older Node the clock on the wall is the only measure and a
 worker the machine does not run is still reported as a timeout or a fault. The
