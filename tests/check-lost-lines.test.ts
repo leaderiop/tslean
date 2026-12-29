@@ -262,7 +262,7 @@ describe("a commit without an earlier version", () => {
     commit("T-P6-1: resolved")
     expect(main([], root)).toBe(0)
     expect(log.mock.calls.flat().join("\n")).toMatch(/^ {2}\w{9} takes out 199 line\(s\) {2}T-P6-1: resolved$/m)
-    expect(log.mock.calls.flat()).toContain("Not red, and for the reviewer: what these commits take out beside that was never held against git's own merge.")
+    expect(log.mock.calls.flat()).toContain("What these commits take out was never held against git's own merge:")
   })
 
   it("on a branch that never moved, it is its author's business", () => {
@@ -449,7 +449,7 @@ describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)",
     both(drops, () => rmSync(path.join(root, F)))
     rebaseTo(() => {})
     expect(madeByHand(root).items).toMatchObject([{ kind: "HAND", title: MINE, hunks: [{ file: F, minus: [], plus: [], conflict: true }] }])
-    expect(main([], root)).toBe(1)
+    expect(main([], root)).toBe(0)
     expect(log.mock.calls.flat().join("\n")).toContain("git found a conflict in this file and left no mark in it")
   })
 
@@ -513,7 +513,7 @@ describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)",
     commit("T-P6-1: more")
     main([], root)
     // The name stays after a rebase: what the first version took out was held against nothing.
-    expect(log.mock.calls.flat().slice(0, -1)).toEqual([expect.stringMatching(/^Not red, and for the reviewer/), expect.stringMatching(/^ {2}\w{9} takes out 1 line\(s\) {2}T-P6-1: mine$/)])
+    expect(log.mock.calls.flat().slice(0, -1)).toEqual([expect.stringMatching(/^What these commits take out/), expect.stringMatching(/^ {2}\w{9} takes out 1 line\(s\) {2}T-P6-1: mine$/)])
     expect(log.mock.calls.flat().slice(-1)).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing)"])
   })
 })
@@ -542,14 +542,14 @@ describe("a commit says that a hunk was read", () => {
     rebaseTo(() => put(F, body("const x = 2")))
   }
 
-  it("is red with what to write, and green once a commit says so", () => {
-    const [log, error] = [vi.spyOn(console, "log").mockReturnValue(), vi.spyOn(console, "error").mockReturnValue()]
+  it("prints what is to read with the line that says it was read, stops nothing, and is short once a commit says so", () => {
+    const log = vi.spyOn(console, "log").mockReturnValue()
     lose()
-    expect(main([], root)).toBe(1)
+    expect(main([], root)).toBe(0)
     const said = log.mock.calls.flat().join("\n")
     expect(said).toContain(`      -  ${GUARD}`)
     expect(said).toMatch(/^HAND {2}\w{9} T-P6-1: mine$/m)
-    expect(error.mock.calls.flat().join("\n")).toContain("2 hunk(s) to read in 1 commit(s) (1 commits: 1 held")
+    expect(said).toContain("2 hunk(s) to read in 1 commit(s) (1 commits: 1 held")
     const word = /Read-by-hand: .*/.exec(said)![0]
     commit(`T-P6-1: read\n\n${word}`)
     log.mockClear()

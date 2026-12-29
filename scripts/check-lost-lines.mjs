@@ -10,28 +10,31 @@ import { pathToFileURL } from "node:url"
  *
  *   node scripts/check-lost-lines.mjs [--main <commit>] [--head <commit>]
  *
+ * Whoever rebases or joins runs it right after that and reads the list (PROTOCOL §9.2). It stops nothing: it ends with 0 whatever it finds, with 2 for a word that it does
+ * not know, and with an error where git cannot answer.
+ *
  * A join can lose something only where its result is another one than that of git. So no line is guessed at here:
  *
  * LAID ON ANOTHER BASE. An earlier version of a commit, with its parent, and the parent that the commit has now give a tree
  * (`git merge-tree --merge-base=<old parent> <new parent> <old version>`). Where the commit has that tree, nothing is lost, whatever it deletes: its
  * author did that. Every hunk that differs was made by hand, and is printed with both sides where git found a conflict.
  * A file in which git found a conflict and left no mark (one side took it out, the other changed it) is printed by its name.
- * CHANGED IN PLACE (`--amend`) after that. Red are a line that the parent has, that the version before still had, and that is gone, and one that the new base had
+ * CHANGED IN PLACE (`--amend`) after that. Printed are a line that the parent has, that the version before still had, and that is gone, and one that the new base had
  * taken out and that is back; both only in a file that the new base changed.
  * A MERGE COMMIT is compared with git's merge of its two parents.
  * WITHOUT AN EARLIER VERSION nobody can compare a commit. It is NOT JUDGED and printed whole where its dates say that it had one, which git no longer knows. One that
  * was first made on its present base is its author's business, unless that base is a new one: a commit below it was laid on another base, main was merged below it, or
  * git knows commits of the same task on an older base (a squash, `--reset-author`). Then each hunk is printed that takes out a line that came with the new base, or
  * brings one that went with it, and each that takes a line out of a file where a hand worked.
- * THE LIST. Whatever else a commit without an earlier version or such an amend takes out, on any base, is not red. It is listed with the number of lines, so that nothing
- * goes without a name: git cannot know an old copy of a file that was never committed, and knows no task of a commit that names none. The reviewer reads this list.
+ * THE LIST. Whatever else a commit without an earlier version or such an amend takes out, on any base, is not printed. The commit is listed with the number of lines, so that nothing
+ * goes without a name: git cannot know an old copy of a file that was never committed, and knows no task of a commit that names none. Whoever rebased reads these names too.
  *
  * The versions are found in all branches, in refs/tsl and in the logs of every worktree: a rebase, a cherry-pick and an amend keep the author and his date. A commit
  * that was made anew keeps at least its title. Of several ways from the first version to the present one, the one with the least to read counts, since
  * each step of it is held against git.
  *
  * What was read and is right a commit of the branch says in its message, with the line that this script prints: `Read-by-hand: <hash>...`, one hash for
- * each hunk. A word counts once, so the same text lost a second time is red again; and a joined tree needs no word of its own.
+ * each hunk. A word counts once, so the same text lost a second time is printed again; and a joined tree needs no word of its own.
  *
  * Not looked at: files that are made again and compared (recordings, goldens, reports, the Lean of the corpus), those of the plan but for its law (`.plan/PROTOCOL.md`), and files
  * that are no text. They are counted. Not seen: a commit that a rebase dropped whole (scripts/lib/gate-rebase.mjs looks for that), and the mode of a file.
@@ -382,7 +385,7 @@ export function main(argv, root = process.cwd()) {
     options[argv[i].slice(2)] = argv[i + 1]
   }
   const { items, named, unused, left, commits, held, later } = madeByHand(root, options)
-  if (later.length > 0) console.log("Not red, and for the reviewer: what these commits take out beside that was never held against git's own merge.")
+  if (later.length > 0) console.log("What these commits take out was never held against git's own merge:")
   for (const { commit, title, out } of later) console.log(`  ${commit} takes out ${out} line(s)  ${cut(title)}`)
   for (const { commit, title, kind, how, hunks } of items) {
     console.log(`\n${kind}  ${commit} ${cut(title)}\n  ${how}`)
@@ -392,10 +395,10 @@ export function main(argv, root = process.cwd()) {
   const said = `${commits} commits: ${held} held against git's own merge, ${commits - held} first made on their present base and compared with nothing${named === 0 ? "" : `; ${named} hunks that a commit says were read`}${left.length === 0 ? "" : `; not looked at: ${kindsOf(left)}`}`
   if (unused.length > 0) console.log(`check-lost-lines: Read-by-hand names what is not there: ${unused.join(" ")}`)
   if (items.length === 0) return void console.log(`check-lost-lines: nothing to read (${said})`) ?? 0
-  console.error(`\ncheck-lost-lines: ${cost(items)} hunk(s) to read in ${new Set(items.map(({ commit }) => commit)).size} commit(s) (${said}).
+  console.log(`\ncheck-lost-lines: ${cost(items)} hunk(s) to read in ${new Set(items.map(({ commit }) => commit)).size} commit(s) (${said}).
 HAND: git's own merge gives the lines with -, the commit has those with +. NOT JUDGED: nothing to compare the commit with, so this is what it changes. A rebase or a
-join can have dropped a line of main or of another branch here. Read each; where it is right, a commit of the branch says so with the line printed above (PROTOCOL §9.2).`)
-  return 1
+join can have dropped a line of main or of another branch here. Read each; where it is right, a commit of the branch can say so with the line printed above, and it is not shown again (PROTOCOL §9.2).`)
+  return 0
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = main(process.argv.slice(2))

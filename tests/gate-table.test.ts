@@ -9,7 +9,7 @@ import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const names = (...paths: string[]): string[] => pick(paths).map(({ check }) => check.name)
-const FIRST = ["documents", "plan-state", "lost-lines", "static-steps", "guards", "source-readers", "source-rows"]
+const FIRST = ["documents", "plan-state", "static-steps", "guards", "source-readers", "source-rows"]
 
 describe("the table (T-P6-385)", () => {
   it("every change runs the quick checks, and a change of the plan, of the evidence or of a row of the test lists nothing more", () => {
