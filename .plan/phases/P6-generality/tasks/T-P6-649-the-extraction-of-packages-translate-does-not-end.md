@@ -13,7 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/lambda.ts"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/specs.ts"
   - "packages/front/test/deep-types-cost.test.ts"
+  - "packages/tsir/src/shared-types.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
