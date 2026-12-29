@@ -148,3 +148,6 @@ What can fail, each with a row:
 - **Mistakes planted, 2:** the types of the translator not known, the private names not known. Both found.
 - **Not run yet:** the whole suites of cli, translate and drt on this head; once, after the yes to the content (§9.2).
 - **Next:** a868d9042a7000864.
+
+### 2026-12-29T21:55Z · obj-O7 · review
+- **Rebased** onto bbf75c7fd. The one conflict was the digest of the corpus report: made again with its generator (`ts-lean verify --gate`, verdict pass, `pr.json` of main). The report was joined by git and is the same bytes as the one made. Against main: `exists` of `matcher-union.ts` is named by three theorems (254 declarations with one, before 253), and two sentences of `claimLevels`.
