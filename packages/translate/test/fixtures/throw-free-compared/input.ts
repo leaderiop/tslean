@@ -22,6 +22,8 @@ export function claimedTag(p: Part): number { return isItem(p) ? p.tag.length : 
 export function caught(xs: readonly { readonly n: number }[]): number { try { return first(xs) } catch { return 1 } }
 /** Node returns what the type excludes. */
 export function firstOf(xs: readonly number[]): number { return xs[0]! }
+/** A predicate that is wrong for every text but one: Lean keeps the texts, as Node does. */
+export function claimedTexts(xs: readonly string[]): readonly "a"[] { return xs.filter((x): x is "a" => x.length > 0) }
 /** A library function without a body. */
 export function point(n: number): number | undefined { return "abc".codePointAt(n) }
 /** An argument that nothing can write down. */

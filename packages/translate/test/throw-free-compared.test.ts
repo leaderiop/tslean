@@ -38,6 +38,7 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       claimedTag: "value",
       caught: "value",
       firstOf: "value",
+      claimedTexts: "value",
       point: "throw alone: it reaches a library function without a body",
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
@@ -46,7 +47,7 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf"]) {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
-    for (const name of ["longer", "boxed"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0 })
+    for (const name of ["longer", "boxed", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0 })
   })
 
   it("is found when it throws", async () => {
@@ -64,6 +65,8 @@ describe("T-P6-573: a function that says it throws nothing", () => {
   it("is found when Lean gives another value, or one where Node throws", async () => {
     const one = (fn: TsirFunction): TsirFunction => ({ ...fn, body: [{ k: "return", value: { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: fn.span } }] as unknown as TsirFunction["body"] })
     const rows = named(await compareThrowFree(changed(changed(await modules(), "twice", one), "first", one), OPTIONS))
+    const other = changed(await modules(), "claimedTexts", (fn) => ({ ...fn, body: [{ k: "return", value: { k: "array", items: [], type: fn.result, span: fn.span } }] as unknown as TsirFunction["body"] }))
+    expect(named(await compareThrowFree(other, OPTIONS)).get("claimedTexts")!.faults.join("\n")).toMatch(/#claimedTexts\(.*another value/)
     expect(rows.get("twice")!.faults.join("\n")).toMatch(/#twice\(.*another value/)
     expect(rows.get("first")!.faults.join("\n")).toMatch(/#first\(\[\]\): Node throws .*another value/)
   })

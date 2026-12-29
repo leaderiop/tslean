@@ -9,7 +9,7 @@ import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
-import { RECORDED_DIR, exists, unpackRecording } from "./recorded-program.ts"
+import { RECORDED_DIR, decodeRecording, exists, unpackRecording } from "./recorded-program.ts"
 import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
@@ -47,8 +47,26 @@ export interface Compared {
 export function* recordedPrograms(): Generator<{ readonly tsconfig: string; readonly modules: readonly TsirModule[] }> {
   const dir = join(REPO, RECORDED_DIR)
   for (const file of readdirSync(dir).filter((name) => name.endsWith(".gz")).sort()) {
-    const { request, result } = JSON.parse(unpackRecording(readFileSync(join(dir, file)))) as { request: { tsconfig: string }; result?: { program: { modules: TsirModule[] } } }
-    if (result !== undefined && result.program.modules.some((m) => exists(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: result.program.modules }
+    const { request, recording } = decodeRecording(unpackRecording(readFileSync(join(dir, file))))
+    if ("result" in recording && recording.result.program.modules.some((m) => exists(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: recording.result.program.modules }
+  }
+}
+
+/** `type` with each literal in it as the text, the number or the boolean that it is: the Lean type is the same. */
+function ofKind(type: TsirType): TsirType {
+  if (type.k === "lit") return { k: typeof type.value === "string" ? "str" : typeof type.value === "number" ? "num" : "bool" }
+  if (type.k === "array") return { ...type, elem: ofKind(type.elem) }
+  if (type.k === "tuple") return { ...type, elems: type.elems.map(ofKind) }
+  return type.k === "option" ? { ...type, some: ofKind(type.some) } : type
+}
+
+/** The term, or `undefined` for a value that is not of its type. */
+function whole(print: () => string): string | undefined {
+  try {
+    return print()
+  } catch (error) {
+    if (error instanceof NotOfItsType) return undefined
+    throw error
   }
 }
 
@@ -243,8 +261,10 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           answer = `if v == (${print(o.value, fn.result)} : type_of% v) then "same" else "value"`
           wants = "same"
         } catch (error) {
-          // Node gave what the type excludes: Lean has to stop.
+          // Node gave what the type excludes: Lean has to stop, or to keep the value where a literal type is only the text or the number of it.
           if (!(error instanceof NotOfItsType)) throw error
+          const kept = whole(() => print(o.value, ofKind(fn.result)))
+          if (kept !== undefined) answer = `if v == (${kept} : type_of% v) then "same" else "value"`
         }
       }
       prints.push(`"@${prints.length} " ++ (match (show TsLean.JsResult TsLean.TslValue _ from ${entry.lean} ${terms}).run with | some (.ok v) => ${answer} | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
