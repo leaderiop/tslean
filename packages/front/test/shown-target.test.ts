@@ -142,6 +142,8 @@ describe("a function of the library out of an object that the program has made",
     ["o", "const o: any = { __proto__: own.Obj, assign: f, defineProperty: f }; for (const key of [\"assign\", \"defineProperty\"]) delete o[key]", "to an argument"],
     ["C", "class C extends Object { static assign = f; static defineProperty = f }; delete (C as any).assign; delete (C as any).defineProperty", "to an argument"],
     ["C", "class C extends Object { assign(): number { return 7 }; defineProperty(): number { return 7 }; static other = f }", "to an argument"], ["C", "class A {}; const B: any = !own.none ? Object : A; class C extends B {}", "to an argument"],
+    ["C", "class C extends Object { declare static assign: any; declare static defineProperty: any }", "to an argument"], ["C", "class C extends own.Obj { declare static assign: any; declare static defineProperty: any }", "to an argument"],
+    ["C", "class B extends own.Obj { declare static assign: any; declare static defineProperty: any }; class C extends B {}", "to an argument"],
     ["g", "const g: any = (): number => 1; Object.setPrototypeOf(g, own.Obj)", "to an argument"],
     ["l", "const l: any = [1]", "to the receiver"], ["l", "const l: any = [1]; l.push(2)", "to the receiver"], ["l", "const l: any = Object.keys({ a: 1 })", "to the receiver"], ["l", "const l: any = new Array(2)", "to the receiver"],
     ["l", "class L extends Array {}; const l: any = new L()", "to the receiver"], ["l", "const l: any = { __proto__: [] }", "to the receiver"],
@@ -152,7 +154,7 @@ describe("a function of the library out of an object that the program has made",
   ]
   /** The program says itself what the function is, or the object can have none. */
   const DECLARES: readonly Taken[] = [
-    ["C", "class C { static assign = f; static set = f; static defineProperty = f }", "to an argument"], ["C", "class C {}", "to an argument"],
+    ["C", "class C { static assign = f; static set = f; static defineProperty = f }", "to an argument"], ["C", "class C {}", "to an argument"], ["C", "class C extends Object { static assign(): number { return 7 }; static set(): number { return 7 }; static defineProperty(): number { return 7 } }", "to an argument"],
     ["C", "class B { static assign = f; static set = f; static defineProperty = f }; class C extends B {}", "to an argument"],
     ["o", "const o: any = { assign: f, set: f, defineProperty: f }", "to an argument"], ["o", "const o: any = { __proto__: { }, ...own.fns, assign: f, set: f, defineProperty: f }", "to an argument"],
     ["o", "class C { assign = f; set = f; defineProperty = f }; const o: any = new C()", "to an argument"], ["o", "const o: any = new Map()", "to an argument"],
@@ -193,6 +195,10 @@ Reflect.ownKeys(own.t).length !== 1 || [Number, Object, String].some((one) => "z
     const what = found(lines, false, false)
     expect(lines.filter(changes)).toEqual([])
     expect(lines.map((line, i) => [line, what[i]]).filter(([, one]) => one !== "")).toEqual([])
+  })
+  // (Node does not run the second one; what tsc makes of it has no such member.)
+  it.each(["class C extends Object { static assign: any }", "class C extends own.Obj { declare static readonly assign = 1 }"])("is found for a static that can be no field: %s", (setup) => {
+    expect(found([`${setup}; (C as any).assign(Number, { a: 1 })`], false, false)).toEqual(["a!"])
   })
   it("ends for a class that extends itself", () => {
     expect(found(["class C extends (C as any) {}; (C as any).assign(Number, { a: 1 })"], false, false)).toEqual(["a!"])

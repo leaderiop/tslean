@@ -252,7 +252,7 @@ class Unshown {
     const seen = new Set<Node>()
     for (let at = of; !seen.has(at); ) {
       seen.add(at)
-      if (children(at).some((one) => hasModifier(one, SyntaxKind.StaticKeyword) && this.#nameOf(view(one).name) === member)) return !this.#isDeleted(member)
+      if (children(at).some((one) => isWrittenStatic(one) && this.#nameOf(view(one).name) === member)) return !this.#isDeleted(member)
       const base = baseOf(at)
       if (base === undefined) return true
       const [value, more] = this.#values.shown(base)
@@ -373,6 +373,8 @@ class Unshown {
 }
 /** What stands behind `extends`. */
 const baseOf = (of: Node): Node | undefined => view(of).heritageClauses?.find(({ token }) => token === SyntaxKind.ExtendsKeyword)?.types[0]!.expression
+/** A static that the class really gets. One with `declare` is a word about what it inherits, and so can one without a value be (`useDefineForClassFields`). */
+const isWrittenStatic = (member: Node): boolean => hasModifier(member, SyntaxKind.StaticKeyword) && !hasModifier(member, SyntaxKind.DeclareKeyword) && (member.kind !== SyntaxKind.PropertyDeclaration || view(member).initializer !== undefined)
 const isMakerOfLists = (ref: LibraryFunction): boolean => ref.owner === "Array" && ref.placement === "static" && TO_WHAT_IT_MAKES.has(ref.member)
 const MAKERS_OF_CODE: ReadonlySet<string | undefined> = new Set(["Function", "eval"])
 /** (The rest of what a name can be is a key or a declaration.) */
