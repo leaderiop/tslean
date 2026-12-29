@@ -1330,7 +1330,8 @@ failure, §8.1):
   pool.
 - **Numbers and strings.** Numbers mix the special and boundary values
   (30 %), small integers (30 %: a random double is almost never integral,
-  and the model compares no fraction with an integer) and doubles; strings
+  and the model compares no fraction with an integer), fractions between -5
+  and 5 (10 %: a random double is almost never one of them) and doubles; strings
   mix ASCII, astral, lone-surrogate and high-BMP characters (a code-unit
   and a code-point order disagree only where an astral character meets one
   above the surrogate block, EV-11).
