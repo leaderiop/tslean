@@ -1,12 +1,11 @@
-import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { turnOn } from "../scripts/lib/test-reuse.mjs"
-import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, pathWithTools, put, REPO, root, store, test, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, put, root, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** What the commands reuse (T-P6-375): test-record.mjs, heavy.mjs and run-check.mjs in the small repository. */
 

@@ -9,14 +9,16 @@
  *
  * The mark is placed at the smallest unit, so an ended run ends only the results of what it was working on. A mark is an empty file: its
  * name says all, so there is no half of one. Each store has a folder of marks, which holds few: those of what runs now, and of red and
- * ended runs until `KEEP_MS`. Code from before the marks reads none: the text of this file is in the keys of every store.
+ * ended runs until `KEEP_MS`. Then one mark on `ALL` takes their place, since some stores keep a result for as long as it is used. Code from before the marks reads none: the text of this file is in the keys of every store.
  */
 import { createHash, randomBytes } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
-/** Longer than any store keeps a result. */
 const KEEP_MS = 14 * 24 * 3_600_000
+
+/** In the place of a result: the mark is on every result of the store. */
+const ALL = "all"
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex")
 
@@ -40,10 +42,19 @@ const partsOf = (name) => {
   return { result, at: Number(at), run }
 }
 
+/** Puts one mark on everything up to the last of the marks that are older than `KEEP_MS`, in their place. */
+function dropOld(marks, run, now) {
+  const old = namesIn(marks).filter((each) => now - partsOf(each).at > KEEP_MS)
+  if (!old.some((each) => partsOf(each).result !== ALL)) return
+  const last = `${ALL}.${Math.max(...old.map((each) => partsOf(each).at))}.${run}`
+  writeFileSync(path.join(marks, last), "")
+  for (const each of old) if (each !== last) rmSync(path.join(marks, each), { force: true })
+}
+
 /** Marks the kept result `name`: from now on nothing counts that began up to `at`. Throws when it cannot. */
 export function mark(marks, name, run, at = Date.now()) {
   mkdirSync(marks, { recursive: true })
-  for (const each of namesIn(marks)) if (at - partsOf(each).at > KEEP_MS) rmSync(path.join(marks, each), { force: true })
+  dropOld(marks, run, at)
   writeFileSync(path.join(marks, `${sha256(name)}.${at}.${run}`), "")
 }
 
@@ -56,7 +67,7 @@ export function unmark(marks, name, run) {
 /** Does a result under `name` count whose run began at `startedAt`? */
 export function counts(marks, name, startedAt) {
   const result = sha256(name)
-  return Number.isFinite(startedAt) && namesIn(marks).map(partsOf).every((each) => each.result !== result || startedAt > each.at)
+  return Number.isFinite(startedAt) && namesIn(marks).map(partsOf).every((each) => (each.result !== result && each.result !== ALL) || startedAt > each.at)
 }
 
 const taken = { steps: 0, suites: 0, "test files": 0 }

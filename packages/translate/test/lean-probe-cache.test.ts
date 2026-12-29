@@ -508,13 +508,14 @@ describe("a run that asks again (T-P6-589)", () => {
   }
   const off = (): string => join(cacheDir(), "OFF")
 
-  it("runs Lean, and leaves the kept answer as it was when Lean gives it again", async () => {
+  it("runs Lean, and the answer that Lean gives again counts from this run on", async () => {
     await run()
     const [entry] = entries()
-    const kept = readFileSync(entry!, "utf8")
+    const startedAt = (): number => (JSON.parse(readFileSync(entry!, "utf8")) as { readonly startedAt: number }).startedAt
+    const first = startedAt()
     expect(await again(run)).toEqual({ status: 0, output: "" })
     expect(elaborations()).toBe(2)
-    expect(readFileSync(entry!, "utf8")).toBe(kept)
+    expect(startedAt()).toBeGreaterThan(first)
     await run()
     expect(elaborations()).toBe(2)
   })

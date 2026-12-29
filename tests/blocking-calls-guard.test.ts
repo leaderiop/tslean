@@ -45,7 +45,6 @@ const LEFT: Readonly<Record<string, number>> = {
   "tests/suite-record.test.ts": 2,
   "tests/support/gate-world.ts": 3,
   "tests/test-record.test.ts": 10,
-  "tests/test-reuse-commands.test.ts": 2,
   "tests/test-reuse.test.ts": 2,
 }
 

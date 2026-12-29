@@ -384,6 +384,20 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
     }
     expect(existsSync(records())).toBe(false)
   })
+  it.each(["SIGTERM", "SIGKILL"] as const)("nor is an older one used after %s ended a forced run in the middle, in a worktree without the script for the files (T-P6-589)", async (signal) => {
+    // The key leaves CLAUDE_* out, so the forced run has the key of the green one.
+    put(path.join(bin, "npx"), readFileSync(path.join(bin, "npx"), "utf8").replace("cat ", 'if [ -n "$CLAUDE_HANGS" ]; then echo > ../up; exec sleep 60; fi\ncat '), 0o755)
+    suite()
+    expect(suite().stdout).toContain("REUSED")
+    const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--fresh", "--", ...SUITE], { cwd: root, env: environment({ CLAUDE_HANGS: "1" }), stdio: "ignore" })
+    children.push(child)
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await expect.poll(() => existsSync(path.join(dir, "up")), { timeout: 20_000 }).toBe(true)
+    child.kill(signal)
+    await ended
+    expect(suite().stdout).toBe(SUMMARY)
+    expect(suite().stdout).toContain("REUSED")
+  })
   it("a suite ended by a signal", () => {
     suite({ DURING: "kill -KILL $$" })
     expect([runs(), existsSync(records())]).toEqual([1, false])

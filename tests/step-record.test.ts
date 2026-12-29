@@ -449,6 +449,7 @@ describe("the switch", () => {
 describe("two runs at once (T-P6-589)", () => {
   it.each([
     ["began before a forced one that still runs leaves nothing that counts", 1000, false, false],
+    ["began in the same millisecond leaves none either", 2000, false, false],
     ["began after it leaves a record that counts", 3000, false, true],
     ["began before it leaves one that counts when the forced one is green too", 1000, true, true],
   ])("a green run that %s", (_, began, forcedEnds, isReused) => {

@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { buildTracer } from "../../scripts/lib/test-record.mjs"
 import { startReuse } from "../../scripts/lib/test-reuse.mjs"
-import { outputOf } from "./run-command.mjs"
+import { outputOf, runCommand } from "./run-command.mjs"
 
 /**
  * The small repository of tests/test-reuse*.test.ts (T-P6-375): packages of its own, a Lean library and five test files for real runs of
@@ -159,7 +159,7 @@ export const recorded = async () => {
 export const install = () => {
   for (const folder of ["scripts", "packages/cli/src"]) {
     mkdirSync(path.dirname(path.join(root, folder)), { recursive: true })
-    expect(spawnSync("cp", ["-r", path.join(REPO, folder), path.join(root, folder)]).status).toBe(0)
+    outputOf("cp", ["-r", path.join(REPO, folder), path.join(root, folder)])
   }
   put("packages/cli/package.json", readFileSync(path.join(REPO, "packages/cli/package.json"), "utf8"))
   const vitest = `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(REPO, "node_modules/vitest/vitest.mjs"))} "$@"\n`
@@ -172,6 +172,6 @@ export const install = () => {
   commit("installed")
 }
 export const node = (args: string[], extra: Record<string, string> = {}) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...extra }) })
+  const { code: status, stdout, stderr } = runCommand(process.execPath, args, { cwd: root, limitMs: 170_000, env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...extra }) })
   return { status, text: `${stdout}${stderr}`.replace(/\u001b\[[\d;]*m/g, "") }
 }

@@ -2,10 +2,12 @@ import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
+import { counts, mark, unmark } from "../scripts/lib/marks.mjs"
 import { markerIn } from "../scripts/lib/run-marks.mjs"
+import { greenSuites } from "../scripts/lib/suite-record.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { offReason, turnOn } from "../scripts/lib/test-reuse.mjs"
-import { commit, DATA, dir, environment, green, install, LEAF, LEAN, linux, names, node, out, put, recorded, root, start, store, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, dir, environment, green, install, LEAF, LEAN, linux, names, node, out, put, recorded, REPO, root, start, store, useRepository } from "./support/reuse-repository.ts"
 
 /**
  * What is kept after a run that reuses nothing and does not end green (T-P6-589): each command, with each way to end. The rows of the steps, of
@@ -29,10 +31,14 @@ const QUEUE = () => ({ TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD
 const suite = () => node([...SUITE, ...VITEST], QUEUE())
 const reached = () => path.join(dir, "reached")
 /** LEAF is green, but in a run that reuses nothing it does what `how` in the folder of the row says. */
-const steer = (how: string) => writeFileSync(path.join(dir, "how"), how)
+const steer = (how: string) => {
+  rmSync(path.join(dir, "data-ran"), { force: true })
+  writeFileSync(path.join(dir, "how"), how)
+}
 const HOW: Record<string, string> = {
   red: "expect(1).toBe(2)",
-  hang: `fs.writeFileSync(${JSON.stringify("REACHED")}, "")\n    await new Promise((resolve) => setTimeout(resolve, 120_000))`,
+  // Once DATA has ended: its mark is there before its first line, and is gone after a green end.
+  hang: `while (!fs.existsSync("DATA-RAN") || fs.readdirSync("MARKS").length !== 1) await new Promise((resolve) => setTimeout(resolve, 20))\n    fs.writeFileSync(${JSON.stringify("REACHED")}, "")\n    await new Promise((resolve) => setTimeout(resolve, 120_000))`,
   // Vitest calls the run red and every file green.
   stray: `void Promise.reject(new Error("nobody waits for it"))\n    await new Promise((resolve) => setTimeout(resolve, 200))`,
 }
@@ -40,8 +46,9 @@ const prepare = (how = "") => {
   steer("")
   // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
   rmSync(path.join(root, LEAN))
-  const cases = Object.entries(HOW).map(([how, body]) => `  if (how === ${JSON.stringify(how)}) {\n    ${body.replace('"REACHED"', JSON.stringify(reached()))}\n  }`).join("\n")
+  const cases = Object.entries(HOW).map(([how, body]) => `  if (how === ${JSON.stringify(how)}) {\n    ${body.replace('"REACHED"', JSON.stringify(reached())).replace('"DATA-RAN"', JSON.stringify(path.join(dir, "data-ran"))).replace('"MARKS"', JSON.stringify(path.join(store, "marks")))}\n  }`).join("\n")
   put(LEAF, `import fs from "node:fs"\nimport { expect, it } from "vitest"\nit("t", { timeout: 200_000 }, async () => {\n  const how = process.env.${how === "red alone" ? "TSL_TEST_FRESH === \"1\"" : "TSL_LEAN_PROBE_CACHE === \"again\""} ? fs.readFileSync(${JSON.stringify(path.join(dir, "how"))}, "utf8") : ""\n${cases}\n})\n`)
+  put(DATA, readFileSync(path.join(root, DATA), "utf8").replace("() => {\n", `() => {\n  fs.writeFileSync(${JSON.stringify(path.join(dir, "data-ran"))}, "")\n`))
   // A vitest that is ended in the middle of LEAF, by the shell that started it, and leaves no report.
   put("tests/known-failures.json", "[]")
   // As this repository has it: what a killed check leaves there is no change.
@@ -58,7 +65,7 @@ const marks = () => count(path.join(store, "marks"))
 const endInTheMiddle = async ([args, extra]: readonly [readonly string[], Record<string, string>], signal: NodeJS.Signals) => {
   const child = spawn(process.execPath, args, { cwd: root, stdio: "ignore", env: environment({ PATH: `${path.join(dir, "bin")}:${environment().PATH}`, ...QUEUE(), ...extra }) })
   const ended = new Promise((resolve) => child.on("exit", resolve))
-  await expect.poll(() => existsSync(reached()) && marks() === 1, { timeout: 200_000, interval: 100 }).toBe(true)
+  await expect.poll(() => existsSync(reached()), { timeout: 200_000, interval: 100 }).toBe(true)
   child.kill(signal)
   await ended
 }
@@ -136,6 +143,19 @@ describe.runIf(linux)("no record of a file counts after a forced run that did no
 })
 
 describe.runIf(linux)("a forced run that is green", () => {
+  it("compares with the records also when the queue's script is that of another worktree, and finds the suites of this commit only", () => {
+    prepare()
+    suite()
+    const suites = path.join(dir, "cache", "tslean", "suite-record")
+    const [record] = greenSuites(suites, root)
+    expect(record).toMatchObject({ folders: ["packages/p/"] })
+    const forced = node([path.join(REPO, SUITE[0]!), ...SUITE.slice(1), "--fresh", ...VITEST], QUEUE())
+    expect([forced.status, forced.text]).toEqual([0, expect.stringContaining("test-reuse:")])
+    put("notes.txt", "another commit")
+    commit("another commit")
+    expect(greenSuites(suites, root)).toEqual([])
+  })
+
   it.each(Object.keys(COMMANDS) as Command[])("%s leaves the records as they were, and no mark", (command) => {
     prepare()
     suite()
@@ -239,6 +259,22 @@ describe.runIf(linux)("the marks of a run", () => {
     expect(await reusedNow()).not.toContain(LEAF)
     reporter.ends(LEAF, { green: true, counts: ONE })
     expect(await reusedNow()).toContain(LEAF)
+  })
+
+  it("a mark that is dropped for its age leaves one on all results up to its time, so a result that is kept longer does not count again", () => {
+    const [marks, day] = [path.join(dir, "old-marks"), 24 * 3_600_000]
+    mark(marks, "ended", "one", 0)
+    mark(marks, "ended too", "two", day)
+    mark(marks, "next", "three", 14 * day)
+    expect(counts(marks, "other", 1), "no mark is older than 14 days").toBe(true)
+    mark(marks, "next", "four", 16 * day)
+    unmark(marks, "next", "four")
+    expect(readdirSync(marks)).toHaveLength(2)
+    expect([0, day, day + 1].map((startedAt) => counts(marks, "ended", startedAt))).toEqual([false, false, true])
+    mark(marks, "last", "five", 40 * day)
+    expect(readdirSync(marks)).toHaveLength(2)
+    expect([14 * day, 14 * day + 1].map((startedAt) => counts(marks, "other", startedAt))).toEqual([false, true])
+    expect(counts(marks, "other", undefined), "a result that does not say when its run began").toBe(false)
   })
 
   it("a run of another worktree, or one that no script started, places none", async () => {

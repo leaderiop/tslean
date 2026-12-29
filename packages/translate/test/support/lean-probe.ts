@@ -97,8 +97,8 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   const outcome = { status: run.exit, output: renderRun(run) }
   // The key again: a source edited while Lean ran makes the result nobody's.
   if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) {
-    if (recorded === null) record(cache, key, outcome, startedAt)
-    else if (recorded.status !== outcome.status || recorded.output !== outcome.output) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
+    if (recorded !== null && (recorded.status !== outcome.status || recorded.output !== outcome.output)) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
+    record(cache, key, outcome, startedAt)
     unmark?.()
   }
   return outcome
