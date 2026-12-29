@@ -175,6 +175,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/affected-tests.test.ts", ["each script has a test that names or reaches it"]],
   ["tests/check-builtin-ids.test.ts", ["the repository's own non-null divisions stay green", "the residue is pinned", "the lexer misreads that remain are fixed or listed", "every new capability has a red and a green sample", "a missing spec and a missing section are read honestly"]],
   ["tests/check-step-10-plan-lint.test.ts", ["the step has no child-process reference of its own", "the run lib is process-free"]],
+  ["tests/check-test-types.test.ts", ["names what its script exports, and nothing else"]],
   ["tests/compare-outputs.test.ts", ["every configuration of the compiler in a fixture directory"]],
   ["tests/drt-mutation-key.test.ts", ["the harness is found by following imports"]],
   ["tests/feature-runners.test.ts", ["refuses a runner that it cannot read"]],
