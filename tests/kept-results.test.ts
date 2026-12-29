@@ -39,7 +39,7 @@ const HOW: Record<string, string> = {
   red: "expect(1).toBe(2)",
   // Once DATA has ended: its mark is there before its first line, and is gone after a green end.
   // It ends by itself when the row takes its folder away, since nobody is left to end it after a SIGKILL of what started it.
-  hang: `while (!fs.existsSync("DATA-RAN") || fs.readdirSync("MARKS").length !== 1) await new Promise((resolve) => setTimeout(resolve, 20))\n    fs.writeFileSync(${JSON.stringify("REACHED")}, "")\n    while (fs.existsSync(${JSON.stringify("REACHED")})) await new Promise((resolve) => setTimeout(resolve, 50))`,
+  hang: `while (!fs.existsSync("DATA-RAN") || fs.readdirSync("MARKS").length !== 1) await new Promise((resolve) => setTimeout(resolve, 20))\n    fs.writeFileSync(${JSON.stringify("REACHED")}, "")\n    while (fs.existsSync(${JSON.stringify("REACHED")})) await new Promise((resolve) => setTimeout(resolve, 50))\n    expect("the row is over").toBe("red, so that the mark stays")`,
   // Vitest calls the run red and every file green.
   stray: `void Promise.reject(new Error("nobody waits for it"))\n    await new Promise((resolve) => setTimeout(resolve, 200))`,
 }
@@ -62,6 +62,7 @@ const prepare = (how = "") => {
 }
 const count = (folder: string) => (existsSync(folder) ? readdirSync(folder).length : 0)
 const marks = () => count(path.join(store, "marks"))
+const marked = () => new Set(readdirSync(path.join(store, "marks")).map((name) => name.split(".")[0])).size
 /** Starts it, waits until LEAF runs and is the only file that does, and ends it through its own handle. */
 const endInTheMiddle = async ([args, extra]: readonly [readonly string[], Record<string, string>], signal: NodeJS.Signals) => {
   const child = spawn(process.execPath, args, { cwd: root, stdio: "ignore", env: environment({ PATH: `${path.join(dir, "bin")}:${environment().PATH}`, ...QUEUE(), ...extra }) })
@@ -214,16 +215,15 @@ describe.runIf(linux)("the marks of a run", () => {
     expect(reused).not.toContain(DATA)
   })
 
-  it("an error of no file ends also the records of the files that had ended, with a report and without one", async () => {
-    for (const results of [green(), green({ [DATA]: RED }), null]) {
-      const { reporter, settle } = await forced()
-      reporter.starts(LEAF)
-      reporter.ends(LEAF, { green: true, counts: ONE })
-      reporter.stray()
-      await settle(results, { red: true })
-      expect(readRecord(store, LEAF)).toBeNull()
-      turnOn(store)
-    }
+  it.each([["with a report", () => green()], ["with a report that has a red file too", () => green({ [DATA]: RED })], ["without a report", () => null]])("an error of no file ends also the records of the files that had ended, %s", async (_, results) => {
+    const { reporter, settle } = await forced()
+    reporter.starts(LEAF)
+    reporter.ends(LEAF, { green: true, counts: ONE })
+    expect(marks()).toBe(0)
+    reporter.stray()
+    const all = results()
+    await settle(all, { red: true })
+    expect(marked(), "each file that the run has seen").toBe(all?.size ?? 1)
   })
 
   it("so does a red run without a red file", async () => {
@@ -239,8 +239,9 @@ describe.runIf(linux)("the marks of a run", () => {
     const other = await forced()
     await other.settle(green(), { red: true, excused: true })
     expect(await reusedNow()).toEqual(expect.arrayContaining([LEAF, DATA]))
+    expect(marks()).toBe(0)
     await (await forced()).settle(green({ [DATA]: RED }), { red: true })
-    expect([readRecord(store, LEAF), readRecord(store, DATA)]).toEqual([expect.anything(), null])
+    expect(marked(), "the red file").toBe(1)
   })
 
   it("a run that began before the mark leaves a record that does not count, one that began later leaves one that does", async () => {
