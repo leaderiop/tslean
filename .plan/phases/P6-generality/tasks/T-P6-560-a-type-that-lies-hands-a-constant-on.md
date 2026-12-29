@@ -3,7 +3,7 @@ id: T-P6-560
 title: "A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type"
 phase: P6
 lane: front
-status: done
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T21:30Z
 size: M
@@ -139,3 +139,23 @@ In shown-value.ts, conditions that no program could show were taken out, and the
 - **Valid for**: this head, and one move of it if range-diff shows only "=".
 - **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
 - **Next**: T-P6-592 on this head.
+
+### 2026-12-29 obj-O1: joined with T-P6-498, the join is to be read (a868d9042a7000864)
+
+The head that was approved is the tag `obj-O1/560-done` (9890d8538). main gets T-P6-461, 497 and 498 before this task, and both changed `lower/module-init.ts`. So this is one commit on that stack, and the approval does not cover the join.
+
+| Place | What was joined |
+|---|---|
+| `verdict` | T-P6-498 asks for the refusals without the keyed reads first, and then with them; the difference is what rests on its condition `a:keyed-reads`. That order stays. The loop "until nothing falls" of this task runs inside each of the two |
+| `moduleInitRefusals` | the run that believes no type compares both parts: what only it refuses is `a:unwritten`, and so is what only it puts under the condition of the keyed reads |
+| `keyedRead`, `memberByName` | `o[k]` with a key that nobody knows. This task asked `mayBeCallable`: believe a type that no function fits, and refuse the others. T-P6-498 judges each such read by where its value goes, whatever the type of `o` says, and names the condition. That is the wider answer, so it stands alone. `mayBeCallable` and `isPlainKey` are gone. `showsAFunction` only refuses more: a type that shows a function |
+
+What changes for a program against the approved head: `K` beside `(o as any)[k]` with `o: object` was refused and is extracted under `a:keyed-reads.K.1`, as on main. The entry `a:unwritten` of a read by key alone is that of T-P6-498 now (three in dictionary-prototype). A script that calls what it read under an unknown key is refused.
+
+Four rows of types-that-lie.test.ts say this now in place of the old answers, and the list of front-hygiene.test.ts names `showsAFunction`. Fourteen rows have a type that lies about the key: a cast, a key that a caller or a function gives, a predicate, a number, `Reflect.get`, a description. Each is under the condition, or refused where the value is called in sight.
+
+**Why the condition alone decides `o[k]`.** `believe` says that the constant holds if the type of `o` is true. The condition says that no such read gives Function to a call, and names each read. It asks no type, neither of `o` nor of `k`, so it holds for a lying `o` as well; the first statement next to it would add nothing and refuse more.
+
+**Looked for lines that the join lost**, with the changes of 164f5b030..9890d8538 and 7372544f6..this head, line by line: every line of the stack that is gone stands in `refusals`/`verdict`, in an import, or in the list of the panic sweep; every line of this task that is gone stands in the places of the table, or is in `syntax-shape.ts` by T-P6-461 already.
+
+**Tests**, on the join before T-P6-458 left the stack: `packages/front/test`, mutation-scope and builtin-facts-guard, 17,338 of 17,343, with the whole panic sweep. The five red ones are red on the stack without this task too. One of them is a line of T-P6-455 that the stack lost (`h.Reflect.get(Array, k)`), which is repaired there. The recordings, the report and its digest are made on the repaired head.

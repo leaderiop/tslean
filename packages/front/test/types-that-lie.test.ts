@@ -370,6 +370,36 @@ describe("a type that lies (T-P6-560)", () => {
     expect(read).toBe("extracted")
     expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:keyed-reads.K.1", "a:keyed-reads.read.1"]))
   })
+  // What the type says of the key is a cast's word, or the word of a caller that nobody sees.
+  const OF_KEY = `export const K = { v: 1 }\nexport const read = (): number => K.v\nexport const go = `
+  it.each([
+    ["a cast of the key", `(o: { readonly a: object }, k: string): object => o[k as "a"]`],
+    ["a key that a caller gives", `(o: { readonly a: object; readonly b: object }, k: "a" | "b"): object => o[k]`],
+    ["a constant of a cast", `(o: { readonly a: object }, k: string): object => { const q = k as "a"; return o[q] }`],
+    ["a number that a caller gives", `(o: readonly object[], k: number): object | undefined => o[k]`],
+    ["a cast to a number", `(o: readonly object[], k: string): object | undefined => o[k as unknown as number]`],
+    ["a predicate", `(o: { readonly a: object }, k: string, is: (k: string) => k is "a"): object => (is(k) ? o[k] : o.a)`],
+    ["a key that a function gives", `(o: { readonly a: object }, ask: () => "a"): object => o[ask()]`],
+    ["Reflect.get", `(o: { readonly a: object }, k: string): unknown => Reflect.get(o, k as "a")`],
+    ["a description", `(o: { readonly a: object }, k: string): unknown => Object.getOwnPropertyDescriptor(o, k as "a")`],
+  ])("the type of a key is not believed, the condition of the keyed reads names it: %s", async (_, go) => {
+    const { read, assumptions } = await extracted(OF_KEY + go)
+    expect(read).toBe("extracted")
+    expect(assumptions.map(({ id }) => id)).toEqual(expect.arrayContaining(["a:keyed-reads.K.1", "a:keyed-reads.read.1"]))
+  })
+  it.each([
+    ["called, a cast of the key", `(o: { readonly a: (s: string) => () => void }, k: string): void => { o[k as "a"]("0")() }`],
+    ["called, a key that a caller gives", `(o: { readonly a: (s: string) => () => void }, k: "a"): void => { o[k]("0")() }`],
+    ["called, a number", `(o: readonly ((s: string) => () => void)[], k: number): void => { o[k]!("0")() }`],
+    ["taken by a pattern", `(o: { readonly a: object }, k: string): object => { const { [k as "a"]: v } = o; return v }`],
+  ])("the type of a key is not believed, and K is refused: %s", async (_, go) => {
+    expect((await extracted(OF_KEY + go)).read).toBe("refused")
+  })
+  it("a key that the source writes needs no condition", async () => {
+    const { read, assumptions } = await extracted(`${OF_KEY}(o: { readonly a: object }): object => { const k = "a"; return o[k] }`)
+    expect(read).toBe("extracted")
+    expect(assumptions.filter(({ id }) => id.startsWith("a:keyed-reads."))).toEqual([])
+  })
   it("an object that is written out is no function, also where its type is one that a function has", async () => {
     const text = `const K = { v: 1 }\nexport const read = (): number => K.v\nexport const w = (o: any): void => { o.v = 2 }\nexport const go = (): void => { JSON.stringify({ k: K, toJSON: { length: 0 } }) }`
     expect((await extracted(text)).read).toBe("extracted")
