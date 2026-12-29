@@ -167,6 +167,19 @@ describe("in the worker", () => {
     // The blind spot of the report: nothing outside the class can see it.
     expect(await at("privately")).toEqual([])
   })
+
+  it("a member of a class that the module does not export is not callable, also beside a default class", async () => {
+    const file = join(dir, "class-members.ts")
+    writeFileSync(file, "export class Shown { static one(): number { return 1 } }\nexport default class Main { static one(): number { return 2 } }\n")
+    const classes = openTsRunner(file, { timeoutMs: 20000, isolation: "per-module" })
+    try {
+      expect(await classes.run(["Shown.one", "Main.one", "Hidden.one", "Shown.two"].map((exportName) => ({ exportName, kind: "function" as const, async: false, args: [] })))).toMatchObject([
+        { k: "returned", value: 1 }, { k: "returned", value: 2 }, { k: "runner", cause: "not-callable" }, { k: "runner", cause: "not-callable" },
+      ])
+    } finally {
+      classes.close()
+    }
+  })
 })
 
 describe("what a report says beside a function", () => {
