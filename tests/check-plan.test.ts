@@ -19,6 +19,7 @@ import {
   renderTasksTracker,
   renderTracker,
   deviationErrors,
+  figureErrors,
   shimCitationErrors,
   touchesDiff,
   validatePlan,
@@ -2189,5 +2190,23 @@ describe("the fixtures that deviate from their origin (T-P6-439)", () => {
     const run = capture(() => checkPlanMain(["--write"], planWith({ "fixtures/README.md": ROW, [DEVIATIONS]: HEAD })))
     expect(run.code).toBe(1)
     expect(run.out).toEqual([expect.stringMatching(/^error check-plan: error: fixtures\/README\.md:1: /)])
+  })
+})
+
+describe("a number of qadi typed into the objectives (T-P6-584)", () => {
+  const withObjectives = (text: string) => {
+    const root = makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01" }))
+    writeFileSync(path.join(root, ".plan/OBJECTIVES.md"), text)
+    return root
+  }
+
+  it("is refused with its line, and main exits 1; a finding without one passes, and so does a plan without the file", () => {
+    const typed = withObjectives("# O9\n- qadi: 112 of 986 today\n")
+    expect(figureErrors(typed)).toEqual([expect.stringMatching(/^\.plan\/OBJECTIVES\.md:2: "112 of 986" is a typed number of qadi: /)])
+    const run = capture(() => checkPlanMain(["--write"], typed))
+    expect(run.code).toBe(1)
+    expect(run.out).toEqual([expect.stringContaining("is a typed number of qadi")])
+    expect(figureErrors(withObjectives("- twelve declarations of qadi are lost\n"))).toEqual([])
+    expect(figureErrors(makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01" })))).toEqual([])
   })
 })

@@ -4,6 +4,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import yaml from "js-yaml"
 import { lintSnippets } from "./lib/plan-lint-snippets.mjs"
+import { typedFigures } from "./lib/qadi-figure.mjs"
 import { OLD, RECORDS, registerText } from "./lib/spec-changes.mjs"
 
 export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15"]
@@ -1208,6 +1209,15 @@ export function shimCitationErrors(plan, { git = gitRunner(plan.root) } = {}) {
 
 const DEVIATIONS = "fixtures/DEVIATIONS.md"
 
+const OBJECTIVES = ".plan/OBJECTIVES.md"
+/** T-P6-584: a number of qadi typed into the objectives is old with the next change. A plan commit passes no gate, so it is said here;
+ * tests/qadi-figure-guard.test.ts says it of every live document. */
+export function figureErrors(root) {
+  if (!existsSync(path.join(root, OBJECTIVES))) return []
+  return typedFigures(readFileSync(path.join(root, OBJECTIVES), "utf8")).map(({ line, figure }) =>
+    `${OBJECTIVES}:${line}: ${JSON.stringify(figure)} is a typed number of qadi: name .reports/tsl/census/qadi-e2e.json, or write the number into the handoff of the task`)
+}
+
 /** T-P6-439: the verify report reads the fixtures that deviate from their origin in one file. A row that stands elsewhere
  * under `fixtures/`, or one in that file that the report would pass over, would leave the assumption out of the report. */
 export function deviationErrors(root, { git = gitRunner(root) } = {}) {
@@ -1256,7 +1266,7 @@ export function checkPlan({ root = process.cwd(), write = false } = {}) {
     const absolute = path.join(root, file)
     if (existsSync(absolute)) snippetErrors.push(...lintSnippets(readFileSync(absolute, "utf8"), file))
   }
-  return { ...plan, ...validation, stale, snippetErrors, citationErrors: shimCitationErrors(plan), fixtureErrors: deviationErrors(root) }
+  return { ...plan, ...validation, stale, snippetErrors, citationErrors: shimCitationErrors(plan), fixtureErrors: [...deviationErrors(root), ...figureErrors(root)] }
 }
 
 /** The git runner `--touches-diff` reads through: `git <args>` in `root`, stdout as a string; throws on a non-zero exit. */

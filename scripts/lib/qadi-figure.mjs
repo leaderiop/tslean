@@ -4,7 +4,7 @@
  *
  * A document has the sentence between two marks. `node scripts/tsl-census.mjs --translate` fills them in with the file,
  * `--translate --check` compares them (check-step 88-qadi-e2e-fresh), and `typedFigures` finds a number that somebody typed
- * beside them (tests/qadi-figure.test.ts). Nobody edits what is between the marks.
+ * beside them (tests/qadi-figure-guard.test.ts). Nobody edits what is between the marks.
  */
 import fs from "node:fs"
 import path from "node:path"

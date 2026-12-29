@@ -55,6 +55,8 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {
+    // tests/qadi-figure-guard.test.ts compares them with the file, in the check `guards` of every change: no build of Lean for a document.
+    const DOCUMENTS_OF_QADI = [".github/README.md", ".plan/KPI-GATES.md"]
     const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "88-qadi-e2e-fresh", "89-generality-proofs", "90-report-claims"]
     for (const step of declared) {
       const module = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] }; FILES?: string[] }
@@ -66,8 +68,10 @@ describe("the table (T-P6-385)", () => {
       expect(rows.length, step).toBe(1)
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
       // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR, the command line or the Lean library.
+      // The end-to-end run of qadi is left to it for each of those.
       if (step.startsWith("88") || step.startsWith("89")) {
-        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
+        const sentinels = step.startsWith("89") ? /^(?:packages\/(?!front|translate)\w+\/src|lean)\// : step.endsWith("qadi-e2e-fresh") ? /^(?:packages\/\w+\/src|lean)\// : /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\//
+        expect(left.filter((file) => !sentinels.test(file)), step).toEqual(step.endsWith("qadi-e2e-fresh") ? DOCUMENTS_OF_QADI : [])
         expect(rows[0]!.why, step).toContain("sentinel")
         continue
       }

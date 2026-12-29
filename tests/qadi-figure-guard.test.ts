@@ -1,9 +1,9 @@
 // T-P6-584: a live document says how much of qadi ts-lean takes with the sentence made from qadi-e2e.json, and with no typed number.
-import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { outputOf } from "./support/run-command.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, OPEN, figureText, staleDocuments, typedFigures, withFigure } from "../scripts/lib/qadi-figure.mjs"
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -21,11 +21,8 @@ const DATED: Record<string, { figures: string[]; why: string }> = {
   "spec/decisions/001-grow-by-constructs-not-idioms.md": { figures: ["226 of 554"], why: "the context of an accepted decision" },
 }
 
-const liveFiles = (): string[] => {
-  const listed = spawnSync("git", ["ls-files", "-z", "--", ...LIVE], { cwd: REPO, encoding: "utf8" })
-  if (listed.status !== 0) throw new Error(listed.stderr)
-  return listed.stdout.split("\0").filter((file) => /\.(?:md|html)$/.test(file) && existsSync(join(REPO, file)))
-}
+const liveFiles = (): string[] =>
+  outputOf("git", ["ls-files", "-z", "--", ...LIVE], { cwd: REPO }).split("\0").filter((file: string) => /\.(?:md|html)$/.test(file) && existsSync(join(REPO, file)))
 
 const census = (over: object = {}) => ({
   qadi: { project: "packages/core/tsconfig.src.json", sha: "0123456789abcdef" },
