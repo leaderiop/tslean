@@ -21,6 +21,7 @@ export function readLeft(file) {
 export const MARK = "TSL_RUN_MARK"
 export const newMark = () => `${process.pid}-${randomBytes(8).toString("hex")}`
 
+const ENDING = 0x4 // PF_EXITING in the flags of /proc/<pid>/stat: set before the memory goes
 const TICKS = 100 // of a second, in /proc on every Linux that runs node
 
 /**
@@ -37,12 +38,15 @@ function look(mark, proc) {
   }
   /**
    * Is it only for a moment that the environment is empty, or closed to us? One that was started without any variable, or that lets nobody read it, has a
-   * command. One that is dead, or a thread of the kernel (below 2), has none for good. The owner is asked of `status`: the folder is root's meanwhile.
+   * command. One that is dead, or a thread of the kernel (below 2), has none for good. One that is ending has given its memory back before it is dead, and
+   * takes longer the more it had: nobody's leftover. The owner is asked of `status`: the folder is root's meanwhile.
    */
   const isStarting = (pid) => {
     const status = of(pid, "status")
     const [, state, parent, user] = /^State:\t(\w)[^]*^PPid:\t(\d+)[^]*^Uid:\t(\d+)/m.exec(status ?? "") ?? []
     if (user !== String(process.getuid()) || state === "Z" || state === "X" || parent === "2" || pid === "2") return false
+    const stat = of(pid, "stat") ?? ""
+    if (Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[6]) & ENDING) return false
     return of(pid, "cmdline") === "" || Boolean(of(pid, "environ"))
   }
   const uptime = Number(of(".", "uptime")?.split(" ")[0])

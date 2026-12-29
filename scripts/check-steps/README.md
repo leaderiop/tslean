@@ -167,11 +167,11 @@ The vitest phase's echo cuts every line at 10,000 characters and names how many 
 
 ## Processes that outlive their test file (T-P6-452)
 
-A test file that leaves a process alive is red, whatever its tests said, and has no record. The run gives what is left 5 s (`LEFT_GRACE_MS` in `scripts/lib/leftovers.mjs`), ends it, and prints `LEFT ALIVE` with the test file, the process number, the age and the command line of each. Only processes that the run started are ended.
+A test file that leaves a process alive is red, whatever its tests said, and has no record. The run gives what is left 5 s (`LEFT_GRACE_MS` in `scripts/lib/leftovers.mjs`), ends it, and prints `LEFT ALIVE` with the test file, the process number, the age and the command line of each. Only processes that the run started are ended. A process of this user that stands in the middle of its start for these 5 s shows nobody whose it is: the run prints `NOT KNOWN whether something was left alive` with its number, does not end it, and is red.
 
 - **Alone under the tracer** (the records of T-P6-374): the tracer knows every process it follows. Until 2026-12-28 it waited for all of them without end, and one held the gate of a landing for 11 minutes.
 - **In every other run of vitest**: a variable (`TSL_RUN_MARK`) that children inherit, with the name of the test file in it. A process that a test starts with an environment made by hand has no mark and is not found.
-- **Not covered.** A run that is killed outright looks for nothing. A process that a test hands to systemd as a service is no child of the run, so neither way sees it; no test does that today.
+- **Not covered.** A run that is killed outright looks for nothing. A process that a test hands to systemd as a service is no child of the run, so neither way sees it; no test does that today. The look by the variable overlooks a process whose first thread has ended while others live; the tracer sees it.
 - **Why 5 s.** In 274 files that ran alone and green on a machine with 1 to 3 % idle on 2026-12-28, at `CPUWeight=5`, nothing was left; 258 had no process left at the end of the tests, and in the slowest the last one was gone after 23 ms.
 - **A limit for one file alone** (`limitOf` in `scripts/lib/test-record.mjs`): ten times its longest recorded time, 30 minutes at least. In 8,915 records of 961 files the longest run was 682 s, and a file took up to 56 times what it had taken the time before (3 s, then 189 s), when the recorded answers of Lean were not there. So the limit is for what hangs, not for what is slow.
 

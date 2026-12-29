@@ -35,12 +35,12 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
   })
 
   /** A folder in the place of /proc with one process, `pid`, a real one of this test: what is found there is ended. */
-  const table = (pid: number, environ: string, cmdline: string, [state, parent] = ["R", 1], user = process.getuid!()) => {
+  const table = (pid: number, environ: string, cmdline: string, [state, parent] = ["R", 1], user = process.getuid!(), flags = 0) => {
     const proc = path.join(dir, "proc")
     mkdirSync(path.join(proc, String(pid)), { recursive: true })
     const put = (name: string, text: string) => writeFileSync(path.join(proc, String(pid), name), text)
     writeFileSync(path.join(proc, "uptime"), "100.00 1.00\n")
-    put("stat", `${pid} (sleep) ${state} ${parent} ${"0 ".repeat(30)}`)
+    put("stat", `${pid} (sleep) ${state} ${parent} 0 0 0 0 ${flags} ${"0 ".repeat(25)}`)
     put("status", `Name:\tsleep\nState:\t${state} (x)\nPid:\t${pid}\nPPid:\t${parent}\nTracerPid:\t0\nUid:\t${user}\t0\t0\t0\n`)
     put("environ", environ)
     put("cmdline", cmdline)
@@ -70,13 +70,14 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
       child.kill("SIGKILL")
     }
   }, 30_000)
-  it.each<[string, string, [string, number], number?]>([
+  it.each<[string, string, [string, number], (number | undefined)?, number?]>([
     ["without any variable", "sleep\x00600\x00", ["S", 1]],
     ["dead", "", ["Z", 1]],
     ["a thread of the kernel", "", ["S", 2]],
     ["of somebody else", "", ["R", 1], 1],
-  ])("one that has no environment for good is not waited for: %s", async (_, cmdline, state, user) => {
-    const { proc } = table(process.pid, "", cmdline, state, user)
+    ["ending, its memory gone before it is dead", "", ["R", 1], undefined, 0x40000c],
+  ])("one that has no environment for good is not waited for: %s", async (_, cmdline, state, user, flags) => {
+    const { proc } = table(process.pid, "", cmdline, state, user, flags)
     const from = performance.now()
     expect(await endMarked(newMark(), 0, proc)).toEqual([])
     expect(performance.now() - from).toBeLessThan(3000)

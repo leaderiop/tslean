@@ -1535,6 +1535,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     try {
       expect(runCommand(tracer, ["-g", "300", log, "sh", "-c", "setsid sleep 601 & exit 0"]).code).toBe(124)
       expect(readLeft(`${log}.left`).left).toMatchObject([{ command: "sleep 601" }])
+      await new Promise((resolve) => setTimeout(resolve, 200)) // runCommand holds this process up, and the kernel needs a moment behind a signal
       expect(existsSync(`/proc/${beside.pid}`) && beside.exitCode === null && beside.signalCode === null).toBe(true)
       expect(readFileSync(`/proc/${beside.pid}/stat`, "utf8")).toMatch(/^\d+ \(sleep\) [SR]/)
     } finally {
