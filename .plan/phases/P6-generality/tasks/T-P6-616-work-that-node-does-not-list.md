@@ -15,6 +15,9 @@ touches:
   - "packages/drt/test/stopped-worker.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "docs/cli.md"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/cli/test/drt-gate.test.ts"
+  - "spec/changes/CCR-EL-616.md"
 kpis: []
 adrs: []
 evidence: []
