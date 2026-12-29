@@ -3,7 +3,7 @@ id: T-P6-571
 title: "Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:12Z
 size: M
@@ -66,3 +66,11 @@ The goal cannot be reached this way, and step 3 is not built. "The second is a p
 - **Following the calls** (for the coordinator): tempo has such places, so step 4 asks. I advise against it for now, for the same reason: with `iso8601Match.2` gone, the 48 declarations still rest on `iso8601Match.1`.
 - **Ran**: the whole of `types-that-lie.test.ts`, 246 of 246; types of the packages; registries, links, CCR. **Not run**: `verify`, `drt`, the censuses, step 89, since no source changes; the full check.
 - **Baseline-only**: no. **Regenerated artifacts**: none. **Flakes**: none.
+
+### 2026-12-29T15:25Z · obj-O1-rev-262 · review → done
+- **Approved:** ca5e1e64b, on `tsl/T-P6-571-reviewed`.
+- **First round, on 98be63779:** every assumption of the 18 programs was printed. One of them, by `Object.prototype`, is excluded by `a:realm.1`, and `Object.setPrototypeOf` by `a:realm.6`; both stand apart now. The other 17 have the realm entries and `a:unwritten.K.1` only, and no realm entry excludes what they do.
+- **The saving:** tempo and std-semver extracted: `iso8601Match`, `ANY` and `ALL` each have `.1` beside `.2`, so no reader would lose its last condition. The 48 of 67 and qadi were not counted again.
+- **By hand:** the rejected rule in `believe`: 19 rows red, as the handoff says.
+- **Ran:** `types-that-lie.test.ts`, 246 of 246 on 98be63779; the rows of this task on ca5e1e64b, green. The branch joins main without a conflict.
+- **Not run by me:** the gate and the full check.
