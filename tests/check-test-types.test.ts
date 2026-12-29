@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest"
+import { judge, lowered } from "../scripts/check-test-types.mjs"
+
+/** T-P6-606: what the compiler says about `tests/` is held against a list that only shrinks. */
+const root = "/r"
+const error = (file: string, line: number, code = "TS2339"): string => `${file}(${line},1): error ${code}: something is wrong`
+const verdict = (lines: readonly string[], list: Readonly<Record<string, number>>, status: number | null = lines.length === 0 ? 0 : 2) =>
+  judge({ output: lines.join("\n"), status, list, root })
+
+describe("the types of the tests, against the list of open files", () => {
+  it("as many errors as the list says is green, and errors that others judge are only counted", () => {
+    const { problems, elsewhere } = verdict([error("tests/a.test.ts", 1), error("tests/a.test.ts", 2), error("src/old.ts", 1), error("../qadi/src/x.ts", 1), error("packages/front/src/x.ts", 1)], { "tests/a.test.ts": 2 })
+    expect(problems).toEqual([])
+    expect(elsewhere).toBe(3)
+    expect(verdict([], {}).problems).toEqual([])
+  })
+
+  it.each(["tests/deep/b.test.ts", "features/step-definitions/B.ts", "vitest.config.ts"])("an error in %s, which is not in the list, is red and named", (file) => {
+    expect(verdict([error("tests/a.test.ts", 1), error(file, 7)], { "tests/a.test.ts": 1 }).problems).toEqual([`${file} has 1 type errors:`, `  ${file}:7:1 TS2339 something is wrong`])
+  })
+
+  it("one more in a file of the list is red, and names all of them", () => {
+    const { problems } = verdict([error("tests/a.test.ts", 1), error("tests/a.test.ts", 9)], { "tests/a.test.ts": 1 })
+    expect(problems).toEqual(["tests/a.test.ts has 2 type errors, and 1 are in tests/type-errors-open.json. All of them:", "  tests/a.test.ts:1:1 TS2339 something is wrong", "  tests/a.test.ts:9:1 TS2339 something is wrong"])
+  })
+
+  it.each([
+    ["one less", [error("tests/a.test.ts", 1)], 2],
+    ["a file that has none any more, or is gone", [error("src/old.ts", 1)], 1],
+  ])("%s is red until the list says so", (_name, lines, open) => {
+    expect(verdict(lines, { "tests/a.test.ts": open }).problems).toEqual([expect.stringContaining(`still says ${open}: run node scripts/check-test-types.mjs --write`)])
+  })
+
+  it("one file's fall does not pay for another one's rise", () => {
+    expect(verdict([error("tests/b.test.ts", 1)], { "tests/a.test.ts": 1 }).problems).toHaveLength(3)
+  })
+
+  it("a file with 0 in the list is red", () => {
+    expect(verdict([], { "tests/a.test.ts": 0 }).problems).toEqual([expect.stringContaining("take it out")])
+  })
+
+  it.each<readonly [string, readonly string[], number | null]>([
+    ["a compiler that was ended", [], null],
+    ["one that fails and names nothing", ["Killed"], 137],
+    ["one that ends well and names errors", [error("tests/a.test.ts", 1)], 0],
+    ["a project that it cannot read", ["error TS18003: No inputs were found in config file"], 2],
+    ["a file that it cannot parse, so that it looks at no type", [error("tests/b.test.ts", 1, "TS1487")], 1],
+  ])("%s is no answer: red, and nothing for --write to lower", (_name, lines, status) => {
+    const { found, problems } = verdict(lines, { "tests/a.test.ts": 1 }, status)
+    expect(found).toBeNull()
+    expect(problems.length).toBeGreaterThan(0)
+  })
+
+  it("--write lowers a number and takes a finished file out; it raises none and lets none in", () => {
+    const { found } = verdict([error("tests/more.test.ts", 1), error("tests/more.test.ts", 2), error("tests/less.test.ts", 1), error("tests/new.test.ts", 1)], {})
+    expect(lowered({ "tests/more.test.ts": 1, "tests/less.test.ts": 5, "tests/done.test.ts": 3 }, found!)).toEqual({ "tests/less.test.ts": 1, "tests/more.test.ts": 1 })
+  })
+})

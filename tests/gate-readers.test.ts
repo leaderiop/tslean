@@ -165,7 +165,7 @@ describe("the guard over the records (T-P6-480)", () => {
     ])
     // The imports are on its list, what it read is not.
     const broken = "packages/smt/test/g.test.ts"
-    records.set(broken, { fits: true, none: readLog(Buffer.from("r\0000\0/x\0"), { root: ROOT }).none!, looks: [broken, "packages/smt/src/solve.ts"] })
+    records.set(broken, { fits: true, none: readLog(Buffer.from("r\x00000\0/x\0"), { root: ROOT }).none!, looks: [broken, "packages/smt/src/solve.ts"] })
     expect(unmeasured([broken], [broken], records)).toEqual({ missing: [], excused: [[broken, BROKEN_LOG]], keyless: [] })
     const never = new Map([["tests/e.test.ts", "it is in the list of known failures"]])
     expect(unmeasured([...files, "tests/heavy.test.ts"], files, records, never)).toEqual({

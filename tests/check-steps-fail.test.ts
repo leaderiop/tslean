@@ -20,6 +20,7 @@ const STEPS: Readonly<Record<string, readonly string[]>> = {
   "52-lake-tslean-examples.mjs": ["lake build TsLean.Examples", "scripts/check-lean-axioms.mjs TsLean.Examples"],
   "53-loop-examples.mjs": ["scripts/gen-loop-examples.mjs --check"],
   "60-typecheck-packages.mjs": ["pnpm typecheck:packages"],
+  "61-typecheck-tests.mjs": ["scripts/check-test-types.mjs"],
   "70-front-hygiene.mjs": ["scripts/check-front-hygiene.mjs"],
   "71-tsir-determinism.mjs": ["scripts/check-determinism.mjs --tsir"],
   "72-tsir-goldens.mjs": ["scripts/gen-tsir-goldens.mjs --check"],

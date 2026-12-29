@@ -832,7 +832,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
   })
 
   it("a log that ends in the middle of a line gives no key", () => {
-    expect(readLog(Buffer.from("r\0000\0/x\0"), { root }).none).toBe("the log of the run is not whole")
+    expect(readLog(Buffer.from("r\x00000\0/x\0"), { root }).none).toBe("the log of the run is not whole")
   })
 })
 
