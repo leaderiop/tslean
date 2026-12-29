@@ -11,6 +11,11 @@ priority: critical-path
 depends_on: [T-P6-560, T-P6-490, T-P6-533]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "docs/getting-started.md"
+  - "packages/front/src/lower/typeof-test.ts"
+  - "packages/front/src/lower/function-through-a-key.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/front/src/lower/syntax-shape.ts"

@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/test/function-through-a-key.test.ts"
+  - "packages/front/test/support/function-keys.ts"
+  - "packages/front/test/support/members-given.ts"
   - "scripts/lib/gate-rules.mjs"
   - "packages/translate/test/fixtures/unsound-programs-any-key/src/t468.ts"
   - "packages/front/src/lower/changed-built-in.ts"
