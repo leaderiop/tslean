@@ -81,6 +81,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
     "tsapi.ts panics": "read only as a difference around one query (certain)",
     "tsapi.ts lastPanicQuery": "written by the panic it names, read by the same query",
     "tsapi.ts infinitePanics": "read only as a difference around one query (certain)",
+    "tsapi.ts echoes": "only makes the text of each question new; no result depends on the number (assertStillRuns)",
   }
 
   function moduleState(): string[] {

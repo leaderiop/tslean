@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
@@ -10,7 +11,6 @@ import { closeKeptChecker, counts, keptProcess, onKeptChecker } from "./support/
 
 // T-P6-578: a TypeScript process that was ended from outside gives no result.
 
-const REPO = join(import.meta.dirname, "../../..")
 
 let dir: string
 let config: string
@@ -28,8 +28,7 @@ const thrown = async (run: () => unknown): Promise<unknown> => {
 }
 
 beforeAll(async () => {
-  mkdirSync(join(REPO, ".tmp"), { recursive: true })
-  dir = mkdtempSync(join(REPO, ".tmp", "tsl-ended-"))
+  dir = mkdtempSync(join(tmpdir(), "tsl-ended-"))
   config = join(dir, "tsconfig.json")
   writeFileSync(config, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const total = (xs: readonly number[]): number => xs.length\n")

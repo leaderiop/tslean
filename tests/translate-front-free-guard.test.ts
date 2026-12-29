@@ -172,10 +172,12 @@ describe("the tests of the translator leave the front end", () => {
 /** The tests of the CLI and the DRT that load the front end, with the reason. A test that only needs the TSIR of a program
  * does not belong here: {@link HOW}. */
 const KEEP_FRONT: Readonly<Record<string, string>> = {
+  "packages/cli/test/ended-checker.test.ts": "its subject is what the commands say when the TypeScript process of the extraction was ended",
   "packages/cli/test/extract-internal-error.test.ts": "its subject is `ts-lean extract`: what the command writes and says when the extraction fails",
   "packages/cli/test/project-outside-root.test.ts": "its subject is what the CLI's door and `ts-lean extract` say about a project the loader refuses",
   "packages/cli/test/reliance-id-collision.test.ts": "to move: T-P6-293 was changing it when the others moved (T-P6-370)",
   "packages/cli/test/scale-bound.test.ts": "its subject is the loader's bound on nesting, found by search over programs of any depth",
+  "packages/cli/test/unread-annotations.test.ts": "its subject is what `ts-lean verify` says of an annotation that the front end does not read",
   "packages/drt/test/schema.test.ts": "its subject is the front end's `schemaInputDomains`, which reads an opened project and is in no TSIR document",
 }
 

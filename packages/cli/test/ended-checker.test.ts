@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -8,6 +8,7 @@ import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
 import { runExtract } from "../src/commands/extract.ts"
 import { runVerify } from "../src/commands/verify.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 import { REPO } from "./support/verify-run.ts"
 
 // T-P6-578: a command whose TypeScript process was ended from outside has no result, and does not blame the project.
@@ -21,8 +22,7 @@ let out: string
 let last: readonly number[]
 
 beforeAll(async () => {
-  mkdirSync(join(REPO, ".tmp"), { recursive: true })
-  root = mkdtempSync(join(REPO, ".tmp", "tsl-ended-cli-"))
+  root = mkdtempSync(join(tmpdir(), "tsl-ended-cli-"))
   mkdirSync(join(root, "p"))
   config = join(root, "p", "tsconfig.json")
   out = join(root, "out")
@@ -87,9 +87,15 @@ await withCheckerEnded(async () => {
 }, "SIGINT", ${last[0]})
 `,
     )
-    const ended = spawnSync(process.execPath, ["--experimental-strip-types", script], { cwd: REPO, encoding: "utf8", timeout: 60_000 }) as { readonly status: number | null; readonly signal?: string | null; readonly stderr: string }
-    expect([ended.status, ended.signal]).toEqual([null, "SIGINT"])
-    expect(ended.stderr).not.toContain("no result")
+    // `runCommand` throws for a command that a signal ended, and names the signal and what the command wrote.
+    let ended = "ended by itself"
+    try {
+      runCommand(process.execPath, ["--experimental-strip-types", script], { cwd: REPO, limitMs: 60_000 })
+    } catch (error) {
+      ended = (error as Error).message
+    }
+    expect(ended).toContain("was ended by SIGINT")
+    expect(ended).not.toContain("no result")
     expect(readdirSync(root)).not.toContain("both.json")
   })
 })
