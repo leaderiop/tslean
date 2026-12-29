@@ -131,10 +131,11 @@ describe("the wall", () => {
   })
 
   const refusal = (reads: readonly string[] = []): string => (openWall({ reads, run }) as NoWall).reason
-  /** A `bwrap` whose arguments, one on a line, `sed` changed before. */
+  /** A `bwrap` whose arguments, one on a line, `sed` changed before. When that changed nothing, the arguments are somewhere else now, and
+   * the row would try the wall as it is: then the refusal says so. */
   const edited = (script: string): string => {
-    const list = join(folder(), "list")
-    return `tr '\\0' '\\n' <&8 | sed '${script}' | tr '\\n' '\\0' > '${list}'; exec 8<'${list}'; exec /usr/bin/bwrap "$@"`
+    const [given, list] = ["given", "list"].map((name) => join(folder(), name))
+    return `cat <&8 > '${given}'; tr '\\0' '\\n' < '${given}' | sed '${script}' | tr '\\n' '\\0' > '${list}'; if cmp -s '${given}' '${list}'; then echo 'this row changed no argument' >&2; exit 1; fi; exec 8<'${list}'; exec /usr/bin/bwrap "$@"`
   }
   it("is none where `bwrap` does not do what it is asked, and says what is missing", () => {
     const real = "/usr/bin/bwrap"

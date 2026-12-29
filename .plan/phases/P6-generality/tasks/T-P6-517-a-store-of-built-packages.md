@@ -187,3 +187,13 @@ Built as the design says, with the points that a868d9042a7000864 changed. `build
 - **Found while doing it:** a run that was at work while one without a wall came and went could keep its build once the folder was there again, although that code could have changed it. Now nothing is kept then.
 - **The key** holds the environment that Lake gets behind the wall.
 - **Tests never touch the store of the user** (919aeb82b): each run of the command gets a folder of the test, and a row holds the store of the user the same before and after.
+
+### 2026-12-29T06:20Z · obj-O1 · three red rows on the approved head 13c904f05, repaired
+The neighbouring tests, 1113 in 14 files, had three red ones:
+- **The door of the builder loaded the wall** (`check-lean-seam`, L6), for the environment of Lake. That and the place of the toolchain behind the wall lie in `workspace.ts` now, a leaf that the door may load. Nothing that is built or kept changes by it.
+- **Two rows of `lean-wall.test.ts` tried nothing any more:** a root and a `/tmp` that are folders from outside. They edited the command line of `bwrap`, and since this task its arguments come by descriptor 8. So they tried the wall as it is, found no fault in it, and were red. They came with T-P6-472, after the other rows here had been changed.
+  - **The same pattern on main:** seven cases, all in `lean-wall.test.ts`: four of the list "does not do what it is asked" and one more there, the home of the user, and these two. No other test or script edits these arguments. All seven go through `edited` here.
+  - `edited` now refuses with "this row changed no argument" when the arguments are somewhere else again. Tried: red.
+  - **Each row is red when its place is not judged:** the root, `/tmp` and the home, three mistakes in `probe`. The `bwrap` that opens the wall there is a script in a folder of the test, and so are the folders that it shows.
+- **A mistake that stayed green:** a failed build that is kept. No wrong result came of it, since Lake refuses such an entry and the package is built from empty. The row about it had a package of one module, and an empty folder is never kept. Now one module is compiled before another fails: the mistake is caught.
+- **Mutants:** the seven for the parts since the last review, six killed. k3 lives (`exists(entry)` after a rename that failed): it needs another run that takes the entry away in that moment, and then only the line about what is not kept would be missing. With the four above, 11, 10 killed.
