@@ -54,6 +54,7 @@ touches:
   - "packages/translate/test/fixtures/literal-at-a-record/**"
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "packages/translate/test/fixtures/unsound-programs-any-code/**"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
