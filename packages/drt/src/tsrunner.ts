@@ -451,7 +451,7 @@ const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").len
 // Whether nothing at all keeps the event loop going (T-P6-616). The list above does not name each thing that does: \`crypto.pbkdf2\`, \`crypto.subtle\`, \`zlib.gzip\`, an
 // open MessageChannel. So the worker lets go of its own port, and Node says \`beforeExit\` when nothing else is left; the port is taken back there, and the worker
 // goes on. When something is left, the loop makes another round: an immediate that is queued by another one runs one round later. None of them holds
-// the loop, and no clock decides; the interval only wakes a loop that waits.
+// the loop, and no clock decides; the interval (and before it the beat) only wakes a loop that waits.
 let word = null
 const emitOf = process.emit
 // The listeners of the module for \`beforeExit\` do not run for this question.
@@ -465,10 +465,11 @@ process.emit = function emit(...args) {
   return true
 }
 const idle = () => new NativePromise((resolve) => {
-  const wake = callOf(letTimerGo, beatEvery(() => {}, 1), [])
+  let wake
   word = (quiet) => { calm(wake); resolve(quiet) }
   const round = (more) => callOf(letImmediateGo, defer(() => {
     if (word === null) return
+    wake ??= callOf(letTimerGo, beatEvery(() => {}, 1), [])
     if (more > 0) return round(more - 1)
     const say = word
     word = null
