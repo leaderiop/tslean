@@ -3,7 +3,7 @@ id: T-P6-633
 title: "the gate for several branches says that lake or z3 is missing before it stacks them"
 phase: P6
 lane: process
-status: review
+status: done
 owner: landing-2
 claimed_at: 2026-12-29T15:37Z
 size: S
@@ -63,3 +63,12 @@ On 2026-12-29 a landing of six tasks was started without elan's folder in its PA
 - **Did:** the last line that `gate-together.mjs` prints is `WENT OUT: <tasks>`, at every ending: landed, green, refused, or a signal. After a signal a check that is just ending can still print a line behind it.
 - **Rows** in `tests/gate-together.test.ts`: the last line after a red check, and a run ended by SIGTERM. Both were red on 8bd9d8b67.
 - **Ran, green:** the three test files of the entry above, 74 of 74, twice. **Not run:** the gate; `pnpm check` (§9.2).
+
+### 2026-12-29T17:07Z · obj-O1-rev-430 · review → done (head 12c8dbd0f)
+- **Did:** read 8bd9d8b67..12c8dbd0f whole. The names go into the list at the one place where a branch leaves (`takeOut`), and the line is printed when the process exits, so no ending can miss it but SIGKILL and a crash of the machine. A branch that is out is never judged again in the same run, so the line is true, and it names nobody twice.
+- **Tree:** 12c8dbd0f.
+- **Commands:** `tests/gate-together.test.ts` and `tests/required-tools.test.ts` 43 of 43.
+- **Not run by me:** `tests/gate-together-made.test.ts` and the static steps, which the author ran green; the two rows on the old head; the gate; a full check.
+- **Limits:** after a refusal the reason goes to the error output and this line to the normal one, so a caller that keeps only one of them sees one of the two. After a signal a check can print a line behind it.
+- **Recordings, mutants, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
