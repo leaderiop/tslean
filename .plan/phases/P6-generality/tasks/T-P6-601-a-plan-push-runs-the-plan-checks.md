@@ -3,7 +3,7 @@ id: T-P6-601
 title: "On GitHub a push that changes only task files runs the plan checks, not the whole check"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:34Z
 size: S
@@ -46,11 +46,11 @@ A push to `main` that changes only task files, trackers and the list of objectiv
 7. **T-P6-502 and T-P6-505 are not set to `done` before this is on `main` and in the sentinel** (coordinator). `tests/lean-canary.test.ts` is red then, and today neither the gate nor the sentinel runs it for a change of tasks.
 
 ## Acceptance criteria
-- [ ] Rows for each kind of push, on real git histories: plan only, code in an earlier commit of the range, code that a later commit takes back, a merge, a file of `.plan/` that is not on the list
-- [ ] Rows for each unclear case: the whole check
-- [ ] When the decision itself fails, the whole check runs
-- [ ] The summary of a plan run cannot be read as a green check of the code
-- [ ] A row holds the workflow to the script: the job of the whole check runs unless the answer is `plan`
+- [x] Rows for each kind of push, on real git histories: plan only, code in an earlier commit of the range, code that a later commit takes back, a merge, a file of `.plan/` that is not on the list
+- [x] Rows for each unclear case: the whole check
+- [x] When the decision itself fails, the whole check runs
+- [x] The summary of a plan run cannot be read as a green check of the code
+- [x] A row holds the workflow to the script: the job of the whole check runs unless the answer is `plan`
 - [ ] The first plan push after the landing is looked at on GitHub, with its time
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -76,3 +76,13 @@ Where it differs from the entry above, this one holds.
 - **The summary** speaks of "the run of the push that brought it". The last commit with code is found by the same rule as the decision. It says too that **GitHub's badge of a green plan run is a success**: the badge says nothing about the code, only the job `check` does.
 - **`.harness/03-spec-validation/README.md`** says in its three places what a push of task files runs.
 - **Runs:** ci-scope, gate-readers and gate-table 110 of 110, the typecheck; the replay gives 50 and 9 as before. 14 mistakes more are caught. One is not: that `check-gate-readers.mjs` ends with 1 for such a reader has no row, it was seen by hand.
+
+### 2026-12-29T04:53Z · obj-O7-rev-421 · review → done
+- **Read:** the whole change, cb827f5fd first and then what is new up to 56f904a09. The first three commits are the same after the rebase. All five points of the first reading are done.
+- **The decision:** compared with an answer made another way (`rev-list`, then a diff of each commit against each parent) on 370 ranges of main: 218 plan, 152 whole, no difference. What the reader of `git log` does not understand is `whole`.
+- **The workflow, by reading:** `check` runs unless the answer is `plan`. When `scope` says `plan` and fails after that, neither job runs and the run is red.
+- **The hole is closed:** with T-P6-505 set to done, lean-canary is red in `plan-checks.mjs`. Without that file in `PLAN_READERS`, `check-gate-readers.mjs --any` ends with 1 and names it; as it is, with 0 (1054 of 1091 test files have a record that counts).
+- **Run by me on 56f904a09**, low weight: ci-scope, gate-readers, gate-table, lean-canary and nightly-workflow 162 of 162. `plan-checks.mjs` without elan and lake is green, with fresh trackers and with `--branch` on old ones.
+- **Mistakes by hand:** the author's, not repeated. The one that no row catches is the exit code above; I saw it too.
+- **Open:** the first plan push on GitHub, which the author looks at after the landing. The sentinel does not call `plan-checks.mjs` until its owner changes it, though the head of that script says so.
+- **Not run:** the workflow, the whole suites, `pnpm check`.
