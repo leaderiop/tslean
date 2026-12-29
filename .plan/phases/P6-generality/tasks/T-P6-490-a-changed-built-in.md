@@ -197,3 +197,11 @@ A write that nobody can see stays with the reported assumption: in a package, in
   - Accepted by the reviewer before: `readout-root`, `n-readout-names`.
 - Related tests: `changed-built-in*`, the panic sweep and `mutation-scope` 1300 of 1300; `types-that-lie`, `keyed-reads`, `module-*`, `shown-*`, `text-makers`, `load-order` green; `function-through-a-key` 565 of 565.
 - Still to come on the joined tree with T-P6-533: recordings, DRT report, verify report and digest, the one whole front suite.
+
+### 2026-12-29T14:05Z · obj-O5 · review → review
+- **Tree:** 7812ccbfc on `tsl/O5-node-globals-2`, the joined tree of T-P6-490 and T-P6-533 on main 7bbdbda60. The reviewer approved the code at b1fd10212 and c72ee87c7. No source file changed since, only tests.
+- Generated: recordings, TSIR goldens, both censuses, DRT report, verify report and digest. Against the state before, compared entry by entry: 174 new entries `a:realm.1.<name>.unshown`, the declarations and theorems that rest on them, and the hashes of the 48 modules that hold them. No verdict, step, theorem status or summary changed, and no entry of the register went.
+- DRT: 227 of 227 extracted exported functions compared, 44007 cases, no difference. `verify --gate`: pass.
+- `packages/front/test`, whole, at 9301901f1: 19710 of 19711 passed. The red one, `ownership-integration.test.ts`, listed the kinds of `realm` entries and did not know those on the first assumption. It knows them now, by their wording; that file, run again alone: 38 of 38.
+- The sweep of failing questions in `changed-built-in.test.ts` has 900 s instead of 300 s. It went over at a load of about 70.
+- Mutants of the new walks in `shown-value.ts`: 15, 12 killed. `w-unknown-use` and `w-unknown-name` lived: they take away the caution about a use, or a name, that the checker gives no symbol, and no row makes the checker do that. `w-set` lives in `shown-value.test.ts`; together with `long-programs.test.ts` its test worker died, for a reason that was not looked into, so it does not count as killed.

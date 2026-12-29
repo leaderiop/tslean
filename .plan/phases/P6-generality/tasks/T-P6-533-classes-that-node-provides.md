@@ -131,3 +131,6 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 - **Mutants of the repair:** 8. 7 killed; `constraint` showed a needless condition, which is gone.
 - **Checks:** `changed-node-globals`, `changed-built-in`, `changed-built-in-table` and `lower-panic-fixtures` on 66448b2ab: 1387 of 1388. The red one asked for the new query of the edited fixture; with the commit of this entry the sweep passes, 201 of 201. Hygiene, `check-ccr` and `spec-changes --check` clean.
 - **Next:** a868d9042a7000864 looks at the difference from 53a5b6831.
+
+### 2026-12-29T14:05Z · obj-O5 · review → review
+- **Tree:** 7812ccbfc, the joined tree with T-P6-490. Its results are in the entry of the same time in T-P6-490: reports, digest, recordings, DRT and the whole front suite.
