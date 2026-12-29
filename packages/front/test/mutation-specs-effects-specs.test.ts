@@ -423,15 +423,14 @@ describe("an annotation that is not read, and an error that is none of an annota
   }, 60_000)
 
   it("an error of the lowering goes through and is not told of the annotation", async () => {
-    const dir = project(f("n > 0"))
+    const dir = project(f("Math.abs(n) > 0"))
     const { attachSpecAnnotations } = await import("../src/specs.ts")
     const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     const registry = new Proxy({}, { get: () => { throw new Error("a defect of the lowering") } }) as Parameters<typeof attachSpecAnnotations>[3]
-    writeFileSync(join(dir, "index.ts"), f("Math.abs(n) > 0"))
     await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
-    // A source that was there and is gone: its annotations are not passed over in silence.
+    // A source that was there and is gone: its annotations are those of the text that was extracted, and are not passed over in silence.
     rmSync(join(dir, "index.ts"))
-    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("ENOENT")
+    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
     expect(specDirs(dir)).toEqual([])
   }, 60_000)
 })

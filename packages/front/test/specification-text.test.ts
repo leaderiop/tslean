@@ -80,10 +80,20 @@ p>
     expect(read("a.tsx", text).lines).toEqual(["//@ one", "//@ two"])
   })
 
-  it("a file with a byte order mark keeps its specification", async () => {
+  /** The checker has one text of a file, and another reading of the bytes gives another: longer, shorter or none. */
+  const SPEC = "//@ requires n > 0\nexport const f = (n: number): number => n\n\n\t //@ requires n > 1\nexport const g = (n: number): number => n\n"
+  const bytes = (...parts: readonly (string | readonly number[])[]): Uint8Array => new Uint8Array(parts.flatMap((part) => (typeof part === "string" ? [...new TextEncoder().encode(part)] : part)))
+  it.each<[string, Uint8Array]>([
+    ["a byte order mark", bytes(`\uFEFF${SPEC}`)],
+    ["two byte order marks", bytes(`\uFEFF\uFEFF${SPEC}`)],
+    ["the bytes of a surrogate above", bytes("// x", [0xed, 0xa0, 0x80], `\n${SPEC}`)],
+    ["a byte that is no UTF-8 above", bytes("// caf", [0xe9], `\n${SPEC}`)],
+    ["UTF-16", bytes([0xff, 0xfe], [...SPEC].flatMap((c) => [c.charCodeAt(0), 0]))],
+    ["a character of two units above", bytes(`// \u{1F600} é\n${SPEC}`)],
+  ])("a file with %s keeps its specification", async (_, bytes) => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-comments-"))
     try {
-      writeFileSync(join(dir, "a.ts"), "\uFEFF//@ requires n > 0\nexport const f = (n: number): number => n\n\n//@ requires n > 1\nexport const g = (n: number): number => n\n")
+      writeFileSync(join(dir, "a.ts"), bytes)
       writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: ["a.ts"] }))
       const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       expect(program.modules[0]!.functions.map(({ name, specs }) => [name, specs?.requires.length])).toEqual([["f", 1], ["g", 1]])

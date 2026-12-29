@@ -10,7 +10,7 @@ import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
-import type { LineComments } from "./comments.ts"
+import { commentsOf } from "./comments.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { MAX_SYNTAX_DEPTH } from "./nesting.ts"
@@ -420,27 +420,34 @@ export interface ExactBoundaries {
   readonly diagnostics: readonly Diagnostic[]
 }
 
-/** The annotation blocks of a module. `comments` has where its `//` comments begin. */
-function annotationsOf(module: TsirModule, root: string, comments: LineComments): readonly AnnotationBlock[] {
-  const text = readFileSync(join(root, module.path), "utf8")
-  if (!text.includes("//@")) return []
-  const lines = comments.get(module.path) ?? bug(`no comments of ${module.path}`)
-  // TypeScript leaves a byte order mark out of its text.
-  const mark = text.startsWith("\uFEFF") ? 1 : 0
-  return scanSpecAnnotations(module.path, text, (at) => lines.has(at - mark))
+/** The annotation blocks of the modules that have one, by the path of the module. */
+export type Annotations = ReadonlyMap<string, readonly AnnotationBlock[]>
+
+/** The annotation blocks of a program. They are read from the text that the checker has, while the project is open: another reading of the file
+ * can give another text (bytes that are no UTF-8, two byte order marks, UTF-16), in which a comment stands at another place. `file`: the
+ * source of a module. */
+export function annotationsOf(program: TsirProgram, file: (path: string) => SourceFile | undefined): Annotations {
+  const annotations = new Map<string, readonly AnnotationBlock[]>()
+  for (const { path } of program.modules) {
+    const source = file(path) ?? bug(`no source of ${path}`)
+    if (!source.text.includes("//@")) continue
+    const { lines } = commentsOf(source)
+    const blocks = scanSpecAnnotations(path, source.text, (at) => lines.has(at))
+    if (blocks.length > 0) annotations.set(path, blocks)
+  }
+  return annotations
 }
 
 /** Scan every module for `//@ exact <param>` lines (before the ownership
  * passes, which need them). A block that is malformed or not above an
  * extracted function is reported once, by `attachSpecAnnotations`
  * (`TSL-E260`/`TSL-E261`); a malformed block declares no boundary. */
-export function collectExactBoundaries(program: TsirProgram, repoRoot: string, comments: LineComments): ExactBoundaries {
-  const root = resolve(repoRoot)
+export function collectExactBoundaries(program: TsirProgram, annotations: Annotations): ExactBoundaries {
   const paramNames = new Map<DeclId, string[]>()
   const assumptions = new Map<DeclId, Assumption[]>()
   const diagnostics: Diagnostic[] = []
   for (const module of program.modules) {
-    for (const block of annotationsOf(module, root, comments)) {
+    for (const block of annotations.get(module.path) ?? []) {
       if (block.exact.length === 0 || block.malformed.length > 0) continue
       const fn = annotatedFunction(module, block)
       if (fn === undefined) continue
@@ -634,7 +641,7 @@ export async function attachSpecAnnotations(
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
   for (const module of result.program.modules) {
-    for (const block of annotationsOf(module, root, result.comments)) {
+    for (const block of result.annotations.get(module.path) ?? []) {
       pushAll(diagnostics, block.malformed)
       const fn = annotatedFunction(module, block)
       if (fn === undefined) {

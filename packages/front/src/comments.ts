@@ -3,9 +3,6 @@ import { createScanner, skipTrivia, SyntaxKind } from "./tsapi.ts"
 
 /* The comments of a file (T-P6-357). A text can hold `//@ requires x > 0` and `@ts-ignore` too, and only the syntax tree says what is a text. */
 
-/** Where the `//` comments of each module of a program begin, by its path. Of one whose text has no `//@` and no `@ts-` it is empty. */
-export type LineComments = ReadonlyMap<string, ReadonlySet<number>>
-
 export interface Comments {
   /** Where a `//` comment begins. */
   readonly lines: ReadonlySet<number>
