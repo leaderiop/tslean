@@ -152,6 +152,7 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
   - `packages/translate/test packages/tsir/test packages/drt/test`, whole: 518 files passed, 9090 tests passed, 1 skipped, no error. The run began on f1fe0010c, before the three tests were repaired; the two of them that are in `translate` were also run after it: exit 0.
   - `packages/cli/test`, whole, on 100b7e41c: exit 1, 87 files, 2420 passed, 1 failed: the digest, which 284448c61 writes again. `verify.test.ts` on 284448c61: exit 0, 46 passed.
   - `gate.mjs --only` `static-steps`, `source-readers`, `guards`, `source-rows`: exit 0 each. `check-plan --touches-diff`: exit 0, 43 paths.
+- `.reports/tsl/verify/report.json` is committed too, the file whose hash the digest states: sha256 07111daf…, made on 284448c61 by a16a6959638695214 and by me, the same bytes. The branch is rebased once more, onto the amendment for it, which changes plan files only.
 - Not run: `pnpm check`, deferred to the sentinel.
 
 ### 2026-12-29T18:26Z · obj-O6 · plan amendment (PROTOCOL §6.3)

@@ -19766,9 +19766,9 @@
       "modelFault": "possible",
       "module": "apps/class-service-port.ts",
       "node": {
-        "by": "v:apps/class-service-port.ts#lookupName",
-        "compared": "through",
-        "reason": "a class member (Directory.findUser): Node cannot call it as a module export; it is compared only where a compared function uses the class"
+        "by": null,
+        "compared": "itself",
+        "reason": null
       },
       "opaques": [],
       "span": {
@@ -32895,9 +32895,9 @@
       "modelFault": "possible",
       "module": "apps/signature-history.ts",
       "node": {
-        "by": "v:apps/signature-history.ts#signatureCount",
-        "compared": "through",
-        "reason": "a class member (SignatureHistory.signaturesFor): Node cannot call it as a module export; it is compared only where a compared function uses the class"
+        "by": null,
+        "compared": "itself",
+        "reason": null
       },
       "opaques": [],
       "span": {
