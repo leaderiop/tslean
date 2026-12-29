@@ -92,3 +92,11 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 ### 2026-12-28T20:05Z · obj-O1 · review
 - Did: the change record is CCR-EL-543, for T-P6-545 had 542 first; one commit on top of 198ee0e74, nothing else in it.
 - Next: main has a row of T-P6-303 in `callback-signatures.test.ts` for two constants of two modules that are each other's value, "extracted". They load from no entry and are TSL-E249 with this task; the row changes with the rebase after gate 2.
+
+### 2026-12-29 obj-O1: joined with T-P6-461/497/498, 560 and 592, ready for review (a868d9042a7000864)
+
+- One commit on T-P6-592. The single steps are the tag `obj-O1/543-steps`. Joined in `lower/module-init.ts`: the rules run up to four times now (with and without the keyed reads, with and without the belief in a type), so what is read too early is asked once and kept (`early`). It is not under a condition: the refusal is the same in each run. The message has the parts of T-P6-498 beside TSL-E249.
+- **A fifth class**: under CommonJS a file of the cycle has run, and the file that reads it has no variable for it yet, because its `require` or import stands below the code. Node throws a ReferenceError, or another value arrives. Rows: "an import below the code", "without a cycle, a constant whose import stands below", and those next to them.
+- **T-P6-303**: two constants of two modules that are each other's value load from no entry. The row in `callback-signatures.test.ts` says TSL-E249 in place of "extracted".
+- **T-P6-523** speaks about the same circle of constants. This task refuses it before the translator sees it. **T-P6-538** (checked JavaScript) and **T-P6-546** (`require` by its exact path) are as the entry above says.
+- `text-cast-to-a-tag`: `first` and `second` load from no entry. The front end refuses them, TSL-E249, where the translator did, TSL-E511. Its recording is made again on the last head.
