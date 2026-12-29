@@ -361,6 +361,7 @@ describe("killTree and the processes of others, on a made-up table (T-P6-510)", 
   it.each<[string, string, string, string[]]>([
     ["made for the run by this process", "/app.slice/tsl-run-50-ab.scope", "/session.service", ["/app.slice/tsl-run-50-ab.scope"]],
     ["made by a process of the run", "/app.slice/tsl-check-100-ab.scope", "/session.service", ["/app.slice/tsl-check-100-ab.scope"]],
+    ["of a run that stands back (T-P6-447)", "/app.slice/tsl-low-50-ab.scope", "/session.service", ["/app.slice/tsl-low-50-ab.scope"]],
     ["that this process is in too", "/app.slice/tsl-run-50-ab.scope", "/app.slice/tsl-run-50-ab.scope", []],
     ["of the run around it, which this process has left", "/app.slice/tsl-run-40-ab.scope", "/app.slice/tsl-check-50-cd.scope", []],
     ["of the session", "/app.slice/hc-hold-50-ab.scope", "/session.service", []],

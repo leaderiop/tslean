@@ -109,7 +109,7 @@ export async function endOf(tree, limitMs) {
 }
 
 /** The scope of this repository that `group`, the text of a `/proc/<pid>/cgroup`, names, and the process that made it, by its name; or undefined. */
-const scopeIn = (group) => /^0::(.*\/tsl-(?:run|check)-(\d+)-[^/]+\.scope)(?:\/|$)/m.exec(group ?? "")
+const scopeIn = (group) => /^0::(.*\/tsl-(?:run|check|low)-(\d+)-[^/]+\.scope)(?:\/|$)/m.exec(group ?? "")
 
 /** The machine as `killTree` sees it; a test gives it another one. */
 const MACHINE = {
