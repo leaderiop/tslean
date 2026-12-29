@@ -1,0 +1,51 @@
+---
+id: T-P6-619
+title: "The order of a union's variants does not depend on the order in which the checker is asked"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-605]
+human_gate: null
+touches:
+  - "packages/front/src/types/**"
+  - "packages/front/test/order-of-questions.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-619 — The order of a union's variants comes from the source
+
+> **Filed 2026-12-29T11:18Z under PROTOCOL §16** (O3) by obj-O9, on the coordinator's order, from T-P6-605.
+
+## Goal
+The variants of a union stand in the TSIR, and so in Lean, in an order that the source gives. What the checker was asked before changes nothing.
+
+## Why
+TypeScript orders the members of a union by the numbers of their types, and it numbers a type when it is first asked for. T-P6-605 extracted the programs of the repository twice, the second time from a checker that was already asked for the symbol and the type of every node, from the last to the first. In four programs the variants of a tagged union that comes from an Effect schema then stand in another order, and the records of the variants stand at other places among the types of the module. No outcome changes and nothing else in the TSIR:
+
+- `fixtures/tsconfig.json` (`ValueRef` in `fixtures/apps/matcher-union.ts`)
+- `packages/front/test/fixtures/schema-union-text-mapper/tsconfig.json` (`AB` in `unions.ts`)
+- `packages/translate/test/fixtures/schema-nested-record/tsconfig.json` (`CU`)
+- `packages/translate/test/fixtures/schema-tagged-struct/tsconfig.json` (`CU`)
+
+The product asks in one fixed order today, so its results are stable. Two things can change that: a change of the front end, and T-P6-520, which reuses results and so asks less. A proof of a user can depend on the order of the constructors.
+
+## Instructions
+1. Order the variants by the source: by the declaration that writes them (for a schema, the order of the members in the call), and by a stable sort of their content where nothing writes them. Do the same for the place of the declarations that are made from them.
+2. The test is the extraction in two orders (`packages/front/test/support/asked-before.ts`), over the four programs. Run it once over all programs of the repository and put the count into the handoff. `packages/translate/test/fixtures/shared-types` has types of 2^31 nodes when written out: do not compare it with `JSON.stringify`.
+3. The output changes, and that is wanted here. List every changed program (`scripts/compare-outputs.mjs`), with the old and the new order, and make the generated files that depend on it again. A proof of the repository that breaks is repaired, not weakened.
+
+## Acceptance criteria
+- [ ] The four programs give the same bytes in both orders
+- [ ] The rule for the order is written at the function that orders, with a row for a written union, a schema and a union that nothing writes
+- [ ] Every program whose output changed is listed, and each change is one of order
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

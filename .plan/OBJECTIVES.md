@@ -63,7 +63,7 @@ Cases:
 - T-P6-546 — An import that TypeScript and Node resolve to different files gives a result about a file that does not run: `types` in `imports`, `customConditions`, `moduleSuffixes`, `paths` (after T-P6-545)
 - T-P6-592 — A type predicate that is wrong is named by no assumption of the report (critical path)
 - T-P6-609 — A value read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object (critical path)
-- T-P6-605 — An answer that the checker does not give is never read as harmless, and the order of the questions changes no result (critical path)
+- T-P6-605 — An answer that the checker does not give is never read as harmless, and the order of the questions changes no result
 - T-P6-596 — A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption (after T-P6-592)
 
 Found on the way (one line each: the program, what happens, what should happen):
@@ -166,6 +166,7 @@ Cases:
 - T-P6-551 — The author of a changed script runs the tests that import it, before the review
 - T-P6-525 — Two DRT rows about waiting processes are right on a loaded machine too
 - T-P6-520 — after a change of the front end only the extractions run again, and a test whose results are the same keeps its record (after the first step of T-P6-519)
+- T-P6-619 — the order of a union's variants does not depend on the order in which the checker is asked (after T-P6-605)
 - T-P6-580 — the skipping of such a test, after 50 changes without a miss, 20 planted mistakes and a saving of at least 5 %
 - T-P6-583 — a file that is red only when its tests share no work is no wrong record; the check is red, the reuse stays on
 - T-P6-587 — A test file starts only when its known memory fits beside those that run, so the large ones never meet
