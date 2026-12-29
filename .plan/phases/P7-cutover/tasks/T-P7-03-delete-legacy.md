@@ -63,6 +63,7 @@ Two pipelines forever means two sources of truth. Withdrawal, not deletion, keep
 
 1. Find every importer of legacy code first: `git grep -l -E "src/(extract|emitLean|elir|parseTree|report|cli|effect-adapter)"` (spec/scripts, scripts, tests, features, CI; review I15). Migrate or delete each one in the same change.
 2. Do it in two commits: (1) withdraw specs and docs, (2) delete code. Run `pnpm check` after each.
+3. `scripts/g3-pack.mjs` goes too: it wrote the evidence of a gate that is closed (T-P6-557, T-P6-566). Its reason in `NO_TEST_NEEDED` of `scripts/lib/gate-rules.mjs` goes with it, and that of `build-tsgoparse.sh`.
 
 ## Acceptance criteria
 

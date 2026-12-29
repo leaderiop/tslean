@@ -67,7 +67,7 @@ A row that reads the nightly differential report (TSL-S3) also names its age: `n
 |---|---|---|---|---|
 | 1 | TSL-S2 | 0 open divergence classes (the Nat model is gone from the new pipeline) | hard | `reports/P2-exit.md` divergence table |
 | 2 | TSL-M2 | 0 % idiom-specific code in `packages/*` | hard | the idiom-name ban in `check-front-hygiene` (corpus/qadi function names) + review |
-| 3 | TSL-E2 | 100 % hand-written proofs compile unchanged after a no-op regeneration | hard | `node scripts/check-regeneration.mjs` |
+| 3 | TSL-E2 | 100 % hand-written proofs compile unchanged after a no-op regeneration | hard | `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` |
 | 4 | Corpus build | `lake build TsLeanCorpus TsLeanProofs` green | hard | lake |
 | 5 | Non-Effect proof port | every non-Effect legacy theorem ported or documented obsolete | hard | `reports/P2-proof-port.md` |
 | 6 | TSL-C1 (end to end) | ≥ 60 % of qadi declarations extract **and** translate **and** typecheck in Lean | hard (09: must be green; human waiver only) | `node scripts/tsl-census.mjs --translate` |

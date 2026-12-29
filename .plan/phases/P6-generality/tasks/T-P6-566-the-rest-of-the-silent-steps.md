@@ -33,7 +33,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-566
 ---
 
 # T-P6-566 — The rest of the silent steps

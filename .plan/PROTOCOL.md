@@ -185,7 +185,7 @@ A task may move to `review` only when **all** of the following are true, **and**
 | Command | Reads | Also run by |
 |---|---|---|
 | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` | the corpus sources (`fixtures/apps/**`, `fixtures/tsconfig.json`), `packages/front/src`, `packages/tsir/src`, `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/{extract,layout}.ts` | check-step 72 |
-| `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` | the goldens (`fixtures/golden/tsir/**`), `packages/tsir/src`, `packages/translate/src`, `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/layout.ts` | check-steps 74, 77 |
+| `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` | the goldens (`fixtures/golden/tsir/**`), `packages/tsir/src`, `packages/translate/src`, `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/layout.ts` | check-step 74 |
 | `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` | the loop fixture (`packages/translate/test/fixtures/loops/**`), `packages/front/src`, `packages/tsir/src`, `packages/translate/src`, `packages/cli/src/corpus.ts`, `packages/cli/src/pipeline/{extract,layout}.ts`, the running Node | check-step 53 |
 | `node --experimental-strip-types scripts/gen-lean-grids.mjs --check` | `scripts/grids/**`, `packages/drt/src/zones.ts`, `packages/translate/test/fixtures/date-local-time/zones.json`, the running Node | check-step 49 |
 | `node --experimental-strip-types scripts/gen-lean-tokens.mjs --check` | the Lean toolchain (`lean-toolchain`), `lakefile.toml`, `lean/TsLean.lean`, `lean/TsLean/**`, `lean/TsLeanCorpus/{External,Shapes}.lean`, `packages/cli/src/lean/**`, `scripts/lib/lean-run.mjs` (it runs `lake build`) | no check-step; `packages/translate/test/lean-reserved-names.test.ts` |
@@ -219,8 +219,8 @@ Outside a full check (a package suite, a targeted run) the re-run is made by han
 | Glob | Generator (from the repository root) | Staleness gate |
 |---|---|---|
 | `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
-| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-step 74 |
+| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-step 74 |
 | `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | `packages/cli/test/verify.test.ts` |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
