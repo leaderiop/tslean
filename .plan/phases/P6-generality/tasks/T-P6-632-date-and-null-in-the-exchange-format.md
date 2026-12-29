@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-314, T-P6-610]
 human_gate: null
 touches:
+  - "scripts/lib/tslean-imports.mjs"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "lean/TsLean.lean"
   - "lean/TsLean/Lib/DateOracle.lean"
