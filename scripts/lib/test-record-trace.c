@@ -158,8 +158,9 @@ struct thread {
   pid_t tid;
   const struct call *call;
   uint64_t flags;
-  /* `elsewhere`: it has a view of its own. `ready`: `path` is its place in ours already. `format`: it starts a file that is no program by itself. */
-  int elsewhere, ready, format;
+  /* `elsewhere`: it has a view of its own. `ready`: `path` is its place in ours already. `format`: it starts a file that is no program by itself.
+     `left`: its call is over. `writes`: the call can write a file that is not one of a file system of the run. */
+  int elsewhere, ready, format, left, writes;
   /* Its last call looked in vain for `ONLINE`. */
   int counting;
   /* The folder that is the root of the path (`openat2` with RESOLVE_IN_ROOT), in the view of the thread; mostly empty. */
@@ -696,7 +697,16 @@ done:
   return answer;
 }
 
-static void lost(const char *path) { put('v', 0, path[0] == 0 ? "?" : path, "lost"); }
+/*
+ * A thread that was killed while it was stopped has no `/proc` any more, so nothing of it is found. Before a call that is no loss: the
+ * call is never made. After it the thread never gets the answer, so only what it wrote still counts.
+ */
+static void lost(pid_t tid, const char *path) {
+  const struct thread *t = thread_of(tid);
+  struct user_regs_struct regs;
+  if (!(t->left && t->writes) && ptrace(PTRACE_GETREGS, tid, 0, &regs) != 0 && errno == ESRCH) return;
+  put('v', 0, path[0] == 0 ? "?" : path, "lost");
+}
 
 /*
  * As `absolute`, in the view of the thread. LOST when the folder that the path starts from is not at its name. NOWHERE: the thread has a
@@ -734,7 +744,7 @@ static enum place resolve_there(pid_t tid, const char *top, char *path, char *en
   if (path[0] == 0) return NOWHERE;
   enum place place = walk(tid, top, path, to, sizeof to, leads, real);
   if (place == LOST) {
-    lost(path);
+    lost(tid, path);
     path[0] = 0;
     return LOST;
   }
@@ -805,7 +815,7 @@ static void peer_there(pid_t tid, const uint64_t *args, int at, char *path, size
   snprintf(place, sizeof place, "%s", path + 5);
   path[0] = 0;
   if (place[0] != '/') {
-    lost(place);
+    lost(tid, place);
     return;
   }
   if (resolve_there(tid, "", place, end, real) == LOST) return;
@@ -825,7 +835,7 @@ static void enter_in_root(pid_t tid, struct thread *t, const uint64_t *args) {
   link_target(t->top, sizeof t->top, name[strlen(name) - 1] == 'd' ? "/proc/%d/cwd" : "/proc/%d/fd/%d", tid, (int)args[0]);
   snprintf(full, sizeof full, "/proc/%d/root%s", tid, t->top);
   if (look_at(full, AT_SYMLINK_NOFOLLOW, &there) == 0 && same_place(&open, &there)) snprintf(t->path, sizeof t->path, "/%s", text);
-  else lost(text);
+  else lost(tid, text);
 }
 
 /* The paths of a call of a thread with another view: found now when the call changes what is there, else after it (`leave`). */
@@ -835,10 +845,10 @@ static void enter_there(pid_t tid, struct thread *t, const uint64_t *args) {
   t->path[0] = 0;
   if (kind == 'v') {
     /* Its mounts are its own, and each look of it finds them. But a view that another program made is unknown. */
-    if (t->call->number == SYS_setns && (args[1] == 0 || args[1] & CLONE_NEWNS)) lost("/");
+    if (t->call->number == SYS_setns && (args[1] == 0 || args[1] & CLONE_NEWNS)) lost(tid, "/");
     if (t->call->number != SYS_mount || !(args[3] & (MS_BIND | MS_MOVE))) return;
     enum place source = absolute_there(tid, args, -1, 0, text, sizeof text);
-    if (source == LOST) lost(text);
+    if (source == LOST) lost(tid, text);
     else if (resolve_there(tid, "", text, end, real) != LOST) put_there('s', 0, text, end);
     return;
   }
@@ -846,7 +856,7 @@ static void enter_there(pid_t tid, struct thread *t, const uint64_t *args) {
     char *path = second ? t->second : t->path;
     enum place start = absolute_there(tid, args, second ? t->call->dir2 : t->call->dir, second ? t->call->path2 : t->call->path, path, sizeof t->path);
     if (start == LOST) {
-      lost(path);
+      lost(tid, path);
       path[0] = 0;
     }
     if (start == NOWHERE) t->ready = 1;
@@ -867,7 +877,7 @@ static void enter_here(pid_t tid, struct thread *t, const uint64_t *args) {
     char name[64];
     if (dir < 0 || (int)args[dir] == AT_FDCWD) snprintf(name, sizeof name, "/proc/%d/cwd", tid);
     else snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)args[dir]);
-    if (foreign(name)) lost(name);
+    if (foreign(name)) lost(tid, name);
   }
   absolute(tid, args, t->call->dir, t->call->path, t->path, sizeof t->path);
   /* These change what is at the path, so it is found before they run. */
@@ -916,7 +926,7 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
     if (t->elsewhere) peer_there(tid, args, t->call->path, t->path, sizeof t->path);
     return;
   }
-  t->ready = t->format = 0;
+  t->ready = t->format = t->left = t->writes = 0;
   t->top[0] = 0;
   struct open_how how = {0};
   if (t->call->number == SYS_openat2) {
@@ -933,6 +943,11 @@ static void enter(pid_t tid, const struct user_regs_struct *regs) {
   if (t->call->number == SYS_openat) t->flags = args[2];
   if (t->call->number == SYS_creat) t->flags = O_CREAT | O_WRONLY | O_TRUNC;
   if (t->call->number == SYS_openat2) t->flags = how.flags;
+  /* Where it writes is asked now: afterwards the thread can be gone. */
+  if (t->elsewhere && t->call->kind == 'O' && t->path[0] != 0 && t->flags & (O_ACCMODE | O_CREAT | O_TRUNC)) {
+    char to[PATH_MAX + 64], end[PATH_MAX], real[PATH_MAX];
+    t->writes = t->ready || walk(tid, t->top, t->path, to, sizeof to, end, real) != NOWHERE;
+  }
 }
 
 /*
@@ -980,6 +995,7 @@ static int own_processes(const char *name) {
 /* As `leave`, for a thread with another view. No name of its view may reach the log untranslated. */
 static void leave_there(pid_t tid, struct thread *t, const struct user_regs_struct *regs, int error) {
   char inner[PATH_MAX + 64], real[PATH_MAX] = "", place[PATH_MAX], name[64], full[2 * PATH_MAX + 128], kind = t->call->kind;
+  t->left = 1;
   snprintf(inner, sizeof inner, "%s", t->path);
   int counted = t->counting && kind == 'O' && strcmp(inner, PROCESSORS) == 0;
   t->counting = kind == 'O' && error == ENOENT && strcmp(inner, ONLINE) == 0;
@@ -987,7 +1003,7 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
   if (t->call->path < 0 && kind != 'v') {
     snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rdi);
     if (inner[0] == '/') {
-      if (opened(tid, name, inner, place, sizeof place) == LOST) lost(inner);
+      if (opened(tid, name, inner, place, sizeof place) == LOST) lost(tid, inner);
       snprintf(t->path, sizeof t->path, "%s", kind == 'l' && strcmp(place, "/proc") == 0 && own_processes(name) ? "" : place);
     }
   } else if (strchr("Osif", t->call->kind) != NULL && !t->ready && inner[0] != 0) {
@@ -995,16 +1011,16 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
     enum place found = resolve_there(tid, t->top, t->path, t->second, real);
     snprintf(full, sizeof full, "/proc/%d/root%s/%s", tid, t->top, inner);
     /* The call and the walk have to agree on whether something is there. A link that leads nowhere is there for some calls and not for others. */
-    if ((found == FOUND || found == NOWHERE) && (error == ENOENT ? real[0] != 0 : error == 0 && real[0] == 0 && look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0)) lost(inner);
+    if ((found == FOUND || found == NOWHERE) && (error == ENOENT ? real[0] != 0 : error == 0 && real[0] == 0 && look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0)) lost(tid, inner);
     if (t->call->kind == 'O' && error == 0 && found != LOST) {
       snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rax);
       snprintf(full, sizeof full, "/proc/%d/root%s", tid, real);
-      if (look_at(name, 0, &open) != 0) lost(inner);
+      if (look_at(name, 0, &open) != 0) lost(tid, inner);
       else if ((S_ISREG(open.stx_mode) && open.stx_nlink > 0) || S_ISDIR(open.stx_mode)) {
         if (found == RAW) {
           link_target(real, sizeof real, "/proc/%d/fd/%d", tid, (int)regs->rax);
-          if (opened(tid, name, real, t->second, PATH_MAX) == LOST) lost(real);
-        } else if (real[0] == 0 || look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0 || !same_place(&open, &there)) lost(inner);
+          if (opened(tid, name, real, t->second, PATH_MAX) == LOST) lost(tid, real);
+        } else if (real[0] == 0 || look_at(full, AT_SYMLINK_NOFOLLOW, &there) != 0 || !same_place(&open, &there)) lost(tid, inner);
       }
     }
   }

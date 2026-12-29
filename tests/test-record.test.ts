@@ -626,6 +626,13 @@ int main(void) {
       expect([stdout, none]).toEqual(["x\n", null])
     })
 
+    it("a program that is killed while it looks: what it was not told is no input", () => {
+      // Killed at 60 moments: at the entry and at the exit of a call, and while `bwrap` makes its mounts.
+      const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do timeout -s KILL 0.0$i$j bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; done'; done; done; test -e a/one.txt`)
+      expect(looks).toEqual(expect.arrayContaining(["a/none", "a/one.txt"]))
+      expect(none).toBeNull()
+    }, 60_000)
+
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
