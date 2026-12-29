@@ -7,8 +7,8 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-287: an object literal that spreads one of two literals is the record, or the member of a tagged union, its place demands.
  * Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, in
@@ -44,41 +44,6 @@ interface Emitted {
   readonly names: LeanNames
 }
 
-/** The Lean term of a value at a TSIR type. */
-function term(v: unknown, type: TsirType, e: Emitted): string {
-  switch (type.k) {
-    case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
-    case "bool":
-      return String(v)
-    case "str":
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
-    case "lit":
-      return term(v, { k: typeof type.value === "boolean" ? "bool" : "str" }, e)
-    case "array":
-      return `[${(v as Args).map((x) => term(x, type.elem, e)).join(", ")}]`
-    case "option":
-      if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, e)})`
-      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, e)})`
-    case "ref": {
-      const decl = e.mod.types.find((each) => each.id === type.decl)
-      const fields = v as Record<string, unknown>
-      if (decl?.k === "alias") return term(v, decl.target, e)
-      if (decl?.k === "typeofUnion") return `(${e.names.ref(decl.id, decl.k)}.record ${term(v, decl.members.find((m) => m.k === "ref")!, e)})`
-      if (decl?.k === "record") {
-        // The model gives an absent key and one that holds `undefined` one value.
-        const at = (field: (typeof decl.fields)[number]): string => (!field.optional ? term(fields[field.name], field.type, e) : fields[field.name] === undefined ? "none" : `some ${term(fields[field.name], field.type.k === "option" ? field.type.some : field.type, e)}`)
-        return `({ ${decl.fields.map((field) => `${field.name} := ${at(field)}`).join(", ")} } : ${e.names.ref(decl.id, decl.k)})`
-      }
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((each) => each.tag === fields[decl.tagField])!
-        return `(${ctorName(e.names, decl, variant.tag)} ${term(v, { k: "ref", decl: variant.record }, e)})`
-      }
-    }
-  }
-  throw new Error(`no Lean term at ${JSON.stringify(type)}`)
-}
-
 async function fixture(): Promise<Emitted> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
@@ -108,8 +73,8 @@ function run(fn: (...args: Args) => unknown, args: Args): Outcome {
 function guardFor(name: string, args: Args, node: Outcome, e: Emitted): string {
   const fn = e.mod.functions.find((each) => each.name === name)!
   const error = e.text.includes(`def ${name} {ε : Type}`) ? " (ε := Empty)" : ""
-  const call = `(${name}${error} ${fn.params.map((p, i) => term(args[i], p.type, e)).join(" ")})`
-  const arm = "thrown" in node ? `.error (.thrown error)) => reprStr error == reprStr (TsLean.JsError.construct (TsLean.JsString.ofUtf16 "Error") (TsLean.JsString.ofUtf16 ${JSON.stringify(node.thrown)}))` : `.ok v) => v == (${term(node.value, fn.result, e)} : type_of% v)`
+  const call = `(${name}${error} ${fn.params.map((p, i) => leanTerm(args[i], p.type, e.mod)).join(" ")})`
+  const arm = "thrown" in node ? `.error (.thrown error)) => reprStr error == reprStr (TsLean.JsError.construct (TsLean.JsString.ofUtf16 "Error") (TsLean.JsString.ofUtf16 ${JSON.stringify(node.thrown)}))` : `.ok v) => v == (${leanTerm(node.value, fn.result, e.mod)} : type_of% v)`
   return `-- ${name}(${JSON.stringify(args)}) Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (${arm} | _ => false)`
 }
 
