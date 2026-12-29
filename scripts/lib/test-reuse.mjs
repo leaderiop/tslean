@@ -49,7 +49,7 @@ import { FRONT, nothingKnown } from "./front-doors.mjs"
 import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
-import { judgeShadow, noteShadow, shadowOf, treesOf } from "./shadow-extractions.mjs"
+import { judgeShadow, noteCheck, noteShadow, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
 import { buildTracer, changedParts, commitOf, dropRecord, git, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
@@ -363,6 +363,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const running = new Map()
   /** What the shadow mode of T-P6-520 says of the files that ran. It decides nothing, so no fault of it ends a check. */
   const shadow = []
+  /** How long each file ran alone, green or red. */
+  const times = new Map()
   const treeOf = treesOf(root)
   const ofTheTree = nothingKnown()
   const compare = (file, records, run) => {
@@ -374,11 +376,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     }
   }
   const noted = () => {
-    if (shadow.length === 0) return
     try {
       const sources = git(root, ["ls-files", "-z", "--", FRONT]).split("\0").filter((name) => name !== "")
       const front = sha256(sources.map((name) => `${name}\0${tree.state(name)}`).join("\0"))
-      noteShadow(directory, shadow.map((row) => ({ ...row, front, to: commitOf(root), at: new Date().toISOString() })))
+      const which = { front, to: commitOf(root), at: new Date().toISOString() }
+      noteShadow(directory, shadow.map((row) => ({ ...row, ...which })))
+      noteCheck(directory, { ...which, files: Object.fromEntries([...files.keys()].map((file) => [file, times.get(file) ?? (reused.has(file) ? 0 : null)])) })
+      if (shadow.length === 0) return
       const [loose, strict] = ["loose", "strict"].map((rule) => judgeShadow(shadow, rule))
       log(`test-reuse: SHADOW, nothing is skipped by it: only the front end changed for ${shadow.length} files; the extractions would have stood for ${loose.counts}, by the strict rule for ${strict.counts}; ${loose.misses.length} of them wrongly, ${loose.open.length} open`)
       for (const row of [...loose.misses, ...loose.open]) log(`test-reuse: SHADOW: ${row.file} ${row.red ? "was red" : "had other counts"}, and its extractions ${row.same ? "gave the same: tell the owner of T-P6-520" : `do not say: ${row.unknown}`}`)
@@ -393,6 +397,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const since = running.get(file)
     const took = Date.now() - since
+    times.set(file, took)
     running.delete(file)
     signal?.throwIfAborted()
     compare(file, earlier, { ...record, red: record.red !== undefined })

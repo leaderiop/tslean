@@ -2,7 +2,7 @@ import { rmSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { besidesFront, FRONT, LISTED } from "../scripts/lib/front-doors.mjs"
-import { judgeShadow, readShadow, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
+import { DECISION, decide, judgeShadow, readChecks, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
 import { commit, linux, out, put, root, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** T-P6-520, the shadow mode: a file that ran after a change of the front end alone is compared with its record; nothing is skipped by it. */
@@ -36,7 +36,7 @@ const row = ({ over = CHANGED, before = record(), run = {} }: { over?: Record<st
 
 describe("the shadow of the extractions", () => {
   it("stands for a file whose extractions are the same after a change of the front end", () => {
-    expect(row()).toMatchObject({ file: FILE, from: "a", changed: [INNER], loose: null, strict: null, same: true, red: false, counts: true, ms: 100, extractions: 5 })
+    expect(row()).toMatchObject({ file: FILE, from: "a", changed: [INNER], loose: null, strict: null, same: true, red: false, counts: true, ms: 100, extractions: 5, programs: [["p", 5]] })
   })
 
   it("says nothing when something else changed too, when nothing changed, and when there is no record to compare with", () => {
@@ -82,6 +82,46 @@ describe("the shadow of the extractions", () => {
     expect(report.misses).toEqual([rows[3], rows[4]])
     // Red, and the run does not say what the programs give now: somebody has to look.
     expect(report.open).toEqual([rows[6]])
+  })
+})
+
+describe("what decides whether a file is ever skipped (T-P6-580)", () => {
+  const check = (front: string, files: Record<string, number | null>, hour = 0) => ({ front, files, at: new Date(hour * 3_600_000).toISOString() })
+  const stood = (front: string, file = "a", over: object = {}) => ({ front, file, loose: null, same: true, red: false, counts: true, ms: 100, extractions: 5, programs: [["p", 5]], ...over })
+
+  it("a file counts once for a change, a program is extracted once, and the first state is no change", () => {
+    const checks = [check("0", { a: 1000, b: 1000 }), check("1", { a: 100, b: 0, c: 300 }), check("1", { a: 900, b: 700, d: null })]
+    const saving = savingOf([stood("0"), stood("1"), stood("1"), stood("1", "c", { programs: [["p", 7], ["q", 1]] })], checks)
+    // d went to vitest: the mean of a and c. b was reused, so its later run has another reason.
+    expect(saving).toMatchObject({ changes: 1, test: 100 + 300 + 200, saved: 400, lookUp: 8, all: 4000 })
+    expect(saving.net).toBeCloseTo(400 - 2 * 8 - 0.007 * 4000)
+    expect(saving.share).toBeCloseTo(saving.net / 600)
+  })
+
+  it("a change after which no file could be skipped lowers the share, and a file with another answer or a reason against it saves nothing", () => {
+    const checks = [check("0", {}), check("1", { a: 100 }), check("2", { a: 100 }), check("3", { a: 100 })]
+    expect(savingOf([stood("1"), stood("2", "a", { same: undefined, other: "p" }), stood("3", "a", { loose: "why" })], checks)).toMatchObject({ changes: 3, test: 300, saved: 100, lookUp: 5 })
+  })
+
+  it("says no share before there is enough, and then by the numbers written down before", () => {
+    expect(DECISION).toEqual({ changes: 50, hours: 24, share: 0.05, lookUp: 2, notes: 0.007 })
+    const run = (changes: number, hours: number, saved: number) => {
+      const fronts = Array.from({ length: changes }, (_, at) => `${at + 1}`)
+      return decide(fronts.map((front) => stood(front, "a", { programs: [] })), [check("0", {}), ...fronts.map((front) => check(front, { a: saved, b: 1000 - saved }, hours))])
+    }
+    expect(decide([], [])).toMatchObject({ state: "collecting", why: "0 of 50 changes, 0 of 24 hours, no miss" })
+    for (const early of [run(49, 24, 500), run(50, 23, 500)]) expect([early.state, early.saving, early.why.includes("%")]).toEqual(["collecting", undefined, false])
+    const unmeasured = Array.from({ length: 60 }, (_, at) => stood(`${at + 1}`))
+    expect(decide(unmeasured, [check("0", {}), check("1", { a: 1 }, 30)]).why, "a change without its check").toContain("1 of 50 changes")
+    // 0.7 % of all the time go to the notes.
+    expect(run(50, 24, 58)).toMatchObject({ state: "decided", enough: true })
+    expect(run(50, 24, 56)).toMatchObject({ state: "decided", enough: false })
+  })
+
+  it("one miss ends it, however much is saved, and a red file that does not say has to be asked", () => {
+    expect(decide([stood("1", "a", { red: true })], []).state).toBe("ended")
+    expect(decide([stood("1", "a", { counts: false })], []).state).toBe("ended")
+    expect(decide([stood("1", "a", { red: true, same: undefined, unknown: "why" })], []).state).toBe("ask")
   })
 })
 
@@ -138,6 +178,16 @@ it("t", async () => {
     expect(rows[0]).toMatchObject({ file: FILE, changed: [INNER], same: true, red: false })
     expect(rows[1]).toMatchObject({ file: FILE, red: true, other: expect.any(String) })
     expect(rows[0].front).not.toBe(rows[1].front)
+    // Each check, also the first, which had nothing to compare with; a red file has its time too.
+    const checks = readChecks(store)
+    expect(checks.map(({ files }) => Object.keys(files))).toEqual([[FILE], [FILE], [FILE]])
+    for (const { files } of checks) expect(files[FILE]).toBeGreaterThan(1000)
+    expect(checks.slice(1).map(({ front }) => front)).toEqual(rows.map(({ front }) => front))
+
+    front("17")
+    commit("back to a green state")
+    expect((await start({ select })).reused.size).toBe(1)
+    expect(readChecks(store).at(-1)).toMatchObject({ front: rows[0].front, files: { [FILE]: 0 } })
   })
 
   it("a fault of the shadow ends no check", async () => {

@@ -45,7 +45,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
-import { judgeShadow, readShadow } from "./lib/shadow-extractions.mjs"
+import { decide, judgeShadow, readChecks, readShadow } from "./lib/shadow-extractions.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { buildTracer, committed, dropRecord, git, judge, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
@@ -357,7 +357,9 @@ function extractions() {
     console.log(`  ${rule}: ${changes} changes; the extractions could be asked for ${asked} runs and would have stood for ${counts}, ${seconds(ms)} of runs without their extractions; ${misses.length} wrongly, ${open.length} open`)
   }
   for (const row of [...result.loose.misses, ...result.loose.open]) console.log(`  ${row.file}: ${row.red ? "red" : "other counts"}, ${row.same ? "with the same extractions" : `open: ${row.unknown}`}; ${row.from} → ${row.to}`)
-  finish(result, result.loose.misses.length + result.loose.open.length === 0 ? 0 : 1)
+  const decision = decide(rows, readChecks(directory))
+  console.log(`  T-P6-580: ${decision.state}: ${decision.why}`)
+  finish({ ...result, decision }, result.loose.misses.length + result.loose.open.length === 0 ? 0 : 1)
 }
 
 const commands = { run, on, extractions, measure: measureAll, keys, shadow, replay, prove, edits }
