@@ -352,6 +352,9 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     properties: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
     propertyNamed: { cases: [LOADS], nothing: none, decides: LOADS },
     typeAt: { cases: [LOADS], nothing: none, decides: LOADS },
+    indexInfos: { cases: [ALL, TWO, ONE, LOADS], nothing: empty, decides: ONE },
+    resolvedSignature: { cases: [ALL, TWO], nothing: none, decides: { never: "a call whose function is not known is not one of the library, and may give out anything" } },
+    typeOfSymbol: { cases: [ALL, TWO, ONE, LOADS], nothing: none, decides: { never: "a value whose type is not known counts as one that holds an object" } },
   }
 
   it("each query that the analysis wraps in `certain` has a case", () => {

@@ -19,3 +19,7 @@ export const readToFunction = (k: number): number => TO_FUNCTION.n + k
 const TO_CLASS: { n: number } = { n: 1 }
 export function giveClass(C: new (o: { n: number }) => object): void { const pair: unknown[] = [C, TO_CLASS]; void pair }
 export const readToClass = (k: number): number => TO_CLASS.n + k
+// What a dictionary has beside its named member, when it is read by a name that nobody knows (`indexInfos`).
+const BY_NAME: { size: number } & { [name: string]: number | { n: number } } = { size: 1, a: { n: 1 } }
+{ const name: string = "ab".charAt(0); const held = BY_NAME[name]; if (typeof held === "object") held.n = 2 }
+export const readByName = (k: number): number => BY_NAME.size + k
