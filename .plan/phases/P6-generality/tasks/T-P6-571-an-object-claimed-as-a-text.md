@@ -11,14 +11,13 @@ priority: critical-path
 depends_on: [T-P6-560]
 human_gate: null
 touches:
-  - "packages/front/src/lower/module-init.ts"
-  - "packages/front/src/foreign-writes.ts"
   - "packages/front/test/types-that-lie.test.ts"
   - "spec/components/005-tsir-v0.md"
-  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-630.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
+ccr: CCR-EL-630
 ---
 
 # T-P6-571 — An object claimed as a text
@@ -37,12 +36,14 @@ T-P6-560 keeps a constant such as `K` in `s.replace(K, "")` and says in `a:unwri
 3. Where the program has none, the entry is not made. Where it has some, the entry names them.
 4. Measure tempo, std-semver and qadi first: how many such places each has, by file and line. Only if tempo has some does following the calls to them pay; then bring the number to the coordinator.
 
+## Amendment, 2026-12-29 (obj-O7-rev-421)
+The goal cannot be reached this way, and step 3 is not built. "The second is a place that can be looked for" is not so: 18 programs make an object a text by its type without any way of step 1, the front end records nothing of them, and each changes the constant in Node. An entry that is dropped where no such place is found would be a condition taken away wrongly. What is delivered in its place: those programs and the ones of step 1 as rows, the reason in EL-COMP-005 §2.1, and the measurement of step 4. No rule and no output changes, so nothing is recorded again.
+
 ## Acceptance criteria
 - [ ] Each way of step 1 is a row that runs in Node, and none is extracted without its entry.
 - [ ] The measured places of tempo, std-semver and qadi stand in the handoff.
-- [ ] Each changed recording, golden and census number has a cause.
-- [ ] Hand-applied mutants of each new branch are killed.
-- [ ] Step 89 green for both libraries.
+- [ ] The rule of step 3, put in by hand, turns the rows red.
+- [ ] No source of a package changes, so no recording, golden or census number does.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
