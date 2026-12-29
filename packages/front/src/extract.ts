@@ -17,6 +17,7 @@ import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/c
 import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
+import { declaredTypesAssumption, declaredTypesOf, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
@@ -93,6 +94,8 @@ export interface ExtractResult {
    * that rely on realm assumption 7, by declaration then position (T-P6-52), then those that rely on realm assumption 8
    * (T-P6-54), likewise. */
   readonly realmReliances: readonly RealmRelianceRecord[]
+  /** The declaration files whose types the results believe, all of them (T-P6-554): the entry `a:declared-types.1` names five of a package. Absent: none. */
+  readonly declaredTypes?: readonly DeclaredTypes[]
 }
 
 export interface FrontExtractOptions {
@@ -149,6 +152,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
+  let declaredTypes: readonly DeclaredTypes[] = []
   let types: readonly string[] | undefined
   let annotations: Annotations = new Map()
   const lowered = await extractProgramInternal(tsconfigPath, {
@@ -322,12 +326,16 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, new Set(stateful.map(({ decl }) => decl)))
       // Every function that can run before a value it reads is there (T-P6-640).
       const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
+      // The declaration files whose types a result believes (T-P6-554).
+      declaredTypes = declaredTypesOf(files, project, outcomes, options.repoRoot)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
         const assumptions = module.assumptions as unknown as Assumption[]
         pushAll(assumptions, realmAssumptions(span))
         if (project.filesNote !== undefined) assumptions.push(filesAssumption(project.filesNote, span))
+        const stated = declaredTypesAssumption(declaredTypes, span)
+        if (stated !== undefined) assumptions.push(stated)
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
         // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
         pushAll(assumptions, asyncAssumptions(module))
@@ -349,7 +357,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, ...(declaredTypes.length === 0 ? {} : { declaredTypes }) },
     annotations,
     tsconfigPath,
     options.repoRoot,

@@ -1281,6 +1281,11 @@ other producer or consumer names them through it.
   (§2.1, *Which file is a CommonJS module*), in code-unit order, by their paths from the root of the
   project, also those outside the scope of the manifest. The producer leaves the key out when there is
   none. DRT reads it (EL-COMP-009 §8.6); no version step.
+- **The golden manifest's declaration files (T-P6-554).** The optional key `declaredTypes` lists the declaration files whose
+  types the program uses, one row `{ package, files }` for each package: `package` is its name and version
+  (`effect@4.0.0-rc.117`), or `null` for the files of the program itself, whose row is the first; `files` are paths from the folder
+  of the package, or from the root of the repository, in code-unit order. The producer writes the key on every manifest,
+  empty when there is none. `verify` puts it in the entry `a:declared-types.1` (EL-COMP-013 §4); no version step.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container

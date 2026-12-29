@@ -73,7 +73,7 @@ let report: Report
 
 /** `cast` reads under a key that only its type says to be a number, so each user of a built-in rests on the entry of the program for that too (T-P6-574). */
 const UNSHOWN = "a:realm.1.unshown"
-const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-)\d+|c:callers)$/.test(a) && a !== UNSHOWN)
+const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-|declared-types\.)\d+|c:callers)$/.test(a) && a !== UNSHOWN)
 const entry = (r: Report, id: string): Entry | undefined => r.assumptions.find((a) => a.id === id)
 
 beforeAll(async () => {
@@ -88,7 +88,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "src/a.ts"), A)
   writeFileSync(join(dir, "src/b.ts"), B)
   writeFileSync(join(dir, "src/c.ts"), C)
-  const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, realmReliances, declaredTypes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
@@ -96,7 +96,7 @@ beforeAll(async () => {
   const theorem = (name: string, decl: string) => ({ name, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(decl)], statement: "p", hypotheses: [], reaches: [], hides: [] })
   ctx = {
     root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
-    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
+    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances, declaredTypes },
     modules,
     leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
     maps,

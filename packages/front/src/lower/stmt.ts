@@ -7,7 +7,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
-import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseAddedElement, refuseImplicitToString, withOwnParameters, type Lowered } from "./expr.ts"
+import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseAddedElement, refuseAddedIterator, refuseImplicitToString, withOwnParameters, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { assignedIdentifiers } from "../ownership/captures.ts"
 import { recordWrittenValue } from "./receiver-mutation.ts"
@@ -1295,6 +1295,8 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   // scopes over the body only.
   const iterable = lowerExpr(ctx, view.expression)
   if ("code" in iterable) return iterable
+  const added = refuseAddedIterator(ctx, view.expression)
+  if (added !== undefined) return added
   const { binding, body } = inLoop(ctx, label, () =>
     withLocalScope(ctx, () => {
       const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)

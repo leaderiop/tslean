@@ -63,6 +63,9 @@ export interface GoldenManifest {
   /** The files of the program that TypeScript does not take for ES modules, or not surely (EL-COMP-005 §2.1), sorted (T-P6-626): the comparison with
    * Node names those that Node ran as ES modules. Absent: none, or an older manifest. */
   readonly notEs?: readonly string[]
+  /** The declaration files whose types the results believe, by package (T-P6-554, EL-COMP-013 §4): what the entry
+   * `a:declared-types.1` names in part. `package: null`: files of the program itself. Absent in an older manifest: not known. */
+  readonly declaredTypes?: readonly { readonly package: string | null; readonly files: readonly string[] }[]
 }
 
 /** One schema input domain of the manifest: the parameter `param` (named `paramName`) of the function `decl` is
@@ -107,7 +110,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs", "declaredTypes"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -144,6 +147,11 @@ function decodeManifest(data: unknown): GoldenManifest {
   })
   if (m.receivers !== undefined) arr("receivers", m.receivers, str)
   if (m.notEs !== undefined) arr("notEs", m.notEs, str)
+  if (m.declaredTypes !== undefined) arr("declaredTypes", m.declaredTypes, (p, x) => {
+    const o = record(p, x, ["package", "files"])
+    if (o.package !== null) str(`${p}.package`, o.package)
+    arr(`${p}.files`, o.files, str)
+  })
   return m as unknown as GoldenManifest
 }
 

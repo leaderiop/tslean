@@ -262,6 +262,8 @@ interface RegisterEntry {
   state?: CallerState
   /** An entry of the whole program (T-P6-574): what each declaration that rests on it uses. */
   uses?: { readonly decl: string; readonly what: string }[]
+  /** The entry `a:declared-types.1` only (T-P6-554): every declaration file it is about, by package; its statement names five of a package. */
+  files?: GoldenManifest["declaredTypes"]
 }
 
 /** The discharge of an input-domain assumption, as the report records it: ASSUMED before; after it, `validated` or
@@ -383,9 +385,21 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** A module-wide assumption, `a:realm.<n>` or `a:files.1` (T-P6-546): every module carries it, and it is located nowhere. Every other
+/** A module-wide assumption, `a:realm.<n>`, `a:files.1` (T-P6-546) or `a:declared-types.1` (T-P6-554): every module carries it, and it is located nowhere. Every other
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
-const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
+const MODULE_WIDE_ID = /^a:(?:realm\.\d+|(?:files|declared-types)\.1)$/
+
+/** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
+const DECLARED_TYPES_ID = "a:declared-types.1"
+
+/** That entry lists every file, and no other entry has files. */
+function declaredTypesProblems(report: Record<string, unknown>): string[] {
+  return (Array.isArray(report.assumptions) ? report.assumptions : []).flatMap((a: { readonly id?: unknown; readonly files?: unknown } | null, i) => {
+    const isFull = Array.isArray(a?.files) && a.files.length > 0 && a.files.every((x: { readonly files?: unknown } | null) => Array.isArray(x?.files) && x.files.length > 0)
+    if (a?.id === DECLARED_TYPES_ID) return isFull ? [] : [`report.assumptions[${i}].files: missing`]
+    return a?.files === undefined ? [] : [`report.assumptions[${i}].files: not for the entry ${String(a.id)}`]
+  })
+}
 
 /** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
  * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.1`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
@@ -597,7 +611,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       const members = named !== undefined || name === null ? [] : owners.filter((o) => o.name.startsWith(`${name}.`) && o.name !== `${name}.constructor`).map((o) => o.id)
       const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
-      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
+      const files = a.id === DECLARED_TYPES_ID ? { files: ctx.manifest.declaredTypes ?? [] } : {}
+      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)
@@ -976,7 +991,7 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs", "state", "uses"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs", "state", "uses", "files"])) return
     if (a.discharge !== undefined && !keys(`report.assumptions[${i}].discharge`, a.discharge, ["before", "after", "reason", "schema", "evidence"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
@@ -1048,6 +1063,7 @@ export function validateReport(report: unknown): string[] {
   })
   pushAll(problems, callerProblems(report))
   pushAll(problems, programEntryProblems(report))
+  pushAll(problems, declaredTypesProblems(report))
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
   pushAll(problems, claimInvariants(report))
   return problems

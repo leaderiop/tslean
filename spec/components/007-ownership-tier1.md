@@ -1192,6 +1192,23 @@ module that surely loads it, is refused `TSL-E242`: nobody ever has it.
 > export const limit: number = 2
 > ```
 
+*The types that a declaration file states (T-P6-554, `packages/front/src/declared-types.ts`).* A declaration file says what the code
+beside it does, and nothing checks that it is true. What a package gives is refused where it is used: a function, a type predicate, an
+`asserts` function, a constant, an enum, a class. So is a function, a member or an iterator of the ES library that such a file types anew
+(`TSL-E214`; the elements of a `for…of` too). What is left is a type: `f = (k: K) => { switch (k) { case "a": return 1; case "b": return 2 } }`
+is verified for the values that the file states for `K`, and answers `undefined` in Node for any other. The report has one `external`
+assumption for the program, `a:declared-types.1`, on every module, when a type that a result rests on comes from a declaration file apart
+from TypeScript's own: a declaration that is not refused names something that such a file states, or it names another declaration that
+does, refused or not, and so on (`ReturnType<typeof refused>`). The name of a module (`typeof b`, `import("./b.ts")`) is one of all that the
+module exports. A file that adds to the global scope or to another module (`declare global`, `declare module "m"`, a file that is no module) is
+always named, once the program has a result: a member that it adds to a type of the ES library is in no value, and a type can take it without
+its name (`Error["extra"]`, `keyof Date`, an `infer`). Where the checker fails at a question, or a type is written in a way that the
+front end does not know, every declaration file that was loaded is named. A file too many costs a line in the report. A
+package that ships its types as sources (`"exports": "./index.ts"`) has no declaration file, and gives no entry. Its text names each package with its version and five of its files, and counts the
+rest; the entry's `files` has them all (EL-COMP-013 §4). A file of the program itself (`own.d.ts`) is named like one of a package. The
+types that the named ones name in turn are meant and not listed. Of a package that is installed twice with one version, TypeScript reads
+one copy for both, so a value of the other can be outside its type.
+
 *A value read after code outside (T-P6-302, CCR-EL-436, `packages/front/src/foreign-writes.ts`, `packages/front/src/foreign-reach.ts`).* The rules above judge what the
 program writes and what it hands over. They say nothing of code outside the program that already holds a value: the caller that
 passes `o` and `f` to an export can write `o.v` in `f`. The model holds `o` as the value the declaration got, so

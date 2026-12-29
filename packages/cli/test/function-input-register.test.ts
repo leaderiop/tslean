@@ -94,7 +94,7 @@ beforeAll(async () => {
     files: ["input.ts"],
   }))
   const extraction = await recorded(join(dir, "tsconfig.json"), { root: dir })
-  const { program, realmReliances } = extraction
+  const { program, realmReliances, declaredTypes } = extraction
   outcomes = extraction.outcomes
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
@@ -103,7 +103,7 @@ beforeAll(async () => {
   const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hides: [], full: null, hypotheses: [] })
   report = assembleReport({
     root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
-    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
+    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances, declaredTypes },
     modules,
     leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
     maps,

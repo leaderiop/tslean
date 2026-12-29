@@ -50,6 +50,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/claims.test.ts",
   "packages/cli/test/compiled-fixpoint.test.ts",
   "packages/cli/test/counted-assumption-owner.test.ts",
+  "packages/cli/test/declared-types-report.test.ts",
   "packages/cli/test/cross-module-ref.test.ts",
   "packages/cli/test/drt-class-type-positions.test.ts",
   "packages/cli/test/drt-class-heritage.test.ts",
