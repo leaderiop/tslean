@@ -280,6 +280,7 @@ const REFUSED: readonly Row[] = [
   { name: "functions that replace each other over four files", files: other(chain(LINKS), CHAIN) },
   { name: "the same, written from the last to the first", files: other(chain([...LINKS].reverse()), CHAIN) },
   { name: "the same copy, of a value without a type", files: other(`import * as a from "./a.ts"\nconst o: any = Object.assign({} as object, a as unknown)\no.r.x = 7\n`, { "a.ts": `export * as r from "./r.ts"\n` }) },
+  { name: "an object that Node loads modules with is changed: other code can stand in each file, so all exports are refused", files: other(`;(globalThis as any).URL.prototype.toString = (): string => ""\nexport {}\n`), value: "6" },
 ]
 
 /** The object goes where nobody follows it: the constant has an entry. */
@@ -302,6 +303,7 @@ const GIVEN: readonly Row[] = [
   { name: "a parameter called exports that gets a value", files: other(`${NS}import { keep } from "pkg"\nkeep(r)\nconst f = (exports: any): void => { exports = 1 }\nf(2)\n`, PACKAGE) },
   { name: "a method of a class that writes its instance", files: other(`${NS}import { keep } from "pkg"\nkeep(r)\nclass K { x = 1; go(): void { this.x = 7 } }\nnew K().go()\n`, PACKAGE) },
   { name: "JavaScript that gives exports what it has, beside an object that is given away", files: other(`${NS}import { keep } from "pkg"\nimport "./q.js"\nkeep(r)\n`, { ...PACKAGE, "q.js": `exports = module.exports\nexports.y = 1\n` }) },
+  { name: "code on a built-in object, which can be handed Function", files: other(`;(Array.prototype as any).last = function (this: any): any { return this }\nexport {}\n`) },
 ]
 
 const KEPT: readonly Row[] = [

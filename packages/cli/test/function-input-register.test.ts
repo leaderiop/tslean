@@ -214,8 +214,9 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       "verify: assumed of 1 declarations (a:realm.1.<name>.unshown): they use a built-in, or state of a module, which the program could change at b.ts:1:1",
     ])
     expect(lines(plain, false)).toEqual([])
-    // Five use `v`, and seven hold or read module state, which a write to an object of Node could change (T-P6-533).
-    expect(lines(report, false)).toEqual([expect.stringContaining("input.ts:17:53 (reaches 12)")])
+    // Five use `v`. The others hold or read module state, which a write to an object of Node could change (T-P6-533): the file is a CommonJS
+    // module, so each export is a member of an object, a function too (T-P6-609).
+    expect(lines(report, false)).toEqual([expect.stringContaining("input.ts:17:53 (reaches 38)")])
   })
 
   it("the DRT report says that no case tests the reliance", () => {

@@ -13,3 +13,4 @@ const given: unknown[] = [other]
 void given
 const loaded = require("./values.js")
 loaded.written = 10
+whole.take(again)

@@ -7,3 +7,5 @@ export const written: number = 5
 export const readWritten = (): number => written + 1
 export function count(): number { return 1 }
 export const counted: number = exports.count()
+/** A function that gets the object of another file, and that `writes.ts` could replace. */
+export function take(o: object): void { void o }
