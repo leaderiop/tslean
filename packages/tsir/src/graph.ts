@@ -3,19 +3,19 @@
 
 /** The strongly connected components of the graph (Tarjan), callees before callers, each in the order its nodes leave the stack: `nodes`
  * are visited in the given order and `successors` in the order they are returned. A successor that is not in `nodes` is ignored. */
-export function stronglyConnected(nodes: Iterable<string>, successors: (node: string) => Iterable<string>): string[][] {
+export function stronglyConnected<N extends string | object>(nodes: Iterable<N>, successors: (node: N) => Iterable<N>): N[][] {
   interface Visit {
-    readonly node: string
+    readonly node: N
     readonly at: number
-    readonly next: Iterator<string>
+    readonly next: Iterator<N>
     low: number
   }
   const known = new Set(nodes)
-  const index = new Map<string, number>()
-  const stack: string[] = []
-  const onStack = new Set<string>()
-  const groups: string[][] = []
-  const enter = (node: string): Visit => {
+  const index = new Map<N, number>()
+  const stack: N[] = []
+  const onStack = new Set<N>()
+  const groups: N[][] = []
+  const enter = (node: N): Visit => {
     const at = index.size
     index.set(node, at)
     stack.push(node)
@@ -37,7 +37,7 @@ export function stronglyConnected(nodes: Iterable<string>, successors: (node: st
       const caller = open.at(-1)
       if (caller !== undefined) caller.low = Math.min(caller.low, visit.low)
       if (visit.low !== visit.at) continue
-      const group: string[] = []
+      const group: N[] = []
       for (let node = stack.pop(); node !== undefined; node = node === visit.node ? undefined : stack.pop()) {
         onStack.delete(node)
         group.push(node)

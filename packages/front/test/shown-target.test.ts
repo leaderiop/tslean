@@ -10,6 +10,7 @@ import { withProject } from "../src/project.ts"
 import { fileOf, Source } from "../src/lower/built-in-source.ts"
 import { TO_AN_ARGUMENT, TO_THE_RECEIVER, TO_WHAT_IT_MAKES, unshownWrites } from "../src/lower/built-in-unshown.ts"
 import { ALTERED, COMPILED, MORE_TARGETS, READERS, SEEN, SHOWN_TARGETS, UNSHOWN } from "./support/shown-target-programs.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-490 (EL-COMP-007 §10): a write is silent only where the source shows that the program made its target. */
 
@@ -38,7 +39,7 @@ async function saidOf(text: string, files: Readonly<Record<string, string>> = {}
   const root = mkdtempSync(join(tmpdir(), "tslean-shown-target-"))
   folders.push(root)
   const compilerOptions = { target: "ES2024", lib: ["ESNext"], types: [], strict: true, noUncheckedIndexedAccess: true, module: "esnext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true }
-  for (const [name, one] of Object.entries({ "a.ts": READERS, "b.ts": `${text}\n`, ...files, "tsconfig.json": JSON.stringify({ compilerOptions, include: ["*.ts"] }) })) writeFileSync(join(root, name), one)
+  for (const [name, one] of Object.entries({ "a.ts": READERS, "b.ts": `${text}\n`, ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) writeFileSync(join(root, name), one)
   const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
   const ids = program.modules.flatMap((m) => m.assumptions).map(({ id }) => id)
   return Object.fromEntries(NAMES.map((name) => {
@@ -105,7 +106,7 @@ const found = (lines: readonly string[], isAltered: boolean, isSeen: boolean): r
   const root = mkdtempSync(join(tmpdir(), "tslean-unshown-"))
   folders.push(root)
   lines.forEach((line, i) => writeFileSync(join(root, `r${i}.ts`), `declare const own: any\ndeclare const k: string\nconst f = (): number => 7\nvoid [k, f, own]\n;${line}\nexport {}\n`))
-  writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
+  writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
   return withProject({ tsconfig: "tsconfig.json", repoRoot: root }, ({ adapter, program, sourceFiles }) => {
     const writes = unshownWrites(new Source({ adapter, program, sourceFiles, repoRoot: root }), isAltered, () => isSeen)
     const by = Map.groupBy(writes, ({ at }) => Number(/r(\d+)\.ts$/.exec(fileOf(at).fileName)![1]))

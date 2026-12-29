@@ -68,6 +68,9 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   // Lean refuses the longer ones at their name; what is counted is all before that.
   "locals that take what the next one is, first to last": { of: (n) => `${V}export function all(o: V, p: V): number { ${againstOrder(n, "V", "p", "o")}return a0.v }`, emits: (n) => (n < 199 ? 2 : 1), from: 200 },
   "locals that take the function the next one holds, first to last": { of: (n) => `${FN}export function all(g: F, n: number): number { if (n <= 0) return g(n)\n${againstOrder(n, "F", "f", "g")}return all(a0, n - 1) }`, emits: () => 2, from: 200 },
+  "members read of one list": { of: (n) => `export function all(k: number): number { const xs: number[] = [1]; let s = k\n${lines(n, () => "s = s + xs.slice().length")}return s }`, emits: () => 0, from: 240 },
+  "a member put on what one name holds": { of: (n) => `export function all(k: number): number { const o: Record<string, number> = {}\n${lines(n, (i) => `o["a${i}"] = k`)}return k }`, emits: () => 0, from: 240 },
+  "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 

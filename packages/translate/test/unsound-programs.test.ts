@@ -8,7 +8,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
 import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
-import type { Extracted, NodeOutcome, OutsideCall, Row, Run, Suite } from "./support/unsound-programs.ts"
+import type { Extracted, LeanOutcome, NodeOutcome, OutsideCall, Row, Run, Suite } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
 // gives Node's value, on every commit. `fixtures/README.md` says where they come from. No program is excused here: one whose
@@ -26,8 +26,9 @@ const SHARED = "lib.ts"
 const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json"), "utf8")) as Record<string, readonly string[]>
 /** The programs that are refused beside the refused code that can write their class, and give Node's value alone (T-P6-321). `h18a2` calls a
  * member of an object that it says is a `C2`, and `r20m5` one of what a list holds, so each can run any function of the program on the
- * class; the functions of `t449.ts`, which are refused, write any object they are given. */
-const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5" }
+ * class; the functions of `t449.ts`, which are refused, write any object they are given. `t468.ts` puts a member on a prototype in two
+ * lines, and alone each reader is without them. */
+const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5", "t468.ts#t468listed": "t468.ts:9", "t468.ts#t468own": "t468.ts:5" }
 const suite = readSuite(DIR)
 /** The suites that are judged apart, each a program. */
 const apart = [[readSuite(ANY_CODE), "UnsoundAnyCode"], [readSuite(ANY_KEY), "UnsoundAnyKey"]] as const
@@ -55,6 +56,7 @@ async function closedPrograms(suite: Suite): Promise<readonly Program[]> {
   return closed
 }
 
+const codeOf = (outcome: LeanOutcome): string | undefined => (outcome.k === "refused" ? outcome.code : undefined)
 const ranByNode = (all: readonly Program[]) => Promise.all(all.map(async (p) => ({ ...p, node: await p.node() })))
 
 /** The rows of one suite: its programs together, and each closed one alone. */
@@ -77,7 +79,7 @@ async function judged(suite: Suite, extracted: Extracted, closed: readonly Progr
     node: r.node,
     together: together.get(r.key)!,
     alone: alone.get(r.key),
-    writer: [...reachOf(suite, r.file, r.name)].map((id) => extracted.writerOf(...(id.split("#") as [string, string]))).find((w) => w !== undefined),
+    writer: [...reachOf(suite, r.file, r.name)].map((id) => extracted.writerOf(...(id.split("#") as [string, string]))).find((w) => w !== undefined && w.code === codeOf(together.get(r.key)!)),
     excused: r.breaks !== undefined && extracted.assumes(r.file, r.breaks.assumption, r.breaks.says),
   }))
 }
@@ -228,12 +230,15 @@ describe("the judge", () => {
   })
 
   it("only a refusal beside a writer that is named, of a program that gives Node's value alone, is an outcome of its own", () => {
-    const row = { key: "k", node: int(1), together: { k: "refused", code: "TSL-E217" }, alone: { k: "answer", answer: lean(1) }, writer: "function w", excused: false } as const
+    const row = { key: "k", node: int(1), together: { k: "refused", code: "TSL-E217" }, alone: { k: "answer", answer: lean(1) }, writer: { by: "function w", code: "TSL-E217" }, excused: false } as const
     expect(refusedBeside(row)).toBe("function w")
     expect(wrongRows([row], {}).unlisted).toEqual([])
     expect(refusedBeside({ ...row, alone: { k: "open", answers: [lean(2), lean(1)] } })).toBe("function w")
+    // A changed built-in refuses its readers themselves, a module state the functions that read it.
+    expect(refusedBeside({ ...row, together: { k: "refused", code: "TSL-E244" }, writer: { by: "t.ts:6", code: "TSL-E244" } })).toBe("t.ts:6")
     const others: readonly Row[] = [
       { ...row, writer: undefined },
+      { ...row, writer: { by: "t.ts:6", code: "TSL-E244" } },
       { ...row, together: { k: "refused", code: "TSL-E244" } },
       { ...row, together: { k: "answer", answer: { k: "fail", reason: "unsupported" } } },
       { ...row, alone: { k: "refused", code: "TSL-E313" } },

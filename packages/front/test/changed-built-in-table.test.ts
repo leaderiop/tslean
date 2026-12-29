@@ -7,6 +7,7 @@ import { builtInAssumptions, builtInWrites, runsOneOf, usersOf, type BuiltInChan
 import { withProject } from "../src/project.ts"
 import { children } from "../src/lower/syntax-shape.ts"
 import { probeNativeReads, type Node } from "../src/tsapi.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-490 (EL-COMP-007 §10): exactly which members a piece of code writes to, and exactly who uses a member. `changed-built-in.test.ts`
  * compares the answers with Node; here a row that finds too much fails too. */
@@ -20,7 +21,7 @@ function asked<T>(files: Readonly<Record<string, string>>, ask: (inputs: ChangeI
   const root = mkdtempSync(join(tmpdir(), "tslean-changed-built-in-table-"))
   folders.push(root)
   const compilerOptions = { target: "ESNext", lib, strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }
-  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": JSON.stringify({ compilerOptions, include: ["*.ts"] }) })) {
+  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)
   }

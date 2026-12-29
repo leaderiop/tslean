@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, stronglyConnected } from "@ts-lean/tsir"
 import { GLOBAL_OWNER, builtinRefOfOrigin, catalogueRows, kindOfLibraryMember } from "@ts-lean/tsir/builtins"
 import type { BuiltinRow } from "@ts-lean/tsir/builtins"
 import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
@@ -131,17 +131,25 @@ interface Given {
   readonly sums?: readonly Node[]
 }
 
+/** The names of one spelling in a file, by what they name. */
+type Uses = ReadonlyMap<ReturnType<CheckerAdapter["symbolId"]> | undefined, readonly Node[]>
+
 export class ShownValues {
   readonly #adapter: CheckerAdapter
   readonly #program: Program
   readonly #files: ReadonlySet<string>
   readonly #known = new Map<Node, readonly Shown[]>()
+  readonly #reached = new Map<Node, readonly Shown[]>()
+  readonly #numeric = new Map<Node, boolean>()
   readonly #untouched = new Map<Node, boolean>()
+  /** By the declaration of the name: all its uses count, whichever of them is asked about. */
+  readonly #untouchedNames = new Map<Node, boolean>()
   /** The nodes that an answer is being looked for, by the question: asked again, there is none. */
-  readonly #open = new Map<unknown, Set<Node>>([[this.#known, new Set()], [this.#untouched, new Set()]])
+  readonly #open = new Map<unknown, Set<Node>>([[this.#known, new Set()], [this.#untouched, new Set()], [this.#untouchedNames, new Set()]])
   #depth = 0
   readonly #given = new Map<Node, Given | undefined>()
   readonly #names = new Map<SourceFile, ReadonlyMap<string, readonly Node[]>>()
+  readonly #uses = new Map<SourceFile, Map<string, Uses>>()
 
   /** `sourceFiles`: the code of the program. What a package holds is not read. */
   constructor(adapter: CheckerAdapter, program: Program, sourceFiles: readonly SourceFile[]) {
@@ -228,36 +236,37 @@ export class ShownValues {
 
   /** Through the forms that give one of their operands, and the names. */
   #follow(node: Node): readonly Shown[] {
-    const found: Shown[] = []
-    const seen = new Set<Node>()
-    const queue = [node]
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      const at = strip(next)
-      if (seen.has(at)) continue
-      seen.add(at)
-      const { nodes, more, sums = [] } = this.#values(at)
-      pushAll(queue, [...nodes])
-      pushAll(found, [...more])
-      for (const sum of sums) pushAll(found, [...(this.#addsNumbers(sum) ? NUMERIC : SUM)])
-    }
+    const found = this.#along(this.#reached, node, ({ nodes }) => nodes, (given, further) => [
+      ...new Set([...given.flatMap(({ more, sums = [] }) => [...more, ...sums.flatMap((sum) => (this.#addsNumbers(sum) ? NUMERIC : SUM))]), ...[...further].flat()]),
+    ])
     // `const a = b, b = a`: nothing gives it a value.
     return found.length > 0 ? found : [{ k: "notShown", at: node }]
   }
 
   /** `i + 1`, `i += 1`: each value that a part of the sum can have is a number, if the sums that it takes part in itself are (`i = i + 1`). */
   #addsNumbers(sum: Node): boolean {
-    const seen = new Set<Node>()
-    const queue = [view(sum).left!, view(sum).right!]
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      const at = strip(next)
-      if (seen.has(at)) continue
-      seen.add(at)
-      const { nodes, more, sums = [] } = this.#values(at)
-      if (!more.every(isNumeric)) return false
-      pushAll(queue, [...nodes])
-      for (const other of sums) queue.push(view(other).left!, view(other).right!)
+    const partsOf = (of: Node): readonly Node[] => [view(of).left!, view(of).right!]
+    return partsOf(sum).every((part) => this.#along(this.#numeric, part, ({ nodes, sums = [] }) => [...nodes, ...sums.flatMap(partsOf)], (given, further) => given.every(({ more }) => more.every(isNumeric)) && !further.has(false)))
+  }
+
+  /** The answer for `node`: `join` of what each expression gives that the way over `next` leads to, those of a cycle together, and of the answers
+   * `further` on. Each expression keeps its answer, so a chain of names is walked once, whichever of them is asked about. */
+  #along<A>(known: Map<Node, A>, node: Node, next: (given: Given) => readonly Node[], join: (given: readonly Given[], further: ReadonlySet<A>) => A): A {
+    const given = new Map<Node, Given>()
+    const nextOf = (at: Node): readonly Node[] => next(given.get(at)!).map(strip)
+    const start = strip(node)
+    const queue = [start]
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      if (given.has(at) || known.has(at)) continue
+      given.set(at, this.#values(at))
+      pushAll(queue, [...nextOf(at)])
     }
-    return true
+    for (const cycle of stronglyConnected(given.keys(), nextOf)) {
+      const inside = new Set(cycle)
+      const answer = join(cycle.map((at) => given.get(at)!), new Set(cycle.flatMap(nextOf).filter((at) => !inside.has(at)).map((at) => known.get(at)!)))
+      for (const at of cycle) known.set(at, answer)
+    }
+    return known.get(start)!
   }
 
   #values(at: Node): Given {
@@ -440,13 +449,22 @@ export class ShownValues {
   /** The uses of a name in its file, but for its declaration and the types that name it. */
   #usesOf(declaration: Node): readonly Node[] {
     const { name } = view(declaration)
-    const symbol = this.#symbolAt(name!)
-    const id = symbol === undefined ? undefined : this.#adapter.symbolId(symbol)
-    return (this.#namesOf(declaration).get(textOf(name) ?? "") ?? []).filter((use) => {
-      if (same(use, name)) return false
-      const at = this.#symbolAt(use)
-      return at === undefined || id === undefined || this.#adapter.symbolId(at) === id
-    })
+    const text = textOf(name) ?? ""
+    const file = fileOf(declaration)
+    const known = this.#uses.get(file) ?? new Map<string, Uses>()
+    this.#uses.set(file, known)
+    const uses = known.get(text) ?? this.#bySymbol(this.#namesOf(declaration).get(text) ?? [])
+    known.set(text, uses)
+    const id = this.#idAt(name!)
+    // A use that the checker gives no symbol can be one of any name.
+    return (id === undefined ? [...uses.values()].flat() : [...(uses.get(id) ?? []), ...(uses.get(undefined) ?? [])]).filter((use) => !same(use, name))
+  }
+  #bySymbol(names: readonly Node[]): Uses {
+    return Map.groupBy(names, (name) => this.#idAt(name))
+  }
+  #idAt(name: Node): ReturnType<CheckerAdapter["symbolId"]> | undefined {
+    const symbol = this.#symbolAt(name)
+    return symbol === undefined ? undefined : this.#adapter.symbolId(symbol)
   }
 
   #namesOf(node: Node): ReadonlyMap<string, readonly Node[]> {
@@ -654,7 +672,10 @@ export class ShownValues {
     const symbol = this.#symbolAt(name)
     const [declaration] = symbol === undefined ? [] : certain(() => this.#adapter.declarationsOf(symbol))
     if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || !same(fileOf(declaration), fileOf(name))) return false
-    const statement = declaration.parent.parent
+    return this.#answer(this.#untouchedNames, declaration, false, () => this.#isDeclaredUntouched(declaration, name))
+  }
+  #isDeclaredUntouched(declaration: Node, name: Node): boolean {
+    const statement = declaration.parent!.parent
     if ((statement !== undefined && hasModifier(statement, SyntaxKind.ExportKeyword)) || this.#isOfScript(declaration)) return false
     if (this.#hasEval(name)) return false
     const given = this.#givenTo(declaration)

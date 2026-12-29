@@ -349,6 +349,12 @@ const pathOf = (translation: Translation, file: string): string => {
 
 type Emitted = Extract<DeclarationOutcome, { readonly status: "emitted" }>
 
+/** `code`: what the readers of that state, or of that built-in, are refused with. */
+export interface Writer {
+  readonly by: string
+  readonly code: "TSL-E217" | "TSL-E244"
+}
+
 export interface Extracted {
   readonly translation: Translation
   readonly modules: readonly TsirModule[]
@@ -358,8 +364,8 @@ export interface Extracted {
   readonly declaration: (file: string, name: string) => Emitted | undefined
   /** Is an assumption recorded for the module of `file`, with this start of an id and this note? */
   readonly assumes: (file: string, id: string, says: RegExp) => boolean
-  /** The refused code that can write the module state `name` of `file`, as the refusal of that state names it (TSL-E244). */
-  readonly writerOf: (file: string, name: string) => string | undefined
+  /** The code that can write the module state `name` of `file`, or the place that changes a built-in which the function uses, as their refusal names it (TSL-E244). */
+  readonly writerOf: (file: string, name: string) => Writer | undefined
 }
 
 /** Extracts and translates a project of the suite. */
@@ -389,8 +395,14 @@ export async function translated(tsconfig: string, repoRoot: string): Promise<Ex
       return d?.status === "emitted" ? d : undefined
     },
     assumes: (file, id, says) => program.modules.some((m) => m.path.endsWith(`/${file}`) && m.assumptions.some((a) => a.id.startsWith(id) && says.test(a.note))),
-    writerOf: (file, name) => program.diagnostics.filter((d) => d.code === "TSL-E244" && d.span?.file.endsWith(`/${file}`) === true)
-      .map((d) => /: (\S+) holds module state that the (.+), which is not extracted/.exec(d.message)).find((found) => found?.[1] === name)?.[2],
+    writerOf: (file, name) => {
+      const said = program.diagnostics.filter((d) => d.code === "TSL-E244" && d.span?.file.endsWith(`/${file}`) === true).map((d) => d.message)
+      const byOf = (form: RegExp): string | undefined => said.map((text) => form.exec(text)).find((found) => found?.[1] === name)?.[2]
+      const ofState = byOf(/: (\S+) holds module state that the (.+), which is not extracted/)
+      if (ofState !== undefined) return { by: ofState, code: "TSL-E217" }
+      const ofBuiltIn = byOf(/: (\S+) uses .+ in line \d+, and (?:\S+\/)?([^\s/]+) changes it$/)
+      return ofBuiltIn === undefined ? undefined : { by: ofBuiltIn, code: "TSL-E244" }
+    },
   }
 }
 
@@ -467,7 +479,7 @@ export interface Row {
   /** A call from outside has no second run: its function is one of the programs. */
   readonly alone: LeanOutcome | undefined
   /** The refused code that can write module state the program reaches. */
-  readonly writer?: string | undefined
+  readonly writer?: Writer | undefined
   /** The caller breaks an assumption that is recorded for the function: its value is no claim. */
   readonly excused: boolean
 }
@@ -482,9 +494,9 @@ export function verdictOf({ node, together, alone, excused }: Row): Fault | "ano
 /** The writer that a program is refused beside, where the program gives Node's value alone: there the writer is gone. No other
  * difference between the two runs is excused. */
 export function refusedBeside({ node, together, alone, writer }: Row): string | undefined {
-  if (writer === undefined || together.k !== "refused" || together.code !== "TSL-E217" || alone === undefined) return undefined
+  if (writer === undefined || together.k !== "refused" || together.code !== writer.code || alone === undefined) return undefined
   const answers = alone.k === "answer" ? [alone.answer] : alone.k === "open" ? alone.answers : []
-  return answers.some((a) => a.k !== "error" && a.k !== "fail" && agrees(node, a)) ? writer : undefined
+  return answers.some((a) => a.k !== "error" && a.k !== "fail" && agrees(node, a)) ? writer.by : undefined
 }
 
 /** What must not depend on the other programs of the module. The answers of an open program are a search, not a result. */

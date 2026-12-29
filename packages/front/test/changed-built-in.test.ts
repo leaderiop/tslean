@@ -14,6 +14,7 @@ import { withProject } from "../src/project.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, NOT_SHOWN, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
+import { programConfig } from "./support/program-config.ts"
 
 // The hand-written `node:module` declaration of the workspace does not have it.
 const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeScriptTypes: (code: string) => string }
@@ -28,8 +29,8 @@ afterAll(() => {
 function project(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-changed-built-in-"))
   folders.push(root)
-  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] }
-  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": JSON.stringify({ compilerOptions, include: ["*.ts"] }) })) {
+  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, types: [] }
+  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)
   }
