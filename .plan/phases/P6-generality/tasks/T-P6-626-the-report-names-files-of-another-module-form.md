@@ -48,12 +48,33 @@ Node takes a `.ts` file with `import` or `export` for an ES module when no `pack
 3. A file of kind `unknown` is named too.
 
 ## Acceptance criteria
-- [ ] A CommonJS project with `.ts` files: the report names each such file that the run loads, and no other one; red without the rule
-- [ ] An ES project, and a CommonJS file that Node runs as CommonJS (`.js` without `import` and `export`): nothing is added, and the committed DRT reports do not change
-- [ ] Merged reports of several shards name each file once
+- [x] A CommonJS project with `.ts` files: the report names each such file that the run loads, and no other one; red without the rule
+- [x] An ES project, and a CommonJS file that Node runs as CommonJS (`.js` without `import` and `export`): nothing is added, and the committed DRT reports do not change
+- [x] Merged reports of several shards name each file once
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 To run the file in the other form: T-P6-627.
 
 ## Handoff log
+
+### 2026-12-30, obj-O1: for review
+**What was built.** The front end says which files of the project TypeScript does not take for ES modules (`notEs`, from `fileKinds`), the golden manifest carries the list, and `ts-lean drt` gives it to the runner by real path. A hook in the worker (`registerHooks` of `node:module`) says in which form Node loaded each of them. The report has `ranAsEs` and one more blind spot, both only when there is such a file. The key stands in the manifest because `ts-lean drt` does not load the front end (T-P6-370).
+
+**Borders**
+- A Node before 22.15 has no `registerHooks`; there each listed file is named, loaded or not. This branch is not tested on such a Node.
+- A manifest written before this task has no `notEs`, so a report from it says nothing of the form.
+- `dist/` of a project is not looked at: the runner loads the sources.
+
+**One row in a guard, please judge it.** `tests/translate-front-free-guard.test.ts` was red because `packages/cli/test/drt-module-form.test.ts` loads the front end. I added a row to `KEEP_FRONT` with the reason: the subject is the way of `notEs` from the front end to the report, and a recording does not hold that key. `packages/drt/test/module-form.test.ts` holds the runner and the report and needs no front end.
+
+**Commands.** On e88bcaccb, or on the commit before it, from which it differs by that one row:
+- `npx tsc -p packages/tsconfig.json`: no error
+- the two new test files, with written-export and the guard above: 14 tests in 3 files, and 7 in `module-form`
+- seven test files of `packages/drt` (tsrunner, run, worker-isolation, effect, stopped-worker, blind-spots, module-form): 392 tests
+- the tests that read the manifest, and all guards: 25 files, 493 passed and 1 failed, which is the row above; that file was run again after it, green. The other 24 were not run again.
+- `gen-tsir-goldens --check`: 54 goldens byte-identical, so the corpus manifest has no `notEs` and the committed reports get no new sentence; the reports themselves were not made again
+- `record-tsir --check --jobs 4`: 505 recordings
+- `gate.mjs --only static-steps` and `--only test-lists`: green
+- planted mistakes: 19. 17 were killed at once or by the rows for them; `decode-type` and `real` survived the first round and are killed since the rows for a wrong list and for a root behind a link.
+- **Whole suites: in the gate.**
