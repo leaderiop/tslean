@@ -727,7 +727,7 @@ export function buildTracer(dir) {
 }
 
 const HARD_LIMIT_MS = 30 * 60_000
-/** How long an ended run waits for what does not end, or holds its output. */
+/** How long an ended run waits for what holds its output, and then once more for what does not end: about 10 s together. */
 const PATIENCE_MS = 5_000
 
 /**
@@ -739,7 +739,7 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
   new Promise((resolve) => {
     let ended = false
     let givenUp
-    let told = new Map()
+    const told = new Map()
     const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 1 << 28, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
       clearTimeout(limit)
       clearTimeout(givenUp)
@@ -753,7 +753,8 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
       ended = true
       if (child.pid === undefined) return
       // Once Node has collected the command, its number is free, and can be that of somebody else.
-      if (child.exitCode === null && child.signalCode === null) told = kill(child.pid)
+      // An interrupt and the limit can both come here: the second list has no more what the first one has already told to end.
+      if (child.exitCode === null && child.signalCode === null) for (const [pid, start] of kill(child.pid)) told.set(pid, start)
       // What has left the tree can hold the output open for as long as it lives: the answer waits a moment for the last lines, and not for that.
       givenUp ??= setTimeout(() => [child.stdout, child.stderr].forEach((stream) => stream.destroy()), PATIENCE_MS)
     }

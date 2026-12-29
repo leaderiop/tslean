@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
@@ -357,6 +357,29 @@ describe.runIf(linux)("the end of a command", () => {
       expect(runs(pid)).toBe(goesOn)
     } finally {
       if (runs(pid)) process.kill(pid, "SIGKILL")
+    }
+  })
+
+  it("the answer waits for what the first of two ends was told, when an interrupt comes after the limit", async () => {
+    const below = spawn("sleep", ["150"], { stdio: "ignore" })
+    const interrupt = new AbortController()
+    let calls = 0
+    // The command is still there after the first call. At the second one the process below is not in its tree any more.
+    const kill = (pid: number): Map<number, string | null> => {
+      if (++calls === 1) return new Map([[below.pid!, startOf(below.pid!)]])
+      process.kill(pid, "SIGKILL")
+      setTimeout(() => below.kill("SIGKILL"), 500)
+      return new Map()
+    }
+    try {
+      const answer = finished(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { signal: interrupt.signal, limitMs: 1, kill })
+      await expect.poll(() => calls, { timeout: 60_000, interval: 5 }).toBe(1)
+      interrupt.abort()
+      expect(await answer).toMatchObject({ status: 128 })
+      expect(calls).toBe(2)
+      expect(runs(below.pid!)).toBe(false)
+    } finally {
+      below.kill("SIGKILL")
     }
   })
 
