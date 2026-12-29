@@ -181,7 +181,9 @@ it("t", async () => {
     // Each check, also the first, which had nothing to compare with; a red file has its time too.
     const checks = readChecks(store)
     expect(checks.map(({ files }) => Object.keys(files))).toEqual([[FILE], [FILE], [FILE]])
-    for (const { files } of checks) expect(files[FILE]).toBeGreaterThan(1000)
+    // The green runs wait two seconds; the red one fails before that.
+    for (const { files } of checks.slice(0, 2)) expect(files[FILE]).toBeGreaterThan(2000)
+    expect(checks[2]!.files[FILE]).toBeGreaterThan(0)
     expect(checks.slice(1).map(({ front }) => front)).toEqual(rows.map(({ front }) => front))
 
     front("17")

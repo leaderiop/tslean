@@ -45,5 +45,6 @@ The rows of T-P6-520 name only the test files that qualify. A change of the fron
 - Acceptance: `npx vitest run tests/shadow-extractions.test.ts` 11 passed; `tests/test-reuse.test.ts` 75 passed, before the last small change of `decide`. `extractions` says "collecting: 0 of 50 changes, 0 of 24 hours, no miss".
 - Probes: 15 planted mistakes, all red, before that last change (a change counts only when its check is on record), which has a row and no planted mistake.
 - The key of a test record holds `noted-extractions.mjs` and none of the files changed here, so no kept result ends.
+- One row of mine was red after the rebase, five times of five: it asked a second of a run that fails at once, which held only on a busy machine. The row is repaired, the code was right.
 - Not run: the gate.
 - Limits: elapsed seconds; a file in vitest has no time and counts with the mean of the others; one line for each check, one entry for each of its files, and nobody shortens the file.
