@@ -33,7 +33,7 @@ The row "a run that is interrupted has ended when the answer comes" was red once
 
 ## Instructions
 1. `killTree` returns the processes it told to end, each with its start, so that a number given again is not waited for.
-2. `finished` waits for them, at most as long as for the output that something else holds (5 s): an interrupted check must end.
+2. `finished` waits for them, at most 5 s, after at most 5 s for the output that something else holds: an interrupted check must end.
 3. The row asks whether the worker has ended, not whether it was collected.
 
 ## Acceptance criteria
@@ -56,3 +56,10 @@ The row "a run that is interrupted has ended when the answer comes" was red once
 - **Callers:** `heavy.mjs` and `step-lanes.mjs` use `killTree` as before and do not wait. Not looked at whether they should.
 - **Run on db97480f9:** 11 test files that name the changed scripts or their neighbours, 485 of 485; the typecheck. No deliberate mistakes: the change is in code that ends processes, and the closed box was not used. Not run: the whole suites, `pnpm check`.
 - **Conflict to come:** `test-record.mjs` is also changed by T-P6-520 and T-P6-594.
+
+### 2026-12-29T05:34Z · obj-O3-rev-409 · after the review of ab8aa09ce4c03d8c2; code at bfb55e385, on 976ffae07 (gate B, then T-P6-598)
+- **Moved:** the two commits are the same as on 9b71b3fca (range-diff), and no line is lost or doubled.
+- **An interrupt and the limit can both end a run.** The list of the second one replaced the first, so a process that was no longer in the tree was not waited for. Now it is added.
+- **A row for it:** the limit comes first, and our own way to kill leaves the command running; the interrupt comes second and names no process. The process below dies 500 ms later, and the answer comes after that. It was not run on the old code, which would have been a trial outside the closed box: by reading, the old code waits for an empty list and answers while that process lives.
+- **The longest wait** is about 10 s, not 5: at most 5 s for the held output, then at most 5 s for what does not end. The comment and instruction 2 say so now.
+- **Run on this code:** 483 of 483 in the 13 test files that name the changed scripts or `step-lanes.mjs`; the new row 20 of 20 at a load of about 50. No typecheck covers `tests/` or `scripts/`. Not run: the gate, the whole suites, `pnpm check`. No deliberate mistakes.
