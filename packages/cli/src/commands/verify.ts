@@ -1062,7 +1062,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   lines.push(`verify: ${realmRelianceLine(realm)}`)
   const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
   const refutedCount = (report.theorems as readonly { readonly boundaries: readonly TheoremBoundary[] }[]).filter((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)).length
-  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
+  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
   return lines.join("\n")
 }
 

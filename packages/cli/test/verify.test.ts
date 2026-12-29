@@ -431,6 +431,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       expect(got).toMatchObject({ report: { verdict: "pass" }, codes: [0, 1] })
       expect(got.text(false)).toContain("no theorem rests on it, but verify --gate fails for it")
       expect(got.text(true)).toContain("no theorem rests on it, and --gate fails for it")
+      expect([false, true].map((gate) => got.text(gate).split("\n").at(-1))).toEqual(["verify: verdict pass", "verify: verdict pass, but --gate fails: Node refutes a function (above)"])
       expect(all({}, ctx.intro.theorems.slice(1)).codes).toEqual([0, 0])
     })
 
