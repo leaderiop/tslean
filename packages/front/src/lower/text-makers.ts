@@ -2,7 +2,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { isOfNode } from "./node-modules.ts"
-import { children, isAssignmentTarget, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 /**
  * Whether the program can make the text "constructor" itself (T-P6-585, EL-COMP-005 §2.1).
@@ -15,7 +15,8 @@ import { children, isAssignmentTarget, isFunctionLike, outermost, same, strip, t
  * the source that has it, two texts that are put together so that it can stand across the seam, and a function of the library that gives new
  * letters. The last are found by their names, wherever they stand: to call one, code has to name it.
  *
- * Two texts are not seen, since the engine writes them: the source of a function and the message of an error.
+ * Not seen are two texts that the engine writes, the source of a function and the message of an error, and a text that is repeated and has in
+ * it one that was made by repeating.
  */
 const WORD = "constructor"
 
@@ -40,24 +41,7 @@ const HARMLESS_OF_HOST: ReadonlySet<string> = new Set([
 /** How far into the word a text can have come at its end, one bit for each number of letters. */
 type State = number
 const START: State = 0
-const DONE = 1 << WORD.length
-/** After any text that does not have the word. */
-const ANYWHERE: State = DONE - 2
 const fold = (text: string): string => text.toUpperCase().toLowerCase()
-
-function through(state: State, text: string): State {
-  let at = state
-  let done = 0
-  for (const letter of fold(text)) {
-    let next = 0
-    for (let n = 0; n < WORD.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && WORD[n] === letter) next |= 1 << (n + 1)
-    done |= next & DONE
-    at = next & ~DONE
-  }
-  return at | done | (state & DONE)
-}
-/** Any text without the word: it can end one that has begun. */
-const throughAny = (state: State): State => ANYWHERE | (state === START ? 0 : DONE)
 
 type View = Node & {
   readonly expression?: Node
@@ -71,7 +55,6 @@ type View = Node & {
   readonly whenTrue?: Node
   readonly whenFalse?: Node
   readonly head?: Node
-  readonly attributes?: Node
   readonly literal?: Node
   readonly templateSpans?: readonly Node[]
 }
@@ -89,15 +72,38 @@ export interface MakerFacts {
 export class TextMakers {
   readonly #files: readonly SourceFile[]
   readonly #facts: MakerFacts
-  /** The first and the last letters of the word in the source: `x.repeat(2)` needs one of them in one text. */
-  #hasHalf = false
+  readonly #word: string
+  readonly #done: State
+  /** After any text that does not have the word. */
+  readonly #anywhere: State
+  /** The program can make the first or the last letters of the word. */
+  #hasHalf: boolean | undefined
   #depth = 0
   /** The state after a node, by the node and the state before it. */
   readonly #known = new Map<Node, Map<State, State>>()
 
-  constructor(files: readonly SourceFile[], facts: MakerFacts) {
+  constructor(files: readonly SourceFile[], facts: MakerFacts, word: string = WORD) {
     this.#files = files
     this.#facts = facts
+    this.#word = word
+    this.#done = 1 << word.length
+    this.#anywhere = this.#done - 2
+  }
+
+  #through(state: State, text: string): State {
+    let at = state
+    let done = 0
+    for (const letter of fold(text)) {
+      let next = 0
+      for (let n = 0; n < this.#word.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && this.#word[n] === letter) next |= 1 << (n + 1)
+      done |= next & this.#done
+      at = next & ~this.#done
+    }
+    return at | done | (state & this.#done)
+  }
+  /** Any text without the word: it can end one that has begun. */
+  #throughAny(state: State): State {
+    return this.#anywhere | (state === START ? 0 : this.#done)
   }
 
   /** The places of the program that can make the word, or that hand on the global object. */
@@ -111,21 +117,18 @@ export class TextMakers {
         pushAll(queue, children(at))
       }
     }
-    this.#hasHalf = nodes.some((at) => /constr|ructor/.test(fold(textIn(at) ?? "")))
     return nodes.filter((at) => this.#makes(at))
   }
 
   #makes(at: Node): boolean {
     const text = textIn(at)
     // `x.constructor` reads under the name and gives nobody the name.
-    if (text !== undefined && (fold(text).includes(WORD) || hasEscape(text))) return !isAccessed(at)
+    if (text !== undefined && (fold(text).includes(this.#word) || hasEscape(text))) return !isAccessed(at)
     if (text !== undefined && MAKERS.has(text) && isMember(at, text)) return !this.#isHarmless(at, text)
-    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text) || view(at.parent!).attributes !== undefined || (view(at.parent!).arguments?.length ?? 0) > 1
+    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text)
     if (text !== undefined && at.kind === SyntaxKind.Identifier) return isGlobalName(at) && !HARMLESS_OF_HOST.has(text) && this.#facts.isOfHost(at)
-    if (at.kind === SyntaxKind.TemplateExpression) return (this.#after(START, at) & DONE) !== 0
-    // A sum in a sum is judged with it.
-    const whole = at.kind === SyntaxKind.BinaryExpression && ADDS.has(view(at).operatorToken!.kind) && !isSum(outermost(at).parent)
-    return whole && (this.#sum(START, at) & DONE) !== 0
+    if (at.kind === SyntaxKind.TemplateExpression) return (this.#after(START, at) & this.#done) !== 0
+    return at.kind === SyntaxKind.BinaryExpression && ADDS.has(view(at).operatorToken!.kind) && (this.#sum(START, at) & this.#done) !== 0
   }
 
   /** The name of a maker stands in a call that cannot make the word. */
@@ -136,7 +139,7 @@ export class TextMakers {
     const call = callee.parent
     if (call === undefined) return false
     const args = call.kind === SyntaxKind.CallExpression && same(view(call).expression, callee) ? view(call).arguments! : undefined
-    const between = (text: Node): boolean => (throughAny(this.#after(ANYWHERE, text)) & DONE) === 0
+    const between = (text: Node): boolean => (this.#throughAny(this.#after(this.#anywhere, text)) & this.#done) === 0
     switch (text) {
       case "toString":
         // `Object.prototype.toString.call(x)`: a number is given its base by a second argument.
@@ -145,6 +148,7 @@ export class TextMakers {
         return args !== undefined && (args.length === 0 || between(args[0]!))
       case "repeat":
         // The word is no text twice, so its first or its last six letters are in the text that is repeated.
+        this.#hasHalf ??= this.#word === WORD && [WORD.slice(0, 6), WORD.slice(-6)].some((half) => new TextMakers(this.#files, this.#facts, half).find().length > 0)
         return args !== undefined && !this.#hasHalf
       default:
         return false
@@ -162,27 +166,27 @@ export class TextMakers {
   }
   #follow(state: State, at: Node): State {
     const { whenTrue, whenFalse, head, templateSpans } = view(at)
-    if (this.#depth > DEPTH) return throughAny(state)
+    if (this.#depth > DEPTH) return this.#throughAny(state)
     this.#depth += 1
     try {
       switch (at.kind) {
         case SyntaxKind.StringLiteral:
         case SyntaxKind.NoSubstitutionTemplateLiteral:
         case SyntaxKind.NumericLiteral:
-          return through(state, textOf(at) ?? "")
+          return this.#through(state, textOf(at) ?? "")
         case SyntaxKind.TemplateExpression:
-          return templateSpans!.reduce((before, span) => through(this.#after(before, view(span).expression!), textOf(view(span).literal) ?? ""), through(state, textOf(head) ?? ""))
+          return templateSpans!.reduce((before, span) => this.#through(this.#after(before, view(span).expression!), textOf(view(span).literal) ?? ""), this.#through(state, textOf(head) ?? ""))
         case SyntaxKind.ConditionalExpression:
           return this.#after(state, whenTrue!) | this.#after(state, whenFalse!)
         case SyntaxKind.BinaryExpression:
-          return isSum(at) ? this.#sum(state, at) : throughAny(state)
+          return isSum(at) ? this.#sum(state, at) : this.#throughAny(state)
         case SyntaxKind.Identifier:
         case SyntaxKind.CallExpression: {
           const values = at.kind === SyntaxKind.Identifier ? this.#facts.constantAt(at) : this.#resultsOf(strip(view(at).expression!))
-          return values === undefined ? throughAny(state) : values.reduce((all, value) => all | this.#after(state, value), START)
+          return values === undefined ? this.#throughAny(state) : values.reduce((all, value) => all | this.#after(state, value), START)
         }
         default:
-          return throughAny(state)
+          return this.#throughAny(state)
       }
     } finally {
       this.#depth -= 1
@@ -230,12 +234,11 @@ function isMember(at: Node, name: string): boolean {
 const hasEscape = (text: string): boolean =>
   /\\(?:$|u(?!\{|[0-9a-f]{4}))/i.test(text) || [...text.matchAll(/\\u([0-9a-f]{4})/gi)].some(([, code]) => [...fold(String.fromCharCode(parseInt(code!, 16)))].some((letter) => WORD.includes(letter)))
 
-/** What the `return` statements of a function give, those of the functions in it left out. */
+/** What the `return` statements of a function give, and those of the functions in it. */
 function returnedBy(block: Node): readonly Node[] {
   const found: Node[] = []
   const queue = [block]
   for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-    if (isFunctionLike(at)) continue
     if (at.kind === SyntaxKind.ReturnStatement) pushAll(found, children(at))
     else pushAll(queue, children(at))
   }
@@ -275,11 +278,11 @@ function isGlobalName(name: Node): boolean {
   return parent?.kind === SyntaxKind.ShorthandPropertyAssignment || !(same(view(parent!).name, name) || same(view(parent!).propertyName, name))
 }
 
-/** The text names a module that an import, an `import()` or a `require` loads: the library of Node puts texts together in many ways, and a file of data
+/** The text names a module that an import loads (`require` is a global of the host): the library of Node puts texts together in many ways, and a file of data
  * can have the word. */
 function isLoaded(text: Node): boolean {
   const { parent } = text
   const { expression } = view(parent!)
   return parent?.kind === SyntaxKind.ImportDeclaration || parent?.kind === SyntaxKind.ExportDeclaration || parent?.kind === SyntaxKind.ExternalModuleReference ||
-    (parent?.kind === SyntaxKind.CallExpression && (expression!.kind === SyntaxKind.ImportKeyword || textOf(expression) === "require"))
+    (parent?.kind === SyntaxKind.CallExpression && expression!.kind === SyntaxKind.ImportKeyword)
 }

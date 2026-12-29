@@ -43,6 +43,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a template": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a}${b}`)", true, "`${a}${b}`"],
   "a template with a text between": ["const [a, b] = ['con', 'structor'] as const; all.push(`${a} ${b}`)", false, undefined],
   "a template with nothing between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ''; all.push(`${a}${s}${b}`)", true, "`${a}${s}${b}`"],
+  "a template with something between, perhaps": ["const [a, b] = ['con', 'structor'] as const; const s = a.length < 9 ? '' : ' '; all.push(`${a}${s}${b}`)", true, "`${a}${s}${b}`"],
   "a template with something between, always": ["const [a, b] = ['con', 'structor'] as const; const s = a.length > 9 ? ' ' : ', '; all.push(`${a}${s}${b}`)", false, undefined],
   "a template with what an arrow function gives": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return `, ${x} ` }; all.push(`${a}${f(a)}${b}`)", false, undefined],
   "a template with what an arrow function gives through": ["const [a, b] = ['con', 'structor'] as const; const f = (x: string): string => { if (x === 'a') return ' '; return x }; all.push(`${f(a)}${b}`)", true, "`${f(a)}${b}`"],
@@ -63,14 +64,20 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a member with that name": [`const o = { raw: "a", join: 1 }; void o`, false, undefined],
   "a repeated text": [`all.push("ructorconst".repeat(2).slice(6, 17))`, true, "repeat"],
   "a repeated text without half of the word": [`all.push("  ".repeat(3), "abc".repeat(2))`, false, undefined],
+  "a repeated text that is put together": [`all.push(("uctor, con" + "str").repeat(2).slice(7, 18))`, true, "repeat"],
+  "a repeated text with the first letters": [`all.push("uctor, constr".repeat(2).slice(7, 18))`, true, "repeat"],
+  "a repeated text that is not in sight": [`const [a] = ["ructorconst"] as const; all.push(a.repeat(2).slice(6, 17))`, true, "repeat"],
+  "a repeated text in a repeated text, not seen": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, undefined],
   "a text of JSON with a gap": [`all.push(JSON.stringify([["uctor", true, null]], null, "ructorconst"))`, false, undefined],
   "a text of JSON": [`all.push(JSON.stringify({ con: "structor" }))`, false, undefined],
   "a text out of JSON": [String.raw`all.push(JSON.parse('"\\u0063onstructor"'))`, true, String.raw`'"\\u0063onstructor"'`],
   "a text out of JSON that is put together": [String.raw`all.push(JSON.parse('"' + "\\u00" + "63onstructor" + '"'))`, true, String.raw`"\\u00"`],
+  "a text out of JSON that is put together after the stroke": [String.raw`all.push(JSON.parse('"\\' + 'u0063onstructor"'))`, true, String.raw`'"\\'`],
   "an expression with an escape": [String.raw`all.push(String(/[\u{10000}-\u{10FFFF}]/u.test("a")), String(/\u00e9/.test("a")))`, false, undefined],
   "a number with another base": [`all.push(46378484775525195n.toString(36))`, true, "toString"],
   "a number with another base, by call": [`all.push(BigInt.prototype.toString.call(46378484775525195n, 36))`, true, "toString"],
   "a number with another base, by apply": [`all.push(BigInt.prototype.toString.apply(46378484775525195n, [36]))`, true, "toString"],
+  "a number with another base, by a bound function": [`all.push(BigInt.prototype.toString.bind(46378484775525195n)(36))`, true, "toString"],
   "the kind of an object": [`all.push(Object.prototype.toString.call([]), (1).toString())`, false, undefined],
   "the names of a prototype": [`class C {}; all.push(Object.getOwnPropertyNames(C.prototype)[0]!)`, true, "getOwnPropertyNames"],
   "a library of Node": [`all.push((await import("node:util")).format("%s%s", "con", "structor"))`, true, `"node:util"`],
@@ -94,6 +101,9 @@ const ROWS: Readonly<Record<string, Row>> = {
   "the text of an expression": [`all.push(new RegExp("con" + "structor").source)`, true, `"con" + "structor"`],
   "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
   "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, undefined],
+  "a global in an object": [`const o = { URLSearchParams }; all.push(new o.URLSearchParams("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
+  "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, undefined],
+  "a library of Node that is handed on": [`export { format } from "node:util"`, false, `"node:util"`],
   "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
   "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "atob"],
   "a global that writes bytes as letters": [String.raw`all.push(btoa("\x72\x89\xec\xb6\xbb\x9c\xb6\x8a\xec"))`, true, "btoa"],
@@ -105,8 +115,8 @@ type Found = ReadonlyMap<string, readonly string[]>
 const root = mkdtempSync(join(tmpdir(), "tsl-text-makers-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-/** Runs the finder and Node over each program: its places, and the texts that it made. */
-async function both(programs: Readonly<Record<string, string>>, folder: string): Promise<{ readonly found: Found; readonly made: ReadonlyMap<string, readonly string[]> }> {
+/** Runs the finder over each program. */
+async function find(programs: Readonly<Record<string, string>>, folder: string): Promise<{ readonly at: string; readonly names: readonly string[]; readonly found: Found }> {
   const at = mkdtempSync(join(root, folder))
   const names = Object.keys(programs)
   names.forEach((name, i) => writeFileSync(join(at, `p${i}.ts`), `export const all: string[] = []\n${programs[name]}\n`))
@@ -120,11 +130,17 @@ async function both(programs: Readonly<Record<string, string>>, folder: string):
       return declaration?.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent!) === "const" && initializer !== undefined ? [initializer] : undefined
     }
     const isOfHost = (name: Node): boolean => {
-      const symbol = adapter.symbolAt(name)
+      const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(name.parent) : adapter.symbolAt(name)
       return symbol === undefined || adapter.declarationsOf(symbol).some((at) => /\/lib\.dom\b/.test(at.getSourceFile().fileName))
     }
     return [name, new TextMakers([file], { constantAt, isOfHost }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
   })))
+  return { at, names, found }
+}
+
+/** Runs the finder and Node over each program: its places, and the texts that it made. */
+async function both(programs: Readonly<Record<string, string>>, folder: string): Promise<{ readonly found: Found; readonly made: ReadonlyMap<string, readonly string[]> }> {
+  const { at, names, found } = await find(programs, folder)
   const script = `const out = []; for (let i = 0; i < ${names.length}; i++) out.push((await import(${JSON.stringify(pathToFileURL(at).href)} + "/p" + i + ".ts")).all.map(String)); console.log(JSON.stringify(out))`
   const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", script], { maxBuffer: 1 << 28 })
   if (stdout === "") throw new Error(stderr)
@@ -141,6 +157,11 @@ describe("the places that can make the word", () => {
     if (found === undefined) expect(places).toEqual([])
     else expect(places).toContain(found)
   })
+})
+
+it("a file of data and a library of Node are found where Node cannot run the import", async () => {
+  const { found } = await find({ data: `import d from "./d.json"; all.push(String(d))`, old: `import util = require("node:util"); all.push(util.format("%s%s", "con", "structor"))` }, "loaded-")
+  expect([...found]).toEqual([["data", [`"./d.json"`]], ["old", [`"node:util"`]]])
 })
 
 /** A number below `n`, the same in each run. */
@@ -170,6 +191,7 @@ function programOf(next: (n: number) => number): string {
     () => `${text()}.slice(${next(6)}, ${next(14)})`,
     () => `(${text()}.split(${JSON.stringify(["-", ", ", "x", "s"][next(4)])})[${next(2)}] ?? "")`,
     () => `${text()}.repeat(${next(3)})`,
+    () => `(${text()} + ${JSON.stringify([", ", "-", "s", "tr", "uc"][next(5)])} + ${text()}).repeat(2)`,
     () => `(all.length % 2 === ${next(2)} ? ${text()} : ${text()})`,
     () => `f(${text()})`,
     () => `g(${text()})`,

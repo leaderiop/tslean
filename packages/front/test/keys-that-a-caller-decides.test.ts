@@ -78,6 +78,9 @@ const BESIDE: Readonly<Record<string, readonly [text: string, verdict: "conditio
   "a key that its own caller gives": [`export const go = (k: string, code: string): void => run(k, code)
 `, "conditional"],
   "texts put together, with something between": ["export const label = (a: string, b: string): string => `${a}: ${b}, ` + [a, b].join(\" and \")\n", "conditional"],
+  "a library that it adds to": [`declare global { interface Array<T> { readonly mine?: T } }
+export const list = (n: number): string[] => Array(n).fill("a")
+`, "conditional"],
   "a key that it makes": [`${MADE}export const go = (code: string): void => run(c, code)
 `, "refused"],
   "a key that it makes, in a list that another function gives": [`${MADE}const keys: string[] = []
@@ -89,9 +92,11 @@ export const go = (code: string): void => { keys.push(c); run(more(), code) }
   "a key that its caller gives in two parts": [`export const go = (a: string, b: string, code: string): void => run(a + b, code)
 `, "refused"],
 }
-/** What the engine writes is not seen, and the entry says so: with these a program makes the name, and no place is found. */
+/** These texts are not looked at, and the entry says so: with them a program makes the name, and no place is found. */
 const ENGINE: Readonly<Record<string, string>> = {
   "the message of an error": `export const go = (code: string): void => { try { (C as unknown as () => void)() } catch (e) { run((e as Error).message.slice(6, 17), code) } }
+`,
+  "a repeated text with a repeated text in it": `export const go = (code: string): void => run(("uctor, " + "str, con".repeat(2).slice(5, 11)).repeat(2).slice(7, 18), code)
 `,
   "the source of a function": `class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
@@ -122,7 +127,7 @@ describe("a key that a caller decides", () => {
   it.each(Object.entries(ENGINE))("%s is not seen, and the entry says it", async (_, text) => {
     const { at, extracted, notes } = await verdict({ "a.ts": START + RUN + text })
     expect(extracted).toContain("read")
-    expect(notes[0]).toContain("or the engine writes it (the source of a function, the message of an error)")
+    expect(notes[0]).toContain("or it is cut out of a text that is not looked at (the source of a function, the message of an error, a repeated text with a repeated text in it)")
     expect(evaluate(at, (code) => `a.go(${code})`)).toBe("2")
   })
 })
