@@ -194,3 +194,21 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - Deviations: none
 - Open: T-P6-574 builds a reference by id; after both are on main the entries become one `a:keyed-reads` for the program, with the same set of (declaration, entry). Agreed with ae7abec53ee039d37.
 - Next: a868d9042a7000864 reads the difference 02d22cfac..62fa78f43. The weakest places: `CLASS_MEMBERS` and `isNoMoreThanAsked` in `text-makers.ts`.
+
+### 2026-12-29T06:47Z · obj-O6 · review → review (three small places of the third review)
+- Did: head 2396914a7 of `tsl/T-P6-585`. What a868d9042a7000864 found on 62fa78f43 is closed, each with a row:
+  1. `(Error as any)["prepare" + "StackTrace"] = f`: where a program can get the name `prepareStackTrace` from is asked in the same way as for "constructor", with the same rules for sums, templates and functions that put texts together. The answer is never more than "open". So `s + "StackTrace"` is found too, where the source does not show `s`.
+  2. A decorated member is a place at target ESNext too, where `useDefineForClassFields` is off.
+  3. An import is harmless only where TypeScript finds a file of code of the program, or a package. A `d.d.ts` of the project beside data or JavaScript, a `declare module`, a JSON file under a name of `paths` and a file of which TypeScript knows nothing are open.
+- Acceptance:
+  - On 8c46d8477: the reviewer's four scripts and one of mine, no program makes the word without a refusal or a named place (two do not type-check). qadi 115 of 995 extracted, 12 entries, 57 open places, the text of the entry as before; census at e0365e0d 112, byte for byte the file of 075f59029; tempo 51 entries, zod 0. 3964 and 559 tests passed, 0 failed; 12,000 generated programs without a miss; goldens, 500 recordings, generality census, spec checks, gate readers, lean seam 0.
+  - On 2396914a7, which writes one constant as `2 ** 30` in place of `1 << 30` (front hygiene was red on 8c46d8477): front hygiene 0, `tsc` 0, the two test files of the task 254 passed, 0 failed. The rest was not run again, since the value is the same.
+- Tree: cb1ff5b2020248ea44cdc261ff06314e4f883f74; base 14cce209a
+- Baseline-only: no; no full `pnpm check`, and the whole front suite did not run on this branch
+- Probes: 15 mistakes by hand in the changed lines. 7 lived at first: 5 got a row, 2 stood in code that is gone. No Stryker.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits 62fa78f43..2396914a7
+- Deviations: none
+- Open: an import only for its effect of a file without exports (`import "./side.ts"`) is named as a place, since TypeScript has no module for it. It refuses nothing.
+- Next: a868d9042a7000864 reads 62fa78f43..2396914a7. Then the branch goes onto T-P6-498 (f0772791c), its recordings and reports are made again there, and the whole front suite runs once.
