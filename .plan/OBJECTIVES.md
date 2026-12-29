@@ -119,6 +119,8 @@ Cases:
 - T-P6-601 — On GitHub a push that changes only task files runs the plan checks, not the whole check
 - T-P6-602 — The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes "context canceled" now and then
 - T-P6-611 — The job on GitHub that decides which checks run no longer looks for pnpm, so a push of task files runs the plan checks
+- T-P6-620 — A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours
+- T-P6-621 — Who asks for one row of a test file waits for the preparation of that row only
 - T-P6-617 — The list of the TypeScript canary names each module that we import and the candidate does not have
 - T-P6-606 — The tests in tests/ and features/ are type-checked, and the files still open can only get fewer
 - T-P6-608 — A test that compares nothing fails, and the rows that compared nothing are repaired
