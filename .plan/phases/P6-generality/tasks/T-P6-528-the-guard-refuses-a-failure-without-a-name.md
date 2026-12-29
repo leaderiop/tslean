@@ -3,7 +3,7 @@ id: T-P6-528
 title: "The guard refuses a test row that takes any failure of the model; the last three files name theirs"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T12:37Z
 size: S
@@ -44,8 +44,8 @@ Every row that expects the model to stop names the failure, and a new row that d
 3. If nothing but the printer's own test then calls `modelFails` without a name, make the name required in its type.
 
 ## Acceptance criteria
-- [ ] The guard is red for a planted row that takes any failure of the model, and no file is excepted but `value-printer.test.ts`
-- [ ] Each changed file → exit 0 in the real Lean, and each converted row is red with another failure in its place
+- [x] The guard is red for a planted row that takes any failure of the model, and no file is excepted but `value-printer.test.ts`
+- [x] Each changed file → exit 0 in the real Lean, and each converted row is red with another failure in its place
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -70,3 +70,16 @@ Every row that expects the model to stop names the failure, and a new row that d
 - A first repair with the alternatives inside one bracket was wrong: this Lean does not read it, and 12 tests failed. It is not in the branch.
 - Checks at the head: `value-printer-guard`, `value-printer`, `throw-free-*` and `contradicting-constants` 99 of 99; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (8 paths) and `affected-tests` exit 0, but for the three listed known failures in the last.
 - Next: a868d9042a7000864 looks at the new commit, then a7951d5ea849e3dc6 lands it.
+
+### 2026-12-29T15:01Z · obj-O1-rev-430 · review → done (head ff61bda26)
+- **Did:** read both commits whole. 5e368afa2 is "=" to 14632dd00, which I reviewed before; ff61bda26 repairs the place that T-P6-573 brought, `support/throw-free.ts`.
+- **Acceptance:** the first two boxes are met. The guard excepts no file but its own, which plants the forms; `value-printer.test.ts` needs no exception any more. `pnpm check` is deferred to the sentinel (§9.2).
+- **Tree:** code tree of ff61bda26, on main's 2420b3b61. Main has only plan commits since then.
+- **Recordings:** none changed.
+- **Probes:** a file planted in `packages/drt/test` with the pattern and with the word without a name: the guard is red and names it (at 14632dd00). The guard's pattern over the tree joined with main 53fd1749e finds only the planted rows of the guard's own file.
+- **Mutants:** `signOfZero` in place of `unsupported` at every converted place, `union-answers.ts` included: 12 tests of the four files fail (at 14632dd00).
+- **Commands:** at ff61bda26 `tsc -p packages/tsconfig.json` 0; `value-printer-guard`, `value-printer` and `throw-free-compared` 88 of 88. At 14632dd00 the changed files and `contradicting-constants` 121 of 121.
+- **Not run by me:** the six `throw-free-programs-*` files and `affected-tests`, which the author ran at this head; the pull request profile; a full check.
+- **Limits:** the guard reads text. It does not see `modelFails(undefined!)` or a cast, nor a pattern that is put together from parts. None is in the tests today. `ENDS.noValue` takes any end but a value, on purpose, and has its own list in the guard.
+- **Valid for:** this head, and one move in which range-diff shows only "=". A test that lands before it can bring the pattern again: run `value-printer-guard` on the joined tree.
+- **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none.
