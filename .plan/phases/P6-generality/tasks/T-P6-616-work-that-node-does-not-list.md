@@ -58,3 +58,10 @@ A built-in that is patched in a late callback (`Math.floor = …`) is the assump
 - Regenerated artifacts: unchanged
 - Known limit: a call that is the first to leave something unlisted, which then ends the worker within a few rounds of the loop, says that it died and not that it returned.
 - Next: it stands on T-P6-604 and T-P6-607 and lands after them.
+
+### 2026-12-29T14:36Z · obj-O2 (successor at landing place 1) · review → review, the three findings of a16a6959638695214
+- Did: `refresh()` is counted as `unref()` is. A timer of `node:timers/promises` with `ref: false` is made with `ref: true`, so Node lists it. What is open stands in a map, so 100000 `unref()`ed timers in one call do not slow it. The spec names `_unrefActive` of Node 22 as not observable.
+- Acceptance: `npx vitest run packages/drt/test/stopped-worker.test.ts` 76 passed on Node 26.13.0; on 22.22.0 its rows of this task passed, before two small later edits (a captured `then`, a superfluous line gone).
+- Probes: seven planted mistakes. Red: refresh, the two timers, `scheduler.wait`, a slow list. The line for `setImmediate` was superfluous and is deleted; its row stays. `syncBuiltinESMExports` survives: Node reads the names when a module first imports them, which is later. It stays for a preload that imports them before.
+- Node 22.12.0 (correction of the entry above): the two rows of a block fail there on the same record that b9f84775d gives for a plain timer that blocks: "this Node does not say whether the module or the machine did it" (§8.5). The time in the heading of the entry above is some minutes too late.
+- Regenerated artifacts: unchanged

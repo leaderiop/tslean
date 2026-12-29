@@ -124,7 +124,7 @@ const FORMS = `
 import * as crypto from "node:crypto"
 import * as dns from "node:dns"
 import * as fs from "node:fs"
-import { setTimeout as sleep } from "node:timers/promises"
+import { scheduler, setImmediate as rest, setInterval as every, setTimeout as sleep } from "node:timers/promises"
 import * as zlib from "node:zlib"
 const boom = (name) => () => { throw new Error(name) }
 const here = import.meta.filename
@@ -145,6 +145,12 @@ export const sleeps = () => { void sleep(20).then(boom("sleeps")); return 7 }
 export const aborts = () => { AbortSignal.timeout(20).onabort = boom("aborts"); return 7 }
 export const letGo = () => { setTimeout(boom("letGo"), 20).unref(); return 7 }
 export const letGoTwice = () => { const t = setTimeout(boom("letGoTwice"), 20); t.unref(); t.ref(); t.unref(); return 7 }
+export const sleepsLoose = () => { void sleep(20, 1, { ref: false }).then(boom("sleepsLoose")); return 7 }
+export const restsLoose = () => { void rest(1, { ref: false }).then(boom("restsLoose")); return 7 }
+export const everyLoose = () => { void every(20, 1, { ref: false }).next().then(boom("everyLoose")); return 7 }
+export const schedules = () => { void scheduler.wait(20, { ref: false }).then(boom("schedules")); return 7 }
+export const again = () => { let n = 0; const t = setTimeout(() => { if (n++ === 1) throw new Error("again") }, 10); t.unref(); setTimeout(() => t.refresh(), 40); return 7 }
+export const many = () => { for (let i = 0; i < 100000; i++) setTimeout(() => {}, 50).unref(); return 7 }
 export const waitsAsync = () => { Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20).value.then(boom("waitsAsync")); return 7 }
 export const compiles = () => { void WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(boom("compiles")); return 7 }
 export const imports = () => { void import("node:os").then(boom("imports")); return 7 }
@@ -163,7 +169,7 @@ export const pokes = async () => { kept?.postMessage(1); await new Promise((reso
 export const leavesByMessage = () => { const c = new MessageChannel(); c.port1.onmessage = () => process.exit(4); c.port2.postMessage(1); return 7 }
 export const holdsOpen = () => { new MessageChannel().port1.onmessage = () => {}; return 7 }
 `
-const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "waitsAsync", "compiles", "imports"]
+const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "sleepsLoose", "restsLoose", "everyLoose", "schedules", "again", "waitsAsync", "compiles", "imports"]
 
 describe("what a call leaves behind and Node does not list", () => {
   beforeAll(() => writeFileSync(join(dir, "forms.mjs"), FORMS))
@@ -206,6 +212,10 @@ describe("what a call leaves behind and Node does not list", () => {
     const { kinds, faults } = await played(["holdsOpen", "leavesByMessage", "clean"], true)
     expect(kinds).toEqual(["returned", "returned", "returned"])
     expect(faults).toContainEqual(expect.stringContaining("killed the worker"))
+  })
+
+  it("a call that leaves very many timers is not slowed until it has no answer", { timeout: 60_000 }, async () => {
+    expect((await played(["many", "clean"], true)).kinds).toEqual(["returned", "returned"])
   })
 
   it("a wait that ends without a throw is no longer open", { timeout: 60_000 }, async () => {

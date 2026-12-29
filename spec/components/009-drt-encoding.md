@@ -924,14 +924,15 @@ A worker the runner stops itself (the end of the
 run, a fresh worker per call, a timeout) leaves no fault. The settle waits for what the module left behind. The active resources of Node
 (`process.getActiveResourcesInfo()`) name only a part of that: in a worker not `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip` and an open
 `MessageChannel`, among others. So where they name nothing, the worker lets go of its own port for a moment: Node says `beforeExit` exactly when
-nothing else holds the event loop. Three things throw late and do not hold it, and these are counted where the module starts them: a timer or an
-immediate that it `unref()`s, `AbortSignal.timeout`, and `Atomics.waitAsync`. The same question is asked after each call of a shared worker, so that what a
+nothing else holds the event loop. Some things throw late and do not hold it, and these are counted where the module starts them: a timer or an
+immediate that it `unref()`s, also when `refresh()` starts the timer again, `AbortSignal.timeout`, and `Atomics.waitAsync`. A timer of
+`node:timers/promises` with `ref: false` is made with `ref: true`, so Node lists it. The same question is asked after each call of a shared worker, so that what a
 stopped worker held is known (T-P6-616). The module's own listeners for `beforeExit` do not run for it. The settle does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a
 timer or request that completes later than the settle bound (for example
-`setTimeout(() => { throw … }, 600)`), something other than a timer that the module `unref()`s (a socket, a server, a child process), a callback
-of a `FinalizationRegistry`, and anything the module raises after its run ends (the
+`setTimeout(() => { throw … }, 600)`), something other than a timer that the module `unref()`s (a socket, a server, a child process), what a program starts with
+`_unrefActive` of `node:timers` (Node 22, deprecated), a callback of a `FinalizationRegistry`, and anything the module raises after its run ends (the
 runner is closed). Only the first of these gives a warning. A module that still holds a pending timer or I/O request
 when the settle gives up (an interval, an open server) is **reported**: the
 report's `warnings` carry one deterministic line for it, `<module>: still holds

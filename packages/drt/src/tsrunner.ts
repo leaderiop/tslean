@@ -220,6 +220,7 @@ const post = parentPort.postMessage.bind(parentPort)
 const onProcess = process.on.bind(process)
 const resourcesOf = process.getActiveResourcesInfo.bind(process)
 const { apply: callOf } = Reflect
+const { then: thenOf } = Promise.prototype
 const pause = setTimeout
 const clock = performance.now.bind(performance)
 const listenersOf = process.listeners.bind(process)
@@ -236,41 +237,54 @@ const beatEvery = setInterval
 const calm = clearInterval
 const holdPort = parentPort.ref.bind(parentPort)
 const leavePort = parentPort.unref.bind(parentPort)
-// What the module started and does not hold the event loop with (T-P6-616): nothing in Node names it, and its throw would be gone with the worker. Each of them has
-// one way in, which is counted: \`unref()\` of a timer or an immediate (Node itself calls it for \`AbortSignal.timeout\`), and \`Atomics.waitAsync\`.
-let loose = []
+// What the module started and does not hold the event loop with (T-P6-616): nothing in Node names it, and its throw would be gone with the worker. It is counted
+// where it starts: \`unref()\` and \`refresh()\` of a timer, \`unref()\` of an immediate (Node itself calls it for \`AbortSignal.timeout\`), and \`Atomics.waitAsync\`.
+const loose = new Map()
+const [addLoose, dropLoose, eachLoose] = [loose.set, loose.delete, loose.forEach].map((method) => method.bind(loose))
 const looseLeft = () => {
-  if (loose.length === 0) return 0
-  const open = []
-  for (const one of loose) if (one.isOpen()) open[open.length] = one
-  loose = open
-  return open.length
+  let open = 0
+  eachLoose((isOpen, made) => { if (isOpen()) open++; else dropLoose(made) })
+  return open
 }
-// Counts what \`holder[name]\` gives, and returns the method that does not: the worker's own timers take that one.
-const counted = (holder, name, openOf) => {
+// Puts a method in the place of \`holder[name]\`, and returns the one that was there: the worker's own timers take that one.
+const replaced = (holder, name, by) => {
   const own = holder[name]
-  const count = (made) => {
-    const isOpen = openOf(made)
-    if (isOpen === null) return made
-    for (const one of loose) if (one.made === made) return made
-    loose[loose.length] = { made, isOpen }
-    return made
-  }
-  const { [name]: value } = { [name](...args) { return count(callOf(own, this, args)) } }
+  const { [name]: value } = { [name](...args) { return by(own, this, args) } }
   Object.defineProperty(holder, name, { ...Object.getOwnPropertyDescriptor(holder, name), value })
   return own
 }
-const unrefOf = (made) => counted(Object.getPrototypeOf(made), "unref", (one) => () => !one._destroyed && !one.hasRef())
+const counted = (holder, name) => {
+  const { hasRef } = holder
+  return replaced(holder, name, (own, self, args) => {
+    const made = callOf(own, self, args)
+    addLoose(made, () => !made._destroyed && !callOf(hasRef, made, []))
+    return made
+  })
+}
 const [timer, immediate] = [pause(() => {}, 0), defer(() => {})]
-const [letTimerGo, letImmediateGo] = [unrefOf(timer), unrefOf(immediate)]
+const [letTimerGo, letImmediateGo] = [timer, immediate].map((made) => counted(Object.getPrototypeOf(made), "unref"))
+counted(Object.getPrototypeOf(timer), "refresh")
 calm(timer)
 clearImmediate(immediate)
-if (Atomics.waitAsync !== undefined) counted(Atomics, "waitAsync", ({ async, value }) => {
-  if (!async) return null
-  let open = true
-  value.then(() => { open = false })
-  return () => open
+if (Atomics.waitAsync !== undefined) replaced(Atomics, "waitAsync", (own, self, args) => {
+  const wait = callOf(own, self, args)
+  if (wait.async) {
+    addLoose(wait.value, () => true)
+    callOf(thenOf, wait.value, [() => dropLoose(wait.value)])
+  }
+  return wait
 })
+// A timer of node:timers/promises that is made with \`ref: false\` never passes \`unref()\`. It is made with \`ref: true\`: then Node lists it, and since the
+// port of the worker always holds the loop, the program sees no difference.
+const promised = require("node:timers/promises")
+const listed = (holder, name, at) => replaced(holder, name, (own, self, args) => {
+  if (args[at]?.ref === false) args[at] = { __proto__: args[at], ref: true }
+  return callOf(own, self, args)
+})
+listed(promised, "setTimeout", 2)
+listed(promised, "setInterval", 2)
+listed(Object.getPrototypeOf(promised.scheduler), "wait", 1)
+require("node:module").syncBuiltinESMExports()
 // The system's number of this thread, by which the runner can read its processor time when it does not answer (left-threads.ts). Linux has one.
 try { store(workerData.ledger, ${LEDGER.thread}, toBig(require("node:fs").readlinkSync("/proc/thread-self").split("/").pop())) } catch {}
 // The cache for what Node makes of the program's text (compile-cache.ts). The runner's first worker writes it when it has loaded: Node writes when a stopped
