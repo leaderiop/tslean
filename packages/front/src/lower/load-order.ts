@@ -267,29 +267,16 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
       for (const node of exportClause?.elements ?? []) own.push({ name: textOf(nameOf(node))!, local: originalOf(node) })
     }
   }
-  const copyOf = ({ by, from: [first, member, ...more] }: (typeof copies)[number], from: Handed | undefined): Handed | undefined => {
-    if (first === undefined) return undefined
-    // What the file declares itself has no further way.
-    if (from === undefined) return { path: keyOf(file), at: by.pos, isCertain: true, copiedBy: by }
+  // In the order of the file: what stands above the alias that it copies finds no name, and is a copy of what the file declares further below.
+  for (const { by, from: [first, member, ...more], alias } of copies) {
+    if (first === undefined) continue
+    const from = names.get(first)
     // The way of a member of what has a name itself is not followed: it can be any.
-    const way = member === undefined ? {} : more.length > 0 || from.name !== undefined ? { path: ANY } : { name: member }
-    return { ...from, ...way, at: Math.max(from.at, by.pos), copiedBy: by }
-  }
-  // One can copy the name of another that stands below it, and a default the name of any.
-  const aliases = new Map(copies.flatMap((copy) => (copy.alias === undefined ? [] : [[copy.alias, copy] as const])))
-  const follow = (name: string | undefined): Handed | undefined => {
-    const alias = aliases.get(name ?? "")
-    if (alias !== undefined) {
-      aliases.delete(alias.alias!)
-      const copy = copyOf(alias, follow(alias.from[0]))
-      if (copy !== undefined) names.set(alias.alias!, copy)
-    }
-    return names.get(name ?? "")
-  }
-  for (const copy of copies) {
-    const found = follow(copy.alias ?? copy.from[0])
-    const given = copy.alias === undefined ? copyOf(copy, found) : undefined
-    if (given !== undefined) handed.set("default", given)
+    const way = member === undefined ? {} : more.length > 0 || from?.name !== undefined ? { path: ANY } : { name: member }
+    // What the file declares itself has no further way.
+    const copy = from === undefined ? { path: keyOf(file), at: by.pos, isCertain: true, copiedBy: by } : { ...from, ...way, at: Math.max(from.at, by.pos), copiedBy: by }
+    if (alias === undefined) handed.set("default", copy)
+    else names.set(alias, copy)
   }
   // TypeScript hands an imported name on where the import stands.
   for (const { name, local } of own) {
@@ -383,7 +370,7 @@ function writesExports(adapter: CheckerAdapter, file: SourceFile): boolean {
 function hasFileThis(node: Node): boolean {
   if (node.kind === SyntaxKind.ThisKeyword) return true
   const isOwn = node.kind !== SyntaxKind.ArrowFunction && (FUNCTIONS.has(node.kind) || node.kind === SyntaxKind.PropertyDeclaration || node.kind === SyntaxKind.ClassStaticBlockDeclaration)
-  return children(node).some((child) => (!isOwn || child.kind === SyntaxKind.ComputedPropertyName || child.kind === SyntaxKind.Decorator) && !isType(child) && hasFileThis(child))
+  return children(node).some((child) => (!isOwn || child.kind === SyntaxKind.ComputedPropertyName || child.kind === SyntaxKind.Decorator) && hasFileThis(child))
 }
 
 const LOCALS: ReadonlySet<SyntaxKind> = new Set([...VALUES, ...IMPORTED, SyntaxKind.Parameter])
