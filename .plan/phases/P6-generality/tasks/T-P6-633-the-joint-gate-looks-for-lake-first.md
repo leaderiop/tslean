@@ -3,7 +3,7 @@ id: T-P6-633
 title: "the gate for several branches says that lake or z3 is missing before it stacks them"
 phase: P6
 lane: process
-status: review
+status: done
 owner: landing-2
 claimed_at: 2026-12-29T15:37Z
 size: S
@@ -46,3 +46,14 @@ On 2026-12-29 a landing of six tasks was started without elan's folder in its PA
 - **The new row** in `tests/required-tools.test.ts` was red before the change: the command had gone on to its next question, the branch of the worktree.
 - **Ran, green:** `tests/required-tools.test.ts`, `tests/gate-together.test.ts`, `tests/gate-together-made.test.ts`, 73 of 73, with elan's folder in the PATH. Without it 65 rows of the last two are red with the new message; they need lake now, as the rows of `gate.mjs` do. By hand: `--help` without lake in the PATH still answers.
 - **Not run:** the gate; `pnpm check` (§9.2).
+
+### 2026-12-29T15:50Z · obj-O1-rev-430 · review → done (head 369c91d9f)
+- **Did:** read the change whole: three lines in `gate-together.mjs`, the same as in `gate.mjs`, and one row.
+- **Acceptance:** the first two boxes are met; that the row was red before is the author's run. `pnpm check` is deferred to the sentinel (§9.2).
+- **Tree:** 369c91d9f on main's 48094b5a7.
+- **Probes, by hand without lake in the PATH:** with a branch, with `--merge` and without an argument it refuses with exit 3 and the message of `gate.mjs`, and the worktree is as it was. A wrong option ends with 2, and `--help` answers.
+- **Commands:** `tests/required-tools.test.ts` and `tests/gate-together.test.ts` 42 of 42.
+- **Not run by me:** `tests/gate-together-made.test.ts`, which the author ran; the gate; a full check.
+- **Recordings, mutants, regenerated artifacts, flakes, baseline-only:** none.
+- **Limits:** it asks for the tools, not for their version, as the other commands do.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
