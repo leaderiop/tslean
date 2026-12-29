@@ -33,6 +33,7 @@ touches:
   - "packages/front/src/types/plain-types.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/plain-types.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/cli/src/plain-objects.ts"
   - "packages/cli/test/fixtures/analyze-derived-types/**"
   - ".plan/mutation-scope.json"
@@ -121,3 +122,11 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 ### 2026-12-29T20:32Z · obj-O6 · note
 - a868d9042a7000864 says yes to the code of e214eedd3. His wish is in: a plain id whose declaration the type table does not have is not run (`plain-objects.ts`, one row).
 - What the rule rests on without a proof: a type parameter or a conditional type has what it stands for mapped by itself. He looked for one that has not and found none.
+
+### 2026-12-29T22:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/front/test/support/lower-panic-sweep.ts`: its list `UNREACHED` names the queries that no fixture of the panic sweep reaches. The five of `plain-types.ts` are asked for `analyze` only.
+
+### 2026-12-29T22:55Z · obj-O6 · note, whole suites
+- On 8544d6b75: packages/cli 88 files, 2434 passed, exit 0; packages/smt 22 files, 418 passed, exit 0; packages/front exit 1, one red: `lower-panic-fixtures.test.ts`, "every contained read and certain wrap of the swept files is reached by the fixtures". The five queries of `plain-types.ts` were on no list.
+- Repaired: the five are in `UNREACHED` with the reason, and `plain-types.test.ts` lets each of them panic: the type is not plain then, so no input that holds it is run. No code of the product changed after 8544d6b75.
+- The branch stands on main now (T-P6-610, 628, 643 and 639 are there).
