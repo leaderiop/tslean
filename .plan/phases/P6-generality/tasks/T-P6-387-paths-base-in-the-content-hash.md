@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/paths-base-in-the-content-hash.test.ts"
+  - "packages/translate/test/recorded-tsir.test.ts"
+  - "packages/translate/test/support/recorded-program.ts"
+  - "tests/record-tsir.test.ts"
 kpis: []
 adrs: []
 evidence: []
