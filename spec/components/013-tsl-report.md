@@ -258,8 +258,10 @@ is of another container or of the time before a restart, the command is refused 
 names what to remove. A run that had begun before it looks again when it has read them, and
 claims nothing if such a run came between; two such runs do not go on together. Where the wall holds, the flag has no effect.
 
-What stays open: a process that a library started without a wall, and that outlives
-the run, can still write afterwards; the libraries of one package can change each other; a compiled
+What stays open: without a wall the code of a library has all the rights of the user. The
+mark keeps later runs from its compiled files; it could also change ts-lean, Lean or the
+sources, and nothing here would show it. A process that it started, and that outlives
+the run, can still write afterwards. Behind the wall, the libraries of one package can change each other; a compiled
 file that is no valid Lean data could steer the program that reads it, which is
 behind the wall but writes the report of what it read (T-P6-474); an error in the
 kernel of the system or in `bwrap`; and what a library was allowed to do before the
@@ -273,8 +275,10 @@ is then built behind the wall and kept too. A kept build is used only for the sa
 input, and the audit and the replay read its files in every run as they read new ones.
 
 - The key is the SHA-256 of all that the build sees of the project: the version and
-  commit of Lean with its target, the command, each file of the
-  package, and each file of the packages that it requires, compiled ones included.
+  commit of Lean with its target, the rules of the wall, the command, each file of the
+  package, and each file of the packages that it requires, compiled ones included. Each
+  file is there with its package, whether it is a source or a compiled one, its path, its
+  length and its hash, and each of these after its own length: no two inputs give one text.
   Lake believes the `.hash` file beside a compiled one, which the code of a package
   can write; the key does not.
 - Only `verify` writes there, after a build that began with an empty folder,
@@ -286,7 +290,9 @@ input, and the audit and the replay read its files in every run as they read new
 - Nothing is kept or used without a wall; with a Lean that is no release as `elan`
   installs it; or where the folder is a link, of another user, or can be written by
   others. A run with `--trust-proof-build` and no wall leaves its mark there as in the
-  repository: no other run uses the store until it has ended, and it is empty then.
+  repository, before the library is built and whatever `TSL_BUILD_STORE` says: no other run
+  uses the store until it has ended, and it is empty then. Where there was none, one that
+  the library made is emptied too.
 - The entries take 1 GiB at most; the one used longest ago goes first.
 
 A build also sees the machine, the time and chance, which no key covers: code that

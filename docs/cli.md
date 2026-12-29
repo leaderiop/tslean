@@ -90,14 +90,16 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
   there instead of building it again. You can delete the folder at any time, and with
-  `TSL_BUILD_STORE=off` it is neither read nor written. Library code
+  `TSL_BUILD_STORE=off` nothing is taken from there or kept. Library code
   that asks for the time, a random number or something of the system while it is built
   is not asked again then.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
   on macOS and Windows, and on a system that does not let you make user
   namespaces, as many containers. `docs/getting-started.md` says where it was
   tried, and what can be done on Ubuntu 24.04.
-- `--trust-proof-build` builds the library there all the same, with your rights.
+- `--trust-proof-build` builds the library there all the same. **The code of its packages
+  then runs with your rights and can change everything that you can,** ts-lean and Lean
+  themselves included.
   A theorem that passes is then `CONDITIONAL`, not `PROVEN`: it holds if the
   build code of the listed packages is honest (`a:proof-build`). `--gate` refuses
   the flag. Such a run removes the compiled files of the `--root` repository at
@@ -107,7 +109,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   claims nothing. After a killed one the next command removes them first; after a restart
   of the system, or from another container, it cannot tell, and says what to remove. A process
   that the library leaves running can still write there afterwards. All this holds for
-  `~/.cache/ts-lean/builds` too: such a run leaves it empty.
+  `~/.cache/ts-lean/builds` too, whatever `TSL_BUILD_STORE` says: such a run leaves it empty.
 
 **A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
 `.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is
