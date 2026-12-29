@@ -3,7 +3,7 @@ id: T-P6-639
 title: "`ts-lean analyze` says \"encoder bug\" of an optional parameter or a tuple that the function does not read"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T16:56Z
 size: S
@@ -51,9 +51,9 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 4. What is left of `EncoderBug` in `defaultOf` is only what cannot happen. Say why in the handoff.
 
 ## Acceptance criteria
-- [ ] The programs of instruction 1: REFUTED with Lean in agreement where a value exists, else `not replayed`; no line says "encoder bug"; red before the change
-- [ ] A parameter that the model does bind is never given a default
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] The programs of instruction 1: REFUTED with Lean in agreement where a value exists, else `not replayed`; no line says "encoder bug"; red before the change
+- [x] A parameter that the model does bind is never given a default
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -67,3 +67,17 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 
 ### 2026-12-29T17:22Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/cli/src/replay-target.ts`: an optional function is a parameter that can be left out, and `noValue` there refused it.
+
+### 2026-12-29T17:35Z · obj-O6 · claimed → review
+- Did: `defaultOf` (`packages/smt/src/reify.ts`) has the simplest value of every type that has one: `undefined` or `null` for an option, each member of a tuple, an empty map, set and dictionary, the first member of a union that has a value, a record without its optional fields. A type that holds itself on every path, a function and a type that ts-lean does not know give `not replayed: <why>`. In `replay-target.ts` an optional function is left out; a function that has to be there is `not replayed`, as before.
+- Instruction 4: no `EncoderBug` is left in `defaultOf`. A type without a value is no fault of the encoder.
+- Acceptance: `npx tsc -p packages/tsconfig.json --noEmit` exit 0. `npx vitest run packages/smt/test packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze.test.ts packages/cli/test/analyze-bigint.test.ts` exit 0, 25 files, 512 tests. `record-tsir --check` exit 0. The rows of `unread.ts` said "encoder bug" before.
+- Tree: commit cccc42da5dc44c23e221196235140652045c6d32, on T-P6-643
+- Baseline-only: no
+- Probes: 16 hand mutants, 15 killed. One lives: `firstOf` throws on an error that is no `NotReplayed`. Only a fault of ts-lean itself could reach that line.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations: a `Date` that is not read stays "outside the model", for the replay's copy of the inputs erases it; the row says so and blames nobody.
+- Open: a record type of another module is "a type that the module does not declare", because the analyzer reads one module at a time.
+- Next: lands after T-P6-643.
