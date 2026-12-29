@@ -3,7 +3,7 @@ id: T-P6-625
 title: "the generality census stops when the TypeScript server of a library was ended, and writes no row for it"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T14:17Z
 size: S
@@ -54,3 +54,10 @@ A TypeScript server that was ended from outside, or by its memory, never gives a
 **Committed census:** `node scripts/tsl-census.mjs --corpus generality --check` finds nothing stale, on all five libraries.
 **Ran, green:** worker-result (15), and with census-generality, census-generality-fresh, vitest-projects, step-record, gate-table and a-defect-is-loud 294 tests in 7 files. `worker-result.test.ts` has no type error under the check of T-P6-606.
 **Seen, not changed:** `extract` ends with 1 on an error of its own, and that is still the row "extraction failed", as the comment there says on purpose; an ended `tsc` cannot give a count, as `tscErrorCount` throws when a run that failed names no error.
+
+### 2026-12-29T14:28Z · obj-O1-rev-262 · review → done
+- **Approved:** 59b12f9bf, on `tsl/T-P6-625-reviewed`.
+- **By reading:** only `NoResult` ends a command with 5, and only an ended TypeScript server makes one, so the message says the right cause. Both commands go through `requireResult`. A refused project (2) and a defect of ts-lean (4) go the way they went before. That the code is an argument is right: the test copies `worker-result.mjs` alone.
+- **By hand, in the judgement of the exit code only:** 5 is not looked at: both new rows of the ended server are red. Every code from 2 up stops the census: the row of the refused project is red.
+- **Ran:** `worker-result.test.ts`, 15 of 15. The branch joins main without a conflict.
+- **Not run by me:** the gate; the real ends with SIGKILL and SIGTERM, which are the author's trial.
