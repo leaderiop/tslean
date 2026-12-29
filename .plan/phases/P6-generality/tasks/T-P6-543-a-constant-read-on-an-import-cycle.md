@@ -134,3 +134,9 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - Mutants by hand of the new lines: three showed code that nothing needs (following the aliases, the check for types, the check for a value without a name); it is taken out. One is alive: `at: by.pos` in place of `Math.max(from.at, by.pos)`. The two differ only for a copy above its own import; I found no program that shows it, since CommonJS throws there while it loads. The stricter place stays.
 - Price: nothing, as before (729 programs, 21724 declarations of our own).
 - Open: the recordings, the report and its digest, once on the head that lands.
+
+### 2026-12-29 obj-O1: the joint head with T-P6-585, 560 and 592, on 4ff052348
+
+- a868d9042a7000864 approved the code at f16a677f3; `done` waits for this head.
+- The living mutant now rests on a run: four programs with a copy above its own import, as both kinds of modules, with the code and with the mutant. Under CommonJS none loads in Node and all are refused. As ES modules the three that are right in every order are extracted, and the one on a cycle, which loads in one order of three, is refused. The mutant gives the same eight answers.
+- The move changed code in one place: `module-init.ts` hands `readUnderAKey` the new `visible` of T-P6-585 in the line that this task had changed. The list of the panic sweep is measured again: two pairs fewer.

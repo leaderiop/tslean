@@ -159,3 +159,7 @@ Four rows of types-that-lie.test.ts say this now in place of the old answers, an
 **Looked for lines that the join lost**, with the changes of 164f5b030..9890d8538 and 7372544f6..this head, line by line: every line of the stack that is gone stands in `refusals`/`verdict`, in an import, or in the list of the panic sweep; every line of this task that is gone stands in the places of the table, or is in `syntax-shape.ts` by T-P6-461 already.
 
 **Tests**, on the join before T-P6-458 left the stack: `packages/front/test`, mutation-scope and builtin-facts-guard, 17,338 of 17,343, with the whole panic sweep. The five red ones are red on the stack without this task too. One of them is a line of T-P6-455 that the stack lost (`h.Reflect.get(Array, k)`), which is repaired there. The recordings, the report and its digest are made on the repaired head.
+
+### 2026-12-29 obj-O1: the joint head with T-P6-585, 592 and 543, on 4ff052348
+
+- One real conflict, in `module-init.ts`: this task judges in rounds (`refusals`), and T-P6-585 changed the answer that was built around the old way. `verdict` now takes T-P6-585's rule: the reads refuse only where the source shows that the program makes the name (`textPlaces`), else the calls and the places that could make it are named (`calls`, `keys`). The rounds are unchanged.
