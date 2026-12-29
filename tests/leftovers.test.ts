@@ -45,9 +45,9 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     mkdirSync(path.join(dir, "tests"))
     writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n')
     const lib = (name: string) => JSON.stringify(path.join(REPO, "scripts/lib", name))
-    writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { isolate: false, pool: "threads", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
-    const test = (name: string, seconds: string) =>
-      writeFileSync(path.join(dir, `tests/${name}.test.ts`), `import { spawn } from "node:child_process"\nimport { writeFileSync } from "node:fs"\nimport { expect, it, vi } from "vitest"\nit("t", () => {\n  const child = spawn("sleep", ["${seconds}"], { stdio: "ignore", detached: true })\n  child.unref()\n  writeFileSync("${name}.pid", String(child.pid))\n  expect(1).toBe(1)\n})\n`)
+    writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${lib("leftovers-global.mjs")}], projects: [{ extends: true, test: { name: "unit", include: ["tests/*.test.ts"], setupFiles: [${lib("leftovers-setup.mjs")}] } }] } }\n`)
+    const test = (name: string, seconds: string, stdio = "ignore") =>
+      writeFileSync(path.join(dir, `tests/${name}.test.ts`), `import { spawn } from "node:child_process"\nimport { readFileSync, writeFileSync } from "node:fs"\nimport { expect, it } from "vitest"\nit("t", () => {\n  const child = spawn("sleep", ["${seconds}"], { stdio: "${stdio}", detached: true })\n  child.unref()\n  writeFileSync("${name}.pid", String(child.pid))\n  expect(readFileSync("/proc/self/environ", "utf8"), "the worker is not what a test leaves").not.toContain(process.env.${MARK}.split(":")[0])\n})\n`)
     const run = () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run"], { cwd: dir, encoding: "utf8" })
       return { status, out: stripVTControlCharacters(stdout + stderr) } // colours, when this file runs alone
@@ -56,7 +56,8 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     test("two", "1")
     expect(run()).toMatchObject({ status: 0, out: expect.not.stringContaining("LEFT ALIVE") })
     test("one", "601")
-    test("two", "602")
+    // It holds the output of the worker, for whose end vitest waits after the look for what is left.
+    test("two", "602", "inherit")
     const { status, out } = run()
     expect(out).toContain("Tests  2 passed")
     expect(out).toContain("LEFT ALIVE 2 processes")
