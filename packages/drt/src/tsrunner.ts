@@ -164,7 +164,7 @@ export interface TsRunner {
    * exceeds `settleMs` is cut where the bound falls. A `per-call` worker settles after posting its reply; a `per-module`
    * worker settles when `settle()` is called, once, after the last call, and a fault raised after a call replied and
    * before the next one is placed after the first. NOT observable: a timer or request that completes later than
-   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), work that Node does not list as an active resource (`crypto.pbkdf2`), and anything raised after `settle()`/`close()`.
+   * `settleMs`, something other than a timer that the module `unref()`s (a socket, a child process), and anything raised after `settle()`/`close()`.
    *
    * A call's outcome NEVER depends on its settle (F6): the worker posts the finished reply first and the runner holds it
    * until the settle ends. If the module's own timer exits the worker or blocks it during the settle, the call still
@@ -182,7 +182,7 @@ export interface TsRunner {
    * by then are in `faults()`. A no-op for `per-call` (every call settled before its reply) and after `close`. Never rejects. */
   settle(): Promise<void>
   /** The largest number of timers or requests the module still held when a settle reached its bound (0: every settle ended
-   * because nothing was pending; an `unref()`ed timer is not counted). Those are the resources whose later fault is NOT observable. */
+   * because nothing was pending; what Node does not list counts as one, T-P6-616). Those are the resources whose later fault is NOT observable. */
   pendingAtBound(): number
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
@@ -219,6 +219,7 @@ const defer = setImmediate
 const post = parentPort.postMessage.bind(parentPort)
 const onProcess = process.on.bind(process)
 const resourcesOf = process.getActiveResourcesInfo.bind(process)
+const { apply: callOf } = Reflect
 const pause = setTimeout
 const clock = performance.now.bind(performance)
 const listenersOf = process.listeners.bind(process)
@@ -232,6 +233,45 @@ const origins = workerData.origins ? new AsyncLocalStorage() : null
 const originOf = () => origins?.getStore()
 const during = origins === null ? (_, act) => act() : origins.run.bind(origins)
 const beatEvery = setInterval
+const calm = clearInterval
+const holdPort = parentPort.ref.bind(parentPort)
+const leavePort = parentPort.unref.bind(parentPort)
+// What the module started and does not hold the event loop with (T-P6-616): nothing in Node names it, and its throw would be gone with the worker. Each of them has
+// one way in, which is counted: \`unref()\` of a timer or an immediate, \`AbortSignal.timeout\`, \`Atomics.waitAsync\`.
+let loose = []
+const looseLeft = () => {
+  if (loose.length === 0) return 0
+  const open = []
+  for (const one of loose) if (one.isOpen()) open[open.length] = one
+  loose = open
+  return open.length
+}
+// Counts what \`holder[name]\` gives, and returns the method that does not: the worker's own timers take that one.
+const counted = (holder, name, openOf) => {
+  const own = holder[name]
+  const count = (made) => {
+    const isOpen = openOf(made)
+    if (isOpen === null) return made
+    for (const one of loose) if (one.made === made) return made
+    loose[loose.length] = { made, isOpen }
+    return made
+  }
+  const { [name]: value } = { [name](...args) { return count(callOf(own, this, args)) } }
+  Object.defineProperty(holder, name, { ...Object.getOwnPropertyDescriptor(holder, name), value })
+  return own
+}
+const unrefOf = (made) => counted(Object.getPrototypeOf(made), "unref", (one) => () => !one._destroyed && !one.hasRef())
+const [timer, immediate] = [pause(() => {}, 0), defer(() => {})]
+const [letTimerGo, letImmediateGo] = [unrefOf(timer), unrefOf(immediate)]
+calm(timer)
+clearImmediate(immediate)
+counted(AbortSignal, "timeout", (signal) => () => !signal.aborted)
+if (Atomics.waitAsync !== undefined) counted(Atomics, "waitAsync", ({ async, value }) => {
+  if (!async) return null
+  let open = true
+  value.then(() => { open = false })
+  return () => open
+})
 // The system's number of this thread, by which the runner can read its processor time when it does not answer (left-threads.ts). Linux has one.
 try { store(workerData.ledger, ${LEDGER.thread}, toBig(require("node:fs").readlinkSync("/proc/thread-self").split("/").pop())) } catch {}
 // The cache for what Node makes of the program's text (compile-cache.ts). The runner's first worker writes it when it has loaded: Node writes when a stopped
@@ -404,15 +444,45 @@ function endPhase() {
   return total
 }
 // While a call waits the thread uses no processor: the beat counts that time. Unref'd: it holds nothing open, and no settle sees it.
-beatEvery(credit, BEAT_MS).unref()
+callOf(letTimerGo, beatEvery(credit, BEAT_MS), [])
 // The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until it was given \`ms\` (the beat counts, so to within BEAT_MS). A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
 // The worker's own port (the one the calls arrive on) is always held and is not the module's.
-const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").length
+const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").length + looseLeft()
+// Whether nothing at all keeps the event loop going (T-P6-616). The list above does not name each thing that does: \`crypto.pbkdf2\`, \`crypto.subtle\`, \`zlib.gzip\`, an
+// open MessageChannel. So the worker lets go of its own port, and Node says \`beforeExit\` when nothing else is left; the port is taken back there, and the worker
+// goes on. When something is left, the loop makes another round: an immediate that is queued by another one runs one round later. None of them holds
+// the loop, and no clock decides; the interval only wakes a loop that waits.
+let word = null
+const emitOf = process.emit
+// The listeners of the module for \`beforeExit\` do not run for this question.
+process.emit = function emit(...args) {
+  if (args[0] !== "beforeExit" || word === null) return callOf(emitOf, this, args)
+  const say = word
+  word = null
+  holdPort()
+  // Not from here: a second question in this very moment would end the worker.
+  defer(say, true)
+  return true
+}
+const idle = () => new NativePromise((resolve) => {
+  const wake = callOf(letTimerGo, beatEvery(() => {}, 1), [])
+  word = (quiet) => { calm(wake); resolve(quiet) }
+  const round = (more) => callOf(letImmediateGo, defer(() => {
+    if (word === null) return
+    if (more > 0) return round(more - 1)
+    const say = word
+    word = null
+    holdPort()
+    say(false)
+  }), [])
+  round(2)
+  leavePort()
+})
 async function settle(ms) {
   for (;;) {
     ensureHandlers() // user timers may remove them (process.removeAllListeners) while the worker settles
     await new NativePromise((resolve) => defer(resolve))
-    const held = pending()
+    const held = pending() || (await idle() ? 0 : 1)
     if (held === 0) return 0
     if (given >= ms * 1000) return held
     await new NativePromise((resolve) => pause(resolve, 1))
@@ -423,6 +493,17 @@ let mod
 let loadError = null
 // The first call after which the worker has held something without a break: what it holds is of that call or of a later one. \`null\`: it holds nothing.
 let heldSince = null
+const noteHeld = (since, count) => {
+  heldSince = since
+  if (since !== null) store(workerData.ledger, ${LEDGER.since}, toBig(since))
+  store(workerData.ledger, ${LEDGER.left}, toBig(count))
+}
+/** After the reply to \`call\` is made: what is open then is of this call or of an earlier one, until nothing is. */
+async function look(call) {
+  const count = pending()
+  if (count === 0 && await idle()) noteHeld(null, 0)
+  else noteHeld(heldSince ?? call.id, max(count, 1))
+}
 const queue = []
 let busy = false
 async function drain() {
@@ -431,7 +512,7 @@ async function drain() {
   while (queue.length > 0) {
     const call = queue.shift()
     // Before the phase: the host reads it for a call that has begun. Only an async call can be interrupted by a timer that was left behind.
-    if (call.async || call.services !== undefined) store(workerData.ledger, ${LEDGER.before}, toBig(pending()))
+    if (call.async || call.services !== undefined) store(workerData.ledger, ${LEDGER.before}, toBig(max(pending(), heldSince === null ? 0 : 1)))
     beginPhase(call.phase)
     let reply
     if (loadError !== null) {
@@ -479,10 +560,9 @@ async function drain() {
     // The outcome of a call never depends on its own settle (T-RUN-03 review F6): a per-call worker posts the finished reply FIRST, marked \`held\`, then settles, then posts \`settled\`; whatever the module's timers do while it settles (exit, spin, throw) cannot destroy the reply, which the runner already holds.
     // The macrotask is part of that: what the module queued with setImmediate runs before it. So a per-module worker does the same when the module holds something (T-P6-405), and settles for that one macrotask only.
     const kept = pending()
-    heldSince = kept === 0 ? null : heldSince ?? call.id
-    if (kept > 0) store(workerData.ledger, ${LEDGER.since}, toBig(heldSince))
-    store(workerData.ledger, ${LEDGER.left}, toBig(kept))
-    const holds = call.kind !== "settle" && (workerData.settleMs > 0 || kept > 0)
+    // The list of Node says at once what a call left, but not all of it: \`look\` asks when the reply is safe.
+    if (kept > 0) noteHeld(heldSince ?? call.id, kept)
+    const holds = call.kind !== "settle" && (workerData.settleMs > 0 || heldSince !== null)
     ensureHandlers()
     const send = (message) => {
       try {
@@ -498,15 +578,16 @@ async function drain() {
       send({ ...reply, held: true })
       beginPhase(call.settlePhase)
       await new NativePromise((resolve) => defer(resolve))
-      const left = workerData.settleMs > 0 ? await settle(workerData.settleMs) : undefined
+      const left = workerData.settleMs > 0 ? await settle(workerData.settleMs) : await look(call)
       ensureHandlers()
       post({ id: call.id, settled: true, pending: left })
       continue
     }
-    await new NativePromise((resolve) => defer(resolve))
+    if (call.kind === "settle") await new NativePromise((resolve) => defer(resolve))
+    else await look(call) // the first that leaves something unlisted: only that itself can end the worker before the reply is sent, and then this call says that it died
     if (call.kind === "settle") {
       const left = await settle(call.settleMs)
-      if (left === 0) heldSince = null
+      if (left === 0) noteHeld(null, 0)
       ensureHandlers() // the module's own timers may have removed them again while it settled
       await new NativePromise((resolve) => defer(resolve))
       send({ ...reply, pending: left })

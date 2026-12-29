@@ -918,18 +918,21 @@ the answer is the case's outcome and the block is a runner fault; without one, t
 re-run (§8.5) gave such a case its answer and the block was reported nowhere. For the same reason the runner faults of a time-sensitive
 re-run are faults of the declaration. A worker that *ends* while an `async` case waits is still that case's `harness` failure. The text of
 a block names the settle bound, whichever limit found it. Where Node cannot tell a worker's processor time (§8.5), a block found by
-the next case or by the repetition is a `harness` record: it may be the machine. A block by an `unref()`ed timer while an `async` case
-waits stays hidden, as below.
+the next case or by the repetition is a `harness` record: it may be the machine. A block by a socket or a child process that the module `unref()`s, while an `async` case
+waits, stays hidden, as below.
 A worker the runner stops itself (the end of the
-run, a fresh worker per call, a timeout) leaves no fault. The settle waits for what the event loop still holds, so it does not
+run, a fresh worker per call, a timeout) leaves no fault. The settle waits for what the module left behind. The active resources of Node
+(`process.getActiveResourcesInfo()`) name only a part of that: in a worker not `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip` and an open
+`MessageChannel`, among others. So where they name nothing, the worker lets go of its own port for a moment: Node says `beforeExit` exactly when
+nothing else holds the event loop. Three things throw late and do not hold it, and these are counted where the module starts them: a timer or an
+immediate that it `unref()`s, `AbortSignal.timeout`, and `Atomics.waitAsync`. The same question is asked after each call of a shared worker, so that what a
+stopped worker held is known (T-P6-616). The module's own listeners for `beforeExit` do not run for it. The settle does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a
 timer or request that completes later than the settle bound (for example
-`setTimeout(() => { throw … }, 600)`), a timer the module `unref()`s (the event
-loop does not hold it), work that the active resources of Node (`process.getActiveResourcesInfo()`) do not name, and anything the module raises after its run ends (the
-runner is closed). In a worker they do not name, for example, `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip`, `Atomics.waitAsync` and
-`AbortSignal.timeout`, and on Node 26 not always `fs.readFile` with a callback; a message of a `MessageChannel` or a `BroadcastChannel` and `WebAssembly.compile` are
-not always named when a worker is stopped. For these there is no warning either. A module that still holds a pending timer or I/O request
+`setTimeout(() => { throw … }, 600)`), something other than a timer that the module `unref()`s (a socket, a server, a child process), a callback
+of a `FinalizationRegistry`, and anything the module raises after its run ends (the
+runner is closed). Only the first of these gives a warning. A module that still holds a pending timer or I/O request
 when the settle gives up (an interval, an open server) is **reported**: the
 report's `warnings` carry one deterministic line for it, `<module>: still holds
 N pending timer(s)/request(s) after the 100 ms settle bound; a fault they raise
@@ -937,8 +940,7 @@ later is not observable` (N is the largest count any settle of that module
 saw; a shared worker accumulates the timers of every case), and the `drt:`
 summary line says how many modules do. This is a warning, not a verdict: the
 gate and every count are those of a run without it, and no corpus module holds
-a pending resource, so the committed reports do not carry it. An `unref()`ed
-timer is not held by the event loop and is not counted. The same limits apply to SMT replay (EL-COMP-010 §7). "The
+a pending resource, so the committed reports do not carry it. What Node does not list counts as one, an `unref()`ed timer as itself. The same limits apply to SMT replay (EL-COMP-010 §7). "The
 gate fails on a runner fault" therefore means a runner fault the runner
 observes.
 

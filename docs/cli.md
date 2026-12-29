@@ -294,9 +294,9 @@ The report is `smt-analyze/4` (no timestamps; byte-identical across runs):
     completes within 100 ms of the start of the settle (a settle bound; a
     chain of timers whose total exceeds it is cut). The settle never changes
     the call's outcome: a timer that exits or blocks the worker leaves the TS
-    side `returned` and is a fault. A later timer, an `unref()`ed
-    timer, work that Node does not list as an active resource (for example
-    `crypto.pbkdf2`, `zlib.gzip`, `AbortSignal.timeout`), and anything raised after the replay ends are NOT observable: a
+    side `returned` and is a fault. A timer or request that completes later,
+    something other than a timer that the module `unref()`s (a socket, a child
+    process), and anything raised after the replay ends are NOT observable: a
     module that leaves only such a fault carries none.
 - `summary` gains `translationDivergences`, `leanSkipped` (rows per skip
   class), `leanOutcomes` (rows per Lean side, every key present) and
@@ -327,7 +327,8 @@ earlier call was pending is made once more before that, with the same budget: an
 answer there shows that the timer was the block, which is a runner fault. Two
 limits: an `async` function that needs nearly the whole `--timeout` can be
 reported so beside a harmless timer (a longer `--timeout` ends that), and a
-block by an `unref()`ed timer is not seen while an `async` case waits. A module
+block by something else that the module `unref()`s (a socket, a child process)
+is not seen while an `async` case waits. A module
 whose functions change its own state gets a fresh worker for each call.
 Known limit: nobody looks inside a function that the program declares and does
 not define (`declare function`, a package). When it keeps state between calls,

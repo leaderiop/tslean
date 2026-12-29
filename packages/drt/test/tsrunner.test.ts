@@ -702,12 +702,12 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       }
     })
 
-    it("LIMIT: an unref()ed timer is not held by the event loop and is not observed", async () => {
+    it("an unref()ed timer is waited for and observed, though the event loop does not hold it (T-P6-616)", async () => {
       // The timer is due well inside the settle bound: a settle that counted it would wait for it and observe its fault.
       const runner = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-call", settleMs: HANG_BOUND_MS })
       opened.push(runner)
       expect(values(await runner.run([call("leakyUnref", scaled(50))]))).toEqual([9])
-      expect(runner.faults()).toEqual([])
+      expect(runner.faults()).toEqual([{ message: "unref", afterCall: -1, call: 0 }])
       runner.close()
     })
 
@@ -920,7 +920,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     // Gap A: what was still pending at the bound is reported.
     describe("pendingAtBound: resources still held when the settle gave up", () => {
       for (const isolation of ["per-call", "per-module"] as const) {
-        it(`an interval is counted, a clean module and an unref()ed interval are not (${isolation})`, async () => {
+        it(`an interval is counted, an unref()ed one too, a clean module is not (${isolation})`, async () => {
           const held = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation, settleMs: 40 })
           opened.push(held)
           await held.run([call("leakyInterval", scaled(10))])
@@ -937,7 +937,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
           opened.push(unref)
           await unref.run([call("leakyIntervalUnref", scaled(10))])
           await unref.settle()
-          expect(unref.pendingAtBound(), "an unref()ed timer is not seen (documented)").toBe(0)
+          expect(unref.pendingAtBound()).toBe(1)
           unref.close()
         })
       }

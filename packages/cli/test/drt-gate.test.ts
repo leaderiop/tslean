@@ -501,19 +501,19 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
   }, 180000)
 
   // Gap A: a module that still holds a timer or request at the settle bound gets one deterministic warning; the verdict does not move.
-  it("a module that holds an interval gets a `pending` warning (once per module, whatever its isolation); an unref()ed interval is not seen; the verdict and counts are those of a clean run", async () => {
+  it("a module that holds an interval gets a `pending` warning (once per module, whatever its isolation); an unref()ed interval counts too; the verdict and counts are those of a clean run", async () => {
     for (const mutatesCaptures of [false, true]) {
       const report = await run([settleFn("leakyInterval", { mutatesCaptures }), settleFn("leakyUnrefInterval", { mutatesCaptures })], 3)
-      // A shared worker holds the interval of every case (3); a per-call worker is recycled after each case and holds one.
-      const held = mutatesCaptures ? 1 : 3
+      // A shared worker holds the interval of every case (3 of each function); a per-call worker is recycled after each case and holds one.
+      const held = mutatesCaptures ? 1 : 6
       expect(report.warnings.filter((w) => w.includes("pending timer(s)")), String(mutatesCaptures)).toEqual([`drt/settle.ts: still holds ${held} pending timer(s)/request(s) after the 100 ms settle bound; a fault they raise later is not observable`])
       expect(report.verdict).toBe("pass")
       expect(report.divergences).toEqual([])
       expect(summaryLine(report)).toContain("(1 module(s) still hold pending timers past the settle bound")
     }
     const unrefOnly = await run([settleFn("leakyUnrefInterval"), fnOf("m.ts", "clean")], 3)
-    expect(unrefOnly.warnings.filter((w) => w.includes("pending timer(s)"))).toEqual([])
-    expect(summaryLine(unrefOnly)).not.toContain("pending")
+    expect(unrefOnly.warnings.filter((w) => w.includes("pending timer(s)"))).toEqual([expect.stringContaining("drt/settle.ts: still holds 3 pending timer(s)")])
+    expect(unrefOnly.verdict).toBe("pass")
   }, 120000)
 
   it("process shards keep the pending warning when merged", async () => {
