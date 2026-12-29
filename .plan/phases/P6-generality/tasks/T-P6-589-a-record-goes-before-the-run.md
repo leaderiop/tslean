@@ -36,6 +36,8 @@ touches:
   - "tests/check-order.test.ts"
   - "tests/test-record.test.ts"
   - "tests/support/reuse-repository.ts"
+  - "tests/blocking-calls-guard.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
