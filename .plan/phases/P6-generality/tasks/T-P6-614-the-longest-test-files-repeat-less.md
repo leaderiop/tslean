@@ -35,6 +35,8 @@ touches:
   - "spec/changes/CCR-EL-614.md"
   - "spec/components/013-tsl-report.md"
   - "tests/gate-table.test.ts"
+  - "tests/test-tree-purity.test.ts"
+  - "tests/translate-front-free-guard.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
