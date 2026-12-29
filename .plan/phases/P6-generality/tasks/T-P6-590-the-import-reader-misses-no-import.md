@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
+  - "scripts/check-gate-readers.mjs"
   - "tests/test-record.test.ts"
   - "tests/import-reader.test.ts"
   - "vitest.config.ts"
