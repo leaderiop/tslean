@@ -166,3 +166,6 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
   3. The entry names where the text begins (the class, the `catch`), not where it is cut.
 - Open: `Object.prototype.toString.call(x)` is known by its spelling, so a program with an `Object` of its own is not told apart there; the source of its functions has a place all the same.
 - Next: a868d9042a7000864 reads `text-harmless.ts` first: each name in it is an answer "it cannot". Then the constant evaluator in `text-makers.ts` (`#compute`, `isSure`).
+
+### 2026-12-29T05:04Z · obj-O6 · review (a correction)
+- The entry above says 60 mistakes by hand; it was 58, of which 57 are found and one gives the same program.
