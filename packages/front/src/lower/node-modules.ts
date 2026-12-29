@@ -10,8 +10,6 @@ const WHOLLY: ReadonlySet<string> = new Set([
   // Their contexts load native code (`setClientCertEngine`), and nobody documents them.
   "_tls_common",
   "_tls_wrap",
-  // The child opens the debugger of its parent by a signal, attaches and stops it. `cluster` starts children.
-  "child_process",
   "cluster",
   // A subscriber of `tracing:module.import:asyncEnd` gets the module that was loaded.
   "diagnostics_channel",
@@ -28,8 +26,6 @@ const WHOLLY: ReadonlySet<string> = new Set([
   "repl",
   // It runs a text.
   "vm",
-  // A `Worker` runs a text or a file and attaches the debugger to the main thread.
-  "worker_threads",
 ])
 
 /** Modules with some such export: the whole object of each module of Node is followed (`isOfNode`). The memory under a small `Buffer` is shared by all of them, and
@@ -124,8 +120,12 @@ export function memberOfNode(specifier: string, member: string): "free" | "whole
 export const isDebugger = (specifier: string): boolean => DEBUGS.has(nameInNode(specifier) ?? "")
 /** The module starts another process or thread. What runs there can open the debugger of this one, and names nothing of the project (T-P6-521). */
 export const startsCode = (specifier: string): boolean => ["child_process", "cluster", "worker_threads"].includes(nameInNode(specifier) ?? "")
-/** Whether the text of a file can name one: a cheap question before the code is read. A backslash can write any letter. */
-export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi|\\/.test(text)
+/** Whether the text of a file can name one, or send the signal that opens it: a cheap question before the code is read. A backslash can write any letter. */
+export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi|kill|\\/.test(text)
+/** The text of a program names one as a module, in quotes (T-P6-521). A text that hides the name is not followed: the condition of `unread-code.ts` names its place. */
+export const namesDebugger = (code: string): boolean => [...code.matchAll(/(["'`])((?:node:)?[a-z/]+)\1/g)].some(([, , name]) => isDebugger(name!))
+/** The signal that opens the debugger of a process of Node: by its name, by its number on Linux, and by the one on macOS. */
+export const OPENS_DEBUGGER: ReadonlySet<string> = new Set(["SIGUSR1", "10", "30"])
 
 /** Whether the text of a file can name such an option. */
 export const mayNameEngine = (text: string): boolean => /clientCertEngine|privateKeyEngine|\\/.test(text)

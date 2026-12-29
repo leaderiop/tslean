@@ -10,7 +10,7 @@ import { builtinRefOfOrigin, builtinRow, catalogueRows } from "@ts-lean/tsir/bui
 import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
-import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
+import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, namesDebugger, OPENS_DEBUGGER, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
 import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
@@ -2278,14 +2278,121 @@ class ModuleInitAnalysis {
     const queue: Node[] = [unit.node]
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
       pushAll(queue, children(node))
+      if (node.kind === SyntaxKind.NewExpression && this.runsDebugger(node, strip((node as unknown as { readonly expression: Node }).expression))) return node
       if (node.kind !== SyntaxKind.CallExpression) continue
       const view = node as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
       const callee = strip(view.expression)
       const asks = callee.kind === SyntaxKind.ImportKeyword || textOf(callee) === "require" || writtenMember(callee) === "getBuiltinModule" || textOf(callee) === "getBuiltinModule"
       const names = asks && view.arguments[0] !== undefined ? this.stringKeys(strip(view.arguments[0])) : undefined
-      if (names?.some(isDebugger) === true) return node
+      if (names?.some(isDebugger) === true || this.runsDebugger(node, callee)) return node
+      // `process.kill(pid, "SIGUSR1")`: written out, or in a `const`.
+      if (writtenMember(callee) === "kill" && !this.declaredByProgram("kill", callee) && this.signalsOf(view.arguments)?.some((signal) => OPENS_DEBUGGER.has(signal)) === true) return node
     }
     return undefined
+  }
+
+  /** `call` runs a text that names a debugger: `eval`, Function, `node:vm`, a `Worker`, another process. The text stands there, in a list or an object, or
+   * in a `const`. */
+  private runsDebugger(call: Node, callee: Node): boolean {
+    let from = callee
+    // `(0, eval)(text)`.
+    while (from.kind === SyntaxKind.BinaryExpression) from = strip((from as unknown as { readonly right: Node }).right)
+    const named = writtenMember(from) ?? textOf(from) ?? ""
+    while (from.kind === SyntaxKind.PropertyAccessExpression) from = ownerOf(from)
+    const module = from.kind === SyntaxKind.Identifier ? this.nodeValue(from)?.module.replace(/^node:/, "") : undefined
+    if (!["eval", "Function"].includes(named) && !["vm", "worker_threads", "child_process"].includes(module ?? "")) return false
+    const queue = [...((call as unknown as { readonly arguments?: readonly Node[] }).arguments ?? [])]
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      if (this.stringKeys(at)?.some(namesDebugger) === true) return true
+      const value = strip(at)
+      if (value.kind === SyntaxKind.ArrayLiteralExpression) queue.push(...children(value))
+      if (value.kind === SyntaxKind.TemplateExpression && namesDebugger(value.getText())) return true
+    }
+    return false
+  }
+
+  /** The signals that a call of `kill` can send; `undefined`: one that the source does not show. Without a signal it is SIGTERM. */
+  private signalsOf(args: readonly Node[], follows = true): readonly string[] | undefined {
+    if (args.some(({ kind }) => kind === SyntaxKind.SpreadElement)) return undefined
+    return args[1] === undefined ? [] : this.signalsIn(args[1], follows)
+  }
+
+  private signalsIn(given: Node, follows: boolean): readonly string[] | undefined {
+    const at = strip(given)
+    if (at.kind === SyntaxKind.NumericLiteral) return [String(Number(textOf(at)))]
+    if (at.kind === SyntaxKind.Identifier && textOf(at) === "undefined" && this.isGlobal(at)) return []
+    if (at.kind === SyntaxKind.ConditionalExpression) {
+      const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
+      const [one, other] = [this.signalsIn(view.whenTrue, follows), this.signalsIn(view.whenFalse, follows)]
+      return one === undefined || other === undefined ? undefined : [...one, ...other]
+    }
+    const names = this.stringKeys(at, true)
+    if (names !== undefined) return names
+    const values = at.kind === SyntaxKind.Identifier ? this.constValues(at) : undefined
+    if (values !== undefined && values.length > 0 && values.every((value) => strip(value).kind === SyntaxKind.NumericLiteral)) return values.map((value) => String(Number(textOf(strip(value)))))
+    const [parameter, ...more] = at.kind === SyntaxKind.Identifier && follows ? this.declarationsAt(at) : []
+    return parameter?.kind === SyntaxKind.Parameter && more.length === 0 ? this.signalsGiven(parameter) : undefined
+  }
+
+  /** What the parameter of a function can be, where every use of the function is a call that shows it: the function is one of this file and no other
+   * file has it, it is never a value, and its body does not give the parameter another one. One step only: what a call gives is no parameter again. */
+  private signalsGiven(parameter: Node): readonly string[] | undefined {
+    const own = parameter.parent!
+    const view = parameter as unknown as { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node }
+    const held = own.kind === SyntaxKind.FunctionDeclaration ? own : own.parent
+    const isHeld = own.kind === SyntaxKind.FunctionDeclaration || ((own.kind === SyntaxKind.ArrowFunction || own.kind === SyntaxKind.FunctionExpression) && held?.kind === SyntaxKind.VariableDeclaration && bindingKind(held.parent!) === "const")
+    const file = own.getSourceFile() as SourceFile
+    const name = (held as unknown as { readonly name?: Node } | undefined)?.name
+    if (!isHeld || name?.kind !== SyntaxKind.Identifier || view.dotDotDotToken !== undefined || !isModule(file) || view.name.kind !== SyntaxKind.Identifier) return undefined
+    const statement = own.kind === SyntaxKind.FunctionDeclaration ? own : held!.parent!.parent!
+    if (hasModifier(statement, SyntaxKind.ExportKeyword)) return undefined
+    const index = (own as unknown as { readonly parameters: readonly Node[] }).parameters.findIndex((each) => same(each, parameter))
+    const found: string[] = []
+    const queue: Node[] = [file]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      pushAll(queue, children(node))
+      if (node.kind !== SyntaxKind.Identifier) continue
+      const text = textOf(node)
+      const isInside = node.pos >= own.pos && node.end <= own.end
+      if (isInside && (text === "arguments" || text === "eval" || (text === textOf(view.name) && isGivenAValue(node)))) return undefined
+      if (text !== textOf(name) || same(node, name)) continue
+      // Another thing with the same name, a member too, is not asked for: then the parameter is not known.
+      const call = outerOf(node).parent as (Node & { readonly expression?: Node; readonly arguments?: readonly Node[] }) | undefined
+      if (call?.kind !== SyntaxKind.CallExpression || !same(call.expression, outerOf(node)) || call.arguments!.slice(0, index + 1).some(({ kind }) => kind === SyntaxKind.SpreadElement)) return undefined
+      const given = call.arguments![index] ?? view.initializer
+      const signals = given === undefined ? [] : this.signalsIn(given, false)
+      if (signals === undefined) return undefined
+      found.push(...signals)
+      if (view.initializer !== undefined) {
+        const missing = this.signalsIn(view.initializer, false)
+        if (missing === undefined) return undefined
+        found.push(...missing)
+      }
+    }
+    return found
+  }
+
+  /** The call of `kill` at `access` opens no debugger: the source shows its signals, or it is of a child process that the source shows. */
+  private killsOnly(access: Node): boolean {
+    const callee = outerOf(access)
+    const call = callee.parent as (Node & { readonly expression?: Node; readonly arguments?: readonly Node[] }) | undefined
+    if (call?.kind !== SyntaxKind.CallExpression || !same(call.expression, callee)) return false
+    const owner = access.kind === SyntaxKind.PropertyAccessExpression ? strip(ownerOf(access)) : undefined
+    if (owner !== undefined && this.isChild(owner)) return true
+    const signals = this.signalsOf(call.arguments!)
+    return signals !== undefined && !signals.some((signal) => OPENS_DEBUGGER.has(signal))
+  }
+
+  /** A call of a function that starts a process, or a `const` that holds what it gives. */
+  private isChild(value: Node): boolean {
+    if (value.kind === SyntaxKind.CallExpression) {
+      const callee = strip((value as unknown as { readonly expression: Node }).expression)
+      const held = callee.kind === SyntaxKind.PropertyAccessExpression ? this.nodeValue(strip(ownerOf(callee))) : callee.kind === SyntaxKind.Identifier ? this.nodeValue(callee) : undefined
+      const member = held?.member ?? (callee.kind === SyntaxKind.PropertyAccessExpression ? writtenMember(callee) : undefined)
+      return held?.module.replace(/^node:/, "") === "child_process" && ["spawn", "fork", "exec", "execFile"].includes(member ?? "")
+    }
+    const values = value.kind === SyntaxKind.Identifier ? this.constValues(value) : undefined
+    return values !== undefined && values.length > 0 && values.every((each) => strip(each).kind === SyntaxKind.CallExpression && this.isChild(strip(each)))
   }
 
   /** The names among these that hand out a loader. One that is only a type does not; the checker is asked for a name that would count. */
@@ -2354,7 +2461,7 @@ class ModuleInitAnalysis {
           return !isRead || call?.kind !== SyntaxKind.CallExpression || !same(call.expression, callee) || this.wholeCounts(module, call) || (call.arguments ?? []).some((argument) => this.mayReadThis(argument))
         }
         case "counts":
-          return true
+          return member !== "kill" || !isRead || !this.killsOnly(read)
       }
     })
   }
@@ -2452,6 +2559,7 @@ class ModuleInitAnalysis {
     if (member === "module" && this.usesNodeTest() && writtenMember(ownerOf(access)) === "mock" && !this.declaredByProgram(member, access)) return true
     const ofTest = LOADING_MEMBERS_OF_TEST.has(member)
     if (!ofTest && !LOADING_MEMBERS_NOT_OF_PROGRAM.has(member)) return false
+    if (member === "kill" && this.killsOnly(access)) return false
     const declarations = this.declarationsOfMember(member, access)
     return ofTest ? declarations.some((declaration) => isNodeTest(textOf(moduleOfNode(declaration)))) : !this.declaredByProgram(member, access)
   }
@@ -3877,6 +3985,15 @@ function readsThis(code: Node): boolean {
 }
 
 const isNodeTest = (module: string | undefined): boolean => module === "node:test" || module === "test"
+
+/** `x = …`, `x += …`, `x++`, a pattern or the head of a loop that gives `x` a value. */
+function isGivenAValue(name: Node): boolean {
+  if (isAssignmentTarget(name) || storedInto(name)) return true
+  const at = outerOf(name)
+  const parent = at.parent as (Node & { readonly left?: Node; readonly operatorToken?: Node; readonly operator?: SyntaxKind }) | undefined
+  if (parent?.kind === SyntaxKind.PostfixUnaryExpression || parent?.kind === SyntaxKind.PrefixUnaryExpression) return parent.operator === SyntaxKind.PlusPlusToken || parent.operator === SyntaxKind.MinusMinusToken
+  return parent?.kind === SyntaxKind.BinaryExpression && same(parent.left, at) && parent.operatorToken!.kind >= SyntaxKind.FirstAssignment && parent.operatorToken!.kind <= SyntaxKind.LastAssignment
+}
 
 /** The expression with the casts, brackets and `await` around it. */
 function outerOf(value: Node): Node {

@@ -52,7 +52,8 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
   ["assert/strict", OF_ASSERT],
   ["async_hooks", names("AsyncLocalStorage AsyncResource asyncWrapProviders executionAsyncId triggerAsyncId")],
   ["buffer", names("Blob Buffer File INSPECT_MAX_BYTES SlowBuffer atob btoa constants isAscii isLatin1 isUtf8 kMaxLength kStringMaxLength resolveObjectURL transcode")],
-  ["child_process", names("")],
+  // What runs in the other process is code that nobody read (`unread-code.ts`).
+  ["child_process", names("ChildProcess exec execFile execFileSync execSync fork spawn spawnSync")],
   ["cluster", names("isMaster isPrimary isWorker")],
   [
     "console",
@@ -285,7 +286,7 @@ export const HARMLESS_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Ma
   [
     "worker_threads",
     names(
-      "BroadcastChannel MessageChannel MessagePort SHARE_ENV getEnvironmentData isInternalThread isMainThread isMarkedAsUntransferable locks " +
+      "BroadcastChannel MessageChannel MessagePort SHARE_ENV Worker getEnvironmentData isInternalThread isMainThread isMarkedAsUntransferable locks " +
       "markAsUncloneable markAsUntransferable moveMessagePortToContext parentPort postMessageToThread receiveMessageOnPort resourceLimits " +
       "setEnvironmentData threadId threadName workerData",
     ),
