@@ -68,7 +68,7 @@ export function takenBy(tree, file) {
     const to = resolveImport(tree, file, specifier)
     if (to === null || !to.startsWith(FRONT)) continue
     if (!types && (!DOORS.has(to) || names === null || names.some((name) => !NOTED.has(name)))) beside.add(to)
-    code += `${text.slice(from, Math.max(from, start))};`
+    code += `${text.slice(from, start)};`
     from = Math.max(from, end)
   }
   code += text.slice(from)
