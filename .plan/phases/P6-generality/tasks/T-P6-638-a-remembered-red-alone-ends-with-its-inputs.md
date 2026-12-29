@@ -3,7 +3,7 @@ id: T-P6-638
 title: "A remembered \"red alone\" ends when a file that the red run read has changed"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-29T16:24Z
 size: S
@@ -44,10 +44,20 @@ The record of such a file names the test file only (`looks: [file]`). So a repai
 4. In the same branch, after T-P6-622 is on main: correct the sentence of its handoff about `check-order`. The red runs of `memory-scope` at d7ad5ec5d and b3f62088c stay named there as not explained.
 
 ## Acceptance criteria
-- [ ] A row where the repaired script ends the verdict, and one where an unrelated file does not
-- [ ] A script that is repaired between the red run and the end of the check ends it too
-- [ ] The 3 days stay as the upper limit
-- [ ] The handoff of T-P6-622 is corrected
-- [ ] The handoff says whether the landing ends the kept results of the machine
+- [x] A row where the repaired script ends the verdict, and one where an unrelated file does not
+- [x] A script that is repaired between the red run and the end of the check ends it too
+- [x] The 3 days stay as the upper limit
+- [x] The handoff of T-P6-622 is corrected
+- [x] The handoff says whether the landing ends the kept results of the machine
 
 ## Handoff log
+
+### 2026-12-29T19:04Z · obj-O3 (a091-successor-2) · claimed → review
+- **Did:** the record of a file that was red alone and green in vitest now holds what the red run read, with the inputs as they were right after that run. A change of one of them ends the verdict, as it ends a kept green result; the 3 days stay as the upper limit.
+- **Nothing is remembered** when nobody knows what the run read (the log is not whole, a list cannot be made, a build of Lean is not that of its sources), or when a file of the repository changed during the run, also one that came into a listed folder or left it. The file then runs alone again in the next check.
+- **The landing ends all kept results of the machine:** `scripts/lib/test-record.mjs` is in the key of every test file. The first check after it runs every file.
+- **Limit:** what git does not know, a file outside the repository or an ignored one, is held as it is after the run, which may not be what the run saw. Only its next change ends the verdict.
+- **Rebase over T-P6-634:** its `once`, called up to three times, stays as it is. What is remembered comes from the first run, not from the two that only say whether it is a miss for T-P6-580.
+- **Rows:** in `tests/test-reuse.test.ts`, `tests/declared-inputs.test.ts` and `tests/test-record.test.ts`. Each was red without its part of the repair (before the rebase).
+- **Commands, on the rebased code over 1c0d0dd1b:** vitest on the six `test-reuse*` files, declared-inputs, test-record, noted-extractions and shadow-extractions: 453 of 458 green. The five red ones are rows of shadow-extractions, red on main too in that order of files, repaired in T-P6-650, on which this branch stands. `check-test-types` ok, `typecheck:packages` ok. `check-lost-lines`: the hunks that it names were read, and are the change itself.
+- **Not run:** the gate, and `pnpm check`.

@@ -87,3 +87,8 @@ No test file runs twice in a check because it is red alone, and none runs becaus
 - **Commands:** `node scripts/test-record.mjs run --jobs 2` on check-order, step-record, memory-scope, load-flakes, declared-inputs, test-reuse and drt-mutation-key: exit 0, 384 tests.
 - **One red run whose cause is not known:** in that run `check-order` was red alone and green in vitest, at a load of about 48, beside another file. Its output is not kept. Alone again, four times: green four times, so it is not the old fault of the clock, which was red each time.
 - **Not run:** the gate, and `pnpm check`.
+
+### 2026-12-29T19:04Z · obj-O3 (a091-successor-2) · done → done, a sentence above is wrong
+- **"One red run whose cause is not known"** (2026-12-29T15:40Z) was no run. The line "`check-order` was red alone and green in vitest" was the verdict of an earlier check, from before this repair, which the reuse remembers for up to 3 days and repeats without a run. `check-order` has not been red alone since the repair. T-P6-638 ends such a verdict when something changes that the red run read.
+- **Compared:** check-order, memory-scope and step-record are red alone in 2 of 2 runs at 1cb0dcd50 and green alone in 2 of 2 at 6f2a2b560.
+- **Still not explained:** two older red runs of `memory-scope`. At d7ad5ec5d the row "nothing is left of those with sessions of their own …" ran into its 60 s; at b3f62088c the row "the program of the row above does not outlive it, also when only the shell is ended …", which waits 10 s.
