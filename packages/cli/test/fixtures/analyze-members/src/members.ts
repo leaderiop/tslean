@@ -1,4 +1,4 @@
-// T-P6-628: declarations with a counterexample. Node can call `field` and four static methods with its values, and none of the others.
+// T-P6-628: declarations with a counterexample. Node can call `field` and three static methods with its values, and none of the others.
 export class Low {
   readonly n: number
   constructor(n: number) {
@@ -34,12 +34,9 @@ class Hidden {
 }
 const inner = (x: number): number => x - 1
 export const outer = (x: number): number => (x > 3 ? inner(x) + Hidden.less(x) : 1)
-/** An object of a class is a record for a caller too: any value with the field has the type. */
-export class Point {
+/** Any caller can write a record with the field. */
+export interface Point {
   readonly n: number
-  constructor(n: number) {
-    this.n = n
-  }
 }
 export const field = (p: Point, x: number): number => p.n - x
 // Functions that nothing calls, so that the solver has an answer: as a parameter, as one that can be left out, and in a record.
