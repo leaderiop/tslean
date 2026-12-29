@@ -3,7 +3,7 @@ id: T-P6-592
 title: "A type predicate that is wrong is named by no assumption of the report"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T01:23Z
 size: S
@@ -136,3 +136,19 @@ A reader sees the proof in the body for none of the entries on qadi and std-semv
 
 - The code is that of 076471d8f; the only conflict was the list of the panic sweep, whose test is green.
 - The row "a value of the library with a member that is `any`" asks `PropertyDescriptor` now. T-P6-504 reads fields by name, so `AggregateError` is refused for its `cause: unknown` first (TSL-E101 where it was TSL-E100).
+
+### 2026-12-29T10:32Z · obj-O1-rev-430 · review → done (head b021363c5)
+
+- **Did**: the code is the one approved at 076471d8f; all six commits are "=" over the move. The design (qadi 6 entries, std-semver 2, tempo 0, zod 0) is accepted by the coordinator.
+- **Acceptance**: each criterion has its rows; the changed recordings have one cause, the new entries.
+- **Tree**: b021363c5 on 214a9c092. The code was read and run on 9b049df8f; from there 46 commits are "=" in range-diff, and no byte of `packages/front`, `packages/tsir`, `packages/translate` differs. Of main came T-P6-612 and T-P6-611, read.
+- **Recordings**: compared with a script of mine, all 79 changed ones: only the content hash and new `a:predicate` / `a:unwritten` entries. One is replaced, its test program changed. In the TSIR goldens seven new `a:predicate`, nothing else. The digest has the hash and the size of the committed report, by my own count.
+- **Probes**: my programs against Node give the same answers as before, but for the order in which a union is printed (T-P6-529).
+- **Mutants**: none by me on this head.
+- **Commands**, on 9b049df8f: `npx tsc -p packages/tsconfig.json` 0; types-that-lie, import-cycles and text-makers 762 passed.
+- **Not run by me**: the whole front suite with the panic sweep (obj-O1: 18224 of 18224) and the translator's (5445 of 5445), both on 9b049df8f; `verify` (956 of 956 PROVEN in the report) and `drt` (227 of 227); the censuses; step 89, which the gate runs; `pnpm check` (deferred to the sentinel, §9.2).
+- **Limits**: the same literal type written twice, and not named once, gets an entry that it does not need.
+- **Valid for**: this head, and one more move if range-diff shows only "=" and no recording, report or digest changes.
+- **Baseline-only**: no
+- **Regenerated artifacts**: recordings, TSIR goldens, DRT report, verify report and digest, by obj-O1
+- **Flakes**: none

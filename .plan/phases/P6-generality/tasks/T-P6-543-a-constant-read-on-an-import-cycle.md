@@ -3,7 +3,7 @@ id: T-P6-543
 title: "A constant read on an import cycle has no value yet, and Lean gives it one"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T18:30Z
 size: M
@@ -140,3 +140,19 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - a868d9042a7000864 approved the code at f16a677f3; `done` waits for this head.
 - The living mutant now rests on a run: four programs with a copy above its own import, as both kinds of modules, with the code and with the mutant. Under CommonJS none loads in Node and all are refused. As ES modules the three that are right in every order are extracted, and the one on a cycle, which loads in one order of three, is refused. The mutant gives the same eight answers.
 - The move changed code in one place: `module-init.ts` hands `readUnderAKey` the new `visible` of T-P6-585 in the line that this task had changed. The list of the panic sweep is measured again: two pairs fewer.
+
+### 2026-12-29T10:32Z · obj-O1-rev-430 · review → done (head b021363c5)
+
+- **Did**: read the two commits that the move changed: the message for a read under a key takes the new `visible` of T-P6-585, and the lists of the sweep and of the mutation scope are joined. The rest is the code approved at f16a677f3.
+- **Acceptance**: the program is refused with both kinds of modules, a cycle that reads nothing is accepted, nothing is newly refused in fixtures and libraries (counted by obj-O1).
+- **Tree**: b021363c5 on 214a9c092. The code was read and run on 9b049df8f; from there 46 commits are "=" in range-diff, and no byte of `packages/front`, `packages/tsir`, `packages/translate` differs. Of main came T-P6-612 and T-P6-611, read.
+- **Recordings**: compared with a script of mine, all 79 changed ones: only the content hash and new `a:predicate` / `a:unwritten` entries. One is replaced, its test program changed. In the TSIR goldens seven new `a:predicate`, nothing else. The digest has the hash and the size of the committed report, by my own count.
+- **Probes**: my five scripts give the same answers as before, line by line. 100 random programs (seed 40417), with both kinds of modules: none accepted with another answer than Node's.
+- **Mutants**: none by me on this head. The living one (`at: by.pos`) is accepted: four programs in both kinds of modules give the same eight answers with it.
+- **Commands**, on 9b049df8f: `npx tsc -p packages/tsconfig.json` 0; types-that-lie, import-cycles and text-makers 762 passed.
+- **Not run by me**: the whole front suite with the panic sweep (obj-O1: 18224 of 18224) and the translator's (5445 of 5445), both on 9b049df8f; `verify` (956 of 956 PROVEN in the report) and `drt` (227 of 227); the censuses; step 89, which the gate runs; `pnpm check` (deferred to the sentinel, §9.2).
+- **Limits**: exports of a CommonJS file that are written later are T-P6-609.
+- **Valid for**: this head, and one more move if range-diff shows only "=" and no recording, report or digest changes.
+- **Baseline-only**: no
+- **Regenerated artifacts**: recordings, TSIR goldens, DRT report, verify report and digest, by obj-O1
+- **Flakes**: none

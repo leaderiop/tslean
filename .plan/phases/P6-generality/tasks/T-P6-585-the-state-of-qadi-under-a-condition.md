@@ -260,3 +260,9 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - Baseline-only: no
 - Regenerated artifacts: `.reports/tsl/census/qadi.json`, by obj-O6
 - Flakes: none
+
+### 2026-12-29T10:32Z · obj-O1-rev-430 · done holds on b021363c5
+
+- The commits are "=" from 5652d133a to 4ff052348 and on to 214a9c092 (my entry has other lines around it). The join with T-P6-560 is in `verdict` of `module-init.ts` and right: a read refuses only where the source shows that the program makes the name.
+- My programs c, d, e and f of the review give the same answers as before. 22 new ones that make the name, 21 of them behind a type that lies, are all refused.
+- The qadi census is the file of the approved head, 112 of 986 (counted again by obj-O1). Step 89 stays open until the gate has run it.

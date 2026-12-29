@@ -3,7 +3,7 @@ id: T-P6-560
 title: "A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T21:30Z
 size: M
@@ -171,3 +171,20 @@ Four rows of types-that-lie.test.ts say this now in place of the old answers, an
 - `ts-lean drt --profile pr`: 227 of 227 functions agree, 44007 cases; five hashes of the TSIR change. `ts-lean verify --gate`: pass, 956 of 956 theorems PROVEN, 334 of 394 declarations end to end; the digest gets the 7 entries.
 - qadi: 112 of 986 extracted, the file that T-P6-585 committed. Generality, `--corpus generality`: no file changes. TSL-C3 139 of 525 (26.48 %); extracted std-semver 29, tempo 67, zod 18.
 - Step 89 is run by the gate (`generality-proofs`).
+
+### 2026-12-29T10:32Z · obj-O1-rev-430 · review → done (head b021363c5)
+
+- **Did**: read the join with T-P6-585 in `module-init.ts` (`verdict`): the first round is judged without the reads; they refuse only where the source shows that the program makes the name, else calls and places are named; the second judgement, which believes no type, still adds what it refuses more. Four rows about called reads expect the rule of T-P6-585 now: right, a cast of the key proves nothing, so the condition carries the read and names it.
+- **Acceptance**: the 45 programs are rows; the places that decide by a type are in the table of the handoff; the price is counted by name.
+- **Tree**: b021363c5 on 214a9c092. The code was read and run on 9b049df8f; from there 46 commits are "=" in range-diff, and no byte of `packages/front`, `packages/tsir`, `packages/translate` differs. Of main came T-P6-612 and T-P6-611, read.
+- **Recordings**: compared with a script of mine, all 79 changed ones: only the content hash and new `a:predicate` / `a:unwritten` entries. One is replaced, its test program changed. In the TSIR goldens seven new `a:predicate`, nothing else. The digest has the hash and the size of the committed report, by my own count.
+- **Probes**: my programs of the earlier rounds, 743 lines of answers, are the same as on the approved head. 22 new ones, for this task and T-P6-585 together, make "constructor" at run time, 21 of them behind a type that lies: all refused.
+- **The report**: each theorem has the new field `reads`. It is empty for 954 of 956; `error_codes_injective` and `error_codes_safe_ints` read `ERROR_CODES`, a constant that holds an object, and so list `c:callers` now, as EL-COMP-013 §4 says.
+- **Mutants**: none by me.
+- **Commands**, on 9b049df8f: `npx tsc -p packages/tsconfig.json` 0; types-that-lie, import-cycles and text-makers 762 passed.
+- **Not run by me**: the whole front suite with the panic sweep (obj-O1: 18224 of 18224) and the translator's (5445 of 5445), both on 9b049df8f; `verify` (956 of 956 PROVEN in the report) and `drt` (227 of 227); the censuses; step 89, which the gate runs; `pnpm check` (deferred to the sentinel, §9.2).
+- **Limits**: as the entry `a:unwritten` and the condition of the keyed reads say.
+- **Valid for**: this head, and one more move if range-diff shows only "=" and no recording, report or digest changes.
+- **Baseline-only**: no
+- **Regenerated artifacts**: recordings, TSIR goldens, DRT report, verify report and digest, by obj-O1
+- **Flakes**: none
