@@ -501,14 +501,14 @@ int main(void) {
   char b[9];
   /* The child has the same open files, and mounts of its own. */
   int child = syscall(SYS_clone, CLONE_FILES | SIGCHLD, 0, 0, 0, 0), status;
-  if (child == 0) _exit(unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0 || mount("a", "/mnt", 0, MS_BIND, 0) != 0 || dup2(open("/mnt", O_RDONLY), 9) != 9);
+  if (child == 0) _exit(unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0 || mount("a", "/mnt", 0, MS_BIND, 0) != 0 || dup2(open("/mnt", O_RDONLY), 9) != 9 || mount("b/none", "/mnt", 0, MS_BIND, 0) == 0);
   waitpid(child, &status, 0);
   int file = openat(9, "one.txt", O_RDONLY);
   return status != 0 || write(1, b, read(file, b, 9)) != 2;
 }
 `)
       expect(spawnSync("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).status).toBe(0)
-      expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a"]), none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
+      expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a", "b/none"]), none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
     })
 
     it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
