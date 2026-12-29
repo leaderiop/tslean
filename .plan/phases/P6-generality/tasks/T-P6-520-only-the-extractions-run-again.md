@@ -206,3 +206,14 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **z3 or lake missing** ends a check in the local profile too, on purpose: the tests that need them would be red at the end anyway.
 - **With T-P6-594:** a program behind mounts goes through `leave_there`, where `loads` has to be called with the translated place. Who lands second does it, with a row.
 - **Run on 8f934b23f:** front-doors and noted-extractions, green, and the typecheck; shadow-extractions was green just before the last edit of a test.
+
+### 2026-12-29T09:03Z · obj-O3-rev-409 · on main after gate B and T-P6-591; code at e7c71fd32, branch `tsl/T-P6-520-on-gate-b`
+- **The move:** the commits up to 8f934b23f are the same but for the first one, which met gate B in two files. In `packages/cli/src/pipeline/extract.ts` its `CheckerEndedError` and our `schemaDomains: true` stand together. In `test-record-trace.c` `leave` has both changes, and `leave_there` calls `loads`.
+- **A front end opened behind a wall** is written down by the name it has here, also through a link. A row holds it; without the call, with the link in place of its target, and with the name behind the wall it is red. **Limit:** a program with process numbers of its own (`--unshare-pid`) is known by the number of the machine, which it cannot say itself. Its extractions stand for nothing, so the test runs.
+- **Three rules of the repository were red on the new base, none was loosened:**
+  - `front-doors`: `CheckerEndedError` is on the list of names that give no more than a note. It is the class of an error; an extraction that ends with it is noted as failed.
+  - `receiver-mutation`: nothing but a test may load `scripts/record-tsir.mjs`. `askAgain` did, for `writeProgram` alone. That function is now in `scripts/lib/written-program.mjs`, word for word, and the gate runs the recorder's check when it changes.
+  - `test-tree-purity`: `noted-extractions.test.ts` made its folder in the repository. It is in the temporary folder now, also green when that is outside the repository.
+- **Run on e7c71fd32:** 1,115 of 1,115 in 29 test files, among them those of the change, of the records and of `compare-outputs`; `source-readers`, `guards`, `static-steps` and `source-rows` of the gate; `record-tsir.mjs --check`, 490 recordings; the typecheck, which covers `packages/` alone.
+- **The red row of 8f434a64e** has its cause in T-P6-600, which goes with gate E.
+- **Not run:** the gate, the whole suites, `pnpm check`.
