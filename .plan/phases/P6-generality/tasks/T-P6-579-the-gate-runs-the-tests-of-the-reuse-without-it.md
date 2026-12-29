@@ -49,3 +49,8 @@ Red in the check of 9c71f40be (T-P6-577): only the daily check sets the variable
 - **Cost,** processor seconds with one worker: sweep-program-reuse 17, kept-checker-panic-runs 19, extract-cache 14. All three run when `kept-checker.ts`, `extract-cache.ts` or `reuse.ts` changed; most changes of a test run nothing.
 - **What it does not find:** a new test about the sharing that forgets to set the variable, and a test that needs the work of another. Both stay with the daily check, which T-P6-583 lets name them without turning the reuse off.
 - **Run:** gate-table, gate, gate-readers, gates-on-the-repository, 92 of 92. Two rows of gate-table list the checks of a changed test file and got the new name. Not run: a whole gate, the full check.
+
+### 2026-12-29T00:21Z · obj-O3-375 · the review's findings, repaired; head 3f4b3c89a
+- A changed fixture of a package is found by the name of its folder, in `aboutTheReuse` alone. A change of `packages/translate/test/support/no-defects.ts`, which every test loads, asks for all; the row is red when vitest gets another `setupFiles`.
+- The reviewer's comparison with the records of the three files: nothing missed any more but the two scripts of the recorder, which the tests do not read themselves.
+- The row in `tests/gate-table.test.ts` has a fixture of two files, one of the third, one that nobody names, and the set-up file; red without each of the two parts. 38 of 38.

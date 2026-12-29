@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/index.ts"
+  - "packages/front/src/specs.ts"
   - "packages/front/test/ended-checker.test.ts"
   - "packages/front/test/support/ended-checker.ts"
   - "packages/front/test/support/kept-checker.ts"
@@ -25,6 +26,8 @@ touches:
   - "packages/cli/test/ended-checker.test.ts"
   - "docs/cli.md"
   - "vitest.config.ts"
+  - "scripts/lib/output-worker.mjs"
+  - "tests/compare-outputs.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -85,3 +88,11 @@ When we close the process ourselves, no question is open: the client waits for e
 - **Rows.** 13 in `packages/front/test/ended-checker.test.ts`, 7 in `packages/cli/test/ended-checker.test.ts`. Seen red with a part taken out: the question (5 rows), the comparison, the new text, the two turns for a Ctrl-C, the way out of `verify` (3 rows). Two rows hold what we rest on: no second answer after the mark, and `release` at the close. The first gets up to four tries with more patience, for a busy machine.
 - **Cost:** one question takes 0.01 ms.
 - **Run:** both files; tsapi, front-hygiene, sweep-program-reuse, kept-checker-panic-runs, extract-cache, project, diagnostics, pipeline and verify-interrupt, 879 of 879; vitest-projects; types. Not run: the full check, the gate, the whole front and cli suites.
+
+### 2026-12-29T00:21Z · obj-O3-375 · the review's findings, repaired; head 32e537919
+- **A correction.** The text above says that no such run ends with exit 0. That is wrong for a program with a `//@ requires` or `//@ ensures`. Its annotations are read in a second TypeScript process, and `specs.ts` took every error there for a fault of the annotation. Ended there, `extract` ended with 0 and wrote the program without the specification, with a TSL-E262; `verify` went on and did not name it (found by a868d9042a7000864). The older code has the same `catch` around the same place, so main should do it too; that is read, not run. No false theorem comes of it: a statement is missing.
+- **Repair.** `specs.ts` throws a `CheckerEndedError` on. It is the only program opened inside another run of the front end.
+- **Rows.** The program of `packages/cli/test/ended-checker.test.ts` has an annotation now, and each command is run with each of its two processes ended, ahead of the last question that matters and ahead of the second. Without the repair 5 of 7 are red.
+- **The comparison of outputs** (`scripts/lib/output-worker.mjs`) stored an error that a program gives twice as its answer, and this one always reads the same. The worker now ends itself, so the program is asked once more and counts as not compared. One row in `tests/compare-outputs.test.ts`, red without it.
+- **To the list of places:** `scripts/check-assumptions.mjs` starts a process of its own too and closes it in a `finally`: safe by reading. `check-determinism`, `gen-loop-examples`, `gen-tsir-goldens`, `record-tsir` and `tsl-census` go through the front end and do not take the error for an answer: by reading.
+- **Run:** both files 20 of 20, the 5 rows of compare-outputs about a new program, types. The other files above ran on 907e745b5 only.
