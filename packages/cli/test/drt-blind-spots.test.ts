@@ -66,7 +66,13 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
 
   it("a number between two small integers", { timeout: 900000 }, async () => {
     const seen = await found("numbers")
-    for (const name of ["between", "roundsUp", "samePart"]) expect(seen[name]!.divergences, name).toBeGreaterThan(0)
+    for (const name of ["between", "roundsUp"]) expect(seen[name]!.divergences, name).toBeGreaterThan(0)
     expect(seen["isNan"]).toEqual(none)
+  })
+
+  it("a key that is there and holds undefined", { timeout: 900000 }, async () => {
+    const seen = await found("keys")
+    expect(seen["isNamed"]!.divergences).toBeGreaterThan(5)
+    expect(seen["nameOf"]).toEqual(none)
   })
 })

@@ -90,7 +90,7 @@ const isSpecialNumber = (x: number): boolean =>
  * where boundary operators differ. A random double is also almost never between
  * -5 and 5 with a fraction, where the rounding functions, `%` and a text of
  * the number differ: 5 in 10,000 of all numbers were (T-P6-313). So a part are
- * quarters of small integers, of which two often have one integer part. */
+ * parts of small integers. */
 function numberArb(): fc.Arbitrary<number> {
   return fc.oneof(
     { weight: 30, arbitrary: fc.constantFrom(...SPECIAL_NUMBERS) },
