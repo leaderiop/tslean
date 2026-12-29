@@ -207,3 +207,31 @@ print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the com
 - **Not run:** the gate (the merge runs it), `pnpm check` (sentinel, §9.2), mutants of my own; the author's 45 of 51 are not repeated.
 - **Open:** an old copy of a file that was never committed, written over a newer one, is only a name with a number of lines; git cannot know more. A commit that a rebase dropped whole, and a loss in a file that is made again, are not seen here.
 - **Valid for:** this head, and a move of it where range-diff shows only "=".
+
+### 2026-12-29 · obj-O7 · note after `done`: the 19 landings before this gate, looked through for lost lines
+- **Result: no lost line that matters was found.** The coordinator ordered this and accepted the method (2026-12-29).
+- **Method.** A program took each line that one of the 706 commits removes from git itself. It kept those that a commit of another task had put on main, up to three days before the removing commit was written, and that stand nowhere on main now: 3627 lines. 2711 of them have a similar line in the same commit, so they were edited. The other 916 were read. The hunks that were joined by hand were read too, as far as they left out lines that are not on main. Titles of tests that are nowhere on main (about 13) were followed by `git log -S`: each was renamed, moved or changed on purpose. Every doubtful item was followed to the commit that explains it.
+- **Not covered:** plan and task files, reports, recordings, snapshots; import lines and lines under 6 characters; a line that still stands somewhere on main, though not where it was; a line that another task had put there more than three days before; the meaning of the rows of the spec history. The series of T-P6-427, 428, 486 and 555 were read as series, not line by line. The 706 commits were not read whole.
+- **The commits**, `git rev-list --no-merges <range>`:
+
+| Landing | Commits | Range |
+| --- | --- | --- |
+| 255a5a8ef | 56 | `f35e8f040..255a5a8ef^` |
+| 3de0c6475 | 14 | `0d1c805c8..3de0c6475^` |
+| 4befa1c7a | 28 | `b15dc48fd..4befa1c7a^` |
+| 6f993aea7 | 35 | `7ab43a9e7..6f993aea7^` |
+| 987b2fbe8 | 23 | `a5d39b004..987b2fbe8^` |
+| 322b414bb | 34 | `fb4a7f335..322b414bb^` |
+| e86a05f99 | 42 | `eda6ccfe4..e86a05f99^` |
+| 8ef64b8a6 | 15 | `af6c0fb9c..8ef64b8a6^` |
+| 9582f9dc5 | 27 | `b707c52ee..9582f9dc5^` |
+| 0479c2a09 | 27 | `5f472fbe2..0479c2a09^` |
+| 390fe2ee4 | 12 | `d4d9cacf8..390fe2ee4^` |
+| 4c72a0998 | 66 | `0e7d26780..4c72a0998^` |
+| c408a5b02 | 32 | `4f8010c19..c408a5b02^` |
+| 584b1a0c1 | 30 | `d219644b2..584b1a0c1^` |
+| d146ac899 | 50 | `a023e5322..d146ac899^` |
+| d46afa419 | 53 | `9d4f78f8e..d46afa419^` |
+| b5aa8382c | 34 | `9f04c88cb..b5aa8382c^` |
+| 9f5a92404 | 7 | `645b7d598..9f5a92404^` |
+| 88f5dc171 | 121 | `b3e5bbc71..88f5dc171^` |
