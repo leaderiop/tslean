@@ -1,5 +1,5 @@
 import { modifiersOf } from "./lower/syntax-shape.ts"
-import { certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile } from "./tsapi.ts"
+import { certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
 
 /** Of each module (its path), the declarations that a statement of its own exports (`export { f }`, `export { f as g }`, `export default f`), each
  * with a name under which the module has it (T-P6-643). A declaration that says `export` itself is not here (`exportNameOf`). */
@@ -67,10 +67,14 @@ function isConstructible(adapter: CheckerAdapter, node: Node, seen: ReadonlySet<
 
 /** The classes that a statement of a module declares, with their names: `class C {}` and `const C = class {}`. */
 function classesOf(statement: Node): readonly (readonly [Node, Node])[] {
+  if (statement.kind === SyntaxKind.VariableStatement) {
+    return (statement as VariableStatement).declarationList.declarations.flatMap(({ name, initializer }) => {
+      const value = initializer as Node | undefined
+      return name.kind === SyntaxKind.Identifier && isClass(value) ? [[name as Node, value] as const] : []
+    })
+  }
   const { name } = statement as unknown as ClassView
-  if (isClass(statement)) return name === undefined ? [] : [[name, statement]]
-  const { declarationList } = statement as unknown as { readonly declarationList?: { readonly declarations: readonly (Node & { readonly name: Node; readonly initializer?: Node })[] } }
-  return (declarationList?.declarations ?? []).flatMap(({ name, initializer }) => (name.kind === SyntaxKind.Identifier && isClass(initializer) ? [[name, initializer] as const] : []))
+  return isClass(statement) && name !== undefined ? [[name, statement]] : []
 }
 
 export function callableMembers(adapter: CheckerAdapter, files: readonly SourceFile[], pathOf: (file: SourceFile) => string): CallableMembers {
