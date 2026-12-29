@@ -6,6 +6,7 @@ import { API } from "typescript/unstable/sync"
 import {
   DiagnosticCategory,
   SyntaxKind,
+  probeNativeReads,
   type Node,
   type SourceFile,
   type TypeScriptDiagnostic,
@@ -130,6 +131,25 @@ describe("TypeScript project loader", () => {
       const references = [{ path: "./lib" }]
       expect(opened({ ...library, b: SOURCE }, { files: ["src/input.ts", "b"], references })).toBe("TSL-E003 tsconfig.json: b")
       expect(opened({ ...library, "a.ts": 'import { x } from "./lib/x"\nexport const a: number = x\n' }, { files: ["a.ts"], references })).toEqual({ files: ["a.ts", "lib/x.ts"], errors: [] })
+    })
+
+    it("is never accepted where TypeScript panics on the question, and any other project opens as without it", () => {
+      const lost = (files: Readonly<Record<string, string>>, config?: Readonly<Record<string, unknown>>) => {
+        let reads = 0
+        probeNativeReads(() => {
+          if (reads++ === 0) throw new Error("injected checker panic")
+        })
+        try {
+          return opened(files, config)
+        } finally {
+          probeNativeReads(undefined)
+          expect(reads).toBeGreaterThan(0)
+        }
+      }
+      // TypeScript is then asked to open it, and its process ends (microsoft/typescript-go#4609): no program comes back.
+      expect(() => lost({ b: SOURCE })).toThrow(/child process/)
+      expect(lost({ "b.ts": SOURCE })).toEqual({ files: ["b.ts", "src/input.ts"], errors: [] })
+      expect(lost({ b: SOURCE }, { files: ["src/input.ts"] })).toEqual({ files: ["src/input.ts"], errors: [] })
     })
 
     it("stands for the file with an ending beside it", () => {

@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/support/kept-checker.ts"
   - "spec/changes/CCR-EL-553.md"
   - "packages/front/test/project.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "spec/components/008-tsl-diagnostics.md"
 kpis: []
 adrs: []
@@ -80,3 +81,8 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 - Read: `git diff e37849758 b9b50ff61`. The question stands once, before both openings, and asks `parseConfig` of T-P6-545 instead of a second reader. A folder with the name of the file is no such file, with a row.
 - Tried besides: 26 projects whose listed name has a dot but no ending TypeScript knows (`.hidden`, `b.`, `b.foo`, `b.ts.`, `b.d`, `b.min`), a name with a space, `./b`, `d.x/b` and other letter case. No panic: each is refused here, or by TypeScript with TS6054 or TS6231.
 - Not run by me: the tests of the branch, a whole suite, `compare-outputs`. They belong to the gate that carries it.
+
+### 2026-12-29T02:08Z · a091-successor (obj-O1-a091) · repair for the joint gate: the panic sweep names the new question
+- The front suite of the joint gate was red: the loader now asks `parseConfig` for every project, and `SWEEP` did not list it for `panic-classes` and `panic`. Both rows have it, first, as in the trace.
+- **What a panic there does.** The answer is lost and the project opens as before this task. No declaration is read from the answer, so the sweep finds the same program. A project that lists a file without an ending is then opened by TypeScript, whose process ends: the extraction throws, no program comes back. It is not accepted, but it has no `TSL-E003` then. New row in `project.test.ts`.
+- **Run:** `project`, `lower-panic-fixtures`, `lower-panic-queries`: 249 tests green. No source changed.
