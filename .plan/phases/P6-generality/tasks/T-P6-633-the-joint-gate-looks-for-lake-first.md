@@ -3,7 +3,7 @@ id: T-P6-633
 title: "the gate for several branches says that lake or z3 is missing before it stacks them"
 phase: P6
 lane: process
-status: done
+status: review
 owner: landing-2
 claimed_at: 2026-12-29T15:37Z
 size: S
@@ -57,3 +57,9 @@ On 2026-12-29 a landing of six tasks was started without elan's folder in its PA
 - **Recordings, mutants, regenerated artifacts, flakes, baseline-only:** none.
 - **Limits:** it asks for the tools, not for their version, as the other commands do.
 - **Valid for:** this head, and one move in which range-diff shows only "=".
+
+### 2026-12-29T16:58Z · landing-2 · done → review, one thing more (the coordinator)
+- **Why:** on 2026-12-29 the line `OUT T-P6-490, T-P6-533` stood in the middle of 300 lines, and two of us read the green checks after it as theirs. The list at the end is printed only when the command ends by itself; this run was ended by a signal.
+- **Did:** the last line that `gate-together.mjs` prints is `WENT OUT: <tasks>`, at every ending: landed, green, refused, or a signal. After a signal a check that is just ending can still print a line behind it.
+- **Rows** in `tests/gate-together.test.ts`: the last line after a red check, and a run ended by SIGTERM. Both were red on 8bd9d8b67.
+- **Ran, green:** the three test files of the entry above, 74 of 74, twice. **Not run:** the gate; `pnpm check` (§9.2).

@@ -26,6 +26,8 @@
  *
  * main is never locked while they are judged. Code that reaches it meanwhile, a repair above all, lands first, and they are stacked again on top.
  *
+ * The last line that this command prints itself names once more who went out, also when it refuses or is ended by a signal (T-P6-633).
+ *
  * `--without <commit>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
  * are green or landed; 2 usage; 3 refused, nothing landed (or the message says that they have); 128 and its number for a signal.
  */
@@ -360,8 +362,15 @@ async function layer(entry, layers, values) {
   return { ...entry, head, paths: paths() }
 }
 
+/** Their names, for the last line of the output, however this ends: a gate prints hundreds of lines after `OUT` (T-P6-633). */
+const wentOut = []
+process.on("exit", () => {
+  if (wentOut.length > 0) say(`WENT OUT: ${wentOut.join("; ")}. What was judged after that says nothing about ${wentOut.length === 1 && !wentOut[0].includes(",") ? "it" : "them"}`)
+})
+
 function takeOut(out, entry, why, more = {}) {
   out.push({ ...entry, why, ...more })
+  wentOut.push(entry.name)
   say(`OUT ${entry.name}: ${why}`)
 }
 

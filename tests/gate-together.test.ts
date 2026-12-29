@@ -172,6 +172,7 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(status).toBe(1)
     expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*b is red, twice, and no other branch here changes what it reads`))
     expect(made.landed()).toEqual([`${A}: 1`, `${A}: 2`, `${A}: done`, `${C}: 1`, `${C}: done`, trackers(A, C)])
+    expect(out.trimEnd().split("\n").at(-1), "the last line names it once more").toBe(`together: WENT OUT: ${B}. What was judged after that says nothing about it`)
     // Again on the same tree, and on main too, when the others had landed.
     const ran = made.ran()
     expect(started(ran).filter((name) => name === "b")).toHaveLength(3)
@@ -364,5 +365,21 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(made.landed()).toEqual([""])
     // It left its mark, which holds up nobody: its process is gone.
     expect(land(made, a, b).status).toBe(0)
+  })
+
+  it("one that is ended while it judges the others still says at last who had gone out (T-P6-633)", async () => {
+    const beside: Branch = { ...b, commits: [{ "a/one": "3" }] }
+    const made = joint([low, beside, c])
+    writeFileSync(path.join(made.dir, "hold-shared"), "")
+    const child = made.startTogether("--go-on", ...all(low, beside, c))
+    let said = ""
+    child.stdout!.on("data", (text: Buffer) => (said += text.toString()))
+    const ended = new Promise((resolve) => child.on("close", resolve))
+    const notes = path.join(made.dir, "ran.txt")
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start shared"))
+    child.kill("SIGTERM")
+    expect(await ended).toBe(143)
+    // A check that ends with it can still print a line behind this one.
+    expect(said).toMatch(new RegExp(`OUT ${B}: [^\\n]*conflict in a/one[^]*\\ntogether: WENT OUT: ${B}\\. What was judged after that says nothing about it\\n`))
   })
 })
