@@ -9,6 +9,7 @@ import { fieldSignature } from "./record-shape.ts"
 import { isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./class-shape.ts"
 import { notePrototypeKeys } from "../prototype-keys.ts"
 import { noteRecord } from "./declared-values.ts"
+import type { Reach } from "./other-modules.ts"
 
 /** A checker type: the adapter's `TypeRef` (kept under its old name for the
  * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
@@ -40,6 +41,21 @@ export interface TypeMapContext {
    * of one instance body; `undefined` outside an instance. */
   instantiateConditional?: ((type: CheckerType) => ConditionalInstantiation) | undefined
   readonly maxDepth?: number
+  /** The mapper itself, for the modules it is made of. */
+  readonly mapper: TypeMapper
+}
+
+/** The two functions of the type mapper that its own modules call back: a type holds types, and a class of another module is mapped by
+ * the collection of that module. Each module asks its context, so that no two of them import each other (T-P6-371). There is one
+ * table, `mapper.ts#MAPPER`. */
+export interface TypeMapper {
+  readonly map: (ctx: TypeMapContext, type: CheckerType, at: Node, depth: number) => TsirType | Diagnostic
+  readonly collect: (ctx: TypeMapContext, sourceFiles: readonly SourceFile[], reach: Reach) => void
+}
+
+/** The TSIR type of a checker type, or the refusal of it (`map-type.ts#mapCheckerType`). */
+export function mapType(ctx: TypeMapContext, type: CheckerType, at: Node, depth = 0): TsirType | Diagnostic {
+  return ctx.mapper.map(ctx, type, at, depth)
 }
 
 /** What the checker resolves a deferred conditional type to at one monomorphized instance (T-P6-15): the type its call
@@ -630,15 +646,16 @@ export function caches(ctx: TypeMapContext): TypeMapCaches {
   return found
 }
 
-/** The only constructor of a `TypeMapContext`: it attaches the private caches. */
-export function createTypeMapContext(input: {
+/** The only constructor of a `TypeMapContext`: it attaches the private caches. A caller outside the mapper takes
+ * `mapper.ts#createTypeMapContext`, which knows the mapper. */
+export function newTypeMapContext(input: {
   readonly adapter: CheckerAdapter
   readonly sourceFile: SourceFile
   readonly sourceFiles: readonly SourceFile[]
   readonly repoRoot: string
   readonly typeBindings?: ReadonlyMap<number, TsirType>
   readonly maxDepth?: number
-}): TypeMapContext {
+}, mapper: TypeMapper): TypeMapContext {
   const ctx: TypeMapContext = {
     adapter: input.adapter,
     sourceFile: input.sourceFile,
@@ -646,6 +663,7 @@ export function createTypeMapContext(input: {
     repoRoot: input.repoRoot,
     ...(input.typeBindings === undefined ? {} : { typeBindings: input.typeBindings }),
     ...(input.maxDepth === undefined ? {} : { maxDepth: input.maxDepth }),
+    mapper,
   }
   cachesOf.set(ctx, new TypeMapCaches())
   return ctx

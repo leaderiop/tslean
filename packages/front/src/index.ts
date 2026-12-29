@@ -10,5 +10,6 @@ export { schemaInputDomains, type SchemaInputDomain, type SchemaRef } from "./ad
 export { lowerFunctionBody, lowerStmtList } from "./lower/stmt.ts"
 /** Expression lowering (T-P0-06). */
 export { lowerExpr, desugarCompoundAssignment } from "./lower/expr.ts"
-export { makeLowerContext, bindLocal, localOf, withLocalScope, type LowerContext } from "./lower/context.ts"
+export { bindLocal, localOf, withLocalScope, type LowerContext } from "./lower/context.ts"
+export { makeLowerContext } from "./lower/lowerers.ts"
 export { assertWellScoped, scopeViolations, type ScopeViolation } from "./tsir-scope.ts"

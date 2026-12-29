@@ -3,8 +3,7 @@ import type { Node } from "../tsapi.ts"
 import { holdsUnknown } from "../unknown-holders.ts"
 import { findEmbeddedDiagnostic } from "./codes.ts"
 import type { CheckerType, RecordClassMembers, TypeMapContext } from "./context.ts"
-import { caches, checkpointTypeMap, declarations, recordClassOf, rollbackTypeMap } from "./context.ts"
-import { mapType } from "./map-type.ts"
+import { caches, checkpointTypeMap, declarations, mapType, recordClassOf, rollbackTypeMap } from "./context.ts"
 
 /* Mappings that leave nothing behind, for a caller that relates types and declares none. */
 

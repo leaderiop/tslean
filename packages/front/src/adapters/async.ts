@@ -33,7 +33,7 @@ import type { Assumption, Diagnostic, TsirFunction, TsirModule, TsirType } from 
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, TypeRef } from "../tsapi.ts"
-import { mapType } from "../types/map-type.ts"
+import { mapType } from "../types/context.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, resolveModuleDecl, ownSignature } from "../lower/context.ts"
 import { same } from "../lower/syntax-shape.ts"

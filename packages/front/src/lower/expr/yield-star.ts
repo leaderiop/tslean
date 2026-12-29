@@ -1,8 +1,7 @@
 import { lowerYieldStar } from "../../adapters/effect.ts"
 import type { Node } from "../../tsapi.ts"
-import { refuseExpr } from "../context.ts"
+import { lowerExpr, refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
-import { lowerExpr } from "./lower.ts"
 import { isDiagnostic } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 

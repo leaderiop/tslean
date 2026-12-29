@@ -7,6 +7,8 @@ import type { MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
+import type { Lowered } from "./expr/lowered.ts"
+import type { LoweredStatements } from "./lowered-statements.ts"
 
 /** Everything the expression lowering needs per run: the live checker and
  * program (origin resolution), the source file being lowered (diagnostic
@@ -57,6 +59,22 @@ export interface LowerContext {
   readonly keepReceiverMutation?: boolean | undefined
   /** TEST ONLY (T-P5-02): do not withhold Effect computations (TSL-E400). */
   readonly keepEffectComputations?: boolean | undefined
+  /** The lowering of the other kinds of parts. */
+  readonly lowerers: Lowerers
+}
+
+/** How the parts of a declaration are lowered, for the module that meets a part of another kind. A lambda holds statements, statements hold
+ * expressions, and a construct of a library adapter holds both: each asks the context, so that no two modules import each other
+ * (T-P6-371). There is one table, `lowerers.ts#LOWERERS`. */
+export interface Lowerers {
+  readonly expr: (ctx: LowerContext, node: Node) => Lowered
+  /** The body of a function, a lambda or a generator. */
+  readonly body: (ctx: LowerContext, body: Node) => LoweredStatements
+}
+
+/** The lowering of an expression node (`expr/lower.ts#lowerExprKind`): a typed TSIR expression, or a refusal it has recorded. */
+export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
+  return ctx.lowerers.expr(ctx, node)
 }
 
 /** The id of a module-level value declaration: `v:<repo-relative file>#<name>`. */
@@ -149,9 +167,9 @@ export function flagEvidence(ctx: LowerContext): FlagEvidence {
   return evidence
 }
 
-/** Build a lowering context. `declIds` holds the collected module-level
+/** Build a lowering context. A caller outside the lowering takes `lowerers.ts#makeLowerContext`, which knows the lowerers. `declIds` holds the collected module-level
  * declaration ids so references can point at declarations. */
-export function makeLowerContext(inputs: {
+export function newLowerContext(inputs: {
   adapter: CheckerAdapter
   program: Program
   sf: SourceFile
@@ -165,7 +183,7 @@ export function makeLowerContext(inputs: {
   mono?: MonoPlan
   keepReceiverMutation?: boolean
   keepEffectComputations?: boolean
-}): LowerContext {
+}, lowerers: Lowerers): LowerContext {
   return {
     adapter: inputs.adapter,
     program: inputs.program,
@@ -183,6 +201,7 @@ export function makeLowerContext(inputs: {
     mono: inputs.mono,
     keepReceiverMutation: inputs.keepReceiverMutation === true,
     keepEffectComputations: inputs.keepEffectComputations === true,
+    lowerers,
   }
 }
 

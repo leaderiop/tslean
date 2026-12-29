@@ -3,7 +3,7 @@ import { asyncLambdaRefusal } from "../../adapters/async.ts"
 import { lowerAwait } from "../../adapters/await.ts"
 import { SyntaxKind } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { refuseExpr } from "../context.ts"
+import { lowerExpr, refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { exactLiteralText } from "../../literal-text.ts"
 import { absentElementType } from "./absentable.ts"
@@ -30,13 +30,13 @@ import { lowerIdentifier } from "./var.ts"
 import { WIDER_VALUE_KINDS, widerRecordClassValue } from "./wider-record.ts"
 import { lowerYield } from "./yield-star.ts"
 
-/* The lowering of one expression: `lowerExpr` names the module of every kind of expression. */
+/* The lowering of one expression: `lowerExprKind` names the module of every kind of expression. */
 
 /** Lower one expression node to a typed TSIR expression, or record and
  * return a refusal diagnostic. Compound assignments and `++`/`--` are
  * refused here; the statement lowering desugars them through
  * `desugarCompoundAssignment`. */
-export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
+export function lowerExprKind(ctx: LowerContext, node: Node): Lowered {
   // T-P6-67: a value of a wider record type at a record class type is refused before it is lowered.
   const wider = WIDER_VALUE_KINDS.has(node.kind) ? widerRecordClassValue(ctx, node) : undefined
   if (wider !== undefined) return wider

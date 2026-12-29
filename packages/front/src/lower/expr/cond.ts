@@ -4,7 +4,7 @@ import type { Node } from "../../tsapi.ts"
 import type { LowerContext } from "../context.ts"
 import { builtTypeAt, contextualType } from "./demanded-type.ts"
 import { commonType, holdsLanded, landedType, landsIf } from "./landing.ts"
-import { lowerExpr } from "./lower.ts"
+import { lowerExpr } from "../context.ts"
 import { ctxSpan, isDiagnostic, refuseType } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 

@@ -1,12 +1,11 @@
 import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { mapType } from "../types/map-type.ts"
+import { mapType } from "../types/context.ts"
 import { spanOf } from "../span.ts"
 import { effectChannels } from "../adapters/effect-types.ts"
 import { enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { lowerFunctionBody } from "./stmt.ts"
 import type { LoweredStatements } from "./lowered-statements.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import type { Lowered } from "./expr/lowered.ts"
@@ -62,7 +61,7 @@ export function lowerGeneratorFunction(
   if (typed) enterGenBlock(ctx, type as TsirType)
   let lowered: LoweredStatements
   try {
-    lowered = withLocalScope(ctx, () => lowerFunctionBody(ctx, body))
+    lowered = withLocalScope(ctx, () => ctx.lowerers.body(ctx, body))
   } finally {
     if (typed) leaveGenBlock(ctx)
     ctx.genDepth.value -= 1

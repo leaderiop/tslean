@@ -8,7 +8,7 @@ import { refuse } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect-types.ts"
-import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, mapType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import { mappedOnce } from "./mapped-once.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
@@ -28,13 +28,13 @@ import { typeArgumentsOf } from "./substitution.ts"
 import { nameSpelledAt } from "./names.ts"
 import { declaredUnionOf, declaringAlias, memberNodesOf, splitNils, unionAliases } from "./union-aliases.ts"
 
-/** mapType: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
+/** The mapper behind {@link mapType}: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
  * for another place ({@link mappedOnce}). */
-export function mapType(
+export function mapCheckerType(
   ctx: TypeMapContext,
   type: CheckerType,
   at: Node,
-  depth = 0,
+  depth: number,
 ): TsirType | Diagnostic {
   const mapped = withOwnName(ctx, (depth === 0 ? mapAtPlace(ctx, type, at) : undefined) ?? mapKind(ctx, type, at, depth), at)
   if (isDiagnostic(mapped)) caches(ctx).refused += 1

@@ -1,6 +1,7 @@
 // The type mapper's entry module (T-P0-80): the mapper lives in `./types/*.ts`, split from this file along the seams
 // features extend; every importer keeps importing these names from here.
-export { collectedType, createTypeMapContext, declarations, declarationSpan, declarationDiagnostics, isOfAnotherModule, refusedTypes, unionsWithVariant, recordClassOf, registerDeclaration, checkpointTypeMap, rollbackTypeMap } from "./types/context.ts"
+export { collectedType, declarations, declarationSpan, declarationDiagnostics, isOfAnotherModule, refusedTypes, unionsWithVariant, recordClassOf, registerDeclaration, checkpointTypeMap, rollbackTypeMap, mapType } from "./types/context.ts"
+export { createTypeMapContext } from "./types/mapper.ts"
 export { mapTypeDetached, withDetachedMapper } from "./types/detached.ts"
 export type { CheckerType, TypeMapContext, ConditionalInstantiation, TypeMapCheckpoint, RecordClassMembers, GenericInstance } from "./types/context.ts"
 export type { DetachedMapper } from "./types/detached.ts"
@@ -9,7 +10,6 @@ export type { TypeDiagnosticCode, AnyOrigin } from "./types/codes.ts"
 export { registerAnonymousRecord } from "./types/naming.ts"
 export { checkerTextIsExact, checkerImage, exactStringLiteralOf, exactPropertyName } from "./types/exact-text.ts"
 export { typeArgumentsOf } from "./types/substitution.ts"
-export { mapType } from "./types/map-type.ts"
 export { restListOf } from "./types/structural.ts"
 export { collectTypeDecls } from "./types/collect.ts"
 export { recordClassShape, topLevelOf, programClassOf, isRecordClassRefusal, isErrorClassShape } from "./types/class-shape.ts"

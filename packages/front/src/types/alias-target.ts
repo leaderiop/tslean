@@ -4,22 +4,12 @@ import { certain, SyntaxKind } from "../tsapi.ts"
 import { isOwnTopLevel } from "./classes.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
-import { caches } from "./context.ts"
-import { mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
+import { caches, mapType } from "./context.ts"
+import { mapIntersection, mapNamedUnion, mapUnion } from "./map-type.ts"
 import { isEsMapKey, isMapKey, mapSetOf } from "./naming.ts"
 import { declaredUnionOf } from "./union-aliases.ts"
 
 /* The type an alias declaration names, mapped from its syntax where the checker's handle has lost the members. */
-
-/** Maps a branded (or, at collect time, any) alias reference by decomposing
- * the alias declaration's type node syntactically: union and intersection
- * nodes yield member types, tuple nodes refuse rest/optional members
- * (TSL-E115), type-literal nodes map as anonymous records, type queries
- * resolve through their property symbol, and type references dispatch on the
- * referenced name with syntactic type arguments — the branded handle itself
- * hides predicates, properties and relations. Returns
- * undefined when the target cannot be decomposed, letting the caller fall
- * through. */
 
 /** Collects the checker types of a syntactic type-argument list. */
 function typeArgumentsOfNodes(
@@ -35,6 +25,15 @@ function typeArgumentsOfNodes(
   return members
 }
 
+/** Maps a branded (or, at collect time, any) alias reference by decomposing
+ * the alias declaration's type node syntactically: union and intersection
+ * nodes yield member types, tuple nodes refuse rest/optional members
+ * (TSL-E115), type-literal nodes map as anonymous records, type queries
+ * resolve through their property symbol, and type references dispatch on the
+ * referenced name with syntactic type arguments — the branded handle itself
+ * hides predicates, properties and relations. Returns
+ * undefined when the target cannot be decomposed, letting the caller fall
+ * through. */
 export function mapAliasTargetNode(
   ctx: TypeMapContext,
   targetNode: TypeNode,

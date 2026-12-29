@@ -2,10 +2,9 @@ import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@
 import { walkStmts } from "@ts-lean/tsir"
 import { certain } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { mapType } from "../types/map-type.ts"
+import { mapType } from "../types/context.ts"
 import { spanOf } from "../span.ts"
-import { bindLocal, freshSynthesizedLocal, ownSignature, refuseExpr, type LowerContext } from "./context.ts"
-import { lowerExpr } from "./expr/lower.ts"
+import { bindLocal, freshSynthesizedLocal, lowerExpr, ownSignature, refuseExpr, type LowerContext } from "./context.ts"
 import { bindPatternParameter, isBindingPattern, refusePatternForms, selectDefault } from "./patterns.ts"
 
 /** The base of a destructuring parameter's synthesized id (`l:pat'`, T-P6-45): the parameter plays the part of the temp

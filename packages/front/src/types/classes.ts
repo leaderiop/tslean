@@ -3,13 +3,11 @@ import type { TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { certain } from "../tsapi.ts"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
-import { caches, createTypeMapContext } from "./context.ts"
+import { caches, importedRecordClasses, newTypeMapContext } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { declIdOrRefusal } from "./naming.ts"
 import { callableShape } from "./structural.ts"
-import { collectTypeDecls } from "./collect.ts"
-import { importedRecordClasses } from "./context.ts"
 import { isErrorClassShape, isRecordClassRefusal, programClassOf, recordClassShape, topLevelOf } from "./class-shape.ts"
 import { dataClassOf, serviceTable } from "../adapters/effect-types.ts"
 
@@ -45,7 +43,7 @@ export function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCol
   const found = byFile.get(key)
   if (found !== undefined) return found
   const owner: OwnerCollection = {
-    ctx: createTypeMapContext({ adapter: ctx.adapter, sourceFile: file, sourceFiles: ctx.sourceFiles, repoRoot: ctx.repoRoot, ...(ctx.maxDepth === undefined ? {} : { maxDepth: ctx.maxDepth }) }),
+    ctx: newTypeMapContext({ adapter: ctx.adapter, sourceFile: file, sourceFiles: ctx.sourceFiles, repoRoot: ctx.repoRoot, ...(ctx.maxDepth === undefined ? {} : { maxDepth: ctx.maxDepth }) }, ctx.mapper),
     done: false,
     cyclic: false,
   }
@@ -53,7 +51,7 @@ export function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCol
   const collecting = collectingOf(ctx.adapter)
   collecting.push(owner)
   try {
-    collectTypeDecls(owner.ctx, [file], "types")
+    ctx.mapper.collect(owner.ctx, [file], "types")
   } catch (error) {
     byFile.delete(key)
     throw error

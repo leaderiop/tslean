@@ -7,15 +7,13 @@ import type { BindingRef } from "../../ownership/captures.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { mapType, restListOf } from "../../types.ts"
-import { bindCarrierName, bindLocal, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, withLocalScope } from "../context.ts"
+import { bindCarrierName, bindLocal, lowerExpr, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, withLocalScope } from "../context.ts"
 import { findEmbeddedDiagnostic } from "../../types/codes.ts"
 import { localSourceName } from "../../tsir-scope.ts"
 import type { LowerContext } from "../context.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "../default-params.ts"
 import { completesNormally } from "../../tsir-completion.ts"
-import { lowerFunctionBody } from "../stmt.ts"
 import { landedFunctionType, landsIf } from "./landing.ts"
-import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { unknownCallbackParam } from "./unknown-elements.ts"
@@ -112,7 +110,7 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       }
       params.push({ id, name, type: paramType })
     }
-    return blockBody ? lowerFunctionBody(ctx, view.body) : lowerExpr(ctx, view.body)
+    return blockBody ? ctx.lowerers.body(ctx, view.body) : lowerExpr(ctx, view.body)
   })
 
   if ("code" in body) return body
