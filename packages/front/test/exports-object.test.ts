@@ -546,8 +546,8 @@ describe("an `eval` of a text in the source hands out what it reads (T-P6-609)",
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")
   })
-  const given = (text: string): string => project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])", `const put = (o: any): void => { o?.set?.(2, 2) }\nput(eval(${JSON.stringify(text)}))`, "m.size") })
-  it.each(["m", "[m][0]", "true && m", "'' || m", "'a' && m || 'b'", "`${m.set(2, 2)}`", "\\u006d", "/'/ && m || /'/", "0,m", "this", "require", "$", "\u00e9", "undefined", "{}", "1;m", "void 0\n,m", "-m", "1 /m/ 1"])("%s can", async (text) => {
+  const given = (text: string): string => project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])\nconst nullish = m", `const put = (o: any): void => { o?.set?.(2, 2) }\nput(eval(${JSON.stringify(text)}))`, "m.size") })
+  it.each(["m", "[m][0]", "true && m", "'' || m", "'a' && m || 'b'", "`${m.set(2, 2)}`", "\\u006d", "/'/ && m || /'/", "0,m", "this", "require", "$", "\u00e9", "undefined", "{}", "1;m", "void 0\n,m", "-m", "1 /m/ 1", "nullish", "'\\'' && m || '\\''", "`'` && m || `'`", "1['constructor']"])("%s can", async (text) => {
     const { read, codes } = await judged(given(text))
     expect(read).toBe("refused")
     expect(codes).toContain("TSL-E244")
