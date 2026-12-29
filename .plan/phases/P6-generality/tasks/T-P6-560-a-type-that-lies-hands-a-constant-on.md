@@ -163,3 +163,11 @@ Four rows of types-that-lie.test.ts say this now in place of the old answers, an
 ### 2026-12-29 obj-O1: the joint head with T-P6-585, 592 and 543, on 4ff052348
 
 - One real conflict, in `module-init.ts`: this task judges in rounds (`refusals`), and T-P6-585 changed the answer that was built around the old way. `verdict` now takes T-P6-585's rule: the reads refuse only where the source shows that the program makes the name (`textPlaces`), else the calls and the places that could make it are named (`calls`, `keys`). The rounds are unchanged.
+
+### 2026-12-29 obj-O1: the joint head of T-P6-585, 560, 592 and 543 on 214a9c092, everything that is generated
+
+- The move onto T-P6-612: 46 commits, all equal; no byte of `packages/front`, `packages/tsir` and `packages/translate` changed. The whole front suite ran on 9b049df8f, the head before it: 18224 of 18224, with the whole panic sweep. The translator's tests there: 5445 of 5445.
+- TSIR goldens: 5 files, 7 new entries `a:predicate` (T-P6-592). Recordings: 79 changed, only by new `a:predicate` and `a:unwritten` entries and the hash of the content; one is replaced, since its test program changed.
+- `ts-lean drt --profile pr`: 227 of 227 functions agree, 44007 cases; five hashes of the TSIR change. `ts-lean verify --gate`: pass, 956 of 956 theorems PROVEN, 334 of 394 declarations end to end; the digest gets the 7 entries.
+- qadi: 112 of 986 extracted, the file that T-P6-585 committed. Generality, `--corpus generality`: no file changes. TSL-C3 139 of 525 (26.48 %); extracted std-semver 29, tempo 67, zod 18.
+- Step 89 is run by the gate (`generality-proofs`).

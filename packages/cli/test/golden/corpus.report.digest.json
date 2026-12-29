@@ -49,6 +49,13 @@
     "a:nonNull.1@apps/json-get-by-path.ts": "nonNull",
     "a:nonNull.1@apps/simplify-policy.ts": "nonNull",
     "a:nonNull.2": "nonNull",
+    "a:predicate.1@apps/field-path-project.ts": "cast",
+    "a:predicate.1@apps/iterative-json-depth-guard.ts": "cast",
+    "a:predicate.1@apps/json-get-by-path.ts": "cast",
+    "a:predicate.1@apps/json-predicates.ts": "cast",
+    "a:predicate.1@apps/unknown-questions.ts": "cast",
+    "a:predicate.2@apps/json-predicates.ts": "cast",
+    "a:predicate.2@apps/unknown-questions.ts": "cast",
     "a:prototype.hasKey.1": "external",
     "a:prototype.hasToString.1": "external",
     "a:prototype.hasUndefined.1": "external",
@@ -175,9 +182,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2132807,
+    "bytes": 2168120,
     "format": "tsl-report/1",
-    "sha256": "b7823a265630eb85851d9e953db79595d8f32546e6638f4dd373f0df7df0266c"
+    "sha256": "246dcddba9f6c589300ead901cb21547f2e9c1acd97c12e66d826ade19e745b5"
   },
   "steps": {
     "audit": "pass",
