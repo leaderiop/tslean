@@ -107,6 +107,78 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.1.errorCode.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#errorCode uses a built-in in line 63, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 26,
+        "end": 3154,
+        "file": "apps/tagged-data-union.ts",
+        "line": 62,
+        "start": 2931
+      }
+    },
+    {
+      "id": "a:realm.1.isAllow.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#isAllow uses a built-in in line 90, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 3834,
+        "file": "apps/tagged-data-union.ts",
+        "line": 90,
+        "start": 3784
+      }
+    },
+    {
+      "id": "a:realm.1.missingAttribute.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#missingAttribute uses a built-in in line 56, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 33,
+        "end": 2659,
+        "file": "apps/tagged-data-union.ts",
+        "line": 56,
+        "start": 2610
+      }
+    },
+    {
+      "id": "a:realm.1.stampSubjectId.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#stampSubjectId uses a built-in in line 127, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 31,
+        "end": 5572,
+        "file": "apps/tagged-data-union.ts",
+        "line": 127,
+        "start": 5533
+      }
+    },
+    {
+      "id": "a:realm.1.traceLabel.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#traceLabel uses a built-in in line 110, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 4918,
+        "file": "apps/tagged-data-union.ts",
+        "line": 110,
+        "start": 4883
+      }
+    },
+    {
+      "id": "a:realm.1.tracePolicyTag.unshown",
+      "k": "realm",
+      "note": "v:apps/tagged-data-union.ts#tracePolicyTag uses a built-in in line 112, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 31,
+        "end": 4989,
+        "file": "apps/tagged-data-union.ts",
+        "line": 112,
+        "start": 4950
+      }
     }
   ],
   "constants": [],

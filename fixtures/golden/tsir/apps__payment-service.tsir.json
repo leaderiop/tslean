@@ -179,6 +179,54 @@
         "line": 42,
         "start": 1318
       }
+    },
+    {
+      "id": "a:realm.1.findReceipt.unshown",
+      "k": "realm",
+      "note": "v:apps/payment-service.ts#findReceipt uses `an index` of some built-in object in line 45, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 28,
+        "end": 1633,
+        "file": "apps/payment-service.ts",
+        "line": 44,
+        "start": 1425
+      }
+    },
+    {
+      "id": "a:realm.1.processPayment.unshown",
+      "k": "realm",
+      "note": "v:apps/payment-service.ts#processPayment uses `an index` of some built-in object in line 62, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 31,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 61,
+        "start": 1911
+      }
+    },
+    {
+      "id": "a:realm.1.withStoredReceipt.unshown",
+      "k": "realm",
+      "note": "v:apps/payment-service.ts#withStoredReceipt uses `an index` of some built-in object in line 78, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 34,
+        "end": 2745,
+        "file": "apps/payment-service.ts",
+        "line": 76,
+        "start": 2596
+      }
+    },
+    {
+      "id": "a:realm.1.initialPaymentState.unshown",
+      "k": "realm",
+      "note": "v:apps/payment-service.ts#initialPaymentState holds or reads module state, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 1,
+        "end": 1396,
+        "file": "apps/payment-service.ts",
+        "line": 42,
+        "start": 1318
+      }
     }
   ],
   "constants": [

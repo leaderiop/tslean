@@ -119,6 +119,66 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.1.grantsWhole.unshown",
+      "k": "realm",
+      "note": "v:apps/field-path-project.ts#grantsWhole uses `an index` of some built-in object in line 87, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 21,
+        "end": 4835,
+        "file": "apps/field-path-project.ts",
+        "line": 86,
+        "start": 4667
+      }
+    },
+    {
+      "id": "a:realm.1.groupByHead.unshown",
+      "k": "realm",
+      "note": "v:apps/field-path-project.ts#groupByHead uses `an index` of some built-in object in line 71, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 21,
+        "end": 4484,
+        "file": "apps/field-path-project.ts",
+        "line": 68,
+        "start": 4028
+      }
+    },
+    {
+      "id": "a:realm.1.isPlainObject.unshown",
+      "k": "realm",
+      "note": "v:apps/field-path-project.ts#isPlainObject uses `an index` of some built-in object in line 90, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 4984,
+        "file": "apps/field-path-project.ts",
+        "line": 89,
+        "start": 4860
+      }
+    },
+    {
+      "id": "a:realm.1.project.unshown",
+      "k": "realm",
+      "note": "v:apps/field-path-project.ts#project uses `an index` of some built-in object in line 130, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 6805,
+        "file": "apps/field-path-project.ts",
+        "line": 129,
+        "start": 6559
+      }
+    },
+    {
+      "id": "a:realm.1.projectRec.unshown",
+      "k": "realm",
+      "note": "v:apps/field-path-project.ts#projectRec uses `an index` of some built-in object in line 99, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 20,
+        "end": 6533,
+        "file": "apps/field-path-project.ts",
+        "line": 92,
+        "start": 5006
+      }
     }
   ],
   "constants": [],

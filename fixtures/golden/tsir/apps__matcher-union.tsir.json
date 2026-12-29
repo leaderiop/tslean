@@ -143,6 +143,54 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.1.fieldMatchField.unshown",
+      "k": "realm",
+      "note": "v:apps/matcher-union.ts#fieldMatchField uses a built-in in line 86, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 32,
+        "end": 4601,
+        "file": "apps/matcher-union.ts",
+        "line": 85,
+        "start": 4493
+      }
+    },
+    {
+      "id": "a:realm.1.isLeafMatcher.unshown",
+      "k": "realm",
+      "note": "v:apps/matcher-union.ts#isLeafMatcher uses a built-in in line 71, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 30,
+        "end": 4297,
+        "file": "apps/matcher-union.ts",
+        "line": 70,
+        "start": 4075
+      }
+    },
+    {
+      "id": "a:realm.1.matcherDepth.unshown",
+      "k": "realm",
+      "note": "v:apps/matcher-union.ts#matcherDepth uses a built-in in line 98, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 29,
+        "end": 5169,
+        "file": "apps/matcher-union.ts",
+        "line": 97,
+        "start": 4885
+      }
+    },
+    {
+      "id": "a:realm.1.matcherKind.unshown",
+      "k": "realm",
+      "note": "v:apps/matcher-union.ts#matcherKind uses a built-in in line 114, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 28,
+        "end": 5853,
+        "file": "apps/matcher-union.ts",
+        "line": 113,
+        "start": 5495
+      }
     }
   ],
   "constants": [],

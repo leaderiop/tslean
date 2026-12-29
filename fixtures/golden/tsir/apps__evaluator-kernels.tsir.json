@@ -131,6 +131,42 @@
         "line": 94,
         "start": 3090
       }
+    },
+    {
+      "id": "a:realm.1.allOf.unshown",
+      "k": "realm",
+      "note": "v:apps/evaluator-kernels.ts#allOf uses `an index` of some built-in object in line 70, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 22,
+        "end": 2706,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 69,
+        "start": 2544
+      }
+    },
+    {
+      "id": "a:realm.1.anyOf.unshown",
+      "k": "realm",
+      "note": "v:apps/evaluator-kernels.ts#anyOf uses `an index` of some built-in object in line 78, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 22,
+        "end": 2890,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 77,
+        "start": 2729
+      }
+    },
+    {
+      "id": "a:realm.1.ERROR_CODES.unshown",
+      "k": "realm",
+      "note": "v:apps/evaluator-kernels.ts#ERROR_CODES holds or reads module state, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 1,
+        "end": 3329,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 94,
+        "start": 3090
+      }
     }
   ],
   "constants": [

@@ -107,6 +107,30 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.1.isPathRef.unshown",
+      "k": "realm",
+      "note": "v:apps/schema-union-widening.ts#isPathRef uses a built-in in line 59, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 26,
+        "end": 2934,
+        "file": "apps/schema-union-widening.ts",
+        "line": 59,
+        "start": 2851
+      }
+    },
+    {
+      "id": "a:realm.1.refText.unshown",
+      "k": "realm",
+      "note": "v:apps/schema-union-widening.ts#refText uses a built-in in line 44, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 2688,
+        "file": "apps/schema-union-widening.ts",
+        "line": 43,
+        "start": 2348
+      }
     }
   ],
   "constants": [],

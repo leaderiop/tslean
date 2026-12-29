@@ -131,6 +131,42 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.1.evalTree.unshown",
+      "k": "realm",
+      "note": "v:apps/predicate-tree.ts#evalTree uses `an index` of some built-in object in line 50, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 2739,
+        "file": "apps/predicate-tree.ts",
+        "line": 30,
+        "start": 1812
+      }
+    },
+    {
+      "id": "a:realm.1.evalTreeDirect.unshown",
+      "k": "realm",
+      "note": "v:apps/predicate-tree.ts#evalTreeDirect uses `an index` of some built-in object in line 92, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 31,
+        "end": 3858,
+        "file": "apps/predicate-tree.ts",
+        "line": 72,
+        "start": 3066
+      }
+    },
+    {
+      "id": "a:realm.1.explainTree.unshown",
+      "k": "realm",
+      "note": "v:apps/predicate-tree.ts#explainTree uses `an index` of some built-in object in line 112, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 28,
+        "end": 4281,
+        "file": "apps/predicate-tree.ts",
+        "line": 110,
+        "start": 4070
+      }
     }
   ],
   "constants": [],

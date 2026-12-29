@@ -371,6 +371,330 @@
         "line": 48,
         "start": 2658
       }
+    },
+    {
+      "id": "a:realm.1.andOne.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#andOne uses `an index` of some built-in object in line 95, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 6349,
+        "file": "apps/unknown-questions.ts",
+        "line": 95,
+        "start": 6278
+      }
+    },
+    {
+      "id": "a:realm.1.anyValue.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#anyValue uses `an index` of some built-in object in line 60, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3846,
+        "file": "apps/unknown-questions.ts",
+        "line": 60,
+        "start": 3776
+      }
+    },
+    {
+      "id": "a:realm.1.elementAt.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#elementAt uses `an index` of some built-in object in line 91, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 26,
+        "end": 5933,
+        "file": "apps/unknown-questions.ts",
+        "line": 91,
+        "start": 5863
+      }
+    },
+    {
+      "id": "a:realm.1.elementsOf.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#elementsOf uses `an index` of some built-in object in line 68, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 4361,
+        "file": "apps/unknown-questions.ts",
+        "line": 68,
+        "start": 4303
+      }
+    },
+    {
+      "id": "a:realm.1.everyText.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#everyText uses `an index` of some built-in object in line 93, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 26,
+        "end": 6136,
+        "file": "apps/unknown-questions.ts",
+        "line": 93,
+        "start": 6054
+      }
+    },
+    {
+      "id": "a:realm.1.firstOf.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#firstOf uses `an index` of some built-in object in line 69, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 4460,
+        "file": "apps/unknown-questions.ts",
+        "line": 69,
+        "start": 4385
+      }
+    },
+    {
+      "id": "a:realm.1.hasKey.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#hasKey uses `an index` of some built-in object in line 41, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 2167,
+        "file": "apps/unknown-questions.ts",
+        "line": 41,
+        "start": 2065
+      }
+    },
+    {
+      "id": "a:realm.1.hasToString.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#hasToString uses `an index` of some built-in object in line 42, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 28,
+        "end": 2295,
+        "file": "apps/unknown-questions.ts",
+        "line": 42,
+        "start": 2195
+      }
+    },
+    {
+      "id": "a:realm.1.holdsUndefined.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#holdsUndefined uses `an index` of some built-in object in line 97, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 31,
+        "end": 6515,
+        "file": "apps/unknown-questions.ts",
+        "line": 96,
+        "start": 6380
+      }
+    },
+    {
+      "id": "a:realm.1.isIn.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#isIn uses `an index` of some built-in object in line 102, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 21,
+        "end": 6600,
+        "file": "apps/unknown-questions.ts",
+        "line": 102,
+        "start": 6537
+      }
+    },
+    {
+      "id": "a:realm.1.isList.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#isList uses `an index` of some built-in object in line 38, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 1977,
+        "file": "apps/unknown-questions.ts",
+        "line": 38,
+        "start": 1936
+      }
+    },
+    {
+      "id": "a:realm.1.isPlainObject.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#isPlainObject uses `an index` of some built-in object in line 17, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 1189,
+        "file": "apps/unknown-questions.ts",
+        "line": 17,
+        "start": 1087
+      }
+    },
+    {
+      "id": "a:realm.1.keysOf.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#keysOf uses `an index` of some built-in object in line 54, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 23,
+        "end": 3354,
+        "file": "apps/unknown-questions.ts",
+        "line": 54,
+        "start": 3260
+      }
+    },
+    {
+      "id": "a:realm.1.kindOfEach.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#kindOfEach uses `an index` of some built-in object in line 94, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 6255,
+        "file": "apps/unknown-questions.ts",
+        "line": 94,
+        "start": 6163
+      }
+    },
+    {
+      "id": "a:realm.1.kindsOf.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#kindsOf uses `an index` of some built-in object in line 114, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 7443,
+        "file": "apps/unknown-questions.ts",
+        "line": 114,
+        "start": 7344
+      }
+    },
+    {
+      "id": "a:realm.1.listHas.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#listHas uses `an index` of some built-in object in line 104, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 6695,
+        "file": "apps/unknown-questions.ts",
+        "line": 104,
+        "start": 6625
+      }
+    },
+    {
+      "id": "a:realm.1.names.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#names uses `an index` of some built-in object in line 63, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 15,
+        "end": 4033,
+        "file": "apps/unknown-questions.ts",
+        "line": 63,
+        "start": 3939
+      }
+    },
+    {
+      "id": "a:realm.1.nanIn.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#nanIn uses `an index` of some built-in object in line 118, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 22,
+        "end": 7759,
+        "file": "apps/unknown-questions.ts",
+        "line": 118,
+        "start": 7701
+      }
+    },
+    {
+      "id": "a:realm.1.ownsFirst.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#ownsFirst uses `an index` of some built-in object in line 53, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 26,
+        "end": 3237,
+        "file": "apps/unknown-questions.ts",
+        "line": 53,
+        "start": 3152
+      }
+    },
+    {
+      "id": "a:realm.1.ownsKey.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#ownsKey uses `an index` of some built-in object in line 50, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 2897,
+        "file": "apps/unknown-questions.ts",
+        "line": 50,
+        "start": 2803
+      }
+    },
+    {
+      "id": "a:realm.1.ownsLength.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#ownsLength uses `an index` of some built-in object in line 52, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 3126,
+        "file": "apps/unknown-questions.ts",
+        "line": 52,
+        "start": 3036
+      }
+    },
+    {
+      "id": "a:realm.1.ownValue.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#ownValue uses `an index` of some built-in object in line 58, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3653,
+        "file": "apps/unknown-questions.ts",
+        "line": 58,
+        "start": 3560
+      }
+    },
+    {
+      "id": "a:realm.1.plain.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#plain uses `an index` of some built-in object in line 107, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 15,
+        "end": 6934,
+        "file": "apps/unknown-questions.ts",
+        "line": 107,
+        "start": 6827
+      }
+    },
+    {
+      "id": "a:realm.1.someNull.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#someNull uses `an index` of some built-in object in line 92, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 6028,
+        "file": "apps/unknown-questions.ts",
+        "line": 92,
+        "start": 5958
+      }
+    },
+    {
+      "id": "a:realm.1.standardNames.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#standardNames uses `an index` of some built-in object in line 48, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 30,
+        "end": 2724,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 2658
+      }
+    },
+    {
+      "id": "a:realm.1.valuesOf.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#valuesOf uses `an index` of some built-in object in line 55, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3476,
+        "file": "apps/unknown-questions.ts",
+        "line": 55,
+        "start": 3379
+      }
+    },
+    {
+      "id": "a:realm.1.NAMES.unshown",
+      "k": "realm",
+      "note": "v:apps/unknown-questions.ts#NAMES holds or reads module state, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 1,
+        "end": 2628,
+        "file": "apps/unknown-questions.ts",
+        "line": 44,
+        "start": 2371
+      }
     }
   ],
   "constants": [

@@ -251,6 +251,102 @@
         "line": 9,
         "start": 810
       }
+    },
+    {
+      "id": "a:realm.1.entryCount.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#entryCount uses `an index` of some built-in object in line 66, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 2515,
+        "file": "apps/json-parse.ts",
+        "line": 63,
+        "start": 2254
+      }
+    },
+    {
+      "id": "a:realm.1.isObjectText.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#isObjectText uses `an index` of some built-in object in line 56, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 29,
+        "end": 2105,
+        "file": "apps/json-parse.ts",
+        "line": 53,
+        "start": 1910
+      }
+    },
+    {
+      "id": "a:realm.1.retryCount.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#retryCount uses a built-in in line 45, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 27,
+        "end": 1810,
+        "file": "apps/json-parse.ts",
+        "line": 43,
+        "start": 1649
+      }
+    },
+    {
+      "id": "a:realm.1.scoreOf.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#scoreOf uses a built-in in line 106, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 24,
+        "end": 3547,
+        "file": "apps/json-parse.ts",
+        "line": 104,
+        "start": 3378
+      }
+    },
+    {
+      "id": "a:realm.1.settingsLabel.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#settingsLabel uses a built-in in line 87, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 30,
+        "end": 3079,
+        "file": "apps/json-parse.ts",
+        "line": 85,
+        "start": 2885
+      }
+    },
+    {
+      "id": "a:realm.1.settingsRetries.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#settingsRetries uses a built-in in line 77, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 32,
+        "end": 2790,
+        "file": "apps/json-parse.ts",
+        "line": 75,
+        "start": 2645
+      }
+    },
+    {
+      "id": "a:realm.1.tagCount.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#tagCount uses a built-in in line 97, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3296,
+        "file": "apps/json-parse.ts",
+        "line": 95,
+        "start": 3171
+      }
+    },
+    {
+      "id": "a:realm.1.SAMPLE_TEXTS.unshown",
+      "k": "realm",
+      "note": "v:apps/json-parse.ts#SAMPLE_TEXTS holds or reads module state, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 1,
+        "end": 1332,
+        "file": "apps/json-parse.ts",
+        "line": 9,
+        "start": 810
+      }
     }
   ],
   "constants": [

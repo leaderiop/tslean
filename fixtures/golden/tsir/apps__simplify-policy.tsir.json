@@ -143,6 +143,66 @@
         "line": 109,
         "start": 4868
       }
+    },
+    {
+      "id": "a:realm.1.flattenAllOf.unshown",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenAllOf uses `an index` of some built-in object in line 75, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 22,
+        "end": 3653,
+        "file": "apps/simplify-policy.ts",
+        "line": 72,
+        "start": 3487
+      }
+    },
+    {
+      "id": "a:realm.1.flattenAnyOf.unshown",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenAnyOf uses `an index` of some built-in object in line 88, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 22,
+        "end": 4089,
+        "file": "apps/simplify-policy.ts",
+        "line": 85,
+        "start": 3923
+      }
+    },
+    {
+      "id": "a:realm.1.simplify.unshown",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#simplify uses `an index` of some built-in object in line 108, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 5654,
+        "file": "apps/simplify-policy.ts",
+        "line": 95,
+        "start": 4339
+      }
+    },
+    {
+      "id": "a:realm.1.flattenOneAllOf.unshown",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenOneAllOf uses a built-in in line 65, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3463,
+        "file": "apps/simplify-policy.ts",
+        "line": 64,
+        "start": 3244
+      }
+    },
+    {
+      "id": "a:realm.1.flattenOneAnyOf.unshown",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenOneAnyOf uses a built-in in line 78, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "span": {
+        "column": 25,
+        "end": 3899,
+        "file": "apps/simplify-policy.ts",
+        "line": 77,
+        "start": 3680
+      }
     }
   ],
   "constants": [],
