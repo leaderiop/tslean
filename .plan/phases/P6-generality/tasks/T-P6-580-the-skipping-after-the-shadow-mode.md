@@ -3,12 +3,12 @@ id: T-P6-580
 title: "A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough"
 phase: P6
 lane: process
-status: claimed
-owner: obj-O2
-claimed_at: 2026-12-29T15:29Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-520]
+depends_on: [T-P6-520, T-P6-634]
 human_gate: null
 touches:
   - "scripts/lib/front-doors.mjs"
@@ -54,3 +54,18 @@ It is known from real changes whether the noted extractions may stand for a test
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T15:36Z · obj-O2 (landing place 1) · claimed → todo: what decides, written before the first number
+The shadow mode came with T-P6-520 and runs in every check and gate since 1cb0dcd50. At this moment `extractions` says 0 runs, so nothing below was chosen after a number. Nothing is skipped.
+1. **A single miss ends the task** (the coordinator, 2026-12-29). This is stricter than *The stop* above: no repair and no second start of the 50, and no change to the strict rule. A red file that does not say what its programs give is asked again by hand; a miss there counts as one.
+2. **When it is judged:** at 50 changes of the front end for which at least one file would have been skipped, and 24 hours between the first check and the last. The share is looked at once, then. The command prints none before.
+3. **The number that decides:** `net / test`, at least **5 %**. `test` is the time of all test files that ran for the changes, also of a change after which no file could be skipped. `net` is the time of the files that would have been skipped, less twice the time of the look-up (each program once for a change; twice, because the checker is a process beside it), less 0.7 % of the time of every check, which is what the notes cost. So the saving has to pay for its own code each day.
+4. **Under 5 %, or after a miss,** the skipping is not built, and the notes, the shadow mode and their door go too, by a task of their own: code that saves nothing is not kept.
+5. **At 5 % or more** the 20 planted mistakes (instruction 2) come before the look-up is built. They can still end it.
+The numbers are constants in `scripts/lib/shadow-extractions.mjs` (`DECISION`), and a row holds them.
+
+**What was missing and is added.** The rows of T-P6-520 name only the files that qualify. A change after which none does left nothing, and the time of the other files was nowhere, so a share from them would have been too good. With T-P6-634 each check writes one line more, `extraction-checks.jsonl`: every file with its time alone, 0 when reused, nothing known when it went to vitest. Rows name their programs with their times, so one program is counted once for a change.
+
+**Limits.** The times are elapsed seconds of runs alone, not processor seconds as the instructions ask: only elapsed ones are on record. Both sides of the share are taken the same way. A file in vitest counts with the mean of the others. All checks count, also those of an agent in its own worktree, not only gates.
+**The key of the test records is as it was,** so no kept result ends by this change.
+**Why `todo`:** the rest waits for the 50 changes, and no branch lands with a task that is not `done`. The recording is T-P6-634; until it is on main the rows of T-P6-520 count for misses only.
