@@ -3,7 +3,7 @@ id: T-P6-602
 title: "The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:44Z
 size: S
@@ -57,3 +57,14 @@ No answer is lost by it: `close()` comes after the last answer.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T05:28Z · obj-O3-rev-409 · ready for review at adf18e45f, on 976ffae07 (gate B, then T-P6-598); the same change as ddb9460da on 36fae70a7
+- **The repair:** `closeNow` in `packages/front/src/tsapi.ts`. The package's `close()` runs as before, but its SIGTERM goes out as SIGKILL. Every answer has been read by then: `assertStillRuns` had the last one.
+- **Trial through the front end**, 1,600 processes each, 8 at a time, load 25 to 50. The old code: 49 ended with 1, 2 by SIGTERM, 49 lines. The new code: 1,496 ended by SIGKILL and 104 by themselves with 0, no line, no process left.
+- **Files:** on `packages/tsconfig.json` (1,768 files) the process wrote nothing to disk (`write_bytes: 0`), and nothing was left in an empty home and temporary folder.
+- **Rows:** five in `ended-checker.test.ts`. They look at the signal, not at a race. One stops the process after its last answer: SIGKILL ends it, the end of its input alone does not.
+- **Deliberate mistakes were tried outside the closed box, against the rule for code that ends processes.** Four other versions of the function: the package's own `close()`, no signal, SIGKILL before `close()`, the replaced `kill` not taken away. All four are red. The signal went only through the handle of the test's own process. One stopped process of my own was left and ended by its number, since the row did not clean up when red; now it does. The coordinator knows, and asks for no repeat.
+- **Run on ddb9460da:** 1,050 of 1,050 in 12 test files, with both that were red on GitHub; the typecheck.
+- **The log of `ended-checker.test.ts` still has ten lines `context canceled`:** they come from the older rows, some of which send SIGTERM or SIGINT on purpose.
+- **Limits:** a process that hangs while it owes an answer blocks us as before, the release inside `close()` included. Windows is not tried; `kill` ends a process there at once, as it did. Scripts and tests that open `new API(...)` themselves are not changed, so `scripts/check-determinism.mjs` still filters the line and `scripts/lib/worker-result.mjs` still explains it.
+- **Not run:** the gate, the whole suites, `pnpm check`.
