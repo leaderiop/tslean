@@ -158,8 +158,30 @@ export function memberAround(node: Node): Node | undefined {
 }
 export const hasOwnThis = (node: Node): boolean => memberAround(node) !== undefined
 
+/** A name in the code of the project, and where it stands among all of them. */
+export interface Named {
+  readonly file: SourceFile
+  readonly node: Node
+  readonly order: number
+}
+/** The names of the project: all of them, those of each symbol, and those on which the checker failed. Each list is in the order of the source. */
+interface Names {
+  readonly all: readonly Named[]
+  readonly of: ReadonlyMap<number, readonly Named[]>
+  readonly unanswered: readonly Named[]
+}
+const UNANSWERED = "unanswered"
+
 /** What both halves ask of a name, a key and a type. */
 export class Source {
+  static readonly #known = new WeakMap<ChangeInputs, Source>()
+  /** One for a project: what it read stays true, and each new one would read it again. */
+  static of(inputs: ChangeInputs): Source {
+    const source = Source.#known.get(inputs) ?? new Source(inputs)
+    Source.#known.set(inputs, source)
+    return source
+  }
+
   readonly #symbols = new Map<Node, number | undefined>()
   readonly #nodes = new Map<SourceFile, readonly Node[]>()
   readonly #imported = new Map<SourceFile, ReadonlyMap<string, Node>>()
@@ -168,6 +190,7 @@ export class Source {
   readonly inputs: ChangeInputs
   readonly values: ShownValues
   #files: ReadonlySet<string> | undefined
+  #names: Names | undefined
 
   constructor(inputs: ChangeInputs) {
     this.inputs = { ...inputs, sourceFiles: projectCode(inputs.sourceFiles) }
@@ -193,6 +216,22 @@ export class Source {
   #symbolAt(name: Node) {
     const { parent } = name
     return certain(() => (parent?.kind === SyntaxKind.ShorthandPropertyAssignment && same(view(parent).name, name) ? this.adapter.shorthandValueSymbol(parent) : this.adapter.symbolAt(name)))
+  }
+
+  /** Read once: who asks for the names of many constants reads the project once and not for each of them (T-P6-652). */
+  get names(): Names {
+    return (this.#names ??= this.#readNames())
+  }
+  #readNames(): Names {
+    const all = this.inputs.sourceFiles.flatMap((file) => this.nodesOf(file).filter((node) => node.kind === SyntaxKind.Identifier).map((node) => ({ file, node }))).map((name, order): Named => ({ ...name, order }))
+    const of = new Map<number, Named[]>()
+    const unanswered: Named[] = []
+    for (const name of all) {
+      const symbol = answered<number | typeof UNANSWERED | undefined>(() => this.symbolOf(name.node), UNANSWERED)
+      if (symbol === UNANSWERED) unanswered.push(name)
+      else if (symbol !== undefined) once(of, symbol, () => []).push(name)
+    }
+    return { all, of, unanswered }
   }
 
   /** The import of its file that gives this name. */

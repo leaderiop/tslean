@@ -6,7 +6,7 @@ import { spanOf } from "../span.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { ANY_PROTOTYPE, GLOBAL, GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, prototypeRef, variablesOf, view } from "./built-in-source.ts"
-import type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
+import type { BuiltInChange, ChangeInputs, Named } from "./built-in-source.ts"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
 import { ANY_INDEX, unshownWrites } from "./built-in-unshown.ts"
 import type { UnshownWrite } from "./built-in-unshown.ts"
@@ -36,7 +36,7 @@ export const READ_UNNAMED: ReadonlySet<string> = new Set([
   ...["enumerable", "configurable", "writable"], // descriptors
 ])
 const isIndex = (member: string): boolean => member === ANY_INDEX || /^\d+$/.test(member)
-const isReadUnnamed = ({ owner, member }: BuiltInChange): boolean => owner !== GLOBAL_OWNER && !NAMESPACES.has(owner) && (member === undefined || member.startsWith("@@") || READ_UNNAMED.has(member) || isIndex(member))
+const isReadUnnamed = ({ owner, member }: Pick<BuiltInChange, "owner" | "member">): boolean => owner !== GLOBAL_OWNER && !NAMESPACES.has(owner) && (member === undefined || member.startsWith("@@") || READ_UNNAMED.has(member) || isIndex(member))
 
 /** What a function of a package that was read can run: the unnamed reads and the members of the library, and none of the project's own. A function on
  * the list of `adapters/effect.ts` that reads another member by its name would make this wrong; `Record.keys` and `Record.size` of effect do not. */
@@ -78,10 +78,60 @@ const UNSHOWN = "a:realm.1.unshown"
 /** What a node uses, said for the message, if it does. */
 type Judge = (node: Node, line: number) => string | undefined
 
+interface Range {
+  readonly start: number
+  readonly end: number
+}
+/** A node, and where it stands in its file. */
+interface Placed {
+  readonly node: Node
+  readonly order: number
+}
+/** A constant or an enum. `order`: its place among all of the project. `name`: that it is known by, if it is a value that others can hold. */
+interface Unit extends Placed {
+  readonly name: Node | undefined
+}
+interface Places {
+  readonly declarations: readonly { readonly decl: Declaration; readonly file: SourceFile; readonly ranges: readonly Range[] }[]
+  readonly statements: ReadonlyMap<SourceFile, readonly Node[]>
+  readonly units: ReadonlyMap<SourceFile, readonly Unit[]>
+  readonly all: readonly Unit[]
+}
+/** The nodes of a file by what decides whether they use a member: its name; the member of a key or of a package's code, which nobody knows; the
+ * syntax that reads some members unnamed. */
+interface Reads {
+  readonly named: ReadonlyMap<string, readonly Placed[]>
+  readonly keyed: readonly Placed[]
+  readonly unnamed: readonly Placed[]
+}
+
+/** Of a list that is sorted by `of`, the index of the first one from `value` on. */
+function firstFrom<T>(list: readonly T[], value: number, of: (each: T) => number): number {
+  let [low, high] = [0, list.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (of(list[middle]!) < value) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+/** Lists of places of one source as one, each place once. */
+function inOrder<T extends Placed>(...lists: readonly (readonly T[])[]): readonly T[] {
+  const [one = [], ...others] = lists.filter((list) => list.length > 0)
+  return others.length === 0 ? one : [...new Map([one, ...others].flat().map((each) => [each.order, each])).values()].sort((a, b) => a.order - b.order)
+}
+
 class Users {
   readonly #source: Source
   readonly #changes: readonly BuiltInChange[]
   readonly #unnamed = new Map<Node, boolean>()
+  readonly #ofPackage = new Map<Node, boolean>()
+  readonly #namesRead = new Map<Node, string | undefined>()
+  readonly #places = new Map<TsirProgram, Places>()
+  readonly #classes = new Map<SourceFile, readonly Node[]>()
+  readonly #reads = new Map<SourceFile, Reads>()
+  readonly #owners = new Map<SourceFile, { readonly of: ReadonlyMap<string, readonly Placed[]>; readonly unanswered: readonly Placed[] }>()
+  #filesByPath: ReadonlyMap<string, SourceFile> | undefined
 
   constructor(source: Source, changes: readonly BuiltInChange[]) {
     this.#source = source
@@ -115,7 +165,7 @@ class Users {
       const uses = this.#where(program, (node, line) => {
         const change = this.#changeAt(node, [ANY_PROTOTYPE, GLOBAL].flatMap((part) => of.find(({ owner }) => owner === part.owner) ?? []))
         return change === undefined ? undefined : `uses ${member === undefined ? "a built-in" : spelled(change)} in line ${line}`
-      })
+      }, this.#thatCanUse(member))
       for (const { decl, what } of uses) if (!found.has(decl)) found.set(decl, what)
       for (const { at } of of) {
         const { by } = once(reach, placeInFile(at), () => ({ at, by: new Set(runs.has(placeInFile(at)) ? stateful : []) }))
@@ -140,37 +190,65 @@ class Users {
   /** Those that name a constructor which a package was given, or a member of it. */
   ofHandedOut(program: TsirProgram, { owner, to, at }: HandedOut): readonly Assumption[] {
     const names = (node: Node): boolean => (isAccess(node) && this.#source.builtinOf(node)?.owner === owner) || (node.kind === SyntaxKind.Identifier && textOf(node) === owner && this.#isLibraryName(node))
-    return this.#where(program, (node, line) => (answered(() => names(node), true) ? `uses \`${owner}\` in line ${line}, and ${at.file}:${at.line} hands it to the package \`${to}\`` : undefined)).map(({ decl, what }) => assumptionOf({ decl, what: `${what}, which is assumed not to change it` }, `${owner}.${to}`))
+    return this.#where(program, (node, line) => (answered(() => names(node), true) ? `uses \`${owner}\` in line ${line}, and ${at.file}:${at.line} hands it to the package \`${to}\`` : undefined), this.#thatName(owner)).map(({ decl, what }) => assumptionOf({ decl, what: `${what}, which is assumed not to change it` }, `${owner}.${to}`))
   }
 
   #files(): ReadonlyMap<string, SourceFile> {
-    return new Map(this.#source.inputs.sourceFiles.map((file) => [spanOf(file, file, this.#source.inputs.repoRoot).file, file]))
+    return (this.#filesByPath ??= new Map(this.#source.inputs.sourceFiles.map((file) => [spanOf(file, file, this.#source.inputs.repoRoot).file, file])))
   }
-  /** The first use in each declaration that has one, by what `judge` says of a node. */
-  #where(program: TsirProgram, judge: Judge): readonly Found[] {
-    const files = this.#files()
-    const spans = new Map<SourceFile, number[]>()
-    for (const module of program.modules) for (const { span } of [...module.functions, ...module.constants]) {
-      const file = files.get(span.file)
-      if (file !== undefined) once(spans, file, () => []).push(span.start)
-    }
-    const uses = new Map([...files.values()].map((file) => [file, this.#usesIn(file, spans.get(file) ?? [], judge)]))
-    this.#throughConstants(uses)
-    const found: Found[] = []
-    for (const module of program.modules) for (const decl of [...module.functions, ...module.constants]) {
-      const file = files.get(decl.span.file)
-      if (file === undefined) continue
-      const use = this.#rangesOf(decl.id, file, decl.span).flatMap(({ start, end }) => uses.get(file)!.filter((u) => start <= u.at && u.at < end))[0]
-      if (use !== undefined) found.push({ decl, what: use.what })
-    }
-    return found
+  /** What every question about `program` needs, read once. */
+  #placesOf(program: TsirProgram): Places {
+    return once(this.#places, program, () => {
+      const files = this.#files()
+      const declarations = program.modules.flatMap((module) => [...module.functions, ...module.constants]).flatMap((decl) => {
+        const file = files.get(decl.span.file)
+        return file === undefined ? [] : [{ decl, file, ranges: this.#rangesOf(decl.id, file, decl.span) }]
+      })
+      const starts = Map.groupBy(declarations, ({ file }) => file)
+      const statements = new Map([...files.values()].map((file) => {
+        const sorted = (starts.get(file) ?? []).map(({ decl }) => decl.span.start).sort((a, b) => a - b)
+        const begins = (s: Node): boolean => (sorted[firstFrom(sorted, s.pos, (start) => start)] ?? s.end) < s.end
+        return [file, children(file).filter((s) => isClass(s) || s.kind === SyntaxKind.VariableStatement || s.kind === SyntaxKind.EnumDeclaration || begins(s))] as const
+      }))
+      const units = new Map<SourceFile, Unit[]>()
+      const all: Unit[] = []
+      for (const file of files.values()) for (const node of children(file).flatMap((s) => (s.kind === SyntaxKind.EnumDeclaration ? [s] : variablesOf(s)))) {
+        const { name, initializer } = view(node)
+        const unit = { node, order: all.length, name: name?.kind !== SyntaxKind.Identifier || (initializer !== undefined && isFunctionLike(strip(initializer))) ? undefined : name }
+        all.push(unit)
+        once(units, file, () => []).push(unit)
+      }
+      return { declarations, statements, units, all }
+    })
   }
 
-  /** The uses in the statements of the file that a declaration of the program begins in, or whose value or class another one can hold. */
-  #usesIn(file: SourceFile, starts: readonly number[], judge: Judge): Use[] {
-    const statements = children(file).filter((s) => isClass(s) || s.kind === SyntaxKind.VariableStatement || s.kind === SyntaxKind.EnumDeclaration || starts.some((start) => s.pos <= start && start < s.end))
+  /** The first use in each declaration that has one, by what `judge` says of a node. `among`: the nodes of a file that it can say something of, in the
+   * order of the source; the others are not asked. */
+  #where(program: TsirProgram, judge: Judge, among = (file: SourceFile): readonly Node[] => this.#source.nodesOf(file)): readonly Found[] {
+    const places = this.#placesOf(program)
+    const uses = new Map([...places.statements].map(([file, statements]) => [file, this.#usesIn(file, statements, among(file), judge)]))
+    this.#throughConstants(uses, places)
+    // The first of the list, and not of the source, says what a declaration uses.
+    const sorted = new Map([...uses].map(([file, list]) => [file, list.map((use, order) => ({ ...use, order })).sort((a, b) => a.at - b.at || a.order - b.order)]))
+    const firstIn = (file: SourceFile, { start, end }: Range): Use | undefined => {
+      const list = sorted.get(file)!
+      let first: (typeof list)[number] | undefined
+      for (let i = firstFrom(list, start, ({ at }) => at); i < list.length && list[i]!.at < end; i++) if (first === undefined || list[i]!.order < first.order) first = list[i]
+      return first
+    }
+    return places.declarations.flatMap(({ decl, file, ranges }) => {
+      for (const range of ranges) {
+        const use = firstIn(file, range)
+        if (use !== undefined) return [{ decl, what: use.what }]
+      }
+      return []
+    })
+  }
+
+  /** The uses in `statements`: those that a declaration of the program begins in, or whose value or class another one can hold. */
+  #usesIn(file: SourceFile, statements: readonly Node[], nodes: readonly Node[], judge: Judge): Use[] {
     let next = 0
-    return this.#source.nodesOf(file).flatMap((node) => {
+    return nodes.flatMap((node) => {
       // Both are in the order of the source.
       while (next < statements.length && statements[next]!.end <= node.pos) next++
       if (next === statements.length || node.pos < statements[next]!.pos || node.end > statements[next]!.end) return []
@@ -180,43 +258,115 @@ class Users {
     })
   }
 
-  /** A constant or an enum that uses one is that value wherever it is named, also where the model holds the value itself. */
-  #throughConstants(uses: ReadonlyMap<SourceFile, Use[]>): void {
-    const done = new Set<Node>()
-    for (let grown = true; grown; ) {
-      grown = false
-      for (const [file, found] of uses) for (const unit of children(file).flatMap((s) => (s.kind === SyntaxKind.EnumDeclaration ? [s] : variablesOf(s)))) {
-        const { name, initializer } = view(unit)
-        const use = done.has(unit) || (initializer !== undefined && isFunctionLike(strip(initializer))) ? undefined : found.find((u) => unit.pos <= u.at && u.at < unit.end)
-        const symbol = use === undefined || name?.kind !== SyntaxKind.Identifier ? undefined : answered<number | typeof ANY | undefined>(() => this.#source.symbolOf(name), ANY)
-        if (symbol === undefined) continue
-        done.add(unit)
-        grown = true
-        for (const [other, list] of uses) for (const node of this.#source.nodesOf(other)) {
-          if (node.kind === SyntaxKind.Identifier && !same(node, name) && (symbol === ANY || answered(() => this.#source.symbolOf(node) === symbol, true))) list.push({ at: node.getStart(other), what: `uses \`${textOf(name)}\`, which ${use!.what}` })
-        }
+  /** A constant or an enum that uses one is that value wherever it is named, also where the model holds the value itself.
+   *
+   * The constants are taken in the order of the source, again from the start until none is left, since the first use of one decides what is said of it.
+   * Each is taken once and adds its own names only, and each name is added once: a second entry at a place would never be the first. */
+  #throughConstants(uses: ReadonlyMap<SourceFile, Use[]>, { units, all }: Places): void {
+    const first = new Map<Unit, Use>()
+    // The constants to take, the next one last. Its number: the round, and its place in the source.
+    const waiting: number[] = []
+    let taken = -1
+    const note = (file: SourceFile, use: Use): void => {
+      const own = units.get(file) ?? []
+      const unit = own[firstFrom(own, use.at + 1, ({ node }) => node.pos) - 1]
+      if (unit === undefined || use.at >= unit.node.end || first.has(unit)) return
+      first.set(unit, use)
+      if (unit.name === undefined) return
+      const round = Math.max(0, Math.floor(taken / all.length))
+      const number = round * all.length + unit.order
+      const turn = number > taken ? number : number + all.length
+      waiting.splice(firstFrom(waiting, -turn, (each) => -each), 0, turn)
+    }
+    for (const [file, found] of uses) for (const use of found) note(file, use)
+
+    const added = new Set<Node>()
+    let [everywhere, unanswered]: (readonly Named[] | undefined)[] = []
+    for (let turn = waiting.pop(); turn !== undefined; turn = waiting.pop()) {
+      taken = turn
+      const unit = all[turn % all.length]!
+      const name = unit.name!
+      const symbol = answered<number | typeof ANY | undefined>(() => this.#source.symbolOf(name), ANY)
+      if (symbol === undefined) continue
+      const isOwn = ({ node }: Named): boolean => same(node, name)
+      const { names } = this.#source
+      // A name on which the checker failed can stand for every constant.
+      const named: readonly Named[] = symbol === ANY ? (everywhere ?? names.all) : inOrder(names.of.get(symbol) ?? [], unanswered ?? names.unanswered)
+      if (symbol === ANY) everywhere = named.filter(isOwn)
+      unanswered = (unanswered ?? names.unanswered).filter(isOwn)
+      const what = `uses \`${textOf(name)}\`, which ${first.get(unit)!.what}`
+      for (const each of named) {
+        if (isOwn(each) || added.has(each.node)) continue
+        added.add(each.node)
+        const use = { at: each.node.getStart(each.file), what }
+        uses.get(each.file)!.push(use)
+        note(each.file, use)
       }
     }
   }
 
   /** The code of a declaration. A constructor runs the initializers of the fields, and one that nobody wrote stands for the whole class.
    * (That of a class which extends one of the program is not extracted, TSL-E121.) */
-  #rangesOf(id: string, file: SourceFile, span: SourceSpan): readonly { readonly start: number; readonly end: number }[] {
+  #rangesOf(id: string, file: SourceFile, span: SourceSpan): readonly Range[] {
     if (!id.endsWith(".constructor")) return [span]
-    const of = this.#source.nodesOf(file).findLast((node) => isClass(node) && node.getStart(file) <= span.start && span.end <= node.end)
+    const of = once(this.#classes, file, () => this.#source.nodesOf(file).filter(isClass)).findLast((node) => node.getStart(file) <= span.start && span.end <= node.end)
     if (of === undefined) return [span]
     const members = children(of)
     const fields = members.filter((member) => member.kind === SyntaxKind.PropertyDeclaration).map((field) => ({ start: field.getStart(file), end: field.end }))
     return members.some((member) => member.kind === SyntaxKind.Constructor) ? [span, ...fields] : fields
   }
 
+  /** The nodes of a file that can use `member` of an object that nobody knows: those that have the name, and those that read a member without naming it. */
+  #thatCanUse(member: string | undefined): (file: SourceFile) => readonly Node[] {
+    return (file) => {
+      if (member === undefined || member === ANY_INDEX) return this.#source.nodesOf(file)
+      const { named, keyed, unnamed } = this.#readsOf(file)
+      return inOrder(named.get(member) ?? [], keyed, isReadUnnamed({ ...ANY_PROTOTYPE, member }) ? unnamed : []).map(({ node }) => node)
+    }
+  }
+  #readsOf(file: SourceFile): Reads {
+    return once(this.#reads, file, () => {
+      const [named, keyed, unnamed] = [new Map<string, Placed[]>(), [] as Placed[], [] as Placed[]]
+      for (const [order, node] of this.#source.nodesOf(file).entries()) {
+        const names = answered(() => (this.#isOfPackage(node) || isKeyedRead(node) ? undefined : [this.#nameRead(node), node.kind === SyntaxKind.Identifier ? textOf(node) : undefined]), undefined)
+        // (Of these the member decides nothing, or the checker gave no answer.)
+        if (names === undefined) keyed.push({ node, order })
+        else for (const name of new Set(names)) if (name !== undefined) once(named, name, () => []).push({ node, order })
+        if (answered(() => this.#isUnnamedRead(node), true)) unnamed.push({ node, order })
+      }
+      return { named, keyed, unnamed }
+    })
+  }
+  /** The nodes of a file that can name a constructor of the library, or a member of it. */
+  #thatName(owner: string): (file: SourceFile) => readonly Node[] {
+    return (file) => {
+      const { of, unanswered } = once(this.#owners, file, () => {
+        const [of, unanswered] = [new Map<string, Placed[]>(), [] as Placed[]]
+        for (const [order, node] of this.#source.nodesOf(file).entries()) {
+          const name = node.kind === SyntaxKind.Identifier ? textOf(node) : isAccess(node) ? answered<string | null | undefined>(() => this.#source.builtinOf(node)?.owner, null) : undefined
+          if (name === null) unanswered.push({ node, order })
+          else if (name !== undefined) once(of, name, () => []).push({ node, order })
+        }
+        return { of, unanswered }
+      })
+      return inOrder(of.get(owner) ?? [], unanswered).map(({ node }) => node)
+    }
+  }
+
   #uses(node: Node, change: BuiltInChange): boolean {
     const name = this.#nameRead(node)
-    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (isReadUnnamed(change) && once(this.#unnamed, node, () => this.#readsUnnamed(node)))
+    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (isReadUnnamed(change) && this.#isUnnamedRead(node))
+  }
+
+  #isUnnamedRead(node: Node): boolean {
+    return once(this.#unnamed, node, () => this.#readsUnnamed(node))
   }
 
   /** The member that `node` reads or stores by a written name: an access, an element of a pattern, `"m" in o`. */
   #nameRead(node: Node): string | undefined {
+    return once(this.#namesRead, node, () => this.#readName(node))
+  }
+  #readName(node: Node): string | undefined {
     if (isAccess(node)) return this.#source.memberOf(node)
     if (node.kind === SyntaxKind.BindingElement && node.parent?.kind === SyntaxKind.ObjectBindingPattern) return this.#source.nameOf(view(node).propertyName ?? view(node).name)
     if ((node.kind === SyntaxKind.PropertyAssignment || node.kind === SyntaxKind.ShorthandPropertyAssignment) && isAssignmentTarget(node.parent as Node)) return this.#source.nameOf(view(node).name)
@@ -260,8 +410,8 @@ class Users {
   /** A member under a key that nobody knows can be any, and one under a number any index. */
   #isKeyed(node: Node, change: BuiltInChange): boolean {
     if (change.owner === GLOBAL_OWNER) return false
+    if (!isKeyedRead(node)) return false
     if (node.kind === SyntaxKind.ForInStatement) return change.side === "instance"
-    if (node.kind !== SyntaxKind.ElementAccessExpression && !isIn(node)) return false
     const [key, of] = isIn(node) ? [view(node).left!, view(node).right!] : [view(node).argumentExpression!, view(node).expression!]
     if (this.#source.valueOf(key) !== undefined) return false
     const type = this.#source.typeAt(key)
@@ -319,12 +469,17 @@ class Users {
 
   /** A function of a package calls built-ins that nobody lists. */
   #isOfPackage(node: Node): boolean {
+    return once(this.#ofPackage, node, () => this.#asksPackage(node))
+  }
+  #asksPackage(node: Node): boolean {
     const isImported = node.kind === SyntaxKind.Identifier && !isDeclaredName(node) && this.#source.isImported(node)
     if (!isImported && (node.kind !== SyntaxKind.PropertyAccessExpression || !isCalled(node))) return false
     return resolveOrigin(this.#source.adapter, this.#source.inputs.program, node)?.k === "package"
   }
 }
 
+/** It reads a member under a key, which can be one that nobody knows. */
+const isKeyedRead = (node: Node): boolean => node.kind === SyntaxKind.ForInStatement || node.kind === SyntaxKind.ElementAccessExpression || isIn(node)
 const isIn = (node: Node): boolean => node.kind === SyntaxKind.BinaryExpression && view(node).operatorToken!.kind === SyntaxKind.InKeyword
 /** The operators that take their operands as they are. (`in` converts its key, which {@link Users} judges as a key.) */
 const CONVERTS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
@@ -341,7 +496,7 @@ export interface Unshown extends Pick<Writes, "changes" | "receiving" | "loading
 
 /** What the source of the project does to built-ins, in the order of its files. */
 export function builtInWrites(inputs: ChangeInputs): Writes & { readonly unshown: Unshown } {
-  const source = new Source(inputs)
+  const source = Source.of(inputs)
   const { changes, handedOut, receiving, loading } = new Changes(source).all()
   const placeOf = (at: SourceSpan): string => `${at.file} ${at.start}`
   const spanAt = (node: Node): SourceSpan => spanOf(node, fileOf(node), inputs.repoRoot)
@@ -362,18 +517,18 @@ const runsCode = ({ member, takesCode }: UnshownWrite): boolean => takesCode && 
 const inFileOrder = <T extends { readonly at: SourceSpan }>(places: readonly T[]): readonly T[] => places.toSorted((a, b) => (a.at.file < b.at.file ? -1 : a.at.file > b.at.file ? 1 : a.at.start - b.at.start))
 
 /** The declarations of the program whose code uses one of the built-ins that `changes` lists, and what each uses. */
-export const usersOf = (program: TsirProgram, inputs: ChangeInputs, changes: readonly BuiltInChange[]): readonly ChangedUse[] => (changes.length === 0 ? [] : new Users(new Source(inputs), changes).of(program))
+export const usersOf = (program: TsirProgram, inputs: ChangeInputs, changes: readonly BuiltInChange[]): readonly ChangedUse[] => (changes.length === 0 ? [] : new Users(Source.of(inputs), changes).of(program))
 
 /** Does a node run what one of `changes` puts there? */
 export function runsOneOf(inputs: ChangeInputs, changes: readonly BuiltInChange[]): (node: Node) => boolean {
-  const users = new Users(new Source(inputs), changes)
+  const users = new Users(Source.of(inputs), changes)
   return (node) => users.runsChanged(node)
 }
 
 /** What the declarations of the program take for granted: of the constructors that the project hands to a package, and of the writes whose target the
  * source does not show. `holdsState`: those that hold or read module state which code on a built-in object could write. */
 export function builtInAssumptions(program: TsirProgram, inputs: ChangeInputs, { handedOut, unshown }: ReturnType<typeof builtInWrites>, holdsState: ReadonlySet<string>): readonly Assumption[] {
-  const users = new Users(new Source(inputs), unshown.changes)
+  const users = new Users(Source.of(inputs), unshown.changes)
   const stateful = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter((decl) => holdsState.has(decl.id))
   return [...handedOut.flatMap((one) => users.ofHandedOut(program, one)), ...users.ofUnshown(program, unshown, stateful)]
 }
