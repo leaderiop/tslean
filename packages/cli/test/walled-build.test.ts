@@ -56,7 +56,7 @@ interface Ran {
   readonly taken: readonly string[]
 }
 /** One run of `verify`, as far as the proofs of `P` go. */
-async function build(dir: string, store: string | null, { release = "Lean", after, again }: { readonly release?: string | null; readonly after?: (name: string, at: string) => void; readonly again?: () => void } = {}): Promise<Ran> {
+async function build(dir: string, store: string | null, { release = "Lean", rules, after, again }: { readonly rules?: string; readonly release?: string | null; readonly after?: (name: string, at: string) => void; readonly again?: () => void } = {}): Promise<Ran> {
   const repository = join(dir, "../repo")
   const wall = lean.openWall!(repository) as Wall
   const plan = proofBuild(join(dir, "P"), { proofs: "P", repository, generated: repository, root: null })
@@ -64,7 +64,7 @@ async function build(dir: string, store: string | null, { release = "Lean", afte
   const [built, taken]: [string[], string[]] = [[], []]
   let name = ""
   const builds = walledBuilds({
-    wall, repository, release, store: store === null ? null : buildStore(store),
+    wall: { ...wall, rules: rules ?? wall.rules }, repository, release, store: store === null ? null : buildStore(store),
     run: async (at, targets, behind) => {
       const into = behind.places.find((each) => each.writes === true)
       ;(into === undefined ? taken : built).push(name)
@@ -106,6 +106,9 @@ describe("a build that stays for the next run", { timeout: 300_000 }, () => {
     expect(second.runs[1]!.diagnostics).toEqual(first.runs[1]!.diagnostics)
     expect(first.runs[1]!.diagnostics.map((each) => [each.file, each.message])).toEqual([["P.lean", "\"said\""]])
     expect([compiled(other, "R"), compiled(other, "P")]).toEqual([compiled(dir, "R"), compiled(dir, "P")])
+    // Behind another wall a build could have found something else.
+    const third = await build(other, store, { rules: "another wall" })
+    expect([ok(third), third.built, third.taken]).toEqual([[0, 0], ["R", "P"], []])
   })
 
   it.each<[string, Readonly<Record<string, string>>, string, readonly string[], readonly string[]]>([

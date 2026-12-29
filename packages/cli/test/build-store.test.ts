@@ -55,6 +55,12 @@ describe("the key of a build", () => {
     expect(new Set([input, ...others].map(buildKey)).size).toBe(others.length + 1)
   })
 
+  it("tells where one text ends and the next begins", () => {
+    const sized = (path: string, size: number): BuildInput => ({ ...input, own: [{ ...file(path), size }] })
+    expect(buildKey(sized("S", 12))).not.toBe(buildKey(sized("S1", 2)))
+    expect(buildKey({ ...input, command: ["lake", "build", "PQ"] })).not.toBe(buildKey({ ...input, command: ["lake", "build", "P", "Q"] }))
+  })
+
   // One name for two files, a source and a compiled one, gave two different projects one key (a23725fad9c9aea9e).
   it("no two of all small trees have one key, whatever file is swapped, renamed or moved between sources and compiled files", () => {
     // A path in the form of another entry too.
