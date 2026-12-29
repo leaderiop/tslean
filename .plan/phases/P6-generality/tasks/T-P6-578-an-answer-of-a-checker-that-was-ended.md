@@ -96,3 +96,6 @@ When we close the process ourselves, no question is open: the client waits for e
 - **The comparison of outputs** (`scripts/lib/output-worker.mjs`) stored an error that a program gives twice as its answer, and this one always reads the same. The worker now ends itself, so the program is asked once more and counts as not compared. One row in `tests/compare-outputs.test.ts`, red without it.
 - **To the list of places:** `scripts/check-assumptions.mjs` starts a process of its own too and closes it in a `finally`: safe by reading. `check-determinism`, `gen-loop-examples`, `gen-tsir-goldens`, `record-tsir` and `tsl-census` go through the front end and do not take the error for an answer: by reading.
 - **Run:** both files 20 of 20, the 5 rows of compare-outputs about a new program, types. The other files above ran on 907e745b5 only.
+
+### 2026-12-29T00:23Z · obj-O3-375 · main as it is, now run
+- With the front end of main: a real `verify` of a program with one `//@ ensures`, the second TypeScript process ended by SIGTERM ahead of question 86 of 87: "extract: pass", "verdict pass", **exit 0**. Neither its output nor the report names the TSL-E262. So the paragraph under "Why" that no such run passes ("No false result comes out of `verify`") holds for the theorems only: a wanted statement is missing without a word. This task closes it.
