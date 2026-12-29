@@ -9,14 +9,11 @@ import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
 import { INSPECT_ENV, readReport } from "./inspect.ts"
 import { isRelease, pinnedToolchain } from "./version.ts"
-import { openWall } from "./wall.ts"
+import { LAKE_ENV, TOOLCHAIN, openWall } from "./wall.ts"
 import type { Walled } from "./wall.ts"
 
 export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
 export type { LeanDiagnostic, LeanInspection, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
-
-/** Where a build behind the wall finds the toolchain. */
-const TOOLCHAIN = "/w/lean"
 
 /** The production adapter: every call is on the list of the watchdog (T-P6-391), so lake and the `lean` processes it starts
  * end with this process at once, however it ends, or plainly where there is no watchdog. */
@@ -68,7 +65,7 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
       const bin = dirname(leanOf(workspace, tmpdir()))
       const args = ["build", ...targets]
       const places = [{ from: dirname(bin), to: TOOLCHAIN }, ...behind.places]
-      const call = walled(behind.wall.start(`${TOOLCHAIN}/bin/lake`, args, { cwd: behind.cwd, places, env: { PATH: `${TOOLCHAIN}/bin:/usr/bin:/bin`, LAKE_ARTIFACT_CACHE: "false" } }), ["lake", ...args])
+      const call = walled(behind.wall.start(`${TOOLCHAIN}/bin/lake`, args, { cwd: behind.cwd, places, env: LAKE_ENV }), ["lake", ...args])
       const r = await runAsync(call.args, workspace, signal, call.program)
       const said = parseLeanDiagnostics(r.output, behind.cwd)
       return { exit: r.exit, ...said, diagnostics: said.diagnostics.map((each) => (each.file === null ? each : { ...each, file: behind.named(each.file) })) }

@@ -7,6 +7,7 @@ import type { BuildStore, Listed } from "./build-store.ts"
 import { exists, readLakefile, relativePath } from "./lakefile.ts"
 import type { Lakefile } from "./lakefile.ts"
 import type { PackageBuild } from "./proof-build.ts"
+import { LAKE_ENV } from "./wall.ts"
 import type { Place, Wall } from "./wall.ts"
 import { NO_ARTIFACT_CACHE, manifestText } from "./workspace.ts"
 
@@ -172,7 +173,7 @@ export function walledBuilds({ wall, repository, store, release, run }: {
       const key = !first || store === null || release === null || seen.some((each) => each.built === null) ? null : buildKey({
         lean: release,
         wall: wall.rules,
-        command: [copy.place, "lake", "build", ...targets],
+        command: [copy.place, ...Object.entries(LAKE_ENV).map(([name, value]) => `${name}=${value}`), "lake", "build", ...targets],
         own: copy.own,
         seen: new Map([[OURS, { own: repo.files, built: [] }], ...seen.map((each) => [each.place, { own: each.own, built: each.built! }] as const)]),
       })
