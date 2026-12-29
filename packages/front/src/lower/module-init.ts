@@ -1171,7 +1171,8 @@ class ModuleInitAnalysis {
 
   /** A member that reads the one member it is told the name of. */
   private readsByName(member: string, base: Node): boolean {
-    return member === "getOwnPropertyDescriptor" || (member === "get" && this.rootOf(base) === "Reflect")
+    // A member that is called `Reflect`, of whatever object, counts as that one too.
+    return member === "getOwnPropertyDescriptor" || (member === "get" && (this.rootOf(base) === "Reflect" || textOf((base as unknown as { readonly name?: Node }).name) === "Reflect"))
   }
 
   /** What `call` reads out of its first argument under a key nobody knows. One that is not called at once is judged where it is named
