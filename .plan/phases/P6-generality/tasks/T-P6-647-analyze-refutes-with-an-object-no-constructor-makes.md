@@ -3,7 +3,7 @@ id: T-P6-647
 title: "`analyze` says REFUTED with an object of a class that its constructor refuses"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T18:35Z
 size: S
@@ -30,14 +30,6 @@ touches:
   - "vitest.config.ts"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-644.md"
-  - "packages/front/src/types/plain-types.ts"
-  - "packages/front/src/types/map-type.ts"
-  - "packages/front/test/plain-types.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
-  - "packages/cli/src/plain-objects.ts"
-  - "packages/cli/test/fixtures/analyze-derived-types/**"
-  - ".plan/mutation-scope.json"
-  - "tests/mutation-scope.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -69,9 +61,9 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 5. What a constructor call can confirm is T-P6-648.
 
 ## Acceptance criteria
-- [ ] Each position of instruction 1 is "not confirmed"; red before the change
-- [ ] The mirror row is REFUTED; the annotation of instruction 4 is not PROVEN
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] Each position of instruction 1 is "not confirmed"; red before the change
+- [x] The mirror row is REFUTED; the annotation of instruction 4 is not PROVEN
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -86,8 +78,19 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 ### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `analyze-lean-replay.test.ts` and its fixture `analyze-members`: three rows of T-P6-628 were REFUTED with an object of a class. Two take a record now, one is not confirmed.
 
-### 2026-12-29T19:54Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- The rule is turned round, on the coordinator's order after the review: an input is run only if each object in it is of a type that is seen to be plain. An interface that extends a class and a class expression were two ways past the first rule. `touches` += the module that decides it, its call in the mapper, its test, the second fixture and the lists that a new front module is in; `class-objects.ts` becomes `plain-objects.ts`.
-
-### 2026-12-29T22:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- `touches` += `packages/front/test/support/lower-panic-sweep.ts`: its list `UNREACHED` names the queries that no fixture of the panic sweep reaches. The five of `plain-types.ts` are asked for `analyze` only.
+### 2026-12-29T19:33Z · obj-O6 · claimed → review
+- Did: before an input is run, `classObjectIn` asks whether one of its values holds an object of a class. If so nothing runs, neither Node nor Lean, and the row is `unconfirmed`: "the parameter `y` holds an object of the class `V` by its fields, and whether its constructor makes one is not known". Further models are asked for, after an exact one too.
+- What counts is the value: `[]` for a list of the class and `null` for `C | null` are run. In a union, and in a map or a set that is not empty, the type decides.
+- Which types are classes comes from the front end (`classTypes`, every class declared at the top level of a module). TSIR writes a class and an interface the same way.
+- Red before, `unconfirmed` now: `param`, `atLeast`, `closed` (private constructor, static factory), `fixed` (field initialiser), `derived`, `inRecord`, `inList`. REFUTED before and now, in the same file: `mirror`, `plain` (an interface with the fields of the class), `empty` and `either` (the empty list).
+- Not shown by `analyze` itself: an option, a union with `null` and a class of another module are `unknown` to the solver, before and now. Unit rows of `classObjectIn` cover the option and the union. For the class of another module only the rule stands, that every class of the program is in the set.
+- PROVEN: the claim `atLeast(y) >= 1` cannot be proven. Lean proves the opposite, that the object with n = 0 gives 0, and that no call of the constructor with 0 gives a value. A theorem ranges over every record of the fields, so it can be too weak and not false.
+- Changed rows of T-P6-628: `Low.from(low: Low, …)` was REFUTED with an object of `Low` and is not confirmed now. `Point` of that fixture is an interface now, so that `Low.of` and `field` still show a record that is REFUTED.
+- Price: 0 of the functions of the corpus and the five libraries take a class. The `analyze` report of the corpus is the same, 249 rows.
+- Acceptance on dc5e3483f (on 137215563, the head of the landing stack): `analyze-class-objects` and `analyze-lean-replay`, 43 passed. `record-tsir --check`: exit 0, 505. On the commit before it, whose code is the same: static-steps, source-readers, guards, source-rows exit 0; all of `packages/smt/test`, `packages/cli/test/analyze*`, `drt-blind-spots`, `export-names`, `check-test-types`, `import-layers*`: 572 passed and one red, the row of `Low.from`, which this head corrects.
+- Mutants by hand: 26, all killed; two of them (`alias`, `record`) only with two new rows.
+- Flakes: none.
+- Deviations: `files` as in the amendments.
+- Not ticked: `pnpm check`, deferred to the sentinel.
+- Open: a real fault is not confirmed either when its input holds an object of a class: T-P6-648. `drt` still passes a record of drawn fields for such a parameter (its instruction 6).
+- Next: review by the finder. It lands after T-P6-639.
