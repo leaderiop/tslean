@@ -3,7 +3,7 @@ id: T-P6-520
 title: "After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:58Z
 size: L
@@ -43,7 +43,7 @@ touches:
   - "vitest.config.ts"
 kpis: []
 adrs: []
-evidence: []
+evidence: ["04fff30f3", "edddddc88", "b3bec660d", "e7c71fd32"]
 ccr: null
 ---
 
@@ -83,11 +83,11 @@ A change that makes the front end slower or hungrier with the same output: the t
 A module behind the door that leaves something, a table or a counter, in a module that the test also takes itself: the imports do not show it. For this reason only `write.ts` may be taken beside the doors.
 
 ## Acceptance criteria
-- [ ] The design is approved by the reviewer before the first commit of code
-- [ ] A row for each condition above: the file runs when it is broken
-- [ ] A row for each part of the result: a change of it alone makes the file run
-- [ ] The shadow mode runs in each check and gate, skips nothing, and its report names each miss
-- [ ] What making and comparing the notes costs in a full run, measured; over 1 % of its processor time needs a reason
+- [x] The design is approved by the reviewer before the first commit of code — the entries of 2026-12-28T15:28Z to 17:20Z
+- [x] A row for each condition above: the file runs when it is broken — `tests/noted-extractions.test.ts`, `tests/front-doors.test.ts`; "runs" means here: the shadow mode does not say that the extractions stand for it
+- [x] A row for each part of the result: a change of it alone makes the file run — `tests/noted-extractions.test.ts`, "the text of a result": the hash is over the text of the whole result, so no part has to be named, and a value that the text cannot say makes no note
+- [x] The shadow mode runs in each check and gate, skips nothing, and its report names each miss — `tests/shadow-extractions.test.ts`
+- [x] What making and comparing the notes costs in a full run, measured; over 1 % of its processor time needs a reason — about 0.7 % for small files and 0.1 % for heavy ones, added up from measured parts; see the entry of 2026-12-29T00:45Z and the review
 
 **The task was split on 2026-12-29, by the coordinator's decision.** The report over 50 changes, the look-up, the skipping and the times before and after are in T-P6-580. So `done` here says that the notes are made and compared, not that anything is saved.
 
@@ -217,3 +217,16 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **Run on e7c71fd32:** 1,115 of 1,115 in 29 test files, among them those of the change, of the records and of `compare-outputs`; `source-readers`, `guards`, `static-steps` and `source-rows` of the gate; `record-tsir.mjs --check`, 490 recordings; the typecheck, which covers `packages/` alone.
 - **The red row of 8f434a64e** has its cause in T-P6-600, which goes with gate E.
 - **Not run:** the gate, the whole suites, `pnpm check`.
+
+### 2026-12-29T09:06Z · obj-O3-375 · review, approved; review → done
+The reviewer is agent af5dd0310fcfda82d of the filing line. Read: the whole difference at a60d3bd0f, what was added at 8f934b23f, and the range-diff to 732ea0d3b with its three new commits.
+
+- **Findings on the way, all answered in the code:** requests of a thread that loads the front end twice; the reader of imports; words for mocks, the time, the memory and replaced parts; a test that lists a folder holding the front end; a front end opened behind a wall.
+- **Mistakes by hand:** 17 at a60d3bd0f in `front-doors.mjs`, `shadow-extractions.mjs` and `noted-extractions.mjs`; none ends a process. 14 were caught. Two had no row and have one now; the third changes nothing, since `treeOf` refuses such a commit too.
+- **`CheckerEndedError` among the names of the door:** right. It is the class of an error, and an extraction that ends with it is noted as failed, so it stands for nothing.
+- **`loads` in `leave_there`:** right. It takes the place here, after links. Where that place is not known, the record has no key, and the shadow mode compares with none.
+- **Run on 732ea0d3b:** front-doors, shadow-extractions, noted-extractions, required-tools, check-extract-callers, import-reader, test-record and gate-table, 419 of 419.
+- **The cost is not from one full run,** as the criterion says, but added up from measured parts. T-P6-580 needs times before and after anyway; the whole can be measured there.
+- **Not run by me:** the tests of translate, cli and drt, the check of the recordings, the types.
+- **Limits that stay, for T-P6-580:** those of the entries above. Above all, a replaced function is seen only under the names in the list, and what an extraction leaves behind beside its result is in no note.
+- `pnpm check` is deferred to the sentinel (§9.2).
