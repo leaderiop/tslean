@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -1527,6 +1527,19 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const log = path.join(root, "first.log")
     expect(runCommand(tracer, ["-g", "1000", log, path.join(root, "first")]).code).toBe(124)
     expect(readLeft(`${log}.left`).left).toHaveLength(1)
+  })
+
+  it("what is ended is what the tracer traces, and no process beside it", async () => {
+    const beside = spawn("sleep", ["600"], { stdio: "ignore", detached: true })
+    const log = path.join(root, "beside.log")
+    try {
+      expect(runCommand(tracer, ["-g", "300", log, "sh", "-c", "setsid sleep 601 & exit 0"]).code).toBe(124)
+      expect(readLeft(`${log}.left`).left).toMatchObject([{ command: "sleep 601" }])
+      expect(existsSync(`/proc/${beside.pid}`) && beside.exitCode === null && beside.signalCode === null).toBe(true)
+      expect(readFileSync(`/proc/${beside.pid}/stat`, "utf8")).toMatch(/^\d+ \(sleep\) [SR]/)
+    } finally {
+      beside.kill("SIGKILL")
+    }
   })
 
   it.each([
