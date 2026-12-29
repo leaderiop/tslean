@@ -96,7 +96,27 @@ function closing(code: string, at: number): number {
 }
 
 /** What binds the names after it, on its line. */
-const BINDERS = /\b(?:fun|intros?|rintro|obtain|let|have|set|for|with|variables?)\b|[λ∀∃Σ]!?|(?<!\|)\|(?!\|)/g
+const BINDERS = /(?<!\.)\b(?:fun|intros?|rintro|obtain|let|have|replace|set|for|with|next|case|rename_i|r?ext|funext|choose|where|variables?)\b|[λ∀∃Σ]!?|(?<!\|)\|(?!\|)/g
+/** What binds a name only where a `:` follows it: `if h : p then`, `cases h : e`. */
+const BEFORE_COLON = /(?<!\.)\b(?:by_cases|if|suffices|match|r?cases|generalize)\s+(?=\S+\s*:(?!=))/g
+/** `generalize e = x` and `rename p => x` bind at the end. */
+const AT_THE_END = /(?<!\.)\b(?:generalize\b[^\n]*?[^:<>=!≠]=|rename\b[^\n]*?=>)(?!=)\s*/g
+/** `{x | p}`, `{x : T // p}`, `{x ∈ s | p}` */
+const SET = /\{(?=[^{}():=,|\n]*(?::(?!=)|\||\/\/))/g
+
+/** Is the name from `at` to `end` that of an argument or of a field: `f (x := 1)`, `{ x := 1 }`? */
+export function isLabel(code: string, at: number, end: number): boolean {
+  if (!/^\s*:=/.test(code.slice(end))) return false
+  const before = code.slice(0, at).trimEnd()
+  if (/[({,]$/.test(before)) return true
+  // A field on its own line, or after `with`.
+  let depth = 0
+  for (let i = before.length - 1; i >= 0; i -= 1) {
+    if (Object.hasOwn(PAIRS, code[i]!) && --depth < 0) return code[i] === "{"
+    if (Object.values(PAIRS).includes(code[i]!)) depth += 1
+  }
+  return false
+}
 
 /** The names that a proof binds itself: its parameters, which start at `signature`, and what follows a word that binds:
  * names, patterns, and in a bracket what stands before the `:`. A name too many costs a place in a message; one too few names a wrong
@@ -104,21 +124,21 @@ const BINDERS = /\b(?:fun|intros?|rintro|obtain|let|have|set|for|with|variables?
 export function boundNames({ code, names }: LeanNames, signature: number, until: number): ReadonlySet<string> {
   const starts = new Map(names.map((n) => [n.at, n]))
   const bound = new Set<string>()
-  /** `lines`: brackets may go on in the next line. */
-  const read = (from: number, to: number, lines: boolean): void => {
+  /** `lines`: brackets may go on in the next line. `few`: a `,` or a `|` ends the names, as after `∀` and in `{x | p}`. */
+  const read = (from: number, to: number, lines: boolean, few = false): void => {
     let i = from
     while (i < to) {
       const name = starts.get(i)
       const close = PAIRS[code[i]!]
       if (name !== undefined) {
-        if (name.name === "in" || name.name === "with") return
+        if (["in", "with", "at"].includes(name.name)) return
         bound.add(name.name)
         i = name.end
       } else if (close !== undefined) {
         const end = Math.min(closing(code, i), to)
         read(i + 1, end, true) // to a `:`
         i = end + 1
-      } else if (code[i] === "\n" && !lines) return
+      } else if ((code[i] === "\n" && !lines) || (few && /[,|]/.test(code[i]!))) return
       else if (/[\s_,|@]/.test(code[i]!)) i += 1
       else if (code[i] === ".") i += /^\.\w*/.exec(code.slice(i, to))![0].length // `.inl x`
       else return
@@ -128,10 +148,19 @@ export function boundNames({ code, names }: LeanNames, signature: number, until:
   for (const m of code.matchAll(BINDERS)) {
     const at = m.index + m[0].length
     const everywhere = m[0].startsWith("variable")
-    if (at >= until || (!everywhere && at <= signature)) continue
+    if (at >= until || (!everywhere && at <= signature) || (m[0] === "with" && /^\s+\S+\s*:=/.test(code.slice(at)))) continue // `{ s with x := 1 }`
     const arm = m[0] === "|" ? code.slice(at).search(/=>|\n|$/) : null
-    if (arm === null) read(at, until, everywhere)
+    if (arm === null) read(at, until, everywhere, /[∀∃Σ]/.test(m[0]))
     else if (code.startsWith("=>", at + arm)) read(at, at + arm, false)
+  }
+  const proof = code.slice(signature, until)
+  for (const binder of [BEFORE_COLON, AT_THE_END, SET]) for (const m of proof.matchAll(binder)) read(signature + m.index + m[0].length, until, false, binder === SET)
+  // Below `where`: the first name of each line that is not further in than the first.
+  for (const m of proof.matchAll(/\bwhere[ \t]*\n([ \t]+)[^\n]*(?:\n[ \t]+[^\n]*|\n(?=\s))*/g)) {
+    for (const line of m[0].matchAll(/\n([ \t]+)(?=\S)/g)) {
+      const name = line[1]!.length <= m[1]!.length ? starts.get(signature + m.index + line.index + line[0].length) : undefined
+      if (name !== undefined) bound.add(name.name)
+    }
   }
   return bound
 }

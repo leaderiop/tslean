@@ -30,13 +30,14 @@ const layout = { leanRoot: "TsLeanCorpus", sourceRoot: "." } as unknown as Proje
 const at = (...lines: string[]) => {
   const text = lines.join("\n")
   writeFileSync(join(dir, "P.lean"), text)
-  const line = Math.max(1, lines.findIndex((l) => l.includes("HERE")) + 1)
+  const line = Math.max(1, text.split("\n").findIndex((l) => l.includes("HERE")) + 1)
   const { theorem, ts } = locateLean(index, dir, { file: "P.lean", line, column: 1 }, layout)
   return { theorem, decls: ts.map(({ decl }) => decl.slice(2)) }
 }
 const A = "import TsLeanCorpus.A"
+const OPEN = "open TsLeanCorpus.A"
 /** The declarations that the statement `text` names. */
-const named = (text: string): string[] => at(A, `theorem t : ${text} := by simp -- HERE`).decls
+const named = (text: string): string[] => at(A, "open TsLeanCorpus.A", `theorem t : ${text} := by simp -- HERE`).decls
 
 describe("the declarations that a failed proof names", () => {
   it.each(QUOTED)("a quoted name: «%s»", (name) => {
@@ -65,8 +66,8 @@ describe("the declarations that a failed proof names", () => {
   })
 
   it("a comment names nothing: to the end of the line, over lines, and one in another", () => {
-    expect(at(A, "theorem t : plain 1 = 2 := by -- after HERE", "  simp")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
-    expect(at(A, "theorem t : plain 1 = 2 /- after", " after /- after -/ after", "-/ := by simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
+    expect(at(A, OPEN, "theorem t : plain 1 = 2 := by -- after HERE", "  simp")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
+    expect(at(A, OPEN, "theorem t : plain 1 = 2 /- after", " after /- after -/ after", "-/ := by simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
     expect(named("plain /- \" -/ 1 = after")).toEqual(["a.ts#after", "a.ts#plain"])
   })
 
@@ -100,18 +101,19 @@ describe("a short name that two imported modules have", () => {
     ["open among others", "open TsLean TsLeanCorpus.A", ["a.ts#plain"]],
     ["only a comment that opens B", "open TsLeanCorpus.A -- open TsLeanCorpus.B", ["a.ts#plain"]],
     ["both opened", "open TsLeanCorpus.A TsLeanCorpus.B", ["a.ts#plain", "b.ts#plain"]],
-    ["none opened that is seen", "-- nothing", ["a.ts#plain", "b.ts#plain"]],
+    ["none opened: it is Lean's, or another file's", "-- nothing", []],
+    ["open over two lines", "open TsLeanCorpus.A\n  TsLeanCorpus.B", ["a.ts#plain", "b.ts#plain"]],
   ])("%s", (_, line, expected) => {
     for (const imports of [both, [...both].reverse()]) expect(at(...imports, line, "theorem t : plain 1 = 2 := rfl -- HERE").decls).toEqual(expected)
   })
 
   it("what is opened below the failed proof does not decide", () => {
-    expect(at(...both, "theorem t : plain 1 = 2 := rfl -- HERE", "open TsLeanCorpus.B").decls).toEqual(["a.ts#plain", "b.ts#plain"])
+    expect(at(...both, "theorem t : plain 1 = 2 := rfl -- HERE", "open TsLeanCorpus.B").decls).toEqual([])
   })
 
   it("its whole name decides, whatever is open", () => {
     expect(at(...both, "open TsLeanCorpus.B", "theorem t : TsLeanCorpus.A.plain 1 = 2 := rfl -- HERE").decls).toEqual(["a.ts#plain"])
-    expect(at(...both, "open TsLeanCorpus.A", "theorem t : only 1 = 2 := rfl -- HERE").decls).toEqual(["b.ts#only"])
+    expect(at(...both, "open TsLeanCorpus.A", "theorem t : only 1 = 2 := rfl -- HERE").decls).toEqual([])
   })
 })
 
@@ -130,6 +132,8 @@ describe("a short name in a file with its own names, scopes and forms of open", 
     ["open in the proof", ["theorem t : 1 = 2 := by", "  open TsLeanCorpus.B in exact plain -- HERE"], ["b.ts#plain"]],
     ["a part of a path", ["open TsLeanCorpus.Lib.A", "open TsLeanCorpus", "theorem t : A.after 1 = 2 := rfl -- HERE"], ["a.ts#after"]],
     ["a namespace opens what is above it", ["open TsLeanCorpus.Lib", "namespace TsLeanCorpus.B", "theorem t : A.twin 1 = 2 := rfl -- HERE"], ["a.ts#twin", "lib/a.ts#twin"]],
+    ["the name of the theorem opens what is above it", ["theorem TsLeanCorpus.B.t : plain 1 = 2 := rfl -- HERE"], ["b.ts#plain"]],
+    ["renaming over two lines", ["open TsLeanCorpus.A renaming", "  plain → other", "theorem t : other 1 = 2 := rfl -- HERE"], ["a.ts#plain"]],
     ["the root, without a definition in the file", ["open TsLeanCorpus.A", "theorem t : _root_.plain 1 = 2 := rfl -- HERE"], []],
     ["renamed below the proof", ["open TsLeanCorpus.A", "open TsLeanCorpus.B", T, "open TsLeanCorpus.B renaming only → plain"], ["a.ts#plain", "b.ts#plain"]],
     ["the root", ["def plain (n : Nat) := n", "open TsLeanCorpus.A", "theorem t : _root_.plain 1 = 2 := rfl -- HERE"], []],
@@ -168,12 +172,48 @@ describe("a short name in a file with its own names, scopes and forms of open", 
     "theorem t (a\n    plain : Nat) : plain = 2 := by simp -- HERE",
     "theorem t : ∃ plain, plain = 1 := by simp -- HERE",
     "theorem t : p := by\n  obtain ⟨(h : 1 = 1), plain⟩ := h\n  exact plain -- HERE",
+    "theorem t : p := by\n  by_cases plain : 1 = 2\n  exact plain -- HERE",
+    "theorem t : p := if plain : 1 = 2 then plain else x -- HERE",
+    "theorem t : p := by\n  rename_i x plain\n  exact plain -- HERE",
+    "theorem t : p := by\n  next plain => exact plain -- HERE",
+    "theorem t : p := by\n  case zero plain => exact plain -- HERE",
+    "theorem t : p := by\n  generalize f 1 = plain\n  exact plain -- HERE",
+    "theorem t : p := by\n  generalize f (n := 1) = plain\n  exact plain -- HERE",
+    "theorem t : p := by\n  generalize plain : f 1 = x at h\n  exact plain -- HERE",
+    "theorem t : p := by\n  rename 1 = 2 => plain\n  exact plain -- HERE",
+    "theorem t : p := by\n  suffices plain : 1 = 2 by exact plain -- HERE",
+    "theorem t : p := by\n  cases plain : f 1\n  exact plain -- HERE",
+    "theorem t : p := by\n  ext plain\n  exact plain -- HERE",
+    "theorem t : p := by\n  replace plain := h\n  exact plain -- HERE",
+    "theorem t : { plain : Nat | plain = 1 } = s := by simp -- HERE",
+    "theorem t : { plain | plain = 1 } = s := by simp -- HERE",
+    "theorem t : { plain ∈ s | plain = 1 } = s := by simp -- HERE",
+    "theorem t : { plain // plain = 1 } = s := by simp -- HERE",
+    "theorem t : p := x -- HERE\nwhere\n  plain (n : Nat) : Nat := n\n\n  last' := plain",
+    "theorem t : p := x -- HERE\nwhere plain := 1",
+    "theorem t : f (plain := 3) = 1 := by simp -- HERE",
+    "theorem t : f { a := 1, plain := 3 } = 1 := by simp -- HERE",
+    "theorem t : f { a := g (1)\n    plain := 3 } = 1 := by simp -- HERE",
   ])("a name that the proof binds: %s", (text) => {
     expect(at(A, "open TsLeanCorpus.A", ...text.split("\n")).decls).toEqual([])
   })
 
   it.each([
     "theorem t : (plain n : Nat) = 2 := by simp -- HERE",
+    "theorem t : ∃ s, plain s = 1 := by simp -- HERE",
+    "theorem t : ∀ s t, plain s = t := by simp -- HERE",
+    "theorem t : 1 = plain := by simp -- HERE",
+    "theorem t :\n    plain := by simp -- HERE",
+    "theorem t : f { a := 1 }\n    plain := by simp -- HERE",
+    "theorem t (h : 1 = plain := by simp) : p := x -- HERE",
+    "theorem t : f { s with plain := 3 } = plain 1 := by simp -- HERE",
+    "theorem t : f (x := plain) = 1 := by simp -- HERE",
+    "theorem t : { x | plain x } = s := by simp -- HERE",
+    "theorem t : p := if plain 1 = 2 then x else y -- HERE",
+    "theorem t : p := by\n  generalize plain 1 = x -- HERE",
+    "theorem t : p := by\n  generalize h : 1 = x at plain -- HERE",
+    "theorem t : p := by\n  exact Array.ext plain -- HERE",
+    "theorem t : p := x -- HERE\nwhere\n  x : Nat :=\n    plain 1",
     "theorem t : p := by\n  intro x\n  exact plain -- HERE",
     "theorem t : p := by\n  intro x; exact plain -- HERE",
     "theorem t : p := by\n  have := plain 1 -- HERE",
@@ -202,12 +242,12 @@ describe("the declaration that holds the error", () => {
     ["example : plain 1 = 2", null],
     ["instance : C (plain 1)", null],
   ])("its name: %s", (head, theorem) => {
-    expect(at(A, "theorem before : after = 1 := rfl", `${head} := by`, "  simp -- HERE", "theorem behind : last' = 1 := rfl")).toEqual({ theorem, decls: ["a.ts#plain"] })
+    expect(at(A, OPEN, "theorem before : after = 1 := rfl", `${head} := by`, "  simp -- HERE", "theorem behind : last' = 1 := rfl")).toEqual({ theorem, decls: ["a.ts#plain"] })
   })
 
   it("a line of a comment or of a string that looks like one starts none", () => {
-    expect(at(A, "theorem t : plain 1 = 2 := by", "/- as in", "theorem other : after = 1", "-/", "  simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
-    expect(at(A, "theorem t : plain \"", "def other := after", "\" = 2 := by", "  simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
+    expect(at(A, OPEN, "theorem t : plain 1 = 2 := by", "/- as in", "theorem other : after = 1", "-/", "  simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
+    expect(at(A, OPEN, "theorem t : plain \"", "def other := after", "\" = 2 := by", "  simp -- HERE")).toEqual({ theorem: "t", decls: ["a.ts#plain"] })
   })
 
   it("an import in a comment is none", () => {

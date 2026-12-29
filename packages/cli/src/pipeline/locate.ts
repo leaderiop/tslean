@@ -5,7 +5,7 @@ import type { ModuleSourceMap, RefusedEntry, SourceMapEntry } from "@ts-lean/tra
 import type { LeanRun } from "../lean/index.ts"
 import type { Location, ReportFailure } from "./steps.ts"
 import { CORPUS } from "./layout.ts"
-import { boundNames, leanNames } from "./lean-names.ts"
+import { boundNames, isLabel, leanNames } from "./lean-names.ts"
 import type { ProjectLayout } from "./layout.ts"
 
 /** Where a Lean failure comes from in the TypeScript (T-P2-10, moved from
@@ -131,26 +131,27 @@ export function locateLean(
   const own = head === null ? undefined : names.find(({ at }) => at === nameAt)
   const theorem = own?.name ?? null
   // What the file names up to there after `open` or `namespace`, in whatever scope and form: a short name can only be of these. A
-  // `namespace` opens what is above it too.
+  // `namespace` opens what is above it too, and so does the name of the theorem.
   const before = code.slice(0, until)
-  const opened = [...before.matchAll(/\b(open|namespace|export)\b[^\n]*/g)].flatMap((m) =>
-    names.filter(({ at }) => at > m.index && at < m.index + m[0].length).flatMap(({ name }) => (m[1] === "namespace" ? name.split(".").map((_, i, parts) => parts.slice(0, i + 1).join(".")) : [name])))
+  const above = (name: string): string[] => name.split(".").map((_, i, parts) => parts.slice(0, i + 1).join("."))
+  const opened = [...above(theorem ?? ""), ...[...before.matchAll(/\b(open|namespace|export)\b[^\n]*(?:\n[ \t]+[^\n]*)*/g)].flatMap((m) =>
+    names.filter(({ at }) => at > m.index && at < m.index + m[0].length).flatMap(({ name }) => (m[1] === "namespace" ? above(name) : [name])))]
   const isOpened = (namespace: string): boolean => opened.some((name) => namespace === name || namespace.endsWith(`.${name}`))
-  const renamed = new Map([...before.matchAll(/\brenaming\b[^\n]*/g)].flatMap((line) => [...line[0].matchAll(/(\S+)\s*(?:→|->)\s*([^\s,]+)/g)]).map((m) => [m[2]!, m[1]!]))
+  const renamed = new Map([...before.matchAll(/\brenaming\b[^\n]*(?:\n[ \t]+[^\n]*)*/g)].flatMap((line) => [...line[0].matchAll(/(\S+)\s*(?:→|->)\s*([^\s,]+)/g)]).map((m) => [m[2]!, m[1]!]))
   const modules = [...index.byModule.keys()].filter((module) => new RegExp(`^import\\s+${module.replaceAll(".", "\\.")}\\s*$`, "m").test(code) || isOpened(module))
   // Every way to write a declaration: its whole name, and what is left of it below the namespace `below`.
   const written = new Map<string, { readonly below: string | null; readonly entry: SourceMapEntry }[]>()
   for (const module of modules) {
-    const above = module.split(".")
+    const parts = module.split(".")
     for (const entry of index.byModule.get(module)!.entries) {
       const rest = entry.lean.slice(module.length + 1)
-      for (let i = 0; i <= above.length; i += 1) {
-        const name = [...above.slice(i), rest].join(".")
-        written.set(name, [...(written.get(name) ?? []), { below: i === 0 ? null : above.slice(0, i).join("."), entry }])
+      for (let i = 0; i <= parts.length; i += 1) {
+        const name = [...parts.slice(i), rest].join(".")
+        written.set(name, [...(written.get(name) ?? []), { below: i === 0 ? null : parts.slice(0, i).join("."), entry }])
       }
     }
   }
-  // Names of the user: what the file declares, and what the proof binds.
+  // Names of the user: what the file declares, and what the proof binds. Those of another proof file are not seen.
   const declared = names.filter(({ at }) => at !== nameAt && isDeclared(code, at)).map(({ name }) => name)
   const bound = boundNames(read, own?.end ?? nameAt, until)
   const meant = (whole: string): readonly SourceMapEntry[] => {
@@ -161,13 +162,12 @@ export function locateLean(
     const full = all.filter(({ below }) => below === null)
     if (full.length > 0 || rooted) return full.map(({ entry }) => entry)
     if (bound.has(name) || declared.some((d) => d === name || d.endsWith(`.${name}`))) return []
-    const open = all.filter(({ below }) => isOpened(below!))
-    const may = (open.length > 0 ? open : all).map(({ entry }) => entry)
+    const may = all.filter(({ below }) => isOpened(below!)).map(({ entry }) => entry)
     return may.some(({ kind }) => kind === "type") ? [] : may
   }
   const found = new Map<string, ReportFailure["ts"][number]>()
-  for (const { name, at } of names) {
-    if (at < from || at >= until || at === nameAt) continue
+  for (const { name, at, end } of names) {
+    if (at < from || at >= until || at === nameAt || isLabel(code, at, end)) continue
     for (const entry of meant(name)) {
       const ts = entry.kind === "type" ? null : asTs(entry)
       if (ts !== null) found.set(entry.tsirId, ts)
