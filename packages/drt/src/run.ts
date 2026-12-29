@@ -4,7 +4,7 @@ import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
 import { TslValueError, fromJson, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
-import { argumentsArbitrary, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
+import { argumentsArbitrary, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
@@ -17,7 +17,7 @@ import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
-import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, makeEffectCase, requiredData } from "./effect-gate.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, isNever, makeEffectCase, requiredData } from "./effect-gate.ts"
 import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
 
 export type { DrtEffect, DrtPort, DrtPortOp, EffectCase } from "./effect-gate.ts"
@@ -972,9 +972,11 @@ export interface FunctionReport {
   /** Of the cases with no answer, how many got no full limit, because {@link CONFIRMED_ENDLESS} others of the declaration had
    * none within it (T-P6-408, EL-COMP-009 §8.5). They are in `outside` or `divergences` as well. Absent: none. */
   readonly cutShort?: number
-  /** The parameters whose values were drawn less deep than those of other types, since deeper ones are too large, each with the depth; -1:
-   * its smallest values only (`shallowerDepth`, T-P6-448). Absent: none. */
+  /** The parameters whose values were drawn less deep than those of other types, since further ones are too large or too deep, each with the
+   * depth; -1: its smallest values only (`shallowerDepth`, T-P6-448, T-P6-496). Absent: none. */
   readonly shallower?: readonly { readonly param: number; readonly depth: number }[]
+  /** The same of what the ports of an Effect function give, by its name (`Db.get`, T-P6-496). Absent: none. */
+  readonly shallowerReplies?: readonly { readonly of: string; readonly depth: number }[]
 }
 
 export interface DivergenceRecord {
@@ -997,6 +999,8 @@ export interface DivergenceRecord {
     readonly shrinks: number
     readonly path: string
   } | null
+  /** Why a smaller input was not looked for to the end (T-P6-496): the engine had no stack left for a step, which another run may have. */
+  readonly shrinkEnded?: string
   readonly replay: string
 }
 
@@ -1094,6 +1098,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
   "a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends when the call's value is not used (Lean issue 16887), so an agreement says that the model gives this value or none, never that it gives one; a translation defect that only makes the model run for ever may pass (EL-COMP-009 §7.2, T-P6-315)",
+  `deep values: a generated value has at most ${DEPTH_LIMIT} levels, so a defect that needs a deeper one is not found; a declaration whose smallest input is deeper is not run, and a type that has deeper ones is drawn less deep, with a warning (EL-COMP-009 §8.7)`,
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
   "class members (`Class.constructor`, methods, get accessors, statics) are not run on their own: they are reached through the module functions that use the class (T-P6-49)",
@@ -1323,11 +1328,10 @@ const noAnswer = (v: Verdict): string | null => (v.bucket === "divergence" && v.
 /** Functions in flight per lane. */
 const WINDOW = 4
 
-/** What a failure to draw says when a value was too deep for the stack; `null` for any other failure. fast-check descends into
- * a value as deep as the value is, and the depth of a list, of an optional or of a union differs from one draw to the next: a
- * run can meet it at any of its cases, and while it shrinks one (T-P6-484). */
+/** What a failure to draw says when the engine had no stack left for a value; `null` for any other failure. No drawn value has more than
+ * {@link DEPTH_LIMIT} levels, far from what the stack holds, so this is the last net: how much is free depends on the run (T-P6-484). */
 const tooDeep = (failure: unknown): string | null =>
-  failure instanceof RangeError && failure.message === STACK_LIMIT ? `no value could be drawn, a parameter's type is too deep (${failure.message})` : null
+  failure instanceof RangeError && failure.message === STACK_LIMIT ? `no value could be drawn: the engine had no stack left for one of at most ${DEPTH_LIMIT} levels, so another run may differ (${failure.message})` : null
 
 /** Run one function's cases; a text is why the run leaves the function out: a value of its cases could not be drawn. Nothing
  * was asked of a worker or of the oracle by then. */
@@ -1422,6 +1426,11 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     const depth = shallowerDepth(type, opts.codec)
     return depth === undefined ? [] : [{ param, depth }]
   })
+  const shallowerReplies = !isEffectFunction(fn) ? [] : fn.effect.ports.flatMap((port) =>
+    [...port.ops.flatMap((op) => [{ name: op.name, type: op.success }, { name: `${op.name} (its failure)`, type: op.failure }]), ...requiredData(port)].flatMap(({ name, type }) => {
+      const depth = isNever(type) ? undefined : shallowerDepth(type, opts.codec)
+      return depth === undefined ? [] : [{ of: `${port.key}.${name}`, depth }]
+    }))
   const report: FunctionReport = {
     key: fn.key,
     seed,
@@ -1437,6 +1446,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     harness: harness.length,
     ...(cutShort === 0 ? {} : { cutShort }),
     ...(shallower.length === 0 ? {} : { shallower }),
+    ...(shallowerReplies.length === 0 ? {} : { shallowerReplies }),
   }
   return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
 }
@@ -1599,6 +1609,8 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   // divergence recurs, so every accepted step is a re-run divergence.
   const shrinker = openCaseProbe(env(1), fn.mutatesCaptures ? "per-call" : "per-module")
   const last: { v: CaseRun | null } = { v: null }
+  let ended: { readonly shrinkEnded?: string } = {}
+  const noStack = (): void => { ended = { shrinkEnded: `the engine had no stack left while a smaller input was looked for (${STACK_LIMIT}), so another run may find a smaller one` } }
   try {
     const arb = fc.limitShrink(sampleArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
@@ -1608,6 +1620,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
           c = caseOf(fn, raw, first.index, opts.codec)
         } catch (failure) {
           if (tooDeep(failure) === null) throw failure
+          noStack()
           return true // No step: the input cannot be made a case.
         }
         const r = await shrinker.runCase(fn, c)
@@ -1621,18 +1634,20 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
     ).catch((failure: unknown) => {
       // The divergence recurred: it stands without a smaller input when a step of the shrinking is too deep to draw.
       if (tooDeep(failure) === null) throw failure
+      noStack()
       return null
     })
-    if (details === null || !details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
+    if (details === null || !details.failed || details.counterexample === null) return { ...base, ...ended, status: "confirmed", minimal: null }
     const minimalCase = caseOf(fn, details.counterexample[0], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
     const finalRun = openCaseProbe(env(full), "per-call")
     try {
       const r = await finalRun.runCase(fn, minimalCase)
       const confirmed = sameKind(r) ? r : full === 1 ? last.v : null
-      if (confirmed === null || !sameKind(confirmed)) return { ...base, status: "confirmed", minimal: null }
+      if (confirmed === null || !sameKind(confirmed)) return { ...base, ...ended, status: "confirmed", minimal: null }
       return {
         ...base,
+        ...ended,
         status: "confirmed",
         minimal: {
           input: inputOf(fn, minimalCase),
@@ -1854,7 +1869,8 @@ function finalizeReport(
     const clock = f.outside[CLOCK_READ] ?? 0
     if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
-    for (const { param, depth } of f.shallower ?? []) warnings.push(`${f.key}: parameter ${param + 1} is not compared with Node beyond ${VALUE_LIMIT} parts of a value: ${depth < 0 ? "only the smallest values of its type were drawn" : `its values were drawn to depth ${depth}`}`)
+    const drawn = [...(f.shallower ?? []).map(({ param, depth }) => [`parameter ${param + 1}`, depth] as const), ...(f.shallowerReplies ?? []).map(({ of, depth }) => [`what ${of} gives`, depth] as const)]
+    for (const [what, depth] of drawn) warnings.push(`${f.key}: ${what} is not compared with Node beyond ${VALUE_LIMIT} parts or ${DEPTH_LIMIT} levels of a value: ${depth < 0 ? "only the smallest values of its type were drawn" : `its values were drawn to depth ${depth}`}`)
     if (f.cutShort !== undefined) warnings.push(cutShortWarning(f.key, f.cutShort, opts.timeoutMs))
     if (!wasCompared(f)) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }

@@ -593,6 +593,7 @@ function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {
     console.log(`drt: DIVERGENCE ${d.key} [${d.kind}] ${d.status}, ${d.occurrences} case(s), first #${d.caseIndex} (function seed ${d.functionSeed}): ${d.detail}`)
+    if (d.shrinkEnded !== undefined) console.log(`drt:   ${d.shrinkEnded}`)
     if (d.minimal !== null) {
       console.log(`drt:   minimal input ${JSON.stringify(d.minimal.input)} after ${d.minimal.shrinks} shrink(s): ${d.minimal.detail}`)
       console.log(`drt:   node: ${d.minimal.node}`)

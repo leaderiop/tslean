@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { FORM_REFUSALS, exportNameOf, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { OUTSIDE_PIN_EXEMPT, captureNode, caseOf, classifyCase, functionSeed, generateCases, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
 import type { CallLedger, DrtCase, DrtFunction, DrtOptions, DrtReport, FunctionReport } from "../src/run.ts"
@@ -193,7 +194,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     const report = await run([fn("negZero", [NUM], NUM), fn("quarter", [pairs], NUM), fn("initRecord", [lists], NUM)], 5)
     expect(report.functions.map((f) => [f.key, f.shallower])).toEqual([["v:fx.ts#initRecord", [{ param: 0, depth: -1 }]], ["v:fx.ts#negZero", undefined]])
     expect(report.notRun.map((n) => [n.key, n.reason])).toEqual([["v:fx.ts#quarter", expect.stringContaining("not compared with Node beyond 100000 parts of a value")]])
-    const said = "v:fx.ts#initRecord: parameter 1 is not compared with Node beyond 100000 parts of a value: only the smallest values of its type were drawn"
+    const said = "v:fx.ts#initRecord: parameter 1 is not compared with Node beyond 100000 parts or 200 levels of a value: only the smallest values of its type were drawn"
     expect(report.warnings).toContain(said)
     // Derived from the function's own record, so a merged report says it once.
     expect(mergeReports([report]).warnings.filter((w) => w === said)).toHaveLength(1)
@@ -367,38 +368,51 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
-  /** The first of 10,000 records, each held by the one before: a value of it is too deep for the stack of fast-check. */
-  const chain = Array.from({ length: 10_000 }, (_, i) => ({ k: "record", id: `t:fx#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === 9_999 ? NUM : { k: "ref", decl: `t:fx#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
+  /** `n` records, each held by the one before: a value of the first has n + 1 levels. */
+  const chainOf = (n: number): TsirTypeDecl[] => Array.from({ length: n }, (_, i) => ({ k: "record", id: `t:fx#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === n - 1 ? NUM : { k: "ref", decl: `t:fx#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
   const C0: TsirType = { k: "ref", decl: "t:fx#C0" as TypeId }
-  const chained = valueCodec(typeTable([...decls, ...chain]))
-  it.each<[string, TsirType, number, boolean]>([
-    ["the chain itself: every value is too deep", C0, 1, false],
-    ["an optional chain: the first value is none", { k: "option", some: C0, none: "undef" }, 3, true],
-    ["a list of chains: the first value is empty", { k: "array", elem: C0, readonly: true }, 2, true],
-  ])("a value that fast-check cannot draw takes only its own function out of the run, with the reason (T-P6-484): %s", async (_, type, seed, firstPasses) => {
-    const left = fn("echo", [type], NUM)
-    if (firstPasses) expect(generateCases(left, functionSeed(seed, left.key), 1, chained, undefined)).toHaveLength(1)
+
+  it.each([[200, 201], [10_000, 10_001]])("a chain of %i records takes only its own function out of the run, with the limit and its depth; an optional one and a list of them are drawn without it, and the report says so (T-P6-496)", async (records, levels) => {
+    const chained = valueCodec(typeTable([...decls, ...chainOf(records)]))
     // One refused beforehand on each side of it: the report lists the three by their keys, not by when they were met.
     const opts: DrtOptions = {
-      functions: [fn("wrongType", [NUM], NUM, { refused: "no form" }), left, fn("quarter", [NUM], NUM), fn("bump", [NUM], NUM, { refused: "no form" })],
-      codec: chained, oracle, modules: MODULES, seed, casesPerFunction: 20, timeoutMs: 2000, profile: "test",
+      functions: [fn("wrongType", [NUM], NUM, { refused: "no form" }), fn("echo", [C0], NUM), fn("quarter", [NUM], NUM), fn("mutateArg", [{ k: "array", elem: C0, readonly: true }], NUM), fn("negZero", [{ k: "option", some: C0, none: "undef" }], NUM), fn("bump", [NUM], NUM, { refused: "no form" })],
+      codec: chained, oracle, modules: MODULES, seed: 1, casesPerFunction: 20, timeoutMs: 2000, profile: "test",
     }
     const report = await runDrt(opts)
     expect(report.notRun).toEqual([
       { key: "v:fx.ts#bump", exported: true, reason: "no oracle: no form" },
-      { key: "v:fx.ts#echo", exported: true, reason: "no generator: no value could be drawn, a parameter's type is too deep (Maximum call stack size exceeded)" },
+      { key: "v:fx.ts#echo", exported: true, reason: `no generator: not compared with Node beyond 200 levels of a value, and the smallest value of the type C0 has ${levels}` },
       { key: "v:fx.ts#wrongType", exported: true, reason: "no oracle: no form" },
     ])
-    expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#quarter", 20]])
-    expect([report.verdict, report.totals.exported, report.totals.compared, report.totals.harness]).toEqual(["pass", 4, 1, 0])
+    expect(report.functions.map((f) => [f.key, f.cases, f.shallower])).toEqual([["v:fx.ts#mutateArg", 20, [{ param: 0, depth: -1 }]], ["v:fx.ts#negZero", 20, [{ param: 0, depth: -1 }]], ["v:fx.ts#quarter", 20, undefined]])
+    for (const name of ["mutateArg", "negZero"]) expect(report.warnings).toContain(`v:fx.ts#${name}: parameter 1 is not compared with Node beyond 100000 parts or 200 levels of a value: only the smallest values of its type were drawn`)
+    expect(report.blindSpots.filter((b) => b.startsWith("deep values: a generated value has at most 200 levels"))).toHaveLength(1)
     // The shards of `--jobs` make the same report.
     const shards = await Promise.all([0, 1].map((index) => runDrt({ ...opts, shard: { index, count: 2 } })))
     expect(mergeReports(shards)).toEqual(report)
   }, 120000)
 
-  it("a divergence whose input is too deep to shrink stands without a smaller one, and the run goes on (T-P6-484)", async () => {
-    // Shrinking needs more stack than drawing: a chain of 1,000 can be drawn, and fast-check overflows on it here and not
-    // there, as the engine has compiled its functions or not. So the failure is given, and not provoked.
+  it("the free stack of the engine decides nothing: with a chain at the limit, drawn, encoded and shrunk, one report at three sizes of the stack (T-P6-496)", async () => {
+    const script = join(fixtureDir, "one-report.mjs")
+    const functions = [fn("negZero", [C0], { k: "bool" }), fn("echo", [{ k: "ref", decl: "t:fx#C1" as TypeId }, { k: "option", some: C0, none: "undef" }], { k: "bool" }), fn("quarter", [NUM], NUM)]
+    const options = { functions, oracle, modules: MODULES, seed: 7, casesPerFunction: 12, timeoutMs: 20_000, profile: "test", maxShrinks: 40 }
+    writeFileSync(script, `import { runDrt } from ${JSON.stringify(join(import.meta.dirname, "../src/run.ts"))}
+import { typeTable, valueCodec } from ${JSON.stringify(join(import.meta.dirname, "../../tsir/src/index.ts"))}
+const report = await runDrt({ ...${JSON.stringify(options)}, codec: valueCodec(typeTable(${JSON.stringify([...decls, ...chainOf(199)])})) })
+process.stdout.write(JSON.stringify(report), () => process.exit(0))
+`)
+    // 984 kB is what Node gives itself.
+    const [half, usual, twice] = [492, 984, 1968].map((kilobytes) => outputOf(ENV.execPath, ["--no-warnings", `--stack-size=${kilobytes}`, script], { limitMs: 100_000 }))
+    expect(half).toBe(usual)
+    expect(twice).toBe(usual)
+    const report = JSON.parse(usual!) as DrtReport
+    expect(report.notRun).toEqual([])
+    expect(report.divergences.map((d) => [d.key, d.status, d.minimal !== null && d.minimal.shrinks > 0, d.shrinkEnded])).toEqual([["v:fx.ts#echo", "confirmed", true, undefined], ["v:fx.ts#negZero", "confirmed", true, undefined]])
+  }, 400000)
+
+  it("a divergence whose shrinking finds no stack left stands without a smaller one and says so, and the run goes on (T-P6-484, T-P6-496)", async () => {
+    // No value is so deep any more, so the failure is given, and not provoked.
     // Only this row has the other fast-check, in modules of its own: a file that ran before in the same worker may have loaded the real one.
     let failure: Error | null = null
     vi.resetModules()
@@ -418,7 +432,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       failure = new RangeError("Maximum call stack size exceeded")
       const report = await run(functions, 5, 2000, drt)
       expect(failure).toBeNull()
-      expect(report.divergences.map((d) => [d.key, d.status, d.minimal])).toEqual([["v:fx.ts#negZero", "confirmed", null]])
+      expect(report.divergences.map((d) => [d.key, d.status, d.minimal, d.shrinkEnded])).toEqual([["v:fx.ts#negZero", "confirmed", null, expect.stringContaining("so another run may find a smaller one")]])
       expect(report.functions.map((f) => [f.key, f.cases])).toEqual([["v:fx.ts#negZero", 5], ["v:fx.ts#quarter", 5]])
       // Any other failure ends the run, as before.
       failure = new RangeError("Invalid array length")

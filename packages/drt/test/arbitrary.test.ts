@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { FORM_REFUSALS, TslValueError, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
-import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, finiteRanks, shallowerDepth, SPECIAL_NUMBERS, VALUE_LIMIT } from "../src/index.ts"
+import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, DEPTH_LIMIT, finiteRanks, shallowerDepth, SPECIAL_NUMBERS, VALUE_LIMIT } from "../src/index.ts"
 import { callsMade } from "../../front/test/support/calls-made.ts"
 import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -756,15 +756,6 @@ describe("the literal pools of a module (T-P6-382)", () => {
     expect(() => argumentsArbitrary([{ k: "ref", decl: "t:c.ts#C0" as TypeId }], valueCodec(typeTable(decls)))).not.toThrow()
   })
 
-  it("a chain of records that each require the next: the smallest value is the whole chain (T-P6-484)", () => {
-    const n = 500
-    const decls = Array.from({ length: n }, (_, i) => ({ k: "record", id: `t:c.ts#C${i}`, name: `C${i}`, exact: true, fields: [{ name: "n", type: i === n - 1 ? numTy : { k: "ref", decl: `t:c.ts#C${i + 1}` }, optional: false }] })) as unknown as TsirTypeDecl[]
-    let [value] = fc.sample(arbitraryFor({ k: "ref", decl: "t:c.ts#C0" as TypeId }, valueCodec(typeTable(decls))), { seed: SEED, numRuns: 1 })
-    let depth = 0
-    for (; typeof value === "object" && value !== null; value = (value as { n: unknown }).n) depth++
-    expect([depth, typeof value]).toEqual([n, "number"])
-  })
-
   it("reaches a record that only an alias names, and at the depth bound gives a tuple all its elements", () => {
     const decls = [
       { k: "alias", id: "t:c.ts#Alias", name: "Alias", target: { k: "ref", decl: "t:c.ts#Leaf" } },
@@ -823,6 +814,56 @@ describe("a type whose values are too large (T-P6-448)", () => {
       }
     })))
     expect(shallower).toEqual([])
+  })
+})
+
+describe("a type whose values are too deep (T-P6-496)", () => {
+  const nested = (levels: number, next: (t: TsirType) => TsirType): TsirType => Array.from({ length: levels }).reduce<TsirType>((t) => next(t), numTy)
+  const ref = (name: string): TsirType => ({ k: "ref", decl: `t:d#${name}` as TypeId })
+  const record = (i: number, type: TsirType): TsirTypeDecl => ({ k: "record", id: `t:d#R${i}` as TypeId, name: `R${i}`, exact: true, fields: [{ name: "n", type, optional: false }] })
+  const each = (n: number, declsOf: (i: number, last: boolean) => readonly TsirTypeDecl[]): ValueCodec => valueCodec(typeTable(Array.from({ length: n }, (_, i) => declsOf(i, i === n - 1)).flat()))
+  /** Chains whose smallest value has one level more than the number says. */
+  const CHAINS: readonly (readonly [string, (n: number) => readonly [TsirType, ValueCodec]])[] = [
+    ["records", (n) => [ref("R0"), each(n, (i, last) => [record(i, last ? numTy : ref(`R${i + 1}`))])]],
+    ["records and unions in turn", (n) => [ref("U0"), each(n, (i, last) => [{ k: "union", id: `t:d#U${i}` as TypeId, name: `U${i}`, tagField: "kind", variants: [{ tag: "a", record: `t:d#R${i}` as TypeId }] }, record(i, last ? numTy : ref(`U${i + 1}`))])]],
+    ["records and aliases in turn", (n) => [ref("A0"), each(n, (i, last) => [{ k: "alias", id: `t:d#A${i}` as TypeId, name: `A${i}`, target: ref(`R${i}`) } as TsirTypeDecl, record(i, last ? numTy : ref(`A${i + 1}`))])]],
+    ["tuples", (n) => [nested(n, (t) => ({ k: "tuple", elems: [t], readonly: true })), codec]],
+  ]
+  const levelsOf = (value: unknown): number => {
+    let levels = 1
+    for (let at = value; typeof at === "object" && at !== null; at = Array.isArray(at) ? at[0] : (at as { n: unknown }).n) levels += 1
+    return levels
+  }
+
+  it.each(CHAINS)("%s at the limit are drawn, encoded and shrunk over several seeds, and one level more is refused with both numbers", (_, chainOf) => {
+    const [ty, own] = chainOf(DEPTH_LIMIT - 1)
+    const values = arbitraryFor(ty, own)
+    for (let seed = 1; seed <= 5; seed += 1) {
+      for (const value of fc.sample(values, { seed, numRuns: 4 })) {
+        expect(levelsOf(value)).toBe(DEPTH_LIMIT)
+        expect(own.inhabits(own.encode(value, ty), ty)).toBeNull()
+      }
+      const details = fc.check(fc.property(values, () => false), { seed, numRuns: 1 })
+      expect([details.failed, levelsOf(details.counterexample![0])]).toEqual([true, DEPTH_LIMIT])
+    }
+    const [over, wider] = chainOf(DEPTH_LIMIT)
+    expect(() => arbitraryFor(over, wider)).toThrow(new RegExp(`^not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the smallest value of the type \\w+ has ${DEPTH_LIMIT + 1}$`))
+  })
+
+  it.each<[string, (t: TsirType) => TsirType, unknown]>([
+    ["an optional", (some) => ({ k: "option", some, none: "undef" }), undefined],
+    ["a list", (elem) => ({ k: "array", elem, readonly: true }), []],
+  ])("%s chain is drawn with it as long as the whole keeps to the limit, else without it in every case, and says so", (_, hold, without) => {
+    const [fits, own] = CHAINS[0]![1](DEPTH_LIMIT - 2)
+    expect(shallowerDepth(hold(fits), own)).toBeUndefined()
+    expect(fc.sample(arbitraryFor(hold(fits), own), { seed: SEED, numRuns: 20 }).some((value) => JSON.stringify(value)?.includes("n") === true)).toBe(true)
+    const [over, wider] = CHAINS[0]![1](DEPTH_LIMIT - 1)
+    expect(shallowerDepth(hold(over), wider)).toBe(-1)
+    for (let seed = 1; seed <= 5; seed += 1) expect(new Set(fc.sample(arbitraryFor(hold(over), wider), { seed, numRuns: 20 }).map((value) => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(without)]))
+  })
+
+  it("a recursive type is drawn as deep as before", () => {
+    expect(shallowerDepth({ k: "ref", decl: "t:demo#List" as TypeId }, codec)).toBeUndefined()
   })
 })
 
@@ -892,7 +933,8 @@ describe("the ranks of declarations (T-P6-530)", () => {
   ])("a generator for four times as long a chain, where each %s, takes four times the steps", async (_, link) => {
     const steps = (n: number): Promise<number> => {
       const codec = graph([...Array.from({ length: n }, (_, i) => link(`t:c#C${i + 1}` as TypeId, i) as unknown as TsirTypeDecl[]).flat(), rec(`t:c#C${n}`, [["n", numTy, false]])])
-      return callsMade(() => arbitraryFor(ref("t:c#C0"), codec))
+      // Optional: the chain itself is deeper than a value may be (T-P6-496), and each declaration of it is built all the same.
+      return callsMade(() => arbitraryFor({ k: "option", some: ref("t:c#C0"), none: "undef" }, codec))
     }
     expect((await steps(800)) / (await steps(200))).toBeLessThan(5)
   })

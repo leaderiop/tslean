@@ -328,33 +328,39 @@ function typeRank(ty: TsirType, ranks: ReadonlyMap<TypeId, number>, met = new Ma
  * sample is a tree (EL-COMP-009 §8.7), so a chain of 30 such types has no value that fits in memory. */
 export const VALUE_LIMIT = 100_000
 
-/** How many values a value of a type is made of: the smallest one, and about how many one has that {@link buildTypeAt} draws at a level (no
- * less than any part of it, so the parts fit where the whole does). */
+/** The most levels one generated value has (T-P6-496): a number has one, a record or a list one more than its deepest part. fast-check
+ * and the codec descend a level at a time, so without a limit of our own the free stack of the engine would decide which values are
+ * drawn, encoded and shrunk, and the same program and seed could give two reports. Measured with the stack that Node gives itself
+ * (984 kB): the first to overflow is the shrinking of records and unions in turn, beyond 734 levels; with half of it, beyond 374. */
+export const DEPTH_LIMIT = 200
+
+/** What a value of a type measures: `of` its parts when it has them all, and how many of its elements a list counts. */
+interface Measure {
+  readonly of: (parts: readonly number[]) => number
+  readonly several: number
+}
+/** Of how many values it is made; a list has its mean length. */
+const parts = (maxLength: number): Measure => ({ of: (each) => each.reduce((sum, part) => sum + part, 1), several: Math.max(1, maxLength / 2) })
+/** How many levels it has. */
+const LEVELS: Measure = { of: (each) => 1 + maxOf([0, ...each]), several: 1 }
+
+/** What a value of a type measures: the smallest one, and about what one does that {@link buildTypeAt} draws at a level (no less than any
+ * part of it, so the parts fit where the whole does). */
 class Sizes {
   readonly #decls: ReadonlyMap<TypeId, TsirTypeDecl>
   readonly #ranks: ReadonlyMap<TypeId, number>
-  readonly #maxLength: number
+  readonly #measure: Measure
   /** By the level; -1 for the smallest values. */
   readonly #sizes = new Map<number, Map<TsirType | TypeId, number>>()
 
-  constructor(decls: ReadonlyMap<TypeId, TsirTypeDecl>, ranks: ReadonlyMap<TypeId, number>, maxLength: number) {
+  constructor(decls: ReadonlyMap<TypeId, TsirTypeDecl>, ranks: ReadonlyMap<TypeId, number>, measure: Measure) {
     this.#decls = decls
     this.#ranks = ranks
-    this.#maxLength = maxLength
+    this.#measure = measure
   }
 
-  smallest(ty: TsirType): number {
-    return this.#type(ty, -1)
-  }
-
-  /** The deepest level, `from` at most, at which a drawn value of `ty` keeps to {@link VALUE_LIMIT}; -1 when only a smallest one does. */
-  level(ty: TsirType, from: number): number {
-    let level = from
-    while (level >= 0 && this.#type(ty, level) > VALUE_LIMIT) level -= 1
-    return level
-  }
-
-  #type(ty: TsirType, level: number): number {
+  /** At a level of the drawing; -1 for the smallest value. */
+  at(ty: TsirType, level: number): number {
     return walked(this.#typeOf(ty, level))
   }
 
@@ -364,10 +370,10 @@ class Sizes {
     return known
   }
 
-  *#sum(types: readonly TsirType[], level: number): Walk<number> {
-    let sum = 1
-    for (const type of types) sum += yield* deeper(this.#typeOf(type, level))
-    return sum
+  *#whole(types: readonly TsirType[], level: number): Walk<number> {
+    const each: number[] = []
+    for (const type of types) each.push(yield* deeper(this.#typeOf(type, level)))
+    return this.#measure.of(each)
   }
 
   *#most(types: readonly TsirType[], level: number): Walk<number> {
@@ -378,12 +384,12 @@ class Sizes {
 
   /** A walk: a chain of declarations may be as long as the program is (T-P6-484). */
   *#typeOf(ty: TsirType, level: number): Walk<number> {
-    const several = Math.max(1, this.#maxLength / 2)
+    const { several } = this.#measure
     switch (ty.k) {
       case "tuple": {
         const known = this.#known(level)
         let size = known.get(ty)
-        if (size === undefined) known.set(ty, (size = yield* this.#sum(ty.elems, level)))
+        if (size === undefined) known.set(ty, (size = yield* this.#whole(ty.elems, level)))
         return size
       }
       case "array": return level < 0 ? 1 : 1 + several * (yield* deeper(this.#typeOf(ty.elem, level)))
@@ -418,7 +424,7 @@ class Sizes {
         return maxOf(sizes)
       }
       case "record":
-        return yield* this.#sum(decl.fields.flatMap((field) => (!field.optional ? [field.type] : level < 0 ? [] : [presentType(field.type)])), level)
+        return yield* this.#whole(decl.fields.flatMap((field) => (!field.optional ? [field.type] : level < 0 ? [] : [presentType(field.type)])), level)
     }
   }
 }
@@ -772,20 +778,37 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
   return taggedRecord(decl, fc.record(model, { requiredKeys: required }), b)
 }
 
-function boundsOf(ty: TsirType, codec: ValueCodec, maxLength: number): { readonly decls: ReadonlyMap<TypeId, TsirTypeDecl>; readonly ranks: ReadonlyMap<TypeId, number>; readonly sizes: Sizes } {
+interface Bounds {
+  readonly decls: ReadonlyMap<TypeId, TsirTypeDecl>
+  readonly ranks: ReadonlyMap<TypeId, number>
+  readonly sizes: Sizes
+  readonly depths: Sizes
+  /** The deepest level, `from` at most, at which a drawn value keeps to {@link VALUE_LIMIT} and {@link DEPTH_LIMIT}; -1 when only a
+   * smallest one does. */
+  readonly level: (from: number) => number
+}
+
+function boundsOf(ty: TsirType, codec: ValueCodec, maxLength: number): Bounds {
   const decls = new Map<TypeId, TsirTypeDecl>()
   declGraph(ty, codec, decls)
   const ranks = finiteRanks(decls)
-  return { decls, ranks, sizes: new Sizes(decls, ranks, maxLength) }
+  const sizes = new Sizes(decls, ranks, parts(maxLength))
+  const depths = new Sizes(decls, ranks, LEVELS)
+  const level = (from: number): number => {
+    let level = from
+    while (level >= 0 && (sizes.at(ty, level) > VALUE_LIMIT || depths.at(ty, level) > DEPTH_LIMIT)) level -= 1
+    return level
+  }
+  return { decls, ranks, sizes, depths, level }
 }
 
-/** The depth {@link arbitraryFor} draws the values of `ty` to because deeper ones would be too large (T-P6-448); -1 when it draws only the
- * smallest ones, `undefined` when it draws them as deep as those of any type. */
+/** The depth {@link arbitraryFor} draws the values of `ty` to because further ones would be too large (T-P6-448) or too deep (T-P6-496); -1
+ * when it draws only the smallest ones, `undefined` when it draws them as deep as those of any type. */
 export function shallowerDepth(ty: TsirType, codec: ValueCodec): number | undefined {
-  const { ranks, sizes } = boundsOf(ty, codec, DEFAULT_MAX_LENGTH)
+  const { ranks, level } = boundsOf(ty, codec, DEFAULT_MAX_LENGTH)
   if (typeRank(ty, ranks) === undefined) return undefined
-  const level = sizes.level(ty, DEFAULT_MAX_DEPTH)
-  return level === DEFAULT_MAX_DEPTH ? undefined : level
+  const drawn = level(DEFAULT_MAX_DEPTH)
+  return drawn === DEFAULT_MAX_DEPTH ? undefined : drawn
 }
 
 /** Build a fast-check arbitrary for every `TsirType` the model supports.
@@ -827,11 +850,13 @@ export function arbitraryFor(
   // The form decides first: a type without one is refused with the codec's own
   // text (the oracle's refusal, byte for byte), a raw position has no generator.
   formAt(ty, codec)
-  const { decls, ranks, sizes } = boundsOf(ty, codec, maxLength)
+  const { decls, ranks, sizes, depths, level: levelFrom } = boundsOf(ty, codec, maxLength)
   if (typeRank(ty, ranks) === undefined) throw noFiniteValue(ty, decls)
-  const least = sizes.smallest(ty)
-  if (least > VALUE_LIMIT) throw new Error(`not compared with Node beyond ${VALUE_LIMIT} parts of a value, and the smallest value of the type ${ty.k === "ref" ? decls.get(ty.decl)!.name : ty.k} has ${least < 1e6 ? least : least.toExponential(1)}`)
-  const level = sizes.level(ty, maxDepth)
+  const named = ty.k === "ref" ? decls.get(ty.decl)!.name : ty.k
+  const [least, levels] = [sizes.at(ty, -1), depths.at(ty, -1)]
+  if (least > VALUE_LIMIT) throw new Error(`not compared with Node beyond ${VALUE_LIMIT} parts of a value, and the smallest value of the type ${named} has ${least < 1e6 ? least : least.toExponential(1)}`)
+  if (levels > DEPTH_LIMIT) throw new Error(`not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the smallest value of the type ${named} has ${levels}`)
+  const level = levelFrom(maxDepth)
   return fc
     .letrec(
       (tie) => {

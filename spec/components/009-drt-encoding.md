@@ -1249,6 +1249,16 @@ failure, §8.1):
   values only; absent when there is none), and a warning says it. A declaration
   whose smallest input has more is not run: it is listed under `notRun` with
   "not compared with Node beyond 100000 parts of a value" and the size.
+- **Types whose values are too deep** (T-P6-496). A generated value has at most
+  200 levels: a number has one, a record or a list one more than its deepest
+  part. The type decides it before a value is drawn, by the same rule: such a
+  parameter is drawn to a smaller depth, with `shallower` and a warning, and a
+  declaration whose smallest input is deeper is listed under `notRun` with "not
+  compared with Node beyond 200 levels of a value" and its depth. What the ports
+  of an Effect function give keeps to both limits too: `shallowerReplies` and a
+  warning. So the free stack of the engine does not decide which values are
+  drawn, encoded or shrunk. If it is full all the same, the report says so: in
+  the reason under `notRun`, or in `shrinkEnded` of the divergence.
 - **Directed literal pools.** For every comparison in a declaration's
   module of a record field or a parameter with a literal (`self.tag ===
   "compare"`, `op === "Eq"`, `t.level >= 3`), the literal joins that field's
