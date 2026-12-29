@@ -296,3 +296,7 @@ export function castUnion(s: Wide): Kind { return s as Kind }
 export function nonNullChain(o: { readonly a: readonly number[] } | undefined): string | undefined { return o?.a.find((x) => x > 1)!.toString() }
 // TupleType: refused TSL-E313
 export function reversesTuple(t: [number, number]): number { t.reverse(); return t[0] }
+// CallExpression: opaque
+export function upperByLocale(s: string): string { return s.toLocaleUpperCase() }
+// CallExpression: opaque
+export function lowerByLocale(s: string): string { return s.toLocaleLowerCase("tr") }
