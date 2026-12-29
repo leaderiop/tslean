@@ -42,6 +42,7 @@ const HOW: Record<string, string> = {
   hang: `while (!fs.existsSync("DATA-RAN") || fs.readdirSync("MARKS").length !== 1) await new Promise((resolve) => setTimeout(resolve, 20))\n    fs.writeFileSync(${JSON.stringify("REACHED")}, "")\n    while (fs.existsSync(${JSON.stringify("REACHED")})) await new Promise((resolve) => setTimeout(resolve, 50))\n    expect("the row is over").toBe("red, so that the mark stays")`,
   // Vitest calls the run red and every file green.
   stray: `void Promise.reject(new Error("nobody waits for it"))\n    await new Promise((resolve) => setTimeout(resolve, 200))`,
+  "stray and red": `void Promise.reject(new Error("nobody waits for it"))\n    await new Promise((resolve) => setTimeout(resolve, 200))\n    expect(1).toBe(2)`,
 }
 const prepare = (how = "") => {
   steer("")
@@ -143,6 +144,16 @@ describe.runIf(linux)("no record of a file counts after a forced run that did no
     const { status, text } = suite()
     expect(status, text).toBe(0)
     expect(text).toContain("2 test files: 0 reused, 2 ran alone")
+  })
+
+  it("a red file does not explain an error of no file: no file of the run counts", () => {
+    prepare()
+    suite()
+    steer("stray and red")
+    const red = node([...SUITE, "--fresh", ...VITEST], QUEUE())
+    expect(red.status, red.text).toBe(1)
+    expect(red.text).toContain("A RECORD WAS WRONG")
+    expect(red.text).toContain("the run is red for a reason that belongs to no test file")
   })
 })
 
