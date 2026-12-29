@@ -1,0 +1,70 @@
+---
+id: T-P6-644
+title: "`drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled"
+phase: P6
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-610]
+human_gate: null
+touches:
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/test/compare.test.ts"
+  - "packages/cli/test/drt-uncaught-syntax-error.test.ts"
+  - "packages/cli/test/fixtures/drt-uncaught-syntax-error/**"
+  - "lean/TsLean/Lib/Json.lean"
+  - "spec/components/009-drt-encoding.md"
+  - "vitest.config.ts"
+kpis: [TSL-S3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-644 — An uncaught `SyntaxError` of `JSON.parse` is no difference
+
+> **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O1-rev-262 on the coordinator's order, found in the review of T-P6-394. It is older than that task: no `try` is needed.
+
+## Goal
+`drt` says of a case in which both sides throw the same kind of error, and the model does not have its message, that it is outside the model, and names why.
+
+## Why
+```ts
+export const helper = (s: "4" | "{"): number => JSON.parse(s) as number
+```
+At `"{"` the run says, confirmed:
+
+```
+Node threw SyntaxError: "Expected property name or '}' in JSON at position 1 (line 1 column 2)"; Lean threw {"k":"str","value":"SyntaxError"} (the Lean value is not the error record { name, message })
+```
+
+The model is right in what it states: `parse` throws where the text is no JSON. It throws `TsLean.Json.syntaxError`, the text `SyntaxError`, which stands for the error and has no message. So `drt` blames the translator for each function that lets the error out. The comment of `syntaxError` says that such a throw "is compared only where the program catches it"; the run does not do that.
+
+## Read first
+- `classifyError` in `packages/drt/src/compare.ts` (T-P6-43), and the reasons of `outside` there
+- `syntaxError` and `parse` in `lean/TsLean/Lib/Json.lean`
+- EL-COMP-009 §8.1 and §8.2
+
+## Instructions
+1. Red first, with real Lean: the program above, a cast to a record, a `try` with only a `finally`, and the same out of a class member.
+2. The rule (coordinator): the same kind of error on both sides, with a message that the model does not have, is outside the model, with a reason of its own in the report. It is never equal and never a difference. Another kind of error, or a throw against a value, stays a difference.
+3. A program can throw the text `"SyntaxError"` itself. Then Node throws a text, and that comparison stays as it is. Look for a Lean that throws this text where Node throws a `SyntaxError` for another reason: say in the handoff whether a wrong translation can hide there, and give the thrown value a form that no program has if it can.
+4. What else the case shows is not lost: a write of an argument that differs, or a value of the wrong shape, is a difference as before.
+5. Decide from what the model says of the error, not from the name `JSON.parse`. Say in the handoff which other forms throw an error without its message.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/cli/test/drt-uncaught-syntax-error.test.ts` → exit 0, red before the fix: no divergence, and the cases stand under the new reason and in no count of agreement
+- [ ] Rows that stay a difference: Node throws a `RangeError` or a `TypeError` against the `SyntaxError` of Lean; Node throws and Lean gives a value; Lean throws and Node gives a value; the post-state differs
+- [ ] A function whose cases are all of this kind is not counted as compared
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The message of V8 in the model.
+- A second kind of throw beside `JSON.parse` in one function (`TSL-E240`), and `instanceof` or a rethrow of the caught value: the front end refuses them.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
