@@ -98,21 +98,29 @@ Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
 
 ## Handoff log
 
-### 2026-12-29, obj-O1 — built, for review by a868d9042a7000864
+### 2026-12-29, obj-O1 — for review by a868d9042a7000864, second round
 
-**What it does.** `lower/exports-object.ts` follows each expression that gives the exports object of a CommonJS file and gives three answers: written (refused, `TSL-E244`), given away (entry), neither. `lower/file-kind.ts` says which file is a CommonJS module; `kindsOf` of T-P6-543 uses it too. Code that is built out of a text gives an entry `a:unwritten` that names the exports and the places (answer B); where an exports object is also given away, it refuses.
+**What it does.** `lower/exports-object.ts` follows each expression that gives the exports object of a CommonJS file and gives three answers: written (refused, `TSL-E244`), given away (entry `a:unwritten`), neither. `lower/file-kind.ts` says which file is a CommonJS module; `kindsOf` of T-P6-543 uses it too.
 
-**The ways of instruction 1.** Followed to their end: `exports`, `module`, `module.exports`, `this` of the file, `import * as`, `export * as`, `import = require`, `require` of a file of the program, `import()`. Refused by the rules that were there, now for numbers too: `module.children`, `require.cache`, a loader, a `require` of a computed name, an `eval` in a file.
+**The review of 546be4852** found 36 of 106 programs with a false value. All 36 are refused now; none was moved to another task. They had one cause, and it is asked in one place now: which code runs, and can the program put something else there? (`functionsAt`, `settle`).
+- A function counts only where the file that exports it is named, and nothing replaces it: no assignment to its name, no write of the export under any name, no gift of that file's object. Otherwise the object is given away. The same holds for a function of the library whose name the program writes on any object.
+- `toString`, `valueOf` and `then` run without a call that the source shows.
+- Another object in `exports`, another prototype and `arguments` of the file are writes. `default` and `"module.exports"` are the object itself.
+- 52 programs of my own showed 4 more false values, closed too: `Object.keys` replaced; `export default`, `export *` and `"module.exports"` in ES modules.
+- `this.x = 7` in a method of a class that code takes as a value refuses `x` (the question about `C.prototype.go.call(r)`).
+- The question about `package.json`: both stores of results have each `package.json` above a file in their key (`recorded-program.ts`, `output-baseline.mjs`); the commands keep no results.
 
-**Rows.** `packages/front/test/exports-object.test.ts`: each program is compiled by `tsc` and run in Node. `packages/cli/test/written-export.test.ts`: the entry reaches the theorem of the caller, and the comparison with Node fails where built code writes the export.
+**Harmless, but refused:** `exports = {}` at the end of a file (only a later export is lost), `require.main`, `process.mainModule`.
+
+**With T-P6-490 and T-P6-533, decided at the rebase:** a program that changes what Node loads modules with finds the exports as a loader does; code on a built-in object, which can be handed `Function`, counts as code out of a text. Both have a row.
 
 **Known limit.** Node runs a `.ts` file with `import` or `export` as an ES module, so the comparison cannot refute the entry for such a file: T-P6-626, T-P6-627.
 
-**Price**, 731 programs against main before the change: zod 18 extracted as before, 4 entries more (`INVALID`, `OK` three times). No other program differs: tempo, std-semver, qadi 115 of 995, our package tsir 179 of 1,726. Five recordings of temporary projects without a `package.json` have the new entries and nothing else; the TSIR goldens are unchanged.
+**Price**, 741 programs, main 1c0d0dd1b against this branch, both counted today: no program extracts less. zod (`tsconfig.ts-lean.json`) 18 as before, 7 entries more: 4 of this task (`INVALID`, `OK` three times) and 3 of T-P6-490 for `OK`, which is a member of an object now. No other program differs. **Not counted:** our package translate, which main itself did not finish in 4 h 45 min of processor time (T-P6-649). cli and front were counted on 7bbdbda60 against b35e84f04, before the review, without a difference, and not again.
 
-Our three other packages, main (7bbdbda60) and this branch on the same source files: cli 1,168 of 8,303 extracted, front 203 of 21,818; entries, diagnostics and counts are the same in both, and none of the entries is one of this task. These counts started before the last two changes of `exports-object.ts` (the name of `export =`). translate is still being counted; its figures follow.
+**Recordings.** Seven differ from main, by new entries and by the number of claims that an entry of T-P6-490 reaches. The TSIR goldens are unchanged.
 
-**Mutants by hand.** Each rule of the two new files, of the changed lines of `module-init.ts` and `load-order.ts`, and each entry of the lists of functions and operators, taken out or turned round one at a time: 153 at the end, against `exports-object.test.ts` (for `load-order.ts` and the `.mts` rule `import-cycles.test.ts` too). None survives. Two survivors of the last passes were conditions that changed nothing, and are gone. The mutants of the first 89 were run before gate E and before the last rows.
+**Planted mistakes**, by `hand-mutants.mjs` against the whole of `exports-object.test.ts`: 98, of which 97 are killed. 84 of the kills were counted before the two rebases and not again, 13 after them. One survives, `lib-origin`: without `name === undefined ||` before `resolveOrigin` the answer is the same, because a computed key has no origin in the library; the test stays for the types.
 
-**Found in this code while the mutants were cleared**, both false results, repaired with rows: `(a as any).r.x = 7` where `a.ts` has `export * as r`, also by a pattern; a variable of a namespace that holds the object, reached under `any`.
-A number that `export = a` hands on had no entry at its declaration in a program that builds code; it has one now.
+**Commands on this head**
+RUNS
