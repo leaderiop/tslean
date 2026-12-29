@@ -456,6 +456,7 @@ Cases:
 - T-P6-593 — The screen of `verify` leaves out that the model may have stopped where Node goes on (critical path)
 - T-P6-635 — `verify` prints `PROVEN` beside a failed audit: a theorem is PROVEN only in a run whose five steps all passed (critical path; after T-P6-615)
 - T-P6-628 — `ts-lean analyze` calls a counterexample of a method a fault of ts-lean, where Node only has no object to call it on (after T-P6-610)
+- T-P6-637 — `ts-lean analyze` asks the solver for the arguments of the constructor, so that a counterexample of a method is replayed (after T-P6-628)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `tests/qadi-snapshot.test.ts` (b, c, e, h) failed once in two runs with ENOENT for `.git/objects/maintenance.lock`: it lists every file of its stand-in repository while the maintenance that git starts by itself after a commit still runs there. The stand-in should have `maintenance.auto false` and `gc.auto 0`, as should any other test that makes a repository and lists its `.git` (T-P6-512).
