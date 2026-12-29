@@ -188,3 +188,8 @@ T-P6-393 found that a shared process saves about 13 % for different programs. Th
 ### 2026-12-28T17:38Z · obj-O3-375 · done → done, the rows for the kept checker landed with T-P6-524 (2d0ac4fe9); why `--without f78d177cf`
 - The gate named f78d177cf as an earlier landing that may not be whole. It is: its one change (`programConfig` in `empty-list-below-an-operator.test.ts`) stands on main as it was made, and this branch does not touch that file.
 - What differs is `kept-checker.ts` and `sweep-program-reuse.test.ts`, changed on purpose here: the call of `clearSourceFileCache` is gone and rows were added (review of a868d9042a7000864).
+
+### 2026-12-29T18:45Z · obj-O3 (a091-successor-2) · done → done, k8 is caught
+- **Allowed by the user** on 2026-12-29 at about 18:35, passed on by the coordinator, who had asked for the hand mutants of T-P6-447, 452 and 477 inside the closed box and of T-P6-524 in a work folder of its own, and for nothing beyond that.
+- **The box** is the one written in T-P6-452. Its check without a mutant came first: all six lines hold, 52 of 52 tests.
+- **k8**, `if (!reuse()) return` taken out of `keepCheckers`: killed by `extract-cache.test.ts`, "no program is opened in the kept checker" (1 started and 2 opened, in place of 0 and 0). No row was needed. Nothing is open here.

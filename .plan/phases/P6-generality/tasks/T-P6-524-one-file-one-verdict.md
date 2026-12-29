@@ -79,3 +79,8 @@ A file that was green with other counts, or did not run, is a difference as befo
 - **I ran nothing**, no test and no mutant; the runs are the author's, in the entry above.
 - Known limits, on the safe side: a file red outside its tests, as by a `beforeAll` that runs into its limit, or on a calm machine, still switches the reuse off. The sentence in PROTOCOL §9.2 does not name the condition that no file was edited; the code asks for it.
 - Open: `pnpm check`, deferred to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-29T18:45Z · obj-O3 (a091-successor-2) · done → done, the hand mutants
+- **Allowed by the user** on 2026-12-29 at about 18:35, passed on by the coordinator: these in a work folder of their own, only this task's files, no other program touched.
+- **18 mutants** of the conditions in `scripts/lib/load-flakes.mjs` and `scripts/lib/test-reuse.mjs`, one at a time, at a189cd93c: 18 killed, 0 errors, the worktree unchanged after them. One, "a file that is gone is no edit" in `editedSince`, lived first, because a filter on the names of the rows had left out its row; with the whole of `tests/load-flakes.test.ts` it is killed. No row was needed.
+- **Left out, equal in effect:** `lowest !== null` taken out alone, `startTime !== undefined`, and the check for a finite number in `loadsDuring`.
