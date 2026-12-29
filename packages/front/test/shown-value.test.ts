@@ -211,6 +211,9 @@ const ROWS: Readonly<Record<string, Row>> = {
   // It ends.
   "a variable that is given itself": [`// @ts-ignore\nvar a: any = a.x ?? 1`.replace("a.x ?? 1", "a ?? 1"), "a", "number 1 | nothing", true],
   "two variables that are given each other": [`var a: any = b\nvar b: any = a`, "a", "nothing", true],
+  "one of two that are given each other, and the other is counted": [`var b: any = "x"\nvar a: any = b\nb = a\na++\nb = a`, "b", "text x | number | bigint | nothing", true],
+  "one of two that are given each other, and it is counted": [`var b: any = "x"\nvar a: any = b\nb = a\na++`, "a", "text x | number | bigint | nothing", true],
+  "one of two that are given each other twice, and the other is counted": [`var b: any = "x"\nvar a: any = b\nb = a\nb++\na = b`, "a", "text x | number | bigint | nothing", true],
   "a variable that is given its own member": [`var a: any\nif (a) a = a.x`, "a", "nothing | ?", false],
   "a call on what is given the call": [`var a: any = [1]\na = a.map((x: any) => x)`, "a.map((x: any) => x)", "?", false],
 }
