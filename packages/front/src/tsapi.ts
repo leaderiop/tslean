@@ -660,9 +660,6 @@ function tupleKind(flag: number): TupleElementKind {
 /** An intrinsic name other than "any" ("error", "unresolved", "intrinsic", ...) is an unusable type, never a usable one. */
 const isUnusable = (type: Type | undefined): boolean => type !== undefined && has(view(type).flags, TypeFlags.Any) && view(type).intrinsicName !== "any"
 
-/** Where a name has no symbol: the labels, and the names of the elements of a tuple type. */
-const WITHOUT_SYMBOL: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement, SyntaxKind.NamedTupleMember])
-
 const adapters = new WeakMap<TsChecker, CheckerAdapter>()
 
 /** The adapter over one checker (memoised: one adapter per checker). `project.ts`
@@ -764,9 +761,9 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return symbol
   }
 
-  /** Whether an answer "no symbol" at `node` is wrong. A name in a program that type-checks has a symbol, but for a label, the name of a
-   * tuple's element, and a member that the type of its holder does not list (of an `any`). One that TypeScript did not find, in a line
-   * whose error is silenced, has an error for its type. */
+  /** Whether an answer "no symbol" at `node` is wrong. A name in a program that type-checks has a symbol, but for a member that the type
+   * of its holder does not list (of an `any`), and a name whose type is an error: a label, the name of a tuple's element, and one that
+   * TypeScript does not find, in a line whose error is silenced. */
   const hasSymbol = (node: Node): boolean => {
     // An access has the symbol of its name.
     if (node.kind === SyntaxKind.PropertyAccessExpression) return hasSymbol((node as unknown as { readonly name: Node }).name)
@@ -777,7 +774,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const holder = typeAtNode(parent.expression!)
       return holder === undefined || checker.getPropertyOfType(holder, name) !== undefined
     }
-    return !WITHOUT_SYMBOL.has(parent.kind) && !isUnusable(typeAtNode(node))
+    return !isUnusable(typeAtNode(node))
   }
 
   const adapter: CheckerAdapter = {
@@ -953,7 +950,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       let returned: { readonly type: TypeRef | undefined } | undefined
       return {
         get parameters() {
-          return (parameters ??= wrapSymbols(contain(() => signature.getParameters(), [], MAY_BE_NONE)))
+          return (parameters ??= wrapSymbols(contain(() => signature.getParameters(), [], (parameters) => parameters.length === 0 && signature.hasRestParameter)))
         },
         get typeParameters() {
           return (typeParameters ??= wrapTypes(contain(() => signature.getTypeParameters(), [], MAY_BE_NONE)))

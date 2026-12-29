@@ -49,8 +49,9 @@ const isNothing = (answer: unknown): boolean => answer === undefined || (Array.i
 /** The queries that may have nothing to say, why, and places where they have nothing. */
 const MAY_BE_NONE: Readonly<Record<string, readonly [why: string, ...questions: Question[]]>> = {
   symbolAt: [
-    "a label has none, nor has a member that the type of its holder does not list",
+    "a label has none, nor has the name of a tuple's element, nor a member that the type of its holder does not list",
     ({ adapter, at }) => () => adapter.symbolAt(at("outer")),
+    ({ adapter, at }) => () => adapter.symbolAt(at("width")),
     ({ adapter, at }) => () => adapter.symbolAt(at("missing")),
     ({ adapter, at }) => () => adapter.symbolAt(at("x.missing", SyntaxKind.PropertyAccessExpression)),
   ],
@@ -120,6 +121,7 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   resolvedSignature: [({ adapter, at }) => { const call = at('bound("t", 1)', SyntaxKind.CallExpression); return () => adapter.resolvedSignature(call) }],
   declaredSignature: [({ adapter, at }) => { const taken = adapter.resolvedSignature(at('bound("t", 1)', SyntaxKind.CallExpression))!; return () => adapter.declaredSignature(taken) }],
   typeArgumentsOf: [({ adapter, at }) => { const taken = adapter.resolvedSignature(at('bound("t", 1)', SyntaxKind.CallExpression))!; return () => adapter.typeArgumentsOf(taken) }],
+  parameters: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.parameters }],
   rest: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.rest }],
   returnType: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.returnType }],
   parameterType: [({ adapter, signatureOf }) => { const either = signatureOf("either"); return () => adapter.parameterType(either, 0) }],

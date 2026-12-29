@@ -551,6 +551,7 @@ export const BARE: Readonly<Record<string, string>> = {
 
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 export const UNREACHED: Readonly<Record<string, string>> = {
+  "src/lower/expr/member-sources.ts|if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError(\"baseConstraint\", true)": "asked only when the checker gives no constraint of a type parameter whose value is read by its iterator: such a value has one. `missing-answers.test.ts` loses the constraint there",
   "src/script-files.ts|const symbols = certain(() => adapter.symbolsAt(uses))": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
   "src/script-files.ts|const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(node.parent)) : symbols[index]": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
   "src/script-files.ts|const declarations = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => DECLARES_VALUE.has(kind))": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",

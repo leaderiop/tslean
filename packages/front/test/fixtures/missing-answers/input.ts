@@ -2,6 +2,7 @@ export interface Rec { readonly a: number; readonly b?: string }
 export interface Sub extends Rec { readonly c: 1 }
 export class Box { readonly held = 1; size(n: number): number { return n } }
 export type Pair = readonly [number, string]
+export type Named = readonly [width: number]
 export type Either = Rec | Box
 export type Both = Rec & { readonly z: string }
 export type Of<A> = { readonly of: A }
