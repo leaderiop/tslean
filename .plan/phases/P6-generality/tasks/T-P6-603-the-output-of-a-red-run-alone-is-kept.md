@@ -15,6 +15,9 @@ touches:
   - "scripts/lib/test-record.mjs"
   - "scripts/check-gate-readers.mjs"
   - "tests/test-reuse.test.ts"
+  - "scripts/lib/declared-inputs.mjs"
+  - "scripts/test-record.mjs"
+  - "tests/test-record.test.ts"
   - "tests/gate-readers.test.ts"
 kpis: []
 adrs: []
