@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 197 |
-| `claimed` | 49 |
-| `in-progress` | 1 |
+| `claimed` | 45 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 5 |
-| `done` | 885 |
+| `done` | 890 |
 | `dropped` | 30 |
 | **total** | **1182** |
 
@@ -1044,7 +1044,7 @@ Sizes: S = 549, M = 476, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-568](phases/P6-generality/tasks/T-P6-568-harmless-mutants-of-changed-built-ins.md) | The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand | front | S |  | T-P6-490 |  | `claimed` | obj-O5 |
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-570](phases/P6-generality/tasks/T-P6-570-the-files-of-the-program-change-from-run-to-run.md) | Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them | front | M | ★ | — |  | `done` | obj-O1-a091 |
-| [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `done` | obj-O7-rev-421 |
 | [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `done` | obj-O7 |
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `done` | obj-O7 |
 | [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490, T-P6-533 |  | `claimed` | obj-O5 |
@@ -1086,8 +1086,8 @@ Sizes: S = 549, M = 476, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-611](phases/P6-generality/tasks/T-P6-611-the-decision-job-needs-no-pnpm.md) | The job on GitHub that decides which checks run no longer looks for pnpm, so a push of task files runs the plan checks | process | S | ★ | T-P6-601 |  | `done` | obj-O3-rev-409 |
 | [T-P6-612](phases/P6-generality/tasks/T-P6-612-a-hard-link-is-no-changed-library.md) | A Lake that fills its artifact cache beside `verify` does not make the audit red | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-613](phases/P6-generality/tasks/T-P6-613-the-foreign-census-is-asked-for-by-the-code.md) | A change of the front end, the TSIR or the translator asks for the census of the foreign projects | process | S |  | — |  | `done` | obj-O7 |
-| [T-P6-614](phases/P6-generality/tasks/T-P6-614-the-longest-test-files-repeat-less.md) | The longest test files do no work twice: they set the length of every gate and of the check of main | process | M | ★ | — |  | `in-progress` | obj-O7 |
-| [T-P6-615](phases/P6-generality/tasks/T-P6-615-a-compiled-file-of-tslean-is-what-its-build-made.md) | verify compares each compiled file of TsLean that it loads with what the build of that file wrote down | evidence | S | ★ | T-P6-614 |  | `claimed` | obj-O7 |
+| [T-P6-614](phases/P6-generality/tasks/T-P6-614-the-longest-test-files-repeat-less.md) | The longest test files do no work twice: they set the length of every gate and of the check of main | process | M | ★ | — |  | `done` | obj-O7 |
+| [T-P6-615](phases/P6-generality/tasks/T-P6-615-a-compiled-file-of-tslean-is-what-its-build-made.md) | verify compares each compiled file of TsLean that it loads with what the build of that file wrote down | evidence | S | ★ | T-P6-614 |  | `done` | obj-O7 |
 | [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `done` | obj-O2 |
 | [T-P6-617](phases/P6-generality/tasks/T-P6-617-the-canary-list-follows-the-imports.md) | The list of the TypeScript canary names each module that we import and the candidate does not have | process | S | ★ | T-P6-501 |  | `done` | obj-O3-rev-409 |
 | [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `done` | obj-O7-rev-421 |
@@ -1121,12 +1121,12 @@ Sizes: S = 549, M = 476, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-647](phases/P6-generality/tasks/T-P6-647-analyze-refutes-with-an-object-no-constructor-makes.md) | `analyze` says REFUTED with an object of a class that its constructor refuses | drt | S | ★ | T-P6-639 |  | `claimed` | obj-O6 |
 | [T-P6-648](phases/P6-generality/tasks/T-P6-648-a-counterexample-with-an-object-a-constructor-makes.md) | A counterexample that holds an object of a class is confirmed where a call of its constructor gives it | drt | M |  | T-P6-647 |  | `todo` | — |
 | [T-P6-649](phases/P6-generality/tasks/T-P6-649-the-extraction-of-packages-translate-does-not-end.md) | The extraction of our own package translate, with its tests, ends, or says which file it cannot do | front | M |  | — |  | `todo` | — |
-| [T-P6-650](phases/P6-generality/tasks/T-P6-650-a-replaced-module-takes-part-in-a-shared-worker.md) | A test that replaces a module does not trust that nobody loaded it before in the same worker | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-650](phases/P6-generality/tasks/T-P6-650-a-replaced-module-takes-part-in-a-shared-worker.md) | A test that replaces a module does not trust that nobody loaded it before in the same worker | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-651](phases/P6-generality/tasks/T-P6-651-four-more-test-files-without-type-errors.md) | Four more test files have no type error, and a step without qadi is skipped and not red | process | S |  | T-P6-629 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-652](phases/P6-generality/tasks/T-P6-652-uses-of-a-changed-built-in-in-linear-time.md) | Who uses a changed built-in is found in a time that grows with the program, not with its square | front | M | ★ | T-P6-574 |  | `claimed` | obj-O7 |
 | [T-P6-653](phases/P6-generality/tasks/T-P6-653-unknown-key-through-a-changed-base.md) | A read under an unknown key, from an object that inherits from a changed built-in object, is proved as if nothing had changed | front | M | ★ | T-P6-574, T-P6-646, T-P6-652 |  | `claimed` | obj-O5 |
 | [T-P6-654](phases/P6-generality/tasks/T-P6-654-the-name-of-an-annotated-function-has-letters-of-any-script.md) | An annotation above a function whose name has a letter outside ASCII is refused, naming a part of the name | front | S |  | — |  | `todo` | — |
-| [T-P6-655](phases/P6-generality/tasks/T-P6-655-the-killed-run-waits-for-its-trap.md) | The test of the killed run waits until its command ignores TERM, and says its first error | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-655](phases/P6-generality/tasks/T-P6-655-the-killed-run-waits-for-its-trap.md) | The test of the killed run waits until its command ignores TERM, and says its first error | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `todo` | — |
 | [T-P6-657](phases/P6-generality/tasks/T-P6-657-members-of-a-derived-class-without-a-constructor-are-compared.md) | No comparison runs a member of a class that writes no constructor | drt | M |  | T-P6-610 |  | `claimed` | obj-O6 |
 | [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `todo` | — |
