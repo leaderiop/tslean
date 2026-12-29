@@ -1084,7 +1084,7 @@ nothing compared) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
-T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; ""function-typed parameters", since such a declaration is
+T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; "function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain

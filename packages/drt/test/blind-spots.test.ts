@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { calledWith, inputSituations, shareEqual } from "../src/as-called.ts"
+import { effectCall, makeEffectCase } from "../src/effect-gate.ts"
 import { makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -44,6 +45,14 @@ describe("aliases: equal objects of a case are one object in every second Node c
     expect(written[0]).not.toBe(written[1])
     expect(written).not.toContain(read)
     expect(situations).toEqual([])
+  })
+
+  it("calls an Effect function in the same ways", () => {
+    const fn = { ...fnOf([box, box]), effect: { success: num, failure: { k: "never" }, ports: [] } } as unknown as Parameters<typeof effectCall>[0]
+    const args = (index: number) => effectCall(fn, makeEffectCase(fn, { args: [{ n: 1 }, { n: 1 }], replies: [] }, index, codec), codec).args
+    const [odd, even] = [args(1), args(2)]
+    expect([odd, even]).toEqual([[{ n: 1 }, { n: 1 }], [{ n: 1 }, { n: 1 }]])
+    expect([odd[0] === odd[1], even[0] === even[1]]).toEqual([true, false])
   })
 
   const shared = (...args: unknown[]): unknown[] => {

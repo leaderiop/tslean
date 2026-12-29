@@ -22,7 +22,7 @@ const DRAWN: Readonly<Record<string, readonly string[]>> = {
   aliases: ["aliases", "key-order", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, keys: ["key-order", "undefined-key", ...NUMBERS],
 }
 
-async function found(name: string): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[] }>> {
+async function found(name: string): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[]; readonly first: readonly string[] }>> {
   const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === `${DIR}/${name}.ts`)!
   const dir = mkdtempSync(join(tmpdir(), "tsl-drt-blind-spots-"))
@@ -50,13 +50,14 @@ async function found(name: string): Promise<Record<string, { readonly divergence
       divergences: f.divergences, status: report.divergences.filter((d) => d.key === f.key).map((d) => d.status),
       // The smallest input is looked for with the same way of calling, and the report names it.
       called: report.divergences.filter((d) => d.key === f.key).flatMap((d) => d.minimal?.calledWith ?? ["no smaller input"]),
+      first: report.divergences.filter((d) => d.key === f.key).flatMap((d) => d.calledWith ?? []),
     }]))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
 
-const none = { divergences: 0, status: [], called: [] }
+const none = { divergences: 0, status: [], called: [], first: [] }
 
 describe("a situation the generator did not make shows its defect (T-P6-313)", () => {
   it("two arguments, two fields, a field and an argument, two elements that are one object", { timeout: 900000 }, async () => {
@@ -65,6 +66,7 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       expect(seen[name]!.divergences, name).toBeGreaterThan(5)
       expect(seen[name]!.status, name).toEqual(["confirmed"])
       expect(seen[name]!.called, name).toEqual([CALL_SITUATIONS.aliases])
+      expect(seen[name]!.first, name).toContain(CALL_SITUATIONS.aliases)
     }
     // Agreement stays where nothing asks for identity, also when the answer holds one object three times.
     expect([seen["sum"], seen["keep"]]).toEqual([none, none])
@@ -76,6 +78,7 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       expect(seen[name]!.divergences, name).toBeGreaterThan(0)
       expect(seen[name]!.status, name).toEqual(["confirmed"])
       expect(seen[name]!.called, name).toContain(CALL_SITUATIONS["key-order"])
+      expect(seen[name]!.first, name).toContain(CALL_SITUATIONS["key-order"])
     }
     expect([seen["sum"], seen["swap"]]).toEqual([none, none])
   })

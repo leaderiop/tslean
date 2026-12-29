@@ -507,8 +507,8 @@ export interface ValueCodec {
   encodeAt(x: unknown, ty: TsirType, dropped?: string[]): EncodeResult
   /** Structural; for raw positions only (opaque thrown values, lib values, untyped report fields). */
   encodeUntyped(x: unknown): TslValue
-  /** Exact inverse of `encode` on inhabitants; throws `TslValueError` when `v` does not inhabit `ty`. */
-  /** `records` is given the object of each value of a declared record, the inner ones first. The type says nothing of the order of its keys. */
+  /** Exact inverse of `encode` on inhabitants; throws `TslValueError` when `v` does not inhabit `ty`.
+   * `records` is given the object of each value of a declared record, the inner ones first. The type says nothing of the order of its keys. */
   decode(v: TslValue, ty: TsirType, records?: object[]): unknown
   /** Exactly the Lean decoders' acceptance: `null` = inhabits, else the first mismatch (with its path). */
   inhabits(v: TslValue, ty: TsirType): string | null
