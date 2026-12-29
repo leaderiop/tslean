@@ -118,3 +118,13 @@ The runner starts only from the command that made this check, with the same word
 - **Wrong above:** "Stays open: the time limit and the processes left in `measureInView`". Both are there: it gives `limitMs` to `runAlone`, which looks for what is left. Only a row that shows it was missing.
 - The review found one fault there: the run without the other files (`gone`) lost its reason, and its red was put on the declared list. Repaired in e6d510dde (branch `tsl/T-P6-452-on-479`), with a row for a process that is left alive only in that run. `tests/declared-inputs.test.ts` 26/26. There is no row for the time limit in `measureInView`.
 - The row was not seen red without the repair: that would be a hand mutant, and none runs before the owner has answered.
+
+### 2026-12-29T03:40Z · obj-O3-375 · claimed → claimed, on T-P6-510, the code approved up to one commit
+- Head 7cb7ada1b, branch `tsl/T-P6-452-on-479`, on 214d8c628 (T-P6-510, which lands first). The reviewer a16a6959638695214 has approved the code at 93b9aea1d, before this rebase. New since then: `killTree` knows the scopes `tsl-low-…` of T-P6-447 too, with a row.
+- Since T-P6-564 vitest's workers are processes. Three things follow: the mark goes to the tests by `provide`, so that a worker that ends slowly is not taken for what a test left; a run alone does not wait for the output of a worker that has ended, since a program left alive can hold it (before, such a file met the limit of 30 minutes and was not named for its process); a run that is stopped under the tracer is red and does not throw.
+- **What can be missing:** lines that a worker writes just before its end, when `test-record-run.mjs` does not read them within 1 s. They are text of the log only.
+- **Not found:** a process that a test starts with an environment made by hand has no mark. Without the tracer it is not named; if it holds the output of the run, only the limit ends the wait.
+- The gate knows `leftovers-setup.mjs` as a second file that every test loads.
+- Tests, low weight. On 7cb7ada1b: types; memory-scope 67, leftovers 4, heavy-queue 44, heavy-guards 67, test-record 190. By the reviewer on 93b9aea1d: test-reuse and declared-inputs, and on 9daa95c40 gate-table and run-check-known-failures. On b3ddcf5ac: vitest-projects, suite-record, gate, test-reuse-modules.
+- **Red on this head:** `tests/blocking-calls-guard.test.ts`, for a line of T-P6-510 (memory-scope.test.ts, a call without a limit). Its author is told.
+- **Not run:** a whole suite, a gate, and any hand mutant. The hand mutants wait for the user's answer; no `done` before it.
