@@ -146,6 +146,14 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 ### 2026-12-29T17:42Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `packages/cli/test/golden/corpus.report.digest.json`: the report of the corpus says of `Directory.findUser` and `SignatureHistory.signaturesFor` that they are compared themselves, no longer through a function that uses the class. All claims in the digest are the same; its size and hash are not.
 
+### 2026-12-29T18:25Z · obj-O6 · note (done stays; PROTOCOL M3)
+- Four tests stated what was so before this task. `drt.test.ts` (T-VAL-06), `no-codec-agreement.test.ts` and `unknown-codec.test.ts` expected that a parameter which is itself a function is refused: such a parameter is now drawn, and each file has a row for that; a function inside a list, and a function as a result, stay refused and keep their rows. `verify.test.ts` compares the digest of the corpus report: in the rows of `Directory.findUser` and `SignatureHistory.signaturesFor`, `node` goes from "through" to "itself"; every claim is the same.
+- Counts, on 284448c61 where nothing else is said. After the rebase onto 4e2da572a the code is the same (`git diff 284448c61 HEAD -- packages lean spec scripts tests fixtures .reports vitest.config.ts` is empty).
+  - `packages/translate/test packages/tsir/test packages/drt/test`, whole: 518 files passed, 9090 tests passed, 1 skipped, no error. The run began on f1fe0010c, before the three tests were repaired; the two of them that are in `translate` were also run after it: exit 0.
+  - `packages/cli/test`, whole, on 100b7e41c: exit 1, 87 files, 2420 passed, 1 failed: the digest, which 284448c61 writes again. `verify.test.ts` on 284448c61: exit 0, 46 passed.
+  - `gate.mjs --only` `static-steps`, `source-readers`, `guards`, `source-rows`: exit 0 each. `check-plan --touches-diff`: exit 0, 43 paths.
+- Not run: `pnpm check`, deferred to the sentinel.
+
 ### 2026-12-29T18:26Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.reports/tsl/verify/report.json`: the command of §7 writes it together with the digest. Found by ab8aa09ce4c03d8c2.
 
