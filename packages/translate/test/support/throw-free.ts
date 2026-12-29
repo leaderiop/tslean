@@ -1,4 +1,5 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { createRequire } from "node:module"
 import { basename, dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -134,14 +135,18 @@ function programText(translation: Translation, modules: readonly TsirModule[]): 
 
 const STRIPPED_ONLY = /strip-only mode|angle-bracket syntax|Unexpected token/
 
-/** Node takes no enum, no `<T>x` and no parameter property: a copy of the folder of the module without them. It stands in the repository, where
- * the packages are found. */
+/** Node takes no enum, no `<T>x` and no parameter property: a copy of the folder of the module without them, in the temporary
+ * directory, beside a link to the packages that the folder finds. */
 async function plainCopy(path: string): Promise<{ readonly path: string; readonly remove: () => void }> {
   const vite = createRequire(import.meta.resolve("vitest")).resolve("vite")
   const { transformWithOxc } = (await import(pathToFileURL(vite).href)) as { transformWithOxc: (code: string, file: string, options: object) => Promise<{ code: string }> }
   const from = dirname(path)
-  const to = mkdtempSync(join(REPO, ".tmp", "throw-free-"))
+  const root = mkdtempSync(join(tmpdir(), "throw-free-"))
+  const to = join(root, "copy")
   cpSync(from, to, { recursive: true })
+  let packages = from
+  while (packages !== REPO && !exists(join(packages, "node_modules"))) packages = dirname(packages)
+  symlinkSync(join(packages, "node_modules"), join(root, "node_modules"))
   const plain = async (dir: string): Promise<void> => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name)
@@ -156,7 +161,7 @@ async function plainCopy(path: string): Promise<{ readonly path: string; readonl
     }
   }
   await plain(to)
-  return { path: join(to, basename(path)), remove: () => rmSync(to, { recursive: true, force: true }) }
+  return { path: join(to, basename(path)), remove: () => rmSync(root, { recursive: true, force: true }) }
 }
 
 interface Call {
