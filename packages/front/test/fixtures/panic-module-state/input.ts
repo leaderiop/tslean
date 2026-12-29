@@ -83,3 +83,28 @@ export function chooser(): unknown {
   void q
   return Array.from
 }
+// A member by a key that can be any string, of a value of two types.
+export function byKey(o: Record<string, number> | Record<string, string>, k: string): number | string | undefined {
+  const q: any = 1
+  void q
+  return o[k]
+}
+const P = { x: 1 }
+export const readP = (): number => P.x
+// Values whose type shows no function (T-P6-560): a member that the library runs; a member with a name that the source does not show, beside
+// a member asked for on a text; a result of the library.
+export function runs(t: string): object {
+  const q: any = 1
+  void q
+  return { toString: t as any as null, p: [1].concat(P as any) }
+}
+export function hides(s: string, key: string, list: readonly number[]): unknown {
+  const q: any = 1
+  void q
+  return [{ [key]: list }, s.concat(P as any)]
+}
+export function results(n: number): string {
+  const q: any = 1
+  void q
+  return Math.max(n, 1).toString(P as any)
+}

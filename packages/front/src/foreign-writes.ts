@@ -13,6 +13,7 @@
  * A module constant that holds an object is state for every module that can reach it, from the end of the module's load. It has one
  * entry, at the constant, when its module exports it or the program gives it away; every reader's claim lists that entry, as it
  * reaches the constant. */
+import type { BelievedPlaces } from "./lower/module-init.ts"
 import { deeper, exprParts, idName, placeExprs, pushAll, settleFacts, typeTable, walked, walkExpr, walkStmts, type Assumption, type Place, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { answersOf, calledOperands, functionSources, type Body, type FunctionSources, type LibraryApplications, type Scope, type Source } from "./external-reads.ts"
@@ -119,7 +120,7 @@ const placeOf = (e: TsirExpr): string => `${e.span.start}:${e.span.end}`
 export type ReachedByName = (decl: Decl, kept: readonly Decl[]) => string | undefined
 
 /** The assumptions of `program`, by module path. */
-export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined, receivers: ReadonlySet<string> = new Set()): ReadonlyMap<string, readonly Assumption[]> {
+export function foreignWriteAssumptions(program: TsirProgram, library: LibraryApplications, reachedByName: ReachedByName, notVerified: () => UnverifiedWriters, classesOf: ClassesOf = () => undefined, receivers: ReadonlySet<string> = new Set(), believed: ReadonlyMap<string, BelievedPlaces> = new Map()): ReadonlyMap<string, readonly Assumption[]> {
   const analysis = new Analysis(program, library, reachedByName, classesOf, receivers)
   const shared = analysis.sharedConstants()
   const classes = analysis.sharedClasses()
@@ -145,11 +146,28 @@ export function foreignWriteAssumptions(program: TsirProgram, library: LibraryAp
       const how = shared.get(decl.id)
       if (how !== undefined) notes.push({ span: decl.span, note: `no write from outside (EL-COMP-007 §9, ASSUMED): the module constant \`${decl.name}\` is an object that can be written, and ${how}: no code outside the program is assumed to write it, or an object it holds, at any time. In the program, ${writersNote(unverified, module.path, namesAll)}.${handedNote(unverified, module.path, decl.name)} One write (\`o.v = 5\`, \`xs.push(x)\`) breaks every claim about a declaration that reads it` })
       if (how !== undefined) namesAll ??= `the module constant \`${decl.name}\` in ${module.path}`
+      const places = believed.get(decl.id)
+      if (places !== undefined) notes.push({ span: decl.span, note: believedNote(decl.name, places) })
       notes.forEach(({ span, note }, i) => found.push({ id: `${UNWRITTEN_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note }))
     }
     if (found.length > 0) out.set(module.path, found)
   }
   return out
+}
+
+/** What nothing writes as long as no function stands where its type does not show one (T-P6-560). */
+function believedNote(name: string, places: BelievedPlaces): string {
+  const at = places.length === 0 ? "" : `. Only a type says what the value is at ${listOfPlaces(places.map(placeInFile))}`
+  return `no write from outside (EL-COMP-007 §9, ASSUMED): code of the program could write \`${name}\`, or what it holds, if a value were a function, or an object in the place of a text, although its type does not show it, by a cast for example${at}. No value is assumed to be a function, or an object, where its type does not show one`
+}
+const MOST_PLACES = 5
+
+export const placeInFile = ({ file, line, column }: SourceSpan): string => `${file}:${line}:${column}`
+
+/** The first places of a list for an entry, none of them twice, and how many more there are. */
+export function listOfPlaces(places: readonly string[]): string {
+  const all = [...new Set(places)]
+  return `${all.slice(0, MOST_PLACES).join(", ")}${all.length > MOST_PLACES ? `, and ${all.length - MOST_PLACES} more` : ""}`
 }
 
 /** So many writers are named in an entry at most, but in the first. */

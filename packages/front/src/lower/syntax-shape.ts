@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../tsapi.ts"
-import type { Node } from "../tsapi.ts"
+import type { Node, SourceFile } from "../tsapi.ts"
 
 /** Questions about the shape of the code around a node, asked of no checker. */
 
@@ -195,4 +195,17 @@ export function handedOn(expression: Node, givesItself: (access: Node) => boolea
     default:
       return parent !== undefined
   }
+}
+
+export function modifiersOf(node: Node): readonly Node[] {
+  return (node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
+}
+
+export function hasModifier(node: Node, kind: SyntaxKind): boolean {
+  return modifiersOf(node).some((m) => m.kind === kind)
+}
+
+/** A file whose top-level names are its own: it imports or exports. */
+export function isModule(file: SourceFile): boolean {
+  return children(file).some((s) => s.kind === SyntaxKind.ImportDeclaration || s.kind === SyntaxKind.ExportDeclaration || s.kind === SyntaxKind.ExportAssignment || hasModifier(s, SyntaxKind.ExportKeyword))
 }

@@ -21,6 +21,7 @@
     "packages/front/src/lower/package-types.ts",
     "packages/front/src/lower/project-code.ts",
     "packages/front/src/lower/receiver-mutation.ts",
+    "packages/front/src/lower/shown-value.ts",
     "packages/front/src/lower/syntax-shape.ts",
     "packages/front/src/lower/text-harmless.ts",
     "packages/front/src/lower/text-makers.ts",

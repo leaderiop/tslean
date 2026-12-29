@@ -54,17 +54,21 @@ const SOURCE = [
   "export class Meter { readonly n: number; constructor(n: number) { this.n = n } static unit(): number { return 1 } static two(): number { return 2 } }",
   "export const readMeter = (): number => Meter.unit()",
   "export const buildMeter = (): number => new Meter(1).n",
+  // T-P6-560: `s` is a text by its type only. An object could stand there, with a `concat` of its own.
+  "const BOX = { v: 3 }",
+  "export const readBox = (): number => BOX.v",
+  "export const asText = (s: string): unknown => s.concat(BOX as any)",
   "",
 ].join("\n")
 
 type Report = {
   declarations: { id: string; assumptions: string[] }[]
   assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null }[]
-  theorems: { name: string; about: string[]; assumptions: string[]; callers: string[] }[]
+  theorems: { name: string; about: string[]; assumptions: string[]; callers: string[]; reads: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
 /** What a declaration of the probes reaches. */
-const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "cfg", callsTwice: "twice", asksDictionary: "asks", readMeter: "Meter.unit", buildMeter: "Meter.constructor" }
+const REACHES: Readonly<Record<string, string>> = { caller: "viaFn", readCfg: "cfg", callsTwice: "twice", asksDictionary: "asks", readMeter: "Meter.unit", readBox: "BOX", buildMeter: "Meter.constructor" }
 const id = (name: string): string => `v:input.ts#${name}`
 let dir = ""
 let report: Report
@@ -97,7 +101,7 @@ beforeAll(async () => {
       kernel: { ok: true, checked: 3, error: null },
       decls: modules.flatMap((m) => [...m.functions, ...m.constants].map((f) => ({ lean: lean(f.name), present: true, deps: f.name in REACHES ? [lean(REACHES[f.name]!)] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } }))),
       hypotheses: [],
-      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary", "readMeter", "buildMeter"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
+      theorems: ["viaFn", "caller", "plain", "readCfg", "twice", "callsTwice", "asks", "asksDictionary", "readMeter", "buildMeter", "readBox"].map(theorem).concat({ ...theorem("plain"), name: "TsLeanProofs.Probe.lemma", about: [] }, { ...theorem("plain"), name: "TsLeanProofs.Probe.both", about: [lean("caller"), lean("readCfg")] }),
     },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
 }, 120_000)
@@ -136,6 +140,14 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(report.assumptions.find((a) => a.id === "a:unwritten.Meter.1")).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("Meter.two"), id("Meter.unit")] })
   })
 
+  it("a theorem about a constant that is kept only because a type is believed lists that, with the place (T-P6-560)", () => {
+    const entry = report.assumptions.find((a) => a.id.startsWith("a:unwritten.BOX.") && a.statement.includes("if a value were a function, or an object in the place of a text, although its type does not show it"))!
+    expect(entry).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("BOX")] })
+    const line = SOURCE.split("\n").findIndex((text) => text.includes("const asText =")) + 1
+    expect(entry.statement).toContain(`Only a type says what the value is at input.ts:${line}:`)
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.readBox")!.assumptions).toContain(entry.id)
+  })
+
   it("a theorem lists what the prototype of a value from outside must be: of its own, and of a declaration it reaches (T-P6-421)", () => {
     const prototype = (name: string): readonly string[] => report.theorems.find((t) => t.name === `TsLeanProofs.Probe.${name}`)!.assumptions.filter((a) => a.startsWith("a:prototype."))
     expect(prototype("asks")).toEqual(["a:prototype.asks.1"])
@@ -148,7 +160,7 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     const line = SOURCE.split("\n").findIndex((text) => text.includes("const writes =")) + 1
     expect(report.assumptions.find((a) => a.id === "a:unwritten.cfg.1")!.statement).toContain(`no code outside the program is assumed to write it, or an object it holds, at any time. In the program, the code that is not verified is assumed not to write it either, or an object it holds, and a function that this code gives back does not: \`writes\` (input.ts:${line}). One write`)
     // A function of the program that calls it is refused with it, so no accepted code of the program writes `cfg`.
-    expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, ...o.codes])).toEqual([[id("writes"), "TSL-E314"], [id("callsWrites"), "TSL-E217"]])
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, ...o.codes])).toEqual([[id("writes"), "TSL-E314"], [id("callsWrites"), "TSL-E217"], [id("asText"), "TSL-E100"]])
   })
 
   it("prints a row for each theorem, with every assumption it rests on and no other (T-P6-441)", () => {
@@ -160,8 +172,11 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       const rows = printed.filter((line) => line.startsWith(`    ${theorem.name}: PROVEN · rests on `))
       expect(rows, theorem.name).toHaveLength(Math.max(1, theorem.about.length))
       const callers = theorem.callers.length === 0 ? "" : ` · every caller of ${theorem.callers.map((c) => c.split("#")[1]).join(", ")} passes values of the declared types`
-      for (const row of rows) expect(row.split(" · rests on ")[1]).toBe((theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + callers)
+      // What it reads that a wrong value could change (T-P6-560).
+      const reads = theorem.reads.length === 0 ? "" : ` · no wrong value changes ${theorem.reads.map((c) => c.split("#")[1]).join(", ")}`
+      for (const row of rows) expect(row.split(" · rests on ")[1]).toBe((theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + callers + reads)
     }
+    expect(report.theorems.filter((t) => t.reads.length > 0).map((t) => t.name.split(".").at(-1))).toEqual(["readCfg", "readBox", "both"])
     const own = printed.slice(printed.findIndex((line) => line.startsWith(`  ${id("readCfg")}: `)) + 1)
     expect(own.find((line) => line.startsWith("    TsLeanProofs.Probe.readCfg: "))).toMatch(/ a:unwritten\.cfg\.1( |$)/)
     expect(printed[printed.indexOf("  about no declaration above:") + 1]).toContain("TsLeanProofs.Probe.lemma: ")

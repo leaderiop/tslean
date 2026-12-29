@@ -5,6 +5,7 @@
  * summaries are refined to a call-graph fixpoint and every trust point
  * (`@ts-ignore`/`@ts-expect-error` comments, `any` values, number inputs,
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
+import type { BelievedPlaces } from "./lower/module-init.ts"
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
@@ -188,8 +189,9 @@ export async function extractProgram(
       // refused initializer and function is such code, so this runs once the
       // lowering, thrown-type and ownership refusals are in, and the
       // ownership passes run again over what is left.
-      let moduleStateChecked = false
       let keyedReads: KeyedReads | undefined
+      // The declarations that rest on the type of a value (T-P6-560), with the places of those values.
+      const believed = new Map<string, BelievedPlaces>()
       // Who can call a function (D-30), read off the source: a refused declaration's calls are no longer in the program.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
       const callers = callersInSource(files, options.repoRoot)
@@ -218,9 +220,9 @@ export async function extractProgram(
           refuseAfterLowering(program, outcomes, restHidden)
           continue
         }
-        if (moduleStateChecked) break
-        moduleStateChecked = true
-        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot)
+        // Again until nothing falls: a declaration that falls with the state it reads was modelled in the belief that this state holds
+        // what its type says, and can write anything that its code can (T-P6-560).
+        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed)
         keyedReads = moduleState.reads
         if (moduleState.refused === 0) break
       }
@@ -274,7 +276,7 @@ export async function extractProgram(
       const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       // Every value read after code the program does not show has run, and every module constant such code can write (T-P6-302).
       const byName = reachedInSource(files, options.repoRoot)
-      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))))
+      const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed)
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
       for (const module of program.modules) {

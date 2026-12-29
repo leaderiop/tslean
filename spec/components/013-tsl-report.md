@@ -959,7 +959,9 @@ such inputs only as far as its statement says.
 
 `callers` lists those of these declarations that take values: the theorem holds
 where each of their callers passes values of the declared types (§4, *The
-caller*). The printed row of the theorem names them.
+caller*). `reads` lists those that are constants which hold an object: no wrong
+value that comes in anywhere may have changed one (`state`, §4). The printed row
+of the theorem names both.
 
 `boundaries` holds `not-compared` (T-P6-411) when a function or constant the
 theorem is about was compared with Node neither by itself nor through a compared
@@ -1016,6 +1018,26 @@ asked, since that answer could be wrong too. `takes` has
 - `the arguments of the functions it gives back`, for a function in its result or,
   of a constant, in its value.
 
+The entry has `state: { constants, through }` too (T-P6-560), for a wrong value can
+change a constant that holds an object. With `f = (s: null) => JSON.stringify(K, s)`,
+a call of `f` with a function hands `K` to it, and then `read = () => K.v` gives
+another answer, although `read` takes nothing. The value can also wait: `put(s)`
+keeps it, and `run()`, which takes nothing, uses it on `K`. Which declaration leads
+to which constant is therefore not followed. `constants` has every constant that
+holds an object, and `through` every declaration that a value can come in by:
+
+- each of `inputs`, but not a function that takes only values that are no objects
+  and reaches none of `constants`: its code is shown, keeps nothing and changes
+  nothing;
+- each exported one of `constants`, for whoever has the object can write into it;
+- each refused declaration, since the report does not know what it takes. Code at
+  the top of a module takes nothing.
+
+A theorem has `reads`, those of `constants` that its statement reaches. Where there
+is one, it lists `c:callers` and needs right values from all of `through`. The
+printed report has one line with the number and the names. Both lists are empty where
+one would be. The row of `read` does not list the entry.
+
 A parameter of the type `unknown` is not there: no value is wrong for it. A
 declaration that takes nothing else has no such row and does not list the entry.
 Only an entry of this kind has `inputs`; its `decls` are the same declarations.
@@ -1027,6 +1049,7 @@ The other ways in which a wrong value can come, and what covers each:
 | the `this` of a method | `c:callers` |
 | a field that outside code wrote before the call | `c:callers`: the type has to hold for the whole value when the call is made |
 | a field that outside code writes during the call, or of a module constant | `a:unwritten.<name>.<n>` (§3) |
+| a function of the program under a type that does not show one, or an object in the place of a text, which writes the module state | `a:unwritten.<name>.<n>`, where the source does not rule it out (EL-COMP-005 §2.1) |
 | the answer of a function that a caller hands in, or of a service | `c:callers` for its type; `a:function-input.<name>.<n>` says that equal calls answer equally |
 | a property that is a getter | `a:realm.3` (no accessors) |
 | the result of a built-in without a model | `a:realm.1` (built-ins unmodified). A call of any other external is refused (§3) |

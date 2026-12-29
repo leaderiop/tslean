@@ -53,6 +53,14 @@ export function nothing(): boolean {
 }
 export const table: { readonly enter: (user: User) => boolean } = { enter: mayEnter }
 export const limit: number = 3
+const kept: { readonly v: number } = { v: 1 }
+export function fromKept(): number { return kept.v }
+export function handKept(s: null): string { return JSON.stringify(kept, s) ?? "" }
+let later: null = null
+export function put(s: null): void { later = s }
+export function run(): string { return JSON.stringify(kept, later) ?? "" }
+export function length(s: string): number { return s.length }
+export const shown: { readonly v: number } = { v: 1 }
 `
 
 const ALWAYS = "the instance alwaysHolds of LE Nat"
@@ -103,6 +111,7 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   a_match_with_cases_left_out: { lean: "(u : User) : isLeaf (.pair .leaf (.node [])) = false ∨ size (Access.mayEnter u) = 0 := .inl rfl", hides: [] },
   // A direction mark in a text would show what follows backwards; the statement has its code (T-P6-473).
   a_turned_text: { lean: '(u : User) : ("a\u202Eb\u00a0c\ufff9").length = 6 ∨ mayEnterIs u := .inl rfl', hides: [] },
+  kept_is_read: { lean: ": Access.fromKept (ε := Empty) = Access.fromKept := rfl", hides: [] },
   own_class: { lean: "(u : User) : @Holds.holds User ⟨fun _ => True⟩ u := trivial", hides: [["{ holds := fun x => True }, of the type HidProofs.Holds HidProofs.User", null]] },
   implicit: { lean: "(u : User) : Claim (n := 0) u := .inl rfl", hides: [["n := 0, an argument of @HidProofs.Claim", null]] },
   a_numeral: { lean: "(u : User) : size (Access.mayEnter u) + 5 = 1000 := by show size (pure (u.blocked == false)) + 1000 = 1000; rfl", hides: [["the instance HidProofs.five of OfNat Nat 5", null]] },
@@ -257,8 +266,8 @@ const PLACES: Readonly<Record<string, readonly [lean: string, within?: string]>>
   definition: ["", "Def"],
 }
 
-interface Theorem { name: string; status: string; statement: string; assumptions: string[]; callers: string[]; hides: { what: string; in: string | null }[]; full: string | null }
-interface Entry { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; inputs?: { decl: string; takes: string[] }[] }
+interface Theorem { name: string; status: string; statement: string; assumptions: string[]; callers: string[]; reads: string[]; hides: { what: string; in: string | null }[]; full: string | null }
+interface Entry { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; inputs?: { decl: string; takes: string[] }[]; state?: { constants: string[]; through: string[] } }
 interface Document {
   verdict: string
   steps: { status: string }[]
@@ -327,8 +336,10 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
         { decl: id("WideGate.shut"), takes: ["this"] },
         { decl: id("add"), takes: ["a", "b"] },
         { decl: id("asked"), takes: ["ask"] },
+        { decl: id("handKept"), takes: ["s"] },
         { decl: id("inner"), takes: ["user"] },
         { decl: id("itself"), takes: ["self"] },
+        { decl: id("length"), takes: ["s"] },
         { decl: id("mayEnter"), takes: ["user"] },
         { decl: id("outer"), takes: ["user"] },
         { decl: id("some"), takes: ["n"] },
@@ -346,9 +357,26 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
       expect(["inner", "anything", "nothing", "limit"].map(has)).toEqual([true, false, false, false])
     })
 
+    // Which declaration leads to which constant is not followed: `put` names no constant, and `run` takes nothing.
+    it("a theorem about a reader of a constant needs right values from every declaration that one could come through (T-P6-560)", () => {
+      const change = "(_, o) => { if (o.v === 1) o.v = 2; return o }"
+      expect(inNode(`[a.fromKept(), a.handKept(${change}) && a.fromKept()]`)).toEqual([1, 2])
+      expect(inNode(`[a.fromKept(), (a.put(${change}), a.run(), a.fromKept())]`)).toEqual([1, 2])
+      const { state } = report.assumptions.find((a) => a.id === CALLERS_ID)!
+      expect(state!.constants).toEqual(["kept", "shown", "table"].map(id))
+      // Not `add` and `length`, which take no object and name no such constant; not `nothing` and `fromKept`, which take nothing.
+      expect(state!.through.filter((x) => !/#(Wide)?Gate/.test(x))).toEqual(["asked", "handKept", "inner", "itself", "later", "mayEnter", "outer", "put", "run", "shown", "some", "table"].map(id))
+      expect(theorem("kept_is_read")).toMatchObject({ callers: [], reads: [id("kept")] })
+      expect(theorem("kept_is_read").assumptions).toContain(CALLERS_ID)
+      expect(theorem("through_outer").reads).toEqual([])
+      expect(report.declarations.find((d) => d.id === id("fromKept"))!.assumptions).not.toContain(CALLERS_ID)
+    })
+
     it("the printed report says both", () => {
       expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types\n/)
-      expect(printed).toContain("verify: assumed of 16 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
+      expect(printed).toContain("verify: assumed of 18 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
+      expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · rests on .*c:callers.* · no wrong value changes kept\n/)
+      expect(printed).toMatch(/verify: a wrong value could also change 3 constants that hold an object \(kept, shown, table\)\. It could come through \d+ declarations, and every theorem .*: .*\bput, run\b.*\n/)
     })
 
     it("a report whose callers do not agree with its declarations is refused", () => {
@@ -362,7 +390,15 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
       expect(changed((r) => void callers(r).inputs!.pop())).toMatch(/inputs: not the declarations of the entry/)
       expect(changed((r) => void (callers(r).inputs![0] = { decl: id("Gate.closed"), takes: [] }))).toMatch(/takes nothing/)
       expect(changed((r) => void (r.assumptions.find((a) => a.id === "a:realm.1")!.inputs = [{ decl: "x", takes: ["y"] }]))).toMatch(/not for an entry of kind realm/)
-      expect(changed((r) => void delete callers(r).inputs)).toMatch(/inputs: missing/)
+      expect(changed((r) => void callers(r).state!.constants.shift())).toMatch(/reads: .*its statement reaches \[\]/)
+      expect(changed((r) => void callers(r).state!.constants.push(id("add")))).toMatch(/state: .*#add is no constant of the report/)
+      expect(changed((r) => void callers(r).state!.through.push("v:a.ts#x"))).toMatch(/state: v:a\.ts#x is no declaration of the report/)
+      expect(changed((r) => void (callers(r).state!.through = callers(r).state!.through.filter((x) => x !== id("put"))))).toMatch(/state: .*#put is refused and is not named/)
+      expect(changed((r) => void (callers(r).state!.through = []))).toMatch(/state: not the constants with what leads to them/)
+      expect(changed((r) => void delete callers(r).state)).toMatch(/state: not the constants with what leads to them/)
+      expect(changed((r) => void (r.theorems.find((t) => t.name === "HidProofs.kept_is_read")!.reads = []))).toMatch(/reads: \[\], and its statement reaches/)
+      expect(changed((r) => void r.theorems.find((t) => t.name === "HidProofs.kept_is_read")!.assumptions.splice(0))).toMatch(/c:callers does not agree with its callers/)
+      expect(changed((r) => void delete callers(r).inputs)).toMatch(/inputs: not the declarations of the entry/)
       expect(changed((r) => void r.declarations.find((d) => d.id === id("inner"))!.assumptions.splice(0))).toMatch(/c:callers does not agree with the register/)
     })
   })
@@ -442,9 +478,45 @@ describe("what whoever has a value supplies later (T-P6-469)", () => {
     { k: "enum", id: "t:a.ts#Enum", name: "Enum", members: ["a"] },
   ]
   const takes = (result: TsirType): readonly string[] =>
-    callerInputs([{ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [], result }], constants: [], externals: [], assumptions: [] } as unknown as TsirModule], new Set()).flatMap((x) => x.takes)
+    callerInputs([{ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [], result }], constants: [], externals: [], assumptions: [] } as unknown as TsirModule], new Set(), () => [], []).inputs.flatMap((x) => x.takes)
   const effect = (services: TsirType, answer: TsirType = num): TsirType => ({ k: "lib", model: "pkg:effect/Effect#Effect", args: [answer, { k: "str" }, services] }) as TsirType
   const never = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
+
+  it.each<[string, TsirType, boolean]>([
+    ["a number", num, false],
+    ["a literal", { k: "lit", value: "a" }, false],
+    ["a text that may be absent", { k: "option", some: { k: "str" }, none: "undef" }, false],
+    ["an enum", ref("Enum"), false],
+    ["a union of primitives", ref("Plain"), false],
+    ["a union that names itself", ref("Round"), false],
+    ["a union with a record", ref("Kinds"), true],
+    ["a tagged union", ref("Either"), true],
+    ["a record", ref("Call"), true],
+    ["a list", { k: "array", elem: num, readonly: true }, true],
+    ["a list that may be absent", { k: "option", some: { k: "array", elem: num, readonly: true }, none: "null" }, true],
+    ["a name for a function", ref("Named"), true],
+  ])("a constant that is %s can be changed: %s", (_, type, can) => {
+    const more = [
+      { k: "typeofUnion", id: "t:a.ts#Plain", name: "Plain", members: [{ k: "str" }, num] },
+      { k: "typeofUnion", id: "t:a.ts#Round", name: "Round", members: [num, ref("Round")] },
+    ]
+    const program = { path: "a.ts", types: [...types, ...more], functions: [{ id: "v:a.ts#f", name: "f", params: [{ name: "x", type: num }], result: num }], constants: [{ id: "v:a.ts#before", type }, { id: "v:a.ts#K", type }], externals: [], assumptions: [] }
+    // `f` takes a number: only what it reaches makes it one that a change can come through.
+    const of = (reached: readonly string[], refused: readonly string[] = []) => callerInputs([program as unknown as TsirModule], new Set(), () => reached, refused).state
+    // A function in a constant is given values too.
+    const own = Object.hasOwn(type, "decl") && type.k === "ref" && !["Enum", "Plain", "Round"].some((name) => type.decl.endsWith(name)) ? ["v:a.ts#K", "v:a.ts#before"] : []
+    const constants = ["v:a.ts#K", "v:a.ts#before"]
+    expect(of(["v:a.ts#K"])).toEqual(can ? { constants, through: [...own, "v:a.ts#f"] } : { constants: [], through: [] })
+    expect(of([])).toEqual(own.length > 0 ? { constants, through: own } : { constants: [], through: [] })
+    expect(of([], ["v:a.ts#g", "v:a.ts#top-level@3"])).toEqual(can ? { constants, through: [...own, "v:a.ts#g"] } : { constants: [], through: [] })
+  })
+
+  it("a change can come through a function that takes a number and gives back a function (T-P6-560)", () => {
+    const program = (result: TsirType) => ({ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [{ name: "x", type: num }], result }], constants: [{ id: "v:a.ts#K", type: ref("Loop") }], externals: [], assumptions: [] }) as unknown as TsirModule
+    const through = (result: TsirType) => callerInputs([program(result)], new Set(), () => [], []).state.through
+    expect(through(fn(ref("Loop")))).toEqual(["v:a.ts#f"])
+    expect(through(num)).toEqual([])
+  })
 
   it.each<[string, TsirType, readonly string[]]>([
     ["a number", num, []],

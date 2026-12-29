@@ -424,17 +424,48 @@ code was read, below, named directly or as a member of a module namespace object
 never a method looked up on another receiver, a package export object included,
 whose members user code may assign, implement or override; a member the program
 itself declares on a lib global is user code) that is no mutator, whose other
-arguments are all primitives (a function, or an object holding a method at any
+arguments are surely primitives (a function, or an object holding a method at any
 depth, could be called with the table as an argument or as `this`), and that returns a primitive or an array of primitives (a namespace object the
 code uses as a value is a use of every declaration of its module that is none
 of these). The object is new and is never handed to the code, so no write of it can change
 the table; *code built at run time* below says when such code does.
 
+*A type decides nothing here* (T-P6-560), for a cast, an `any`, a type predicate, an overload or a caller can make one up
+(`JSON.stringify(T, w as never)`). What a constant gives out is judged by the type of its declaration, never by a cast or a narrowing where it
+is used: a constant matters only where it is extracted, and extracted code makes up no type. Of every other value the source has to show that it
+is no object: a literal, an operator that makes a number, a text or a truth value, a member of the library called by its own name whose result
+the library declares to be none (`String(x)`, and not `Object.freeze<null>(x)`), a variable that is given only such values. The library's own is
+a function that the program names without a cast, and whose signature stands in a file that TypeScript itself ships for the chosen `lib`: not
+`(Object.freeze as typeof isNaN)(x)`, and not an overload that the program or a package adds by `declare global`. What a package declares is a claim
+like any other. One module answers what the source shows about a value (`shown-value.ts`), and what it has no answer for is *not shown*. It gives
+two answers, and a rule says which one it needs. The first is where a value comes from: a primitive, an object that the program itself makes,
+an object or a function that the library shares. The second is whether an object still has the members it was made with. That is shown for one
+made in the same expression, and for a name that is not exported and whose every use is on a closed list that puts nothing on it: an element
+under a number, a loop, a spread, a comparison, a member of the library whose arguments cannot get at the object. After
+`(xs as any).map = f`, `Object.assign(xs, o)` or `f(xs)` it is not shown, and `xs.map` is not known to be the library's. Another argument of a call is free too where the library's member calls none (`Object.hasOwn(T, k)`).
+The receiver of `s.replace(R, "")` is a text if the source shows it. If only its type says so, that is assumed (below): the ways by which an
+object gets a `replace` of its own cannot be listed.
+
+*A function need not show in a type*: `const g: { length: number } = f` has no cast. Only a text, a number, a list or a dictionary
+(`Record<string, T>`) cannot be one without a made-up type, a dictionary only by way of another type. So where one place is enough, no such object is believed: a member that the language
+or the library runs by its name (`toJSON`, `valueOf`, `then`, `[Symbol.iterator]`), where a dictionary is not believed either, and the object of
+a read under a name that the source does not show (`o[k]`), for a function gives the Function constructor. Everywhere else, and where only a made-up type could hide a function, the
+declaration is kept under the assumption `a:unwritten.<name>.<n>`: no value is a function, or an object, where its type does not show one. It names the places
+where only a type says what the value is. One function answers for every rule whether a type at a use is believed
+(`believe` in `module-init.ts`): also of the value whose member is the library's by its type alone, since `xs.map(f)` gives a new list only
+where `xs` is a list that still has the library's `map`. `s.split(x)` gives whatever a `[Symbol.split]` of `x` gives, so `x` has to be a text too. Without the entry it believes a type only in a constant that is extracted, outside any function. The front end asks the question twice, once believing no type, and gives the entry to exactly the
+declarations that it would refuse then; a class or the tag of a service has no entry of its own, so those that name it have it. A program in
+which such a function writes the state gives another answer in Node than in the model. What a caller outside the program passes is `c:callers`
+(EL-COMP-013 §4). It covers the state too: a theorem about what reads a constant that holds an object rests on the callers of every declaration through which a wrong value comes in.
+
+A declaration that is refused because it reads refused state was modelled in the belief that this state holds what its type says. So its code
+is asked again what it can write, until nothing more is refused.
+
 The second exception is a constant regular expression (T-P6-87): a `const`
 whose initializer is a regular-expression literal without the flags `g` and
 `y`, every use of which in the code of the reach is one of the uses above, the
 receiver of a called `test` or `exec`, or the first argument of a call of a
-built-in member of a primitive string (`s.match(R)`, `matchAll`, `search`,
+built-in member of a text (`s.match(R)`, `matchAll`, `search`,
 `replace`, `replaceAll`, `split`). The realm's matching methods keep no
 reference to the expression, hand it to no code (a replacement function gets
 strings) and, without those flags, write nothing to it (ECMA-262 §22.2.7.2). A

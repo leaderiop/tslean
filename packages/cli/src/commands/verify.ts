@@ -13,7 +13,7 @@ import type { GoldenManifest } from "../corpus.ts"
 import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
 import type { InputDomainEvidence } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
-import type { CallerInput } from "../caller-inputs.ts"
+import type { CallerInput, CallerState } from "../caller-inputs.ts"
 import { comparisonProblems, comparisonText, comparisonsOf } from "../node-comparison.ts"
 import type { NodeComparison } from "../node-comparison.ts"
 import { DRT_REPORT_FORMAT, wasCompared } from "@ts-lean/drt"
@@ -252,6 +252,8 @@ interface RegisterEntry {
   discharge?: InputDomainDischargeRecord
   /** The `caller-input` entry only (T-P6-469): each declaration that takes values, and what it takes. */
   inputs?: readonly CallerInput[]
+  /** The same entry (T-P6-560): the constants that a wrong value could change, and the declarations it could come through. */
+  state?: CallerState
 }
 
 /** The discharge of an input-domain assumption, as the report records it: ASSUMED before; after it, `validated` or
@@ -588,9 +590,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     row.assumptions.push(id)
   }
   // What each declaration is given from code that nothing checks: one entry for all of them (EL-COMP-013 §4, *The caller*).
-  const inputs = callerInputs(ctx.modules, new Set(ctx.manifest.receivers ?? []))
-  const takesValues = new Set(inputs.map((x) => x.decl))
-  for (const { decl } of inputs) rowById.get(decl)!.assumptions.push(addRegister({ id: CALLERS_ID, kind: CALLERS_KIND, statement: CALLERS_STATEMENT, scope: "declaration", source: null, inputs: [...inputs].sort((a, b) => byString(a.decl, b.decl)) }, moduleOf(decl), [decl]))
+  const { inputs, state } = callerInputs(ctx.modules, new Set(ctx.manifest.receivers ?? []), (decl) => rowById.get(decl)?.deps ?? [], ctx.manifest.refused.map((r) => r.decl))
+  const callersEntry = { id: CALLERS_ID, kind: CALLERS_KIND, statement: CALLERS_STATEMENT, scope: "declaration" as const, source: null, inputs: [...inputs].sort((a, b) => byString(a.decl, b.decl)), state }
+  if (state.constants.length > 0) addRegister(callersEntry, null, [])
+  for (const { decl } of inputs) rowById.get(decl)!.assumptions.push(addRegister(callersEntry, moduleOf(decl), [decl]))
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))
   const proofs = ctx.proofs
   const proofDir = (() => {
@@ -624,6 +627,9 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       for (const a of row.assumptions) assumptions.add(a)
       if (row.modelFault !== "none") fault = true
     }
+    const callers = inputs.map(({ decl }) => decl).filter((decl) => reach.has(decl))
+    const reads = state.constants.filter((id) => reach.has(id))
+    if (reads.length > 0) assumptions.add(CALLERS_ID)
     const hypotheses = t.hypotheses.map((h) => {
       if (h.kind !== "external") return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: null }
       const constant = h.constant
@@ -654,7 +660,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       externals,
       hypotheses,
       assumptions: [...assumptions].sort(byString),
-      callers: [...reach].filter((id) => takesValues.has(id)).sort(byString),
+      callers: [...callers].sort(byString),
+      reads,
       hides: t.hides,
       full: t.full,
       boundaries: [...(fault ? ["model-fault"] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
@@ -756,29 +763,51 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
 /* ---------------- tsl-report/1 validation ---------------- */
 
 /** The callers a report names are those it can be derived to rest on: the `caller-input` entry lists exactly the declarations that
- * carry it, and a theorem names each of them that its statement reaches. */
+ * have it among their assumptions, each with something it takes; a theorem names those that its statement reaches, and the constants of the
+ * entry's `state` that it reaches, and has the entry where it names one of either (EL-COMP-013 §4). */
 function callerProblems(report: Record<string, unknown>): string[] {
   const list = (v: unknown): readonly Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => typeof x === "object" && x !== null) : [])
   const texts = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map(String) : [])
   const problems: string[] = []
   const taking = new Set<string>()
+  const constants = new Set<string>()
+  const rows = new Map(list(report.declarations).map((d) => [String(d.id), d]))
   list(report.assumptions).forEach((a, i) => {
     const inputs = list(a.inputs)
-    if ((a.kind === CALLERS_KIND) !== (inputs.length > 0)) problems.push(`report.assumptions[${i}].inputs: ${a.kind === CALLERS_KIND ? "missing" : `not for an entry of kind ${String(a.kind)}`}`)
+    const state = list([a.state])[0]
+    const [changed, through] = [texts(state?.constants), texts(state?.through)]
+    const at = `report.assumptions[${i}]`
+    if (a.kind !== CALLERS_KIND) {
+      if (a.inputs !== undefined || a.state !== undefined) problems.push(`${at}.inputs: not for an entry of kind ${String(a.kind)}`)
+      return
+    }
+    if (inputs.length + changed.length === 0) problems.push(`${at}.inputs: missing`)
     for (const x of inputs) {
-      if (texts(x.takes).length === 0) problems.push(`report.assumptions[${i}].inputs: ${String(x.decl)} takes nothing`)
+      if (texts(x.takes).length === 0) problems.push(`${at}.inputs: ${String(x.decl)} takes nothing`)
       taking.add(String(x.decl))
     }
-    if (a.kind === CALLERS_KIND && [...taking].join("\0") !== texts(a.decls).join("\0")) problems.push(`report.assumptions[${i}].inputs: not the declarations of the entry`)
+    if ([...taking].join("\0") !== texts(a.decls).join("\0")) problems.push(`${at}.inputs: not the declarations of the entry`)
+    if (!Array.isArray(state?.constants) || !Array.isArray(state.through) || (changed.length > 0) !== (through.length > 0)) problems.push(`${at}.state: not the constants with what leads to them`)
+    for (const id of changed) {
+      if (rows.get(id)?.kind !== "constant") problems.push(`${at}.state: ${id} is no constant of the report`)
+      constants.add(id)
+    }
+    for (const id of through) if (!rows.has(id)) problems.push(`${at}.state: ${id} is no declaration of the report`)
+    // Of a refused one it is not known what it takes.
+    if (changed.length > 0) for (const [id, d] of rows) if ((d.extraction as { readonly status?: unknown } | undefined)?.status === "refused" && !id.includes("#top-level@") && !through.includes(id)) problems.push(`${at}.state: ${id} is refused and is not named`)
   })
-  const deps = new Map(list(report.declarations).map((d) => [String(d.id), texts(d.deps)]))
   list(report.declarations).forEach((d, i) => {
     if (texts(d.assumptions).includes(CALLERS_ID) !== taking.has(String(d.id))) problems.push(`report.declarations[${i}].assumptions: ${CALLERS_ID} does not agree with the register`)
   })
   list(report.theorems).forEach((t, i) => {
-    const reach = new Set(texts(t.about).flatMap((id) => [id, ...(deps.get(id) ?? [])]))
-    const want = [...reach].filter((id) => taking.has(id)).sort(byString)
-    if (want.join("\0") !== texts(t.callers).join("\0")) problems.push(`report.theorems[${i}].callers: ${JSON.stringify(t.callers)}, and its statement reaches ${JSON.stringify(want)}`)
+    const reach = new Set(texts(t.about).flatMap((id) => [id, ...texts(rows.get(id)?.deps)]))
+    let isNeeded = false
+    for (const [key, of] of [["callers", taking], ["reads", constants]] as const) {
+      const want = [...of].filter((id) => reach.has(id)).sort(byString)
+      isNeeded ||= want.length > 0
+      if (want.join("\0") !== texts(t[key]).join("\0")) problems.push(`report.theorems[${i}].${key}: ${JSON.stringify(t[key])}, and its statement reaches ${JSON.stringify(want)}`)
+    }
+    if (texts(t.assumptions).includes(CALLERS_ID) !== isNeeded) problems.push(`report.theorems[${i}].assumptions: ${CALLERS_ID} does not agree with its callers`)
   })
   return problems
 }
@@ -865,7 +894,7 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"], ["discharge", "inputs", "state"])) return
     if (a.discharge !== undefined && !keys(`report.assumptions[${i}].discharge`, a.discharge, ["before", "after", "reason", "schema", "evidence"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
@@ -901,7 +930,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "hides", "full", "boundaries", "statement"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "boundaries", "statement"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -911,6 +940,7 @@ export function validateReport(report: unknown): string[] {
     strArr(`${at}.assumptions`, t.assumptions)
     if (Array.isArray(t.assumptions)) for (const a of t.assumptions) if (!registered.has(a)) problems.push(`${at}.assumptions: ${String(a)} is not in the register`)
     strArr(`${at}.callers`, t.callers)
+    strArr(`${at}.reads`, t.reads)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
     else t.hides.forEach((h, j) => {
       if (!keys(`${at}.hides[${j}]`, h, ["what", "in"])) return
@@ -955,8 +985,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
-    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly boundaries: readonly string[] }[]
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}`]))
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly boundaries: readonly string[] }[]
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
@@ -987,7 +1017,11 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
-  if (callers !== undefined) lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)
+  if (callers !== undefined) {
+    lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)
+    const { constants, through } = callers.state!
+    if (constants.length > 0) lines.push(`verify: a wrong value could also change ${constants.length} constants that hold an object (${constants.map(idName).join(", ")}). It could come through ${through.length} declarations, and every theorem that reads such a constant assumes ${CALLERS_ID} of all of them: ${through.map(idName).join(", ")}`)
+  }
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
     const d = a.discharge

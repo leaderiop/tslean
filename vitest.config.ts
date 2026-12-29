@@ -149,6 +149,8 @@ export const SPAWNING_TESTS = [
   "packages/front/test/text-makers.test.ts",
   "packages/front/test/keyed-reads-of-the-project.test.ts",
   "packages/front/test/values-of-a-package.test.ts",
+  "packages/front/test/types-that-lie.test.ts",
+  "packages/front/test/shown-value.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",

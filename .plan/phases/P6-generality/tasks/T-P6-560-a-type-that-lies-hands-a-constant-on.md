@@ -3,7 +3,7 @@ id: T-P6-560
 title: "A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T21:30Z
 size: M
@@ -71,9 +71,71 @@ Tried on ecdbdc714 (gate 2), 45 programs, 26 of them are false results:
 3. Count what is lost: `scripts/tsl-census.mjs`, `scripts/compare-outputs.mjs`, qadi, our own packages. If real programs lose something, name them to the coordinator before anything gets weaker.
 
 ## Acceptance
-- [ ] The 45 programs are rows; each runs in Node, and none that changes the value is extracted.
-- [ ] Every place that decides by a type is listed in the handoff with its reason.
-- [ ] The price is counted before and after, by name.
+- [x] The 45 programs are rows; each runs in Node, and none that changes the value is extracted.
+- [x] Every place that decides by a type is listed in the handoff with its reason.
+- [x] The price is counted before and after, by name.
 
 ## Handoff log
 (append-only)
+
+### 2026-12-29 obj-O1: ready for review (a868d9042a7000864)
+
+**What holds now.** A type decides nothing about a value at its use. The front end asks every such question twice, once believing no type. What it refuses only then is kept under `a:unwritten.<name>.<n>`, which names the places. Where a function fits the type without a lie (`{ length: number }`), the constant is refused. A caller outside the program is `c:callers`, as before.
+
+**One module answers what the source shows** (`packages/front/src/lower/shown-value.ts`). It asks no type of the program. It gives two answers, and a rule has to say which one it needs:
+
+| Answer | What it says |
+|---|---|
+| `shown` | where a value comes from: a primitive, an object that a literal, `new` or the library makes, a function or an object of the library, or "not shown", with the place where the way ends |
+| `isUntouched` | nobody has put a member on the object, or given it another prototype |
+
+`Object.setPrototypeOf({}, X)` is an object that the program made, and is not untouched. A rule that takes `xs.map` for the member of the library needs both.
+
+**Every place of `module-init.ts` that decides by a type**
+
+| Place | Why it may |
+|---|---|
+| `believe` | the only place that takes the word of a type. It asks the module first, and notes the node when a type alone decides. Inside a constant that the model carries nothing is noted: it makes up no type |
+| `mayBeCallable`, `isPlainKey`, `deniesFunction`, `patternOf`, `runsLibrary`, `givesNew`, `ownValue`, `flat`, `handsToPackage`, `inertTable`, `contents`, `readsState` | they go through `believe` |
+| `isPlain`, `declaredType`, `memberTypes`, `holdsPrimitives`, `primitiveRead`, `functionRead`, `takesPrimitives`, `readingCall` | the type of a kept constant as its declaration has it, where no cast or narrowing stands between. The constant matters only where it is extracted, and extracted code makes up no type |
+| `inertCall`, `isDeclaredResult` | the result that the library itself declares for its member, never under a cast or an overload of the program. The other arguments go through the module |
+| `namesStranger` | a type that shows a function adds a reason to refuse. One that hides it is met where it is called or handed on |
+| `declarationsOfMember` | it finds a declaration to read. None found means unknown code |
+
+
+**New entries `a:unwritten.<name>.<n>`** (entries and qadi measured against 164f5b030; the column of theorems is from 43c62f548 and was not counted again)
+
+| Where | Entries | Theorems that rest on one |
+|---|---|---|
+| 710 programs of our own | 110 in 20 programs (unsound-programs 50, regexp-constants 10, tempo 8, literal-node-text 7, fresh-container-targets 7, container-reads 6, std-semver 3, dictionary-prototype 3, ownership-exact 3, value-of-a-claimed-literal 3; the others 1 or 2) | library A: 0 of 27; library B (tempo): 20 of 82, on `fixedLength.2`, `genitiveTokens.2`, `iso8601Match.2`, `styles.1` |
+| qadi | 0; 103 of 995 declarations extracted | none are proved there |
+
+Luxon keeps three more constants out of the model, `numberingSystems`, `hanidecChars` and `obsOffsets`: its JavaScript uses them as `any`, and nothing in the source shows that they stay as they are.
+
+**Recordings.** Eight changed. Seven hold only new `a:unwritten` entries and the new hash. In the eighth (`module-statements/codegen/dynkey`) the text of a refusal names another place: 5:2 in place of 5:3. The cast `as Record<string, …>` is not believed any more, so the scan stops at the access `(globalThis as …)[NAME]` and not at the name in it. Code, declaration and reason are the same. The recorded report has `reads` at each theorem and `state` at the entry of the callers, and two theorems with one entry more.
+
+**On this base:** 16,954 related tests passed; `signaturePath` left the list of the panic sweep, because it asks the checker nothing. `verify`: 956 of 956 theorems.
+
+**Mistakes made by hand in the rules** (34). 33 are killed by the rows.
+
+- 7, 8, 9, 10 and 15 (a rule that takes a type without `believe`) are killed by the row of front-hygiene.test.ts "only `believe` lets a constant of a module …" and by no program: none of our own programs nor of about 160 aimed ones changes under them.
+- 5 and 6 (`isDeclaredResult` believes an overload of a package; does not stop at a cast) lived at first. The reviewer found programs, and five of them are rows now. What a call gives is not judged again where it is used, so both conditions are needed.
+- 20 (`isRead ||` in `inertCall`) lives: it only refuses more, and only pinned functions of Effect get there.
+
+In shown-value.ts, conditions that no program could show were taken out, and the others have a row each.
+
+**Found by the reviewer, and by the comparison of 87,454 programs with Node:** no false answer of shown-value.ts at e0fea9de4, the last change of that file.
+
+### 2026-12-29T03:43Z · obj-O1-rev-430 · review → done (head df77f90f5)
+- **Did**: judged the rebased head. `git range-diff` against 0625bce5e, which I had read and tried: 9 of 13 commits are "="; the other four (fff6c4e11, 72ba3e7c4, 617495a02, 71e6675a6) differ by what main brought (`signaturePath` is there since T-P6-544), in lists and in this file. Read since: 5978dae31 (the five rows I asked for), 54da880f0, the recordings, the report.
+- **Acceptance**: all three met, as ticked by the author. The third with one limit: the theorems that rest on an entry were counted on 43c62f548 only; I corrected the heading of that table.
+- **Tree**: 66b03b4fa0514178c28e360384f4b95644564d2f, before this entry; base 164f5b030.
+- **Recordings**: all 800 compared by content, 54da880f0 with caa7793b1. Eight differ. Over their 2,328 declarations no status and no code changes. What differs: 67 new `a:unwritten` entries, eight content hashes, and one message (`dynkey/code.ts` 5:3 → 5:2, the same refusal).
+- **Report**: `reads` at each of the 956 theorems, `state` at one entry, one longer statement, and `c:callers` at the two theorems about `ERROR_CODES`. Nothing else.
+- **Probes**: on this head, 377 programs (13 calls under a lying type times 29 ways to use the result, each run in Node): the answers are those of my run before the rebase. None that writes inside the program is extracted. 18 hand the constant to code outside under a lying type; three such calls and a plain cast went through `verify` before the rebase, each with `a:unwritten.T.1`. Before the rebase: 87,454 generated programs over `shown-value.ts` at e0fea9de4, no false answer.
+- **Mutants**: the author's 34. 33 are red. 20 (`isRead ||` in `inertCall`) lives: it only refuses more, and I found no program for it. 7 to 10 and 15 are held by the row of front-hygiene.test.ts alone, by no program.
+- **Commands**: `npx tsc -p packages/tsconfig.json` 0; vitest of types-that-lie, shown-value, front-hygiene, function-input-register, proven-limits and tests/mutation-scope: 1469 of 1469.
+- **Not run by me**: the panic sweep, `record-tsir --check`, `verify`, step 89, `compare-outputs`, the censuses, whole suites, `pnpm check` (deferred to the sentinel, §9.2). The author ran the panic sweep's list again after 54da880f0, not the whole set of tests.
+- **Valid for**: this head, and one move of it if range-diff shows only "=".
+- **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
+- **Next**: T-P6-592 on this head.

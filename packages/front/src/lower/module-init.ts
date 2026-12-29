@@ -11,6 +11,8 @@ import type { BuiltinFacts, BuiltinRow } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
+import { ShownValues } from "./shown-value.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
@@ -18,7 +20,6 @@ import { projectCode } from "./project-code.ts"
 import { TextMakers } from "./text-makers.ts"
 import type { TextPlaces } from "./text-makers.ts"
 import { VisibleCalls } from "./visible-calls.ts"
-import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isWrapper, outermost, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -206,9 +207,6 @@ const PROTOTYPE_READS: ReadonlySet<string> = new Set(["__proto__", "getPrototype
 /** The members of `Symbol` that are symbols, and that nobody can replace. */
 const WELL_KNOWN_SYMBOLS: ReadonlySet<string> = new Set(["asyncIterator", "hasInstance", "isConcatSpreadable", "iterator", "match", "matchAll", "replace", "search", "species", "split", "toPrimitive", "toStringTag", "unscopables"])
 
-/** The operators whose result is a number (or a bigint), whatever they are given; `+` can join strings. */
-const ARITHMETIC: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken, SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken])
-const ARITHMETIC_ASSIGNMENT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.AsteriskAsteriskEqualsToken, SyntaxKind.SlashEqualsToken, SyntaxKind.PercentEqualsToken, SyntaxKind.AmpersandEqualsToken, SyntaxKind.BarEqualsToken, SyntaxKind.CaretEqualsToken, SyntaxKind.LessThanLessThanEqualsToken, SyntaxKind.GreaterThanGreaterThanEqualsToken, SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken])
 
 /** The owners whose writing members change what the receiver itself holds, and nothing else. Not the members of every object
  * (`Object.prototype`), and not those of a function, which run it. */
@@ -221,13 +219,14 @@ const CONTAINERS: ReadonlySet<string> = new Set(
 const WRITERS_NAMED: ReadonlyMap<string, readonly WriteKind[]> = (() => {
   const out = new Map<string, WriteKind[]>()
   for (const { ref, facts } of CATALOGUE_ROWS) {
-    if (facts.writes === null || ref.placement !== "instance" || ref.family === "Iterator") continue
-    out.set(ref.member, [...(out.get(ref.member) ?? []), CONTAINERS.has(ref.owner) ? `container:${ref.owner}` : "any"])
+    if (facts.writes === null || ref.family === "Iterator") continue
+    // `Object.assign` and its like write what they are given. `Atomics` writes numbers into a buffer, which is no constant.
+    if (ref.placement !== "instance" && ref.owner !== "Object" && ref.owner !== "Reflect") continue
+    out.set(ref.member, [...(out.get(ref.member) ?? []), ref.placement === "instance" && CONTAINERS.has(ref.owner) ? `container:${ref.owner}` : "any"])
   }
   return out
 })()
 
-const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral])
 
 /** The names of the members that give a function its `this`. */
 const CHOOSERS_NAMED: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.choosesThisAt !== null && row.ref.placement !== "constructor").map((row) => row.ref.member))
@@ -238,16 +237,11 @@ const GIVES_ITSELF: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(({ ref, 
 const DESCRIBES_ALL: ReadonlySet<string> = new Set(["getOwnPropertyDescriptors"])
 const DESCRIBES_ONE: ReadonlySet<string> = new Set(["getOwnPropertyDescriptor"])
 const GETS: ReadonlySet<string> = new Set(["get"])
+/** The members that the language or the library runs by their name: a conversion, a promise, an iterator, a descriptor, a handler of a proxy. */
+const PROTOCOL: ReadonlySet<string> = new Set(["toJSON", "toString", "toLocaleString", "valueOf", "then", "next", "return", "throw", "get", "set", "exec", "constructor", "join", "toISOString", "has", "keys", ...Object.getOwnPropertyNames(Reflect)])
+const NOTHING: readonly TypeFact[] = ["undefined", "null", "never"]
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
-
-function modifiersOf(node: Node): readonly Node[] {
-  return (node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
-}
-
-function hasModifier(node: Node, kind: SyntaxKind): boolean {
-  return modifiersOf(node).some((m) => m.kind === kind)
-}
 
 /** A top-level statement under `declare` (or `declare module "x"` / `declare
  * global`): it has no run-time code and no value in the program. */
@@ -340,7 +334,37 @@ export interface ModuleInitInputs {
  * and their readers (`TSL-E217`), for every declaration the program holds or
  * the outcomes list as extracted. Deterministic (sorted by declaration id). */
 export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitVerdict {
-  return new ModuleInitAnalysis(inputs).refusals(present)
+  return moduleInitJudgement(inputs, present)
+}
+
+/** Where a function, or an object, can stand although the type does not show it. */
+export type BelievedPlaces = readonly SourceSpan[]
+
+interface UnmodelledCode {
+  readonly unit: Unit
+  readonly reach: Reach
+}
+
+/** The refusals, and the declarations that are kept only because the type of a value is believed (T-P6-560): by declaration, the places where a
+ * function under a made-up type would hand the declaration to code that writes it, or build such code. */
+export interface ModuleInitJudgement extends ModuleInitVerdict {
+  readonly believed: ReadonlyMap<string, BelievedPlaces>
+}
+
+export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {
+  const analysis = new ModuleInitAnalysis(inputs)
+  const { refusals, reads, underReads } = analysis.verdict(present)
+  const members = analysis.believed()
+  if (members === undefined) return { refusals, reads, believed: new Map() }
+  // The same question without that belief: what it refuses more is what rests on it, and what it lets stand only under the condition of the reads.
+  const strict = new ModuleInitAnalysis(inputs, true, analysis.values).verdict(present)
+  const refused = new Set(refusals.map(({ decl }) => decl))
+  const conditional = new Set(underReads.map(({ decl }) => decl))
+  const more = [...strict.refusals, ...strict.underReads.filter(({ decl }) => !conditional.has(decl))].filter(({ decl }) => !refused.has(decl))
+  // What has no place for an entry of its own, a class or the tag of a service, says it where it is named.
+  const isNamed = more.some(({ decl, code }) => code === "TSL-E244" && !present.has(decl))
+  const carrying = more.filter(({ decl, code }) => present.has(decl) && (isNamed || code === "TSL-E244"))
+  return { refusals, reads, believed: new Map(carrying.map(({ decl }) => [decl, members])) }
 }
 
 /** Code of the program that the model does not carry and that can write an object it gets (T-P6-441). */
@@ -380,8 +404,15 @@ class ModuleInitAnalysis {
   /** What the program opens but the standard library and imported packages: declaration files of the project too. */
   private readonly opened: readonly SourceFile[]
 
-  constructor(inputs: ModuleInitInputs) {
+  private readonly believesNothing: boolean
+
+  /** What the source shows about a value. Every rule that keeps a constant because of what a value is asks this, or {@link believe}. */
+  readonly values: ShownValues
+
+  constructor(inputs: ModuleInitInputs, believesNothing = false, values = new ShownValues(inputs.adapter, inputs.program, inputs.sourceFiles)) {
     this.opened = inputs.sourceFiles
+    this.values = values
+    this.believesNothing = believesNothing
     this.adapter = inputs.adapter
     this.program = inputs.program
     this.repoRoot = inputs.repoRoot
@@ -418,6 +449,52 @@ class ModuleInitAnalysis {
     const unit: Unit = { key: `${rel}:${node.pos}:${node.end}`, file, rel, statement, node, name }
     this.unitByKey.set(unit.key, unit)
     return unit
+  }
+
+  /** Where a type was believed; `undefined`: nowhere. */
+  believed(): BelievedPlaces | undefined {
+    if (this.believes.size === 0 && !this.believesReach) return undefined
+    return [...this.believes].map((at) => spanOf(at, at.getSourceFile() as SourceFile, this.repoRoot)).sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start)
+  }
+  private readonly believes = new Set<Node>()
+
+  /** Whether the type of `node` says `says`, and that is believed. Every rule that lets a constant be, because of a type at a use, asks here
+   * and nowhere else (T-P6-560). TypeScript checks no type at run time: a cast, a type predicate, an `any`, a declaration of the program or
+   * of a package can make one up. So the second run, {@link believesNothing}, answers `false`, and what it refuses is kept with an entry
+   * that names `node`. Two types are true without that:
+   * - of a value that is no object by the way it is made ({@link ShownValues.isPrimitive});
+   * - in a constant that the model carries, outside any function: what is carried has nothing that makes up a type. In a function the type of
+   *   a parameter can be made up by whoever calls it, and code of the program that is refused can. */
+  private believe(node: Node, says: (type: TypeRef) => boolean): boolean {
+    const type = certain(() => this.adapter.typesAt([strip(node)]))[0]
+    if (type === undefined || !says(type)) return false
+    if (this.values.isPrimitive(node) || this.inModelledConstant(node)) return true
+    if (this.believesNothing) return false
+    this.believes.add(node)
+    return true
+  }
+
+  private inModelledConstant(node: Node): boolean {
+    for (let at: Node | undefined = node; at !== undefined; at = at.parent) if (isFunctionLike(at)) return false
+    const unit = this.unitOf(node.getSourceFile() as SourceFile, node)
+    return unit !== undefined && unit.node.kind === SyntaxKind.VariableDeclaration && this.unmodelledCode(unit) === undefined
+  }
+
+  /** A member that is the library's own function: by what the source shows, or by the type of what it is read from, and that is believed. */
+  private runsLibrary(access: Node): boolean {
+    if (!this.isBuiltin(access)) return false
+    return this.values.libraryFunction(access) !== undefined || this.believe((access as unknown as { readonly expression: Node }).expression, () => true)
+  }
+
+  /** The call gives an object that the library makes for it. `split` gives whatever a `[Symbol.split]` of its argument gives, so that is a text
+   * or an expression. */
+  private givesNew(call: Node): boolean {
+    const { expression, arguments: args } = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+    const callee = strip(expression)
+    const member = callee.kind === SyntaxKind.PropertyAccessExpression ? textOf((callee as unknown as { readonly name: Node }).name) ?? "" : ""
+    if (!FRESH_NAMES.has(member) || !this.runsLibrary(callee)) return false
+    const [by] = args
+    return member !== "split" || by === undefined || this.values.isPattern(by) || this.believe(by, (type) => this.isPrimitive(type))
   }
 
   writers(): UnverifiedWriters {
@@ -462,6 +539,7 @@ class ModuleInitAnalysis {
     if (statement.kind === SyntaxKind.ExpressionStatement && strip((statement as unknown as { expression: Node }).expression).kind === SyntaxKind.StringLiteral) return undefined
     if (statement.kind === SyntaxKind.ModuleDeclaration && !isInstantiatedNamespace(statement)) return undefined
     if (statement.kind === SyntaxKind.EnumDeclaration && hasModifier(statement, SyntaxKind.ConstKeyword)) return undefined
+    if (this.fallen.has(unit.key)) return "all"
     if (this.lowered.has(unit.rel)) {
       if (statement.kind === SyntaxKind.VariableStatement) {
         // Its own outcome: the declaration's id, at the statement's span.
@@ -483,6 +561,10 @@ class ModuleInitAnalysis {
     // nothing calls (a client may).
     return "all"
   }
+
+  /** The units that this analysis itself refuses. They were modelled in the belief that the state they read holds what its type says, so
+   * their code counts from then on (T-P6-560). */
+  private readonly fallen = new Set<string>()
 
   private outcomesOf(unit: Unit): OutcomeView[] {
     const start = unit.statement.getStart(unit.file)
@@ -681,7 +763,7 @@ class ModuleInitAnalysis {
     const key = argumentExpression === undefined ? undefined : strip(argumentExpression)
     if (key === undefined) return "any"
     if (key.kind === SyntaxKind.StringLiteral || key.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return `member:${textOf(key) ?? ""}`
-    return this.isNumber(key) ? `member:${AN_ELEMENT}` : "any"
+    return this.values.isNumber(key) ? `member:${AN_ELEMENT}` : "any"
   }
 
   /** `this` is an object of a class that `new` allocated, or the class itself: no base constructor gives `this` another object. */
@@ -708,8 +790,8 @@ class ModuleInitAnalysis {
     // The callee first: of a known one that chooses none, no argument has to be read (`Math.max(1e999, 1)`).
     const at = this.choosesThisAt(callee)
     if (at === null) return false
-    if (typeof at !== "number") return !args.every((arg) => this.isPrimitiveValue(arg))
-    return spread || (at < args.length && !this.isPrimitiveValue(args[at] as Node))
+    if (typeof at !== "number") return !args.every((arg) => this.values.isPrimitive(arg))
+    return spread || (at < args.length && !this.values.isPrimitive(args[at] as Node))
   }
 
   /** What gets the arguments: of `super(…)` the base, and of a class of the program that has no constructor its base too. A base
@@ -735,12 +817,11 @@ class ModuleInitAnalysis {
   }
 
   /** A member that gives a function its `this`, read as a value: who gets it can call it with a function and an object, and so can the
-   * library (`m.forEach(Array.from)` calls `from(value, key, m)`). Judged by its name, whoever declares it, where the value can be a
-   * function (`computedKey` has the key that the code computes). The callee of a call is judged with its call. */
+   * library (`m.forEach(Array.from)` calls `from(value, key, m)`). Judged by its name, whoever declares it and whatever its type
+   * claims (`computedKey` has the key that the code computes). The callee of a call is judged with its call. */
   private handsOnChooser(access: Node, name: string | undefined): boolean {
     if (isCalled(access) || storedInto(access) || onlyTested(access) || !CHOOSERS_NAMED.has(name ?? "")) return false
-    const type = certain(() => this.adapter.typesAt([access]))[0]
-    return type === undefined || this.callable(type)
+    return !this.deniesFunction(access)
   }
 
   /** What the catalogue says of the built-in the callee is known to be; of any other callee nobody has said it. */
@@ -779,12 +860,18 @@ class ModuleInitAnalysis {
     return root === undefined ? undefined : catalogued(root, "static", patternName(element) ?? "")
   }
 
-  private isPrimitiveValue(expression: Node): boolean {
-    const bare = strip(expression)
-    // Not asked of the checker, which panics on a literal out of range (`1e999`): that would make the whole code unreadable.
-    if (LITERALS.has(bare.kind) || bare.kind === SyntaxKind.PrefixUnaryExpression) return true
-    const type = certain(() => this.adapter.typesAt([bare]))[0]
-    return type !== undefined && this.isPrimitive(type)
+  /** Whether the type of a call is what the library itself declares for the function that runs. Not under a cast, of the function or of what it
+   * is read out of: `(Object.seal as unknown as typeof isNaN)(w)`, `(Object as unknown as typeof Reflect).defineProperty(w, "x", {})`. Not by
+   * an overload that the program or a package adds to the library's own (`seal(o: Odd): null`). */
+  private isDeclaredResult(call: Node): boolean {
+    for (let at = (call as unknown as { readonly expression: Node }).expression; ; at = (at as unknown as { readonly expression: Node }).expression) {
+      while (at.kind === SyntaxKind.ParenthesizedExpression) at = (at as unknown as { readonly expression: Node }).expression
+      if (isWrapper(at)) return false
+      if (at.kind !== SyntaxKind.PropertyAccessExpression) break
+    }
+    const signature = certain(() => this.adapter.resolvedSignature(call))
+    const path = signature === undefined ? undefined : this.adapter.signaturePath(signature)
+    return path !== undefined && isEsLibraryPath(path)
   }
 
   /** The assignment of a module-level name: it changes what that name holds, and no object. */
@@ -807,13 +894,16 @@ class ModuleInitAnalysis {
     const declared = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol))
     const member = textOf(name) ?? ""
     if (declared.length > 0 && declared.every((d) => this.programFile(d))) {
-      const type = certain(() => this.adapter.typesAt([access]))[0]
-      if (type === undefined || this.callable(type)) for (const kind of WRITERS_NAMED.get(member) ?? []) out.writes.add(kind)
+      // `N.set()` with a function that the namespace `N` declares.
+      const base = strip((access as unknown as { readonly expression: Node }).expression)
+      if (declared.every(({ kind }) => kind === SyntaxKind.FunctionDeclaration) && this.declarationsAt(base).some(({ kind }) => kind === SyntaxKind.ModuleDeclaration)) return
+      if (this.deniesFunction(access)) return
+      for (const kind of WRITERS_NAMED.get(member) ?? []) out.writes.add(kind)
       return
     }
     const origin = isCalled(access) ? resolveOrigin(this.adapter, this.program, access) : undefined
     const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
-    out.writes.add(ref !== undefined && CONTAINERS.has(ref.owner) ? `container:${ref.owner}` : "any")
+    out.writes.add(ref !== undefined && CONTAINERS.has(ref.owner) && this.runsLibrary(access) ? `container:${ref.owner}` : "any")
   }
 
   private buildsAnything(out: Summary, at: Node, sees: Exclude<Universal, false>): void {
@@ -896,8 +986,8 @@ class ModuleInitAnalysis {
         const callee = strip((bare as unknown as { readonly expression: Node }).expression)
         if (callee.kind !== SyntaxKind.PropertyAccessExpression) return false
         const member = textOf((callee as unknown as { readonly name: Node }).name) ?? ""
-        if (FRESH_NAMES.has(member) && this.isBuiltin(callee)) return true
-        if (ELEMENT_READS.has(member) && this.isBuiltin(callee)) return this.freshContents(strip((callee as unknown as { readonly expression: Node }).expression), visiting)
+        if (this.givesNew(bare)) return true
+        if (ELEMENT_READS.has(member) && this.runsLibrary(callee)) return this.freshContents(strip((callee as unknown as { readonly expression: Node }).expression), visiting)
         return false
       }
       case SyntaxKind.ElementAccessExpression:
@@ -1041,12 +1131,13 @@ class ModuleInitAnalysis {
   /** A built-in constructor whose `new` (or `super()`) allocates. A lib declaration of the name is not enough: in a script a
    * program's class or variable merges with a lib interface of its name (`WeakKeyTypes`, `ArrayLike`), and `new` runs the
    * program's value. A program interface that merges (an augmented `Map`) adds no value. */
-  private builtinAllocator(identifier: Node): boolean {
-    const name = textOf(identifier) ?? ""
-    if (name === "Proxy" || name === "Object" || name === "Function") return false
-    const symbol = certain(() => this.adapter.symbolAt(identifier))
+  private builtinAllocator(callee: Node): boolean {
+    const symbol = certain(() => this.adapter.symbolAt(callee))
     if (symbol === undefined) return false
     const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    // By the symbol: `globalThis.Object` and `import O = globalThis.Object` are `Object`.
+    const name = this.adapter.symbolName(target)
+    if (name === "Proxy" || name === "Object" || name === "Function") return false
     return this.programDeclarations(target).every((declaration) => declaration.kind === SyntaxKind.InterfaceDeclaration) && isEsDeclaration(this.adapter, target)
   }
 
@@ -1170,7 +1261,7 @@ class ModuleInitAnalysis {
     const key = every ? undefined : strip(args[1]!)
     const members = key === undefined ? undefined : this.stringKeys(key)
     // Any member: of a function, the Function constructor too; of another object (`Array.prototype`), one that writes.
-    if (members === undefined && !this.mayBeCallable(args[0]!)) {
+    if (members === undefined && !this.mayBeCallable(args[0]!, key)) {
       out.writes.add("any")
       out.prototypes = true
     } else this.takes(members, at.parent!, out)
@@ -1248,7 +1339,8 @@ class ModuleInitAnalysis {
       return
     }
     out.prototypes = true
-    if (this.mayBeCallable(base)) this.buildsAnything(out, access, "global")
+    // `o[k].use = v` calls nothing: it changes a prototype at most.
+    if (!onlyWrittenTo(access) && this.mayBeCallable(base, key)) this.buildsAnything(out, access, "global")
     // One that writes any object says more than one that chooses a `this`.
     else if (handedOn(access, (outer) => this.isNamedIn(outer, GIVES_ITSELF))) out.writes.add("any")
   }
@@ -1279,7 +1371,7 @@ class ModuleInitAnalysis {
       } else {
         const values = this.constValues(at)
         if (values !== undefined) for (const value of values) queue.push(strip(value))
-        else if (every || (!this.isNumber(at) && !this.isSymbolOfTheLibrary(at))) return undefined
+        else if (every || (!this.values.isNumber(at) && !this.isSymbolOfTheLibrary(at))) return undefined
       }
     }
     return names
@@ -1308,75 +1400,6 @@ class ModuleInitAnalysis {
     return declaration.parent.parent?.parent?.kind === SyntaxKind.ModuleBlock ? undefined : declaration
   }
 
-  /** A number by the way it is computed, whatever its type claims: `0`, `n - 1`, `i` of `for (let i = 0; …; i += 1)`. */
-  private isNumber(expression: Node): boolean {
-    const seen = new Set<Node>()
-    const queue = [expression]
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      const at = strip(next)
-      if (seen.has(at)) continue
-      seen.add(at)
-      // `!x` is a boolean, which names no member either.
-      if (at.kind === SyntaxKind.NumericLiteral || at.kind === SyntaxKind.PostfixUnaryExpression || at.kind === SyntaxKind.PrefixUnaryExpression) continue
-      if (at.kind === SyntaxKind.ConditionalExpression) {
-        const view = at as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
-        queue.push(view.whenTrue, view.whenFalse)
-        continue
-      }
-      if (at.kind === SyntaxKind.BinaryExpression) {
-        const view = at as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
-        if (ARITHMETIC.has(view.operatorToken.kind)) continue
-        // Any other gives one of its operands, what they make together, or a boolean.
-        queue.push(view.left, view.right)
-        continue
-      }
-      if (at.kind === SyntaxKind.PropertyAccessExpression && textOf((at as unknown as { readonly name: Node }).name) === "length") {
-        // The `length` of a list that the code writes out, `const xs = [...ys]`, is its own, and always a number.
-        const list = strip((at as unknown as { readonly expression: Node }).expression)
-        const values = list.kind === SyntaxKind.ArrayLiteralExpression ? [list] : this.constValues(list)
-        if (values?.every((value) => strip(value).kind === SyntaxKind.ArrayLiteralExpression) === true) continue
-      }
-      const declaration = this.variableOf(at)
-      const given = declaration === undefined ? undefined : this.valuesGiven(declaration)
-      if (given === undefined) return false
-      pushAll(queue, given)
-    }
-    return true
-  }
-
-  private readonly given = new Map<Node, readonly Node[] | undefined>()
-
-  /** The values that a variable is given, those that `++` and an arithmetic assignment compute left out; `undefined`: also others. */
-  private valuesGiven(declaration: Node): readonly Node[] | undefined {
-    if (!this.given.has(declaration)) this.given.set(declaration, this.readValuesGiven(declaration))
-    return this.given.get(declaration)
-  }
-
-  private readValuesGiven(declaration: Node): readonly Node[] | undefined {
-    const { name, initializer } = declaration as unknown as { readonly name: Node; readonly initializer?: Node }
-    if (initializer === undefined) return undefined
-    const values = [initializer]
-    let scope = declaration
-    while (scope.parent !== undefined && !isFunctionLike(scope)) scope = scope.parent
-    // Every file sees what a script declares. Any other variable is assigned in its own file alone.
-    if (scope.kind === SyntaxKind.SourceFile && !isModule(scope as unknown as SourceFile)) return undefined
-    const queue = [scope]
-    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-      pushAll(queue, children(at))
-      if (at.kind !== SyntaxKind.Identifier || textOf(at) !== textOf(name) || same(at, name)) continue
-      if (at.parent?.kind === SyntaxKind.ShorthandPropertyAssignment && isAssignmentTarget(at.parent)) return undefined
-      if (!isAssignmentTarget(at)) continue
-      let target = at
-      while (target.parent !== undefined && isWrapper(target.parent)) target = target.parent
-      const parent = target.parent as Node
-      // `[i] = xs`, `[i = 0] = xs`.
-      if (parent.kind !== SyntaxKind.BinaryExpression || isAssignmentTarget(parent)) return undefined
-      const { operatorToken, right } = parent as unknown as { readonly operatorToken: Node; readonly right: Node }
-      if (!ARITHMETIC_ASSIGNMENT.has(operatorToken.kind)) values.push(right)
-    }
-    return values
-  }
-
   /** `Symbol.iterator`, `Symbol("x")`, `Symbol.for("x")` of the global `Symbol`. Not any member of it: `Symbol.keyFor` gives a text. */
   private isSymbolOfTheLibrary(expression: Node): boolean {
     const called = expression.kind === SyntaxKind.CallExpression
@@ -1389,11 +1412,38 @@ class ModuleInitAnalysis {
     return at.kind === SyntaxKind.Identifier && textOf(at) === "Symbol" && this.isGlobal(at)
   }
 
-  /** Whether a value can be a function, as far as its type says. */
-  private mayBeCallable(node: Node): boolean {
-    const type = certain(() => this.adapter.typesAt([node]))[0]
-    const parts = type === undefined ? [] : this.hasFact(type, "union") ? certain(() => this.adapter.unionParts(type)) : [type]
-    return parts.length === 0 || parts.some((part) => this.callable(part) || certain(() => this.adapter.constructSignatures(part)).length > 0)
+  /** Whether the member that `key` names can be one of a function. Where only a type that no function fits, or the type of the key, says that
+   * it is none, that is believed, and said in an assumption. */
+  private mayBeCallable(node: Node, key: Node | undefined): boolean {
+    if (this.values.isNoFunction(node)) return false
+    return !this.believe(node, (type) => !this.runs(type) && (this.fitsNoFunction(type) || (key !== undefined && this.isPlainKey(key))))
+  }
+
+  /** By its type the key is a number, or one of some names that lead a function to nothing that runs. */
+  private isPlainKey(key: Node): boolean {
+    const type = certain(() => this.adapter.typesAt([strip(key)]))[0]
+    return type !== undefined && certain(() => this.adapter.unionParts(type)).every((part) => {
+      if (this.hasFact(part, "numberLike")) return true
+      const name = this.hasFact(part, "stringLike") ? certain(() => this.adapter.stringLiteralText(part)) : undefined
+      return name !== undefined && name !== "constructor" && !MUTATING_NAMES.has(name) && !GIVES_ITSELF.has(name)
+    })
+  }
+
+  /** The type says that the member is no function, and that is believed, but not of the library's own object under a cast:
+   * `(Object as { assign: null }).assign`. */
+  private deniesFunction(node: Node): boolean {
+    const { expression } = node as unknown as { readonly expression?: Node }
+    const base = expression === undefined ? undefined : strip(expression)
+    if (base?.kind === SyntaxKind.Identifier && this.libGlobal(base)) return false
+    return this.believe(node, (type) => !this.runs(type) && this.fitsNoFunction(type))
+  }
+
+  /** No function has the type unless something made the type up. Any other type of an object can be one of a function without a lie:
+   * `const g: { length: number } = f`. */
+  private fitsNoFunction(type: TypeRef, withDictionary = true): boolean {
+    if (this.isPrimitive(type)) return true
+    return certain(() => this.adapter.unionParts(type)).every((part) => this.isPrimitive(part) || this.hasFact(part, "array") || this.hasFact(part, "tuple") || this.hasFact(part, "never")
+      || (withDictionary && certain(() => this.adapter.indexInfos(part)).some(({ value }) => !this.hasFact(value, "any"))))
   }
 
   /** A local `const` (not `let`, `var`, `using`) declaration a reference names. */
@@ -1548,9 +1598,9 @@ class ModuleInitAnalysis {
       case SyntaxKind.SpreadAssignment:
         return this.flat(use)
       case SyntaxKind.ForOfStatement:
-        return same((at as unknown as { readonly expression: Node }).expression, use) && (this.holdsPrimitives(use) || this.takesPrimitives((at as unknown as { readonly initializer: Node }).initializer))
+        return same((at as unknown as { readonly expression: Node }).expression, use) && (this.holdsPrimitives(use) || this.takesPrimitives((at as unknown as { readonly initializer: Node }).initializer, use))
       case SyntaxKind.VariableDeclaration:
-        return this.takesPrimitives(at)
+        return this.takesPrimitives(at, use)
       default:
         return false
     }
@@ -1558,23 +1608,78 @@ class ModuleInitAnalysis {
 
   /** A list (or tuple) of primitives, by its type: what an iteration gives out is no object. */
   private holdsPrimitives(expression: Node): boolean {
-    const type = certain(() => this.adapter.typesAt([expression]))[0]
-    if (type === undefined || !(this.hasFact(type, "array") || this.hasFact(type, "tuple"))) return false
-    const elements = certain(() => this.adapter.typeArguments(type))
-    return elements !== undefined && elements.every((element) => this.isPrimitive(element))
+    const isFlat = (type: TypeRef): boolean => {
+      if (!(this.hasFact(type, "array") || this.hasFact(type, "tuple"))) return false
+      const elements = certain(() => this.adapter.typeArguments(type))
+      return elements !== undefined && elements.every((element) => this.isPrimitive(element))
+    }
+    const bare = strip(expression)
+    if (bare.kind !== SyntaxKind.Identifier) return this.believe(bare, isFlat)
+    const type = this.declaredType(bare)
+    return type !== undefined && isFlat(type)
+  }
+
+  /** The type of a value that is a constant, as its declaration says it, and not what a cast or a narrowing claims where it is used
+   * (T-P6-560). The declaration can be believed: a constant is only of interest where it is extracted, and extracted code makes up no type. */
+  private declaredType(expression: Node): TypeRef | undefined {
+    const bare = strip(expression)
+    if (bare.kind !== SyntaxKind.Identifier) return this.believe(bare, () => true) ? certain(() => this.adapter.typesAt([bare]))[0] : undefined
+    const symbol = certain(() => this.adapter.symbolAt(bare))
+    return symbol === undefined ? undefined : certain(() => this.adapter.typeOfSymbol(this.adapter.canonicalSymbol(symbol)))
+  }
+
+  /** Nothing between the declaration of a constant and this use of it claims another type: what the checker derives from it is true. */
+  private isPlain(use: Node): boolean {
+    let at = use
+    while (at.kind === SyntaxKind.ParenthesizedExpression || at.kind === SyntaxKind.NonNullExpression || at.kind === SyntaxKind.SatisfiesExpression) at = (at as unknown as { readonly expression: Node }).expression
+    if (at.kind !== SyntaxKind.Identifier) return false
+    const declared = this.declaredType(at)
+    const seen = certain(() => this.adapter.typesAt([at]))[0]
+    return declared !== undefined && seen !== undefined && this.adapter.typeId(declared) === this.adapter.typeId(seen)
+  }
+
+  /** The declared types of what a member of a constant can hold; `undefined`: nobody knows. */
+  private memberTypes(access: Node): readonly TypeRef[] | undefined {
+    const view = access as unknown as { readonly expression: Node; readonly name?: Node; readonly argumentExpression?: Node }
+    const object = this.declaredType(view.expression)
+    if (object === undefined) return undefined
+    const names = view.argumentExpression === undefined ? [textOf(view.name) ?? ""] : this.stringKeys(view.argumentExpression, true)
+    const found: TypeRef[] = []
+    for (const part of certain(() => this.adapter.unionParts(object))) {
+      if (NOTHING.some((fact) => this.hasFact(part, fact))) continue
+      const others = certain(() => this.adapter.indexInfos(part)).map(({ value }) => value)
+      if (names === undefined) {
+        // A list has its members by a number.
+        const isList = this.hasFact(part, "array") || this.hasFact(part, "tuple")
+        const own = isList ? certain(() => this.adapter.typeArguments(part)) : certain(() => this.adapter.properties(part)).map((property) => certain(() => this.adapter.typeOfSymbol(property)))
+        if (own === undefined || own.some((type) => type === undefined) || own.length + others.length === 0) return undefined
+        pushAll(found, [...(own as readonly TypeRef[]), ...others])
+        continue
+      }
+      for (const name of names) {
+        const property = certain(() => this.adapter.propertyNamed(part, name))
+        const type = property === undefined ? undefined : certain(() => this.adapter.typeOfSymbol(property))
+        if (type !== undefined) found.push(type)
+        else if (others.length > 0) pushAll(found, others)
+        else return undefined
+      }
+    }
+    return found
   }
 
   /** A declaration, or the declaration of a `for…of`, whose pattern gives names to primitives only, at any depth
    * (`for (const [unit, size] of UNITS)`): no name holds an object of what it takes apart. */
-  private takesPrimitives(declaration: Node): boolean {
-    if (declaration.kind === SyntaxKind.VariableDeclarationList) return children(declaration).every((d) => this.takesPrimitives(d))
+  private takesPrimitives(declaration: Node, use: Node | undefined): boolean {
+    if (use !== undefined && !this.isPlain(use)) return false
+    if (declaration.kind === SyntaxKind.VariableDeclarationList) return children(declaration).every((d) => this.takesPrimitives(d, undefined))
+    if ((declaration as unknown as { readonly type?: Node }).type !== undefined) return false
     const name = (declaration as unknown as { readonly name?: Node }).name
     if (name === undefined || (name.kind !== SyntaxKind.ArrayBindingPattern && name.kind !== SyntaxKind.ObjectBindingPattern)) return false
     return children(name).every((element) => {
       // A hole: `[, size]`.
       const named = (element as unknown as { readonly name?: Node }).name
       if (named === undefined) return true
-      if (named.kind !== SyntaxKind.Identifier) return this.takesPrimitives(element)
+      if (named.kind !== SyntaxKind.Identifier) return this.takesPrimitives(element, undefined)
       const type = certain(() => this.adapter.typesAt([named]))[0]
       return type !== undefined && this.isPrimitive(type)
     })
@@ -1592,15 +1697,12 @@ class ModuleInitAnalysis {
     if (ref === undefined) return false
     let at = access
     while (isWrapper(at.parent as Node)) at = at.parent as Node
-    const call = at.parent as unknown as Node & { readonly arguments: readonly Node[] }
-    const types = certain(() => this.adapter.typesAt([...call.arguments, call]))
-    const result = types[types.length - 1]
+    const call = at.parent as unknown as Node & { readonly arguments: readonly Node[]; readonly typeArguments?: unknown }
+    if (call.typeArguments !== undefined || !this.isDeclaredResult(call) || !this.isPlain((access as unknown as { readonly expression: Node }).expression)) return false
+    const result = certain(() => this.adapter.typesAt([call]))[0]
     const flat = this.holdsPrimitives((access as unknown as { readonly expression: Node }).expression)
     if (result === undefined || !(this.isPrimitive(result) || (flat && builtinRow(ref).facts.result.k === "fresh"))) return false
-    return call.arguments.every((arg, i) => {
-      const type = types[i]
-      return type !== undefined && (!this.callable(type) || (flat && takesNoReceiver(strip(arg))))
-    })
+    return callsNoArgument(builtinRow(ref)) || call.arguments.every((arg) => this.values.isPrimitive(arg) || (flat && takesNoReceiver(strip(arg))))
   }
 
   /** A read whose value is a primitive and which is no write target (an assignment,
@@ -1613,7 +1715,6 @@ class ModuleInitAnalysis {
   /** `T[0]` where a function is read out of a table and not called on it: whoever gets the function does not get the table
    * (called on the table, the function has it as `this`). */
   private functionRead(access: Node): boolean {
-    if (invokedThrough(access)) return false
     const plain = (type: TypeRef): boolean => {
       if (this.hasFact(type, "union")) return certain(() => this.adapter.unionParts(type)).every(plain)
       return this.isPrimitive(type) || (certain(() => this.adapter.callSignatures(type)).length > 0 && certain(() => this.adapter.properties(type)).length === 0)
@@ -1623,6 +1724,8 @@ class ModuleInitAnalysis {
 
   /** A member that is only read, of a type the reader can hand on. */
   private memberRead(access: Node, harmless: (type: TypeRef) => boolean): boolean {
+    // Called there, it has the constant as its `this`, and a key can name a method, whatever its type says.
+    if (invokedThrough(access)) return false
     let use: Node = access
     let at = access.parent
     while (at !== undefined && isWrapper(at)) {
@@ -1657,8 +1760,7 @@ class ModuleInitAnalysis {
       default:
         break
     }
-    const type = certain(() => this.adapter.typesAt([access]))[0]
-    return type !== undefined && harmless(type)
+    return this.memberTypes(access)?.every(harmless) === true
   }
 
   /** A call of a function VALUE that user code cannot substitute, built in or of a package whose
@@ -1671,26 +1773,33 @@ class ModuleInitAnalysis {
    * argument or as `this`, and write it) and that returns a primitive or an array of primitives
    * (so it returns no argument object). */
   private inertCall(call: Node, use: Node): boolean {
-    const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+    const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[]; readonly typeArguments?: unknown }
+    if (view.typeArguments !== undefined || !this.isPlain(use)) return false
     const callee = strip(view.expression)
     let member: string | undefined
+    let row: BuiltinRow | undefined
+    // What a read function gives is known from its code, and no type is asked: a number, or a new list of texts.
+    let isRead = false
     if (callee.kind === SyntaxKind.Identifier) {
-      if (!this.libGlobal(callee) && !this.onlyReads(callee, use)) return false
+      isRead = !this.libGlobal(callee)
+      if (isRead && !this.onlyReads(callee, use)) return false
       member = textOf(callee)
     } else if (callee.kind === SyntaxKind.PropertyAccessExpression) {
       const access = callee as unknown as { readonly expression: Node; readonly name: Node }
       const receiver = strip(access.expression)
       if (receiver.kind !== SyntaxKind.Identifier || !(this.libGlobal(receiver) || this.isNamespace(receiver))) return false
       const origin = resolveOrigin(this.adapter, this.program, callee) // its reads are contained in origin.ts, as in `isBuiltin`
-      if (origin?.k !== "lib" && !this.onlyReads(callee, use)) return false
+      isRead = origin?.k !== "lib"
+      if (isRead && !this.onlyReads(callee, use)) return false
       member = textOf(access.name)
+      const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+      row = ref === undefined ? undefined : builtinRow(ref)
     }
-    if (member === undefined || MUTATING_NAMES.has(member)) return false
-    const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
-    if (types.length !== view.arguments.length + 1 || types.some((type) => type === undefined)) return false
-    const result = types[types.length - 1] as TypeRef
-    if (view.arguments.some((arg, i) => (same(arg, use) ? this.callable(types[i] as TypeRef) : !this.isPrimitive(types[i] as TypeRef)))) return false
-    if (this.isPrimitive(result)) return true
+    if (member === undefined || MUTATING_NAMES.has(member) || !(isRead || this.isDeclaredResult(call))) return false
+    const [type, result] = certain(() => this.adapter.typesAt([use, call]))
+    if (type === undefined || result === undefined || this.callable(type)) return false
+    if (!(row !== undefined && callsNoArgument(row)) && view.arguments.some((arg) => !same(arg, use) && !this.values.isPrimitive(arg))) return false
+    if (isRead || this.isPrimitive(result)) return true
     if (!this.hasFact(result, "array")) return false
     const elements = certain(() => this.adapter.typeArguments(result))
     return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
@@ -1699,8 +1808,7 @@ class ModuleInitAnalysis {
   /** A value that is no object, or one the expression makes and that holds nothing but such values: it leads to no state. */
   private ownValue(value: Node): boolean {
     const bare = strip(value)
-    const type = certain(() => this.adapter.typesAt([bare]))[0]
-    if (type !== undefined && this.isPrimitive(type)) return true
+    if (this.believe(bare, (type) => this.isPrimitive(type))) return true
     const view = bare as unknown as { readonly expression: Node; readonly arguments?: readonly Node[]; readonly initializer: Node; readonly whenTrue: Node; readonly whenFalse: Node }
     switch (bare.kind) {
       case SyntaxKind.OmittedExpression:
@@ -1716,10 +1824,8 @@ class ModuleInitAnalysis {
         return this.ownValue(view.whenTrue) && this.ownValue(view.whenFalse)
       case SyntaxKind.NewExpression:
         return this.libGlobal(strip(view.expression)) && (view.arguments ?? []).every((arg) => this.ownValue(arg))
-      case SyntaxKind.CallExpression: {
-        const callee = strip(view.expression)
-        return callee.kind === SyntaxKind.PropertyAccessExpression && this.holdsPrimitives(bare) && FRESH_NAMES.has(textOf((callee as unknown as { readonly name: Node }).name) ?? "") && this.isBuiltin(callee)
-      }
+      case SyntaxKind.CallExpression:
+        return this.holdsPrimitives(bare) && this.givesNew(bare)
       default:
         return false
     }
@@ -1733,8 +1839,7 @@ class ModuleInitAnalysis {
         const view = property as unknown as { readonly name: Node; readonly initializer?: Node; readonly expression: Node }
         if (property.kind === SyntaxKind.SpreadAssignment) return this.flat(view.expression)
         if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return false
-        const type = certain(() => this.adapter.typesAt([view.initializer ?? view.name]))[0]
-        return type !== undefined && this.isPrimitive(type)
+        return this.believe(view.initializer ?? view.name, (type) => this.isPrimitive(type))
       })
     }
     if (bare.kind !== SyntaxKind.Identifier) return false
@@ -1858,8 +1963,7 @@ class ModuleInitAnalysis {
     if ((node.kind !== SyntaxKind.Identifier && node.kind !== SyntaxKind.PropertyAccessExpression) || isDeclaredName(node) || !this.ofPackage(node)) return false
     const given = argumentsGiven(node)
     if (given !== undefined) return given.some(object)
-    const type = certain(() => this.adapter.typesAt([node]))[0]
-    return (type === undefined || this.runs(type)) && !onlyTested(node)
+    return !onlyTested(node) && !this.believe(node, (type) => !this.runs(type))
   }
 
   /** A function of a package whose code was read ({@link readFunctionAt}), and is the one installed: it reads the object `use` and does
@@ -1936,8 +2040,10 @@ class ModuleInitAnalysis {
     const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
     const callee = strip(view.expression)
     if (callee.kind !== SyntaxKind.PropertyAccessExpression || !same(view.arguments[0], use)) return false
-    const receiver = certain(() => this.adapter.typesAt([strip((callee as unknown as { readonly expression: Node }).expression)]))[0]
-    return receiver !== undefined && this.isPrimitive(receiver) && this.isBuiltin(callee)
+    if (!this.isBuiltin(callee)) return false
+    const { expression } = callee as unknown as { readonly expression: Node }
+    // Under a type that is made up any object can stand there, with a member of that name.
+    return this.believe(expression, (type) => this.isPrimitive(type))
   }
 
   /** A lib global such as `Object`: every declaration of its symbol is in the TypeScript lib
@@ -2411,8 +2517,7 @@ class ModuleInitAnalysis {
       return children(literal).every((property) => {
         if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return false
         const value = property.kind === SyntaxKind.PropertyAssignment ? (property as unknown as { readonly initializer: Node }).initializer : (property as unknown as { readonly name: Node }).name
-        const type = certain(() => this.adapter.typesAt([value]))[0]
-        return type !== undefined && !this.callable(type)
+        return this.believe(value, (type) => !this.callable(type))
       })
     } catch (error) {
       // The literal could not be read: the sound answer is "not a table" (T-CHK-13).
@@ -2469,8 +2574,7 @@ class ModuleInitAnalysis {
    * whose getter reads a `Map`. A frozen literal takes no write itself, so `Object.freeze({ a: 1 })` holds none. */
   private contents(expression: Node, visiting: Set<string>): ReadonlySet<string> | "frozen" | undefined {
     const bare = strip(expression)
-    const type = certain(() => this.adapter.typesAt([bare]))[0]
-    if (type !== undefined && this.isPrimitive(type)) return "frozen"
+    if (this.believe(bare, (type) => this.isPrimitive(type))) return "frozen"
     const parts: Node[] = []
     const held = new Set<string>()
     let frozen = false
@@ -2589,6 +2693,14 @@ class ModuleInitAnalysis {
    * can be any function of the program, and then writes what that one writes, to what it is handed (T-P6-321): a refused
    * `go = (f) => f(K)` writes `K` once a client calls `go(w)`. */
   private callsStranger(reach: Reach): boolean {
+    if (this.believesNothing || this.showsStranger(reach)) return true
+    this.believesReach = true
+    return false
+  }
+  /** That a reach runs no function that it does not show was believed. */
+  private believesReach = false
+
+  private showsStranger(reach: Reach): boolean {
     return reach.stranger || [...reach.units].some((key) => {
       const known = this.strangers.get(key)
       if (known !== undefined) return known
@@ -2729,7 +2841,32 @@ class ModuleInitAnalysis {
       const type = certain(() => this.adapter.typesAt([node]))[0]
       if (type !== undefined && this.runs(type) && !onlyTested(node) && !this.knownFunction(strip(node), constructing)) return true
     }
+    if (this.givesProtocol(node)) return true
     return children(node).some((child) => this.namesStranger(child, constructing))
+  }
+
+  /** `{ toJSON: v }`, `o.valueOf = v`: the library runs such a member, and `v` can be a function under a type that does not show it. */
+  private givesProtocol(node: Node): boolean {
+    const view = node as unknown as { readonly name?: Node; readonly initializer?: Node; readonly left: Node; readonly right: Node; readonly operatorToken?: Node }
+    // `({ keys } = Object)` takes a member and gives none.
+    if (node.kind !== SyntaxKind.BinaryExpression && node.parent !== undefined && isAssignmentTarget(node.parent)) return false
+    let name: Node | undefined
+    let value: Node
+    if (node.kind === SyntaxKind.PropertyAssignment) [name, value] = [view.name, view.initializer!]
+    else if (node.kind === SyntaxKind.ShorthandPropertyAssignment) [name, value] = [view.name, view.name!]
+    else if (node.kind === SyntaxKind.BinaryExpression && view.operatorToken?.kind === SyntaxKind.EqualsToken) {
+      const target = strip(view.left) as unknown as { readonly kind: SyntaxKind; readonly name?: Node; readonly argumentExpression?: Node }
+      if (target.kind !== SyntaxKind.PropertyAccessExpression && target.kind !== SyntaxKind.ElementAccessExpression) return false
+      ;[name, value] = [target.name ?? target.argumentExpression, view.right]
+    } else return false
+    const key = name?.kind === SyntaxKind.ComputedPropertyName ? strip((name as unknown as { readonly expression: Node }).expression) : name!
+    const isWritten = name?.kind !== SyntaxKind.ComputedPropertyName && node.kind !== SyntaxKind.BinaryExpression
+    const names = isWritten || key.kind === SyntaxKind.Identifier && strip(view.left ?? key).kind === SyntaxKind.PropertyAccessExpression ? [textOf(key) ?? ""] : this.stringKeys(key, true)
+    if (names !== undefined && !names.some((known) => PROTOCOL.has(known))) return false
+    if (this.values.isNoFunction(value)) return false
+    const type = node.kind === SyntaxKind.ShorthandPropertyAssignment ? undefined : certain(() => this.adapter.typesAt([strip(value)]))[0]
+    // `const l: { length: number } = f; const d: Record<string, number> = l` has no cast.
+    return type === undefined || !this.fitsNoFunction(type, false)
   }
 
   /** A value of the type can be a function or a class. */
@@ -2848,8 +2985,7 @@ class ModuleInitAnalysis {
           const bare = strip(init)
           if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return this.hasExpandoProperties(name)
         }
-        const type = certain(() => this.adapter.typesAt([name]))[0]
-        return type === undefined || !this.isPrimitive(type)
+        return !this.believe(name, (type) => this.isPrimitive(type))
       }
       case SyntaxKind.FunctionDeclaration: {
         const name = (statement as unknown as { readonly name?: Node }).name
@@ -2919,7 +3055,76 @@ class ModuleInitAnalysis {
     return new Set([...files].filter((file) => mayName((file as unknown as { readonly text?: string }).text ?? "")))
   }
 
-  refusals(present: ReadonlySet<string>): ModuleInitVerdict {
+  /** Each call takes the units tainted since the last one, and gives the modelled units that fall with them: themselves, what names such a
+   * unit, and what names one of those. What only hands on a name (`export default z`) has no declaration that could be refused, and stays. */
+  private falling(present: ReadonlySet<string>): (tainted: readonly string[]) => readonly Unit[] {
+    const byName = new Map<string, Unit[]>()
+    const unreadable: string[] = []
+    const seen = new Set<string>()
+    let isRead = false
+    const readNames = (): void => {
+      isRead = true
+      for (const [rel, units] of this.unitsByFile) {
+        if (!this.lowered.has(rel)) continue
+        for (const unit of units) {
+          const code = this.unmodelledCode(unit)
+          const { refs, modules, unreadable: isUnreadable } = code === "construction" ? this.memberSummary(unit) : this.summary(unit)
+          // It may name any of them.
+          if (isUnreadable) unreadable.push(unit.key)
+          for (const name of [...refs, ...modules]) {
+            const named = byName.get(name)
+            if (named === undefined) byName.set(name, [unit])
+            else named.push(unit)
+          }
+        }
+      }
+    }
+    return (tainted) => {
+      if (tainted.length === 0) return []
+      if (!isRead) readNames()
+      const fell: Unit[] = []
+      const queue = [...tainted, ...unreadable.splice(0)]
+      for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+        if (seen.has(key)) continue
+        seen.add(key)
+        const unit = this.unitByKey.get(key) as Unit
+        if (this.declsOf(unit, present).length > 0) {
+          this.fallen.add(key)
+          fell.push(unit)
+        }
+        for (const name of [key, unit.rel]) {
+          pushAll(queue, (byName.get(name) ?? []).map((reader) => reader.key))
+          byName.delete(name)
+        }
+      }
+      return fell
+    }
+  }
+
+  /** `underReads`: what only the keyed reads refuse, and what is accepted under the condition that none of them gives Function to a call (T-P6-498). */
+  verdict(present: ReadonlySet<string>): ModuleInitVerdict & { readonly underReads: readonly ModuleInitRefusal[] } {
+    const { refusals, isBuilt } = this.refusals(present, undefined)
+    const reads = isBuilt ? [] : this.readsThatGoOn()
+    const first = reads[0]
+    if (first === undefined) return { refusals, reads: undefined, underReads: [] }
+    const calls = this.visibleCalls()
+    const visible = calls.find()
+    // The reads refuse where the source shows that the program makes the name (T-P6-585). Else the places that could are named, not judged.
+    const { made: makers, open } = visible.length === 0 ? { made: [], open: [] } : this.textPlaces()
+    // After the judgement without them: what fell there falls here too.
+    const withReads = this.refusals(present, { ...first, visible: { calls: visible, reads: reads.length, makers } }).refusals
+    if (makers.length > 0) return { refusals: withReads, reads: undefined, underReads: [] }
+    const anyway = new Set(refusals.map(({ decl }) => decl))
+    const underReads = withReads.filter(({ decl }) => !anyway.has(decl))
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(underReads.map(({ decl }) => decl)) }, underReads }
+  }
+
+  private placeOf(at: Node): SourceSpan {
+    return spanOf(at, at.getSourceFile() as SourceFile, this.repoRoot)
+  }
+
+  /** The refusals, and whether code of the program builds code. `reads`: the read under a key that counts as such code. */
+  private refusals(present: ReadonlySet<string>, reads: Builder | undefined): { readonly refusals: readonly ModuleInitRefusal[]; readonly isBuilt: boolean } {
     // 0. A debugger changes the locals of a running function and constants that are numbers, so no list of state is enough (T-P6-522).
     const ofDebugger = this.filesWhere(mayNameDebugger)
     for (const unit of this.unitByKey.values()) {
@@ -2928,7 +3133,7 @@ class ModuleInitAnalysis {
       if (at === undefined) continue
       const place = spanOf(at, unit.file, this.repoRoot)
       const refusals = [...present].sort().map((decl): ModuleInitRefusal => ({ decl: decl as DeclId, code: "TSL-E248", message: `the project takes it at ${place.file}:${place.line}:${place.column}, and what it runs can change ${idName(decl as DeclId)}` }))
-      return { refusals, reads: undefined }
+      return { refusals, isBuilt: true }
     }
     // 1. Taint: the stateful units every writing unmodelled unit reaches, where one of its writes can change them.
     const tainted = new Map<string, Unit>() // key → the unmodelled unit that taints it
@@ -2936,23 +3141,32 @@ class ModuleInitAnalysis {
     const builds: Builder[] = []
     const scopes = new Set<string>()
     const relevant = this.relevantModules()
-    const roots: { readonly unit: Unit; readonly reach: Reach }[] = []
-    for (const [rel, units] of this.unitsByFile) {
-      if (!relevant.has(rel)) continue
-      for (const unit of units) {
-        const code = this.unmodelledCode(unit)
-        if (code !== undefined) roots.push({ unit, reach: code === "all" ? this.reach(unit) : this.constructionReach(unit) })
-      }
-    }
+    const roots: UnmodelledCode[] = []
+    const isWhole = relevant.size === this.unitsByFile.size
     // What a function the reach does not show can write to an object it is handed: what any code the model does not run writes.
-    const strange = new Set<WriteKind>(relevant.size < this.unitsByFile.size ? ["any"] : roots.flatMap(({ reach }) => [...reach.writes]))
-    // It can be a method taken off an object, which code of the program runs on what it chooses.
-    if (strange.has("instance") && roots.some(({ reach }) => reach.givesThis)) strange.add("any")
-    const exposed = relevant.size < this.unitsByFile.size || roots.some(({ reach }) => reach.prototypes)
-    for (const { unit, reach } of roots) {
-      // A module of the reach that could not be read.
+    const strange = new Set<WriteKind>(isWhole ? [] : ["any"])
+    let exposed = !isWhole
+    let givesThis = false
+    let added: UnmodelledCode[] = []
+    let fresh: string[] = [] // tainted since the last round
+    const taint = (key: string, by: Unit): void => {
+      tainted.set(key, by)
+      fresh.push(key)
+    }
+    const add = (unit: Unit): void => {
+      const code = this.unmodelledCode(unit)
+      if (code === undefined) return
+      const reach = code === "all" ? this.reach(unit) : this.constructionReach(unit)
+      added.push({ unit, reach })
+      if (isWhole) for (const kind of reach.writes) strange.add(kind)
+      givesThis ||= reach.givesThis
+      exposed ||= reach.prototypes
+      // It can be a method taken off an object, which code of the program runs on what it chooses.
+      if (givesThis && strange.has("instance")) strange.add("any")
       if (reach.universalAt !== undefined) builds.push({ unit, at: reach.universalAt })
       for (const rel of reach.scopes) scopes.add(rel)
+    }
+    const judge = ({ unit, reach }: UnmodelledCode): void => {
       for (const key of reach.units) {
         const target = this.unitByKey.get(key)
         if (target === undefined || tainted.has(key) || !this.holdsState(target)) continue
@@ -2961,18 +3175,19 @@ class ModuleInitAnalysis {
         if (this.staysPut(target, reach.escapes)) continue
         const written = this.changes(reach.writes, target)
         if (!written && !((reach.escapes.has(key) || (exposed && target.statement.kind === SyntaxKind.ClassDeclaration)) && this.changes(strange, target) && this.callsStranger(reach))) continue
-        tainted.set(key, unit)
+        taint(key, unit)
         if (!written) handed.add(key)
       }
     }
+    for (const [rel, units] of this.unitsByFile) if (relevant.has(rel)) units.forEach(add)
     // The import counts wherever it stands: code that it runs needs no name of the state, and a session of the inspector reads the scopes of every module.
     const ofEngine = this.filesWhere(mayNameEngine)
+    let loader: { readonly unit: Unit; readonly at: Node } | undefined
     for (const unit of this.unitByKey.values()) {
-      const at = this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
-      if (at === undefined) continue
-      builds.push({ unit, at })
-      for (const file of this.unitsByFile.keys()) scopes.add(file)
+      const at = loader !== undefined ? undefined : this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
+      if (at !== undefined) loader = { unit, at }
     }
+    if (loader !== undefined) for (const file of this.unitsByFile.keys()) scopes.add(file)
     // Code that builds code reaches the state without a name of it, so no import has to lead there. The names in an import or an `export { … }`
     // are no use of a value: `importsLoader` judged the statement.
     for (const unit of this.allUnits()) {
@@ -2982,43 +3197,39 @@ class ModuleInitAnalysis {
       if (universal === "scope") scopes.add(unit.rel)
       if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
     }
-    if (builds.length > 0) return { refusals: this.refused(present, tainted, handed, scopes, builds[0]), reads: undefined }
-    const reads = this.readsThatGoOn()
-    const first = reads[0]
-    if (first === undefined) return { refusals: this.refused(present, tainted, handed, scopes, undefined), reads: undefined }
-    const calls = this.visibleCalls()
-    const visible = calls.find()
-    // The reads refuse where the source shows that the program makes the name (T-P6-585). Else the places that could are named, not judged.
-    const { made: makers, open } = visible.length === 0 ? { made: [], open: [] } : this.textPlaces()
-    const withReads = this.refused(present, new Map(tainted), handed, scopes, { ...first, visible: { calls: visible, reads: reads.length, makers } })
-    if (makers.length > 0) return { refusals: withReads, reads: undefined }
-    // What only the reads refuse is accepted under the condition that none of them gives Function to a call (T-P6-498).
-    const refusals = this.refused(present, tainted, handed, scopes, undefined)
-    const anyway = new Set(refusals.map(({ decl }) => decl))
-    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(withReads.filter(({ decl }) => !anyway.has(decl)).map(({ decl }) => decl)) } }
-  }
-
-  private placeOf(at: Node): SourceSpan {
-    return spanOf(at, at.getSourceFile() as SourceFile, this.repoRoot)
-  }
-
-  /** The refusals for these tainted units, and for all that `everything` can reach: code that builds code. */
-  private refused(present: ReadonlySet<string>, tainted: Map<string, Unit>, handed: ReadonlySet<string>, scopes: ReadonlySet<string>, everything: Builder | undefined): readonly ModuleInitRefusal[] {
     const blanket = new Set<string>()
-    if (everything !== undefined) {
-      // Code built at run time can name every declaration but one its scope does not have: it runs in the global scope, which sees
-      // what the modules export. A value that stays put in all code of the program, in a module that exports it to no one, is out of its reach.
-      const all = this.allUnits()
-      const escapes = new Set(all.flatMap((unit) => [...this.summary(unit).escapes]))
-      const readable = !all.some((unit) => this.summary(unit).unreadable)
-      for (const unit of all) {
-        if (tainted.has(unit.key) || !this.holdsState(unit)) continue
-        if (readable && !scopes.has(unit.rel) && isModule(unit.file) && !hasModifier(unit.statement, SyntaxKind.ExportKeyword) && this.staysPut(unit, escapes)) continue
-        tainted.set(unit.key, everything.unit)
-        blanket.add(unit.key)
+    let everything: Builder | undefined
+    const fallenOf = this.falling(present)
+    // Again with what fell, until nothing falls. A round judges the units that it added, and all of them only where the code of the whole
+    // program can write more than before.
+    for (let known = -1, sees = -1; known < 0 || added.length > 0; ) {
+      const powers = strange.size + (exposed ? 1 : 0)
+      const next = added
+      added = []
+      pushAll(roots, next)
+      for (const root of powers === known ? next : roots) judge(root)
+      known = powers
+      everything ??= builds[0] ?? loader ?? reads
+      if (everything !== undefined && sees !== scopes.size) {
+        sees = scopes.size
+        // Code built at run time can name every declaration but one its scope does not have: it runs in the global scope, which sees
+        // what the modules export. A value that stays put in all code of the program, in a module that exports it to no one, is out of its reach.
+        const all = this.allUnits()
+        const escapes = new Set(all.flatMap((unit) => [...this.summary(unit).escapes]))
+        const readable = !all.some((unit) => this.summary(unit).unreadable)
+        for (const unit of all) {
+          if (tainted.has(unit.key) || !this.holdsState(unit)) continue
+          if (readable && !scopes.has(unit.rel) && isModule(unit.file) && !hasModifier(unit.statement, SyntaxKind.ExportKeyword) && this.staysPut(unit, escapes)) continue
+          taint(unit.key, everything.unit)
+          blanket.add(unit.key)
+        }
       }
+      const down = fresh
+      fresh = []
+      for (const unit of fallenOf(down)) add(unit)
     }
-    if (tainted.size === 0) return []
+    const isBuilt = builds.length > 0 || loader !== undefined
+    if (tainted.size === 0) return { refusals: [], isBuilt }
 
     // 2. Readers: every unit of a lowered module whose source names a tainted
     // unit or a reader, transitively (compile-time reads included). Each
@@ -3075,7 +3286,7 @@ class ModuleInitAnalysis {
       // by a declaration that is: the refusal its readers name, located.
       if (decls.length === 0 && readRoots.has(key)) refusals.push({ decl: idOf(key) as DeclId, code: "TSL-E244", message, span })
     }
-    return refusals.sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code))
+    return { refusals: refusals.sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)), isBuilt }
   }
 
   /** What the user can do about a refused constant: what stands in the way of a read function, and that a frozen literal is never refused.
@@ -3182,6 +3393,14 @@ function usesSuper(node: Node): boolean {
   return node.kind === SyntaxKind.SuperKeyword || children(node).some(usesSuper)
 }
 
+/** What the access reads is only the object of a member that is stored: `o[k].use = v`. */
+function onlyWrittenTo(access: Node): boolean {
+  let at = access
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  const parent = at.parent
+  return (parent?.kind === SyntaxKind.PropertyAccessExpression || parent?.kind === SyntaxKind.ElementAccessExpression) && same((parent as unknown as { readonly expression: Node }).expression, at) && storedInto(parent)
+}
+
 /** The member of a class, a field and a static block included, whose `this` a use of it is, arrow functions in it included. */
 function memberOfThis(use: Node): Node | undefined {
   let at = use.parent
@@ -3204,6 +3423,10 @@ function takesNoReceiver(callback: Node): boolean {
   const parameters = (callback as unknown as { readonly parameters: readonly (Node & { readonly dotDotDotToken?: unknown })[] }).parameters
   return parameters.length <= 2 && parameters.every((p) => p.dotDotDotToken === undefined)
 }
+
+/** The built-in runs no code of what it is given that could get at its other arguments or at what it is called on: it calls no argument,
+ * and gives no function its `this`. */
+const callsNoArgument = ({ facts, ref }: BuiltinRow): boolean => facts.choosesThisAt === null && facts.callbacks.length === 0 && ref.owner !== "JSON"
 
 /** A read of the prototype of an object, or of the member that gives it; `o.__proto__ = p` reads none. */
 const givesPrototype = (member: string, access: Node): boolean => PROTOTYPE_READS.has(member) && !storedInto(access)
@@ -3285,11 +3508,6 @@ function onlyTested(value: Node): boolean {
 function namesNoValue(identifier: Node): boolean {
   const parent = identifier.parent
   return staticMember(identifier) || typeofOperand(identifier) || instanceOfOperand(identifier) || invokedThrough(identifier) || parent?.kind === SyntaxKind.ExpressionWithTypeArguments
-}
-
-/** A file whose top-level names are its own: it imports or exports. */
-function isModule(file: SourceFile): boolean {
-  return children(file).some((s) => s.kind === SyntaxKind.ImportDeclaration || s.kind === SyntaxKind.ExportDeclaration || s.kind === SyntaxKind.ExportAssignment || hasModifier(s, SyntaxKind.ExportKeyword))
 }
 
 /** The global object's names. */

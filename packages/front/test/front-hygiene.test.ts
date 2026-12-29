@@ -165,6 +165,28 @@ describe("front hygiene: the rule tables and the self-test", () => {
     expect(hygiene(repositoryRoot)).toEqual([])
   })
 
+  it("only `believe` lets a constant of a module be because of the type of a value at its use (T-P6-560)", () => {
+    // The others ask a type for something else. One that is added here says why no lie of a type can matter to it.
+    const elsewhere = {
+      isPlainKey: "part of what `believe` is asked",
+      declaredType: "what `believe` has judged",
+      isPlain: "the same type as the declared one",
+      takesPrimitives: "of a constant used as it is declared",
+      readingCall: "the library's own signature",
+      inertCall: "the library's own signature",
+      namesStranger: "of a reach that the second run refuses as a whole",
+      givesProtocol: "of a reach that the second run refuses as a whole",
+      hasExpandoProperties: "assignments the checker has seen",
+    }
+    const asks = new Set<string>()
+    let inside = ""
+    for (const line of readFileSync(path.join(repositoryRoot, "packages/front/src/lower/module-init.ts"), "utf8").split("\n")) {
+      inside = /^ {2}(?:private )?(\w+)\(.*\{$/.exec(line)?.[1] ?? inside
+      if (line.includes("adapter.typesAt(")) asks.add(inside)
+    }
+    expect([...asks].sort()).toEqual(["believe", ...Object.keys(elsewhere)].sort())
+  })
+
   it("every rule the script exports has a planted case, and every expression of every rule is matched by one (the list is the script's own)", () => {
     expect(uncovered(loadedGate.ruleNames(), loadedGate.RULE_TABLES)).toEqual([])
   })

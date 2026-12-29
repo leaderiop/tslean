@@ -393,6 +393,13 @@ with `--bench` are checked (a forged entry fails the verdict) but not listed: th
 seeded functions are not declarations of the verified program (EL-COMP-013
 section 7).
 
+**What a theorem rests on.** Beside each theorem stand the trust points it needs. `a:unwritten.<name>.<n>` says that nothing the front end
+could not follow writes the constant `<name>`: no code outside the program, and, in an entry of its own, no function that a value could
+hide although its type shows none, by a cast for example, and no object in the place of a text (`s.replace(R, "")` with `s: string`). That
+entry names the places where only a type says what a value is. Such a theorem is not void, but it holds only as long as the entry does;
+look at the places it names. Where the source itself shows the value (`"a".replace(R, "")`), the entry is not made. Where a type itself admits a function (`any`, an object
+with a member of that name), nothing is assumed and the constant is refused (`TSL-E244`).
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | the combined verdict is `pass` |
