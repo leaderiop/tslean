@@ -308,10 +308,11 @@ export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: Decl
  * EL-COMP-009 §8): an instance's generic's export (`default` for a default-exported generic, else the generic's name;
  * type arguments are erased at run time, so the generic called with the instance's arguments IS the instance), else
  * `default` for a plain function the module exports as its default export (`defaultExport`, `tsir/0.12`, T-P4-18), else
- * the function's own name. Meaningful only for an `exported` function. */
+ * the function's own name. A member `C.m` of a class that is the default export is `default.m` (T-P6-643): the module may export another class as
+ * `C`. Meaningful only for an `exported` function. */
 export function exportNameOf(fn: Pick<TsirFunction, "name" | "instanceOf" | "defaultExport">): string {
   if (fn.instanceOf !== undefined) return fn.instanceOf.default === true ? "default" : fn.instanceOf.name
-  return fn.defaultExport === true ? "default" : fn.name
+  return fn.defaultExport === true ? `default${fn.name.includes(".") ? fn.name.slice(fn.name.indexOf(".")) : ""}` : fn.name
 }
 export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
 export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExprNode, span: SourceSpan })

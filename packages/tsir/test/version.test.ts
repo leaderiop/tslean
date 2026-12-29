@@ -762,6 +762,9 @@ describe("the default-export mark of a plain function belongs to tsir/0.12 (T-P4
 
   it("exportNameOf: `default` for a marked plain function; an instance's link wins over a stray mark", () => {
     expect(exportNameOf({ name: "quadruple", defaultExport: true })).toBe("default")
+    // A member of a class that is the default export (T-P6-643).
+    expect(exportNameOf({ name: "C.constructor", defaultExport: true })).toBe("default.constructor")
+    expect(exportNameOf({ name: "C.m" })).toBe("C.m")
     expect(exportNameOf({ name: "quadruple" })).toBe("quadruple")
     expect(exportNameOf({ name: "pick__num", instanceOf: { name: "pick" }, defaultExport: true })).toBe("pick")
   })

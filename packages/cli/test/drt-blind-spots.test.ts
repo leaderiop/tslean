@@ -33,6 +33,9 @@ const NOT_RUN: Readonly<Record<string, readonly unknown[]>> = { callbacks: [
   ...["has", "isBelow", "isEmpty", "isOrdered", "twice"].map((member) => ({
     key: `v:${DIR}/members.ts#Longer.${member}`, exported: true, reason: "no oracle: the model has no constructor of Longer, so no object to call the member on",
   })),
+  ...["constructor", "fail", "isOne"].map((member) => ({
+    key: `v:${DIR}/members.ts#Other.${member}`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it",
+  })),
 ] }
 
 /** What the report says beside each function that ran. */

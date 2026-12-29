@@ -644,7 +644,8 @@ entries of the maps and sets. A change is a `shape` divergence, since the model 
 Node calls a declaration through the module export named by its oracle entry's
 `exportName`: its own name, except for a plain function declared `export default
 function f(..)` (a TSIR function with `defaultExport`, `tsir/0.12`, EL-COMP-005 §2),
-which the module exports only as `default`, so Node calls `default`; and except for a monomorphized instance `f__<key>`
+which the module exports only as `default`, so Node calls `default` (a member `C.m` of an `export default class C` is
+`default.m`, since another class may be exported as `C`, T-P6-643); and except for a monomorphized instance `f__<key>`
 (a TSIR function with `instanceOf`, `tsir/0.11`, EL-COMP-005 §2), which the
 module never exports: Node calls the export of its generic, `f`, or `default`
 when the module exports the generic as its default export, with the

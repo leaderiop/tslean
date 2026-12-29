@@ -1394,8 +1394,8 @@ function instanceOf(lowered: ReturnType<typeof lowerFunctionLike>, generic: stri
   return { ...lowered, function: { ...lowered.function, instanceOf: isDefault ? { name: generic, default: true } : { name: generic } } }
 }
 
-/** A plain function the module exports as its default export (`export default function f(..)`, `tsir/0.12`, T-P4-18): its
- * module export is `default`, not `f`, so DRT and the oracle tests call it through `default` (`exportNameOf`). `exported`
+/** A plain function the module exports as its default export (`export default function f(..)`, `tsir/0.12`, T-P4-18), or a member of a class
+ * that it exports so (T-P6-643): its module export is `default`, not `f`, so DRT and the oracle tests call it through `default` (`exportNameOf`). `exported`
  * stays `true` (ownership reads it as "unknown callers"). An instance carries the fact as `instanceOf.default` instead. */
 function defaultExport(lowered: ReturnType<typeof lowerFunctionLike>, isDefault: boolean): ReturnType<typeof lowerFunctionLike> {
   return !isDefault || "code" in lowered ? lowered : { ...lowered, function: { ...lowered.function, defaultExport: true } }
@@ -2063,6 +2063,7 @@ function lowerClass(
   if (lost !== undefined) return refuseClassWithItsRecord(ctx, statement, shape, name, typeId, rel, lost)
   const record = refusedOwnRecord(ctx, statement)
   const classExported = isExported(statement)
+  const isDefault = isDefaultExport(statement)
   // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused member is located and the others are still lowered, so every function the class puts in
   // the program has an outcome. A caller of the refused member is refused with it (`closeOverRefusedDependencies`,
@@ -2087,9 +2088,10 @@ function lowerClass(
       // An inherited member (T-P6-06) is the base's member over this class's record: its body is lowered again with `self` of
       // this record, read in the file that declares it (its spans and checker reads are that file's).
       const memberCtx = member.file === ctx.sf ? ctx : { ...ctx, sf: member.file }
-      const lowered = instance
+      const plain = instance
         ? withClassReceiver(memberCtx, { k: "instance", node: member.node, selfType }, () => lowerFunctionLike(memberCtx, member.node, `${name}.${member.key}`, rel, { selfId, selfType }, classExported))
         : withClassReceiver(memberCtx, { k: "static", node: member.node, className: name }, () => lowerFunctionLike(memberCtx, member.node, `${name}.${member.key}`, rel, undefined, classExported))
+      const lowered = defaultExport(plain, isDefault)
       if ("code" in lowered) {
         // The refusal surfaces in program.diagnostics, located, like a refused function's (the program dedupes a refusal
         // lowering already pushed).
@@ -2105,7 +2107,8 @@ function lowerClass(
   lowerMembers(shape.methods, true)
   lowerMembers(shape.getters, true)
   lowerMembers(shape.statics, false)
-  const constructed = lowerClassConstructor(ctx, statement, shape, name, typeId, rel, classExported)
+  const made = lowerClassConstructor(ctx, statement, shape, name, typeId, rel, classExported)
+  const constructed = made === undefined ? undefined : defaultExport(made, isDefault)
   if (constructed !== undefined) {
     const decl = `v:${rel}#${name}.constructor` as const
     if ("code" in constructed) {

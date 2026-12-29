@@ -102,7 +102,8 @@ generic of its name, and a call of it is refused. From `tsir/0.12`, a function t
 f(..)` carries `defaultExport: true` (T-P4-18), absent otherwise (never `false`): the module exports it as `default`,
 never as `f`, so a caller outside the module calls it through `default` (`exportNameOf`; DRT, EL-COMP-009 §8). It keeps
 `exported: true`. In every version the mark sits only on an `exported` function that is not an instance (a
-default-exported generic's instances carry `instanceOf.default` instead). A constant has a value expression. An external
+default-exported generic's instances carry `instanceOf.default` instead). A member `C.m` of a class whose statement is
+`export default class C` carries it too (T-P6-643), and its export is `default.m`: `export { D as C }` may stand beside it. A constant has a value expression. An external
 has a stable origin and signature. `externals` lists exactly the external ids
 the module's kept declarations call (`extCall`), each with its origin and
 checker-resolved signature. Every data field and collection is readonly.

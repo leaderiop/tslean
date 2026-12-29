@@ -490,10 +490,10 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   })
 
   it("a declaration that Node cannot call is not replayed: the row says why, without a finding, and Lean is asked about the others (T-P6-628)", () => {
-    const r = analyze(["--project", join(MEMBERS, "tsconfig.json")], {}, BUILDS_MS)
+    const r = building("--project", join(MEMBERS, "tsconfig.json"))
     expect(r.code).toBe(0)
     const object = "not replayed: the input is an object of the class `Low` by its fields, and only its constructor makes one"
-    const absent = (name: string) => `not replayed: Node finds no function \`${name}\` among the exports of the module`
+    const absent = (name: string) => `not replayed: the module does not export \`${name}\``
     const skipped = (reason: string) => ({ verdict: "unconfirmed", reason, replayStatus: "failed", lean: { k: "skipped", reason }, findings: [] })
     expect(rowOf(r.report, "Low.add", "no-fail")).toMatchObject({ ...skipped(object), input: { self: { rec: [["n", expect.anything()]] } } })
     expect(rowOf(r.report, "Low.twice", "no-fail")).toMatchObject(skipped(object))
@@ -506,13 +506,12 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
     // Static methods, and a function that takes an object of a class whose fields are all it has.
     for (const fn of ["Low.less", "Low.plain", "Low.of", "Low.from", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 10 }, leanOutcomes: { agree: 11, harness: 0, skipped: 10 } })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 14 }, leanOutcomes: { agree: 15, harness: 0, skipped: 14 } })
     expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
-    // Node says what is exported, not the text of the declaration: a list, another name, a default export, the instance of a generic function.
-    for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(rowOf(r.report, "renamed", "no-fail")).toMatchObject(skipped(absent("renamed")))
+    // Not every declaration says how it is exported: a list, another name, a default export, the instance of a generic function.
+    for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus", "renamed"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
     expect(rowOf(r.report, "Kept.less", "no-fail")).toMatchObject(skipped(object.replace("Low", "Kept")))
-    expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it under this name.\n`)
+    expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it.\n`)
     expect(r.stdout).toContain(`analyze:   2 (src/members.ts ignored, src/members.ts perhaps): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
     for (const blame of ["fault of ts-lean", "is not a function", "harness finding", "encoder bug", "drt --only"]) expect(r.stdout, blame).not.toContain(blame)
   })
@@ -534,26 +533,40 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(await leanOf({})).toMatchObject({ k: "diverge" })
   })
 
-  it("a function that Node does not find is a fault only where its own declaration exports it (T-P6-628)", async () => {
+  it("Node runs the declaration that is judged, or nothing: another one is exported under its name (T-P6-643)", () => {
+    const r = building("--project", join(MEMBERS, "tsconfig.json"))
+    const row = (module: string, fn: string): Row => r.report.functions.find((x) => x.module === `src/${module}.ts` && x.fn === fn && x.query === "no-fail")!
+    // `x - 1` is no integer for an infinite `x`; the function that has the name answers 1 or 2 for each.
+    const own = { verdict: "REFUTED", result: { actual: "+Inf" }, lean: { k: "agree" }, findings: [] }
+    for (const [module, fn] of [["names", "swapped"], ["default-class", "C.less"], ["default-name", "f"]] as const) expect(row(module, fn), `${module} ${fn}`).toMatchObject(own)
+    for (const fn of ["f", "C.less", "starred", "taken", "typed"]) {
+      expect(row("names", fn), fn).toMatchObject({ verdict: "unconfirmed", reason: `not replayed: the module does not export \`${fn}\``, findings: [] })
+      expect(row("names", fn), fn).not.toHaveProperty("result")
+    }
+    expect(r.report.summary).toMatchObject({ translationDivergences: 0 })
+  })
+
+  it("a function that Node does not find is a fault where its own declaration or a list exports it (T-P6-628, T-P6-643)", async () => {
     const modulePath = join(tmp(), "index.ts")
     writeFileSync(modulePath, "export const other = 1\n")
     const module = (await extract(join(LEAN_REPLAY, "tsconfig.json"), LEAN_REPLAY)).program.modules[0]!
     const declared = module.functions.find((f) => f.name === "wrong")!
-    const run = async (exported: boolean, leanReplay: "auto" | "off") => {
-      const target = openReplayTarget({ timeoutMs: 5000, leanReplay, oracle: () => ({ command: NODE, args: [FAKE], cwd: REPO }) })
+    const run = async (exported: boolean, leanReplay: "auto" | "off", listed: Readonly<Record<string, string>> = {}) => {
+      const target = openReplayTarget({ timeoutMs: 5000, leanReplay, listedExports: new Map([[module.path, new Map(Object.entries(listed))]]), oracle: () => ({ command: NODE, args: [FAKE], cwd: REPO }) })
       try {
         return await target.replay({ module, fn: { ...declared, exported }, modulePath, args: [3] })
       } finally {
         target.close()
       }
     }
-    const reason = "Node finds no function `wrong` among the exports of the module"
+    const reason = "the module does not export `wrong`"
     expect(await run(false, "auto")).toMatchObject({ ts: { k: "absent", reason }, lean: { k: "skipped", reason: `not replayed: ${reason}` } })
     expect(await run(false, "off")).toMatchObject({ ts: { k: "absent" }, lean: { k: "skipped", reason: "disabled" } })
     expect(await run(true, "auto")).toMatchObject({ ts: { k: "failed", reason: 'export "wrong" is not a function' }, lean: { k: "harness" } })
-    // A module that does not load says nothing of its exports.
+    expect(await run(false, "auto", { wrong: "right" })).toMatchObject({ ts: { k: "failed", reason: 'export "right" is not a function' }, lean: { k: "harness" } })
+    expect(await run(false, "auto", { other: "wrong" })).toMatchObject({ ts: { k: "absent", reason } })
     writeFileSync(modulePath, "throw new Error('stops here')\n")
-    expect(await run(false, "auto")).toMatchObject({ ts: { k: "failed", reason: expect.stringContaining("stops here") }, lean: { k: "harness" } })
+    expect(await run(false, "auto", { wrong: "wrong" })).toMatchObject({ ts: { k: "failed", reason: expect.stringContaining("stops here") }, lean: { k: "harness" } })
   })
 
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
@@ -643,7 +656,7 @@ describe("flags", () => {
     expect(skipClass("no oracle entry: TSL-E500")).toBe("no oracle entry")
     expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
     expect(skipClass("the replay did not run")).toBe("replay did not run")
-    expect(skipClass("not replayed: Node finds no function `f` among the exports of the module")).toBe("replay did not run")
+    expect(skipClass("not replayed: the module does not export `f`")).toBe("replay did not run")
     expect(skipClass("something else")).toBe("other")
   })
 })

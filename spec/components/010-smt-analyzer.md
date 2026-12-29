@@ -415,12 +415,18 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   none of its methods, and it may be one that no constructor makes. A static
   method whose first parameter is named `self` and has the type of its class
   looks the same in the TSIR and is treated the same. Then nothing runs.
-  Whether the module exports the declaration is Node's to say, since a list
-  `export { f }` and a default export do not show at the declaration: the call
-  is tried, and where Node finds no function of this name and the declaration
-  does not say `export` itself, the attempt is `absent`. (Where it does say
-  so, the missing function is `failed`, with a `harness` finding.) In all
-  these cases no other input is tried, and the row is unconfirmed with the
+- **Node runs the declaration that is judged (T-P6-643).** Its name is not
+  enough: with `export { g as f }` or `export * from` another module, the
+  export `f` is another function than the `f` of the module. A declaration
+  that says `export` itself has the export of EL-COMP-009 §8. For any other,
+  the front end reads the module's own statements `export { … }` without a
+  `from` and `export default f`, types left out, and Node is asked for the
+  first name that they give the declaration (`export { f as other }` is called
+  as `other`); a member or an instance is asked for by the name of its class
+  or its generic. A declaration that none of them names is `absent`, and
+  nothing runs. A name that Node then does not find is `failed`, with a
+  `harness` finding.
+- **Nothing ran.** In all these cases no other input is tried, and the row is unconfirmed with the
   reason `not replayed: <why>` and `replayStatus` `failed`; it shows the
   model's input when that decodes. Nothing went wrong, so nothing is called a
   fault of ts-lean. Any other static method is replayed like a function.

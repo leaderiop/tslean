@@ -74,6 +74,21 @@ export default class Positive {
   }
 }
 
+/** For the other modules this is `Positive`, and the class above has no name (T-P6-643). */
+class Other {
+  readonly value: number
+  constructor(value: number) {
+    this.value = value + 1
+  }
+  get isOne(): boolean {
+    return this.value !== 1
+  }
+  fail(): boolean {
+    return true
+  }
+}
+export { Other as Positive }
+
 /** No caller outside the module can make one. */
 class Hidden {
   readonly on: boolean

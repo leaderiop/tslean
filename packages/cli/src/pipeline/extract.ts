@@ -11,9 +11,12 @@ const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E2
 export const unreadAnnotations = (program: ExtractResult["program"]): readonly Diagnostic[] => program.diagnostics.filter((d) => SPEC_CODES.has(d.code))
 
 /** An extraction as the CLI reads it: the front's result, plus the candidate schema input domains of the project's
- * functions (`schemaInputDomains`, T-P5-07), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps
+ * functions (`schemaInputDomains`, T-P5-07) and the names in the export lists of its modules (T-P6-643), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps
  * those of the functions that were extracted and records them in the manifest. */
-export type CliExtractResult = ExtractResult & { readonly schemaDomains: readonly SchemaInputDomain[] }
+export type CliExtractResult = ExtractResult & {
+  readonly schemaDomains: readonly SchemaInputDomain[]
+  readonly listedExports: ReadonlyMap<string, ReadonlyMap<string, string>>
+}
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for
  * every error-category TypeScript diagnostic, `TSL-E002` without `strict`) and a project it could not open for

@@ -15,7 +15,7 @@ import { resolve } from "node:path"
 import { describeLean, describeNode, describeUndecided, openDifferentialProbe, oracleStartFailure, tooManyLines } from "@ts-lean/drt"
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
-import { programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirFunction, TsirType, ValueCodec } from "@ts-lean/tsir"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
@@ -140,7 +140,18 @@ export function noValue({ module, fn }: Pick<ReplayRequest, "module" | "fn">): s
   return self?.id === "l:self" && self.type.k === "ref" && self.type.decl === `t:${module.path}#${name}` ? `the input is an object of the class \`${name}\` by its fields, and only its constructor makes one` : undefined
 }
 
+/** The name under which Node has the declaration that the request is about, or undefined when the module exports it under none (T-P6-643): another
+ * declaration may be exported under its name (`export { g as f }`). */
+function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed: ReplayTargetOptions["listedExports"]): string | undefined {
+  if (fn.exported) return exportNameOf(fn)
+  const [local, ...member] = (fn.instanceOf?.name ?? fn.name).split(".")
+  const name = listed?.get(module.path)?.get(local!)
+  return name === undefined ? undefined : [name, ...member].join(".")
+}
+
 export interface ReplayTargetOptions {
+  /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
+  readonly listedExports?: ReadonlyMap<string, ReadonlyMap<string, string>>
   /** Per-call budget on each side (ms). */
   readonly timeoutMs: number
   /** The one encoder of the run (the program's type table). Default: each request's own module's table, which is
@@ -188,6 +199,11 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
+      const exportName = nodeNameOf(request, options.listedExports)
+      if (exportName === undefined) {
+        const reason = `the module does not export \`${request.fn.name}\``
+        return { ts: { k: "absent", reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` }, request: null, faults: [] }
+      }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
       const fn = "skipLean" in found ? drtFunctionOf(request) : found
       // The translator's refusal is `no oracle entry: <reason>`; an argument with no tsl-value form is the more specific
@@ -195,14 +211,8 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.
       const refusal = fn.refused === null ? undefined : `no oracle entry: ${fn.refused}`
       const skipLean = "skipLean" in found ? found.skipLean : refusal
-      const probed = await probeOf(request).run({ ...fn, refused: null, modulePath: resolve(request.modulePath) }, request.args, skipLean)
+      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: resolve(request.modulePath) }, request.args, skipLean)
       const run = replayRunOf(probed)
-      // Node decides, not the text: `export { f }` and a default export do not begin the statement of `f`, which is all that `exported` says. Of a
-      // declaration that does begin so, the missing function is a fault.
-      if (probed.ts.k === "runner" && probed.ts.cause === "not-callable" && !request.fn.exported) {
-        const reason = `Node finds no function \`${request.fn.name}\` among the exports of the module`
-        return { ...run, ts: { k: "absent", reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` } }
-      }
       // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
       return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
     },
