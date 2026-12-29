@@ -534,18 +534,34 @@ That the TypeScript answers so is known from a comparison alone. The row of each
 translated function and constant has `node: { compared, by, reason }`; any other
 row has `null`:
 
-- `itself`: the DRT ran it on cases (`by` and `reason` are `null`);
+- `itself`: the DRT ran it on cases and Node agreed (`by` and `reason` are `null`);
+- `refuted` (T-P6-607): Node answered otherwise than the model. `reason` has the kind, the arguments and the
+  command that shows it again. A theorem that rests on it has the boundary `fidelity-refuted` (§3);
 - `through`: only `by`, which reaches it over `deps`, was run. `reason` says why it
   was not run itself. The cases were made for `by`, and need not reach each part
   of it;
-- `never`: neither. A theorem about it has the boundary `not-compared` (§3).
+- `never`: neither, or it ran and nothing can be said. A theorem about it has the boundary `not-compared` (§3).
+
+**What a report of the DRT says of a function** is judged by one rule, for `verify` and for §7
+alike (`readDrt`, `judgeFidelity`). A confirmed divergence of the report's list refutes it: a `fault` stands only
+there, and a count without a record refutes too. Nothing is said of a function, whatever else agreed, that
+
+- has a divergence that the re-run did not confirm (`flaky`), or a harness failure: also a function that was *not judged*
+  (EL-COMP-009 §8.3);
+- is of a module that still held a timer or a request when the runner stopped waiting: what it did later nobody saw;
+- ran while the oracle's answers could not be told apart (a harness record of no function);
+- had every case outside the model, or is of another text of the module.
+
+The other warnings of the DRT report say how much was compared and take nothing away: cases outside the model, a clock read, a
+value not compared beyond its bound, cases cut short. `through` counts from a function that agreed only: a refuted one, or one
+of which nothing is said, says nothing of what it calls.
 
 `reason` is that of the DRT report for a declaration it does not run (`not
 exported`, no codec for a type of it), or: the project has no DRT report; the
 report cannot be read; it is of another text of the module; no case of the
 function counts; it is a constant, which only a function that reads it can test.
 The printed row has `compared with Node only through <function>` or `never
-compared with Node: <reason>`; a row with neither was compared itself.
+compared with Node: <reason>`, or `REFUTED BY NODE: <reason>`; a row with none of them was compared itself.
 
 ## 3. Theorems and claim levels
 
@@ -976,6 +992,13 @@ never compared with Node" (a theorem about two functions stands at both),
 the summary line counts such theorems (`summary.provenNotCompared`), and the
 register entry `b:not-compared` gives the reason.
 
+**What Node refutes (T-P6-607).** `boundaries` holds `fidelity-refuted` when a declaration that the theorem is about, or that
+one of these reaches over `deps`, is `refuted` (§2.3). The theorem still holds of the Lean model, so its `status` does not
+change, and the model is wrong about the program: the verdict of the report is `fail`, with every step passed. The printed row
+is `PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in <functions>`, and the last line says of how many theorems Node refutes
+something. With `--gate` too, one line for each refuted declaration names the divergence and the theorems that rest on it. Where
+none does, the report passes, and the command fails under `--gate` only.
+
 **What a stop can hide (T-P6-593).** The model can stop where Node throws and goes on in a `catch`:
 
 ```ts
@@ -1374,7 +1397,7 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
   counts and divergence records of the declaration and from the oracle
   replays of its smt rows (a replay where the Lean oracle disagreed with the
   real TypeScript refutes the fidelity), otherwise `untested` with its
-  reason (not run, flaky, harness failure, every case outside the model).
+  reason (not run, flaky, harness failure, every case outside the model, a module that still held a timer: §2.3).
   TESTED(K, seed) is defined by EL-COMP-009 §8.6: K is the declaration's
   agreeing cases (`ok + throw`), never its out-of-model ones (printed as a
   parameter), the seed is the run seed, and it requires K ≥ 1 and no
@@ -1400,7 +1423,7 @@ declaration row records verify's `modelFault` and `stops`, and the two agree: `p
 and the register holds the `model-boundary` entry `b:model-fault` iff a function may stop
 or a theorem has the boundary; `fidelity-refuted` is re-derived from
 the fidelity headlines of what it reaches, and `not-compared` from the fidelity
-of the functions that reach what it is about (verify's own judgement of it is
+of the functions that reach what it is about (verify's own judgement of both is
 replaced: it read another DRT report). Its `assumed` (sorted, unique, all
 in the register) is exactly the union of the `assumed` register ids of the
 declarations it reaches plus theorem-scoped `external-hypothesis` entries, and

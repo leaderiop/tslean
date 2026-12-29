@@ -1320,8 +1320,14 @@ export function cutShortWarning(key: string, cut: number, timeoutMs: number): st
   return `${key}: ${CONFIRMED_ENDLESS} cases had no end within ${seconds(timeoutMs * RETRY_FACTOR)}, so the others were not given that long: ${cut} more had no end and ${one ? "was" : "were"} stopped early (after ${seconds(shortLimit(timeoutMs))}, or ${seconds(timeoutMs)} at most). ${one ? "It counts" : "They count"} as having no end, though a slow answer is possible. To give every case the full time: ts-lean drt --only ${key} --full-limits`
 }
 
+/** The `key` of a harness record about the oracle and not about one function. */
+export const ORACLE_RECORD = "(oracle)"
+
+/** The module of a {@link pendingWarning}, or null: what its functions did after the bound nobody saw, so no reader counts them as compared (T-P6-607). */
+export const pendingModule = (warning: string): string | null => /^(.*): still holds \d+ pending timer\(s\)\/request\(s\) after the \d+ ms settle bound;/.exec(warning)?.[1] ?? null
+
 /** Whether a warning is one of the two observability warnings (a runner fault under FAULT_SEVERITY `warning`, a pending module): `mergeReports` keeps them. */
-export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT_WARNING) || / pending timer\(s\)\/request\(s\) after the \d+ ms settle bound;/.test(w)
+export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT_WARNING) || pendingModule(w) !== null
 
 /** The number of cases a function gets (one for a nullary function or a
  * constant: it has exactly one input). */
@@ -1882,7 +1888,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   }
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
   const harness = ran.flatMap((f) => runs.get(f.key)!.harness)
-  if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: tooManyLines(unsolicited) })
+  if (unsolicited > 0) harness.push({ key: ORACLE_RECORD, caseIndex: -1, input: [], detail: tooManyLines(unsolicited) })
   // Every domain of a declaration this run read: a run one from its cases, a not-run one with none checked. A shard
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))

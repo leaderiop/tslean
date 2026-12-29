@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { moduleHash } from "@ts-lean/tsir"
 import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
-import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
-import { assembleReport, fixtureDeviations, reportDigest, textSummary, validateReport } from "../src/commands/verify.ts"
+import { DRT_REPORT_FORMAT, ORACLE_RECORD, pendingWarning } from "@ts-lean/drt"
+import { assembleReport, exitCode, fixtureDeviations, reportDigest, textSummary, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lean/index.ts"
 import { combineTslC3, outcomeDeclarations, realmReliance, reportDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
@@ -388,6 +388,83 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     const both = [["model-fault", "not-compared"], ["model-fault", "not-compared"]]
     expect(of([row(f, 4)], "0".repeat(64))).toMatchObject({ boundaries: both, proven: 1 })
     expect(of(null)).toMatchObject({ boundaries: both, proven: 1, why: expect.stringContaining("this project has no DRT report") })
+  })
+
+  describe("what Node refuted, and what was not judged (T-P6-607)", () => {
+    const [f, g] = [`v:${path}#f`, `v:${path}#g`] // f calls g, g calls nothing
+    const row = (key: string, more: object = {}) => ({ key, ok: 200, throw: 0, outOfModel: 0, divergences: 0, harness: 0, ...more })
+    const divergence = (key: string, more: object = {}) => ({ key, kind: "ok/ok", status: "confirmed", input: [{ int: "3" }], replay: "ts-lean drt --only it", ...more })
+    const all = (doc: object, theorems = ctx.intro.theorems) => {
+      const drt = { report: "pr.json", doc: { format: DRT_REPORT_FORMAT, profile: "pr", seed: 1, modules: [{ path, tsirHash: moduleHash(mod) }], functions: [row(f), row(g)], ...doc } }
+      const report = assembleReport({ ...ctx, intro: { ...ctx.intro, theorems }, drt } as Parameters<typeof assembleReport>[0], steps) as Record<string, unknown> & { verdict: string; declarations: Parameters<typeof reportDeclarations>[1]; theorems: { boundaries: string[] }[] }
+      expect(validateReport(report)).toEqual([])
+      const counted = reportDeclarations(ctx.manifest as Parameters<typeof reportDeclarations>[0], report.declarations)
+      const text = (gate: boolean): string => textSummary(report, gate, tslC3(counted), realmReliance(counted, ctx.manifest.realmReliances))
+      const node = (id: string) => (report.declarations as unknown as { id: string; node: unknown }[]).find((d) => d.id === id)!.node
+      return { report, text, node, boundaries: report.theorems.map((t) => t.boundaries.filter((b) => b !== "model-fault")), codes: [exitCode(report, false), exitCode(report, true)] }
+    }
+
+    it("a theorem about it says so in its line, and verify fails for that reason", () => {
+      const got = all({ functions: [row(f, { ok: 0, divergences: 200 }), row(g)], divergences: [divergence(f)] })
+      expect(got.boundaries).toEqual([["fidelity-refuted"], []])
+      expect(got).toMatchObject({ report: { verdict: "fail" }, codes: [1, 1] })
+      expect(got.node(f)).toEqual({ compared: "refuted", by: null, reason: 'ok/ok on [{"int":"3"}] (ts-lean drt --only it)' })
+      expect(got.text(false)).toContain("TsLeanProofs.Probe.f_ok: PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in f · rests on")
+      expect(got.text(false)).not.toContain("g_sorry: UNPROVEN OF")
+      for (const gate of [false, true]) {
+        expect(got.text(gate)).toContain(`verify: REFUTED BY NODE: ${f}: ok/ok on [{"int":"3"}] (ts-lean drt --only it); theorems that rest on it: TsLeanProofs.Probe.f_ok\n`)
+        expect(got.text(gate)).toContain("verify: verdict fail: Node refutes what 1 of 2 theorems rest on")
+      }
+    })
+
+    it("so does one that only calls it; and what a refuted function calls was compared by nothing", () => {
+      const callee = all({ functions: [row(f), row(g, { divergences: 1 })], divergences: [divergence(g)] })
+      expect(callee.boundaries).toEqual([["fidelity-refuted"], ["fidelity-refuted"]])
+      expect(callee.text(false)).toContain("f_ok: PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in g ·")
+      const caller = all({ functions: [row(f, { divergences: 1 })], notRun: [{ key: g, reason: "not exported" }], divergences: [divergence(f)] })
+      expect(caller.boundaries).toEqual([["fidelity-refuted"], ["not-compared"]])
+      expect(caller.node(g)).toEqual({ compared: "never", by: null, reason: "not exported" })
+    })
+
+    it("one that no theorem rests on is listed, and fails under --gate", () => {
+      const got = all({ functions: [row(f, { divergences: 1 }), row(g)], divergences: [divergence(f)] }, ctx.intro.theorems.slice(1))
+      expect(got).toMatchObject({ report: { verdict: "pass" }, codes: [0, 1] })
+      expect(got.text(false)).toContain("no theorem rests on it, but verify --gate fails for it")
+      expect(got.text(true)).toContain("no theorem rests on it, and --gate fails for it")
+      expect(all({}, ctx.intro.theorems.slice(1)).codes).toEqual([0, 0])
+    })
+
+    it.each<[string, object, string | null, string]>([
+      ["a fault, which only the list of the report has", { divergences: [divergence(f, { kind: "fault", input: [] })] }, "refuted", "fault on [] (ts-lean drt --only it)"],
+      ["a count of divergences without a record", { functions: [row(f, { divergences: 2 }), row(g)] }, "refuted", "no record on [] (the report counts 2 and has no record of one)"],
+      ["a confirmed divergence beside a flaky one", { divergences: [divergence(f, { status: "flaky" }), divergence(f)] }, "refuted", 'ok/ok on [{"int":"3"}] (ts-lean drt --only it)'],
+      ["a flaky divergence", { divergences: [divergence(f, { status: "flaky" })] }, "never", "1 flaky divergence: not reproduced on replay"],
+      ["harness failures beside cases that agree", { functions: [row(f, { ok: 199, harness: 1 }), row(g)] }, "never", "1 harness failure"],
+      ["a function that was not judged", { functions: [row(f, { ok: 0, harness: 200 }), row(g)], harness: [{ key: f, caseIndex: -1, input: [], detail: "not judged: why" }] }, "never", "200 harness failures: not judged: why"],
+      ["a harness record that the count leaves out", { harness: [{ key: f, caseIndex: 0, input: [], detail: "why" }] }, "never", "1 harness failure: why"],
+      ["answers of the oracle that belong to no question", { harness: [{ key: ORACLE_RECORD, caseIndex: -1, input: [], detail: "3 lines too many" }] }, "never", "3 lines too many"],
+      ["a timer that the module still held", { warnings: [pendingWarning(path, 2)] }, "never", pendingWarning(path, 2)],
+      ["a timer of another module", { warnings: [pendingWarning("apps/other.ts", 2)] }, "itself", ""],
+      ["another warning", { warnings: [`${f}: 60 % of the cases are outside the model`] }, "itself", ""],
+      ["every case outside the model", { functions: [row(f, { ok: 0, outOfModel: 200 }), row(g)] }, "never", "every one of 200 cases was outside the model"],
+      ["another text of the module", { modules: [{ path, tsirHash: "0".repeat(64) }], divergences: [divergence(f)] }, "never", "pr.json is of another text of apps/probe.ts"],
+    ])("%s", (_, doc, compared, reason) => {
+      const got = all(doc)
+      expect(got.node(f)).toEqual({ compared, by: null, reason: reason === "" ? null : reason })
+      expect(got.boundaries[0]).toEqual(compared === "refuted" ? ["fidelity-refuted"] : compared === "never" ? ["not-compared"] : [])
+      expect(got.report.verdict).toBe(compared === "refuted" ? "fail" : "pass")
+    })
+
+    it("a report that leaves the boundary out, or passes with it, is refused", () => {
+      const forged = (change: (r: { verdict: string; theorems: { boundaries: string[] }[] }) => void): string[] => {
+        const report = structuredClone(all({ divergences: [divergence(f)] }).report)
+        change(report)
+        return validateReport(report)
+      }
+      expect(forged((r) => { r.verdict = "pass" })).toEqual([expect.stringContaining("report.verdict: must be pass exactly when")])
+      expect(forged((r) => { r.theorems[0]!.boundaries = ["model-fault"] })).toEqual([expect.stringContaining("report.theorems[0].boundaries: fidelity-refuted stands exactly where")])
+      expect(forged((r) => { r.theorems[1]!.boundaries.push("fidelity-refuted") })).toEqual([expect.stringContaining("report.theorems[1].boundaries: fidelity-refuted stands exactly where")])
+    })
   })
 
   it("a theorem about a constant that was never compared with Node says so, and not when a compared function reads it (T-P6-411)", () => {

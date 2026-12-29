@@ -101,6 +101,13 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   of the system, or from another container, it cannot tell, and says what to remove. A process
   that the library leaves running can still write there afterwards.
 
+**A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
+`.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is
+about the function, or about one that calls it, stands as `PROVEN OF THE LEAN MODEL ONLY, REFUTED
+BY NODE in <function>`, and the verdict is `fail` (exit 1) though every step passed. A refuted function that no
+theorem rests on is listed, and fails under `--gate` only. A project has no DRT report, so none of its functions is
+compared, and `verify` says so.
+
 **An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When
 the translator meets an error of its own in a function or a constant, it refuses
 that declaration with `TSL-E599`, prints `ts-lean internal error: TSL-E599
@@ -393,7 +400,9 @@ produced for another TSIR (stale, per module), lists contradictions and the
 `fidelity-refuted` boundary, and fails its verdict on any of them. A theorem
 about a function that was never compared with Node stays PROVEN and gets the
 boundary `not-compared`: it holds of the Lean model, which nothing checked
-against your TypeScript there. One that may be true only because the model
+against your TypeScript there. So does one about a function whose comparison
+says nothing: a harness failure, a divergence that did not come again, or a timer
+that its module still held at the end. One that may be true only because the model
 stopped gets `stop-unseen`; the command names each of them. Two runs on
 the same inputs write identical bytes. The `bench.entries` of an smt report made
 with `--bench` are checked (a forged entry fails the verdict) but not listed: the

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { CALLERS_ID, callerInputs } from "../src/caller-inputs.ts"
+import type { Judgement } from "../src/claims.ts"
 import { validateReport } from "../src/commands/verify.ts"
 import { comparisonProblems, comparisonText, comparisonsOf } from "../src/node-comparison.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -437,17 +438,20 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
     it("a row says whether Node ran it, only a caller, or neither, and why", () => {
       const rows = ["f", "g", "h", "k", "n", "old"].map((x) => ({ id: `v:${x === "old" ? "b" : "a"}.ts#${x}`, kind: x === "k" ? "constant" : "function" }))
       const doc = { functions: [{ key: "v:a.ts#f" }, { key: "v:a.ts#n" }], notRun: [{ key: "v:a.ts#g", reason: "not exported" }, { key: "v:a.ts#h", reason: "no oracle: a Date" }] }
-      const of = (d: unknown) => comparisonsOf(rows, new Map([["v:a.ts#f", "v:a.ts#f"], ["v:a.ts#g", "v:a.ts#f"]]), { report: "pr.json", doc: d }, (x) => x.startsWith("v:b.ts"))
+      const of = (d: unknown) => comparisonsOf(rows, new Map([["v:a.ts#f", "v:a.ts#f"], ["v:a.ts#g", "v:a.ts#f"]]), { report: "pr.json", doc: d }, (x) => x.startsWith("v:b.ts"), new Map(judged))
+      const judged: [string, Judgement][] = [["v:a.ts#n", { level: "untested", reason: "no case ran" }]]
       const texts = (d: unknown): string[] => [...of(d).values()].map(comparisonText)
       expect(texts(doc)).toEqual([
         "",
         " · compared with Node only through f",
         " · never compared with Node: no oracle: a Date",
         " · never compared with Node: a constant: only a function that reads it is run",
-        " · never compared with Node: no case of it in pr.json counts",
+        " · never compared with Node: no case ran",
         " · never compared with Node: pr.json is of another text of b.ts",
       ])
       expect(of(doc).get("v:a.ts#g")).toEqual({ compared: "through", by: "v:a.ts#f", reason: "not exported" })
+      judged.push(["v:a.ts#g", { level: "REFUTED", witness: { source: "drt", kind: "ok/ok", input: [{ int: "3" }], replay: "ts-lean drt" } }])
+      expect(texts(doc)[1]).toBe(' · REFUTED BY NODE: ok/ok on [{"int":"3"}] (ts-lean drt)')
       expect(texts(null)[2]).toBe(" · never compared with Node: pr.json cannot be read")
       expect(texts({ functions: [], notRun: [] })[2]).toBe(" · never compared with Node: pr.json does not name it")
     })

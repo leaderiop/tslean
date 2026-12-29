@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { decodeNumber, fromJson } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
+import { pendingWarning } from "@ts-lean/drt"
 
 import { HASH_A, STOP, build, combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
@@ -1017,6 +1018,22 @@ describe("combineClaims: contradictions, freshness, the cross-property boundary,
     expect(t.boundaries).toEqual([FIDELITY_REFUTED_BOUNDARY, "model-fault"])
     expect(d.verdictReasons.some((r) => r.includes(`carries the boundary ${FIDELITY_REFUTED_BOUNDARY}`))).toBe(true)
     expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("a boundary that verify took from another DRT report is judged again; a pending timer and a harness record count here too (T-P6-607)", () => {
+    const old = build((w) => { w.verify.theorems[0].boundaries = ["fidelity-refuted", "model-fault"] })
+    expect(decl(old, "v:a.ts#f").theorems[0].boundaries).toEqual(["model-fault"])
+    expect(claimInvariants(plain(old))).toEqual([])
+    const pending = build((w) => { w.drt.warnings = [pendingWarning("a.ts", 1)] })
+    expect(decl(pending, "v:a.ts#f").fidelity.headline).toEqual({ level: "untested", reason: pendingWarning("a.ts", 1) })
+    expect(decl(pending, "v:a.ts#f").theorems[0].boundaries).toEqual(["model-fault", "not-compared"])
+    expect(claimInvariants(plain(pending))).toEqual([])
+    const lost = build((w) => { w.drt.harness = [{ key: "v:a.ts#f", caseIndex: -1, input: [], detail: "not judged: why" }] })
+    expect(decl(lost, "v:a.ts#f").fidelity.headline).toEqual({ level: "untested", reason: "1 harness failure: not judged: why" })
+    for (const k of ["unseen", "harnessDetail"]) {
+      const forged = plain(pending)
+      decl(forged, "v:a.ts#f").fidelity.evidence.drt[k] = 1
+      expect(claimInvariants(forged).some((m) => m.includes(`${k}: not a string`)), k).toBe(true)
+    }
   })
   it("copies D-06 replay findings, and an oracle replay that diverged makes the fidelity REFUTED (smt-replay-oracle)", () => {
     const d = build(

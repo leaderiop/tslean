@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt"
 import type { DrtReport, FunctionReport, NotRun } from "@ts-lean/drt"
 import { describe, expect, it, vi } from "vitest"
-import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations } from "../src/claims.ts"
+import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations, testedDeclarations } from "../src/claims.ts"
 import { NOTHING_COMPARED_EXIT, comparedLines, exitOf, exitOfBoth, owed, runDrtCommand, verdictLine } from "../src/commands/drt.ts"
 import { renderSummary } from "../src/commands/report.ts"
 import { comparedFunctions, staleComparison } from "../src/commands/verify.ts"
@@ -151,11 +151,13 @@ describe("a declaration is compared by itself or through a compared one that cal
   it("verify reads the compared functions of a report of this format that ran on the TSIR it verifies", () => {
     const now = new Map([["a.ts", "1"], ["b.ts", "2"]])
     const doc = { format: DRT_REPORT_FORMAT, modules: [{ path: "a.ts", tsirHash: "1" }, { path: "b.ts", tsirHash: "old" }], functions: [ran("v:a.ts#f"), outside("v:a.ts#g"), ran("v:a.ts#d", { ok: 0, divergences: 1 }), ran("v:b.ts#h")] }
-    const left = (d: unknown): string[] => [...notComparedDeclarations(["v:a.ts#f", "v:a.ts#g", "v:a.ts#d", "v:b.ts#h", "v:c.ts#new"], comparedFunctions(d, now).compared, new Map([["v:a.ts#d", ["x:lib"]]]), comparedFunctions(d, now).isStale)]
-    expect(left(doc)).toEqual(["v:a.ts#g", "v:b.ts#h", "v:c.ts#new"])
+    const left = (d: unknown): string[] => [...notComparedDeclarations(["v:a.ts#f", "v:a.ts#g", "v:a.ts#d", "v:b.ts#h", "v:c.ts#new"], testedDeclarations(comparedFunctions(d, now).fidelity), new Map([["v:a.ts#d", ["x:lib"]]]), comparedFunctions(d, now).isStale)]
+    // `d` was refuted: that is no comparison that agreed, and `verify` gives it a boundary of its own (T-P6-607).
+    expect(left(doc)).toEqual(["v:a.ts#g", "v:a.ts#d", "v:b.ts#h", "v:c.ts#new"])
+    expect(comparedFunctions(doc, now).fidelity.get("v:a.ts#d")?.level).toBe("REFUTED")
     // `f` calls a function of the changed module: Node and Lean ran another one.
     const calls = comparedFunctions({ ...doc, modules: doc.modules }, now)
-    expect([...notComparedDeclarations(["v:a.ts#f", "v:b.ts#h"], calls.compared, new Map([["v:a.ts#f", ["v:b.ts#h"]]]), calls.isStale)]).toEqual(["v:a.ts#f", "v:b.ts#h"])
+    expect([...notComparedDeclarations(["v:a.ts#f", "v:b.ts#h"], testedDeclarations(calls.fidelity), new Map([["v:a.ts#f", ["v:b.ts#h"]]]), calls.isStale)]).toEqual(["v:a.ts#f", "v:b.ts#h"])
     for (const none of [{ ...doc, format: "tsl-drt-report/1" }, null, undefined]) expect(left(none)).toHaveLength(5)
   })
 

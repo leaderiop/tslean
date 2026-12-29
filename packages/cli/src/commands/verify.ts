@@ -10,14 +10,13 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
-import type { InputDomainEvidence, TheoremBoundary } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
+import type { InputDomainEvidence, Judgement, TheoremBoundary } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput, CallerState } from "../caller-inputs.ts"
-import { comparisonProblems, comparisonText, comparisonsOf } from "../node-comparison.ts"
+import { comparisonProblems, comparisonText, comparisonsOf, refutedUnder } from "../node-comparison.ts"
 import type { NodeComparison } from "../node-comparison.ts"
-import { DRT_REPORT_FORMAT, wasCompared } from "@ts-lean/drt"
-import type { FunctionReport } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
@@ -302,14 +301,15 @@ export function inputDomainEvidence(report: string, doc: unknown, domain: { read
   }
 }
 
-/** The functions that a DRT report compared with Node (T-P6-411): each has a case with an answer on both sides. `isStale` says whether a
- * declaration is of a module that the report did not run on the TSIR verified now. No function without a report, or with one of another
- * format. */
-export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, string>): { readonly compared: readonly string[]; readonly isStale: (id: string) => boolean } {
+/** What a DRT report says of each function that it ran, judged by the one rule (claims.judgeFidelity, T-P6-607). `isStale` says whether a declaration is of a
+ * module that the report did not run on the TSIR verified now: nothing is said of it. Nothing without a report, or with one of another format. */
+export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, string>): { readonly fidelity: ReadonlyMap<string, Judgement>; readonly isStale: (id: string) => boolean } {
   const o = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
-  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return { compared: [], isStale: () => true }
+  if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return { fidelity: new Map(), isStale: () => true }
   const fresh = new Set(doc.modules.filter(o).filter((m) => typeof m.path === "string" && modules.get(m.path) === m.tsirHash).map((m) => m.path))
-  return { compared: (doc.functions as readonly FunctionReport[]).filter((f) => o(f) && wasCompared(f)).map((f) => f.key), isStale: (id) => moduleOf(id) !== "" && !fresh.has(moduleOf(id)) }
+  const isStale = (id: string): boolean => moduleOf(id) !== "" && !fresh.has(moduleOf(id))
+  const { functions, evidenceOf } = readDrt(doc)
+  return { fidelity: new Map([...functions.keys()].filter((id) => !isStale(id)).map((id) => [id, judgeFidelity(evidenceOf(id), [])])), isStale }
 }
 
 /** What to say, and to do, where the DRT report ran on another TSIR of a module than the one verified now: its comparisons with Node
@@ -615,8 +615,10 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const kernelChecked = ctx.intro?.kernel.ok === true
   const drt = comparedFunctions(ctx.drt?.doc, new Map(ctx.modules.map((m) => [m.path as string, moduleHash(m)])))
   const runnable = rows.filter((r) => (r.kind === "function" || r.kind === "constant") && r.translation.status === "translated")
-  const comparisons = comparisonsOf(runnable, comparedThrough(drt.compared, new Map(rows.map((r) => [r.id, r.deps])), drt.isStale), ctx.drt ?? null, drt.isStale)
+  const depsOf = new Map(rows.map((r) => [r.id, r.deps]))
+  const comparisons = comparisonsOf(runnable, comparedThrough(testedDeclarations(drt.fidelity), depsOf, drt.isStale), ctx.drt ?? null, drt.isStale, drt.fidelity)
   for (const r of runnable) r.node = comparisons.get(r.id)!
+  const refuted = refutedUnder(rows)
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
   const trusted = ctx.proofBuild?.wall === false
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
@@ -669,7 +671,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       reads,
       hides: t.hides,
       full: t.full,
-      boundaries: [...(fault ? [MODEL_FAULT_BOUNDARY] : []), ...(fault && !t.inNode ? [STOP_UNSEEN_BOUNDARY] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
+      boundaries: [...(fault ? [MODEL_FAULT_BOUNDARY] : []), ...(fault && !t.inNode ? [STOP_UNSEEN_BOUNDARY] : []), ...(refuted(about).length > 0 ? [FIDELITY_REFUTED_BOUNDARY] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
       statement: t.statement,
     }
   })
@@ -719,7 +721,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
 
   const count = <T,>(xs: readonly T[], p: (x: T) => boolean): number => xs.filter(p).length
-  const verdict = steps.every((s) => s.status === "pass") ? "pass" : "fail"
+  const verdict = steps.every((s) => s.status === "pass") && !theorems.some((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)) ? "pass" : "fail"
   return {
     format: REPORT_FORMAT,
     verdict,
@@ -880,6 +882,10 @@ export function validateReport(report: unknown): string[] {
     })
   }
   const stepNames = ["extract", "translate", "build", "audit", "theorems"]
+  // The rows and theorems of another shape are refused below, and nothing is concluded from them here.
+  const rowsRead = (Array.isArray(report.declarations) ? report.declarations : []).filter((d): d is DeclRow => obj(d) && typeof d.id === "string" && Array.isArray(d.deps))
+  const under = refutedUnder(rowsRead)
+  const refuted = new Set((Array.isArray(report.theorems) ? report.theorems : []).filter((t) => obj(t) && Array.isArray(t.about) && under(t.about as string[]).length > 0))
   if (!Array.isArray(report.steps)) problems.push("report.steps: not an array")
   else {
     if (JSON.stringify(report.steps.map((s) => (obj(s) ? s.step : null))) !== JSON.stringify(stepNames)) problems.push(`report.steps: must be exactly ${stepNames.join(", ")} in order`)
@@ -891,7 +897,7 @@ export function validateReport(report: unknown): string[] {
       else s.failures.forEach((f, j) => failureOk(`report.steps[${i}].failures[${j}]`, f))
     })
     const allPass = report.steps.every((s) => obj(s) && s.status === "pass")
-    if ((report.verdict === "pass") !== allPass) problems.push("report.verdict: must be pass exactly when every step passed")
+    if ((report.verdict === "pass") !== (allPass && refuted.size === 0)) problems.push("report.verdict: must be pass exactly when every step passed and Node refuted nothing that a theorem rests on")
   }
   const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "provenUnderKeyedReads", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
   if (keys("report.summary", report.summary, summaryKeys, ["conditional"])) {
@@ -957,6 +963,7 @@ export function validateReport(report: unknown): string[] {
     const bounds = Array.isArray(t.boundaries) ? t.boundaries.map(String) : []
     for (const b of bounds) if (!Object.hasOwn(BOUNDARY_WORDS, b)) problems.push(`${at}.boundaries: ${b} is not ${Object.keys(BOUNDARY_WORDS).join(" or ")}`)
     if (bounds.includes(STOP_UNSEEN_BOUNDARY) && !bounds.includes(MODEL_FAULT_BOUNDARY)) problems.push(`${at}.boundaries: ${STOP_UNSEEN_BOUNDARY} without ${MODEL_FAULT_BOUNDARY}`)
+    if (bounds.includes(FIDELITY_REFUTED_BOUNDARY) !== refuted.has(t)) problems.push(`${at}.boundaries: ${FIDELITY_REFUTED_BOUNDARY} stands exactly where a declaration that the theorem reaches is refuted by Node`)
     str(`${at}.statement`, t.statement)
     if (!Array.isArray(t.hypotheses)) problems.push(`${at}.hypotheses: not an array`)
     else t.hypotheses.forEach((h, j) => {
@@ -991,13 +998,14 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       lines.push(`  ${lean}${f.message}${f.theorem === null ? "" : ` [in ${f.theorem}]`}${at}`)
     }
   }
+  const refuted = refutedUnder(report.declarations as readonly DeclRow[])
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
     const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly boundaries: readonly TheoremBoundary[] }[]
     const kindOf = new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.kind]))
     const declOf = new Map((report.declarations as readonly DeclRow[]).map((d) => [d.id, d]))
     const stopping = (about: readonly string[]): string[] => [...new Set(about.flatMap((id) => [id, ...(declOf.get(id)?.deps ?? [])]))].filter((id) => (declOf.get(id)?.modelFault ?? "none") !== "none").sort(byString).map(idName)
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status}${refuted(t.about).length === 0 ? "" : ` OF THE LEAN MODEL ONLY, REFUTED BY NODE in ${refuted(t.about).map(idName).join(", ")}`} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
@@ -1027,6 +1035,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (t.hides.length === 0) continue
     lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
+  pushAll(lines, refutedDeclarations(report).map(({ id, reason, theorems }) => `verify: REFUTED BY NODE: ${id}: ${reason}; ${theorems.length > 0 ? `theorems that rest on it: ${theorems.join(", ")}` : `no theorem rests on it, ${gate ? "and --gate fails for it" : "but verify --gate fails for it"}`}`))
   pushAll(lines, boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
   if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
@@ -1052,7 +1061,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
   lines.push(`verify: ${realmRelianceLine(realm)}`)
   const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
-  lines.push(`verify: verdict ${String(report.verdict)}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
+  const refutedCount = (report.theorems as readonly { readonly boundaries: readonly TheoremBoundary[] }[]).filter((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)).length
+  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
   return lines.join("\n")
 }
 
@@ -1062,6 +1072,17 @@ function writeReport(path: string, report: unknown): string {
   writeFileSync(path, text, "utf8")
   return text
 }
+
+/** Each declaration that Node refuted, how, and the theorems that rest on it. */
+function refutedDeclarations(report: Record<string, unknown>): readonly { readonly id: string; readonly reason: string; readonly theorems: readonly string[] }[] {
+  const rows = report.declarations as readonly DeclRow[]
+  const under = refutedUnder(rows)
+  const theorems = (report.theorems as readonly { readonly name: string; readonly about: readonly string[] }[]).map((t) => ({ name: t.name, under: under(t.about) }))
+  return rows.flatMap((d) => (d.node?.compared !== "refuted" ? [] : [{ id: d.id, reason: d.node.reason!, theorems: theorems.filter((t) => t.under.includes(d.id)).map((t) => t.name) }]))
+}
+
+/** The report is the same with and without `--gate`, so a refuted function that no theorem rests on fails only the command. */
+export const exitCode = (report: Record<string, unknown>, gate: boolean): 0 | 1 => (report.verdict === "pass" && !(gate && refutedDeclarations(report).length > 0) ? 0 : 1)
 
 export const DIGEST_FORMAT = "tsl-report-digest/0"
 
@@ -1132,7 +1153,7 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
     else if (stale !== null) console.log(stale)
   }
   console.log(`verify: report ${args.report}${args.digest === undefined ? "" : `, digest ${args.digest}`}`)
-  return { code: report.verdict === "pass" ? 0 : 1, report }
+  return { code: exitCode(report, args.gate), report }
 }
 
 /** What `runVerify` takes from outside: the Lean toolchain of the run (version-checked against the root), or an

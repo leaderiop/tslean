@@ -7,12 +7,11 @@ import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeRe
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
 import { idModule, moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import { claimInvariants, judgeFidelity } from "../src/claims.ts"
+import { claimInvariants, judgeFidelity, readDrt } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { parseDrtArgs, pinLines, runDrtCommand, summaryLine } from "../src/commands/drt.ts"
-import { comparedFunctions } from "../src/commands/verify.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 
@@ -566,8 +565,12 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(of("v:src/m.ts#clean").harness).toBe(0)
     expect(report.totals.compared).toBe(2)
     // What `verify` and `report` read.
-    expect(comparedFunctions(report, new Map()).compared).toEqual(["v:drt/ticks.ts#bad", "v:src/m.ts#clean"])
-    expect(judgeFidelity({ run: true, cases: 300, agree: 0, seed: 1, divergences: [], harness: of("v:drt/ticks.ts#clean").harness } as never, [])).toMatchObject({ level: "untested" })
+    const read = readDrt(report as unknown as Record<string, unknown>)
+    expect(Object.fromEntries([...read.functions.keys()].map((key) => [key, judgeFidelity(read.evidenceOf(key), [])]))).toMatchObject({
+      "v:drt/ticks.ts#bad": { level: "REFUTED", witness: { kind: "fault" } },
+      "v:drt/ticks.ts#clean": { level: "untested", reason: expect.stringContaining("harness failures: not judged: the module left a runner fault that belongs to no known call") },
+      "v:src/m.ts#clean": { level: "TESTED" },
+    })
   }, 120000)
 
   it("process shards merge into the single-process report, fault records included", async () => {

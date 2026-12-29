@@ -15,7 +15,7 @@ import { CALLERS_ID } from "./caller-inputs.ts"
 import { stopsProblems } from "./model-stops.ts"
 import { BOUNDARY_WORDS } from "./theorem-words.ts"
 import type { ModelStop } from "./model-stops.ts"
-import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, ORACLE_RECORD, pendingModule } from "@ts-lean/drt"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/judge.ts"
 
@@ -99,6 +99,11 @@ export type FidelityEvidence =
         readonly replay: string
       }[]
       readonly harness: number
+      /** What the first harness record says; absent without one. */
+      readonly harnessDetail?: string
+      /** Why the agreeing cases are no evidence (T-P6-607): the module still held timers or requests at the end, or the answers of the oracle cannot be told
+       * apart. Absent: they are. */
+      readonly unseen?: string
     }
   | { readonly run: false; readonly reason: string }
 
@@ -172,7 +177,7 @@ export function judgeSpec(queries: readonly QueryEvidence[]): Judgement {
  * side diverged or hit the harness. A confirmed DRT divergence is REFUTED
  * (drt witness); an oracle replay where Lean disagreed with the real
  * TypeScript is REFUTED (smt-replay-oracle witness). Flaky, harness,
- * all-outside and not-run are untested with their reason.
+ * all-outside, not-run and a function whose module still held a timer or a request (`unseen`) are untested with their reason.
  */
 export function judgeFidelity(drt: FidelityEvidence, oracleReplays: readonly ReplayOutcome[]): Judgement {
   if (drt.run) {
@@ -185,7 +190,7 @@ export function judgeFidelity(drt: FidelityEvidence, oracleReplays: readonly Rep
   if (!drt.run) return { level: "untested", reason: drt.reason }
   const flaky = drt.divergences.filter((d) => d.status === "flaky").length
   if (flaky > 0) return { level: "untested", reason: `${flaky} flaky divergence${flaky === 1 ? "" : "s"}: not reproduced on replay` }
-  if (drt.harness > 0) return { level: "untested", reason: `${drt.harness} harness failure${drt.harness === 1 ? "" : "s"}` }
+  if (drt.harness > 0) return { level: "untested", reason: `${drt.harness} harness failure${drt.harness === 1 ? "" : "s"}${drt.harnessDetail === undefined ? "" : `: ${drt.harnessDetail}`}` }
   const oracleHarness = oracleReplays.find((r) => r.lean?.k === "harness")
   if (oracleHarness?.lean?.k === "harness") return { level: "untested", reason: `oracle replay harness failure: ${oracleHarness.lean.detail}` }
   if (drt.agree < 1) {
@@ -194,11 +199,59 @@ export function judgeFidelity(drt: FidelityEvidence, oracleReplays: readonly Rep
       reason: drt.outOfModel > 0 ? `every one of ${drt.outOfModel} cases was outside the model` : "no case ran",
     }
   }
+  if (drt.unseen !== undefined) return { level: "untested", reason: drt.unseen }
   return { level: "TESTED", cases: drt.agree, seed: drt.seed, profile: drt.profile, outOfModel: drt.outOfModel }
 }
 
 export function judgeAssumption(e: RegisterEntry): Extract<Claim, { level: "ASSUMED" }> {
   return { level: "ASSUMED", register: e.id, kind: e.kind }
+}
+
+/* ---------------- the evidence of a DRT report ---------------- */
+
+/**
+ * What a DRT report says of each declaration, for `verify` and `report` alike (T-P6-607). The divergences and the harness failures are those of the report's
+ * lists: a `fault` stands only there, and a count without a record is a divergence whose record is missing, not an agreement.
+ */
+export function readDrt(doc: Readonly<Record<string, unknown>>): {
+  /** key -> its place in `functions`. */
+  readonly functions: ReadonlyMap<string, number>
+  readonly notRun: ReadonlyMap<string, string>
+  readonly evidenceOf: (id: string) => FidelityEvidence
+} {
+  const number = (v: unknown): number => (typeof v === "number" ? v : 0)
+  const byKey = (list: unknown): ReadonlyMap<string, readonly Readonly<Record<string, unknown>>[]> => Map.groupBy(arr(list).filter(obj), (x) => String(x.key))
+  const runs = arr(doc.functions)
+  const functions = new Map(runs.flatMap((f, i): [string, number][] => (obj(f) && typeof f.key === "string" ? [[f.key, i]] : [])))
+  const notRun = new Map(arr(doc.notRun).flatMap((n): [string, string][] => (obj(n) && typeof n.key === "string" ? [[n.key, String(n.reason)]] : [])))
+  const divergences = byKey(doc.divergences)
+  const harness = byKey(doc.harness)
+  const pending = new Map(strs(doc.warnings).flatMap((w): [string, string][] => {
+    const module = pendingModule(w)
+    return module === null ? [] : [[module, w]]
+  }))
+  // A record of no function: which answer belongs to which question is not known, for none of them.
+  const oracle = harness.get(ORACLE_RECORD)?.map((r) => String(r.detail))[0]
+  const evidenceOf = (id: string): FidelityEvidence => {
+    const at = functions.get(id)
+    if (at === undefined) return { run: false, reason: notRun.get(id) ?? "the drt report has no entry for this declaration" }
+    const f = runs[at] as Readonly<Record<string, unknown>>
+    const listed = (divergences.get(id) ?? []).map((d) => ({ kind: String(d.kind), status: d.status === "flaky" ? "flaky" as const : "confirmed" as const, input: arr(d.input), replay: String(d.replay) }))
+    const detail = harness.get(id)?.[0]?.detail
+    const unseen = pending.get(idModule(id) ?? "") ?? oracle
+    return {
+      run: true,
+      profile: String(doc.profile),
+      seed: number(doc.seed),
+      agree: number(f.ok) + number(f.throw),
+      outOfModel: number(f.outOfModel),
+      divergences: listed.length === 0 && number(f.divergences) > 0 ? [{ kind: "no record", status: "confirmed", input: [], replay: `the report counts ${number(f.divergences)} and has no record of one` }] : listed,
+      harness: Math.max(number(f.harness), harness.get(id)?.length ?? 0),
+      ...(typeof detail === "string" ? { harnessDetail: detail } : {}),
+      ...(unseen === undefined ? {} : { unseen }),
+    }
+  }
+  return { functions, notRun, evidenceOf }
 }
 
 /* ---------------- input-domain discharge (T-P5-12, EL-COMP-011 §6) ---------------- */
@@ -382,9 +435,12 @@ function closure(from: readonly string[], edges: ReadonlyMap<string, readonly st
   return reached
 }
 
-/** {@link notComparedDeclarations} from the fidelity of each: a comparison ended in TESTED or in REFUTED. */
+/** The declarations whose comparison agreed. One that Node refuted, or that was not judged, says nothing of what it calls (T-P6-607). */
+export const testedDeclarations = (fidelity: ReadonlyMap<string, Judgement>): string[] => [...fidelity].filter(([, j]) => j.level === "TESTED").map(([id]) => id)
+
+/** {@link notComparedDeclarations} from the fidelity of each. A refuted one was compared: it has the boundary {@link FIDELITY_REFUTED_BOUNDARY}. */
 const notComparedByFidelity = (fidelity: ReadonlyMap<string, Judgement>, deps: ReadonlyMap<string, readonly string[]>, isStale: (id: string) => boolean): ReadonlySet<string> =>
-  notComparedDeclarations(fidelity.keys(), [...fidelity].filter(([, j]) => j.level === "TESTED" || j.level === "REFUTED").map(([id]) => id), deps, isStale)
+  new Set([...notComparedDeclarations(fidelity.keys(), testedDeclarations(fidelity), deps, isStale)].filter((id) => fidelity.get(id)?.level !== "REFUTED"))
 
 /** Freshness: evidence whose module hashes differ from `expected` is stale
  * (never a claim). The reason names the first differing module. */
@@ -1392,13 +1448,7 @@ export function combineClaims(
     rowsOf.set(id, list)
     list.push(x)
   }
-  const drtFns = new Map<string, { f: Readonly<Record<string, unknown>>; i: number }>()
-  arr(ddoc.functions).forEach((f, i) => {
-    if (obj(f) && typeof f.key === "string") drtFns.set(f.key, { f, i })
-  })
-  const notRun = new Map<string, string>()
-  for (const n of arr(ddoc.notRun)) if (obj(n) && typeof n.key === "string") notRun.set(n.key, String(n.reason))
-  const divs = arr(ddoc.divergences).filter(obj)
+  const { functions: drtFns, notRun, evidenceOf } = readDrt(ddoc)
 
   // --- the declarations
   const verifyRows = new Map<string, Readonly<Record<string, unknown>>>()
@@ -1442,25 +1492,10 @@ export function combineClaims(
     const run = drtFns.get(id)
     const kind = typeof v.kind === "string" ? v.kind : ""
     if (run !== undefined || notRun.has(id) || oracle.length > 0 || (kind === "function" && tr.status === "translated")) {
-      let drtEvidence: FidelityEvidence
-      if (run !== undefined) {
-        drtEvidence = {
-          run: true,
-          profile: inputs.drt.profile,
-          seed: inputs.drt.seed,
-          agree: (typeof run.f.ok === "number" ? run.f.ok : 0) + (typeof run.f.throw === "number" ? run.f.throw : 0),
-          outOfModel: typeof run.f.outOfModel === "number" ? run.f.outOfModel : 0,
-          divergences: divs
-            .filter((d) => d.key === id)
-            .map((d) => ({ kind: String(d.kind), status: d.status === "flaky" ? "flaky" : "confirmed", input: arr(d.input), replay: String(d.replay) })),
-          harness: typeof run.f.harness === "number" ? run.f.harness : 0,
-        }
-      } else {
-        drtEvidence = { run: false, reason: notRun.get(id) ?? "the drt report has no entry for this declaration" }
-      }
+      const drtEvidence = evidenceOf(id)
       const staleReason = staleOf("drt", module)
       const j = staleReason !== null ? { headline: staleJudgement("drt", staleReason), supporting: [], contradiction: false } : judgeFidelityProperty({ drt: drtEvidence, oracle })
-      fidelity = { ...j, evidence: { drt: drtEvidence, oracle }, ref: run !== undefined ? `drt:functions[${run.i}]` : `drt:notRun[${id}]` }
+      fidelity = { ...j, evidence: { drt: drtEvidence, oracle }, ref: run !== undefined ? `drt:functions[${run}]` : `drt:notRun[${id}]` }
     }
     for (const x of rows) {
       for (const f of arr(x.row.findings)) {
@@ -1507,8 +1542,8 @@ export function combineClaims(
       ...trustedBuild(t.assumptions),
     }
     const fid = theoremBoundaries(about, depsOf, fidelityOf)
-    // verify judged `not-compared` from its own DRT report; this document judges it from the one it combines.
-    const own = strs(t.boundaries).filter((b) => b !== NOT_COMPARED_BOUNDARY)
+    // verify judged `not-compared` and `fidelity-refuted` from its own DRT report; this document judges them from the one it combines.
+    const own = strs(t.boundaries).filter((b) => b !== NOT_COMPARED_BOUNDARY && b !== FIDELITY_REFUTED_BOUNDARY)
     const boundaries = [...new Set([...own, ...fid, ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])])].sort(byString)
     const j = headline([judgeTheorem(evidence)])
     const claim: TheoremClaim = { ...j, evidence, ref: `verify:theorems[${i}]`, name: evidence.name, about, boundaries, assumed: [...new Set(strs(t.assumptions))].sort(byString) }
@@ -1764,6 +1799,7 @@ function fidelityEvidenceViolations(at: string, e: unknown): string[] {
     const counts = ["seed", "agree", "outOfModel", "harness"].filter((k) => typeof d[k] !== "number" || !Number.isInteger(d[k]) || (d[k] as number) < 0)
     if (typeof d.profile !== "string") counts.push("profile")
     for (const k of counts) out.push(`${at}.drt.${k}: missing or not a non-negative integer/string`)
+    for (const k of ["harnessDetail", "unseen"]) if (d[k] !== undefined && typeof d[k] !== "string") out.push(`${at}.drt.${k}: not a string`)
     if (!Array.isArray(d.divergences)) out.push(`${at}.drt.divergences: not an array`)
     else {
       d.divergences.forEach((x, i) => {
