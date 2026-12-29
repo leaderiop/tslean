@@ -144,3 +144,10 @@ Every value is in `against-node.md` by name.
 - **The census was run again and no committed file moved:** 86 of 112, 0 differ in three zones.
 - **Generators:** goldens, corpus Lean, loop examples and recorded TSIR are what is committed; DRT profile `pr` 229 of 229.
 - **`throw-free`, whole, 8988 functions:** the first run had one fault and no value that differs. `tailAt` of `shared-types/cycle/b.ts` holds `null`, so it is compared for the first time. In one of its 5 calls the drawn argument nests deeper than Lean's 512, and the code generator gave no answer. The calls have a limit of 10000 now, set behind the program, which is still judged with the normal one: all 5 calls as in Node. No entry of `not-compared.json` goes.
+
+### 2026-12-29T23:13Z · obj-O7-rev-421 · on the reviewed head of T-P6-657 (791a5a5e7, not yet on `main`)
+- No conflict; in `throw-free.ts` both changes stand. §8.8 no longer names a derived class as the example of a constructor that the model does not have: with T-P6-657 it has one.
+- **No committed file moved** when each was made again on this base, one after the other: the census (86 of 112, 0 differ; zod has some 25 derived classes, so this could have moved), goldens, corpus Lean, loop examples, the judge, all recorded TSIR, `verify` with the digest, and DRT profile `pr` (229 of 229).
+- **Tests on 7a3bf1b66** (after it only the two entries changed): the 53 files that are changed or that `affected-tests.mjs` names, 1410 passed, none failed. `check-test-types` green.
+- **`throw-free`:** only `--only shared-types/cycle` ran with the new limit, on 360796f43: 0 faults, `tailAt` 5 of 5 as in Node. The whole run was not repeated; the last one was before that line. `throw-free-programs-1` to `6` were left out of the 53 files.
+- **Not run on this base:** the whole suites of `tsir`, `drt`, `translate` and `cli`, and `throw-free` whole. The gate of the landing is that run (coordinator, 2026-12-29).
