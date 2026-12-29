@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/fixtures/contradicting-constants/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/009-discriminated-unions.md"
+  - "packages/translate/test/unsound-programs.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -47,6 +48,7 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 2. The second form checks the property of the value against the constant claimed, as `tagCheck` does for a record.
 3. A cast of a function type stays refused: nothing checks it.
 4. `takenOut` in `claimsTagOf` (`expr/type-relations.ts`) takes a target that is no tagged union for one variant taken out, which the projection of `convert.ts` checks. A union of kinds with a tagged union in it would pass there with only one member that fits. The front end refuses every such type today (TSL-E103, TSL-E117; found at the review of T-P6-572). Write that into the comment of `takenOut`, and into the refusal that would have to go before such unions are admitted.
+5. `unsound-programs.test.ts` is green when its recording lacks one of the source files (seen when T-P6-572 moved: only `record-tsir.mjs --check` was red). The test compares the files of `src/` with the modules of the recording.
 
 ## Acceptance criteria
 - [ ] Both forms, true and false claims, as values and inside a field, a list, a map, an option and a tuple, are rows with Node and Lean.
