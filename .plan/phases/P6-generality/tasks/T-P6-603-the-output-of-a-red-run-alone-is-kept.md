@@ -3,7 +3,7 @@ id: T-P6-603
 title: "The output of a test file that was red alone is kept, and the next round does not delete it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T18:23Z
 size: S
@@ -72,3 +72,10 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 - **Rebased** onto T-P6-595 on main. In `test-reuse.mjs` main had changed the same lines (T-P6-580: a file whose extractions do not say runs again; the time of a file). Both stand: the whole output is kept for the red run, and the time and the loads are those of that run, not of the runs after it.
 - **Types:** the 6 errors of `tests/test-reuse.test.ts` are gone from `tests/type-errors-open.json`. `finished` (`test-record.mjs`) says what it takes and gives. A comment and tests only.
 - **Commands:** `node scripts/check-test-types.mjs` ok, 9 files open with 130 errors; `test-reuse`, `test-record`, `gate-readers` and `shadow-extractions.test.ts` 358 of 358.
+
+### 2026-12-29T22:08Z · obj-O1-rev-262 · review → done
+- **Read:** `git range-diff` of the two reviewed commits, and f9c526a61 whole (comments on types, three lines of the test).
+- **The place where T-P6-580 had changed the same lines** (`startReuse`) is joined rightly: the whole output is taken from the first run, before the file runs again for the shadow. The time and the loads are those of that first run. The runs again keep only the end of their output, as on main, so no whole output gets into the notes of the shadow.
+- **Ran on f9c526a61:** `static-steps`, `guards` (489), `source-readers` (315) and `source-rows`, green; `gate-together` and `temporary-room` 51 of 51.
+- **By the author on f9c526a61:** `test-reuse`, `test-record`, `gate-readers` and `shadow-extractions` 358 of 358. The review before the rebase, with a red output of 7 MB, was on 6ebb8d504.
+- **Not run:** a real gate, and a file that is red alone and has to run again for the shadow at the same time; that was only read.
