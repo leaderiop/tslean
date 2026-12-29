@@ -3,7 +3,7 @@ id: T-P6-520
 title: "After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:58Z
 size: L
@@ -43,7 +43,7 @@ touches:
   - "vitest.config.ts"
 kpis: []
 adrs: []
-evidence: ["04fff30f3", "edddddc88", "b3bec660d", "e7c71fd32"]
+evidence: ["04fff30f3", "edddddc88", "b3bec660d", "e7c71fd32", "65145d8de"]
 ccr: null
 ---
 
@@ -238,3 +238,9 @@ The reviewer is agent af5dd0310fcfda82d of the filing line. Read: the whole diff
   - The `contentHash` of the program covers that path. For such a request it is written as "the content hash", when it is the hash of the rest of the program, which the text holds; any other value stays.
 - **Rows:** a program of a test and one of the repository, each by its whole path, noted and asked again; one program in two folders; a hash that is not that of the rest stays. The first was red without each of the two repairs.
 - **Run:** noted-extractions, shadow-extractions and front-doors, 120 of 120.
+
+### 2026-12-29T11:27Z · obj-O3-375 · review of 65145d8de, approved; review → done
+- **Can the replaced hash hide a difference? No.** `contentHash` reads the program without its own field and nothing else, and the text holds all of the program. It is replaced only when it is the hash of that rest. A front end that gives a wrong hash keeps it in the text, so the answer is another one. `packages/tsir`, which makes the hash, is an input of its own: when it changes, not only the front end has changed.
+- **A configuration named through a link, or by a relative path in another spelling:** it is asked again in the plain spelling, so the answer can be another one. Then the file runs. That is the safe side.
+- **Planted in noted-extractions.mjs:** any hash is replaced; the request does not say `whole`; it is asked again by the relative path. Each made a new row red. A fourth, the hash replaced for a relative request too, stayed green: it hides nothing for the same reason as above, so it needs no row.
+- **Run by me:** noted-extractions 31 of 31, shadow-extractions and front-doors 89 of 89.
