@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-614]
 human_gate: null
 touches:
+  - "docs/cli.md"
+  - "docs/getting-started.md"
   - "packages/cli/src/lean/judge.ts"
   - "packages/cli/src/lean/compiled.ts"
   - "packages/cli/src/pipeline/verify.ts"
