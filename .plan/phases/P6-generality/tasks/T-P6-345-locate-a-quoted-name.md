@@ -3,7 +3,7 @@ id: T-P6-345
 title: "A failed proof that names a generic instance is reported with no TypeScript declaration"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T00:42Z
 size: S
@@ -49,8 +49,8 @@ The verdict is right, only the location is missing: no false claim.
 2. Read the name of the theorem (`DECL_START`) by the same rule: a quoted one may hold a space or a bracket.
 
 ## Acceptance criteria
-- [ ] the two examples above give the expected declarations, as do a quoted name with `--`, a name in a string and a name in a block comment (not listed) — `npx vitest run packages/cli/test/locate-quoted-name.test.ts` → exit 0, red before the change
-- [ ] each alternative of the reader, removed by hand, is killed by a row
+- [x] the two examples above give the expected declarations, as do a quoted name with `--`, a name in a string and a name in a block comment (not listed) — `npx vitest run packages/cli/test/locate-quoted-name.test.ts` → exit 0, red before the change
+- [x] each alternative of the reader, removed by hand, is killed by a row
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -100,3 +100,17 @@ The verdict is right, only the location is missing: no false claim.
 - Deviations: `(plain : T)` in a statement stays a use: it is a type ascription; as a binder it is read after `fun`, `∀` and in the parameters.
 - Open: none; names that another proof file declares are not seen (said in the code).
 - Next: the reviewer, at 7eaf9f389.
+
+### 2026-12-29T03:13Z · obj-O2 · review → done (head 7eaf9f389)
+- Did: read the difference of the three heads. A place is named wrongly nowhere that I could find; where it cannot be decided, both or none are named.
+- Acceptance: `npx vitest run packages/cli/test/locate-quoted-name.test.ts packages/cli/test/missing-lean-import.test.ts` → exit 0, 148 of 148. `npx tsc -p packages/tsconfig.json --noEmit` → exit 0.
+- Tree: 6ca11f1433d74246d10e94ad3c57a74a7c3c542b
+- Probes: 43 programs of my own (short names with and without `open`, binders, comments, strings, two modules with one short name): each right, or both or none where it cannot be decided. 0 of the 1,248 declarations of proof/TsLeanProofs lose a function that stands in their text (45 at the first head). Old against new on them: 1,185 of 1,242 equal, the others that I looked at are better.
+- Mutants: the 35 of the author, not repeated.
+- Not run: the four other neighbour files (the author: 321 of 321), `pnpm check` (the sentinel, §9.2).
+- Valid for: one move, if `git range-diff` shows only "=".
+- Baseline-only: no
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Open: none
+- Next: the gate.
