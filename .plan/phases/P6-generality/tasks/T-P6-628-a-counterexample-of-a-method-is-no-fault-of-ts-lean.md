@@ -3,7 +3,7 @@ id: T-P6-628
 title: "`ts-lean analyze` calls a counterexample of a method a fault of ts-lean"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T15:44Z
 size: S
@@ -69,10 +69,10 @@ Nothing is broken there, and the user is sent to look for a fault that does not 
 4. Without `inputs: "given"` in `analyze.ts` nothing goes red today (T-P6-610, a mistake by hand that stays alive). A row of this task finds it, or the option goes.
 
 ## Acceptance criteria
-- [ ] the program above: no line says "fault of ts-lean" or "is not a function"; red before the change
-- [ ] a constructor and a static method of the program are replayed in Node and in Lean, or the handoff says why not
-- [ ] a real harness fault is still called one (the rows of `analyze-lean-replay.test.ts` pass unchanged)
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] the program above: no line says "fault of ts-lean" or "is not a function"; red before the change
+- [x] a constructor and a static method of the program are replayed in Node and in Lean, or the handoff says why not
+- [x] a real harness fault is still called one (the rows of `analyze-lean-replay.test.ts` pass unchanged)
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -83,3 +83,20 @@ Objects from the solver that a constructor makes.
 
 ### 2026-12-29T15:44Z · obj-O6 · todo → claimed
 - Claimed before T-P6-610 is done, on the coordinator's word. Branch `tsl/T-P6-628`, on 95476574d of `tsl/T-P6-610`; it lands after it.
+
+### 2026-12-29T16:17Z · obj-O6 · claimed → review
+- Did: the replay target has a question `unable`, which `replayCounterexample` asks once before the first attempt (`packages/smt/src/replay-target.ts`, `reify.ts`). `notCallable` in `packages/cli/src/replay-target.ts` answers it: a method or a get accessor, a declaration that is not exported (or whose class is not), and one with a parameter that is a function. Then nothing runs, no other model is asked for and there is no finding; the row and the line of the comparison say why and what to do. A function inside a record of the input is `not replayed` too, not an "encoder bug". Spec 010 §7, CCR-EL-634.
+- Acceptance: the fixture `analyze-members` on the old code said "is not a function" with four findings, "This is a fault of ts-lean" and "encoder bug: … no default for an unbound fn input"; now none of these is said. Static methods are replayed in Node and in Lean and agree. The constructor has no counterexample: `analyze` plans no query for it (its result is no number, and `//@ ensures` does not attach to a constructor). The existing rows of `analyze-lean-replay.test.ts` are unchanged.
+  - `npx vitest run` on 11 test files (analyze, replay, smt-differential, clock-reads, drt-blind-spots, reify, check-plan): exit 0, 593 passed
+  - `npx tsc -p packages/tsconfig.json --noEmit`, `check-front-hygiene.mjs`, `record-tsir.mjs --check`: exit 0
+  - `spec-changes.mjs --check`: exit 1, only for rows of `spec/CHANGES.md` that the landing makes
+  - `pnpm check`: not run (deferred, §9.2)
+- Tree: 9d19e32a5648be03d588a4b61e083f3c8c56aa0e (e2b8a9659); base 95476574d of T-P6-610
+- Baseline-only: no
+- Probes: 21 mutants by hand, 18 killed at first. Two that lived got rows (`Low.of`, `Low.from`) and are killed. The third was in a branch that nobody used, a bare `{ refused }`: the branch is gone, and a mutant of the line in its place is killed.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: e2b8a9659
+- Deviations: 1. Instruction 4: the option `inputs` goes. It had no effect: `openReplayTarget` tested `"refused" in found`, which is true of every entry of the table, and so replaced each entry by one read from the TSIR (since T-RUN-03). That is repaired, with a row on `readsClock`. The question above now keeps a counterexample away from the entries with `made` and `callbacks`; the reviewer of T-P6-610 agreed and asked for the two cases that have rows (a function as a parameter, a static method that looks like a method). 2. `packages/translate/src` is in `touches` and was not needed.
+- Open: the repair of the entry moves no verdict in the programs I tried: four functions that read the clock are `unknown` before and after, because the encoder has no `Date.now`. Can the solver be asked for the arguments of the constructor instead? For a class whose constructor the encoder can read, in principle yes: ask for its arguments, and take the object that it returns as the input. That needs calls of constructors in the encoder, and the object must also be one that no other method has changed. Not built, and no task filed.
+- Next: a static method whose first parameter is named `self` and has the type of its class is not replayed, since the TSIR does not tell it from a method.
