@@ -3,9 +3,9 @@ id: T-P6-566
 title: "The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O2
+claimed_at: 2026-12-29T06:20Z
 size: S
 priority: normal
 depends_on: [T-P6-557]
