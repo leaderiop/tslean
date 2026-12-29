@@ -520,6 +520,27 @@ describe("a run that asks again (T-P6-589)", () => {
     expect(elaborations()).toBe(2)
   })
 
+  it("another status with the same output is another answer", async () => {
+    elaboration('echo "$1:2:0: error: no"\nexit 0\n')
+    await run()
+    elaboration('echo "$1:2:0: error: no"\nexit 1\n')
+    await expect(again(run)).rejects.toThrow("A KEPT ANSWER OF LEAN WAS WRONG")
+  })
+
+  it("the size bound never drops the note that a wrong answer leaves", () => {
+    mkdirSync(cacheDir(), { recursive: true })
+    writeFileSync(off(), "{}")
+    for (const key of ["a", "b"]) record(cacheDir(), key, { status: 0, output: "" }, 1, { entries: 0, bytes: 0, sweepEvery: 1 })
+    expect(entries().map((entry) => entry.slice(cacheDir().length + 1))).toEqual(["OFF"])
+  })
+
+  it("leaves no mark where the answer is no verdict and nothing was kept", async () => {
+    elaboration('echo "$1:1:0: error: object file is missing"\nexit 1\n')
+    await again(run)
+    expect(entries().filter((entry) => entry.endsWith(".json"))).toEqual([])
+    expect(readdirSync(join(cacheDir(), "marks"))).toEqual([])
+  })
+
   it("keeps an answer that was not there", async () => {
     await again(run)
     await run()

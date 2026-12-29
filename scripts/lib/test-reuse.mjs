@@ -211,7 +211,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : findRecord(directory, file, tree, keyOf, now)]))
   const known = [...found].filter(([, { record }]) => record !== undefined)
   /** Of each file without a record that counts, and without a reason to have none. */
-  const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(newest, keyOf)]))
+  const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(directory, newest, keyOf)]))
   /** The most frequent reasons first. */
   const sayWhy = () => {
     if (why.size === 0) return

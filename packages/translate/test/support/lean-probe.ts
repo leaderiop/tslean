@@ -100,7 +100,7 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
     if (recorded !== null && (recorded.status !== outcome.status || recorded.output !== outcome.output)) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
     record(cache, key, outcome, startedAt)
     unmark?.()
-  }
+  } else if (recorded === null) unmark?.() // No verdict is ever kept, so there is nothing that the mark could end.
   return outcome
 }
 

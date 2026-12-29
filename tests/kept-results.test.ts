@@ -58,7 +58,7 @@ const prepare = (how = "") => {
   install()
   for (const file of [path.join(dir, "bin/npx"), path.join(root, "node_modules/.bin/vitest")]) {
     const text = readFileSync(file, "utf8")
-    writeFileSync(file, text.replace(/^exec (.*)$/m, `if [ ! -e ${JSON.stringify(path.join(dir, "no-report"))} ]; then exec $1; fi\n$1 &\nchild=$!\nwhile [ ! -e ${JSON.stringify(reached())} ] && kill -0 $child; do sleep 0.1; done\nsleep 1\nkill -s KILL $child\nwait $child\nexit 1`))
+    writeFileSync(file, text.replace(/^exec (.*)$/m, `if [ -e ${JSON.stringify(path.join(dir, "ends-red"))} ]; then $1; exit 1; fi\nif [ ! -e ${JSON.stringify(path.join(dir, "no-report"))} ]; then exec $1; fi\n$1 &\nchild=$!\nwhile [ ! -e ${JSON.stringify(reached())} ] && kill -0 $child; do sleep 0.1; done\nsleep 1\nkill -s KILL $child\nwait $child\nexit 1`))
   }
 }
 const count = (folder: string) => (existsSync(folder) ? readdirSync(folder).length : 0)
@@ -78,6 +78,7 @@ const expectMeasuredAgain = () => {
   const { status, text } = suite()
   expect(status, text).toBe(0)
   expect(text, "the record of the suite").not.toContain("heavy: REUSED")
+  expect(text).toContain("no record counts for 1 files: 1 × a run that did it again has not ended green")
   expect(text).toMatch(/✓ \|unit\| packages\/p\/test\/leaf\.test\.ts .*alone/)
   expect(text).toMatch(/= \|unit\| packages\/p\/test\/data\.test\.ts .*reused/)
 }
@@ -144,6 +145,18 @@ describe.runIf(linux)("no record of a file counts after a forced run that did no
     const { status, text } = suite()
     expect(status, text).toBe(0)
     expect(text).toContain("2 test files: 0 reused, 2 ran alone")
+  })
+
+  it.each(Object.keys(COMMANDS) as Command[])("%s, when vitest ends red and names nothing: no file of the run counts", (command) => {
+    prepare()
+    suite()
+    writeFileSync(path.join(dir, "ends-red"), "")
+    const [args, extra] = COMMANDS[command]
+    const red = node([...args], { ...QUEUE(), ...extra })
+    rmSync(path.join(dir, "ends-red"))
+    expect(red.status, red.text).toBe(1)
+    expect(red.text).toContain("the run is red for a reason that belongs to no test file")
+    expect(suite().text).toContain("2 test files: 0 reused, 2 ran alone")
   })
 
   it("a red file does not explain an error of no file: no file of the run counts", () => {
