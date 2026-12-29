@@ -46,7 +46,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
-import { decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow } from "./lib/shadow-extractions.mjs"
+import { beginning, countedSince, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow } from "./lib/shadow-extractions.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { buildTracer, committed, dropRecord, git, judge, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
@@ -351,15 +351,25 @@ function on() {
 }
 
 function extractions() {
-  const rows = readShadow(directory)
+  const all = readShadow(directory)
+  const begins = beginning(root)
+  const rows = countedSince(begins, all)
   const result = Object.fromEntries(["loose", "strict"].map((rule) => [rule, judgeShadow(rows, rule)]))
-  console.log(`test-record: ${rows.length} runs of a test file after a change of the front end alone`)
+  console.log(`test-record: ${rows.length} runs of a test file after a change of the front end alone, ${begins === null ? "none counts: T-P6-634 is not on main" : `since ${begins}`}`)
   for (const [rule, { changes, asked, counts, misses, underLoad }] of Object.entries(result)) {
     console.log(`  ${rule}: ${changes} changes; the extractions could be asked for ${asked} runs and would have stood for ${counts}; ${misses.length} misses, ${underLoad.length} red under load`)
   }
-  for (const row of [...result.loose.misses, ...result.loose.underLoad]) console.log(`  ${row.file}: ${row.red ? "red" : "other counts"}, ${row.same ? "with the same extractions" : `its run does not say: ${row.unknown}`}${result.loose.underLoad.includes(row) ? ", and green twice alone" : ""}; ${row.from} → ${row.to}`)
+  const show = ({ misses, underLoad }) => {
+    for (const row of [...misses, ...underLoad]) console.log(`  ${row.file}: ${row.red ? "red" : "other counts"}, ${row.same ? "with the same extractions" : `its run does not say: ${row.unknown}`}${underLoad.includes(row) ? ", and green twice alone" : ""}; ${row.from} → ${row.to}`)
+  }
+  show(result.loose)
+  if (all.length > rows.length) {
+    const before = judgeShadow(all.filter((row) => !rows.includes(row)), "loose")
+    console.log(`  and ${all.length - rows.length} runs of checks before that or without its rule, which decide nothing: ${before.misses.length} red or with other counts`)
+    show(before)
+  }
   const kept = readDecision(directory)
-  const decision = decide(rows, readChecks(directory), kept)
+  const decision = decide(rows, countedSince(begins, readChecks(directory)), kept)
   if (kept === null && decision.state === "decided") keepDecision(directory, { ...decision, at: new Date().toISOString() })
   console.log(`  T-P6-580: ${decision.state}: ${decision.why}`)
   finish({ ...result, decision }, result.loose.misses.length === 0 ? 0 : 1)

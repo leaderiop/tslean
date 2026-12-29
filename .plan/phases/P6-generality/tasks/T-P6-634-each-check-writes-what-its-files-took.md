@@ -61,3 +61,9 @@ The rows of T-P6-520 name only the test files that qualify. A change of the fron
 - In the rows a red run is made red by a wrapper around `measureFile`: a test that is red by its number reads something, and that would be a change too.
 - Limits: a check that is broken off before the two runs leaves a miss, so an interruption at that moment ends T-P6-580. Until this task is on main, a check does not make the two runs, and a red row of such a check stays a miss too.
 - Not run: the gate.
+
+### 2026-12-29T16:35Z · obj-O2 · review → review, when the collection begins (the coordinator's decision)
+- T-P6-580 on main says since c95cea25e, written at 0 rows: the collection begins when this task is on main. Earlier rows, and those of a check on a branch without the rule, are kept and shown, and decide nothing.
+- `extractions` takes the moment from git: the first commit of main that brings `DECISION`. Its date is that of the rebase just before the merge, about a minute earlier. This replaces the limit of the entry above about checks that do not make the two runs.
+- Acceptance: `npx vitest run tests/shadow-extractions.test.ts` 23 passed. Two planted mistakes red; a third showed a condition without effect, which is gone.
+- Limit: `extractions` asks the branch `main` of the repository in which it is called.

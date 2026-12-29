@@ -2,7 +2,8 @@ import { existsSync, rmSync } from "node:fs"
 import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { besidesFront, FRONT, LISTED } from "../scripts/lib/front-doors.mjs"
-import { DECISION, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
+import { beginning, countedSince, DECISION, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
+import { git } from "../scripts/lib/test-record.mjs"
 import { commit, LEAF, linux, names, out, put, root, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** T-P6-520, the shadow mode: a file that ran after a change of the front end alone is compared with its record; nothing is skipped by it. */
@@ -166,6 +167,13 @@ describe("what decides whether a file is ever skipped (T-P6-580)", () => {
     expect(decide([stood("1", "a", { red: true })], [], kept as never).state).toBe("ended")
   })
 
+  it("lines count from the moment on at which the rule was on main, and none without it", () => {
+    const lines = [{ began: time(1) }, { began: time(2) }, { began: time(3) }, {}]
+    expect(countedSince(time(2), lines)).toEqual([lines[1], lines[2]])
+    expect(countedSince("1970-01-01T03:00:00+01:00", lines), "a date with a zone, as git writes it").toEqual([lines[1], lines[2]])
+    expect(countedSince(null, lines)).toEqual([])
+  })
+
   it("one miss ends it, however much is saved", () => {
     for (const over of [{ red: true }, { counts: false }, { red: true, same: undefined, unknown: "why" }]) expect(decide([stood("1", "a", over)], []).state, JSON.stringify(over)).toBe("ended")
     const cleared = [{ red: false, counts: true }, { red: false, counts: true }]
@@ -174,6 +182,8 @@ describe("what decides whether a file is ever skipped (T-P6-580)", () => {
 })
 
 describe.runIf(linux)("a check with the shadow", () => {
+  const head = () => git(root, ["rev-parse", "HEAD"]).trim()
+  const dateOf = (name: string) => git(root, ["show", "-s", "--format=%cI", name]).trim()
   const select = (file: string) => file === FILE
   const front = (value: string) => put(INNER, `export const inner = ${value}\n`)
   const setUp = () => {
@@ -303,6 +313,25 @@ it("t", async () => {
     }
     await expect(start({ signal: interrupt.signal, log, sayMs: 300, select })).rejects.toThrow("aborted")
     expect(readChecks(store)).toEqual([expect.objectContaining({ files: {} })])
+  })
+
+  it("the collection begins with the first commit that brings the rule", async () => {
+    const branch = head()
+    expect(beginning(root, branch)).toBeNull()
+    put("scripts/lib/shadow-extractions.mjs", "export const DECISION = {}\n")
+    commit("the rule")
+    const brought = head()
+    put("scripts/lib/shadow-extractions.mjs", "// more\nexport const DECISION = {}\n")
+    commit("later")
+    // Taken back and brought again, a second later at least: git counts seconds.
+    rmSync(path.join(root, "scripts/lib/shadow-extractions.mjs"))
+    commit("taken back")
+    await new Promise((done) => setTimeout(done, 1100))
+    put("scripts/lib/shadow-extractions.mjs", "export const DECISION = {}\n")
+    commit("again")
+    expect(dateOf(head())).not.toBe(dateOf(brought))
+    expect(beginning(root, head())).toBe(dateOf(brought))
+    expect(beginning(root, branch), "a branch without it").toBeNull()
   })
 
   it("the decision is kept once", () => {

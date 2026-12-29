@@ -8,7 +8,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { besidesFront, FRONT, nothingKnown, seenBeside } from "./front-doors.mjs"
-import { committed } from "./test-record.mjs"
+import { committed, git } from "./test-record.mjs"
 
 const placeOf = (directory) => path.join(directory, "extractions.jsonl")
 const decisionOf = (directory) => path.join(directory, "extraction-decision.json")
@@ -127,6 +127,14 @@ export function readDecision(directory) {
 export const keepDecision = (directory, decision) => writeFileSync(decisionOf(directory), `${JSON.stringify(decision, null, 1)}\n`, { flag: "wx" })
 
 const timeOf = (text) => Date.parse(text)
+
+/**
+ * When the collection began: the date of the commit of main that brought `DECISION`, or null when main does not have it. Before that, and on a branch without it, a check does not run a red
+ * file twice again.
+ */
+export const beginning = (root, branch = "main") => git(root, ["log", "--reverse", "--format=%cI", "-S", "export const DECISION", branch, "--", "scripts/lib/shadow-extractions.mjs"]).split("\n")[0] || null
+/** The lines of checks that began since then. The others are kept and shown, and decide nothing; so do all when `begins` is null. A line without `began` is of a check that did not know the rule. */
+export const countedSince = (begins, lines) => lines.filter(({ began }) => began !== undefined && timeOf(began) >= timeOf(begins))
 const inOrder = (checks) => [...checks].sort((a, b) => timeOf(a.began) - timeOf(b.began))
 const wouldBeSkipped = (row) => row.loose === null && row.same === true
 
