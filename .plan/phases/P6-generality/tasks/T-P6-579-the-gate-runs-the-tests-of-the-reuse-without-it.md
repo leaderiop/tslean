@@ -3,9 +3,9 @@ id: T-P6-579
 title: "The gate runs the tests of the reuse once more without it"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: review
+owner: obj-O3-375
+claimed_at: 2026-12-29T00:14Z
 size: S
 priority: normal
 depends_on: [T-P6-577]
@@ -40,3 +40,12 @@ Red in the check of 9c71f40be (T-P6-577): only the daily check sets the variable
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:14Z · obj-O3-375 · ready for review
+- **Head** c8c6689bc on `tsl/T-P6-579-reuse-in-the-gate`, one commit on main, worktree /home/yopu/Project/Perso/tsl-O3-pool.
+- **What it does.** A row `tests-of-the-reuse` in `scripts/lib/gate-rules.mjs`, asked for by a change below `packages/*/test/`. It runs, with `TSL_TEST_FRESH=1`, the test files that set the variable themselves (`stubEnv("TSL_TEST_FRESH"`) and that changed or reach a changed helper. When none did, it runs nothing. Today these are the three files of `packages/front`.
+- **The fault of T-P6-577 taken back** (`sweep-program-reuse.test.ts` as before it): red with the command of this check, 1 of 25; green with the file as it is on main.
+- **Records.** The command starts vitest through `env` and with files, so it is no suite of a package: neither the record of a suite nor the records of single files are read or written.
+- **Cost,** processor seconds with one worker: sweep-program-reuse 17, kept-checker-panic-runs 19, extract-cache 14. All three run when `kept-checker.ts`, `extract-cache.ts` or `reuse.ts` changed; most changes of a test run nothing.
+- **What it does not find:** a new test about the sharing that forgets to set the variable, and a test that needs the work of another. Both stay with the daily check, which T-P6-583 lets name them without turning the reuse off.
+- **Run:** gate-table, gate, gate-readers, gates-on-the-repository, 92 of 92. Two rows of gate-table list the checks of a changed test file and got the new name. Not run: a whole gate, the full check.
