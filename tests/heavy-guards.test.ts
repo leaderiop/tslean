@@ -145,6 +145,18 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     for (const slot of live) slot.release()
     expect(names("slot-")).toEqual([])
   })
+  it("a step that stands back counts the steps of the others, and they do not count it", async () => {
+    const step = (low: boolean) => acquireSlot({ dir: slots, slots: 2, low, timeoutMs: 0 })
+    const live = [await step(false), await step(true)]
+    await expect(step(true), "one of the others and one of its own are two").rejects.toThrow(SlotTimeoutError)
+    live.push(await step(false))
+    expect(live.map(({ name }) => name)).toEqual(["slot-0", "slot-low-0", "slot-1"])
+    for (const slot of live.splice(0)) slot.release()
+    live.push(await step(false), await step(false))
+    live.push(await step(true)) // the first of them needs no place
+    expect(live.at(-1)!.name).toBe("slot-low-0")
+    for (const slot of live) slot.release()
+  })
   it("the start of one that stands back gives a landing no pause", async () => {
     const room = { dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 50, pollMs: 20, settleMs: 60_000 }
     const first = await acquireSlot({ ...room, low: true, readCpu: processor(1).read })
