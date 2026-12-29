@@ -1,10 +1,10 @@
 /** The change records of the specification (T-P6-453): scripts/spec-changes.mjs in repositories of their own, with two small documents. */
-import { spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it } from "vitest"
 import { withoutOwnRows } from "../scripts/lib/spec-changes.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const SCRIPTS = path.resolve(import.meta.dirname, "../scripts")
 
@@ -32,9 +32,7 @@ class World {
   }
   /** Not the time of now, so that a commit that is written again with another date is seen. */
   git(...args: string[]): string {
-    const result = spawnSync("git", args, { cwd: this.dir, encoding: "utf8", env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_DATE: "2026-12-20T00:00:00+01:00" } })
-    if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stdout}${result.stderr}`)
-    return result.stdout.trimEnd()
+    return outputOf("git", args, { cwd: this.dir, env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_DATE: "2026-12-20T00:00:00+01:00" } }).trimEnd()
   }
   read(file: string): string {
     return readFileSync(path.join(this.dir, file), "utf8")
@@ -54,8 +52,8 @@ class World {
     return this.git("rev-parse", "HEAD")
   }
   run(script: string, ...args: string[]): { code: number | null; out: string } {
-    const result = spawnSync("node", [path.join(SCRIPTS, script), ...args], { cwd: this.dir, encoding: "utf8" })
-    return { code: result.status, out: result.stdout + result.stderr }
+    const result = runCommand("node", [path.join(SCRIPTS, script), ...args], { cwd: this.dir })
+    return { code: result.code, out: result.stdout + result.stderr }
   }
   changes(...args: string[]): { code: number | null; out: string } {
     return this.run("spec-changes.mjs", ...args)

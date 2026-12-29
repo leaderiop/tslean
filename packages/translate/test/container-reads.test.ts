@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -8,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { numberTerm as num } from "./support/value-printer.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 const recorded = recordings(import.meta.url)
 
@@ -75,8 +75,8 @@ describe("a read of a fresh container that the catalogue classifies keeps it fre
     ]
     // A script exports nothing: Node runs its text with one more line.
     const source = `${readFileSync(join(REPO, rel), "utf8")}\nconsole.log(JSON.stringify([${rows.map(([name]) => `${name}(0)`).join(", ")}]))`
-    const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module-typescript", "-e", source], { encoding: "utf8" })
-    expect(run.stderr).toBe("")
+    const run = runCommand(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module-typescript", "-e", source])
+    expect(run).toMatchObject({ code: 0, stderr: "" })
     const js = JSON.parse(run.stdout) as readonly number[]
     expect(rows.map(([name], i) => [name, statusOf(name, rel), js[i]])).toEqual(rows)
   })

@@ -1,10 +1,11 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { lostBetween, rebaseOnto } from "../scripts/lib/gate-rebase.mjs"
 import { newTable, OLD, pointerOf, TABLE, writeOld } from "../scripts/lib/spec-changes.mjs"
 import { children, DONE, git, started, TASK_FILE, world, type World } from "./support/gate-world.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 /** What `--merge` lands, and the proof that a rebase lost nothing (T-P6-385, T-P6-437), in repositories of their own. */
 
@@ -113,9 +114,9 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     writeFileSync(path.join(dir, "red-a"), "")
     gate()
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/not judged, run the gate:\n {2}red a: [^\n]*\n$/) })
-    const there = spawnSync("node", ["scripts/gate.mjs", "--merge", "--task", "T-P0-01"], { cwd: primary, encoding: "utf8", env: { ...process.env, GATE_NOTES: dir } })
+    const there = runCommand("node", ["scripts/gate.mjs", "--merge", "--task", "T-P0-01"], { cwd: primary, env: { ...process.env, GATE_NOTES: dir } })
     expect(there.stderr).toContain("primary checkout")
-    expect(there.status).toBe(3)
+    expect(there.code).toBe(3)
   })
 
   it("over a plan commit of main it rebases and runs again only what reads the plan; red there, it refuses", () => {
@@ -189,7 +190,7 @@ describe("the proof that a rebase lost nothing (scripts/lib/gate-rebase.mjs, T-P
   it("the rebase itself refuses one that somebody else began, which can happen while the checks run", () => {
     const { primary, work, commit } = world({ "a/x": "1" })
     const main = commit(primary, { "b/x": "1" })
-    spawnSync("git", ["-c", "sequence.editor=echo break >", "rebase", "-q", "-i", "main"], { cwd: work })
+    outputOf("git", ["-c", "sequence.editor=echo break >", "rebase", "-q", "-i", "main"], { cwd: work })
     const todo = () => readFileSync(path.resolve(work, git(work, "rev-parse", "--git-path", "rebase-merge/orig-head")), "utf8")
     const theirs = todo()
     expect(rebaseOnto(work, main).refused).toMatch(/not finished in this worktree \(rebase-merge\)/)

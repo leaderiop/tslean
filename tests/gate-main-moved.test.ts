@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { DONE, git, put, started, until, world, type World } from "./support/gate-world.ts"
+import { outputOf } from "./support/run-command.mjs"
 
 /** `--merge` when main has gained code since the gate (T-P6-437), in repositories of their own. */
 
@@ -193,7 +193,7 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
   })
   it("a rebase that somebody else began stays, and a worktree without a branch is refused", () => {
     const { work, primary, gate, head, theirs } = behind({ "b/x": "1" })
-    spawnSync("git", ["-c", "sequence.editor=echo break >", "rebase", "-i", "main"], { cwd: work })
+    outputOf("git", ["-c", "sequence.editor=echo break >", "rebase", "-i", "main"], { cwd: work })
     const begun = path.join(primary, ".git/worktrees/work/rebase-merge")
     expect(existsSync(begun)).toBe(true)
     expect(gate("--merge", "--task", "T-P0-01")).toEqual({ status: 3, out: expect.stringContaining("not finished in this worktree (rebase-merge)") })

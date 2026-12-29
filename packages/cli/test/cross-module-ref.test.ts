@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -12,6 +11,7 @@ import type { ProjectLayout } from "../src/pipeline/layout.ts"
 import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
 import { expectRejected } from "../../translate/test/support/rejected.ts"
 import { ENDS, numberTerm, thrownTest } from "../../translate/test/support/value-printer.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -27,15 +27,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
-function runCli(args: readonly string[]): { code: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd: REPO, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-    return { code: 0, stdout, stderr: "" }
-  } catch (error) {
-    const e = error as { status?: number; stdout?: string; stderr?: string }
-    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
-}
+const runCli = (args: readonly string[]) => runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd: REPO })
 
 const scratch: string[] = []
 function tempDir(prefix: string): string {

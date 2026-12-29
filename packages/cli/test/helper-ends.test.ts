@@ -7,6 +7,7 @@ import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
 import { withLean } from "./support/fake-lake.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P6-391: `lake`, the `lean` processes it starts and the shards of `drt --jobs` end with the command that started
  * them, also when that is killed and also while they compute. The parent of each test is a Node process of its own; the
@@ -47,12 +48,10 @@ const textOf = (file: string): string => {
   }
 }
 const pidsOf = (file: string): number[] => textOf(file).split(/\s+/).filter((l) => l !== "").map(Number)
+/** `ps` ends with 1 when there is no such process. One that is killed at its limit throws: it is no answer. */
 const running = (pid: number): boolean => {
-  try {
-    return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"] } as never).startsWith("Z")
-  } catch {
-    return false
-  }
+  const { code, stdout } = runCommand("ps", ["-o", "stat=", "-p", String(pid)], { limitMs: 60_000 })
+  return code === 0 && !stdout.startsWith("Z")
 }
 const gone = (pids: readonly number[]): Promise<void> => vi.waitFor(() => expect(pids.filter(running)).toEqual([]), { timeout: 5000, interval: 50 })
 const script = (name: string, text: string): string => {

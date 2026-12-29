@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
@@ -12,6 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { encodeSnapshot, liveSnapshot, readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type TermOf, valuePrinter } from "./support/value-printer.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 
 const recorded = recordings(import.meta.url)
 
@@ -95,9 +95,8 @@ function nodeAnswers(zone: string, rows: readonly Row[], dateParams: Readonly<Re
     const out = rows.map((r) => enc(m[r.fn](...r.args.map(dec).map((a, i) => ((dates[r.fn] ?? []).includes(i) ? new Date(a) : a)))))
     process.stdout.write(JSON.stringify(out))`
   const encRows = rows.map((r) => ({ fn: r.fn, args: r.args.map((a) => (Number.isNaN(a) ? "NaN" : a)) }))
-  const raw = execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script, JSON.stringify(encRows), JSON.stringify(dateParams)], {
+  const raw = outputOf(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script, JSON.stringify(encRows), JSON.stringify(dateParams)], {
     env: { ...process.env, TZ: zone },
-    encoding: "utf8",
   })
   const dec = (v: unknown): unknown => (Array.isArray(v) ? v.map(dec) : v === "NaN" ? Number.NaN : v)
   return (JSON.parse(raw) as unknown[]).map(dec)

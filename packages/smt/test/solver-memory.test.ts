@@ -1,12 +1,12 @@
 // T-P6-470: z3-solver never gave its memory back, and `analyze` on 100 small functions took 8.2 GB. Both causes have a row: the context
 // of each check (≈ 8 MB), and the instance that is ended but still held. In a process of its own: the test files share one.
 
-import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 
 const inOwnProcess = (program: string): unknown => {
   const at = (file: string): string => JSON.stringify(new URL(`../src/${file}`, import.meta.url).href)
@@ -15,7 +15,7 @@ const inOwnProcess = (program: string): unknown => {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-solver-"))
   try {
     writeFileSync(path.join(dir, "program.mjs"), text)
-    return JSON.parse(execFileSync("node", ["--expose-gc", "--no-warnings", path.join(dir, "program.mjs")], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }))
+    return JSON.parse(outputOf("node", ["--expose-gc", "--no-warnings", path.join(dir, "program.mjs")], { cwd: fileURLToPath(new URL("..", import.meta.url)) }))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

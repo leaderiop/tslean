@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -8,6 +7,7 @@ import { expectRejected } from "../packages/translate/test/support/rejected.ts"
 import { configDefaults } from "vitest/config"
 import { ISOLATED_PACKAGES, LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /**
  * T-P2-68: the Stryker run of @ts-lean/translate keeps the spawning test files whose only process start is the Lean
@@ -38,12 +38,12 @@ describe("TSL_LEAN_PROBE switch", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "stryker-lean-skip-"))
     try {
       const report = path.join(dir, "report.json")
-      const run = spawnSync(
+      const run = runCommand(
         process.execPath,
         [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "tests/stryker-lean-skip.test.ts", "-t", "lean probe targets", "--cache=false", "--reporter=json", `--outputFile=${report}`],
-        { cwd: REPO, encoding: "utf8", env: { ...process.env, [LEAN_PROBE_ENV]: "skip" }, timeout: 380_000 },
+        { cwd: REPO, env: { ...process.env, [LEAN_PROBE_ENV]: "skip" }, limitMs: 380_000 },
       )
-      expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+      expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(0)
       const json = JSON.parse(readFileSync(report, "utf8")) as { testResults: Array<{ assertionResults: JsonAssertion[] }> }
       const targets = json.testResults.flatMap((file) => file.assertionResults).filter((test) => test.fullName.startsWith("lean probe targets"))
       expect(targets.map((test) => test.fullName).sort()).toEqual([
@@ -209,13 +209,12 @@ await ctx.close()
   const SOURCE_TEXT = SOURCE_TEXT_TESTS.tsir[0]!
   const ONE = "the bounded-stack helpers (T-CHK-16) > pushAll appends in order and takes any iterable"
   const states = (pattern: string): Record<string, string> => {
-    const run = spawnSync(process.execPath, ["--input-type=module", "-e", DRIVER, FILE, pattern], {
+    const run = runCommand(process.execPath, ["--input-type=module", "-e", DRIVER, FILE, pattern], {
       cwd: REPO,
-      encoding: "utf8",
       env: { ...process.env, TSL_STRYKER_PACKAGE: "tsir" },
-      timeout: 280_000,
+      limitMs: 280_000,
     })
-    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+    expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(0)
     return JSON.parse(run.stdout.trim().split("\n").at(-1)!) as Record<string, string>
   }
 

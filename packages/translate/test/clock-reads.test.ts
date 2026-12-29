@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { clockReaders } from "@ts-lean/tsir"
@@ -12,6 +11,7 @@ import { C, COUNTER, NUM, REL as BACKWARD_REL, TYPES, assign, at, call, cn, coun
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
 import { numberTerm as num } from "./support/value-printer.ts"
 
@@ -75,7 +75,7 @@ function nodeAnswers(): { readonly value: number | boolean; readonly used: numbe
     const m = await import(${JSON.stringify(join(REPO, REL))})
     const rows = JSON.parse(process.argv[1])
     process.stdout.write(JSON.stringify(rows.map((r) => { queue = r.reads.map((x) => x[1]); used = 0; const value = m[r.fn](...r.args.map(([v]) => v ?? undefined)); return { value, used } })))`
-  return JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script, JSON.stringify(ROWS)], { env: { ...process.env, TZ: "UTC" }, encoding: "utf8" })) as { value: number | boolean; used: number }[]
+  return JSON.parse(outputOf(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script, JSON.stringify(ROWS)], { env: { ...process.env, TZ: "UTC" } })) as { value: number | boolean; used: number }[]
 }
 
 const int = (n: number): string => (n < 0 ? `(${BigInt(n)})` : `${BigInt(n)}`)
