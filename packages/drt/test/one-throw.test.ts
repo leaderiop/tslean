@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { originFlags } from "../src/tsrunner.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 // T-P6-604: Node 22 without its start-up snapshot, as Fedora builds it, reports each uncaught throw of a worker twice. `--no-node-snapshot` makes
 // any build of it do so. Node 26 reports it once either way.
 
-const { execPath, version } = process as unknown as { execPath: string; version: string }
+const { execPath, version, env: ENV } = process as unknown as { execPath: string; version: string; env: Record<string, string> }
+const ON_22 = version.startsWith("v22.")
 const PROGRAM = `
 const same = new Error("same")
 const text = () => new Error("text")
@@ -40,15 +42,15 @@ for (const isolation of ["per-call", "per-module"]) for (const [file, name] of [
   const runner = openTsRunner(${JSON.stringify(dir)} + "/" + file, { timeoutMs: 20_000, settleMs: 300, isolation })
   await runner.run([{ exportName: name, kind: "function", async: false, args: [] }])
   await runner.settle()
-  ;(out[isolation] ??= {})[name] = runner.faults().map((f) => f.message)
+  ;(out[isolation] ??= {})[name] = runner.faults().map((f) => process.env.ORIGIN ? f.call : f.message)
   await runner.close()
 }
 console.log(JSON.stringify(out))`)
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-const run = (file: string, options: readonly string[]): unknown => {
-  const { code, stdout, stderr } = runCommand(execPath, [...options, "--experimental-strip-types", "--no-warnings", join(dir, file)], { limitMs: 60_000 })
+const run = (file: string, options: readonly string[], env: Record<string, string> = {}): unknown => {
+  const { code, stdout, stderr } = runCommand(execPath, [...options, "--experimental-strip-types", "--no-warnings", join(dir, file)], { limitMs: 60_000, env: { ...ENV, ...env } })
   expect(code, stderr).toBe(0)
   return JSON.parse(stdout)
 }
@@ -60,6 +62,16 @@ describe.each<readonly [string, readonly string[]]>([["with", []], ["without", [
   })
 })
 
-it.runIf(version.startsWith("v22."))("that option makes Node 22 report a throw twice: without this the rows above say nothing", () => {
+it.runIf(ON_22)("that option makes Node 22 report a throw twice: without this the rows above say nothing", () => {
   expect(run("raw.mjs", ["--no-node-snapshot"])).toBe(2)
+})
+
+// A worker of Node 22 needs an option to know it, and cannot have that one where this process has one that no worker takes.
+it.each<readonly [string, readonly string[], number | null]>([["is known", [], 0], ["is no call's where a worker cannot be asked", ["--max-old-space-size=4000"], ON_22 ? null : 0]])("the call of a fault %s, and the fault is there", { timeout: 70_000 }, (_, options, call) => {
+  const calls = { ...Object.fromEntries(Object.entries(ONCE).map(([name, faults]) => [name, faults.map(() => call)])), f: [null] }
+  expect(run("caller.mjs", options, { ORIGIN: "1" })).toEqual({ "per-call": calls, "per-module": calls })
+})
+
+it("only a Node that has the option and not its effect is given it", () => {
+  expect([new Set<string>(), new Set(["--experimental-async-context-frame"])].map((known) => originFlags(known).length)).toEqual([0, 1])
 })

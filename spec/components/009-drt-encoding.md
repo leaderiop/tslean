@@ -862,12 +862,14 @@ every other observation here (a warning would let such a module pass).
 
 *Whose fault it is (T-P6-604).* A fault belongs to the function of the call that raised it, or that
 left behind the timer, promise or request which did, whenever it surfaces: a timer of `f` that fires
-while `g` runs is a fault of `f`. Node says which call that is (`AsyncLocalStorage`). A fault of a
+while `g` runs is a fault of `f`. Node says which call that is (`AsyncLocalStorage`; the runner starts the workers of a Node 22 or 23 with
+`--experimental-async-context-frame`, which later ones have on, since without it an async recursion without end stops in Node's
+own code and ends the worker). A fault of a
 known call changes no other function, and no case of its own: the case counts are those of
 a run without it.
 
 Some faults belong to no known call: one that the module raises while it loads, or by a timer it
-started then; a throw straight from `queueMicrotask` on Node 22; the death or the block of a worker between two
+started then; any fault on a Node 22 whose process has an option that no worker takes (`--max-old-space-size`); the death or the block of a worker between two
 calls of a shared worker. A fault of the first two kinds stands at the module's first case, a death or a block
 at the case after the last reply, or at the module's last case. It may be the fault of any function of the module. So **no other function
 of that module counts as agreeing**: one without a fault of its own is *not judged*, its agreeing cases

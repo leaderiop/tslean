@@ -59,6 +59,13 @@ export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectSe
  * `Effect.runSyncExit` in the same worker and queue, with the same timers, isolation and faults as `run`, and
  * answers each with an `EffectOutcome` (the Exit on the model's channels). */
 
+const FRAME = "--experimental-async-context-frame"
+const self = process as unknown as { readonly execArgv: readonly string[]; readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }
+
+/** What a worker of this Node needs so that the call a fault comes from is known without a cost to the program (T-P6-604): Node 22 and 23 take the option that
+ * later ones have on. */
+export const originFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => (known.has(FRAME) ? [FRAME] : [])
+
 /** One call: `kind: "constant"` reads the export instead of calling it. */
 export interface TsCall {
   readonly exportName: string
@@ -132,8 +139,7 @@ export interface TsRunnerOptions {
 export interface TsFault {
   readonly message: string
   readonly afterCall: number
-  /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell (Node 22 for a throw straight
-   * from `queueMicrotask`). Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
+  /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell (`originFlags`). Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
   readonly call?: number | null
   /** Present when nothing is known about the module: the runner gave up a settle at `patienceMs`, and the worker was not seen to
    * use its budget. A consumer reports it as a failure of the run (a harness error), never as something the module did. */
@@ -216,11 +222,12 @@ const listenersOf = process.listeners.bind(process)
 const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
-// Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind.
+// Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind. Without the flag of
+// \`originFlags\` it is not asked: Node 22 then runs code of its own at every promise, and an async recursion without end stops there and ends the worker.
 const { AsyncLocalStorage } = require("node:async_hooks")
-const origins = new AsyncLocalStorage()
-const originOf = origins.getStore.bind(origins)
-const during = origins.run.bind(origins)
+const origins = workerData.origins ? new AsyncLocalStorage() : null
+const originOf = () => origins?.getStore()
+const during = origins === null ? (_, act) => act() : origins.run.bind(origins)
 const beatEvery = setInterval
 // The system's number of this thread, by which the runner can read its processor time when it does not answer (left-threads.ts). Linux has one.
 try { store(workerData.ledger, ${LEDGER.thread}, toBig(require("node:fs").readlinkSync("/proc/thread-self").split("/").pop())) } catch {}
@@ -676,8 +683,15 @@ class Runner implements TsRunner {
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
+    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger } })
     try {
-      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger } })
+      try {
+        worker = start(originFlags())
+      } catch (failure) {
+        // An option of this process that only a process may have (`--max-old-space-size`): a worker then has either all of ours or the flag.
+        if ((failure as { readonly code?: unknown } | null)?.code !== "ERR_WORKER_INVALID_EXEC_ARGV") throw failure
+        worker = start(null)
+      }
     } catch (failure) {
       this.worker = null
       this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })
