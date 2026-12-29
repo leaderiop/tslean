@@ -107,7 +107,7 @@ In the trial run of T-P6-314, 47 of the 67 values of tempo that go end to end we
 ## Acceptance criteria
 - [x] An invalid `Date` crosses in both directions, and a model that takes it for a valid one is found
 - [x] A model that gives `undefined` for `null`, and the reverse, is found
-- [x] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own
+- [x] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own. **Of all cases it is a small part:** `fixedLengthByOffset` returns in 26 of 1026 and `parseNumber` in 252 of 1200. Of the library's own inputs nearly all return: 26 of 26 and 199 of 200. `fixedLengthByOffset` stays weak, so it is not counted
 - [x] A model without summer time, one that changes the clock an hour late, and one that is off by a half hour are found
 - [x] The number of compared declarations per library, before and after, by name
 - [x] Any difference from Node is told to the coordinator at once and filed before this task closes
