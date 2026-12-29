@@ -73,3 +73,8 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 - **The number of the CCR** is 637: 636 belongs to T-P6-632.
 - **Not run:** `pnpm check`, whole suites, macOS and Windows.
 - **Next:** review by a868d9042a7000864.
+
+### 2026-12-29T19:17Z · obj-O7 · what the review asked for, and the rebase onto the repaired T-P6-635
+- **Added:** a program is named also when its own hash fits and none of the object files that its trace names is there, as a new Lake with another form of trace could write it. Two rows; the CCR says it.
+- **Commands on this head:** `oracle-is-what-its-build-made.test.ts` 16 of 16, type check and `check-test-types` clean, static steps. The other 16 test files of the entry before are not run again after the rebase.
+- **Not planted:** a mistake in the addition; its two rows are the case itself.
