@@ -29,7 +29,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { harmSince } from "./memory-scope.mjs"
 import { git, sha256 } from "./record-key.mjs"
-import { changedDuring, changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
+import { ABSENT, changedDuring, changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
@@ -172,7 +172,23 @@ function whatEnds({ root, shared, texts, declared }, { read, ...red }, ignores =
   // First the texts, then whether one of them changed.
   const ends = { looks, lists, inputs: keyOf(what), marks: keyOf.marks(what) }
   const own = new Set(git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0").filter((name) => name !== ""))
-  return { ...red, read: changedDuring(root, tree, read, read.startedAt, (name) => !own.has(name) || ignores(name)) === undefined ? ends : null }
+  const changed = changedDuring(root, tree, read, read.startedAt, (name) => !own.has(name) || ignores(name)) !== undefined || cameOrWent(root, tree, own, new Set(lists), read.startedAt)
+  return { ...red, read: changed ? null : ends }
+}
+
+/** Did one of the files `own` come into a folder of `lists` since `startedAt`, alone or with a folder of its own, or leave one? The time of the folder alone says it for every temporary file too. */
+function cameOrWent(root, tree, own, lists, startedAt) {
+  const since = (name, listed) => changedSince(path.resolve(root, name), startedAt, listed)
+  for (const file of own) {
+    for (let name = file; name !== "."; name = path.dirname(name)) {
+      const dir = path.dirname(name) === "." ? "" : path.dirname(name)
+      if (!lists.has(dir)) continue
+      if (tree.state(name) === ABSENT) {
+        if (since(dir, true)) return true
+      } else if (name === file ? since(file, false) : statSync(path.resolve(root, name), { throwIfNoEntry: false })?.birthtimeMs >= startedAt - 20) return true
+    }
+  }
+  return false
 }
 
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */

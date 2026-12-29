@@ -210,6 +210,32 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(readRecord(store, LEAF)).toEqual(before)
   })
 
+  it.each<readonly [string, () => void, boolean]>([
+    ["a new file", () => put("packages/p/test/fixtures/new.json", "7"), false],
+    ["a new folder with a file", () => put("packages/p/test/fixtures/more/new.json", "7"), false],
+    ["a file that goes", () => rmSync(path.join(root, "packages/p/test/fixtures/in.json")), false],
+    ["a file that git ignores", () => put("packages/p/test/fixtures/.tmp/new.json", "7"), true],
+  ])("a folder that a red run has listed when somebody changes it: %s", async (_, change, remembered) => {
+    const only = { select: (file: string) => file === LEAF }
+    const [begun, done] = ["begun", "done"].map((name) => path.join(dir, name)) as [string, string]
+    put("packages/p/src/deep.ts", `import fs from "node:fs"
+fs.readdirSync("packages/p/test/fixtures")
+fs.writeFileSync(${JSON.stringify(begun)}, "")
+while (!fs.existsSync(${JSON.stringify(done)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)
+if (Date.now() > ${Date.now() + 86_400_000}) throw new Error("the clock")
+export const deep = 7
+`)
+    const running = start(only)
+    await expect.poll(() => existsSync(begun), { timeout: 60_000, interval: 20 }).toBe(true)
+    change()
+    writeFileSync(done, "")
+    const one = await running
+    expect(one.vitest).toEqual([LEAF])
+    await one.settle(green())
+    if (remembered) expect(readRecord(store, LEAF)).toMatchObject({ none: "red alone, green in vitest", lists: expect.arrayContaining(["packages/p/test/fixtures"]) })
+    else expect(readRecord(store, LEAF)).toBeNull()
+  })
+
   it("the reason why a file has no key is in the code it runs: when that changes, the file is tried alone again and gets its key", async () => {
     const only = { select: (file: string) => file === LEAF }
     const asks = (text: string) => put("packages/p/src/deep.ts", `import fs from "node:fs"\n${text}\nexport const deep = 7\n`)

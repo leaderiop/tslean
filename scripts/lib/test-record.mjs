@@ -98,7 +98,7 @@ export function settingsText(text, file) {
 // --- the state of a tree ----------------------------------------------------
 
 /** What is at a path: `-` nothing, `d` a folder, else the content (and whether it can be started); of a link, its text and what is there. */
-const ABSENT = "-"
+export const ABSENT = "-"
 /** No declaration may waive it. */
 export const SKIPPED = "a test was skipped"
 const FOLDER = "d"
