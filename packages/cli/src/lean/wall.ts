@@ -1,5 +1,5 @@
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { findProgram, onLinux } from "./adapter.ts"
 
@@ -53,7 +53,7 @@ export interface WallRequest {
 /** What every program needs of the system. A name that is a link (`/bin`) is entered; one that is not there is left out. */
 const SYSTEM = ["/usr", "/bin", "/lib", "/lib32", "/lib64", "/nix/store", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/alternatives"]
 /** What the wall itself puts there. */
-const MADE = ["proc", "dev", "tmp", "home"]
+const MADE = ["/proc", "/dev", "/tmp"]
 const HOME = "/home/build"
 /** The environment of the program that builds the wall. */
 const OUTSIDE = { PATH: "/usr/bin:/bin" }
@@ -95,11 +95,12 @@ function filterBytes(): Uint8Array {
 const WITH_FILTER = 'exec 9<"$1" 3>&- 4>&-; shift; exec "$@"'
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
- * one that it may write, every name it sees in the folders above its own, its number and namespaces, and whether calls are filtered. */
-const PROBE = `name=$1; mine=$2; reads=$3; shift 3
-i=0; while [ "$i" -lt "$reads" ]; do (: > "$1/$name") 2>/dev/null && echo "wrote $1"; shift; i=$((i + 1)); done
+ * one that it may write, what is mounted there, its number and namespaces, and whether calls are filtered. No name of a folder is read:
+ * whatever lies beside our folders at that time would be an input of each test that starts a wall. */
+const PROBE = `name=$1; mine=$2; shift 2
+for dir in "$@"; do (: > "$dir/$name") 2>/dev/null && echo "wrote $dir"; done
 (: > "$mine/$name") 2>/dev/null && echo "mine"
-for dir in "$@"; do for each in "$dir"/* "$dir"/.[!.]*; do { [ -e "$each" ] || [ -L "$each" ]; } && echo "sees $each"; done; done
+while read -r mount; do printf 'mount %s\\n' "$mount"; done < /proc/self/mountinfo
 echo "process $$"
 for ns in ${NAMESPACES.join(" ")}; do echo "ns $ns $(readlink "/proc/self/ns/$ns")"; done
 while read -r key value; do case "$key" in Seccomp*) echo "filter $key $value";; esac; done < /proc/self/status
@@ -112,16 +113,6 @@ const isThere = (path: string): boolean => {
   } catch {
     return false
   }
-}
-
-/** The folders above `path`, up to `/`. */
-function above(path: string): readonly string[] {
-  const out: string[] = []
-  for (let dir = path; dir !== dirname(dir); ) {
-    dir = dirname(dir)
-    out.push(dir)
-  }
-  return out
 }
 
 /** The names of folders without a link, each once, an outer one before those in it: the later is mounted over the earlier. */
@@ -189,13 +180,16 @@ function restriction(): string {
   }
 }
 
+/** The lines of a `/proc/<process>/mountinfo`: the device of each file system, and where it is mounted. */
+const mountsOf = (lines: readonly string[]): readonly { readonly device: string; readonly at: string }[] =>
+  lines.map((line) => line.split(" ")).filter((fields) => fields.length > 6).map((fields) => ({
+    device: fields[2]!, at: fields[4]!.replaceAll(/\\([0-7]{3})/g, (_, octal: string) => String.fromCharCode(Number.parseInt(octal, 8))),
+  }))
+
 /** `null`, or what the wall does not hold. Everything but the one right answer is a refusal. */
 function probe(wall: Wall, reads: readonly string[], own: string, sh: string, run: WallRequest["run"]): string | null {
   const name = `.${own.split("/").at(-1)!}`
-  const home = homedir()
-  // Above its folders it may see only what leads to them. The user's home is looked at in any case.
-  const looked = [...new Set([...reads, own].flatMap(above).concat(isThere(home) ? [realpathSync(home)] : []))].filter((dir) => !reads.some((each) => `${dir}/`.startsWith(`${each}/`)))
-  const { exit, output } = run(wall.start(sh, ["-c", PROBE, "tsl-wall-probe", name, own, String(reads.length), ...reads, ...looked], { cwd: own, writes: [own] }))
+  const { exit, output } = run(wall.start(sh, ["-c", PROBE, "tsl-wall-probe", name, own, ...reads], { cwd: own, writes: [own] }))
   const lines = output.trim().split("\n")
   const written = reads.filter((dir) => isThere(join(dir, name)))
   for (const dir of written) rmSync(join(dir, name), { force: true })
@@ -205,10 +199,14 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
   }
   if (written.length > 0 || lines.some((line) => line.startsWith("wrote "))) return "a folder that is only read could be written behind it"
   if (!lines.includes("mine") || !isThere(join(own, name))) return "the folder that it may write could not be written"
-  const leads = [...SYSTEM, ...MADE.map((each) => `/${each}`), HOME, ...reads, own]
-  const seen = lines.filter((line) => line.startsWith("sees ")).map((line) => line.slice("sees ".length).replace(/^\/+/, "/"))
-  const other = seen.find((path) => !leads.some((each) => each === path || each.startsWith(`${path}/`)))
-  if (other !== undefined) return `${other} was seen behind it`
+  const outside = new Set(mountsOf(readFileSync("/proc/self/mountinfo", "utf8").split("\n")).map((each) => each.device))
+  const behind = mountsOf(lines.filter((line) => line.startsWith("mount ")).map((line) => line.slice("mount ".length)))
+  if (!behind.some((each) => each.at === "/")) return "it cannot be told what is mounted behind it"
+  const given = [...SYSTEM, ...reads, own, "/proc", "/dev"]
+  const other = behind.find(({ at, device }) =>
+    // What bwrap makes is new and empty. A file system that is mounted outside too can hold files of the user.
+    ["/", ...MADE].includes(at) ? outside.has(device) : !given.some((each) => at === each || at.startsWith(`${each}/`)))
+  if (other !== undefined) return `${other.at} was seen behind it`
   for (const ns of NAMESPACES) {
     const theirs = lines.find((line) => line.startsWith(`ns ${ns} `))?.slice(`ns ${ns} `.length) ?? ""
     if (!/^\w+:\[\d+\]$/.test(theirs) || theirs === readlinkSync(`/proc/self/ns/${ns}`)) return `the program behind it is not in a namespace of its own (${ns})`

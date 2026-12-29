@@ -1,4 +1,5 @@
 import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { parseVerifyArgs } from "../src/commands/verify.ts"
@@ -185,6 +186,23 @@ describe("the wall", () => {
     vi.stubEnv("HOME", home)
     instead(`for a; do shift; case "$a" in --remount-ro) set -- "$@" --ro-bind '${home}' '${home}' "$a";; *) set -- "$@" "$a";; esac; done; exec /usr/bin/bwrap "$@"`)
     expect(refusal([folder()])).toBe(`${home} was seen behind it`)
+  })
+
+  it.each([["the root", "--unshare-all) set -- \"$@\" \"$a\" --bind '@' /", "/"], ["the temporary folder", "--tmpfs) set -- \"$@\" --bind '@'", "/tmp"]])("is none where %s is a folder from outside, whatever lies in it", (_, change, at) => {
+    instead(`for a; do shift; case "$a" in ${change.replace("@", folder())};; *) set -- "$@" "$a";; esac; done; exec /usr/bin/bwrap "$@"`)
+    expect(refusal([folder()])).toBe(`${at} was seen behind it`)
+  })
+
+  it("the trial names no folder but those of the wall: what lies beside them is no input of a test that starts one", () => {
+    const reads = folder()
+    const words: string[] = []
+    const wall = openWall({ reads: [reads], run: (each) => {
+      words.push(...each.args)
+      return run(each)
+    } })
+    if ("start" in wall) wall.close()
+    expect(words).toContain(reads)
+    expect(words.filter((word) => word === dirname(reads) || word === homedir())).toEqual([])
   })
 
   it("leaves nothing in the folder for temporary files, whether it held or not", () => {

@@ -227,8 +227,10 @@ its own for users, files, processes, network, messages and the name of the host.
 
 What is of the repository is built before and outside, by its own code. `verify`
 tries the wall before it builds anything: a probe behind it writes into each
-folder that is only read, looks into the folders above its own and into the
-user's home, and compares its namespaces. When one answer is not the right one
+folder that is only read, and names its namespaces and all that is mounted there.
+Nothing may be mounted but what the wall was asked for, and what lies under it, the
+root itself, `/tmp`, `/proc` and `/dev`, must be new and not a file system that is
+mounted outside too. When one answer is not the right one
 there is no wall, and the build step fails with the reason; no code of the
 library runs. This is the case on every system but Linux (T-P6-550).
 
