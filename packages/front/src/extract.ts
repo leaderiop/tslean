@@ -89,8 +89,6 @@ export interface ExtractResult {
    * that rely on realm assumption 7, by declaration then position (T-P6-52), then those that rely on realm assumption 8
    * (T-P6-54), likewise. */
   readonly realmReliances: readonly RealmRelianceRecord[]
-  /** The `//@` blocks of the lowered program, which `attachSpecAnnotations` reads (T-P6-357). */
-  readonly annotations: Annotations
 }
 
 export interface FrontExtractOptions {
@@ -147,7 +145,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   let types: readonly string[] | undefined
-  let annotations: Annotations = []
+  let annotations: Annotations = new Map()
   const lowered = await extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     // Census plumbing (T-P0-13): the per-file workers restrict lowering to
@@ -341,7 +339,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, annotations },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances },
+    annotations,
     tsconfigPath,
     options.repoRoot,
     registry,

@@ -3,7 +3,7 @@ id: T-P6-357
 title: "Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261"
 phase: P6
 lane: front
-status: done
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T13:36Z
 size: S
@@ -108,3 +108,10 @@ export function f() {}
 - **`annotations` is a list of pairs and no Map** (found by obj-O1-rev-430): `canonicalText` of T-P6-520, on main since the approval, refuses a Map, so no extraction would have been noted. `tests/noted-extractions.test.ts` had 6 red rows and has none. What the front end finds does not change.
 - **`specification-text.test.ts`** writes its configurations with `programConfig`; `program-config.test.ts` was red.
 - **Ran, green:** 12 test files, 287 tests: noted-extractions, specification-text, comments-and-checker-panic, program-config, alias-chains, the four mutation-specs-effects files, specs, specs-scratch, specs-wiring; `tsc -p packages/tsconfig.json`. **Not run:** the whole front suite, `compare-outputs`.
+
+### 2026-12-29T19:06Z · landing-2 · done → review: `annotations` is no part of the result
+- **Why:** the landing sent the branch out, because 485 recordings of the translator's tests moved. They were made again in a copy: without the field `annotations`, all 485 are equal to those on main, and in 469 of them it was an empty list. No reader of a recording uses it.
+- **The change:** `ExtractResult` has no field `annotations` any more. `extract` hands the blocks to `attachSpecAnnotations` as an argument, a Map again. The two test files that call it themselves get the blocks from `annotationsIn` (`packages/front/test/support/annotations-in.ts`, new). What the front end finds does not change.
+- **Ran, green:** `record-tsir --check`: all 504 recordings are what the front end gives; ten test files, 901 tests: alias-chains, mutation-specs-effects-specs, specification-text, comments-and-checker-panic, specs, specs-scratch, specs-wiring, program-config, front-hygiene, noted-extractions; `tsc -p packages/tsconfig.json`; `check-test-types`.
+- **Not run:** the whole front suite, `compare-outputs`, mutants.
+- **Next:** a868d9042a7000864 looks at this commit, then landing place 2 takes it.

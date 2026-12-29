@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { scanSpecAnnotations, sweepStaleSpecDirs } from "../src/specs.ts"
+import { annotationsIn } from "./support/annotations-in.ts"
 import { programConfig } from "./support/program-config.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 
@@ -426,11 +427,12 @@ describe("an annotation that is not read, and an error that is none of an annota
     const dir = project(f("Math.abs(n) > 0"))
     const { attachSpecAnnotations } = await import("../src/specs.ts")
     const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-    const registry = new Proxy({}, { get: () => { throw new Error("a defect of the lowering") } }) as Parameters<typeof attachSpecAnnotations>[3]
-    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
+    const annotations = annotationsIn(dir, result.program)
+    const registry = new Proxy({}, { get: () => { throw new Error("a defect of the lowering") } }) as Parameters<typeof attachSpecAnnotations>[4]
+    await expect(attachSpecAnnotations(result, annotations, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
     // A source that was there and is gone: its annotations are those of the text that was extracted, and are not passed over in silence.
     rmSync(join(dir, "index.ts"))
-    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
+    await expect(attachSpecAnnotations(result, annotations, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
     expect(specDirs(dir)).toEqual([])
   }, 60_000)
 })

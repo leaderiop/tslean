@@ -420,21 +420,21 @@ export interface ExactBoundaries {
   readonly diagnostics: readonly Diagnostic[]
 }
 
-/** The annotation blocks of the modules that have one, each with the path of its module. A list and no Map: the result of an extraction is
- * plain data, which can be noted and compared (T-P6-520). */
-export type Annotations = readonly (readonly [path: string, blocks: readonly AnnotationBlock[]])[]
+/** The annotation blocks of the modules that have one, by the path of the module. They are no part of the result of an extraction: each
+ * recording of the translator's tests would hold them, and nothing reads them there. */
+export type Annotations = ReadonlyMap<string, readonly AnnotationBlock[]>
 
 /** The annotation blocks of a program. They are read from the text that the checker has, while the project is open: another reading of the file
  * can give another text (bytes that are no UTF-8, two byte order marks, UTF-16), in which a comment stands at another place. `file`: the
  * source of a module. */
 export function annotationsOf(program: TsirProgram, file: (path: string) => SourceFile | undefined): Annotations {
-  const annotations: [string, readonly AnnotationBlock[]][] = []
+  const annotations = new Map<string, readonly AnnotationBlock[]>()
   for (const { path } of program.modules) {
     const source = file(path) ?? bug(`no source of ${path}`)
     if (!source.text.includes("//@")) continue
     const { lines } = commentsOf(source)
     const blocks = scanSpecAnnotations(path, source.text, (at) => lines.has(at))
-    if (blocks.length > 0) annotations.push([path, blocks])
+    if (blocks.length > 0) annotations.set(path, blocks)
   }
   return annotations
 }
@@ -447,9 +447,8 @@ export function collectExactBoundaries(program: TsirProgram, annotations: Annota
   const paramNames = new Map<DeclId, string[]>()
   const assumptions = new Map<DeclId, Assumption[]>()
   const diagnostics: Diagnostic[] = []
-  const blocksOf = new Map(annotations)
   for (const module of program.modules) {
-    for (const block of blocksOf.get(module.path) ?? []) {
+    for (const block of annotations.get(module.path) ?? []) {
       if (block.exact.length === 0 || block.malformed.length > 0) continue
       const fn = annotatedFunction(module, block)
       if (fn === undefined) continue
@@ -634,6 +633,7 @@ function wrapperOf(sf: SourceFile, w: Wrapper): { readonly expression: Node; rea
  * project as TypeScript reads it; without it, what the project's own tsconfig says holds. */
 export async function attachSpecAnnotations(
   result: ExtractResult,
+  annotations: Annotations,
   tsconfigPath: string,
   repoRoot: string,
   registry: LibraryRegistry,
@@ -642,9 +642,8 @@ export async function attachSpecAnnotations(
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
-  const blocksOf = new Map(result.annotations)
   for (const module of result.program.modules) {
-    for (const block of blocksOf.get(module.path) ?? []) {
+    for (const block of annotations.get(module.path) ?? []) {
       pushAll(diagnostics, block.malformed)
       const fn = annotatedFunction(module, block)
       if (fn === undefined) {
