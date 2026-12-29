@@ -5,7 +5,7 @@
  *
  * Node runs a private copy of the project, emitted as CommonJS by the repository's `tsc`: a foreign project imports without extensions and
  * has enums, which Node's own type stripping does not take. The copy also exports what a module keeps to itself, under names that no
- * source can hold ({@link INNER}), so that a function is compared whether or not its module exports it.
+ * source can hold ({@link innerName}), so that a function is compared whether or not its module exports it.
  */
 import { execFile } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -62,8 +62,9 @@ export interface AgainstNodeOptions {
   readonly buildOracle?: typeof processProgramOracleAsync
 }
 
-/** The prefix of the names under which the private copy exports what a module keeps to itself. */
-export const INNER = "tsl:inner:"
+/** The name under which the private copy exports `local` of `module`, which the module keeps to itself. It names the module, for `export *`
+ * copies every export of a module into another one, where the same local name can stand for something else. It has no dot: the run takes a name with one for a member of a class. */
+export const innerName = (module: string, local: string): string => `tsl:inner:${encodeURIComponent(module).replaceAll(".", "%2E")}:${local}`
 
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
@@ -79,19 +80,21 @@ async function emitJavaScript(options: AgainstNodeOptions, sources: string, out:
   writeFileSync(join(out, "package.json"), '{"type":"commonjs"}\n')
 }
 
-/** `functions` as the private copy has them: in the emitted files, and with every module-level name exported. A class member stays as it is
- * (Node cannot call it as an export). */
+/** `functions` as the private copy has them: in the emitted files, and with every module-level name exported. A default export gets a name
+ * too: Node gives `default` of a CommonJS file another meaning. A class member stays as it is (Node cannot call it as an export). */
 export function exportInner(functions: readonly DrtFunction[]): DrtFunction[] {
-  const added = new Map<string, string[]>()
+  const added = new Map<string, Map<string, string>>()
   const open = functions.map((f): DrtFunction => {
     const modulePath = f.modulePath.replace(/\.ts$/, ".js")
-    if (f.exported || !IDENTIFIER.test(f.exportName ?? f.name)) return { ...f, modulePath }
     const local = f.exportName ?? f.name
-    added.set(modulePath, [...(added.get(modulePath) ?? []), local])
-    return { ...f, modulePath, exported: true, exportName: `${INNER}${local}` }
+    const isDefault = f.exported && local === "default"
+    if ((f.exported && !isDefault) || !IDENTIFIER.test(local)) return { ...f, modulePath }
+    const exportName = innerName(f.module, local)
+    added.set(modulePath, (added.get(modulePath) ?? new Map<string, string>()).set(exportName, isDefault ? "exports.default" : local))
+    return { ...f, modulePath, exported: true, exportName }
   })
   for (const [file, names] of added) {
-    const lines = [...new Set(names)].map((name) => `exports[${JSON.stringify(`${INNER}${name}`)}] = ${name};\n`)
+    const lines = [...names].map(([name, value]) => `exports[${JSON.stringify(name)}] = ${value};\n`)
     writeFileSync(file, `${readFileSync(file, "utf8")}\n${lines.join("")}`)
   }
   return open
@@ -115,11 +118,23 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-/** What of a run is no answer of the project: the harness failed, or a difference was not there the second time (pure). */
-export const troubleOf = (report: Pick<DrtReport, "harness" | "totals">): string[] => [
-  ...report.harness.map((h) => `${h.key}: the harness failed`),
-  ...(report.totals.flaky > 0 ? [`${report.totals.flaky} difference(s) that a second run did not show`] : []),
-]
+/** What of a run is no verdict on one value (pure): the harness failed, a module failed after its calls had ended, or a difference was not
+ * there the second time. A run that failed for a reason that neither this nor a `different` value says gets a line that says so. */
+export function troubleOf(report: Pick<DrtReport, "harness" | "totals" | "divergences" | "functions" | "verdict">): string[] {
+  const failures = new Map<string, { count: number; readonly detail: string }>()
+  for (const h of report.harness) {
+    const seen = failures.get(h.key)
+    if (seen === undefined) failures.set(h.key, { count: 1, detail: h.detail })
+    else seen.count += 1
+  }
+  const trouble = [
+    ...[...failures].map(([key, { count, detail }]) => `${key}: the harness failed in ${count} case(s), first: ${detail}`),
+    ...report.divergences.filter((d) => d.kind === "fault").map((d) => `${d.key}: its module failed outside of a call: ${d.detail}`),
+    ...(report.totals.flaky > 0 ? [`${report.totals.flaky} difference(s) that a second run did not show`] : []),
+  ]
+  const told = trouble.length > 0 || report.functions.some((f) => f.divergences > 0)
+  return report.verdict === "fail" && !told ? ["the run failed, and says of no value why"] : trouble
+}
 
 /** Compares every value of a project with Node. Local time is read as UTC on both sides, so the process must run with `TZ=UTC`. Throws when
  * the project is refused, or there is no JavaScript or no oracle: then nothing was compared, and no verdict says otherwise. */

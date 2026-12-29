@@ -1555,7 +1555,7 @@ the project, builds its oracle, and calls the DRT run of this section with a
 fixed seed, 200 cases for each declaration with parameters, and `TZ=UTC`. Node
 runs a private copy of the project, emitted as CommonJS. The copy also exports
 each module-level name that its module does not export, under the name
-`tsl:inner:<name>`, which no source has. So a declaration is compared whether or
+`tsl:inner:<module>:<name>`, which no source has. So a declaration is compared whether or
 not its module exports it; a class member is not (§8.6).
 
 Each end-to-end value has one verdict:
@@ -1577,8 +1577,10 @@ Each end-to-end value has one verdict:
 - **The numbers cannot move unseen.** `COMPARED_WITH_NODE`
   (`scripts/lib/census-against-node.mjs`) holds, for each library, how many
   functions and how many constants are `equal`. The census fails when a library
-  has fewer, and when it has more until the number is raised. It also fails on a
-  `different` value, on a failure of the harness, on a difference that a second
+  has fewer, and when it has more until the number is raised. A library that is
+  refused or missing has none. It also fails on a
+  `different` value, on a failure of the harness, on a module that
+  fails outside of a call, on a difference that a second
   run does not show, and when a library was not compared.
 - **Every run compares every value.** No result is stored for a later run: the
   sources of the libraries are pinned, so only this repository changes, and

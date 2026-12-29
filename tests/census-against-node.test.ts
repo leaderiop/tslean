@@ -29,7 +29,7 @@ const LIB = {
     ],
   },
 }
-const censusOf = (lib: object, name = "l@1") => ({ censusVersion: "x", libraries: [{ name, problem: null, tslC3: { endToEnd: 7 }, ...againstNodeOf(lib) }] })
+const censusOf = (lib: object, name = "l@1") => ({ censusVersion: "x", groups: { scored: [name] }, libraries: [{ name, problem: null, tslC3: { endToEnd: 7 }, ...againstNodeOf(lib) }] })
 
 describe("the end-to-end values compared with Node", () => {
   it("counts functions apart from constants, over the values that go end to end, and one that is missing is not run", () => {
@@ -76,7 +76,16 @@ describe("the guard", () => {
     expect(readFileSync(".reports/tsl/census/generality/report.md", "utf8")).toContain(againstNodeLine(committed))
     expect(readFileSync(".reports/tsl/census/generality/against-node.md", "utf8")).toBe(renderAgainstNode(committed))
     expect(censusViolations(committed)).toEqual([])
-    committed.libraries[0].againstNode.functions.equal -= 1
-    expect(censusViolations(committed)).toEqual([expect.stringMatching(/functions compared with Node and equal, and it was/)])
+    const [first, ...others] = committed.libraries
+    const fewer = { ...first, againstNode: { ...first.againstNode, functions: { ...first.againstNode.functions, equal: first.againstNode.functions.equal - 1 } } }
+    expect(censusViolations({ ...committed, libraries: [fewer, ...others] })).toEqual([expect.stringMatching(/functions compared with Node and equal, and it was/)])
+  })
+
+  it("a scored library that is refused, or that the census does not have, has no compared value, and that is red", () => {
+    const committed = JSON.parse(readFileSync(".reports/tsl/census/generality/census.json", "utf8"))
+    const [first, ...others] = committed.libraries
+    const lost = [expect.stringMatching(/: 0 functions compared with Node and equal, and it was/), expect.stringMatching(/: 0 constants compared with Node and equal, and it was/)]
+    expect(censusViolations({ ...committed, libraries: [{ name: first.name, project: first.project, problem: "refused: TSL-E001" }, ...others] })).toEqual(lost)
+    expect(censusViolations({ ...committed, libraries: others })).toEqual(lost)
   })
 })

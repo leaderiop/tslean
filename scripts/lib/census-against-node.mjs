@@ -57,12 +57,15 @@ export function againstNodeViolations(census, expected = COMPARED_WITH_NODE) {
     }
     for (const t of run.trouble) out.push(`${l.name}: compared with Node: ${t}`)
     for (const d of run.declarations) if (d.verdict === "different") out.push(`${l.name}: ${d.id} differs from Node in ${d.differing} of ${d.cases} cases; ${d.reason}`)
-    const wanted = expected[l.name]
-    if (wanted === undefined) continue
+  }
+  // Over the names that are expected: a library that is refused, not there or not compared has none.
+  for (const [library, wanted] of Object.entries(expected)) {
+    if (!census.groups.scored.includes(library)) continue
+    const run = measured(census).find((l) => l.name === library)?.againstNode ?? null
     for (const [, name] of KINDS) {
-      const equal = run[name].equal
-      if (equal < wanted[name]) out.push(`${l.name}: ${equal} ${name} compared with Node and equal, and it was ${wanted[name]} (COMPARED_WITH_NODE)`)
-      if (equal > wanted[name]) out.push(`${l.name}: ${equal} ${name} compared with Node and equal: raise COMPARED_WITH_NODE from ${wanted[name]}, so that it cannot fall unseen`)
+      const equal = run === null ? 0 : run[name].equal
+      if (equal < wanted[name]) out.push(`${library}: ${equal} ${name} compared with Node and equal, and it was ${wanted[name]} (COMPARED_WITH_NODE)`)
+      if (equal > wanted[name]) out.push(`${library}: ${equal} ${name} compared with Node and equal: raise COMPARED_WITH_NODE from ${wanted[name]}, so that it cannot fall unseen`)
     }
   }
   return out

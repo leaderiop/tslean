@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
-import { INNER, compareProjectWithNode, exportInner, troubleOf, verdictsOf } from "../src/pipeline/against-node.ts"
+import { compareProjectWithNode, exportInner, innerName, troubleOf, verdictsOf } from "../src/pipeline/against-node.ts"
 import type { AgainstNodeOptions, ProjectAgainstNode } from "../src/pipeline/against-node.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -45,6 +45,15 @@ const withMistake = (module: string, from: string, to: string): OracleBuilder =>
     return buildProgramOracle(tc, program, dir)
   }
 }
+/** A project in `dir` with these files under `src/`; its tsconfig. */
+const projectIn = (dir: string, files: Readonly<Record<string, string>>): string => {
+  mkdirSync(join(dir, "src"), { recursive: true })
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, "src", name), text)
+  const tsconfig = join(dir, "tsconfig.json")
+  writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  return tsconfig
+}
+
 const compare = (tsconfig: string, buildOracle?: OracleBuilder): Promise<ProjectAgainstNode> =>
   compareProjectWithNode({ tsconfig, repository: REPO, work: fresh(), seed: 0x5eed4050, casesPerFunction: 100, timeoutMs: 8000, ...(buildOracle === undefined ? {} : { buildOracle }) })
 const of = (r: ProjectAgainstNode, name: string) => r.declarations.find((d) => d.id.endsWith(`#${name}`))
@@ -74,14 +83,24 @@ describe("a scored library against Node", () => {
     expect(of(r, "checkIdentifier")?.verdict).toBe("equal")
   })
 
+  it("a module that fails after its calls have ended is trouble, and not an equal value alone", { timeout: 300000 }, async () => {
+    const r = await compare(projectIn(fresh(), { "a.ts": 'void Promise.reject(new Error("late"))\nexport function f(n: number): boolean { return n > 1 }\n' }))
+    expect(r.trouble).toEqual([expect.stringMatching(/^v:src\/a\.ts#f: its module failed outside of a call: .*late/s)])
+  })
+
+  it("a default export, and an inner name that `export *` would bring in from another module, are compared as what they are", { timeout: 300000 }, async () => {
+    const r = await compare(projectIn(fresh(), {
+      "a.ts": 'export * from "./b"\nfunction hidden(n: number): boolean { return n > 1 }\nexport function useA(n: number): boolean { return hidden(n) }\n',
+      "b.ts": "function hidden(n: number): boolean { return n < 1 }\nexport function useB(n: number): boolean { return hidden(n) }\nexport default function whole(n: number): boolean { return hidden(n) }\n",
+    }))
+    expect(r.trouble).toEqual([])
+    expect(r.declarations.map((d) => [d.id, d.verdict])).toEqual(["a.ts#hidden", "a.ts#useA", "b.ts#hidden", "b.ts#useB", "b.ts#whole"].map((id) => [`v:src/${id}`, "equal"]))
+  })
+
   it("a project that is refused, and an oracle that is not there, give no verdict", { timeout: 120000 }, async () => {
     const dir = fresh()
-    mkdirSync(join(dir, "src"))
-    writeFileSync(join(dir, "src/a.ts"), "export const f = (x: number): string => x\n")
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "esnext", module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["src"] }))
-    await expect(compare(join(dir, "tsconfig.json"))).rejects.toThrow(/refused/)
-    writeFileSync(join(dir, "src/a.ts"), "export const f = (x: number): number => x\n")
-    await expect(compare(join(dir, "tsconfig.json"), async () => ({ unavailable: "no Lean here" }))).rejects.toThrow("no Lean here")
+    await expect(compare(projectIn(dir, { "a.ts": "export const f = (x: number): string => x\n" }))).rejects.toThrow(/refused/)
+    await expect(compare(projectIn(dir, { "a.ts": "export const f = (x: number): number => x\n" }), async () => ({ unavailable: "no Lean here" }))).rejects.toThrow("no Lean here")
   })
 })
 
@@ -103,7 +122,7 @@ describe("the private copy", () => {
       fn({ key: "v:a.ts#C.m", name: "C.m", modulePath: join(dir, "a.ts") }),
     ]) as [DrtFunction, DrtFunction, DrtFunction]
     const loaded = ((await import(file)) as { default: Record<string, () => string> }).default
-    expect(inner).toMatchObject({ exported: true, exportName: `${INNER}f`, modulePath: file })
+    expect(inner).toMatchObject({ exported: true, exportName: innerName("a.ts", "f"), modulePath: file })
     expect(loaded[inner.exportName!]!()).toBe("inner")
     expect(loaded.f!()).toBe("other")
     expect(shown).toMatchObject({ exported: true, modulePath: file })
@@ -132,10 +151,14 @@ describe("the verdict", () => {
     expect(verdict(null)).toMatchObject({ verdict: "not-run", reason: "the run says nothing of it" })
   })
 
-  it("a failure of the harness and a difference that did not come back are named, and a sound run names nothing", () => {
-    const report = (harness: readonly { key: string }[], flaky: number) => ({ harness, totals: { flaky } }) as unknown as DrtReport
-    expect(troubleOf(report([], 0))).toEqual([])
-    expect(troubleOf(report([{ key: "v:a.ts#f" }], 0))).toEqual(["v:a.ts#f: the harness failed"])
-    expect(troubleOf(report([], 2))).toEqual(["2 difference(s) that a second run did not show"])
+  it("what is no verdict on one value is named, and a sound run names nothing", () => {
+    const report = (over: object) => ({ verdict: "pass", harness: [], divergences: [], functions: [], totals: { flaky: 0 }, ...over }) as unknown as DrtReport
+    expect(troubleOf(report({}))).toEqual([])
+    const failed = (key: string, detail: string) => ({ key, detail })
+    expect(troubleOf(report({ verdict: "fail", harness: [failed("v:a.ts#f", "no export"), failed("v:a.ts#g", "x"), failed("v:a.ts#f", "later")] }))).toEqual(["v:a.ts#f: the harness failed in 2 case(s), first: no export", "v:a.ts#g: the harness failed in 1 case(s), first: x"])
+    expect(troubleOf(report({ verdict: "fail", totals: { flaky: 2 } }))).toEqual(["2 difference(s) that a second run did not show"])
+    // A value that differs has its own verdict. A run that failed and says nowhere why is told all the same.
+    expect(troubleOf(report({ verdict: "fail", functions: [ran({ divergences: 1 })] }))).toEqual([])
+    expect(troubleOf(report({ verdict: "fail", functions: [ran({ ok: 4 })] }))).toEqual(["the run failed, and says of no value why"])
   })
 })

@@ -95,3 +95,11 @@ Every end-to-end value of the three libraries is run in Node and in Lean. **No v
 - **Hand mutants:** 17 of 17 killed, in a second worktree.
 - **Unsound and false-theorems suites:** not run. No source of the front end, the translator or the Lean library changes, so nothing is accepted that was refused.
 - **Not run:** `pnpm check`.
+
+### 2026-12-29T15:55Z · obj-O7-rev-421 · after the first review
+- **A run that fails cannot pass as `equal`.** A module that fails outside of a call (a late timer, a promise that nobody handles) is in `trouble`. A run whose verdict is `fail`, with no `different` value and nothing in `trouble`, says that itself.
+- **A library that is refused or missing** counts as 0 against `COMPARED_WITH_NODE`, so it is red.
+- **`export *` and a default export** are compared: the added name holds the module, and a default export gets one too.
+- **Trouble of the harness** is one line for each value, with the count and the first cause.
+- Rows: a rejected promise, `export *` beside equal inner names, a default export, a refused and a missing library.
+- The numbers did not move: `--check` is green.
