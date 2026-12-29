@@ -25,6 +25,7 @@ touches:
   - "packages/translate/test/funs.test.ts"
   - "packages/translate/test/mutation-model-run-exprs.test.ts"
   - "packages/translate/test/mutation-stmt-backward.test.ts"
+  - "packages/translate/test/mutation-stmt-funs.test.ts"
   - "packages/translate/test/ownership-under-emission-names.test.ts"
   - "packages/translate/test/refusal-names-the-source-local.test.ts"
   - "packages/translate/test/support/backward-module.ts"
