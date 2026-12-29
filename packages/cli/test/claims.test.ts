@@ -101,6 +101,12 @@ describe("judgeTheorem", () => {
     expect(judged(unread, { unread: ["v:a.ts#g"] })).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step extract failed for v:a.ts#g, which this reaches` })
     // Nobody followed what the theorem reaches.
     expect(judged(unread)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step extract failed for v:a.ts#f, v:a.ts#g, and whether this reaches it is not known` })
+    // A name of the program that belongs to no declaration, also where every step passed.
+    expect(judged(stepsOf({}), { unknown: ["Root.M.f"] })).toEqual({ level: "UNPROVEN", reason: `${NOTHING}it rests on Root.M.f, and no declaration of the program has that name in Lean` })
+    expect(judged(stepsOf({}), { unknown: [] })).toEqual({ level: "PROVEN" })
+    // An answer with a name that nobody asked for is no answer.
+    expect(judged(unread, { unread: ["Lean.Name.f"] })).toEqual(judged(unread))
+    expect(judged(unread, { unread: ["Lean.Name.f", "v:a.ts#g"] })).toEqual(judged(unread))
   })
   it.each<readonly [string, readonly unknown[]]>([
     ["the names of another step", failedOnly("audit", { declarations: ["v:a.ts#f"] })],

@@ -45,37 +45,63 @@ export const fileExists = (path: string): boolean => {
 export interface SourceIndex {
   /** Lean module name → its source map. */
   readonly byModule: ReadonlyMap<string, ModuleSourceMap>
-  /** Lean declaration name → source-map entry. */
-  readonly byLean: ReadonlyMap<string, SourceMapEntry>
+  /** Lean declaration name, by its parts ({@link partsOf}) → source-map entry: read by {@link namedExactly} and {@link entryOf}. */
+  readonly byParts: ReadonlyMap<string, SourceMapEntry>
   /** TSIR id → source-map entry. */
   readonly byId: ReadonlyMap<string, SourceMapEntry>
 }
 
 export function indexMaps(maps: readonly ModuleSourceMap[], leanModules: ReadonlyMap<string, string>): SourceIndex {
   const byModule = new Map<string, ModuleSourceMap>()
-  const byLean = new Map<string, SourceMapEntry>()
+  const byParts = new Map<string, SourceMapEntry>()
   const byId = new Map<string, SourceMapEntry>()
   for (const m of maps) {
     byModule.set(leanModules.get(m.module)!, m)
     for (const e of m.entries) {
-      byLean.set(e.lean, e)
+      byParts.set(partsOf(e.lean), e)
       byId.set(e.tsirId, e)
     }
   }
-  return { byModule, byLean, byId }
+  return { byModule, byParts, byId }
 }
+
+const BETWEEN = "\0"
+
+/** The parts of a Lean name without their quotation marks. A name has more than one spelling: the translator writes `«end»`, since Lean
+ * keeps the word, and Lean prints `end`. */
+const partsOf = (lean: string): string => [...lean.matchAll(/«([^»]*)»|[^.«]+/g)].map((part) => part[1] ?? part[0]).join(BETWEEN)
+
+/** The source-map entry of exactly this Lean constant, however it is spelled. */
+export const namedExactly = (index: SourceIndex, lean: string): SourceMapEntry | undefined => index.byParts.get(partsOf(lean))
 
 /** The source-map entry of a Lean constant, or of the declaration it belongs
  * to (`Record_X.mk` → `Record_X`). */
 export function entryOf(index: SourceIndex, lean: string): SourceMapEntry | undefined {
-  let name = lean
+  let name = partsOf(lean)
   for (;;) {
-    const hit = index.byLean.get(name)
+    const hit = index.byParts.get(name)
     if (hit !== undefined) return hit
-    const dot = name.lastIndexOf(".")
-    if (dot <= 0) return undefined
-    name = name.slice(0, dot)
+    const end = name.lastIndexOf(BETWEEN)
+    if (end <= 0) return undefined
+    name = name.slice(0, end)
   }
+}
+
+/** What the translator writes beside the declarations, for the whole program: the types that have their name from their shape, and the
+ * external functions, which a theorem names apart (`externals`). No module of a program can have one of these names (`TSL-E510`). */
+const GENERATED: readonly string[] = ["Shapes", "External"]
+
+/** Of the names that Lean gave of the program, those that belong to no declaration of the source map and to nothing that the translator
+ * writes beside them: nobody can say what they are. */
+export function unknownNames(index: SourceIndex, names: readonly string[]): readonly string[] {
+  const lost = names.filter((lean) => entryOf(index, lean) === undefined)
+  if (lost.length === 0) return lost
+  // The codecs of a module's types are in a namespace of the module.
+  const beside = [...index.byModule.keys()].flatMap((module) => {
+    const parts = partsOf(module)
+    return [...GENERATED.map((name) => `${parts.split(BETWEEN)[0]!}${BETWEEN}${name}${BETWEEN}`), `${parts}${BETWEEN}Codec${BETWEEN}`]
+  })
+  return lost.filter((lean) => !beside.some((prefix) => partsOf(lean).startsWith(prefix)))
 }
 
 /** The start of a declaration, up to its name; matched on code without its comments and strings. */

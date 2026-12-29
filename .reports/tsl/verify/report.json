@@ -26427,7 +26427,20 @@
         "start": 3293
       },
       "stops": [],
-      "theorems": [],
+      "theorems": [
+        {
+          "name": "TsLeanProofs.MatcherUnion.exists_def",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_exists",
+          "status": "PROVEN"
+        },
+        {
+          "name": "TsLeanProofs.MatcherUnion.matcherKind_exists",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
         "lean": "TsLeanCorpus.Apps.MatcherUnion.«exists»",
@@ -38766,7 +38779,7 @@
   "summary": {
     "built": 462,
     "declarations": 470,
-    "declarationsWithProvenTheorems": 253,
+    "declarationsWithProvenTheorems": 254,
     "extracted": 462,
     "extractionRefused": 8,
     "proven": 956,
@@ -60100,7 +60113,8 @@
     },
     {
       "about": [
-        "t:apps/matcher-union.ts#Matcher"
+        "t:apps/matcher-union.ts#Matcher",
+        "v:apps/matcher-union.ts#exists"
       ],
       "assumptions": [
         "a:cast.1@apps/matcher-union.ts",
@@ -60465,6 +60479,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
+        "v:apps/matcher-union.ts#exists",
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
@@ -61224,6 +61239,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
+        "v:apps/matcher-union.ts#exists",
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [

@@ -104,7 +104,8 @@ INV-EL-012 names enforce it.
 REQUIREMENT: A theorem SHALL be PROVEN only when the kernel replay checked it
   and every axiom it rests on is within {propext, Classical.choice,
   Quot.sound}, and no step of the run that failed or did not run says anything
-  about it (EL-COMP-013 §3); otherwise it is UNPROVEN with the reason ("depends on …",
+  about it, and every name of the program that it rests on is known
+  (EL-COMP-013 §3); otherwise it is UNPROVEN with the reason ("depends on …",
   "the kernel replay did not check it" or "nothing is established: …"). A step
   that does not name whom its failures are about says it about every theorem.
 REQUIREMENT: A report SHALL never print PROVEN for a result produced only by

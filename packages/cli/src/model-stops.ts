@@ -124,10 +124,11 @@ function stopsOf(s: StopSource, byId: ReadonlyMap<string, StopSource>, calls: Re
   if (s.lean.later === true && !others && !handedLater) stops.push({ operation: "its result", through: null, line: s.line, reasons: ["given"] })
   // Functions that call each other are one definition in Lean, so what another of them does is found here too: it is in that row.
   const mutual = [...(calls.get(s.id) ?? [])].filter((id) => reaches(id, s.id, calls)).flatMap((id) => byId.get(id)!.operations.flatMap((o) => o.names))
-  const elsewhere = new Set(mutual)
+  // By declaration, where it is one: Lean prints `«end»` as `end`, and the translator does not.
+  const elsewhere = new Set(mutual.map((name) => idOf(name) ?? name))
   for (const { lean, reasons } of s.lean.operations) {
-    if (placed.has(lean) || elsewhere.has(lean)) continue
     const id = idOf(lean)
+    if (placed.has(lean) || elsewhere.has(id ?? lean)) continue
     if (id !== undefined && (id === s.id || calls.get(s.id)?.has(id) === true)) continue
     stops.push({ operation: lean === UNSUPPORTED ? END_OF_BODY : lean.replace(/^TsLean\./, ""), through: id !== undefined && byId.has(id) ? id : null, line: null, reasons: known(reasons) })
   }

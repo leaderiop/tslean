@@ -54,8 +54,12 @@ export interface TheoremEvidence {
   readonly axioms: readonly string[]
   /** The proof library was built without a wall, and its code trusted (`--trust-proof-build`). Absent: no. */
   readonly buildTrusted?: true
-  /** Of the declarations with an annotation that was not read, those that the statement or the proof reaches (T-P6-635). Absent: not known. */
+  /** Of the declarations with an annotation that was not read, those that the statement or the proof reaches (T-P6-635). Absent, or with a name
+   * that the step did not fail for: not known. */
   readonly unread?: readonly string[]
+  /** The Lean names of the program that the theorem is about, or that such a declaration rests on, and that belong to no declaration: nobody
+   * can say what the theorem rests on. */
+  readonly unknown?: readonly string[]
 }
 
 /** D-06's replay record, as claims needs it (smt's ReplayEvidence maps onto it in T-CLAIM-03). */
@@ -175,7 +179,7 @@ function stepsSay(e: Pick<TheoremEvidence, "name" | "unread">, steps: NotPassed)
   for (const { step, said, about } of steps) {
     if (about === null) against.push(said)
     else if (about.kind === "proofs") (about.names.has(e.name) ? against : beside).push(said)
-    else if (e.unread === undefined) against.push(`${said}, and whether this reaches it is not known`)
+    else if (e.unread === undefined || !e.unread.every((name) => about.names.has(name))) against.push(`${said}, and whether this reaches it is not known`)
     else {
       const reached = e.unread.filter((name) => about.names.has(name))
       if (reached.length > 0) against.push(`the step ${step} failed for ${some(reached)}, which this reaches`)
@@ -194,6 +198,7 @@ export function judgeTheorem(e: TheoremEvidence, steps: NotPassed): { readonly l
   const disallowed = e.axioms.filter((a) => !ALLOWED_AXIOMS.includes(a))
   if (disallowed.length > 0) return { level: "UNPROVEN", reason: `depends on ${disallowed.join(", ")}` }
   if (!e.kernelChecked) return { level: "UNPROVEN", reason: "the kernel replay did not check it" }
+  if (e.unknown !== undefined && e.unknown.length > 0) return { level: "UNPROVEN", reason: `nothing is established: it rests on ${some(e.unknown)}, and no declaration of the program has that name in Lean` }
   const { against, beside } = stepsSay(e, steps)
   if (against.length > 0) return { level: "UNPROVEN", reason: `nothing is established: ${against.join("; ")}` }
   const failed = beside.length === 0 ? null : `the run as a whole failed: ${beside.join("; ")}`
@@ -801,8 +806,9 @@ function modulesViolations(at: string, modules: unknown, nonEmpty: boolean): str
 }
 
 /** What a recorded theorem says of its build: the assumption is among those that it rests on. */
-/** What a recorded theorem says of the annotations that were not read. */
-const unreadOf = (record: Readonly<Record<string, unknown>>): { readonly unread?: readonly string[] } => (isStrArr(record.unread) ? { unread: record.unread } : {})
+/** What a recorded theorem says of the annotations that were not read, and of the names that nobody knows. */
+const unreadOf = (record: Readonly<Record<string, unknown>>): Pick<TheoremEvidence, "unread" | "unknown"> =>
+  ({ ...(isStrArr(record.unread) ? { unread: record.unread } : {}), ...(isStrArr(record.unknown) ? { unknown: record.unknown } : {}) })
 
 const trustedBuild = (assumptions: unknown): { readonly buildTrusted?: true } => (Array.isArray(assumptions) && assumptions.includes(PROOF_BUILD_ASSUMPTION) ? { buildTrusted: true } : {})
 

@@ -23,7 +23,7 @@ import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
 import { DEFECT_HELP, NO_RESULT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
-import { byString, entryOf, indexMaps, relative, toPosix, tsPath } from "../pipeline/locate.ts"
+import { byString, entryOf, indexMaps, namedExactly, relative, toPosix, tsPath } from "../pipeline/locate.ts"
 import type { SourceIndex } from "../pipeline/locate.ts"
 import type { ModuleBuild } from "../pipeline/module-builds.ts"
 import type { Location, Only, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
@@ -33,7 +33,7 @@ import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout
 import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { storeFolder, usedStore } from "../lean/walled-build.ts"
-import { evidenceOf, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
+import { evidenceIn, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
@@ -543,7 +543,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const stops = modelStops(rows.flatMap((r) => {
     const lean = r.translation.lean === null ? undefined : declInfo.get(r.translation.lean)?.stops
     return lean === undefined ? [] : [{ id: r.id, line: r.span?.line ?? null, lean, operations: ctx.operations?.get(r.id) ?? [] }]
-  }), (lean) => index.byLean.get(lean)?.tsirId)
+  }), (lean) => namedExactly(index, lean)?.tsirId)
   for (const r of rows) {
     const places = stops.get(r.id)
     if (places === undefined || places === null) continue
@@ -634,6 +634,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const unplaced = unplacedDivergences(ctx.drt?.doc, drt.isStale, rows, new Set(ctx.modules.map((m) => m.path as string)))
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
   const trusted = ctx.proofBuild?.wall === false
+  const evidenceOf = evidenceIn(ctx.intro ?? { kernel: { ok: false, checked: 0, error: null }, decls: [] }, index, trusted)
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...t.reaches].sort(byString)
@@ -667,7 +668,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
     // The one rule (claims.judgeTheorem): this assembler decides no claim level of its own.
-    const evidence = evidenceOf(t, ctx.intro!, index, trusted)
+    const evidence = evidenceOf(t)
     const judged = judgeTheorem(evidence, stepsNotPassed)
     for (const id of about) rowById.get(id)?.theorems.push({ name: t.name, status: judged.level })
     return {
@@ -677,6 +678,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       status: judged.level,
       ...(judged.reason === undefined ? {} : { reason: judged.reason }),
       ...(evidence.unread === undefined ? {} : { unread: evidence.unread }),
+      ...(evidence.unknown === undefined ? {} : { unknown: evidence.unknown }),
       kernelChecked,
       axioms: t.axioms,
       about,
@@ -963,7 +965,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "boundaries", "statement"], ["reason", "unread"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "boundaries", "statement"], ["reason", "unread", "unknown"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -975,6 +977,7 @@ export function validateReport(report: unknown): string[] {
     strArr(`${at}.callers`, t.callers)
     if ("reason" in t) str(`${at}.reason`, t.reason)
     if ("unread" in t) strArr(`${at}.unread`, t.unread)
+    if ("unknown" in t) strArr(`${at}.unknown`, t.unknown)
     strArr(`${at}.reads`, t.reads)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
     else t.hides.forEach((h, j) => {

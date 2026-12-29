@@ -4,8 +4,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { ModuleSourceMap } from "@ts-lean/translate"
-import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
+import { judgeTheorem } from "../src/claims.ts"
+import type { IntrospectedDecl, IntrospectedTheorem } from "../src/lean/judge.ts"
+import { entryOf, indexMaps, locateLean, namedExactly, unknownNames } from "../src/pipeline/locate.ts"
 import type { ProjectLayout } from "../src/pipeline/layout.ts"
+import { evidenceIn } from "../src/pipeline/verify.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "locate-quoted-name-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -252,5 +255,44 @@ describe("the declaration that holds the error", () => {
 
   it("an import in a comment is none", () => {
     expect(at("/-", A, "-/", "theorem t : plain 1 = 2 := rfl -- HERE").decls).toEqual([])
+  })
+})
+
+describe("a name that Lean prints is found, however it is spelled (T-P6-635)", () => {
+  const maps = indexMaps([map("a.ts", "M", ["plain", "Directory.findUser", "Directory"])], new Map([["a.ts", "M"]]))
+  const own = { ...map("w.ts", "W", []), entries: [{ tsirId: "v:w.ts#end", kind: "function", lean: "W.«end»", leanLine: 1, ts: null }] } as unknown as ModuleSourceMap
+  const words = indexMaps([own], new Map([["w.ts", "W"]]))
+
+  it("a word that Lean keeps for itself, which it prints without the marks", () => {
+    for (const lean of ["W.end", "W.«end»", "«W».end"]) expect(namedExactly(words, lean)?.tsirId, lean).toBe("v:w.ts#end")
+    for (const lean of ["W.end.match_1", "W.«end».mutual"]) expect([entryOf(words, lean)?.tsirId, namedExactly(words, lean)], lean).toEqual(["v:w.ts#end", undefined])
+    for (const lean of ["W", "end", "W.ends", "W.x.end"]) expect(entryOf(words, lean), lean).toBeUndefined()
+  })
+
+  it("a point inside the marks is no end of a part", () => {
+    expect(entryOf(maps, "M.«Directory.findUser»")?.tsirId).toBe("v:a.ts#Directory.findUser")
+    expect(entryOf(maps, "M.Directory.findUser")?.tsirId).toBe("v:a.ts#Directory")
+  })
+
+  it("a name of no declaration is unknown, unless the translator writes it beside them", () => {
+    expect(unknownNames(words, ["W.end", "W.«end».match_1", "W.«end».x"])).toEqual([])
+    expect(unknownNames(words, ["W.‹end›", "W.ends", "V.end", "W.x.Codec.f", "V.Codec.f"])).toEqual(["W.‹end›", "W.ends", "V.end", "W.x.Codec.f", "V.Codec.f"])
+    const two = indexMaps([own], new Map([["w.ts", "Root.W"]]))
+    const beside = ["Root.Shapes.Shape_a.mk", "Root.External.f", "Root.W.Codec.enc_Record_a"]
+    expect(unknownNames(two, [...beside, "Root.W.Shapes.a", "Root.Shape", "Other.Shapes.a"])).toEqual(["Root.W.Shapes.a", "Root.Shape", "Other.Shapes.a"])
+  })
+
+  it("a theorem that rests on an unknown name, itself or through a function that it is about, is UNPROVEN with that name", () => {
+    const decls = [{ lean: "W.«end»", present: true, deps: ["W.lost", "W.end.match_1"] }]
+    const judged = (about: readonly string[], below: readonly IntrospectedDecl[] = []) => {
+      const theorem = { name: "P.t", axioms: [], about } as unknown as IntrospectedTheorem
+      return judgeTheorem(evidenceIn({ kernel: { ok: true, checked: 1, error: null }, decls: below }, words, false)(theorem), [])
+    }
+    const lost = (names: string) => ({ level: "UNPROVEN", reason: `nothing is established: it rests on ${names}, and no declaration of the program has that name in Lean` })
+    expect([judged([]), judged(["W.end"])]).toEqual([{ level: "PROVEN" }, { level: "PROVEN" }])
+    expect(judged(["W.end", "W.gone"])).toEqual(lost("W.gone"))
+    expect(judged(["W.end"], decls)).toEqual(lost("W.lost"))
+    expect(judged(["W.end", "W.gone"], decls)).toEqual(lost("W.gone, W.lost"))
+    expect(judged([], decls)).toEqual({ level: "PROVEN" })
   })
 })

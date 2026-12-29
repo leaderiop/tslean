@@ -52,6 +52,14 @@ describe("the places of a function", () => {
     const [f, g] = pair as [StopSource, StopSource]
     expect(places([f, { ...g, operations: [g.operations[0]!] }])).toContainEqual([null, "JsNum.lt", null, "nonIntegral"])
   })
+  it("leaves to the other what only that one calls, also when Lean prints the name without its marks (T-P6-635)", () => {
+    const unmarked = (name: string): string | undefined => idOf(name.replaceAll(/[«»]/g, ""))
+    const both = lean(["nonIntegral"], { "P.end": ["nonIntegral"] })
+    const all = [source("f", both, [op("g", 1, ["P.g"])]), source("g", both, [op("end", 2, ["P.«end»"]), op("f", 2, ["P.f"])]), source("end", lean(["nonIntegral"], { [ADD]: ["nonIntegral"] }), [op("+", 3, [ADD])])]
+    const stops = modelStops(all, unmarked)
+    expect(stops.get("v:p.ts#f")!.map((s) => [s.line, s.operation])).toEqual([[1, "g"]])
+    expect(stops.get("v:p.ts#g")!.map((s) => [s.line, s.operation])).toEqual([[2, "end"], [2, "f"]])
+  })
   it("lists a function that it is given where it calls it, or at its own line when it hands it on", () => {
     const given = lean([], {}, ["f", "h"])
     // What a local holds that it did not write may be one of them.

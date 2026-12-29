@@ -12,7 +12,7 @@ import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
-import { byString, relative, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import { byString, relative, entryOf, gaveUpIn, indexMaps, namedExactly, lakeFailures, locateLean, toPosix, tsPath, unknownNames } from "./locate.ts"
 import type { SourceIndex } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -30,10 +30,21 @@ export const EMPTY_MANIFEST: GoldenManifest = { goldenVersion: "", schemaVersion
 /** The words of a source that leave something unproved, as an axiom that Lean then names (`source-scan.ts`). */
 const AXIOM_WORDS: ReadonlySet<string> = new Set(["axiom", "sorry", "admit", "native_decide"].map((word) => `forbidden Lean token ${JSON.stringify(word)}`))
 
-/** What the level of a theorem is judged by. */
-export function evidenceOf(t: IntrospectedTheorem, intro: Pick<Introspection, "kernel">, index: SourceIndex, trusted: boolean): TheoremEvidence {
-  const unread = t.followed?.map((lean) => entryOf(index, lean)?.tsirId ?? lean).sort(byString)
-  return { name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}), ...(unread === undefined ? {} : { unread }) }
+/** What the level of each theorem of `intro` is judged by. */
+export function evidenceIn(intro: Pick<Introspection, "kernel" | "decls">, index: SourceIndex, trusted: boolean): (t: IntrospectedTheorem) => TheoremEvidence {
+  // The names of no declaration that each declaration rests on.
+  const below = new Map(intro.decls.flatMap((d) => {
+    const names = unknownNames(index, d.deps ?? [])
+    const id = namedExactly(index, d.lean)?.tsirId
+    return id === undefined || names.length === 0 ? [] : [[id, names] as const]
+  }))
+  return (t) => evidenceOf(t, intro, index, trusted, below)
+}
+
+function evidenceOf(t: IntrospectedTheorem, intro: Pick<Introspection, "kernel">, index: SourceIndex, trusted: boolean, below: ReadonlyMap<string, readonly string[]>): TheoremEvidence {
+  const unknown = [...new Set([...unknownNames(index, t.about), ...t.about.flatMap((lean) => below.get(entryOf(index, lean)?.tsirId ?? "") ?? [])])].sort(byString)
+  const unread = t.followed?.map((lean) => namedExactly(index, lean)?.tsirId ?? lean).sort(byString)
+  return { name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}), ...(unread === undefined ? {} : { unread }), ...(unknown.length === 0 ? {} : { unknown }) }
 }
 
 export interface VerifyEvidence {
@@ -337,8 +348,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const intro = "failure" in built.introspection ? null : built.introspection
       const failures: ReportFailure[] = []
       /** The declaration of the proof library that a failure is about. This is the whole list (T-P6-635): an axiom that is not allowed, a
-       * declaration that depends on one, and the word in the source that makes one, where Lean says of the declaration it stands in that it
-       * is one of these. What else depends on it has the axiom among its own, so its own level says it. */
+       * declaration that depends on one, and the word in the source that makes one, where Lean says of the declaration before it that it
+       * is one of these (a macro between it and the next is counted to it: whoever uses that has the axiom itself). What else depends on it has the axiom among its own, so its own level says it. */
       const owners = new Map<ReportFailure, string>()
       const own = (module: string | null): boolean => target.proofs !== null && module !== null && (module === target.proofs || module.startsWith(`${target.proofs}.`))
       if (built.audits !== null) pushAll(audits, built.audits)
@@ -415,9 +426,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       if ("failure" in r) return step("theorems", "fail", `introspection failed: ${r.failure}`)
       const intro = r
       // One rule (claims.judgeTheorem). A failed kernel replay is one failure of its own below, so
-      // the per-theorem failures are the axiom judgements (the replay taken as checked, and the steps as passed);
+      // the per-theorem failures are the judgements of its axioms and of what it is about (the replay taken as checked, and the steps as passed);
       // the counts are the judgements under the real replay and the real steps, this one included.
-      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }, []) }))
+      const evidence = evidenceIn(intro, index, proofBuild?.wall === false)
+      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ ...evidence(t), kernelChecked: true }, []) }))
       const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
       const failures = judged.flatMap((j) => (j.byAxioms.level === "UNPROVEN" ? [{ message: `UNPROVEN: ${j.byAxioms.reason}`, lean: null, theorem: j.t.name, ts: tsOf(j.t.about) }] : []))
       const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
@@ -425,7 +437,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const status = all.length === 0 ? "pass" : "fail"
       const only = onlyOf("proofs", [...[...kernelFailure, ...missing].map(() => null), ...failures.map((f) => [f.theorem])])
       const steps = notPassed([...before, { step: "theorems", status, ...only }])
-      const levels = intro.theorems.map((t) => judgeTheorem(evidenceOf(t, intro, index, proofBuild?.wall === false), steps).level)
+      const levels = intro.theorems.map((t) => judgeTheorem(evidence(t), steps).level)
       const at = (level: (typeof levels)[number]): number => levels.filter((each) => each === level).length
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null

@@ -834,13 +834,18 @@ and nothing else; a kind of failure that is not in this list belongs to none:
 | Step | Failure | Who loses the level |
 | --- | --- | --- |
 | extract | an annotation that was not read (`TSL-E260`, `TSL-E262`, `TSL-E263`) above an extracted function | each theorem whose statement or proof reaches that function, through anything (a caller, another name for it, a lemma): Lean follows the constants, and takes functions that call each other as one |
-| audit | an axiom that the proof library declares; a declaration of it that depends on an axiom that is not allowed; the word `sorry`, `admit`, `axiom` or `native_decide` in the source of one of these | that declaration and what depends on it: these have the axiom among their own |
-| theorems | a theorem that depends on an axiom that is not allowed | that theorem |
+| audit | an axiom that the proof library declares; a declaration of it that depends on an axiom that is not allowed; the word `sorry`, `admit`, `axiom` or `native_decide` in the source of one of these, or after it and before the next declaration (a macro there): whoever uses that has the axiom itself | that declaration and what depends on it: these have the axiom among their own |
+| theorems | a theorem that depends on an axiom that is not allowed, or that rests on a name of the program that belongs to no declaration | that theorem |
 
 An annotation that is attached to no extracted function (`TSL-E261`), and one whose
 function is not in Lean, belong to none. The step has the names in `only`: `{ "declarations": [ids] }` for extract, `{ "proofs": [Lean
 names] }` for the other two. The key is there only when every failure of the step has one. A theorem of a run with such an annotation has in `unread` those of
-the functions that it reaches; without the key nobody followed it, and it loses the level.
+the functions that it reaches; without the key nobody followed it, and it loses the level, as it does when a name there is none that the step failed for.
+
+A Lean name is compared by its parts without quotation marks: the source map has `«end»`, and Lean prints `end`. So `about`, `deps` and
+`stops` have a function whose name Lean keeps for itself. A name of the program that belongs to no declaration, in what the theorem is about or in
+what such a declaration rests on, stands in `unknown` of the theorem: it is `UNPROVEN`, and the step `theorems` fails for it. What the
+translator writes beside the declarations is known: `<Root>.Shapes`, `<Root>.External` and `<Root>.<M>.Codec`.
 
 A theorem has its `reason` beside its `status` when it is not PROVEN, and also when it is and
 a step failed for others: `the run as a whole failed: the step audit failed for P.a`. The text on the screen
