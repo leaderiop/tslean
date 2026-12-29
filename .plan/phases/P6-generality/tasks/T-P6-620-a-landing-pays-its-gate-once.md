@@ -3,9 +3,9 @@ id: T-P6-620
 title: "A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-375
+claimed_at: 2026-12-29T11:28Z
 size: M
 priority: normal
 depends_on: []
@@ -14,6 +14,7 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "tests/gate.test.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -44,3 +45,9 @@ The processor time that the gates spend on checks run again for the same landing
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T11:28Z · obj-O3-375 · todo → claimed, on the coordinator's order
+- **The rule for any repair:** no red may be lost. After a rebase a check is left out only where the record shows that nothing it reads has changed, the same rule as in the check of main.
+- **The test set:** the 64 repeats that were red after a green run, with a rebase and an edit between the two. Each of them must still run under the new rule.
+- **Added:** PROTOCOL says that an agent claims a task when it starts to work on it, not in advance.
+- First instruction 1, the reasons; no code before them. Branch `tsl/T-P6-620`.
