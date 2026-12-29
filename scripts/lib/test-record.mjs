@@ -281,6 +281,8 @@ export function importsOf(text) {
  * file runs, and gets a new list. One that happens only sometimes, by time or load, would be missed: the only one in the sources of the packages
  * (`packages/cli/src/pipeline/extract.ts`) follows the path of the code. That a file is asked about is no sign: Vite looks up the target of each `import("x")` it translates, loaded or
  * not. An `import … from "x"` needs no such question, since it is always loaded. Who has no run to ask gives no `opened` and gets every import.
+ *
+ * @param {ReturnType<typeof worktree>} tree @param {string} file @param {Map<string, Map<string, boolean>>} [known] @param {ReadonlySet<string> | null} [opened]
  */
 export function staticImports(tree, file, known = new Map(), opened = null) {
   const direct = (from) => {
@@ -499,6 +501,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [], isOu
 /**
  * The environment a test file gets when it runs alone, and its key holds: the variables of the list (`isGiven`) and no other. So the check, the gate and
  * an agent differ in nothing that a test can see, whatever their shells export (T-P6-737: a `MERGE=--merge` ended every record of a landing place).
+ * One of the list is in no key, though the test gets it: `TSL_TEST_COMMAND`, another word for each command (`environment` in record-key.mjs).
  */
 export function runEnvironment(env = process.env) {
   const kept = Object.entries(env).filter(([name, value]) => value !== undefined && isGiven(name))

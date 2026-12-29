@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 
-export const title = "typecheck of tests/ and features/, against a list that only shrinks"
+export const title = "typecheck of tests/, features/ and vitest.config.ts"
 export const lane = "beside-builds"
 
 export function run() {

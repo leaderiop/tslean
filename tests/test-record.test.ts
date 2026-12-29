@@ -3,6 +3,7 @@ import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtemp
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { present } from "./support/present.ts"
 import {
   buildTracer, changedParts, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, whyNoRecord, worktree, writeRecord,
@@ -59,12 +60,12 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /** What a shell script looks at, by the tracer and the rules, in the small repository. */
-function trace(script: string, options: { readonly env?: Record<string, string> } = {}) {
+function trace(script: string, options: { readonly env?: Record<string, string>; readonly limitMs?: number } = {}) {
   const log = path.join(dir, "log")
   const own = path.join(dir, "own")
   rmSync(own, { recursive: true, force: true })
   mkdirSync(own)
-  const { code: status, ...said } = runCommand(tracer, [log, "/bin/sh", "-c", script], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env } })
+  const { code: status, ...said } = runCommand(tracer, [log, "/bin/sh", "-c", script], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env }, limitMs: options.limitMs })
   return { status, ...said, ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
 }
 
@@ -803,7 +804,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       // Killed at 60 moments: at the entry and at the exit of a call, and while `bwrap` makes its mounts.
       // On a busy machine none of them may get as far as the first look, so there are longer ones, until one says that it has looked.
       const killed = (after: string) => `timeout -s KILL ${after} bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; echo looked; done'`
-      const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do ${killed("0.0$i$j")} > /dev/null; done; done; for s in 0.1 0.4 2 10 30; do ${killed("$s")} | grep -q looked && break; done; test -e a/one.txt`)
+      const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do ${killed("0.0$i$j")} > /dev/null; done; done; for s in 0.1 0.4 2 10 30; do ${killed("$s")} | grep -q looked && break; done; test -e a/one.txt`, { limitMs: 55_000 })
       expect(none).toBeNull()
       // One by one, so that a red run names the one that is missing.
       expect(looks).toContain("a/none")
@@ -825,7 +826,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(runCommand("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).code).toBe(0)
       const connect = (mounts: string, to: string) => behind(`--ro-bind ${dir}/peer /peer ${mounts}`, `/peer ${to}`).none
-      expect(connect(`--ro-bind ${root}/a /data`, "/data/s").replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
+      expect(present(connect(`--ro-bind ${root}/a /data`, "/data/s")).replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
       expect(connect("", "/tmp/s")).toBeNull()
       expect(connect("", "s")).toContain("whose place here is not known")
     })
@@ -843,8 +844,9 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
 })
 
 describe("from a log to a list", () => {
-  const log = (...rows: ReadonlyArray<readonly [string, number, string, string?]>) => Buffer.from(rows.map(([operation, error, file, end = ""]) => `${operation}\0${error}\0${file}\0${end}\0`).join(""))
-  const read = (...rows: Parameters<typeof log>) => readLog(log(...rows), { root: "/r/tree", own: ["/r/own"], gitFolders: ["/r/main/.git"], tools: ["/opt/lean"] })
+  type Row = readonly [operation: string, error: number, file: string, end?: string]
+  const log = (rows: readonly Row[]) => Buffer.from(rows.map(([operation, error, file, end = ""]) => `${operation}\0${error}\0${file}\0${end}\0`).join(""))
+  const read = (...rows: Row[]) => readLog(log(rows), { root: "/r/tree", own: ["/r/own"], gitFolders: ["/r/main/.git"], tools: ["/opt/lean"] })
 
   it("leaves out what every key has: the packages, the tools, the machine", () => {
     const found = read(["r", 0, "/r/tree/node_modules/a/x.js"], ["r", 0, "/r/tree/packages/p/node_modules/b/y.js"], ["r", 0, "/opt/lean/bin/lean"], ["r", 0, "/proc/self/maps"], ["s", 0, "/sys/devices"], ["r", 0, "/dev/null"])
@@ -1345,6 +1347,12 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     await new Promise((resolve) => setTimeout(resolve, 40))
     return measure({ root, file, settings, shared: "tools", tracer: by, ...more })
   }
+  /** The record of a run that was green; a red one ends the test with its output. */
+  const green = (record: Awaited<ReturnType<typeof measure>>) => {
+    if ("red" in record) throw new Error(`${record.file} was red: ${record.red}`)
+    return record
+  }
+  const recorded = async (file: string) => green(await measured(file))
   const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
 
   beforeEach(() => {
@@ -1387,10 +1395,10 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(old).not.toHaveProperty("read")
   })
 
-  it.each([["alone", () => null], ["under the tracer", () => tracer]] as const)("a test that never ends is ended at the limit, or when the check is stopped, with the worker that runs it: %s", async (_, traced) => {
+  it.each([["alone", (): null => null], ["under the tracer", () => tracer]] as const)("a test that never ends is ended at the limit, or when the check is stopped, with the worker that runs it: %s", async (_, traced) => {
     test("hangs", '  fs.writeFileSync("../worker.pid", String(process.pid))\n  for (;;) {}')
     const pid = path.join(root, "../worker.pid")
-    const ends = async (run: Promise<{ green: boolean }>) => {
+    const ends = async (run: Promise<{ green: boolean }>): Promise<boolean> => {
       expect(await run).toMatchObject({ green: false })
       if (!existsSync(pid)) return false
       const worker = Number(readFileSync(pid, "utf8"))
@@ -1454,7 +1462,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const temporary = path.join(dir, "temporary")
     mkdirSync(temporary)
     vi.stubEnv("TMPDIR", temporary)
-    const record = await measured("tests/reads.test.ts").finally(() => vi.unstubAllEnvs())
+    const record = await recorded("tests/reads.test.ts").finally(() => vi.unstubAllEnvs())
     expect(record).toMatchObject({ none: null, counts: { passed: 1, failed: 0 } })
     expect(record.looks).toEqual(expect.arrayContaining(["tests/reads.test.ts", "src/a.ts", "src/b.ts", "data/in.txt"]))
     expect(record.looks).not.toContain("data/other.txt")
@@ -1472,13 +1480,13 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     put("src/helper.mjs", 'import "./deep.mjs"\n')
     put("src/deep.mjs", "export {}\n")
     test("lazy", '  expect(1).toBe(1)\n})\nit("the only one that opens it", async () => {\n  expect(await open()).toBeTypeOf("number")', 'import { open } from "../src/door.ts"')
-    for (const [name, argument] of [["child", ', "1"'], ["idle", ""]]) test(name, `  execFileSync(process.execPath, ["src/child.mjs"${argument}])`, 'if (process.env.NEVER === "set") await import("../src/child.mjs")')
+    for (const [name, argument] of [["child", ', "1"'], ["idle", ""]] as const) test(name, `  execFileSync(process.execPath, ["src/child.mjs"${argument}])`, 'if (process.env.NEVER === "set") await import("../src/child.mjs")')
     git("add", "-A")
     git("commit", "-qm", "lazy")
     const own = (record: { looks: string[] }) => record.looks.filter((name) => name.startsWith("src/"))
-    const counts = (record: Parameters<ReturnType<typeof keyMaker>>[0] & { key: string }) => keyMaker(worktree(root), "tools")(record) === record.key
+    const counts = (record: Awaited<ReturnType<typeof recorded>>) => keyMaker(worktree(root), "tools")(record) === record.key
 
-    const closed = await measured("tests/lazy.test.ts")
+    const closed = await recorded("tests/lazy.test.ts")
     expect(closed).toMatchObject({ none: null, counts: { passed: 2 } })
     expect(closed.looks).toEqual(expect.arrayContaining(["src/door.ts", "data/which.txt"]))
     expect(own(closed)).not.toContain("src/a.ts")
@@ -1489,16 +1497,16 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(counts(closed)).toBe(true)
     put("data/which.txt", "lazy\n")
     expect(counts(closed)).toBe(false)
-    expect(own(await measured("tests/lazy.test.ts"))).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/lazy.ts"]))
+    expect(own(await recorded("tests/lazy.test.ts"))).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/lazy.ts"]))
 
     put("data/which.txt", "gone\n")
-    const gone = await measured("tests/lazy.test.ts")
+    const gone = await recorded("tests/lazy.test.ts")
     expect(counts(gone)).toBe(true)
     put("src/gone.ts", "export {}\n")
     expect(counts(gone)).toBe(false)
 
-    expect(own(await measured("tests/child.test.ts"))).toEqual(expect.arrayContaining(["src/child.mjs", "src/helper.mjs", "src/deep.mjs"]))
-    const idle = own(await measured("tests/idle.test.ts"))
+    expect(own(await recorded("tests/child.test.ts"))).toEqual(expect.arrayContaining(["src/child.mjs", "src/helper.mjs", "src/deep.mjs"]))
+    const idle = own(await recorded("tests/idle.test.ts"))
     expect(idle).toContain("src/child.mjs")
     expect(idle).not.toContain("src/helper.mjs")
     expect(idle).not.toContain("src/deep.mjs")
@@ -1712,7 +1720,7 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     test("probe", '  const dir = `${process.env.XDG_CACHE_HOME}/tslean/lean-probe`\n  const first = !fs.existsSync(`${dir}/k.json`)\n  if (first) fs.writeFileSync(`${dir}/k.json`, "")\n  expect(fs.readdirSync(dir)).toEqual(["k.json"])')
     await new Promise((resolve) => setTimeout(resolve, 40))
     const env = { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: path.join(dir, "cache") }
-    const once = async () => measure({ root, file: "tests/probe.test.ts", settings, shared: "tools", tracer, env })
+    const once = async () => green(await measure({ root, file: "tests/probe.test.ts", settings, shared: "tools", tracer, env }))
     const first = await once()
     expect(first).toMatchObject({ none: null })
     expect(readdirSync(path.join(dir, "cache/tslean/lean-probe"))).toEqual(["k.json"])
