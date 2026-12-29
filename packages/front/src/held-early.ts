@@ -51,7 +51,7 @@ const TYPE_KEYWORDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.BigIntKeyword, SyntaxKind.SymbolKeyword,
 ])
 const isType = (node: Node): boolean =>
-  TYPE_KEYWORDS.has(node.kind) || (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration
+  TYPE_KEYWORDS.has(node.kind) || (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.TypeParameter || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration
 
 /** The forms that surely run nothing when their line does, neither code of the program nor of anybody else; `running` says of some what else has to
  * hold, and which of them can throw. Every other kind counts as code that can do both, one that TypeScript adds with them. */

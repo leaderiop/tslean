@@ -289,6 +289,7 @@ describe("no entry", () => {
     "a module that `createRequire` cannot give half loaded, for it is an ES module": { files: { "host.d.ts": HOST, "a.ts": POKES, "b.ts": 'import { createRequire } from "node:module"\nexport function poke(): string { try { return String((createRequire(process.argv[1]!)("./a.js") as { readonly g: () => number }).g()) } catch { return "refused" } }\n' }, run: ASKED, node: { es: "refused" } },
     "an `import()` that is tried again after the loading threw": { files: { "a.ts": `${G}${THROWS}export const bad: number = boom(1)\n${LIMIT}`, "x.ts": 'export async function twice(): Promise<string> { let held: { readonly g: () => number } | undefined; for (let i = 0; i < 2; i++) try { held = await import("./a.ts") } catch { continue } return String(held?.g()) }\n' }, run: 'async (load) => await (await load("x")).twice()', node: { commonjs: "undefined", es: "undefined" } },
     "a `require` that is tried again after the loading threw": { files: { "a.ts": `${G}${THROWS}export const bad: number = boom(1)\n${LIMIT}`, "host.d.ts": HOST, "x.ts": 'export function twice(): string { let held: { readonly g: () => number } | undefined; for (let i = 0; i < 2; i++) try { held = require("./a.js") as { readonly g: () => number } } catch { continue } return String(held?.g()) }\n' }, run: 'async (load) => (await load("x")).twice()', node: { commonjs: "undefined" } },
+    "a class with a type parameter, whose methods could make code": { files: one(`${G}export class K<T = number> { readonly x?: T; made(): unknown { return new (this as any).constructor() } }\n${LIMIT}call(g)\n`), run: SEEN, node: { commonjs: "2" } },
     "a class that only extends another": { files: one(`export class B { m(): number { return limit } }\nexport class D extends B {}\n${LIMIT}`), run: 'async (load) => String(new (await load("a")).D().m())', node: { commonjs: "2", es: "2" } },
   }
   it.each(Object.entries(NONE).flatMap(([name, row]) => (Object.keys(row.node) as Kind[]).map((kind) => [name, kind, row] as const)))("%s (%s)", async (_, kind, { files, run, node: answers }) => {
@@ -298,6 +299,21 @@ describe("no entry", () => {
     expect(Object.keys(entries)).toEqual([])
     expect(extracted).not.toEqual([])
   })
+})
+
+it("of the names of a package that a file hands on, a function waits for the one that it uses", async () => {
+  const program = (first: string, last: string): string => {
+    const dir = write({ "holder.ts": HOLDER, "a.ts": 'import { Effect } from "./c.ts"\nexport const g = (): Effect.Effect<number> => Effect.succeed(2)\n', "c.ts": `${IMPORT}import { g } from "./a.ts"\nexport { ${first} } from "effect"\ncall(() => typeof g() === "object" ? 2 : 1)\nexport { ${last} } from "effect"\n` }, { ...KINDS.commonjs[0], lib: ["ES2024", "ESNext.Disposable", "DOM"] }, "{}")
+    mkdirSync(join(dir, "node_modules"))
+    symlinkSync(resolve("node_modules/effect"), join(dir, "node_modules/effect"))
+    return dir
+  }
+  const seen = 'async (load) => { await load("c"); return (await load("holder")).seen.join() }'
+  const [there, later] = [program("Effect", "Option"), program("Option", "Effect")]
+  expect([node(there, seen), node(later, seen)]).toEqual(["2", "TypeError"])
+  // The loading of a package can throw, so both have an entry; only one of them has it for the call.
+  expect((await judged(there)).entries["a.ts#g"]).toContain("the import at c.ts:4:1 gives nothing until its line has run, and never has one when the loading throws")
+  expect((await judged(later)).entries["a.ts#g"]).toContain("the import at c.ts:6:1 gives nothing until its line has run, and the code at c.ts:5:1 can run before that")
 })
 
 it("a CommonJS file that asks the loader gets no ES module of the program half loaded, and only that one has no entry", async () => {
@@ -398,7 +414,7 @@ describe("only what surely runs nothing is left out", () => {
     const counts = (kind: number): boolean => running({ kind, forEachChild: () => undefined } as unknown as Node, () => true).length === 1
     expect(counts(100_000)).toBe(true)
     const notCounted = kinds.filter(([, kind]) => !RUNS_NOTHING.has(kind) && !counts(kind)).map(([name]) => name)
-    const typesAndModifiers = /^(?:(?:Any|Unknown|Never|Void|Undefined|Object|String|Number|Boolean|BigInt|Symbol)Keyword|(?:Export|Default|Declare|Abstract|Async|Static|Readonly|Const|Public|Private|Protected|Override|Accessor)Keyword|InterfaceDeclaration|TypeAliasDeclaration)$/
+    const typesAndModifiers = /^(?:(?:Any|Unknown|Never|Void|Undefined|Object|String|Number|Boolean|BigInt|Symbol)Keyword|(?:Export|Default|Declare|Abstract|Async|Static|Readonly|Const|Public|Private|Protected|Override|Accessor)Keyword|TypeParameter|InterfaceDeclaration|TypeAliasDeclaration)$/
     expect(notCounted.filter((name) => !typesAndModifiers.test(name) && !(SyntaxKind[name] >= SyntaxKind.FirstTypeNode && SyntaxKind[name] <= SyntaxKind.LastTypeNode))).toEqual([])
     expect(kinds.filter(([, kind]) => RUNS_NOTHING.has(kind)).map(([name]) => name).filter((name) => SURE[name] === undefined)).toEqual([])
   })
