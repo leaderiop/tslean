@@ -159,6 +159,7 @@ Cases:
 - T-P6-580 — the skipping of such a test, after 50 changes without a miss, 20 planted mistakes and a saving of at least 5 %
 - T-P6-583 — a file that is red only when its tests share no work is no wrong record; the check is red, the reuse stays on
 - T-P6-587 — A test file starts only when its known memory fits beside those that run, so the large ones never meet
+- T-P6-598 — A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow
 - T-P6-581 — A test helper that replaces a member of a shared object takes it back whole
 - T-P6-586 — Two test files leave a variable and a property to the next files of their worker
 - T-P6-478 — the facts that only the front end reads have a module of their own (after the trains of 2026-12-28)
