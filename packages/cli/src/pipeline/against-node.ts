@@ -114,6 +114,12 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
+/** What of a run is no answer of the project: the harness failed, or a difference was not there the second time (pure). */
+export const troubleOf = (report: Pick<DrtReport, "harness" | "totals">): string[] => [
+  ...report.harness.map((h) => `${h.key}: the harness failed`),
+  ...(report.totals.flaky > 0 ? [`${report.totals.flaky} difference(s) that a second run did not show`] : []),
+]
+
 /** Compares every value of a project with Node. Local time is read as UTC on both sides, so the process must run with `TZ=UTC`. Throws when
  * the project is refused, or there is no JavaScript or no oracle: then nothing was compared, and no verdict says otherwise. */
 export async function compareProjectWithNode(options: AgainstNodeOptions): Promise<ProjectAgainstNode> {
@@ -127,9 +133,5 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
   const { seed, casesPerFunction, timeoutMs } = options
   const report = await runDrt({ functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node" })
-  const trouble = [
-    ...report.harness.map((h) => `${h.key}: the harness failed`),
-    ...(report.totals.flaky > 0 ? [`${report.totals.flaky} difference(s) that a second run did not show`] : []),
-  ]
-  return { seed, casesPerFunction, declarations: verdictsOf(functions, report), trouble }
+  return { seed, casesPerFunction, declarations: verdictsOf(functions, report), trouble: troubleOf(report) }
 }

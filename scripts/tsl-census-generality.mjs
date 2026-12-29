@@ -26,11 +26,13 @@
  *      column (T-P6-59) is counted from step 1's TSIR manifest and held to the
  *      `verify: realm reliances` line in the same way. About 10-20 s per
  *      library on an idle machine (the Lean build of its generated workspace).
+ *   5. a scored library only (T-P6-314): `tsl-census-against-node.mjs` in its own process, which runs its values in Node and in Lean on the
+ *      same inputs. Its counts stand beside the end-to-end number, by name in `against-node.md`. About 10-25 s per library.
  * The measurements go to the pure `scripts/lib/census-generality.mjs`, which
  * splits them by `GENERALITY_GROUPS` (scored vs controls, D-13 §7) and
  * writes `.reports/tsl/census/generality/census.json` (canonical, no clock and
- * no absolute path: byte-identical across runs), `report.md` (rendered from
- * the JSON alone) and `retired.md` (the frozen rows of the retired libraries).
+ * no absolute path: byte-identical across runs), `report.md` and `against-node.md`
+ * (rendered from the JSON alone) and `retired.md` (the frozen rows of the retired libraries).
  * `--check` writes nothing and exits 1 when any is stale. Both modes exit 1
  * when a hard check of the census fails (`censusViolations`: a control
  * extracted a declaration from unchecked input, or the vendored trees and the
@@ -45,6 +47,7 @@ import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
+import { againstNodeLine, renderAgainstNode } from "./lib/census-against-node.mjs"
 import { WorkerStopped, requireEnded } from "./lib/worker-result.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
@@ -89,6 +92,22 @@ function verifyLibrary(repoRoot, name, project, scratch) {
     // Its realm-reliance line, held to the census's own count likewise (T-P6-59).
     printedRealm: printed("verify: realm reliances") ?? null,
   }
+}
+
+/** The values of one library compared with Node (I/O; T-P6-314), or `null` when the comparison gave no result. */
+function compareLibrary(repoRoot, name, project, scratch) {
+  const out = path.join(scratch, `${name}.against-node.json`)
+  const run = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repoRoot, "scripts/tsl-census-against-node.mjs"), project, out], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: { ...process.env, TZ: "UTC" },
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: VERIFY_TIMEOUT_MS,
+  })
+  requireEnded(run, `${name}, compared with Node`, VERIFY_TIMEOUT_MS)
+  if (run.status === 0) return JSON.parse(fs.readFileSync(out, "utf8"))
+  console.log(`  ${name}: the comparison with Node exited ${run.status}: ${(run.stderr ?? "").trim().slice(0, 400)}`)
+  return null
 }
 
 /** The type input of one library (I/O): the raw gate `compilerOptions` and the `tsc --noEmit` error count under them. */
@@ -157,6 +176,7 @@ async function measureLibrary(repoRoot, name, scratch) {
   const { outcomes, diagnostics } = JSON.parse(stdout.slice(0, jsonEnd))
   // T-P6-33: the end-to-end stages, for a scored library only (controls are never counted).
   const verify = GENERALITY_GROUPS.scored.includes(name) ? verifyLibrary(repoRoot, name, project, scratch) : null
+  const againstNode = verify === null ? null : compareLibrary(repoRoot, name, project, scratch)
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
   const { realmReliances } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
@@ -170,6 +190,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     translation,
     realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
     verify,
+    againstNode,
     typeInput: { ...typeInput, checkedFiles: checkedFilesOf(repoRoot, project, outcomes) },
     projectErrors: [],
   }
@@ -201,6 +222,7 @@ export async function generalityCensusFiles(repoRoot) {
       files: {
         [`${OUT_DIR}/census.json`]: JSON.stringify(census, null, 2) + "\n",
         [`${OUT_DIR}/report.md`]: renderGeneralityReport(census),
+        [`${OUT_DIR}/against-node.md`]: renderAgainstNode(census),
         [`${OUT_DIR}/retired.md`]: renderRetiredReport(),
       },
     }
@@ -227,6 +249,7 @@ export async function runGeneralityCensus({ repoRoot, check }) {
   const s = census.summary
   const c3 = s.tslC3
   console.log(`tsl-census --corpus generality: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
+  console.log(againstNodeLine(census))
   const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
   for (const l of census.libraries) console.log(line(l))
   console.log(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)

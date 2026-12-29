@@ -1,0 +1,81 @@
+import { readFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import { GENERALITY_GROUPS, censusViolations } from "../scripts/lib/census-generality.mjs"
+import { COMPARED_WITH_NODE, againstNodeLine, againstNodeOf, againstNodeViolations, renderAgainstNode } from "../scripts/lib/census-against-node.mjs"
+
+/** T-P6-314 (EL-COMP-009 §8.8): how much of the end-to-end number was compared with Node, and the guard that it cannot fall unseen. */
+
+const outcome = (decl: string, status = "extracted") => ({ decl, status, codes: [], span: { file: "a.ts", start: 0, end: 1 } })
+const row = (id: string, build = "built") => ({ id, extraction: { status: "extracted" }, translation: { status: "translated" }, build })
+const compared = (id: string, kind: string, verdict: string, over: object = {}) => ({ id, kind, verdict, cases: 4, returned: 0, threw: 0, outside: {}, differing: 0, ...over })
+
+const LIB = {
+  outcomes: ["f", "g", "out", "none", "K", "lost", "unbuilt"].map((n) => outcome(`v:a.ts#${n}`)).concat(outcome("t:a.ts#T", "typeOnly")),
+  verify: { declarations: [...["f", "g", "out", "none", "K", "lost"].map((n) => row(`v:a.ts#${n}`)), row("v:a.ts#unbuilt", "not-built"), row("t:a.ts#T")] },
+  translation: [{ id: "v:a.ts#lost", kind: "function", status: "emitted" }],
+  againstNode: {
+    seed: 1,
+    casesPerFunction: 4,
+    trouble: [] as string[],
+    declarations: [
+      compared("v:a.ts#f", "function", "equal", { returned: 1, threw: 2, outside: { "none:external": 1 } }),
+      compared("v:a.ts#g", "function", "different", { returned: 3, differing: 1, reason: "smallest input found: [0]" }),
+      compared("v:a.ts#out", "function", "outside", { outside: { "clock-read": 4 } }),
+      compared("v:a.ts#none", "function", "not-run", { cases: 0, reason: "no oracle: a `Date`" }),
+      compared("v:a.ts#K", "constant", "equal", { cases: 1, returned: 1 }),
+      // It does not go end to end, so it is in no count.
+      compared("v:a.ts#unbuilt", "function", "equal", { returned: 4 }),
+    ],
+  },
+}
+const censusOf = (lib: object, name = "l@1") => ({ censusVersion: "x", libraries: [{ name, problem: null, tslC3: { endToEnd: 7 }, ...againstNodeOf(lib) }] })
+
+describe("the end-to-end values compared with Node", () => {
+  it("counts functions apart from constants, over the values that go end to end, and one that is missing is not run", () => {
+    const { againstNode } = againstNodeOf(LIB)
+    expect(againstNode!.functions).toEqual({ endToEnd: 5, equal: 1, different: 1, outside: 1, notRun: 2 })
+    expect(againstNode!.constants).toEqual({ endToEnd: 1, equal: 1, different: 0, outside: 0, notRun: 0 })
+    expect(againstNode!.declarations.map((d: { id: string }) => d.id)).not.toContain("v:a.ts#unbuilt")
+    expect(againstNode!.declarations.find((d: { id: string }) => d.id === "v:a.ts#lost")).toMatchObject({ kind: "function", verdict: "not-run", reason: "the comparison has no entry for it" })
+  })
+
+  it("the line and the page give the counts, the cases of each function, and each reason", () => {
+    const census = censusOf(LIB)
+    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 6 values end to end (1 of 5 functions, 1 of 1 constants); 1 differ, 1 ran with every case outside the model, 2 were not run")
+    const page = renderAgainstNode(census)
+    expect(page).toContain("| l@1 | 5 | 1 | 1 | 1 | 2 | 1 | 1 | 0 | 0 | 0 |")
+    expect(page).toContain("| `a.ts#f` | equal | 4 | 1 | 2 | 0 | none:external: 1 |")
+    expect(page).toContain("| `a.ts#g` | different | 4 | 3 | 0 | 1 | 0 |")
+    expect(page).toContain("Constants, one case each: `a.ts#K`.")
+    expect(page).toContain("- **1**, no oracle: a `Date`: `a.ts#none`")
+  })
+})
+
+describe("the guard", () => {
+  const violations = (lib: object, expected: object) => againstNodeViolations(censusOf(lib), expected)
+  const equal = { ...LIB, againstNode: { ...LIB.againstNode, declarations: LIB.againstNode.declarations.filter((d) => d.verdict !== "different") } }
+
+  it("the numbers as written are no violation; one less, or one more, of either kind is", () => {
+    expect(violations(equal, { "l@1": { functions: 1, constants: 1 } })).toEqual([])
+    expect(violations(equal, { "l@1": { functions: 2, constants: 1 } })).toEqual([expect.stringMatching(/^l@1: 1 functions compared with Node and equal, and it was 2/)])
+    expect(violations(equal, { "l@1": { functions: 1, constants: 2 } })).toEqual([expect.stringMatching(/^l@1: 1 constants .* it was 2/)])
+    expect(violations(equal, { "l@1": { functions: 0, constants: 1 } })).toEqual([expect.stringMatching(/raise COMPARED_WITH_NODE from 0/)])
+    expect(violations(equal, { "l@1": { functions: 1, constants: 0 } })).toEqual([expect.stringMatching(/raise COMPARED_WITH_NODE from 0/)])
+  })
+
+  it("a difference, a failure of the harness and a comparison that did not run are violations", () => {
+    expect(violations(LIB, {})).toEqual(["l@1: v:a.ts#g differs from Node in 1 of 4 cases; smallest input found: [0]"])
+    expect(violations({ ...equal, againstNode: { ...equal.againstNode, trouble: ["v:a.ts#f: the harness failed"] } }, {})).toEqual(["l@1: compared with Node: v:a.ts#f: the harness failed"])
+    expect(violations({ ...equal, againstNode: null }, {})).toEqual([expect.stringMatching(/^l@1: not compared with Node/)])
+  })
+
+  it("the committed census: each scored library has its numbers, and the census fails when one is not kept", () => {
+    expect(Object.keys(COMPARED_WITH_NODE).sort()).toEqual([...GENERALITY_GROUPS.scored].sort())
+    const committed = JSON.parse(readFileSync(".reports/tsl/census/generality/census.json", "utf8"))
+    expect(readFileSync(".reports/tsl/census/generality/report.md", "utf8")).toContain(againstNodeLine(committed))
+    expect(readFileSync(".reports/tsl/census/generality/against-node.md", "utf8")).toBe(renderAgainstNode(committed))
+    expect(censusViolations(committed)).toEqual([])
+    committed.libraries[0].againstNode.functions.equal -= 1
+    expect(censusViolations(committed)).toEqual([expect.stringMatching(/functions compared with Node and equal, and it was/)])
+  })
+})

@@ -1542,3 +1542,46 @@ default run, and on a report of another format. With `--scope program`, as
 check-step 86 runs it, a result that is older only than a shared input is
 counted and named and does not fail; before a phase exit and before a release
 the check without `--scope` MUST pass.
+
+### 8.8 A foreign project against Node
+
+A declaration that goes end to end (TSL-C3) is extracted, translated and
+type-checked. That says nothing of whether its Lean gives what Node gives. So
+the generality census runs every end-to-end value of the scored libraries in
+both, and says beside the end-to-end number how many were compared (T-P6-314).
+
+`compareProjectWithNode` (`packages/cli/src/pipeline/against-node.ts`) extracts
+the project, builds its oracle, and calls the DRT run of this section with a
+fixed seed, 200 cases for each declaration with parameters, and `TZ=UTC`. Node
+runs a private copy of the project, emitted as CommonJS. The copy also exports
+each module-level name that its module does not export, under the name
+`tsl:inner:<name>`, which no source has. So a declaration is compared whether or
+not its module exports it; a class member is not (§8.6).
+
+Each end-to-end value has one verdict:
+
+| Verdict | Meaning |
+|---|---|
+| `equal` | At least one case has an answer on both sides, a value or a throw, and no case differs |
+| `different` | At least one case differs. The smallest input found is named |
+| `outside` | It ran, and every case is outside the model (§7.4, §8.1), with the count for each reason |
+| `not-run` | It cannot be run, with the reason: a type without a form (§1, §7.3) or no oracle entry |
+
+- **`equal` is a comparison of some inputs and no proof.** So the report gives for
+  each function the cases, how many were equal with a value, how many with a
+  throw, and how many are outside the model.
+- **Functions and constants are counted apart.** A constant has one case.
+- **A type has nothing to run.** Type-only declarations are in the end-to-end
+  number and in none of these counts.
+- **The numbers cannot move unseen.** `COMPARED_WITH_NODE`
+  (`scripts/lib/census-against-node.mjs`) holds, for each library, how many
+  functions and how many constants are `equal`. The census fails when a library
+  has fewer, and when it has more until the number is raised. It also fails on a
+  `different` value, on a failure of the harness, on a difference that a second
+  run does not show, and when a library was not compared.
+- **Every run compares every value.** No result is stored for a later run: the
+  sources of the libraries are pinned, so only this repository changes, and
+  nearly every part of it can change a verdict.
+
+The counts are in `.reports/tsl/census/generality/report.md` and `census.json`
+(`againstNode`), and each value by name in `against-node.md` beside them.
