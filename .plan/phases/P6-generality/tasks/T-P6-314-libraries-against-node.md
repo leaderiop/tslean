@@ -11,15 +11,25 @@ priority: critical-path
 depends_on: [T-P6-313, T-P6-315]
 human_gate: null
 touches:
-  - "scripts/tsl-census-generality.mjs"
-  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/src/pipeline/against-node.ts"
   - "packages/cli/test/libraries-against-node.test.ts"
+  - "scripts/tsl-census-against-node.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "scripts/lib/census-against-node.mjs"
+  - "scripts/lib/census-generality.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "scripts/check-steps/88-census-generality-fresh.mjs"
+  - "tests/census-against-node.test.ts"
+  - "tests/census-generality.test.ts"
+  - "vitest.config.ts"
+  - ".reports/tsl/census/generality/**"
   - "spec/components/009-drt-encoding.md"
-  - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
+  - "spec/changes/CCR-EL-633.md"
 kpis: [TSL-S3, TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-633
 ---
 
 # T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
@@ -42,7 +52,13 @@ The 124 declarations of today's score are "accepted by Lean", not "tested": no N
 2. A difference is a new critical-path task, filed before this one closes.
 3. Store the verdicts beside the census, and make the census read them. Keep the run incremental: only changed declarations run again.
 
+## Amendment, 2026-12-29 (obj-O7-rev-421)
+- **On the coordinator's order:** the report gives for each function how many cases had an answer on both sides, and counts constants apart from functions. The number of compared values is guarded: the census is red when it falls. The end-to-end number has it beside it.
+- **Instruction 3, "only changed declarations run again", is not built.** The sources of the libraries are pinned, so what changes is this repository, and nearly every part of it can change a verdict. The comparison of all three takes about a minute. A stored result that is out of date would hide a difference.
+- `Date` and `null` have no form in the exchange format: T-P6-632.
+
 ## Acceptance criteria
+- [ ] For each function the cases with an answer on both sides; functions and constants apart; a number that falls is red
 - [ ] a table per library with the four counts
 - [ ] a seeded defect in one library function is reported
 - [ ] `npx vitest run packages/cli/test/libraries-against-node.test.ts` → exit 0, red before the change
