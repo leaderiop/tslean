@@ -199,6 +199,8 @@ information and never changes a verdict.
   here and for `verify` and `drt`: the repository that this `ts-lean` belongs to,
   whatever the working directory is. **Name only a repository that you trust:** its
   `lakefile` and its `lean-toolchain` are run with your rights, outside the wall.
+  `drt` takes `--out`, `--tsir` and `--pin` from that repository too, not from the
+  working directory.
   A directory without a `lakefile.toml` is not fatal: every Lean side is
   `skipped: "oracle unavailable: --root <dir> has no lakefile.toml (it must be
   this repository, which provides TsLean)"`. The corpus itself is read

@@ -23,8 +23,10 @@ pnpm install --frozen-lockfile
 pnpm ts-lean --help
 ```
 
-Run every command below from the repository root. `--root`, the repository
-that provides the TsLean library, defaults to the current folder.
+Run every command below from the repository root. The repository that provides the
+TsLean library is the one that this `ts-lean` belongs to, wherever you start it.
+`--root` names another one: only one that you trust, since its `lakefile` and its
+`lean-toolchain` are run with your rights.
 
 ## 1. Write a TypeScript project
 
