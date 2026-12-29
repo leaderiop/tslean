@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { SourceSpan } from "@ts-lean/tsir"
-import { GLOBAL_OWNER, builtinRef, builtinRefOfOrigin, catalogueRows } from "@ts-lean/tsir/builtins"
+import { GLOBAL_OWNER, builtinRef, builtinRefOfOrigin, canonicalModelId, catalogueRows } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { builtinAt } from "../builtin-at.ts"
 import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
@@ -24,6 +24,8 @@ export interface Part {
 }
 export const SOME = "*"
 export const ESCAPED = "?"
+/** What the catalogue says of the prototype of `owner`, by the name of its type in the library too (`ReadonlyArray`): its owner and its family. */
+export const prototypeRef = (owner: string): BuiltinRef | undefined => builtinRef(canonicalModelId({ owner, member: "x", placement: "instance" }))
 export const GLOBAL: Part = { owner: GLOBAL_OWNER, side: "static" }
 
 export interface BuiltInChange extends Part {
@@ -139,7 +141,7 @@ export const isConstructor = ({ owner, side }: Part): boolean => side === "stati
 /** The prototype of the object itself: `Object.prototype` for `Math`, none for `Object.prototype`. The errors, the lists of
  * numbers and the objects of Node have one more between. */
 export function prototypesOfPart(part: Part): readonly Part[] {
-  const isPlain = !NODE_GLOBALS.has(part.owner) && part.owner !== SOME && part.owner !== ESCAPED && !part.owner.endsWith("Error") && builtinRef(`lib:es/${part.owner}#prototype.x`)?.family === undefined
+  const isPlain = !NODE_GLOBALS.has(part.owner) && part.owner !== SOME && part.owner !== ESCAPED && !part.owner.endsWith("Error") && prototypeRef(part.owner)?.family === undefined
   if (!isPlain || part.owner === "Error") return [ANY_PROTOTYPE]
   if (isConstructor(part)) return [{ owner: "Function", side: "instance" }]
   return part.side === "instance" && part.owner === "Object" ? [] : [{ owner: "Object", side: "instance" }]
@@ -308,7 +310,7 @@ export class Source {
       return { objects: [object], prototypes: prototypesOfPart(object), isOpen: false }
     }
     // `Object` and the library's aliases (`Record`) are no class of their own.
-    const known = name === undefined || name === "Object" ? undefined : builtinRef(`lib:es/${name}#prototype.x`)
+    const known = name === undefined || name === "Object" ? undefined : prototypeRef(name)
     if (known !== undefined && known.owner !== "Function" && (known.family !== undefined || OWNERS.has(known.owner))) return withPrototype(known.owner)
     if (certain(() => adapter.tupleElements(type)) !== undefined) return withPrototype("Array")
     return known?.owner === "Function" || this.isCallable(type) ? { ...withPrototype("Function"), isOpen: true } : ANYTHING
@@ -450,7 +452,7 @@ export class Source {
 const IMPORTS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.NamespaceImport, SyntaxKind.ImportEqualsDeclaration])
 const PRIMITIVES = [["stringLike", "String"], ["numberLike", "Number"], ["booleanLike", "Boolean"], ["bigintLike", "BigInt"], ["esSymbolLike", "Symbol"]] as const
 /** The catalogue's name of the owner that a type of the library is. */
-const ownerOf = (typeName: string): string => builtinRef(`lib:es/${typeName}#prototype.x`)?.owner ?? typeName
+const ownerOf = (typeName: string): string => prototypeRef(typeName)?.owner ?? typeName
 /** Functions of `Object` and `Reflect` that give what an object holds, or write to it: what they do goes with them where they have another
  * name. (To freeze an object changes no value.) */
 export const HANDLERS: ReadonlySet<string> = new Set(["getPrototypeOf", "get", "assign", "defineProperty", "defineProperties", "deleteProperty", "set", "setPrototypeOf"])

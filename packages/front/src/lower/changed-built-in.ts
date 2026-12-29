@@ -1,11 +1,11 @@
 import { idName } from "@ts-lean/tsir"
 import type { Assumption, DeclId, SourceSpan, TsirConst, TsirFunction, TsirProgram } from "@ts-lean/tsir"
-import { GLOBAL_OWNER, builtinRef } from "@ts-lean/tsir/builtins"
+import { GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
-import { ANY_PROTOTYPE, GLOBAL, GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, variablesOf, view } from "./built-in-source.ts"
+import { ANY_PROTOTYPE, GLOBAL, GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, prototypeRef, variablesOf, view } from "./built-in-source.ts"
 import type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
 import { ANY_INDEX, unshownWrites } from "./built-in-unshown.ts"
@@ -215,7 +215,7 @@ class Users {
     // Of a member that is no built-in for all anybody knows, the name decides: one of a type parameter, or of an interface that a text has too.
     if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || this.#mayBeMissing(node)
     if (change.side === "static") return ref.owner === change.owner && ref.placement !== "instance"
-    return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === builtinRef(`lib:es/${change.owner}#prototype.x`)?.family)
+    return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === prototypeRef(change.owner)?.family)
   }
 
   /** A list and a text have a length of their own. */
