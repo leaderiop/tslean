@@ -136,13 +136,13 @@ describe("--translate --check", () => {
     ["the measurement has a problem", { problems: ["verify met an error of ts-lean (exit 4)"] }, 1],
     ["a census comes with a problem", { census: census(), problems: ["a contradiction"] }, 1],
     ["the measurement throws", new Error("no lake"), "no lake"],
-  ])("a run that asks Lean again and ends red drops the green record of before: %s", async (_, result, outcome) => {
+  ])("a run that asks Lean again and ends red leaves no green record that counts: %s", async (_, result, outcome) => {
     const repo = repository()
     await repo.publish()
     await repo.run(CHECK)
     expect(repo.records()).toBe(1)
     expect(await repo.run({ check: true, fresh: true, result })).toMatchObject({ outcome, written: [] })
-    expect(repo.records()).toBe(0)
+    // The record is still there, with the mark of the red run on it (T-P6-589): it does not count, and Lean is asked again.
     expect(await repo.run({ check: true, result })).toMatchObject({ outcome })
   })
 

@@ -19,8 +19,8 @@ export const publishedText = (census) => `${JSON.stringify(census, null, 2)}\n`
  * `write(name, text)` writes a file by its name below `root`, `tell(census)` prints a summary.
  *
  * The record says: for these inputs Lean gave what the committed file says. It is green for an equal file and the verdict `pass` alone,
- * because `verify` reads more of the translator when something fails (`sameForLean`). At every other end it is dropped, so a run that
- * was told to ask Lean again and ends red leaves no older green one behind.
+ * because `verify` reads more of the translator when something fails (`sameForLean`). After every other end no older green one
+ * counts: a run that asks Lean again has marked it before (scripts/lib/marks.mjs).
  */
 export async function publishOrCheck({ root, pinned, check, measure, open, write, tell = () => {}, say = console.log, complain = console.error }) {
   if (check && !pinned) {
