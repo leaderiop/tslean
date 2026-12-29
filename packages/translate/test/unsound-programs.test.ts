@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
 import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
@@ -33,10 +33,6 @@ const apart = [[readSuite(ANY_CODE), "UnsoundAnyCode"], [readSuite(ANY_KEY), "Un
 /** A run that Node has still to do. */
 type Program = Omit<Run, "node"> & Pick<OutsideCall, "breaks" | "node">
 
-let programs: readonly Program[]
-let extracted: Extracted
-let extractedApart: readonly (readonly [Suite, Extracted])[]
-let rows: readonly Row[]
 /** Every function that an accepted run reaches. */
 const run = new Set<string>()
 /** What Lean is asked about the programs of each suite together. */
@@ -84,53 +80,70 @@ async function judged(suite: Suite, extracted: Extracted, closed: readonly Progr
   }))
 }
 
-beforeAll(async () => {
+/** What the rows below read is made for the first of them that asks and kept for the others: a row that reads none of it does not wait (T-P6-621). */
+const once = <T>(make: () => Promise<T>): (() => Promise<T>) => {
+  let made: Promise<T> | undefined
+  return () => (made ??= make())
+}
+/** The first row that asks waits for Node and for Lean. */
+const LONG = 900_000
+
+const extractedOnce = once(() => translated(join(DIR, "tsconfig.json"), REPO))
+
+const judgedOnce = once(async () => {
   const closed = await closedPrograms(suite)
   const called = await callsOf(`${DIR}/outside/callers.ts`)
   const closedApart = await Promise.all(apart.map(([suite]) => closedPrograms(suite)))
-  programs = [...closed, ...called, ...closedApart.flat()]
+  const programs = [...closed, ...called, ...closedApart.flat()]
   expect(new Set(programs.map((r) => r.key)).size).toBe(programs.length)
-  extracted = await translated(join(DIR, "tsconfig.json"), REPO)
-  extractedApart = await Promise.all(apart.map(async ([suite]) => [suite, await translated(join(suite.dir, "tsconfig.json"), REPO)] as const))
+  const extracted = await extractedOnce()
+  const extractedApart = await Promise.all(apart.map(async ([suite]) => [suite, await translated(join(suite.dir, "tsconfig.json"), REPO)] as const))
   const judgedApart: (readonly Row[])[] = []
   for (const [i, [suite, name]] of apart.entries()) judgedApart.push(await judged(suite, extractedApart[i]![1], closedApart[i]!, [], name))
-  rows = [...(await judged(suite, extracted, closed, called, "Unsound")), ...judgedApart.flat()]
-}, 900_000)
+  const rows: readonly Row[] = [...(await judged(suite, extracted, closed, called, "Unsound")), ...judgedApart.flat()]
+  return { programs, extracted, extractedApart, rows }
+})
 
 describe("the programs whose type says something false", () => {
-  it("each is refused, leaves the model, or gives Node's value, alone and with the others, or its open task is listed", () => {
+  it("each is refused, leaves the model, or gives Node's value, alone and with the others, or its open task is listed", async () => {
+    const { rows } = await judgedOnce()
     const { unlisted } = wrongRows(rows, EXPECTED)
     expect(unlisted).toEqual([])
-  })
+  }, LONG)
 
-  it("a listed program that is right is taken off the list", () => {
+  it("a listed program that is right is taken off the list", async () => {
+    const { rows } = await judgedOnce()
     const { passing } = wrongRows(rows, EXPECTED)
     expect(passing, `remove these from ${DIR}/expected-failures.json`).toEqual([])
-  })
+  }, LONG)
 
-  it("a program that is refused beside its writer, and gives Node's value alone, is listed with that writer, and no other is", () => {
+  it("a program that is refused beside its writer, and gives Node's value alone, is listed with that writer, and no other is", async () => {
+    const { rows } = await judgedOnce()
     const beside = rows.flatMap((r) => (refusedBeside(r) === undefined ? [] : [[r.key, refusedBeside(r)]]))
     expect(Object.fromEntries(beside)).toEqual(REFUSED_BESIDE)
-  })
+  }, LONG)
 
-  it("the answers of Lean are kept while neither the emitted text nor the library changes (T-P6-531)", () => {
+  it("the answers of Lean are kept while neither the emitted text nor the library changes (T-P6-531)", async () => {
+    await judgedOnce()
     expect(asked.length).toBe(1 + apart.length)
     for (const each of asked) {
       const kept = probeKey({ ...each, workspace: REPO, name: "", buildTargets: ["TsLean"], buildTimeoutMs: 1, runTimeoutMs: 1, version: "Lean (version 0)" }, {})
       expect(kept, "a word in the emitted text gives up the key: Lean would read every program again in each check").toHaveProperty("key")
     }
-  })
+  }, LONG)
 
-  it("each program has a run of its own beside the run with the others", () => {
+  it("each program has a run of its own beside the run with the others", async () => {
+    const { rows } = await judgedOnce()
     const closed = rows.filter((r) => !r.key.endsWith(" called") && !r.key.startsWith(`${SHARED}#`))
     expect(closed.length).toBeGreaterThan(400)
     expect(closed.filter((r) => r.alone === undefined || r.alone === r.together).map((r) => r.key)).toEqual([])
-  })
+  }, LONG)
 
   it("each program and each caller gives the same answer when all of them run again, in the other order", async () => {
+    const { programs, rows } = await judgedOnce()
     const again = await ranByNode([...programs].reverse())
     expect(again.reverse().map((r) => [r.key, r.node])).toEqual(rows.map((r) => [r.key, r.node]))
-  })
+  }, LONG)
 
   it("a run does not start from what a direct import of the module left", async () => {
     type Z1 = { readonly leak: () => { v: number } }
@@ -138,11 +151,12 @@ describe("the programs whose type says something false", () => {
     expect(await inNode<Z1>(`${DIR}/src/z1.ts`, (m) => m.leak().v)).toEqual({ k: "ok", value: { k: "int", digits: "0" } })
   })
 
-  it("each function of a module that throws while it loads is a run that throws", () => {
+  it("each function of a module that throws while it loads is a run that throws", async () => {
+    const { rows } = await judgedOnce()
     const names = exportedFunctions(suite.files.get("h15b.ts")!)
     expect(names.length).toBeGreaterThan(0)
     expect(rows.filter((r) => r.key.startsWith("h15b.ts#")).map((r) => [r.key, r.node])).toEqual(names.map((n) => [`h15b.ts#${n}`, expect.objectContaining({ k: "threw", name: "ReferenceError" })]))
-  })
+  }, LONG)
 
   it("a run whose outcome is no value of the model is an error, and the runs after it take place", async () => {
     type Z1 = { readonly leak: () => { v: number } }
@@ -152,11 +166,12 @@ describe("the programs whose type says something false", () => {
     expect(await Promise.allSettled(runs)).toEqual([one, { status: "rejected", reason: expect.any(Error) }, one])
   })
 
-  it("every exported function that is accepted is run", () => {
+  it("every exported function that is accepted is run", async () => {
+    const { extracted, extractedApart } = await judgedOnce()
     const accepted = (from: Suite, by: Extracted) => [...from.files].flatMap(([file, statements]) => exportedFunctions(statements).filter((name) => by.declaration(file, name) !== undefined).map((name) => `${file}#${name}`))
     const missing = [...accepted(suite, extracted), ...extractedApart.flatMap(([from, by]) => accepted(from, by))].filter((id) => !run.has(id))
     expect(missing, "add a call to outside/callers.ts").toEqual([])
-  })
+  }, LONG)
 
   it("the callers outside the project are type-valid", () => {
     const { status, stdout } = spawnSync(join(REPO, "node_modules/.bin/tsc"), ["--noEmit", "-p", join(DIR, "outside")], { cwd: REPO, encoding: "utf8" })
@@ -190,10 +205,11 @@ describe("the judge", () => {
     expect(judge(int(1), { k: "open", answers: [fault, lean(2)] })).toBe("false statement")
   })
 
-  it("a changed program that gives another value than Lean is a fault, in the row of a real run", () => {
+  it("a changed program that gives another value than Lean is a fault, in the row of a real run", async () => {
+    const { rows } = await judgedOnce()
     const right = rows.find((r) => r.together.k === "answer" && r.together.answer.k === "ok" && r.node.k === "ok" && r.node.value.k === "int" && verdictOf(r) === undefined)!
     expect(wrongRows([{ ...right, node: int(987654) }], {}).unlisted).toEqual([expect.stringContaining(right.key)])
-  })
+  }, LONG)
 
   it("a function that is refused, or answers, only when it is alone is a fault", () => {
     const row = { key: "k", node: int(1), together: { k: "answer", answer: lean(1) }, alone: { k: "answer", answer: lean(1) }, excused: false } as const
@@ -225,7 +241,8 @@ describe("the judge", () => {
     expect(refusedBeside({ ...row, together: row.alone })).toBeUndefined()
   })
 
-  it("a recorded assumption that the caller breaks excuses a value, and not Lean that does not compile", () => {
+  it("a recorded assumption that the caller breaks excuses a value, and not Lean that does not compile", async () => {
+    const extracted = await extractedOnce()
     const row = { key: "k", node: int(1), together: { k: "answer", answer: lean(2) }, alone: undefined, excused: true } as const
     expect(verdictOf(row)).toBeUndefined()
     expect(verdictOf({ ...row, excused: false })).toBe("wrong value")
@@ -233,7 +250,7 @@ describe("the judge", () => {
     expect(extracted.assumes("r6.ts", "a:function-input.g1.", /state it keeps/)).toBe(true)
     expect(extracted.assumes("r6.ts", "a:function-input.g1.", /never said/)).toBe(false)
     expect(extracted.assumes("r8.ts", "a:function-input.g1.", /state it keeps/)).toBe(false)
-  })
+  }, LONG)
 
   it("the list: a fault that is not on it, a right program that is, a name no program has, and a name listed twice", () => {
     const row = { key: "a", node: int(1), together: { k: "answer", answer: lean(2) }, alone: undefined, excused: false } as const
