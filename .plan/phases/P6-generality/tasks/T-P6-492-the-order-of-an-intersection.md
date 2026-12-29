@@ -13,6 +13,15 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/intersection-narrows-a-field.test.ts"
+  - "packages/front/test/intersection-in-every-order.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/translate/test/intersection-in-every-order.test.ts"
+  - "packages/translate/test/intersection-narrows-a-field.test.ts"
+  - "packages/translate/test/fixtures/intersection-in-every-order/**"
+  - "packages/translate/test/fixtures/intersection-narrows-a-field/**"
+  - "packages/translate/test/recorded/**"
+  - "spec/components/016-construct-coverage.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
