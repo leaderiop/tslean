@@ -41,7 +41,7 @@ export const f = (p: Readonly<Record<string, number>>, k: string): number | unde
 const made: any = Object.create(Math); (Math as any)[k] = 7
 class S extends Array {}; const made: any = S; (Array as any)[k] = 7
 ```
-In both programs `f(made, "a")` is 7 in Node and `f` is extracted, with nothing said. `#isKeyed` of `changed-built-in.ts` asks a change of a constructor or a namespace object only where the type of `p` is `any` or names that object. With a change of `Object.prototype[k]`, `f` is refused.
+In both programs `f(made, "a")` is 7 in Node and `f` is extracted. The entry that it has is the one of every such read, also in a program that changes nothing: some places write to an object that the source does not show. It does not speak of the change that the source does show. `#isKeyed` of `changed-built-in.ts` asks a change of a constructor or a namespace object only where the type of `p` is `any` or names that object. With a change of `Object.prototype[k]`, `f` is refused.
 The obvious rule, to count `p[k]` for every changed namespace object that can be a base, made three existing tests red: "a function of its own on a namespace object is another object", "tempo keeps its functions, and each that uses a built-in or state has one entry", and "the declarations that use a member are these". Once the project puts code on a built-in object, each of them counts as a base.
 
 ## Instructions
@@ -51,7 +51,7 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 4. Before the rule is chosen, measure its price over all programs and libraries, for refusal and for an entry, and give the numbers to the coordinator.
 
 ## Acceptance criteria
-- [ ] The two programs above are rows with Node's answer, silent before the change and not after it; the one with `Object.prototype` stays refused.
+- [ ] The two programs above are rows with Node's answer, without a word on the change before, and refused after it; the one with `Object.prototype` stays refused.
 - [ ] The three tests named above stay green; tempo keeps its functions.
 - [ ] Rows for a known name and for `k in p`, with Node's answer.
 - [ ] The measured price of the rule that was chosen, and of the one that was not, is in the handoff.
