@@ -3,7 +3,7 @@ id: T-P6-617
 title: "The list of the TypeScript canary names each module that we import and the candidate does not have"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T11:07Z
 size: S
@@ -16,7 +16,7 @@ touches:
   - "vitest.config.ts"
 kpis: []
 adrs: []
-evidence: []
+evidence: ["4c3852616"]
 ---
 
 # T-P6-617 — The list of the TypeScript canary names each module that we import and the candidate does not have
@@ -34,10 +34,19 @@ The nightly run 52491423285 (663fb05c9) is red in `ts-canary` with "not the know
 2. A row that every gate runs: the modules `typescript/unstable/*` that the files of `packages/` import, those that the canary type-checks, are exactly those that the list calls missing.
 
 ## Acceptance criteria
-- [ ] Before the change of the list the row is red and names `typescript/unstable/fs`
-- [ ] The row is red for a list that names a module that nothing imports any more
+- [x] Before the change of the list the row is red and names `typescript/unstable/fs`
+- [x] The row is red for a list that names a module that nothing imports any more
 - [ ] The next nightly is looked at: `ts-canary` is green with its notice
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T11:07Z · obj-O3-rev-409 · ready for review
+- **The list** gets the one line `missing typescript/unstable/fs`. It is now, line for line, the block that run 52491423285 printed under "and this run has". I compared the whole block; nothing else differed.
+- **The row** is in `tests/ts-canary-modules-guard.test.ts`, which the check `guards` takes by its name, for every change. It reads the files that `packages/tsconfig.json` names, as the canary's type check does, and holds their imports of `typescript/unstable/*` against the list, in its order.
+- **Tried:** red before the change of the list, with `typescript/unstable/fs` named; red for a list with a module that nothing imports; red for another order.
+- **The canary itself, here, on 4c3852616** with 7.1.2: "known failure, T-P6-505: exactly what scripts/ts-canary-known.txt names".
+- **What the row does not see:** any other fact of the list, that is a new version of TypeScript or another error of the goldens. Only the canary sees those. And it takes an import that stands in a comment or a string too; its message says so.
+- After T-P6-505 nothing imports a name under `typescript/unstable/` and the list names none, so the row holds then without a change.
+- **Open:** the next nightly, the gate.
