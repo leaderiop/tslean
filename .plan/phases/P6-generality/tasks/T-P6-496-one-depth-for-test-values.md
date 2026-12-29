@@ -3,7 +3,7 @@ id: T-P6-496
 title: "How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T00:29Z
 size: S
@@ -53,10 +53,10 @@ Since T-P6-484 a value too deep to draw, to encode or to shrink no longer ends t
 - Whether the type alone can answer: the expansion has a bound (`maxDepth`) and the smallest values of a declaration have a rank, so the depth of a type's values may be known before one is drawn.
 
 ## Acceptance criteria
-- [ ] A chain just below the depth is drawn, encoded and shrunk, and one just above it is left out with the number in the reason: as itself, as an optional and in a list, over several seeds.
-- [ ] The report is the same byte for byte in a fresh process, and in one where many other values were drawn before.
-- [ ] No row reaches the catch of the stack error, except the one that gives the failure on purpose.
-- [ ] The reports of the recorded programs change only by the stated number.
+- [x] A chain just below the depth is drawn, encoded and shrunk, and one just above it is left out with the number in the reason: as itself, as an optional and in a list, over several seeds.
+- [x] The report is the same byte for byte in a fresh process, and in one where many other values were drawn before.
+- [x] No row reaches the catch of the stack error, except the one that gives the failure on purpose.
+- [x] The reports of the recorded programs change only by the stated number.
 
 ## Out of scope
 - How deep a value the program under test makes itself: that stays `node-stack`.
@@ -101,3 +101,15 @@ Head 9fd2e1a2c.
 - **Run.** arbitrary, run, effect-gate: 155 of 155; then the row of the exact limit, green with the other rows on deep types (13 of 13). tsc clean. The PR profile again: PASS, 227 of 227; its report differs from main's by the one stated line.
 - **Not run.** The whole drt and cli suites, the full check.
 - **Open.** A copy can still take a value past the 100,000 parts of T-P6-448, which are an estimate from the type.
+
+### 2026-12-29T01:21Z · obj-O1-rev-430 · review → done (head 9fd2e1a2c)
+- Did: read the whole difference a0ddd38c5..9fd2e1a2c. The findings on 7b40255a4 (values of up to 368 levels after the copies; a blind spot that read as if every type were tried to 200 levels) are repaired in f3139e056.
+- Acceptance: 1, the rows of arbitrary and run; the deviation is accepted by the reviewer and the coordinator, since an optional and a list of a too deep chain are compared with their smallest values, with a warning that names function and parameter. 2, the row with three stack sizes and a used process. 3, by the author's trial, not repeated. 4, pr.json differs by the one stated line, read; nightly.json comes from CI.
+- Tree: 119140d97baac7c5233d9950ea791deab77db6f5 before this entry.
+- Probes, on f3139e056: 18 types (records, tuples, lists, maps, plain objects, sets, unions, `unknown`, chains, two types that hold each other), 12 seeds of 60 cases: no value over 200 levels, on 7b40255a4 9 of the 18 types had one; each value can be encoded; types with room still get their copies.
+- Mutants: none by me; eight by the author, all caught.
+- Commands, on f3139e056: `npx tsc -p packages/tsconfig.json` 0; arbitrary, run, effect-gate 156 of 156. 9fd2e1a2c adds only the report of the PR profile.
+- Limits: a copy can still take a value past the 100,000 parts of T-P6-448; a type that holds itself is tried to a few levels only, and the report says so.
+- Not run: `pnpm check`, the whole drt and cli suites, the PR profile by me.
+- Valid for: this head, and one move of it if range-diff shows only "=". Take this file whole on the rebase.
+- Baseline-only: no. Regenerated artifacts: none by me. Flakes: none.
