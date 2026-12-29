@@ -37,6 +37,7 @@ touches:
   - "scripts/lib/suite-record.mjs"
   - "tests/suite-record.test.ts"
   - "tests/support/gate-world.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
