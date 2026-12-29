@@ -3,7 +3,7 @@ id: T-P6-647
 title: "`analyze` says REFUTED with an object of a class that its constructor refuses"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T18:35Z
 size: S
@@ -130,3 +130,12 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 - On 8544d6b75: packages/cli 88 files, 2434 passed, exit 0; packages/smt 22 files, 418 passed, exit 0; packages/front exit 1, one red: `lower-panic-fixtures.test.ts`, "every contained read and certain wrap of the swept files is reached by the fixtures". The five queries of `plain-types.ts` were on no list.
 - Repaired: the five are in `UNREACHED` with the reason, and `plain-types.test.ts` lets each of them panic: the type is not plain then, so no input that holds it is run. No code of the product changed after 8544d6b75.
 - The branch stands on main now (T-P6-610, 628, 643 and 639 are there).
+
+### 2026-12-29T23:16Z · obj-O1-rev-430 · review → done (head 8f4e48adf)
+- **Did:** read the code, the rows and CCR-EL-644, before and after the move onto this stack: the same patches but for lines of context.
+- **Acceptance:** met but for `pnpm check` (the sentinel). Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate itself is the whole run for this stack (PROTOCOL §9.2).
+- **Commands:** by me on d465d4f53, before the move: `plain-types`, `lower-panic-fixtures` and `program-config` 281 of 281, static steps and test types passed. By the author on 8544d6b75: the cli suite 2434 and the smt suite 418; on the stack its own rows, 80.
+- **Not run by me:** the whole suites, a full check.
+- **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
+- **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
