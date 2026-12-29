@@ -930,7 +930,8 @@ describe("its parts", () => {
     const [old, used, fresh] = ["old", "used", "fresh"].map((text) => writeBlob(store(), text)) as [string, string, string]
     writeResult(store(), sha256("k"), { text: used, outcome: used }, Date.now())
     const file = (id: string) => path.join(store(), "texts", id.slice(0, 2), `${id}.gz`)
-    const long = new Date(Date.now() - 2 * MAX_AGE_MS)
+    // By the clock of the files, as `prune` counts: that of a run alone is years ahead, and nothing would be old (T-P6-641).
+    const long = new Date(statSync(file(old)).mtimeMs - 2 * MAX_AGE_MS)
     for (const id of [old, used]) utimesSync(file(id), long, long)
     stampedNow(file(fresh))
     expect(readResult(store(), sha256("k"))).toEqual({ text: used, outcome: used })

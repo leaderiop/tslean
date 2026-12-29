@@ -272,6 +272,12 @@ function hangingLake(dir: string, ignoreTerm: boolean): { readonly lake: string;
   return { lake: withLean(lake), pids }
 }
 const pidsOf = (path: string): number[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number)
+/** Waits until `lines` pids are written (T-P6-641): the file is there before its first line, and one that is never written is named. */
+const written = async (path: string, lines: number): Promise<void> => {
+  const whole = (): boolean => existsSync(path) && readFileSync(path, "utf8").split("\n").length > lines
+  for (let i = 0; i < 600 && !whole(); i += 1) await new Promise((r) => setTimeout(r, 100))
+  if (!whole()) throw new Error(`${path} has not ${lines} pids`)
+}
 /** Waits (up to 10 s) for the process to be gone: a killed process stays visible to `kill(pid, 0)` until its parent reaps it. */
 const gone = async (pid: number): Promise<boolean> => {
   for (let i = 0; i < 100 && alive(pid); i += 1) await new Promise((r) => setTimeout(r, 100))
@@ -349,7 +355,7 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
     const controller = new AbortController()
     const pending = withLake(lake, () => corpusOracleAsync(fakeRepository(), { timeoutSeconds: 600, signal: controller.signal }))
     const outcome = pending.then(() => "resolved", (e: Error) => e.message)
-    for (let i = 0; i < 600 && !existsSync(pids); i += 1) await new Promise((r) => setTimeout(r, 100))
+    await written(pids, 2)
     controller.abort()
     expect(await outcome).toMatch(/lake was interrupted/)
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
@@ -496,7 +502,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
     execFileSync("chmod", ["755", lake])
     const controller = new AbortController()
     const outcome = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000 }).buildAsync!(temp(), ["x"], { signal: controller.signal }).then(() => "resolved", (e: Error) => e.message)
-    for (let i = 0; i < 100 && !existsSync(pids); i += 1) await new Promise((r) => setTimeout(r, 100))
+    await written(pids, 1)
     await new Promise((r) => setTimeout(r, 300))
     controller.abort()
     expect(await outcome).toMatch(/lake was interrupted/)
@@ -542,9 +548,6 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
       execFileSync("chmod", ["755", lake])
       return { lake, pids }
     }
-    const waitFor = async (file: string): Promise<void> => {
-      for (let i = 0; i < 100 && !existsSync(file); i += 1) await new Promise((r) => setTimeout(r, 100))
-    }
 
     it("lake already exited, the bound fires: LeanToolchainTimeout within the bound, not when the holder lets go", async () => {
       const { lake, pids } = holderLake(`exec sleep ${HOLD_SECONDS}`, "exit 0")
@@ -560,7 +563,7 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
       const outcome = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000 })
         .buildAsync!(temp(), ["x"], { signal: controller.signal })
         .then(() => "resolved", (e: Error) => e.message)
-      await waitFor(pids)
+      await written(pids, 1)
       await new Promise((r) => setTimeout(r, 500))
       const aborted = Date.now()
       controller.abort()

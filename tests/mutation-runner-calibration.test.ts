@@ -348,7 +348,7 @@ describe("measured fields and the hard in-run budget (D-20 decision 1)", () => {
 describe("the stop of a worker's process group (D-20 decision 1)", () => {
   // A plain node child stands for the Stryker worker (no Stryker run): it starts a grandchild (a test runner), writes the
   // grandchild's pid to the file argv[1], and waits for ever.
-  const LINGER = 'const g = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }); require("node:fs").writeFileSync(process.argv[1], String(g.pid)); setInterval(() => {}, 1000)'
+  const LINGER = 'const g = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }); require("node:fs").writeFileSync(process.argv[1], g.pid + "\\n"); setInterval(() => {}, 1000)'
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0)
@@ -366,7 +366,8 @@ describe("the stop of a worker's process group (D-20 decision 1)", () => {
     const controller = new AbortController()
     const stops: number[] = []
     const running = spawnWorker(process.execPath, ["-e", LINGER, pidFile], { signal: controller.signal, stop: (pid: number, options: Json) => (stops.push(pid), stopWorker(pid, { ...options, grace: 2000 })) })
-    for (let i = 0; i < 100 && !existsSync(pidFile); i++) await pause(50)
+    const written = () => existsSync(pidFile) && readFileSync(pidFile, "utf8").endsWith("\n") // The file is there before its text (T-P6-641).
+    for (let i = 0; i < 600 && !written(); i++) await pause(50)
     const grandchild = Number(readFileSync(pidFile, "utf8"))
     expect(alive(grandchild)).toBe(true)
     // The worker is the grandchild's parent (cleaned up below whatever happens).

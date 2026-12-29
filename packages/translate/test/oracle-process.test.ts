@@ -43,10 +43,10 @@ const gone = (all: readonly number[]): Promise<void> => vi.waitFor(() => expect(
 
 function parent(body: string): { readonly child: Parent; readonly ended: Promise<{ readonly code: number | null; readonly signal: string | null }>; readonly errors: () => string } {
   const file = join(dir, "parent.mjs")
-  writeFileSync(file, `import { existsSync } from "node:fs"
+  writeFileSync(file, `import { existsSync, readFileSync } from "node:fs"
 import { Oracle } from ${JSON.stringify(SUPPORT)}
 const oracle = new Oracle(${JSON.stringify(helper)}, [], ${JSON.stringify(dir)})
-const busy = async () => { while (!existsSync(${JSON.stringify(pidsFile)})) await new Promise((done) => setTimeout(done, 20)) }
+const busy = async () => { while (!existsSync(${JSON.stringify(pidsFile)}) || !readFileSync(${JSON.stringify(pidsFile)}, "utf8").endsWith("\\n")) await new Promise((done) => setTimeout(done, 20)) }
 ${body}`)
   const child = spawn(host.execPath, ["--experimental-strip-types", "--no-warnings", file], { stdio: ["ignore", "ignore", "pipe"] })
   let errors = ""

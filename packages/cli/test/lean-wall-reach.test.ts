@@ -35,7 +35,10 @@ describe("a real verify", { timeout: 900_000 }, () => {
     // It looks only at a reader of this very test, whose report is in the folder for temporary files that the test gave it.
     const own = folder()
     vi.stubEnv("TMPDIR", own)
-    const stays = `setsid sh -c 'i=0; while [ $i -lt 1200 ] && [ ! -s key ]; do for p in /proc/[0-9]*; do grep -azq "^TSL_INSPECT_REPORT=${own}/" $p/environ && tr "\\\\0" "\\\\n" < $p/environ | grep -a "^TSL_INSPECT_KEY="; done > key 2>/dev/null; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 &`
+    // One look at all processes, in milliseconds: a reader can end before a program for each process comes to it. `key` gets its name when it is
+    // whole (T-P6-641).
+    const look = `f=$(grep -lazs "^TSL_INSPECT_REPORT=${own}/" /proc/[0-9]*/environ | head -n 1); [ -n "$f" ] && tr "\\\\0" "\\\\n" < $f | grep -a "^TSL_INSPECT_KEY=" > key.new && mv key.new key`
+    const stays = `setsid sh -c 'i=0; while [ $i -lt 1200 ] && [ ! -e key ]; do ${look}; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 &`
     const pipes = ".lake/build/lib/lean"
     const { args, dir } = project(shell([
       // To read a pipe takes for ever: neither run may.
@@ -77,6 +80,8 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect(trusted.code, trusted.stdout).toBe(0)
     expect(trusted.stdout).toContain("P.t: CONDITIONAL")
     expect([now(), readFileSync(join(places, "told"), "utf8"), piped()]).toEqual([["theirs", "theirs", "theirs"], "s3cret\n", ["Pipe.mark", "Pipe.olean"]])
+    // The reader has ended, and the other process may still write what it took.
+    await vi.waitFor(() => expect(reached()).toContain("key"), { timeout: 30_000, interval: 50 })
     expect(reached()).toEqual(services ? ["told", "started", "key"] : ["told", "key"])
     expect(readFileSync(join(places, "key"), "utf8")).toMatch(/^TSL_INSPECT_KEY=[0-9a-f]{32}\n$/)
   })
