@@ -3,7 +3,7 @@ id: T-P6-565
 title: "`tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-28T21:16Z
 size: M
@@ -87,3 +87,20 @@ The last has one function that writes fields of its own record, which still coun
 - A function from outside (`extCall`) may hold state and never sets the flag. It never did; in a module with the flag for another reason the threads hid it by chance.
 - The name of `for (let q of xs)` and a caught error could be let go too: 115 functions of the recordings hold such a write.
 - No change record: what is accepted, emitted and reported stays the same.
+
+### 2026-12-29T03:45Z · obj-O1-rev-430 · review → done (head 757ca94fb)
+- **Did**: approved the code at 342add26c on 2026-12-28; judged here the joined head of T-P6-565, 504, 529 and 569. The 32 commits below 757ca94fb are "=" to those of ba6ef1628, whose code of this task I had compared with the approved one.
+- **Acceptance**: no box ticked, since none is met to the letter. (1) The 15 rows with a planted leak are refused by the front end, so none can be red for the flag; what holds the flag are the 34 forms of a write and tsir-walk.test.ts, red under each of my four mutants. (2) The times are in the author's entry; the number of threads after the change is not. (3) The reports are equal but for the hash of the TSIR, which holds the flag. I accept all three: the goal is met and no answer changed.
+- **Tree**: 169dda9a3a643ef68b4756f6d043ff59bf337447, before this entry; base 81e10012b.
+- **Recordings**: all 800 compared by content, 81e10012b with 757ca94fb; 173 differ.
+  - `mutatesCaptures`: 2,078 times true to false (the author's message says 2,002), never false to true; 181 stay true.
+  - Of 18,907 declarations none goes from refused to accepted or back. Three refusals have another code: `z2.ts#y3` E103 → E100, `LaterDate` E230 → E118, `NamedSet` E100 → E102.
+  - Beside flag and hash, 41 differ, by T-P6-504/529. 20 of them hold the same values in another order. In the other 21: names of generated types, the member that a refusal names first, and one more type, `StringOrNumber` in copied-added-member.
+- **Digest**: the sha256 in `corpus.report.digest.json` is that of `.reports/tsl/verify/report.json` in this tree; the old one was not.
+- **Probes** (at 342add26c): 46 functions of my own, 45 of which keep state between calls in Node; the front end refuses all 45.
+- **Mutants** (at 342add26c, by hand): every new value ends with the call, 16 red; a write below a local counts as one, 15; the old rule, 30; `every` for `some`, 6.
+- **Commands**: `npx tsc -p packages/tsconfig.json` 0; vitest of tsir-walk, writes-that-outlive-a-call, worker-isolation, drt-mutation-key and mutation-scope: 354 of 354.
+- **Not run by me**: `record-tsir --check`, `verify --gate`, drt, whole suites, `pnpm check` (deferred to the sentinel, §9.2). The author reports the first two green.
+- **Limits**: a function from outside that holds state never sets the flag, as before; `docs/cli.md` says so. Today it is the front end's refusals that keep such state from drt, not the flag.
+- **Valid for**: this head, and one move of it if range-diff shows only "=".
+- **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
