@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path"
 import { pushAll, stronglyConnected } from "@ts-lean/tsir"
-import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
+import { CheckerPanicError, certain, bindingKind, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isOfNode } from "./node-modules.ts"
 import { isWrapper, same } from "./syntax-shape.ts"
@@ -267,16 +267,29 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
       for (const node of exportClause?.elements ?? []) own.push({ name: textOf(nameOf(node))!, local: originalOf(node) })
     }
   }
-  // A default can copy the name of an `import x = A.x`, wherever that stands.
-  copies.sort((a, b) => Number(a.alias === undefined) - Number(b.alias === undefined))
-  for (const { by, from: [first, member, ...more], alias } of copies) {
-    const from = names.get(first ?? "")
-    if (from === undefined) continue
+  const copyOf = ({ by, from: [first, member, ...more] }: (typeof copies)[number], from: Handed | undefined): Handed | undefined => {
+    if (first === undefined) return undefined
+    // What the file declares itself has no further way.
+    if (from === undefined) return { path: keyOf(file), at: by.pos, isCertain: true, copiedBy: by }
     // The way of a member of what has a name itself is not followed: it can be any.
     const way = member === undefined ? {} : more.length > 0 || from.name !== undefined ? { path: ANY } : { name: member }
-    const copy = { ...from, ...way, at: Math.max(from.at, by.pos), copiedBy: by }
-    if (alias === undefined) handed.set("default", copy)
-    else names.set(alias, copy)
+    return { ...from, ...way, at: Math.max(from.at, by.pos), copiedBy: by }
+  }
+  // One can copy the name of another that stands below it, and a default the name of any.
+  const aliases = new Map(copies.flatMap((copy) => (copy.alias === undefined ? [] : [[copy.alias, copy] as const])))
+  const follow = (name: string | undefined): Handed | undefined => {
+    const alias = aliases.get(name ?? "")
+    if (alias !== undefined) {
+      aliases.delete(alias.alias!)
+      const copy = copyOf(alias, follow(alias.from[0]))
+      if (copy !== undefined) names.set(alias.alias!, copy)
+    }
+    return names.get(name ?? "")
+  }
+  for (const copy of copies) {
+    const found = follow(copy.alias ?? copy.from[0])
+    const given = copy.alias === undefined ? copyOf(copy, found) : undefined
+    if (given !== undefined) handed.set("default", given)
   }
   // TypeScript hands an imported name on where the import stands.
   for (const { name, local } of own) {
@@ -354,21 +367,35 @@ function namesOnlyType(adapter: CheckerAdapter, element: Node): boolean {
   }
 }
 
-/** Whether the code names the variables `module` or `exports` that CommonJS gives each file. */
+/** Whether the code names the variables `module` or `exports` that CommonJS gives each file, or `this`, which is `exports` outside of functions. */
 function writesExports(adapter: CheckerAdapter, file: SourceFile): boolean {
-  if (!/\b(?:module|exports)\b|\\/.test((file as unknown as { readonly text?: string }).text ?? "")) return false
+  if (!/\b(?:module|exports|this)\b|\\/.test((file as unknown as { readonly text?: string }).text ?? "")) return false
+  if (children(file).some(hasFileThis)) return true
   const names = namesUsed(file)
   return ["module", "exports"].some((name) => (names.get(name) ?? []).some((node) => {
     const parent = node.parent as (Node & { readonly name?: Node }) | undefined
     if (parent !== undefined && parent.kind !== SyntaxKind.ShorthandPropertyAssignment && same(parent.name, node)) return false
-    return !declarationsAt(adapter, node).some((declaration) => LOCALS.has(declaration.kind) && !isAmbient(declaration))
+    return !declarationsAt(adapter, node).some((declaration) => LOCALS.has(declaration.kind) && !isOfFile(declaration))
   }))
 }
 
+/** `this` of the file: an arrow function has it too, and what computes the name of a member. */
+function hasFileThis(node: Node): boolean {
+  if (node.kind === SyntaxKind.ThisKeyword) return true
+  const isOwn = node.kind !== SyntaxKind.ArrowFunction && (FUNCTIONS.has(node.kind) || node.kind === SyntaxKind.PropertyDeclaration || node.kind === SyntaxKind.ClassStaticBlockDeclaration)
+  return children(node).some((child) => (!isOwn || child.kind === SyntaxKind.ComputedPropertyName || child.kind === SyntaxKind.Decorator) && !isType(child) && hasFileThis(child))
+}
+
 const LOCALS: ReadonlySet<SyntaxKind> = new Set([...VALUES, ...IMPORTED, SyntaxKind.Parameter])
-function isAmbient(node: Node): boolean {
-  for (let at: Node | undefined = node; at !== undefined; at = at.parent) if (has(at, SyntaxKind.DeclareKeyword)) return true
-  return false
+/** Whether a variable is the one that CommonJS gives the file: a `declare` only tells its type, and a `var` outside of functions is the same one. */
+function isOfFile(declaration: Node): boolean {
+  let isVar = false
+  for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) {
+    if (has(at, SyntaxKind.DeclareKeyword)) return true
+    if (FUNCTIONS.has(at.kind) || at.kind === SyntaxKind.ClassStaticBlockDeclaration) return false
+    if (at.kind === SyntaxKind.VariableDeclarationList) isVar = bindingKind(at) === "var"
+  }
+  return isVar
 }
 
 /** The names that the code of the file uses as values, an `export { x }` with them, and where: possibly, for a member and a parameter can
