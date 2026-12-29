@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 200 |
-| `claimed` | 30 |
+| `todo` | 199 |
+| `claimed` | 31 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1053,7 +1053,7 @@ Sizes: S = 532, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-577](phases/P6-generality/tasks/T-P6-577-a-row-about-the-reuse-has-the-reuse-in-the-daily-check.md) | A row about the reuse has the reuse in the daily check too | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-578](phases/P6-generality/tasks/T-P6-578-an-answer-of-a-checker-that-was-ended.md) | An answer of a TypeScript process that was ended from outside is no answer | front | M | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-579](phases/P6-generality/tasks/T-P6-579-the-gate-runs-the-tests-of-the-reuse-without-it.md) | The gate runs the tests of the reuse once more without it | process | S |  | T-P6-577 |  | `done` | obj-O3-375 |
-| [T-P6-580](phases/P6-generality/tasks/T-P6-580-the-skipping-after-the-shadow-mode.md) | A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough | process | M |  | T-P6-520 |  | `todo` | — |
+| [T-P6-580](phases/P6-generality/tasks/T-P6-580-the-skipping-after-the-shadow-mode.md) | A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough | process | M |  | T-P6-520 |  | `claimed` | obj-O2 |
 | [T-P6-581](phases/P6-generality/tasks/T-P6-581-a-replaced-member-is-taken-back.md) | A test helper that replaces a member of a shared object takes it back whole | process | S | ★ | T-P6-464 |  | `done` | obj-O2 |
 | [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `review` | obj-O9 |
