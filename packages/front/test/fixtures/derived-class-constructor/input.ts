@@ -58,6 +58,16 @@ export class Shadowed extends Range {
   sum(): number { return this.mine + this.list + this.high2 }
 }
 
+/** A parameter of the base has the name of the object that the initialisers read. */
+export class Taking {
+  readonly k: number
+  constructor(self: number, x: number) { this.k = self - x }
+}
+export class OfTaking extends Taking {
+  readonly x = this.k + 1
+  sum(): number { return this.k + this.x }
+}
+
 /** Refused: the constructor of the base calls a method that `Over` overrides. */
 export class Under {
   readonly k: number

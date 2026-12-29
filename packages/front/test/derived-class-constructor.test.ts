@@ -18,7 +18,7 @@ describe("the constructor of a derived class that writes none", () => {
     const { outcomes, program } = await extraction()
     const rows = Object.fromEntries(outcomes.filter((o) => o.decl.endsWith(".constructor")).map((o) => [o.decl.split("#")[1]!.split(".")[0]!, [o.status, ...o.codes].join(" ")]))
     expect(rows).toEqual({
-      Range: "extracted", Named: "extracted", Again: "extracted", Checked: "extracted", Counted: "extracted", Steps: "extracted", Fixed: "extracted", Wide: "extracted", Shadowed: "extracted",
+      Range: "extracted", Named: "extracted", Again: "extracted", Checked: "extracted", Counted: "extracted", Steps: "extracted", Fixed: "extracted", Wide: "extracted", Shadowed: "extracted", Taking: "extracted", OfTaking: "extracted",
       Under: "refused TSL-E121", Over: "refused TSL-E217", Calls: "refused TSL-E121", Tall: "refused TSL-E121", Later: "refused TSL-E121",
       Default: "refused TSL-E230", OfDefault: "refused TSL-E121", Pattern: "refused TSL-E230", OfPattern: "refused TSL-E121", Pair: "refused TSL-E230", OfPair: "refused TSL-E230",
     })

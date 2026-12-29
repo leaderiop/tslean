@@ -53,8 +53,8 @@ describe("a derived class that writes no constructor", () => {
     const { report, wrong } = await compared()
     expect(wrong).toEqual([])
     const ran = report.functions.map((f) => f.key.split("#")[1]!)
-    for (const name of ["Named", "Again", "Checked", "Steps", "Wide", "Shadowed"]) expect(ran, name).toContain(`${name}.constructor`)
-    for (const name of ["Named.text", "Again.twice", "Checked.start", "Steps.sum", "Wide.both", "Shadowed.sum", "Again.width"]) expect(ran, name).toContain(name)
+    for (const name of ["Named", "Again", "Checked", "Steps", "Wide", "Shadowed", "OfTaking"]) expect(ran, name).toContain(`${name}.constructor`)
+    for (const name of ["Named.text", "Again.twice", "Checked.start", "Steps.sum", "Wide.both", "Shadowed.sum", "OfTaking.sum", "Again.width"]) expect(ran, name).toContain(name)
     // `Under`'s constructor calls a method that `Over` overrides: neither has a constructor in the model, and no member of theirs is called.
     for (const name of ran) expect(name).not.toMatch(/^(Under|Over|Calls|Tall|Later|Open)\./)
   })

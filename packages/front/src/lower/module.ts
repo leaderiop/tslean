@@ -1625,6 +1625,8 @@ interface FunctionHooks {
   readonly body: (params: TsirFunction["params"]) => LoweredStatements
   /** The parameters, where they are not those of the node: a derived class that writes no constructor takes its base's. */
   readonly parameters?: readonly Node[]
+  /** The id of a local that the body declares by itself. */
+  readonly reserved?: LocalId
   readonly result: TsirType
 }
 
@@ -1652,6 +1654,8 @@ function lowerFunctionLikeBound(
     params.push({ id: self.selfId, name: "self", type: self.selfType })
     paramIds.push(self.selfId)
   }
+  // Before the parameters: one that has its name gets another id, as beside the receiver of a method.
+  if (hooks?.reserved !== undefined) reserveLocalId(ctx, hooks.reserved)
   for (const parameter of (hooks?.parameters as typeof view.parameters | undefined) ?? view.parameters ?? []) {
     const parameterName = identifierText(parameter.name)
     // A `this` parameter (`function f(this: void, x) {..}`, a method's `m(this: C, k)`; `this` is a reserved word, so a
@@ -2336,7 +2340,6 @@ function lowerDerivedConstructor(
   const body = (params: TsirFunction["params"]): LoweredStatements => {
     const self: TsirExpr = { k: "var", ref: SELF_ID, type: baseType, span: at }
     const out: TsirStmt[] = []
-    reserveLocalId(ctx, SELF_ID)
     // `...others` is handed on as `...others`: the list for a rest parameter has it as its spread item, as in every call (`lowerRestArguments`).
     const args = params.map((p): TsirExpr => {
       const value: TsirExpr = { k: "var", ref: p.id, type: p.type, span: at }
@@ -2366,7 +2369,7 @@ function lowerDerivedConstructor(
     out.push({ k: "return", value: { k: "object", decl: typeId, fields: fields as { name: string; value: TsirExpr }[], type: { k: "ref", decl: typeId }, span: at } })
     return out
   }
-  return lowerFunctionLike(ctx, statement, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId }, parameters })
+  return lowerFunctionLike(ctx, statement, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId }, parameters, reserved: SELF_ID })
 }
 
 /** The first use of `this` or `super` in `node` that is not a read `this.<field>` of one of `fields`. */
