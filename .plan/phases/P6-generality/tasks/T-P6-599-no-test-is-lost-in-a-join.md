@@ -1,13 +1,13 @@
 ---
 id: T-P6-599
-title: "A test that is on main or on a branch and not in the joined tree makes the gate red"
+title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
 phase: P6
 lane: process
 status: todo
 owner: null
 claimed_at: null
-size: S
-priority: normal
+size: M
+priority: critical-path
 depends_on: []
 human_gate: null
 touches:
@@ -27,22 +27,121 @@ evidence: []
 > **Filed 2026-12-29 under PROTOCOL §16** by obj-O7 on the coordinator's order (objective O3).
 
 ## Goal
-A test file, or rows of one, that a merge or a rebase drops is named by the gate before any suite runs.
+What a merge or a rebase drops is named by the gate before any suite runs: a test file, rows of one, and each line that main got after the branch began and the joined tree does not have.
 
 ## Why
 In the first stack of gate B a helper that resolved conflicts of imports cut three test files of the translator to a few lines: `array-sort`, `array-to-sorted` and `constant-long-text`, 817 lines, in the commit of T-P6-555 (f48b74f2e). Types and the lists of tests stayed green. It was seen by chance: a list of recordings had no reader any more.
+
+On the same day a line of T-P6-455 in `packages/front/src/lower/module-init.ts` (`const reflect = member === "get" && ... === "Reflect"`, ebec1cd8e) was lost when T-P6-461 and T-P6-497 were rebased (54dde4384), and a program that main refuses was accepted: a false result. No count of lines shows one line.
 
 ## Instructions
 1. Compare the test files of the joined tree with those of main and of each branch: which files there are, how many rows (`it(`, `test(`, and their `.each`, `.skipIf` and the like) and how many lines each has. Read them from git; start no test and no vitest.
 2. Red: a file is missing, or has fewer rows than on main or on a branch, or lost a large part of its lines (measure over the landings of the last weeks which bound gives no false alarm, and write it here).
 3. A commit that removes tests on purpose says so with a line `Removes-tests: <file>`, and that file is not judged against what stood before that commit. A renamed file is not a lost one.
 4. A branch can arrive with the loss already in it, as here, where the stack was the branch. So the comparison with main counts for itself.
-5. Write in PROTOCOL §9.2 how a removal is named.
+5. Lines: for each file of source, test or spec that both main and the branch changed, print each line that main added since the FIRST base of the branch and that the joined tree lacks, and each that main deleted since and that is there again. Red, unless a commit of the branch says that it removes them on purpose.
+   - The first base, not the last: a loss in an earlier rebase looks like a deletion by the author afterwards. Search it over all commits of the task by its number, reflogs included. By the title of the commit it is missed, since titles change.
+   - "The author's own branch deletes the line" is for the same reason no excuse. The first two scripts of this day (obj-O7 and obj-O6) missed the known case, for these two reasons.
+   - On gate A this gave 72 lines and on gate B 141, nearly all a line that was edited. Find what makes the list short without hiding a loss: say, a line whose replacement stands in the same place and holds all its words.
+   - Generated files, recordings, goldens and plan files are left out: they are made again and compared.
+   - A script to begin with: `lines2.py` of obj-O7, below in the handoff.
+6. Write in PROTOCOL §9.2 how a removal is named.
 
 ## Acceptance criteria
 - [ ] A row with the case above: three files cut by 817 lines, once by the join and once already on the branch; both are red and name the files.
+- [ ] A row with the line of T-P6-455 lost in the rebase of T-P6-461 and T-P6-497, and one where the title of the commit changed on the way: both are red and print the line.
 - [ ] Rows for a removed file, removed rows, a rename, and a removal that a commit names.
 - [ ] The false alarms over the landings of the last weeks, counted; the cost is a few seconds.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T04:23Z · obj-O7 · widened on the coordinator's order
+- Did: the lines of main, after the second loss of the day. The script that was used for the gates A and B, `python3 lines2.py <main> <joined>` (30 to 60 s, most of it git; the names of the branches in it are mine):
+
+```python
+# lines that main added since a branch's oldest base and that the joined tree lacks; lines of a branch's commit that its copy on the stack lacks
+import subprocess,sys,re,collections
+C=collections.Counter
+def g(*a): return subprocess.run(["git",*a],capture_output=True).stdout.decode("utf8","replace")
+lo,hi=sys.argv[1],sys.argv[2]     # main, joined
+own=set(g("log","--format=%H",f"{lo}..{hi}").split())
+bad=set()
+for r in g("for-each-ref","--format=%(refname:short)","refs").split():
+    if re.match(r"(tsl/(O7-[A-G]|O7-trial|together))|o7-[cdefg]\d",r): bad|=set(g("log","--since=2026-12-20","--format=%H",f"{lo}..{r}").split())
+byS=collections.defaultdict(list)
+for l in g("log","--all","--reflog","--since=2026-12-18","--format=%H%x09%ct%x09%s").splitlines():
+    h,t,s=l.split("\t",2); byS[s].append((int(t),h))
+KEEP=re.compile(r"\.(ts|mts|mjs|lean|md|json|c|feature)$"); SKIP=re.compile(r"^(\.plan|\.tasks)/|/recorded/|^\.reports/|^fixtures/golden|\.digest\.json$|\.gz$")
+def added(h):
+    d=collections.defaultdict(C); f=None
+    for l in g("show","--format=","--no-renames","-U0",h).splitlines():
+        if l.startswith("+++ "): f=l[6:]
+        elif l.startswith("+") and f and not SKIP.search(f): d[f][l[1:].strip()]+=1
+    return d
+memo={}
+firsts={}
+def onmain():
+    if "main" not in memo: memo["main"]=set(g("log","--since=2026-12-15","--format=%H",lo).split())
+    return memo["main"]
+def body(rev,f):
+    k=(rev,f)
+    if k not in memo: memo[k]=C(x.strip() for x in g("show",f"{rev}:{f}").splitlines())
+    return memo[k]
+backs=collections.defaultdict(set)
+miss=collections.defaultdict(set); base={}
+for l in reversed(g("log","--format=%H%x09%s",f"{lo}..{hi}").splitlines()):
+    h,s=l.split("\t",1); task=re.match(r"(T-P6-\d+)",s); task=task[1] if task else "?"
+    vs=sorted(v for v in byS[s] if v[1] not in own)
+    files=[f for f in g("show","--format=","--name-only","--no-renames",h).split("\n") if f and KEEP.search(f) and not SKIP.search(f)]
+    outs=[v for v in vs if v[1] not in bad]
+    # by the task's number: a commit can change its title from one rebase to the next
+    if task not in firsts:
+        firsts[task]=[]
+        ids=set() if task=="?" else {x[1] for sub,l in byS.items() if sub.startswith(task+":") or re.match(r"T-P6-\d+(, T-P6-\d+)*:",sub) and task in sub.split(":")[0].split(", ") for x in l}
+        ids-=own
+        main=onmain()
+        bs={g("merge-base",lo,x).strip() for x in ids if x not in main}-{""}
+        if bs: firsts[task]=[min(bs,key=lambda b:int(g("show","-s","--format=%ct",b).strip()))]
+    bs=firsts[task]+([g("merge-base",lo,outs[-1][1]).strip()] if outs else [])
+    for b in {x for x in bs if x}:
+        base.setdefault(task,set()).add(b[:9])
+        for f in files:
+            m=body(lo,f)-body(b,f); gone=m-body(hi,f)
+            back=(body(b,f)-body(lo,f)); H=body(hi,f)-body(lo,f)
+            for x in back:
+                if len(x)>8 and H[x]>0: backs[(f,x)].add(task)
+            for x in gone:
+                if x and x not in "{}()[],;": miss[(f,x)].add(task)
+    if outs:   # what the author's last version adds and the stack's copy does not, nor the joined tree
+        a,c=added(outs[-1][1]),added(h)
+        for f in a:
+            for x in (a[f]-c[f]):
+                if x and body(hi,f)[x]==0: print("COPY",h[:9],task,f,"|",x[:200])
+    else: print("NO ORIGINAL",h[:9],s[:80])
+for (f,x),t in sorted(backs.items()): print("BACK",",".join(sorted(t)),f,"|",x[:230])
+print("bases",{k:sorted(v) for k,v in base.items()})
+def removed(h,f):
+    k=("-",h,f)
+    if k not in memo: memo[k]=C(l[1:].strip() for l in g("show","--format=","--no-renames","-U0",h,"--",f).splitlines() if l.startswith("-") and not l.startswith("--- "))
+    return memo[k]
+branches={r for r in g("for-each-ref","--format=%(refname:short)","refs/heads").split() if not re.match(r"tsl/(O7-[A-G]|O7-trial|together)",r)}
+mine={}
+for r in branches:
+    for h in g("log","--since=2026-12-20","--format=%H",f"{lo}..{r}").split(): mine.setdefault(h,r)
+order=[l.split("\t",1) for l in g("log","--format=%H%x09%s",f"{lo}..{hi}").splitlines()]
+tally=C()
+for (f,x),t in sorted(miss.items()):
+    acc=None; by=None
+    for h,sub in order:
+        if removed(h,f)[x]:
+            by=(h[:9],sub[:50])
+            for _,o in sorted(byS[sub]):
+                if o in mine and removed(o,f)[x]: acc=(o[:9],mine[o]); break
+        if acc: break
+    print("LOST" if acc else "UNACCOUNTED",",".join(sorted(t)),f,"by",by,"|",x[:230])
+    if acc: tally[(by[0],by[1],acc[1])]+=1
+for k,v in tally.items(): print(v,"lines deleted by",k)
+print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the commit on the author's own branch")
+```
+- Next: obj-O7 takes it before T-P6-573 goes on.
