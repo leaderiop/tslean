@@ -14,11 +14,20 @@ declare module "node:fs" {
   }
   export function readdirSync(path: string, options: { readonly withFileTypes: true }): readonly CliDirent[]
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void
+  export function existsSync(path: string): boolean
   export function unlinkSync(path: string): void
   export function rmdirSync(path: string): void
   export function lstatSync(path: string): { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
   export function symlinkSync(target: string, path: string): void
   export function copyFileSync(from: string, to: string): void
+}
+
+declare module "node:v8" {
+  export function deserialize(bytes: Uint8Array): unknown
+}
+
+declare module "node:buffer" {
+  export const Buffer: { from(text: string, encoding: "base64"): Uint8Array }
 }
 
 declare module "node:url" {

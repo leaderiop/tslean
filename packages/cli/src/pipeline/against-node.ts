@@ -8,13 +8,14 @@
  * source can hold ({@link innerName}), so that a function is compared whether or not its module exports it.
  */
 import { execFile } from "node:child_process"
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import { corpusFunctions } from "./drt-corpus.ts"
 import { extractTypeValid } from "./extract.ts"
 import { processProgramOracleAsync } from "./oracle-build.ts"
+import { ownCalls } from "./own-calls.ts"
 
 /** `equal`: at least one case gave a value on both sides, and no case differs. `threw`: every case inside the model threw the same on both
  * sides, so nothing says what it does when it does not throw. `different`: a case differs. `outside`: it ran, and no case is inside the
@@ -31,6 +32,8 @@ export interface ComparedWithNode {
   /** Of these, the cases with an equal value on both sides, and those where both sides threw the same. */
   readonly returned: number
   readonly threw: number
+  /** Of these, the calls that the project's own tests make of it, and how many of them gave an equal value. Absent: there was none. */
+  readonly own?: { readonly cases: number; readonly returned: number }
   /** Of these, the cases outside the model, by reason. */
   readonly outside: Readonly<Record<string, number>>
   /** Of these, the cases that differ. */
@@ -43,6 +46,8 @@ export interface ProjectAgainstNode {
   readonly seed: number
   readonly casesPerFunction: number
   readonly declarations: readonly ComparedWithNode[]
+  /** The test files of the project whose calls were taken, and those that could not be loaded to their end. */
+  readonly tests: { readonly files: number; readonly unread: readonly string[] }
   /** What stands in the way of a result: a failure of the harness, a difference that a second run did not show. Empty in a sound run. */
   readonly trouble: readonly string[]
 }
@@ -116,10 +121,10 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
     .map(({ key: id, kind }): ComparedWithNode => {
       const f = ran.get(id)
       if (f === undefined) return { id, kind, verdict: "not-run", cases: 0, returned: 0, threw: 0, outside: {}, differing: 0, reason: reasons.get(id) ?? "the run says nothing of it" }
-      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
+      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, ...(f.given === undefined ? {} : { own: { cases: f.given.cases, returned: f.given.ok } }), outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
       if (f.divergences > 0) {
         const found = report.divergences.find((d) => d.key === id)
-        return { id, kind, verdict: "different", ...counts, reason: `smallest input found: ${JSON.stringify(found?.minimal?.input ?? null)}` }
+        return { id, kind, verdict: "different", ...counts, reason: `smallest input found: ${JSON.stringify(found?.minimal?.input ?? found?.input ?? null)}` }
       }
       return { id, kind, verdict: f.ok > 0 ? "equal" : f.throw > 0 ? "threw" : "outside", ...counts }
     })
@@ -152,10 +157,13 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const { program } = await extractTypeValid(options.tsconfig, sources)
   await emitJavaScript(options, sources, js)
   const corpus = corpusFunctions(program.modules, js, { effects: "run" })
+  const own = join(options.work, "own")
+  mkdirSync(own)
+  const { calls, files, unread } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, repository: options.repository, work: own, functions: corpus.functions })
   const functions = exportInner(corpus.functions)
   const oracle = await (options.buildOracle ?? processProgramOracleAsync)({ modules: program.modules, repository: options.repository }, join(options.work, "lean"))
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
   const { seed, casesPerFunction, timeoutMs } = options
-  const report = await runDrt({ functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node" })
-  return { seed, casesPerFunction, declarations: verdictsOf(functions, report), trouble: troubleOf(report) }
+  const report = await runDrt({ functions, codec: corpus.codec, literals: corpus.literals, given: calls, oracle, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node" })
+  return { seed, casesPerFunction, declarations: verdictsOf(functions, report), tests: { files, unread }, trouble: troubleOf(report) }
 }

@@ -205,6 +205,9 @@ export interface DrtOptions {
   readonly patienceMs?: number
   /** Literal pools per module path (`literalPools`). */
   readonly literals?: ReadonlyMap<string, LiteralPools>
+  /** Argument lists that a function is given besides the drawn ones, by its key (T-P6-632): calls that somebody made of it. One that does not
+   * fit the parameters, or repeats another case, is left out. Not read of an Effect function, of a member of a class, or of a function that takes one. */
+  readonly given?: ReadonlyMap<string, readonly (readonly unknown[])[]>
   /** Parallel lanes (an oracle process and module workers each). Results do
    * not depend on it. */
   readonly jobs?: number
@@ -975,6 +978,8 @@ export interface FunctionReport {
   readonly key: string
   readonly seed: number
   readonly cases: number
+  /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. Absent: none was given. */
+  readonly given?: { readonly cases: number; readonly ok: number }
   readonly distinctInputs: number
   /** Agreeing normal completions and agreeing throws. */
   readonly ok: number
@@ -1380,6 +1385,20 @@ export function generateCases(fn: DrtFunction, seed: number, n: number, codec: V
   return samples.map((raw, i) => caseOf(fn, raw, i, codec))
 }
 
+/** The cases of `opts.given` for `fn`, numbered after the drawn ones. */
+function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions): DrtCase[] {
+  if (isEffectFunction(fn) || fn.made !== undefined || (fn.callbacks ?? []).length > 0 || !hasInputs(fn)) return []
+  const met = new Set(drawn.map((c) => c.request))
+  const out: DrtCase[] = []
+  for (const args of opts.given?.get(fn.key) ?? []) {
+    const c = makeCase(fn, args, drawn.length + out.length, opts.codec)
+    if (c.illTyped || met.has(c.request)) continue
+    met.add(c.request)
+    out.push(c)
+  }
+  return out
+}
+
 const CHUNK = 2000
 /** A timed-out or crashed case is re-run once with this many times the budget. */
 export const RETRY_FACTOR = 6
@@ -1411,6 +1430,9 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     if (why === null) throw failure
     return `no generator: ${why}`
   }
+  const drawn = cases.length
+  pushAll(cases, givenCases(fn, cases, opts))
+  let givenOk = 0
   const worker = laneWorker(lane, fn, opts, isolateModules)
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
@@ -1469,8 +1491,10 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
       switch (verdict.bucket) {
         case "agree":
           // An Effect run's success counts with the normal completions; its failures and defects with the throws.
-          if (verdict.outcome === "ok" || verdict.outcome === "success") ok += 1
-          else thrown += 1
+          if (verdict.outcome === "ok" || verdict.outcome === "success") {
+            ok += 1
+            if (c.index >= drawn) givenOk += 1
+          } else thrown += 1
           if (verdict.dropped === true) dropped += 1
           break
         case "outside":
@@ -1506,6 +1530,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     key: fn.key,
     seed,
     cases: cases.length,
+    ...(cases.length === drawn ? {} : { given: { cases: cases.length - drawn, ok: givenOk } }),
     distinctInputs: new Set(cases.map((c) => c.request)).size,
     ok,
     throw: thrown,
@@ -1683,7 +1708,8 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   } finally {
     confirmer.close()
   }
-  if (!hasInputs(fn)) {
+  // Nothing was drawn, or not this case: there is nothing to shrink.
+  if (!hasInputs(fn) || first.index >= casesFor(fn, opts.casesPerFunction)) {
     return { ...base, status: "confirmed", minimal: null }
   }
   // Shrink: fast-check replays run `caseIndex` (`path`) under the function

@@ -26,7 +26,7 @@ export const later = (d: Date, days: number): Date => new Date(d.getTime() + day
 export const monthOf = (d: Date): number => d.getUTCMonth()
 export const endOf = (s: Span): Date => (s.end === null ? s.start : s.end)
 export const closed = (s: Span): Span => ({ start: s.start, end: s.end ?? s.start })
-export const firstOf = (ds: readonly Date[]): Date | null => ds.at(0) ?? null
+export const firstOf = (ds: readonly Date[]): Date | null => (ds.length === 0 ? null : ds[0]!)
 export const orNull = (n: number): number | null => (n > 0 ? n : null)
 export const orUndefined = (n: number | null): number | undefined => (n === null ? undefined : n)
 export const nothing = (): null => null
