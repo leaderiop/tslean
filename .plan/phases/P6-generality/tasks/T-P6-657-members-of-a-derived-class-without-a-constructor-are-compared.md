@@ -29,7 +29,14 @@ touches:
   - "packages/front/test/class-member-kinds.test.ts"
   - "packages/*/test/recorded/**"
   - "scripts/throw-free.mjs"
-  - "spec/components/005-tsir-v0.md"
+  - "packages/front/src/types.ts"
+  - "packages/front/test/augmented-class.test.ts"
+  - "packages/front/test/merged-class-records.test.ts"
+  - "packages/translate/test/support/throw-free-classes.ts"
+  - "packages/translate/test/throw-free-classes.test.ts"
+  - "packages/translate/test/oracle-class-members.test.ts"
+  - "packages/cli/test/derived-class-constructor.test.ts"
+  - "vitest.config.ts"
   - "fixtures/README.md"
   - "packages/cli/test/drt-blind-spots.test.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/**"
@@ -92,3 +99,6 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 - `drt` runs the 11 and not the 15, and its reason names T-P6-659, which puts the cause into the TSIR.
 - A value that differs from Node goes to the coordinator and to a16a6959638695214 at once.
 - `touches`: the front end for the 11, the recordings that change with it, the runner.
+
+### 2026-12-29T22:15Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches`: the export of a type of the front end, three tests that count the rows of a class (a derived class has one more now), the reader of the classes for `throw-free` with its test, the comparison with Node in `packages/cli`, and its line in `vitest.config.ts`. `spec/components/005-tsir-v0.md` is out: it does not say how a class is lowered.
