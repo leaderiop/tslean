@@ -3,7 +3,7 @@ id: T-P6-651
 title: "Four more test files have no type error, and a step without qadi is skipped and not red"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T18:58Z
 size: S
@@ -40,10 +40,18 @@ A repair that waits for the other eight files goes stale. One of the errors show
 3. `compare-outputs.test.ts` passes `jobs: 1`, which nothing reads; `parts: 1` is meant.
 
 ## Acceptance criteria
-- [ ] The four files are off the list, and `check-test-types` is green
-- [ ] With `QADI_ROOT` at a folder that is not there, the three rows are skipped
-- [ ] Every changed test file was run
+- [x] The four files are off the list, and `check-test-types` is green
+- [x] With `QADI_ROOT` at a folder that is not there, the three rows are skipped
+- [x] Every changed test file was run
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T19:00Z · obj-O7-rev-421 · claimed → review
+- **Did:** 74 errors less, 155 → 81, and the four files are off the list. Two commits: the qadi rows alone, then the types.
+- **The test that did not do what it says:** `step-record.test.ts`, "every declared path exists". With `QADI_ROOT=/nowhere`, `14-determinism`, `71-census-freshness` and `88-qadi-e2e-fresh` ended with "Cannot read properties of undefined (reading 'skip')". With `it.for`, which gives a test its context, they are skipped and the other 6 pass.
+- **Types that were wrong in a script:** `compareOutputs` and `exitCode` had none, so the compiler took defaults like `null` for the whole type (51 errors). They have a JSDoc now, and no code of theirs changes. `output-baseline.mjs` is a part of its own key, so the stored outputs of `compare-outputs` are made again once.
+- **`jobs: 1` in `compare-outputs.test.ts`** was read by nothing and is `parts: 1` now. The row was not weakened by it: without the mark that it guards (`markResult` after the answer) it is red with one lane and with two.
+- **`tsl-census-e2e`:** `declared()` ends a test that asks for a declaration which the census does not have.
+- **Ran:** the four files, 309 of 309; `check-test-types`. **Not run:** `pnpm check`.
