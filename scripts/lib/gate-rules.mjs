@@ -394,6 +394,20 @@ export const CHECKS = [
     run: [suite("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
+    name: "throw-free", seconds: 400, builds: true, reads: CODE,
+    when: [
+      // Who throws nothing: the two analyses, the storage that takes a write, and the catalogue.
+      ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${TSIR}builtins/`, `${TSIR}written-value.ts`,
+      // Where the model fails: 16 files of the library do it, and these of the translator say where a claim is checked.
+      "lean/TsLean/*.lean", "lean/TsLean/Lib/",
+      ...["claims", "assume-cast", "landing", "element-narrowing", "narrowing", "fallible"].map((name) => `${TRANSLATE}expr/${name}.ts`), `${TRANSLATE}model-run/claims.ts`,
+      // The comparison itself.
+      "packages/translate/test/support/throw-*", "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs",
+    ],
+    run: () => [queued(["env", "TSL_TEST_FRESH=1", ...vitest(...runnable(globSync("packages/translate/test/throw-free-programs-*.test.ts").sort()))])],
+    why: "A function that says it throws nothing, and throws in Node where the model gives a value, is a false claim that every caller builds on (T-P6-573). The suite compares a sample; this is each such function of the recorded programs, as the daily check of main does it. Answers of Lean are kept here, so a program that did not change costs little.",
+  },
+  {
     name: "tsir-suite", seconds: 5, when: ["packages/tsir/src/", "packages/tsir/test/", "lean/TsLean/Tests/Value.lean"], reads: CODE,
     run: [suite("tsir")], why: "The suite of a package the change touches. It holds Tests/Value.lean against what packages/tsir writes.",
   },

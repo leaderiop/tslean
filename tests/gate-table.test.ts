@@ -232,6 +232,19 @@ describe("the table (T-P6-385)", () => {
     expect(aboutTheReuse(null)).toEqual(expect.arrayContaining([sweep, panics, cache]))
   })
 
+  it("a change of what throws nothing, or of where the model fails, asks for the whole comparison with Node (T-P6-573)", () => {
+    const shares = Array.from({ length: 6 }, (_, i) => `packages/translate/test/throw-free-programs-${i + 1}.test.ts`)
+    const rules = ["packages/front/src/effects.ts", "packages/front/src/throws.ts", "packages/tsir/src/builtins/throws.ts", "packages/tsir/src/builtins/catalogue.ts", "packages/translate/src/expr/assume-cast.ts"]
+    const library = spawnSync("git", ["grep", "-l", "failModel", "--", ":(glob)lean/TsLean/*.lean", "lean/TsLean/Lib/"], { cwd: ROOT, encoding: "utf8", timeout: 60_000 }).stdout.split("\n").filter((file) => file !== "")
+    expect(library.length).toBeGreaterThan(10)
+    for (const file of [...rules, ...library, "packages/translate/test/fixtures/throw-free-compared/not-compared.json"]) expect(names(file), file).toContain("throw-free")
+    expect(names("packages/front/src/lower/gen.ts")).not.toContain("throw-free")
+    expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("throw-free")
+    const [command, ...more] = commandsOf("throw-free", rules[0]!)
+    expect(more).toEqual([])
+    expect(command).toEqual(expect.arrayContaining(["env", "TSL_TEST_FRESH=1", "vitest", ...shares]))
+  })
+
   it("a changed script runs the tests that reach it: by its name, through an import, through a script that names it", () => {
     const of = (...files: string[]): string[] => testsNaming(files)
     expect(of("scripts/check-report-claims.mjs")).toEqual(expect.arrayContaining(["packages/cli/test/report.test.ts", "packages/cli/test/claims.test.ts"]))

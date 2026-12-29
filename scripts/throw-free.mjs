@@ -6,18 +6,21 @@
  *
  *   node --experimental-strip-types scripts/throw-free.mjs [--only <part of a tsconfig path>] [--cases <n>] [--seed <n>] [--out <file>] [--write]
  *
- * Default: all programs, 5 cases, seed 573. The whole run takes about 40 minutes on one core. `--out` writes one row for each function.
+ * Default: all programs, 5 cases, seed 573. `--out` writes one row for each function. The same comparison runs by itself in six shares
+ * (`packages/translate/test/throw-free-programs-<n>.test.ts`): whole in the daily complete run of main and in the check `throw-free` of the gate, one
+ * small program each everywhere else.
  *
- * `not-compared.json` beside the fixture lists each function that Node cannot run (it ends the stack, does not end, does not load, or gives what has no
- * copy), and each that throws in Node where Lean has a library function without a body, so that nothing says whether the model fails first. A
- * new one is a fault: the list only gets shorter. One that is compared by now is named, and `--write` takes it out. A function whose type has no value
- * that can be written down is counted with the reason; it needs no list.
+ * `not-compared.json` beside the fixture lists each function of which Node answers no call (it does not end, does not load, or gives what has no
+ * copy), and each that throws in Node where Lean has a library function without a body, so that nothing says whether the model fails first. The list
+ * excuses that one reason and nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has
+ * for another reason, is a fault. One that is compared by now is named, and `--write` takes it out. A function whose type has no value that can be
+ * written down is counted with the reason; it needs no list.
  *
- * Exit 0: every other call that throws in Node fails in the model, and no value differs. 1: the first fault of each function is listed. 2: usage.
+ * Exit 0: every other call that throws in Node fails in the model, and no value differs. 1: what is wrong is listed. 2: usage.
  */
-import { readFileSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
-import { compareThrowFree, recordedPrograms } from "../packages/translate/test/support/throw-free.ts"
+import { NOT_COMPARED, compareThrowFree, groupOf, judge, notCompared, recordedPrograms } from "../packages/translate/test/support/throw-free.ts"
 
 const usage = (text) => {
   console.error(`throw-free: ${text}`)
@@ -33,12 +36,7 @@ const cases = Number(values.cases)
 const seed = Number(values.seed)
 if (!Number.isInteger(cases) || cases < 1 || !Number.isInteger(seed)) usage("--cases and --seed take whole numbers, --cases at least 1")
 
-const LIST = new URL("../packages/translate/test/fixtures/throw-free-compared/not-compared.json", import.meta.url)
-const listed = JSON.parse(readFileSync(LIST, "utf8"))
-const UNASKED = "throws in Node, and Lean cannot be asked"
-/** Why a function is on the list, or `undefined`. */
-const reasonOf = ({ how, faults }) => (how.k === "not compared" && how.why.startsWith("Node: ") ? how.why : faults.length > 0 && faults.every((f) => f.endsWith(UNASKED)) ? UNASKED : undefined)
-const isListed = (row) => reasonOf(row) !== undefined && listed[row.id] !== undefined
+const listed = notCompared()
 
 process.env.TZ = "UTC"
 const done = new Set()
@@ -50,25 +48,32 @@ for (const { tsconfig, modules } of recordedPrograms()) {
   if (found.length === 0) continue
   rows.push(...found)
   console.error(`${((Date.now() - start) / 1000).toFixed(0)} s  ${found.length} functions  ${tsconfig}`)
-  for (const row of found) if (reasonOf(row) !== undefined && !isListed(row)) console.log(`NOT ON THE LIST  ${row.id}: ${reasonOf(row)}`)
-  for (const { faults } of found.filter((row) => !isListed(row))) if (faults.length > 0) console.log(`FAULT  ${faults[0]}${faults.length === 1 ? "" : `  (and ${faults.length - 1} calls more)`}`)
+  for (const row of found) {
+    const { wrong } = judge(row, listed[row.id])
+    if (wrong.length > 0) console.log(`FAULT  ${wrong[0]}${wrong.length === 1 ? "" : `  (and ${wrong.length - 1} more)`}`)
+  }
   if (values.out !== undefined) writeFileSync(values.out, JSON.stringify(rows, null, 1))
 }
 if (rows.length === 0) usage(`no function in a program with ${JSON.stringify(values.only)} in its path`)
 const count = (of) => rows.filter(of).length
 const reasons = (k) => {
   const by = new Map()
-  for (const { how } of rows) if (how.k === k) by.set(how.why, (by.get(how.why) ?? 0) + 1)
+  for (const row of rows) if (groupOf(row) === k) by.set(row.how.why, (by.get(row.how.why) ?? 0) + 1)
   return [...by].sort(([, a], [, b]) => b - a).map(([why, n]) => `    ${n}  ${why}`)
 }
-const faults = count((r) => !isListed(r) && (r.faults.length > 0 || reasonOf(r) !== undefined))
-const gone = rows.filter((r) => listed[r.id] !== undefined && reasonOf(r) === undefined).map((r) => r.id)
+const inGroup = (group) => count((row) => groupOf(row) === group)
+const sum = (of) => rows.reduce((n, row) => n + of(row), 0)
+const judged = rows.map((row) => ({ id: row.id, ...judge(row, listed[row.id]) }))
+const faults = judged.filter(({ wrong }) => wrong.length > 0).length
+const gone = judged.filter((row) => row.gone).map(({ id }) => id)
 for (const id of gone) console.log(`COMPARED BY NOW  ${id}`)
-if (values.write && gone.length > 0) writeFileSync(LIST, `${JSON.stringify(Object.fromEntries(Object.entries(listed).filter(([id]) => !gone.includes(id))), null, 1)}\n`)
+for (const row of rows) if (groupOf(row) === "never a value") console.log(`NEVER A VALUE  ${row.id}`)
+if (values.write && gone.length > 0) writeFileSync(new URL(`../${NOT_COMPARED}`, import.meta.url), `${JSON.stringify(Object.fromEntries(Object.entries(listed).filter(([id]) => !gone.includes(id))), null, 1)}\n`)
 console.log(`throw-free: seed ${seed}, ${cases} cases, ${rows.length} functions that say they throw nothing`)
-console.log(`  ${count((r) => r.how.k === "value")} compared by value`)
-console.log([`  ${count((r) => r.how.k === "throw alone")} compared for the throw alone`, ...reasons("throw alone")].join("\n"))
-console.log([`  ${count((r) => r.how.k === "not compared")} not compared`, ...reasons("not compared")].join("\n"))
-console.log(`  calls: ${rows.reduce((n, r) => n + r.same, 0)} as Node, ${rows.reduce((n, r) => n + r.stopped, 0)} fail in the model, ${rows.reduce((n, r) => n + r.tooLarge, 0)} end at the greatest size of a list or a text`)
+console.log(`  ${inGroup("value")} compared by value`)
+console.log(`  ${inGroup("never a value")} compared, and the model fails at every call`)
+console.log([`  ${inGroup("throw alone")} compared for the throw alone`, ...reasons("throw alone")].join("\n"))
+console.log([`  ${inGroup("not compared")} not compared`, ...reasons("not compared")].join("\n"))
+console.log(`  calls: ${sum((r) => r.same)} as Node, ${sum((r) => r.stopped)} fail in the model, ${sum((r) => r.ran)} throw nothing in Node, where Lean is not asked, ${sum((r) => r.tooLarge)} end at the greatest size of a list or a text, ${sum((r) => Object.values(r.unanswered).reduce((n, m) => n + m, 0))} have no answer of Node`)
 console.log(`  ${faults} functions with a fault`)
 process.exitCode = faults === 0 ? 0 : 1

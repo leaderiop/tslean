@@ -30,7 +30,7 @@ export function builtinCallThrows(call: LibraryCall, context: ThrowContext): rea
   const rule = builtinCallOf(call)?.row.facts.throws
   if (rule === undefined || rule.k === "always") return ["anything"]
   if (rule.k === "never") return []
-  return [...new Set(rule.cases.filter((c) => !c.unless.some((condition) => holds(condition, call, context))).map((c) => c.error))]
+  return [...new Set(rule.cases.filter((c) => !c.unless.some((condition) => conditionHolds(condition, call, context))).map((c) => c.error))]
 }
 
 const typeOf = (expr: TsirExpr | undefined, types: TypeResolver): TsirType | undefined => (expr === undefined ? undefined : types.resolve(expr.type))
@@ -94,7 +94,8 @@ function isOfKind(arg: TsirExpr, kind: ThrowArgKind, types: TypeResolver): boole
   }
 }
 
-function holds(condition: ThrowCondition, call: Extract<LibraryCall, { readonly k: "extCall" }>, context: ThrowContext): boolean {
+/** Whether `condition` keeps `call` from throwing. */
+export function conditionHolds(condition: ThrowCondition, call: Extract<LibraryCall, { readonly k: "extCall" }>, context: ThrowContext): boolean {
   const { args } = call
   const { types } = context
   switch (condition.k) {

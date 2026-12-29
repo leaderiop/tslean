@@ -38,16 +38,63 @@ export interface Compared {
   /** Calls after which Lean had the value of Node; calls for which Lean failed in the model. */
   readonly same: number
   readonly stopped: number
+  /** Calls that throw nothing in Node, where Lean is not asked. */
+  readonly ran: number
   /** Calls that end at the greatest size of a list or a text in Node: every result assumes that none does (`a:realm`), and Lean goes on. */
   readonly tooLarge: number
-  /** Each call that shows a false claim or another value. */
+  /** Calls that Node does not answer, by the reason. The other calls of the function are compared all the same. */
+  readonly unanswered: Readonly<Record<string, number>>
+  /** Each call that shows a false claim or another value. Nothing excuses one. */
   readonly faults: readonly string[]
+  /** Each call that throws in Node where Lean cannot be asked whether the model fails first. */
+  readonly unasked: readonly string[]
 }
 
-/** The programs of the recordings, by the tsconfig: those of files in the repository. */
-export function* recordedPrograms(): Generator<{ readonly tsconfig: string; readonly modules: readonly TsirModule[] }> {
+/** The groups of the count. A function for which the model fails at every call is compared, but no value of it was seen. */
+export type Group = "value" | "never a value" | "throw alone" | "not compared"
+export const groupOf = (row: Compared): Group => (row.how.k === "value" && row.same === 0 ? "never a value" : row.how.k)
+
+export const UNASKED = "throws in Node, and Lean cannot be asked"
+/** A call that ends the stack on one machine can end by the clock on a slower one. */
+const WITHOUT_END = "Node: does not end"
+
+/** The one thing that `not-compared.json` can excuse in a function, or `undefined`. A type without a value that can be written down needs no excuse. */
+export const reasonOf = (row: Compared): string | undefined =>
+  row.unasked.length > 0 ? UNASKED : row.how.k === "not compared" && row.how.why.startsWith("Node: ") ? row.how.why : undefined
+
+export interface Judged {
+  /** What is wrong, a line for each: every fault, and a reason that the list does not have for this function. */
+  readonly wrong: readonly string[]
+  /** The list has the function, and nothing is left to excuse. */
+  readonly gone: boolean
+}
+
+/** `listed` is what the list says of the function. It excuses that reason and nothing else. */
+export function judge(row: Compared, listed: string | undefined): Judged {
+  const reason = reasonOf(row)
+  const [first] = row.unasked
+  return {
+    wrong: [...row.faults, ...(reason === undefined || reason === listed ? [] : [`${row.id}: ${reason}; the list ${listed === undefined ? "does not have it" : `says: ${listed}`}${first === undefined ? "" : `. The first call: ${first}`}`])],
+    gone: listed !== undefined && reason === undefined,
+  }
+}
+
+/** Whether `why` can change with the load of the machine, so that a function which ended once can stay on the list. */
+export const dependsOnTheLoad = (why: string): boolean => why === WITHOUT_END
+
+export const NOT_COMPARED = "packages/translate/test/fixtures/throw-free-compared/not-compared.json"
+export const notCompared = (): Readonly<Record<string, string>> => JSON.parse(readFileSync(join(REPO, NOT_COMPARED), "utf8")) as Record<string, string>
+
+export interface RecordedProgram {
+  readonly tsconfig: string
+  readonly modules: readonly TsirModule[]
+}
+
+/** The programs of the recordings, by the tsconfig: those of files in the repository. `share`: one of so many parts of them. */
+export function* recordedPrograms(share: { readonly number: number; readonly of: number } = { number: 1, of: 1 }): Generator<RecordedProgram> {
   const dir = join(REPO, RECORDED_DIR)
-  for (const file of readdirSync(dir).filter((name) => name.endsWith(".gz")).sort()) {
+  for (const [i, file] of readdirSync(dir).filter((name) => name.endsWith(".gz")).sort().entries()) {
+    if (i % share.of !== share.number - 1) continue
     const { request, recording } = decodeRecording(unpackRecording(readFileSync(join(dir, file))))
     if ("result" in recording && recording.result.program.modules.some((m) => exists(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: recording.result.program.modules }
   }
@@ -169,14 +216,30 @@ interface Call {
   readonly args: readonly unknown[]
 }
 
-async function runNode(path: string, calls: readonly Call[]): Promise<readonly TsOutcome[]> {
-  const run = async (file: string): Promise<readonly TsOutcome[]> => {
+/** What Node says of a call. `noCopy`: it returned a value that cannot be copied out of the module, so only that is known. */
+type Ran = TsOutcome & { readonly noCopy?: true }
+
+const hasNoCopy = (o: TsOutcome): boolean => o.k === "runner" && o.cause === "uncloneable"
+
+async function runNode(path: string, calls: readonly Call[]): Promise<readonly Ran[]> {
+  const start = async (file: string, some: readonly Call[], drops: boolean): Promise<readonly TsOutcome[]> => {
     const runner = openTsRunner(file, { timeoutMs: 1000, isolation: "per-module", settleMs: 5 })
     try {
-      return await runner.run(calls.map(({ fn, args }) => ({ exportName: fn.name, kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(fn.result.k === "void" ? { drops: true } : {}) })))
+      return await runner.run(some.map(({ fn, args }) => ({ exportName: fn.name, kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
     } finally {
       runner.close()
     }
+  }
+  const run = async (file: string): Promise<readonly Ran[]> => {
+    const outcomes = await start(file, calls, false)
+    // Once more without the result, for whether it throws. A thrown value or a changed argument without a copy stays without an answer.
+    const again = outcomes.flatMap((o, i) => (hasNoCopy(o) ? [i] : []))
+    if (again.length === 0) return outcomes
+    const second = new Map((await start(file, again.map((i) => calls[i]!), true)).map((o, k) => [again[k]!, o]))
+    return outcomes.map((o, i) => {
+      const other = second.get(i)
+      return other === undefined ? o : other.k === "returned" ? { ...other, noCopy: true as const } : other
+    })
   }
   const outcomes = await run(path)
   const first = outcomes[0]
@@ -202,6 +265,31 @@ const short = (value: unknown): string => {
 /** A reason without what belongs to one function, so that equal ones are counted together. */
 const general = (reason: string): string => reason.replace(/ \(at .*$/, "").replace(/type \S+ has no codec/, "a type has no codec").slice(0, 110)
 
+interface Row {
+  /** Why only the throw is compared, or why there is no value to call it with. */
+  alone?: string
+  noValue?: string
+  same: number
+  stopped: number
+  ran: number
+  tooLarge: number
+  readonly unanswered: Map<string, number>
+  readonly faults: string[]
+  readonly unasked: string[]
+}
+
+/** How a function was compared, from all its calls: it is not compared only when Node answered none of them. */
+function howOf(row: Row): How {
+  if (row.noValue !== undefined) return { k: "not compared", why: row.noValue }
+  const answered = row.same + row.stopped + row.ran + row.tooLarge + row.faults.length + row.unasked.length
+  const [most] = [...row.unanswered].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
+  if (answered === 0 && most !== undefined) return { k: "not compared", why: most[0] }
+  return row.alone === undefined ? { k: "value" } : { k: "throw alone", why: row.alone }
+}
+
+/** So many calls more, with other values, for a function whose every call failed in the model. */
+const MORE_CASES = 40
+
 /** Every function of `modules` that says it throws nothing and is not in `done`, compared. Lean has the zone UTC, so `TZ` has to be `UTC` too. */
 export async function compareThrowFree(modules: readonly TsirModule[], options: Options, done: Set<string> = new Set()): Promise<readonly Compared[]> {
   if (process.env.TZ !== "UTC") throw new Error("compareThrowFree: TZ is not UTC, the zone that Lean is given")
@@ -209,86 +297,99 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules)
   const emitted = emittedText(translation, modules)
-  const rows = new Map<string, { how: How; same: number; stopped: number; tooLarge: number; faults: string[] }>()
-  const prints: string[] = []
-  const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
+  const rows = new Map<string, Row>()
+  const before = new Set(done)
+  await round(options, (fn) => !before.has(fn.id))
+  for (const id of rows.keys()) done.add(id)
+  const never = new Set([...rows].filter(([, row]) => row.alone === undefined && row.stopped > 0 && row.same === 0).map(([id]) => id))
+  if (never.size > 0) await round({ seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => fn.params.length > 0 && never.has(fn.id))
+  return [...rows].map(([id, row]) => {
+    const { same, stopped, ran, tooLarge, faults, unasked } = row
+    return { id, how: howOf(row), same, stopped, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
+  })
 
-  for (const m of modules) {
-    if (!exists(join(REPO, m.path))) continue
-    const calls: Call[] = []
-    for (const fn of throwFree(m, translation)) {
-      if (done.has(fn.id)) continue
-      done.add(fn.id)
-      try {
-        const sets = fn.params.length === 0 ? [[]] : fc.sample(fc.tuple(...fn.params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed: options.seed, numRuns: options.cases })
-        for (const args of sets) calls.push({ fn, args })
-        rows.set(fn.id, { how: { k: "value" }, same: 0, stopped: 0, tooLarge: 0, faults: [] })
-      } catch (error) {
-        rows.set(fn.id, { how: { k: "not compared", why: general(`no value of its parameters: ${(error as Error).message}`) }, same: 0, stopped: 0, tooLarge: 0, faults: [] })
-      }
-    }
-    if (calls.length === 0) continue
-    const outcomes = await runNode(join(REPO, m.path), calls)
-    outcomes.forEach((o, i) => {
-      const { fn, args } = calls[i]!
-      const row = rows.get(fn.id)!
-      const entry = translation.declarations.get(fn.id)
-      if (o.k !== "returned" && o.k !== "threw") {
-        row.how = { k: "not compared", why: `Node: ${o.k === "runner" ? o.cause : o.k}` }
-        return
-      }
-      if (row.how.k === "not compared" || entry?.status !== "emitted") return
-      if (o.k === "threw" && SIZE_LIMIT.test(short(o.thrown))) {
-        row.tooLarge++
-        return
-      }
-      const text = `${fn.id}(${args.map(short).join(", ")})`
-      const alone = (why: string): void => {
-        row.how = { k: "throw alone", why }
-        if (o.k === "threw") row.faults.push(`${text}: throws in Node, and Lean cannot be asked`)
-      }
-      if (fn.effects.async) return alone("it is async")
-      if (emitted.readsClock(entry.lean)) return alone("it reads the clock")
-      if (emitted.reachesOpaque(entry.lean)) return alone("it reaches a library function without a body")
-      let terms: string
-      try {
-        terms = args.map((arg, k) => `(${print(arg, fn.params[k]!.type)})`).join(" ")
-      } catch {
-        return alone("a parameter has no Lean term")
-      }
-      let wants: "same" | "stop" | "no throw" = "stop"
-      let answer = `let _ := v; "value"`
-      if (o.k === "returned" && !hasTerm(fn.result)) {
-        wants = "no throw"
-        row.how = { k: "throw alone", why: "its result has no term that Lean compares" }
-      } else if (o.k === "returned") {
+  async function round({ seed, cases }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
+    const prints: string[] = []
+    const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
+
+    for (const m of modules) {
+      if (!exists(join(REPO, m.path))) continue
+      const calls: Call[] = []
+      for (const fn of throwFree(m, translation)) {
+        if (!picked(fn)) continue
+        const row: Row = rows.get(fn.id) ?? { same: 0, stopped: 0, ran: 0, tooLarge: 0, unanswered: new Map(), faults: [], unasked: [] }
+        rows.set(fn.id, row)
         try {
-          answer = `if v == (${print(o.value, fn.result)} : type_of% v) then "same" else "value"`
-          wants = "same"
+          const sets = fn.params.length === 0 ? [[]] : fc.sample(fc.tuple(...fn.params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed, numRuns: cases })
+          for (const args of sets) calls.push({ fn, args })
         } catch (error) {
-          // Node gave what the type excludes: Lean has to stop, or to keep the value where a literal type is only the text or the number of it.
-          if (!(error instanceof NotOfItsType)) throw error
-          const kept = whole(() => print(o.value, ofKind(fn.result)))
-          if (kept !== undefined) answer = `if v == (${kept} : type_of% v) then "same" else "value"`
+          row.noValue = general(`no value of its parameters: ${(error as Error).message}`)
         }
       }
-      prints.push(`"@${prints.length} " ++ (match (show TsLean.JsResult TsLean.TslValue _ from ${entry.lean} ${terms}).run with | some (.ok v) => ${answer} | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
-      asked.push({ id: fn.id, text, node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
-    })
-  }
+      if (calls.length === 0) continue
+      const outcomes = await runNode(join(REPO, m.path), calls)
+      outcomes.forEach((o, i) => {
+        const { fn, args } = calls[i]!
+        const row = rows.get(fn.id)!
+        const entry = translation.declarations.get(fn.id)
+        if (o.k !== "returned" && o.k !== "threw") {
+          const why = o.k === "stack" || o.k === "timeout" ? WITHOUT_END : `Node: ${o.k === "runner" ? o.cause : o.k}`
+          row.unanswered.set(why, (row.unanswered.get(why) ?? 0) + 1)
+          return
+        }
+        if (entry?.status !== "emitted") return
+        if (o.k === "threw" && SIZE_LIMIT.test(short(o.thrown))) {
+          row.tooLarge++
+          return
+        }
+        const text = `${fn.id}(${args.map(short).join(", ")})`
+        const alone = (why: string): void => {
+          row.alone = why
+          if (o.k === "threw") row.unasked.push(`${text}: ${UNASKED}`)
+          else row.ran++
+        }
+        if (fn.effects.async) return alone("it is async")
+        if (emitted.readsClock(entry.lean)) return alone("it reads the clock")
+        if (emitted.reachesOpaque(entry.lean)) return alone("it reaches a library function without a body")
+        let terms: string
+        try {
+          terms = args.map((arg, k) => `(${print(arg, fn.params[k]!.type)})`).join(" ")
+        } catch {
+          return alone("a parameter has no Lean term")
+        }
+        let wants: "same" | "stop" | "no throw" = "stop"
+        let answer = `let _ := v; "value"`
+        if (o.k === "returned" && (o.noCopy === true || !hasTerm(fn.result))) {
+          wants = "no throw"
+          row.alone = o.noCopy === true ? "its result has no copy" : "its result has no term that Lean compares"
+        } else if (o.k === "returned") {
+          try {
+            answer = `if v == (${print(o.value, fn.result)} : type_of% v) then "same" else "value"`
+            wants = "same"
+          } catch (error) {
+            // Node gave what the type excludes: Lean has to stop, or to keep the value where a literal type is only the text or the number of it.
+            if (!(error instanceof NotOfItsType)) throw error
+            const kept = whole(() => print(o.value, ofKind(fn.result)))
+            if (kept !== undefined) answer = `if v == (${kept} : type_of% v) then "same" else "value"`
+          }
+        }
+        prints.push(`"@${prints.length} " ++ (match (show TsLean.JsResult TsLean.TslValue _ from ${entry.lean} ${terms}).run with | some (.ok v) => ${answer} | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
+        asked.push({ id: fn.id, text, node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
+      })
+    }
 
-  if (asked.length > 0) {
-    const { output } = await lean(programText(translation, modules), { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
-    const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
-    const errors = output.split("\n").filter((line) => line.includes("error"))
-    asked.forEach(({ id, text, node, wants }, i) => {
-      const row = rows.get(id)!
-      const answer = answers.get(i)
-      if (answer === undefined) row.faults.push(`${text}: Node ${node}, and Lean gives no answer: ${(errors[0] ?? "no error").slice(0, 300)}`)
-      else if (answer === "model") row.stopped++
-      else if (answer === "same" || (answer === "value" && wants === "no throw")) row.same++
-      else row.faults.push(`${text}: Node ${node}, Lean ${answer === "value" ? "another value" : answer}`)
-    })
+    if (asked.length > 0) {
+      const { output } = await lean(programText(translation, modules), { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
+      const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
+      const errors = output.split("\n").filter((line) => line.includes("error"))
+      asked.forEach(({ id, text, node, wants }, i) => {
+        const row = rows.get(id)!
+        const answer = answers.get(i)
+        if (answer === undefined) row.faults.push(`${text}: Node ${node}, and Lean gives no answer: ${(errors[0] ?? "no error").slice(0, 300)}`)
+        else if (answer === "model") row.stopped++
+        else if (answer === "same" || (answer === "value" && wants === "no throw")) row.same++
+        else row.faults.push(`${text}: Node ${node}, Lean ${answer === "value" ? "another value" : answer}`)
+      })
+    }
   }
-  return [...rows].map(([id, row]) => ({ id, ...row }))
 }
