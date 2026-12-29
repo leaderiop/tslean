@@ -672,25 +672,40 @@ export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
 /** Ends every record of a file: after a red run that may have had the inputs of one of them. */
 export const dropRecord = (dir, file) => rmSync(folderOf(dir, file), { recursive: true, force: true })
 
-/** Where the outputs of the red runs alone are, and how many of them are kept: the newest. */
+/** Where the outputs of the red runs alone are, and how many of them are kept, the newest. In bytes: of one output, and of all together. */
 export const redOutputsOf = (dir) => path.join(dir, "red-outputs")
 export const MAX_RED_OUTPUTS = 200
+export const MAX_RED_OUTPUT_BYTES = 4 << 20
+export const MAX_RED_FOLDER_BYTES = 256 << 20
 
-/**
- * Keeps the whole output of a run alone that was red, in a file of its own, and returns its path (T-P6-603): the log of the check is written again by the
- * next one. `loads`: those of the machine during the run.
- */
-export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output }) {
-  const folder = redOutputsOf(dir)
-  mkdirSync(folder, { recursive: true })
-  const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
-  const load = loads.length === 0 ? "not known" : `${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)}`
-  writeFileSync(place, `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\n\n${output}`, { flag: "wx" })
-  return place
+/** `text` when it has at most `limit` bytes, else its beginning and its end, half of that each, and between them what is left out. */
+function bothEnds(text, limit) {
+  const bytes = Buffer.from(text)
+  if (bytes.length <= limit) return bytes
+  const half = Math.floor(limit / 2)
+  return Buffer.concat([bytes.subarray(0, half), Buffer.from(`\n\n[${bytes.length - 2 * half} bytes are left out here]\n\n`), bytes.subarray(bytes.length - half)])
 }
 
-/** Removes what is too old to be used, and of the outputs of red runs those above the number too. */
-export function pruneRecords(dir, now = timeOfFiles(dir)) {
+/**
+ * Keeps the output of a run alone that was red, in a file of its own, and says where (T-P6-603): the log of the check is written again by the next one.
+ * `loads`: those of the machine during the run. Only its owner can read it: a test may print anything. Nothing fails when it cannot be kept.
+ */
+export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output, limit = MAX_RED_OUTPUT_BYTES }) {
+  try {
+    const folder = redOutputsOf(dir)
+    mkdirSync(folder, { recursive: true, mode: 0o700 })
+    const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
+    const load = loads.length === 0 ? "not known" : `${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)}`
+    const head = `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\n\n`
+    writeFileSync(place, Buffer.concat([Buffer.from(head), bothEnds(output, limit)]), { flag: "wx", mode: 0o600 })
+    return `its output is in ${place}`
+  } catch (error) {
+    return `its output is not kept (${error.message})`
+  }
+}
+
+/** Removes what is too old to be used, and of the outputs of red runs the oldest above their number and their `bytes` too. */
+export function pruneRecords(dir, now = timeOfFiles(dir), bytes = MAX_RED_FOLDER_BYTES) {
   if (now === null) return
   const old = (place) => now - (statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? now) > MAX_AGE_MS
   for (const name of namesIn(dir)) {
@@ -701,8 +716,13 @@ export function pruneRecords(dir, now = timeOfFiles(dir)) {
     for (const each of namesIn(place)) if (old(path.join(place, each))) rmSync(path.join(place, each), { force: true })
   }
   const outputs = namesIn(redOutputsOf(dir)).map((name) => path.join(redOutputsOf(dir), name))
-  const newest = outputs.map((place) => ({ place, at: statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? 0 })).sort((a, b) => b.at - a.at)
-  for (const [index, { place }] of newest.entries()) if (index >= MAX_RED_OUTPUTS || old(place)) rmSync(place, { force: true })
+  // One that another check removes meanwhile has no size.
+  const newest = outputs.map((place) => ({ place, stat: statSync(place, { throwIfNoEntry: false }) })).filter(({ stat }) => stat !== undefined).sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+  let size = 0
+  for (const [index, { place, stat }] of newest.entries()) {
+    size += stat.size
+    if (index >= MAX_RED_OUTPUTS || size > bytes || old(place)) rmSync(place, { force: true })
+  }
 }
 
 // --- a measurement ----------------------------------------------------------

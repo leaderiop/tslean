@@ -59,3 +59,11 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 - **Mistakes planted, 12, all found:** only the end kept; one name per test file; written over; the record, the line and the final red not naming the file; not kept ends the check; the number and the age not looked at; the newest removed; a new run removing; the load left out.
 - **Not run:** no row has a file with a declared list, or the command `test-record.mjs`, that is red. No `pnpm check`.
 - **Next:** review. It lands after T-P6-595.
+
+### 2026-12-29T19:22Z · obj-O7 · the four findings of the review
+- **Limits in bytes:** one output 4 MiB, above that its beginning and its end with a line that says how much is left out; all together 256 MiB, the newest that fit. The number stays at 200. The folder is cleaned when a check begins, so it can be larger than that until the next one.
+- **Not kept is said, and nothing ends:** the guard is in `keepRedOutput` itself, so `scripts/test-record.mjs` has it too.
+- **Only the owner reads them:** the folder is 0700, the files are 0600.
+- **`tests/test-record.test.ts`:** the import in the text of the made-up tests is back as it was.
+- **Mistakes planted, 9 more, all found:** one output or the folder without a limit; only the beginning kept; the sizes not added up; the file or the folder open to all; not kept ends the check; written over; the number not looked at.
+- **Commands:** `test-record`, `test-reuse` and `gate-readers.test.ts` on the head that stands on the repaired T-P6-595; the static steps on the commit.

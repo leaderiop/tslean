@@ -405,14 +405,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(`test-reuse: the shadow of the extractions is not kept: ${error.message}`)
     }
   }
-  /** Says where the output is; the check does not fail when it cannot be kept. */
-  const keptOutput = (run) => {
-    try {
-      return `, its output is in ${keepRedOutput(directory, run)}`
-    } catch (error) {
-      return `, its output is not kept (${error.message})`
-    }
-  }
   let views = null
   const run = async ({ file }) => {
     running.set(file, Date.now())
@@ -438,7 +430,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
-      const kept = keptOutput({ file, commit: commitOf(root), startedAt: since, ms: took, loads, output })
+      const kept = `, ${keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: took, loads, output })}`
       if (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD) {
         red.push(file)
         log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${failureIn(record.red)}\n${record.red}`)

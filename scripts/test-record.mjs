@@ -114,7 +114,7 @@ async function measureAll() {
       dropRecord(directory, file)
       red.push(record)
       const kept = keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: Date.now() - since, loads: [os.loadavg()[0]], output: record.output })
-      console.log(`  RED   ${file} ${seconds(record.ms)}, its output is in ${kept}\n${record.red.split("\n").slice(-25).join("\n")}`)
+      console.log(`  RED   ${file} ${seconds(record.ms)}, ${kept}\n${record.red.split("\n").slice(-25).join("\n")}`)
       return
     }
     writeRecord(directory, withInputs(record, keyOf))

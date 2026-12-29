@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -1185,7 +1185,9 @@ describe("records", () => {
 
   it("of the outputs of red runs the old ones are removed, and the oldest above the number; a new one removes none (T-P6-603)", () => {
     const store = path.join(dir, "store")
-    const keep = (at: number) => keepRedOutput(store, { file: "tests/a.test.ts", commit: null, startedAt: at, ms: 1, loads: [], output: "x" })
+    const keep = (at: number, over: { output?: string; limit?: number } = {}) =>
+      keepRedOutput(store, { file: "tests/a.test.ts", commit: null, startedAt: at, ms: 1, loads: [], output: "x", ...over }).replace("its output is in ", "")
+    const HEAD = "tests/a.test.ts, red alone after 1 ms\ncommit: none\nload of the machine during the run: not known\n\n"
     const start = Date.now() - 1_000_000
     const places = Array.from({ length: MAX_RED_OUTPUTS + 2 }, (_, i) => {
       const place = keep(start + i * 1000)
@@ -1194,12 +1196,19 @@ describe("records", () => {
     })
     const kept = () => readdirSync(redOutputsOf(store)).sort()
     expect(kept()).toEqual(places.map((place) => path.basename(place)))
-    expect(readFileSync(places[0]!, "utf8")).toBe("tests/a.test.ts, red alone after 1 ms\ncommit: none\nload of the machine during the run: not known\n\nx")
-    expect(() => keep(start), "never written over").toThrow("EEXIST")
+    for (const place of places.slice(0, 1)) expect(readFileSync(place, "utf8")).toBe(`${HEAD}x`)
+    expect(keep(start), "never written over").toMatch(/^its output is not kept \(EEXIST: /)
+    expect([redOutputsOf(store), ...places].map((place) => statSync(place).mode & 0o777), "a test may print anything").toEqual([0o700, ...places.map(() => 0o600)])
     pruneRecords(store)
     expect(kept()).toEqual(places.slice(2).map((place) => path.basename(place)))
     pruneRecords(store, start + 5000 + MAX_AGE_MS + 1)
     expect(kept()).toEqual(places.slice(6).map((place) => path.basename(place)))
+    // All together: the newest that fit.
+    pruneRecords(store, start, 3 * (HEAD.length + 1) + 5)
+    expect(kept()).toEqual(places.slice(-3).map((place) => path.basename(place)))
+    // One output: its beginning and its end.
+    expect(readFileSync(keep(1, { output: "abcdefghij", limit: 10 }), "utf8")).toBe(`${HEAD}abcdefghij`)
+    expect(readFileSync(keep(2, { output: "abcdefghijk", limit: 10 }), "utf8")).toBe(`${HEAD}abcde\n\n[1 bytes are left out here]\n\nghijk`)
   })
 
   it("nothing is too old because the clock of the process is not that of the files (T-P6-624)", () => {
@@ -1282,7 +1291,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     await new Promise((resolve) => setTimeout(resolve, 40))
     return measure({ root, file, settings, shared: "tools", tracer })
   }
-  const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync, utimesSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
+  const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
 
   beforeEach(() => {
     symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
