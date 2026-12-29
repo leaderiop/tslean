@@ -76,7 +76,7 @@ describe("the names of an object that values are written into", () => {
     }
     expect(out).toBeGreaterThan(2000)
     // A way too many is an assumption too many, never one too few (T-P6-556).
-    expect(more.size).toBe(66)
+    expect([...more]).toEqual([])
   }, 60_000)
 
   /** Few ways that a random case seldom has all of, in each order. */
@@ -96,6 +96,10 @@ describe("the names of an object that values are written into", () => {
     "and a place that has the other one's value": {
       foreign: [false, false, false, false, false, false, false],
       ways: [way(3, 5, false, 1), way(4, 1, true), way(5, 2, true), way(2, 1), way(6, 3, true), way(4, OUT)],
+    },
+    "a value written alone into an object that it came from: only the value lies between that one and the others it came from (T-P6-556)": {
+      foreign: [false, false, false, false, false],
+      ways: [way(4, 1, true), way(1, 4), way(2, 4), way(3, 2, true), way(2, OUT)],
     },
   }
   it.each(Object.entries(FEW))("%s", (_, { foreign, ways }) => {

@@ -44,7 +44,7 @@ export class Names {
   /** Those of the places with an edge to `node`. */
   readonly from: Names[] = []
   /** What is written into a place that only code outside has a name of, and the names it is among: no name of the program holds it. */
-  #outside: { readonly written: Names[]; readonly among: Names[] } | undefined
+  #outside: { readonly written: Node[]; readonly among: Names[] } | undefined
   #group = new Group()
 
   private constructor(node: Node) {
@@ -68,9 +68,8 @@ export class Names {
     return this.#outside === undefined ? (this.#group = this.#group.root()) : undefined
   }
   hold(value: Node): void {
-    const names = Names.of(value)
-    if (this.#outside !== undefined) this.#outside.written.push(names)
-    else this.#hold(names)
+    if (this.#outside !== undefined) this.#outside.written.push(value)
+    else this.#hold(value)
   }
   /** `node` has an edge to this place now. */
   follow(node: Node): void {
@@ -81,7 +80,7 @@ export class Names {
     if (from.#outside !== undefined) from.#outside.among.push(this)
     else this.#share(from)
   }
-  #hold(value: Names): void {
+  #hold(value: Node): void {
     this.written!.add(value)
     this.#share(this)
   }
@@ -94,18 +93,19 @@ export class Names {
       const group = names.written!.join(by.written!)
       for (const value of outside?.written ?? []) group.add(value)
       for (const one of outside?.among ?? []) shared.push([one, names])
-      // A value is a name of what another one is written into, not of what it is written into itself.
-      for (const value of group.met()) shared.push([names, value])
+      // A value is a name of what another one is written into, not of what it is written into itself. One that is written alone gets no
+      // names here: the places that came to it would share what is written into them, and only the value lies between them (T-P6-556).
+      for (const value of group.met()) shared.push([names, Names.of(value)])
     }
   }
 }
 /** What is written into the places of some {@link Names}, all that share a place. */
 class Group {
-  #values: Names[] = []
+  #values: Node[] = []
   /** Those of the values that {@link met} has not given yet. */
-  #alone: Names[] = []
+  #alone: Node[] = []
   #in: Group | undefined
-  get values(): readonly Names[] {
+  get values(): readonly Node[] {
     return this.#values
   }
   root(): Group {
@@ -114,12 +114,12 @@ class Group {
     for (let one: Group = this; one.#in !== undefined; ) [one.#in, one] = [root, one.#in]
     return root
   }
-  add(value: Names): void {
+  add(value: Node): void {
     this.#values.push(value)
     this.#alone.push(value)
   }
   /** The values that another one is written beside since the last call. */
-  met(): readonly Names[] {
+  met(): readonly Node[] {
     if (this.#values.length < 2) return []
     const met = this.#alone
     this.#alone = []
@@ -175,7 +175,11 @@ export function endsOf(start: Node, body: Body | undefined, out: Node, stops: (n
       if (!isNew(one, after)) continue
       reach(one.node.foreign ? out : one.node, after, edge.how)
       pushAll(names, one.from)
-      if (one.written !== undefined && isNew(one.written, after)) pushAll(names, one.written.values)
+      if (one.written !== undefined && isNew(one.written, after)) for (const value of one.written.values) {
+        // A value that is written alone has no names: it is a way to its own place only.
+        if (value.names !== undefined) names.push(value.names)
+        else if (value !== node) reach(value.foreign ? out : value, after, edge.how)
+      }
     }
   }
   return ends
