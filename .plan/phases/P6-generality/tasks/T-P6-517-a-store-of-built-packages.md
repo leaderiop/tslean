@@ -172,3 +172,18 @@ Built as the design says, with the points that a868d9042a7000864 changed. `build
 - **Corrected:** the entry above says that a test that trusts foreign code does not empty the store of the user. One that starts the real command does now, as every such run does.
 - **Checks:** 181 of 181 in walled-build, lean-wall, build-store, verify-interrupt, pipeline and kept-library, before the two rows for the mutants below came in; those two files' new rows are green. Nine mutants: seven killed at once; r5 (the lengths in the key) and r9 (the rules of the wall in it) survived, got a row each and are killed.
 - **Base:** T-P6-588 at 46a011209. **Open:** the times of the quiet window; they are taken on 7e1858b92, without these repairs.
+
+### 2026-12-29T03:50Z · obj-O1 · the times of the quiet window, a fault that they showed, and the store of the user in tests
+- **Times** (`tsl-O1-store` at 7e1858b92, load 3 to 5; s: waiting | processor, user and system). qadi's first runs are the mean of four, every other line is one run.
+
+  | | before, first | before, second | store, first | store, second |
+  |---|---|---|---|---|
+  | tempo with its proofs | 28.2 \| 67.2 | 27.4 \| 67.1 | 27.9 \| 67.0 | 28.4 \| 67.8 |
+  | qadi core | 23.5 \| 68.7 | 23.5 \| 69.0 | 24.0 \| 68.7 | 17.9 \| 21.9 |
+
+  The first run is not dearer. qadi's second run waits only a quarter less, because the store saves the build by Lean, which uses many processors at once; what is left uses about 1.2 of them. **Still open:** two more second runs of qadi and three of tempo, on the repaired head, in the next quiet window.
+- **The fault: tempo's second run saved nothing, since its first one had kept nothing.** A run without a wall that is killed leaves a mark in the store, and the next run empties the store. That removed the folder that the run had just made for its entries, so it could keep nothing, and it said nothing. One such run after each killed one lost its builds; no wrong result came of it. Now the folder is made again when the store is opened.
+- **What does not stay is said**, in one line on standard error: which packages and why, or why there is no store at all. `TSL_BUILD_STORE=off` says nothing.
+- **Found while doing it:** a run that was at work while one without a wall came and went could keep its build once the folder was there again, although that code could have changed it. Now nothing is kept then.
+- **The key** holds the environment that Lake gets behind the wall.
+- **Tests never touch the store of the user** (919aeb82b): each run of the command gets a folder of the test, and a row holds the store of the user the same before and after.
