@@ -63,3 +63,9 @@ Computed from the times and peaks in the logs of real gates, the longest file fi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:18Z · obj-O2 · agreed with the owner of T-P6-526, before any code
+- One rule, no two side by side: one function answers "may this file start now?" from the peaks of the running files and its own. T-P6-526 asks it for its extra files too and drops its own count of the memory.
+- A small file may pass a large one that does not fit, but not without end: the large one would then run last and make the suite longer. After a few times it goes next. This gets a row of its own.
+- The sum of the peaks does not see what the runner itself and a step beside it hold. The reserve has to cover that.
+- Which of the two lands first is the coordinator's decision.
