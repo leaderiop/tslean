@@ -53,7 +53,7 @@ export function refuse(code: TranslatorCode, detail: string): never {
 /** The names of a refusal's text for the bindings `ids`, as the source spells them: `` `x`, `y` `` (T-P6-252). A declaration is
  * emitted from a function whose local ids were chosen for Lean (`l:some#0`, `l:x#2`; `scoped-names.ts`), and the source
  * contains none of them. Two bindings of one spelling are named once. */
-export function inSource(...ids: readonly string[]): string {
+export function inSource(ids: readonly string[]): string {
   return [...new Set(ids.map(idName))].map((name) => `\`${name}\``).join(", ")
 }
 

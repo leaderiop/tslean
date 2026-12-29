@@ -92,6 +92,6 @@ describe("a local that shadows another", () => {
 })
 
 it("the helper: a local without its prefix and number, a declaration by its name, each spelling once", () => {
-  expect(inSource("l:x")).toBe("`x`")
-  expect(inSource("l:some#0", "l:x#2", "l:x", "l:y#12", `v:${REL}#bump`)).toBe("`some`, `x`, `y`, `bump`")
+  expect(inSource(["l:x"])).toBe("`x`")
+  expect(inSource(["l:some#0", "l:x#2", "l:x", "l:y#12", `v:${REL}#bump`])).toBe("`some`, `x`, `y`, `bump`")
 })

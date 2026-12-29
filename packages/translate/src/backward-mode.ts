@@ -38,7 +38,7 @@ export function backwardModeOf(fn: TsirFunction): FunctionMode {
   const escaping = new Set((fn.ownership?.escapingLocals ?? []).map(String))
   const params = fn.params.filter((p) => written.has(String(p.id)))
   const stray = [...written].filter((id) => !fn.params.some((p) => String(p.id) === id))
-  if (stray.length > 0) return { k: "refused", detail: `its effect summary writes ${inSource(...stray)}, which is not a parameter` }
+  if (stray.length > 0) return { k: "refused", detail: `its effect summary writes ${inSource(stray)}, which is not a parameter` }
   for (const p of params) {
     const id = String(p.id)
     if (escaping.has(id)) return { k: "refused", detail: `writes its parameter \`${p.name}\`, which escapes (spec 007 §3): its update cannot be returned to one caller` }

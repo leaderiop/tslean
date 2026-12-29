@@ -84,3 +84,4 @@ Read in the code, not measured: two refusals of `expr.ts` print `ctx.lean.local(
 **Mutants by hand, killed:** each spelling once (2 rows red); the number not removed (10); the prefix not given back in `stmt.ts` (3) and in `expr/lambda.ts` (1).
 **Tests that quote a message** were changed to the new text; `respelled` moved from `ownership-under-emission-names.test.ts` to `support/backward-module.ts`, as both tests use it.
 **Left as it is:** two refusals of `effect.ts` and `expr/call.ts` print the full id of a DECLARATION (`v:<file>#<name>`), which says the file. Messages of the front end can print a raw local id too ("widening of l:h to …", `predicate-over-a-present-undefined.test.ts`); that is another package and not in this task.
+**After the gate part source-readers:** the helper takes a list; as spread arguments an input-sized list went into a call, which `spread-calls.test.ts` refuses (T-CHK-16).

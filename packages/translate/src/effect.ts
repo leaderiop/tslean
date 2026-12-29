@@ -374,7 +374,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
 export function effectCallLift(callee: string, ctx: DeclarationScope): ((applied: string) => string) | null {
   const decl = callee.startsWith("v:") ? ctx.program.declaration(callee) : undefined
   if (decl === undefined || decl.kind === "type") {
-    return refuse("TSL-E500", `a call of the function value ${inSource(callee)} inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
+    return refuse("TSL-E500", `a call of the function value ${inSource([callee])} inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
   }
   const kind = errorTypeOfDeclaration(callee, ctx.program)
   if (kind === "generic") return null

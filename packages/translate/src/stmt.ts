@@ -1529,7 +1529,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   // carries them (T-P2-33): the blocks complete, and throw, with their values.
   const writes = outerWrites([stmt], ctx)
   if (writes.length > 0) {
-    const assigned = inSource(...writes.map((name) => `l:${name}`))
+    const assigned = inSource(writes.map((name) => `l:${name}`))
     if (ctx.backward !== null) return refuse("TSL-E505", `the \`try\` statement assigns ${assigned}, declared outside it, in a function that writes back to its parameters`)
     if (callsBackward(stmt, ctx)) return refuse("TSL-E505", `the \`try\` statement assigns ${assigned}, declared outside it, and calls a function that writes back to its arguments`)
   }

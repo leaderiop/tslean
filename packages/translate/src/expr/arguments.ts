@@ -48,5 +48,5 @@ export function atDeclaredError(expr: Extract<TsirExpr, { readonly k: "call" | "
 export function refuseDroppedLocalWrite(expr: TsirExpr, ctx: DeclarationScope): void {
   const write = localWriteOf(expr)
   if (write === undefined) return
-  refuse("TSL-E500", `\`${write.owner}#${write.member}\` updates the local ${inSource(write.local)} in place, and is not the update of a local builder this function owns (T-P2-31): its emission would drop the update`)
+  refuse("TSL-E500", `\`${write.owner}#${write.member}\` updates the local ${inSource([write.local])} in place, and is not the update of a local builder this function owns (T-P2-31): its emission would drop the update`)
 }

@@ -36,7 +36,7 @@ export function emitLambda(expr: Extract<TsirExpr, { readonly k: "lambda" }>, ct
     const plain = new Set(assignedOuterLocals(body, ctx.lean.local))
     const captured = [...reassigned].filter((n) => !plain.has(n))
     if (captured.length > 0) {
-      refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${inSource(...captured.map((n) => `l:${n}`))}, a local of the enclosing scope or a parameter of the lambda (a closure cannot assign the first; the update to the second would not reach the lambda's caller)`)
+      refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${inSource(captured.map((n) => `l:${n}`))}, a local of the enclosing scope or a parameter of the lambda (a closure cannot assign the first; the update to the second would not reach the lambda's caller)`)
     }
     pushAll(lines, names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
     // An owned builder the lambda body declares is rebound in that body (T-P2-140, `localBuilderRebindings`).
