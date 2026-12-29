@@ -3,9 +3,9 @@ id: T-P6-311
 title: "Each assumption text has a counterexample test: the text must be false of the program that breaks the claim"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T23:06Z
 size: M
 priority: critical-path
 depends_on: [T-P6-302, T-P6-303, T-P6-640]
@@ -17,11 +17,17 @@ touches:
   - "packages/cli/test/fixtures/assumption-texts/**"
   - "spec/components/013-tsl-report.md"
   - "fixtures/README.md"
-  - "spec/README.md"
+  - "spec/changes/CCR-EL-311.md"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/src/lower/expr/assume-cast.ts"
+  - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-311
 ---
 
 # T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
@@ -64,3 +70,9 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T23:06Z · obj-O9 · todo → in-progress
+- Claimed although T-P6-640 is not `done`: the coordinator decided on 2026-12-30 that a task may be claimed when what it depends on has the reviewer's yes in content (a16a6959638695214 gave it for T-P6-640). This task cannot be `done` before T-P6-640.
+- Branch `tsl/T-P6-311` stands on `tsl/T-P6-554`, which stands on `tsl/T-P6-640`.
+- Instruction 5 counts as done by T-P6-640 (coordinator): a module that merely can throw while it loads gives no entry, because nobody gets its functions then. The rows with Node are in `packages/front/test/held-early.test.ts`, the reason is in EL-COMP-007 §9.
+- `touches`: one table of the assumption families, read by the report check and by the test; the files that hold the texts; `spec/README.md` was wrong and is the CCR file now.
