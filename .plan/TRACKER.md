@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 198 |
-| `claimed` | 43 |
+| `todo` | 197 |
+| `claimed` | 44 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1107,7 +1107,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-633](phases/P6-generality/tasks/T-P6-633-the-joint-gate-looks-for-lake-first.md) | the gate for several branches says that lake or z3 is missing before it stacks them | process | S |  | — |  | `claimed` | landing-2 |
 | [T-P6-634](phases/P6-generality/tasks/T-P6-634-each-check-writes-what-its-files-took.md) | Each check writes down what its test files took, so the shadow mode can say whether skipping would pay | process | S |  | T-P6-520 |  | `claimed` | obj-O2 |
 | [T-P6-635](phases/P6-generality/tasks/T-P6-635-proven-only-where-every-step-passed.md) | A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why | evidence | M | ★ | T-P6-615 |  | `claimed` | obj-O7 |
-| [T-P6-636](phases/P6-generality/tasks/T-P6-636-the-oracle-is-what-its-build-made.md) | `drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make | evidence | S | ★ | T-P6-615 |  | `todo` | — |
+| [T-P6-636](phases/P6-generality/tasks/T-P6-636-the-oracle-is-what-its-build-made.md) | `drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make | evidence | S | ★ | T-P6-615, T-P6-635 |  | `claimed` | obj-O7 |
 | [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed | drt | M |  | T-P6-628 |  | `todo` | — |
 | [T-P6-638](phases/P6-generality/tasks/T-P6-638-a-remembered-red-alone-ends-with-its-inputs.md) | A remembered "red alone" ends when a file that the red run read has changed | process | S |  | T-P6-622 |  | `claimed` | obj-O3 |
 | [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628, T-P6-643 |  | `claimed` | obj-O6 |

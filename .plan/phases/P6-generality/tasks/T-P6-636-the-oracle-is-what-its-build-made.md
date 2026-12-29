@@ -3,23 +3,35 @@ id: T-P6-636
 title: "`drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T17:19Z
 size: S
 priority: critical-path
-depends_on: [T-P6-615]
+depends_on: [T-P6-615, T-P6-635]
 human_gate: null
 touches:
   - "docs/cli.md"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/src/lean/built.ts"
   - "packages/cli/src/lean/compiled.ts"
+  - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/src/pipeline/oracle-build.ts"
+  - "packages/cli/src/pipeline/steps.ts"
+  - "packages/cli/test/lean-compiled-files.test.ts"
   - "packages/cli/test/oracle-is-what-its-build-made.test.ts"
   - "scripts/check-lean-axioms.mjs"
+  - "scripts/check-lean-seam.mjs"
+  - "spec/changes/CCR-EL-637.md"
+  - "spec/components/010-smt-analyzer.md"
   - "spec/components/013-tsl-report.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
-ccr: null
+ccr: CCR-EL-637
 evidence: []
 ---
 
