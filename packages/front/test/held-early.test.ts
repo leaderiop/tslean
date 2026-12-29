@@ -263,6 +263,17 @@ describe("no entry", () => {
   })
 })
 
+it("a function asks for the names of an import that it uses, and not for the others", async () => {
+  const dir = at("commonjs", {
+    "holder.ts": HOLDER, "x.ts": `import { limit } from "./a.ts"\nexport function one(): number { return 1 }\nexport function two(): number { return limit }\n`,
+    "a.ts": `${IMPORT}import { one, two } from "./x.ts"\nexport const g = (): number => one()\ncall(g)\n${LIMIT}export const h = (): number => two()\n`,
+  })
+  expect(node(dir, SEEN)).toBe("1")
+  const { entries, extracted } = await judged(dir)
+  expect(extracted).toContain("a.ts#g")
+  expect(Object.keys(entries)).not.toContain("a.ts#g")
+})
+
 describe("whether a file of the cycle is an ES module takes the entry away only where it is sure", () => {
   const files = HELD["a file of the cycle, after a constant threw"]!.files
   it("ES modules of a cycle all fail with the throw, so nobody gets to what they export", () => {
