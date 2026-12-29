@@ -213,6 +213,18 @@ describe("the store beside a run without a wall, whose code can write there", ()
     expect(exists(join(dir, ENTRIES, KEY))).toBe(false)
   })
 
+  it("a stopped one costs the entries that were there, and the next run keeps what it builds", () => {
+    const { entries, kept } = store()
+    kept.put(OTHER, built(), belongs)
+    // A mark whose process has ended.
+    put(join(entries, "../ts-lean-trusted"), { stopped: "" })
+    const next = buildStore(join(entries, "../.."))!
+    expect(next.take(OTHER, target(), belongs)).toBe(false)
+    next.put(KEY, built(), belongs)
+    expect(next.take(KEY, target(), belongs)).toBe(true)
+    expect(lstatSync(entries).mode & 0o777).toBe(0o700)
+  })
+
   it("several such runs can be there at once, since none of them reads it: it is closed until the last has ended", () => {
     const dir = tempDir("tsl-store-")
     mkdirSync(join(dir, ENTRIES), { recursive: true })

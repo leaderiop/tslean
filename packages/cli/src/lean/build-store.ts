@@ -158,6 +158,16 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
   const kept = settleKeptLibrary(dir)
   if ("problem" in kept) return null
   const entries = join(dir, ENTRIES)
+  if (kept.removed !== null) {
+    // The folder that `storeFolder` made went with what the stopped run left: without a new one this run could keep nothing.
+    try {
+      mkdirSync(entries, { mode: 0o700 })
+    } catch (error) {
+      // What somebody else put there was not looked at.
+      if (!isFault(error)) throw error
+      return null
+    }
+  }
   const at = (key: string): string => {
     if (!isKey(key)) throw new Error(`${key} is no key`)
     return join(entries, key)
