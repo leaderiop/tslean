@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 203 |
-| `claimed` | 32 |
+| `claimed` | 30 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
-| `done` | 819 |
+| `review` | 14 |
+| `done` | 826 |
 | `dropped` | 27 |
 | **total** | **1119** |
 
@@ -952,7 +952,7 @@ Sizes: S = 514, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `done` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `done` | obj-O3-375 |
 | [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M |  | — |  | `todo` | — |
-| [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `claimed` | obj-O3-375 |
+| [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `done` | obj-O3-375 |
 | [T-P6-480](phases/P6-generality/tasks/T-P6-480-data-files-the-gate-knows.md) | The gate knows no rule for the goldens and other data files, so one changed golden asks for every check | process | S |  | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `done` | obj-O3-375 |
 | [T-P6-482](phases/P6-generality/tasks/T-P6-482-full-temporary-folder.md) | A full temporary folder looks like a red test | process | S |  | — |  | `done` | obj-O3-375 |
@@ -1012,21 +1012,21 @@ Sizes: S = 514, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-536](phases/P6-generality/tasks/T-P6-536-names-against-the-order.md) | A function whose names take their values against the order of its statements costs the cube of its length: what a name can be is found by rounds over all statements | front | S |  | T-P6-523 |  | `done` | obj-O7 |
 | [T-P6-537](phases/P6-generality/tasks/T-P6-537-a-declaration-for-all-files-that-fills-in-nothing.md) | A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package | front | S |  | T-P6-498 |  | `todo` | — |
 | [T-P6-538](phases/P6-generality/tasks/T-P6-538-a-project-that-allows-javascript.md) | A project with `allowJs` is refused for the JavaScript files it holds, not for the setting | front | S |  | T-P6-04, T-P6-37 |  | `done` | obj-O1-rev-262 |
-| [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `review` | obj-O1 |
+| [T-P6-539](phases/P6-generality/tasks/T-P6-539-a-file-of-the-program-that-require-loads.md) | `require("./a.ts").S.v = 2` writes the state of another file and nobody sees it: `read` is extracted with 1, and Node reads 2 | front | S | ★ | T-P6-522 |  | `done` | obj-O1 |
 | [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `done` | obj-O1-rev-262 |
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `done` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `review` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `done` | obj-O1-a091 |
-| [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `review` | obj-O1-a091 |
+| [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `done` | obj-O1-a091 |
 | [T-P6-547](phases/P6-generality/tasks/T-P6-547-a-referenced-project-is-checked-too.md) | A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence | front | M | ★ | T-P6-541, T-P6-542 |  | `dropped` | — |
 | [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `done` | obj-O1-a091 |
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
 | [T-P6-550](phases/P6-generality/tasks/T-P6-550-a-wall-on-macos.md) | Does macOS offer a wall for the build of a proof library? | process | S |  | T-P6-472 |  | `todo` | — |
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `done` | obj-O2 |
 | [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `done` | obj-O9 |
-| [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `review` | obj-O9 |
+| [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `done` | obj-O9 |
 | [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `todo` | — |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `done` | obj-O7 |
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `todo` | — |
@@ -1036,7 +1036,7 @@ Sizes: S = 514, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |
 | [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `done` | obj-O9 |
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `done` | obj-O7 |
-| [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `review` | obj-O1-a091 |
+| [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `done` | obj-O1-a091 |
 | [T-P6-564](phases/P6-generality/tasks/T-P6-564-test-workers-are-processes.md) | All test workers of a check are threads of one process and wait for its memory lock: the spawning files get processes | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-565](phases/P6-generality/tasks/T-P6-565-fresh-threads-only-where-needed.md) | `tsl drt` starts a fresh thread for every case of every function of a module when one of them reassigns any local variable | process | M | ★ | — |  | `review` | obj-O3-375 |
 | [T-P6-566](phases/P6-generality/tasks/T-P6-566-the-rest-of-the-silent-steps.md) | The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go | process | S |  | T-P6-557 |  | `todo` | — |
@@ -1055,10 +1055,10 @@ Sizes: S = 514, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-579](phases/P6-generality/tasks/T-P6-579-the-gate-runs-the-tests-of-the-reuse-without-it.md) | The gate runs the tests of the reuse once more without it | process | S |  | T-P6-577 |  | `done` | obj-O3-375 |
 | [T-P6-580](phases/P6-generality/tasks/T-P6-580-the-skipping-after-the-shadow-mode.md) | A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough | process | M |  | T-P6-520 |  | `todo` | — |
 | [T-P6-581](phases/P6-generality/tasks/T-P6-581-a-replaced-member-is-taken-back.md) | A test helper that replaces a member of a shared object takes it back whole | process | S | ★ | T-P6-464 |  | `done` | obj-O2 |
-| [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `review` | obj-O9 |
 | [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498 |  | `review` | obj-O6 |
-| [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `review` | obj-O2 |
+| [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `done` | obj-O2 |
 | [T-P6-587](phases/P6-generality/tasks/T-P6-587-large-test-files-never-meet.md) | A test file starts only when its known memory fits beside those that run, so the large ones never meet | process | M |  | T-P6-479, T-P6-583 |  | `claimed` | obj-O2 |
 | [T-P6-588](phases/P6-generality/tasks/T-P6-588-lake-is-the-first-process-behind-the-wall.md) | Lake is the first process behind the wall, so nothing writes any more once its end is told | process | S | ★ | T-P6-472 |  | `in-progress` | obj-O1 |
 | [T-P6-589](phases/P6-generality/tasks/T-P6-589-a-record-goes-before-the-run.md) | A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only | process | M | ★ | — |  | `claimed` | obj-O3-rev-409 |

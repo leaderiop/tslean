@@ -9,6 +9,11 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.519 | 2026-12-28 | [CCR-EL-541](changes/CCR-EL-541.md) | T-P6-539 | components/005-tsir-v0 | |
+| 1.518 | 2026-12-28 | [CCR-EL-553](changes/CCR-EL-553.md) | T-P6-553 | components/008-tsl-diagnostics | |
+| 1.517 | 2026-12-28 | [CCR-EL-570](changes/CCR-EL-570.md) | T-P6-570 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.516 | 2026-12-28 | [CCR-EL-563](changes/CCR-EL-563.md) | T-P6-563 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.515 | 2026-12-28 | [CCR-EL-546](changes/CCR-EL-546.md) | T-P6-546 | components/008-tsl-diagnostics, components/013-tsl-report, subset/002-supported-subset-v1 | |
 | 1.514 | 2026-12-28 | [CCR-EL-511](changes/CCR-EL-511.md) | T-P6-515 | components/013-tsl-report, process/definitions-of-done | |
 | 1.513 | 2026-12-29 | [CCR-EL-572](changes/CCR-EL-572.md) | T-P6-572 | components/009-discriminated-unions | |
 | 1.512 | 2026-12-27 | [CCR-EL-465](changes/CCR-EL-465.md) | T-P6-351 | components/008-tsl-diagnostics | |
