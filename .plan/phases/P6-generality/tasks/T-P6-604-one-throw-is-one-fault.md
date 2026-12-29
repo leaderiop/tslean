@@ -93,3 +93,17 @@ Fedora builds Node without the start-up snapshot (`node_use_node_snapshot: false
 ### 2026-12-29T09:54Z · obj-O2 · review → review
 - Did: nothing in the code. The coordinator settled what "less than 5 %" means: processor time. It is about 4 % on Node 26, 2.6 % less on 22.22.0, so the criterion holds.
 - Open: the wall time is not settled: 5.8 % more over 12 pairs on Node 26, standard error about 2 points, on a machine with a load of 55 to 80.
+
+### 2026-12-29T10:57Z · obj-O2 · review → review
+- Did: the repair of the review, 402939ec9, 38a6c93ff and ca7c4b369 on `tsl/T-P6-604-one-throw`. The default is turned round: a function counts as agreeing only when what its answered calls left behind was seen to end, or was waited for up to the settle bound. Every way in which a worker is dropped goes through `stop()`, and that looks at what is still open. It leaves one record, "the worker was stopped while it held a timer or request of an earlier call, and a fault of that would not have been seen", and each function called since that began to be held is not judged, unless it has a fault of its own.
+- Findings of the review: D1, D1b, D1c, D2 and D3 leave that record; `runDrt` with f, g without end and h: `fail`, f not judged, h agrees. D6: the count of the faults uses no method that a module can change. D4 is as before, by the text of the spec. Found on the way: a second worker that does not load counted as an answer and gave the module a block that nobody saw; it no longer does.
+- Acceptance: `stopped-worker.test.ts` is new (14 rows). Eleven test files on Node 26, 22.23.1 of Fedora and 22.22.0: 466 and one skipped (it is for Node 22), 467, 467. Every other test file that uses the runner, on Node 26 on the joined head: 380 and the same one skipped.
+- Tree: clean
+- Baseline-only: none
+- Probes: 19 mistakes, each red in the end; four were green at first and gave three rows and one simplification. Most ran before the last small commits.
+- Regenerated artifacts: none. The corpus (`drt --profile pr`, one job, Node 26) writes the same bytes as at 26d9d1e4d, with 0.1 to 0.2 % more instructions (three pairs).
+- Flakes: none seen
+- Evidence: `spec/components/009-drt-encoding.md` §8.3, CCR-EL-604.
+- Deviations: rows of `not-begun.test.ts` changed what they expect: they leave a timer open in a worker that is stopped.
+- Open: not seen, as before: an `unref()`ed timer, and what comes after the settle bound (the report warns of that). A timer that ended between the last answer and the stop counts as open.
+- Next: review of the three commits.
