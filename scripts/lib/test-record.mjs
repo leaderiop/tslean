@@ -36,6 +36,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { timeOfFiles } from "./file-time.mjs"
 import { counts as isCurrent } from "./marks.mjs"
 import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { besidesFront } from "./front-doors.mjs"
@@ -662,7 +663,8 @@ export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
 export const dropRecord = (dir, file) => rmSync(folderOf(dir, file), { recursive: true, force: true })
 
 /** Removes what is too old to be used. */
-export function pruneRecords(dir, now = Date.now()) {
+export function pruneRecords(dir, now = timeOfFiles(dir)) {
+  if (now === null) return
   const old = (place) => now - (statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? now) > MAX_AGE_MS
   for (const name of namesIn(dir)) {
     const place = path.join(dir, name)

@@ -948,6 +948,18 @@ describe("its parts", () => {
     expect(existsSync(file(fresh))).toBe(false)
   })
 
+  it("nothing is dropped because the clock of the process is not that of the files (T-P6-624)", () => {
+    const id = writeBlob(store(), "fresh")
+    const now = Date.now()
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 2 * MAX_AGE_MS)
+    try {
+      prune(store())
+    } finally {
+      clock.mockRestore()
+    }
+    expect(readBlob(store(), id)).toBe("fresh")
+  })
+
   it("a comparison cleans the store", async () => {
     const old = path.join(store(), "texts", "00", `${"0".repeat(64)}.gz`)
     mkdirSync(path.dirname(old), { recursive: true })

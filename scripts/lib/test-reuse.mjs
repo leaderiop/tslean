@@ -201,7 +201,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     texts = settingsOf(worktree(root))
     files = new Map([...(await testFiles(root))].filter(([file, { project }]) => select(file, project)))
     mkdirSync(directory, { recursive: true })
-    pruneRecords(directory, now)
+    pruneRecords(directory)
     pruneRuns(path.join(root, ".tmp"))
     tracer = buildTracer(directory)
     shared = sharedPart(root, env)

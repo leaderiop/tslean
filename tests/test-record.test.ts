@@ -1183,6 +1183,24 @@ describe("records", () => {
     pruneRecords(path.join(dir, "none"))
   })
 
+  it("nothing is too old because the clock of the process is not that of the files (T-P6-624)", () => {
+    const store = path.join(dir, "store")
+    writeRecord(store, record)
+    const kept = readdirSync(path.join(store, "tests__a.test.ts"))
+    const now = Date.now()
+    const clock = vi.spyOn(Date, "now")
+    try {
+      for (const ahead of [2 * MAX_AGE_MS, -2 * MAX_AGE_MS]) {
+        clock.mockReturnValue(now + ahead)
+        pruneRecords(store)
+        expect(readdirSync(path.join(store, "tests__a.test.ts"))).toEqual(kept)
+        expect(readdirSync(store)).toEqual(["tests__a.test.ts"])
+      }
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it("a run does not get the variables that are not in its key, and gets every other one", () => {
     const own = { HOME: "/h", LANG: "C", NEW_VARIABLE: "x", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", XDG_DATA_DIRS: "/d", TSL_VITEST_SERIAL: "0" }
     const started = { TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }

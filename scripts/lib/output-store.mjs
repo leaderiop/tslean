@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import os from "node:os"
 import path from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
+import { timeOfFiles } from "./file-time.mjs"
 import { counts, mark, unmark } from "./marks.mjs"
 
 /** A text or record nobody asked for this long is dropped. */
@@ -81,7 +82,8 @@ export function readResult(store, key, intact = (id) => readBlob(store, id) !== 
 export const writeResult = (store, key, result, startedAt) => writeWhole(recordFile(store, key), JSON.stringify({ result, startedAt, sum: checksum(key, result, startedAt) }))
 
 /** Drops what nobody asked for in MAX_AGE_MS, at most once a day. */
-export function prune(store, now = Date.now()) {
+export function prune(store, now = timeOfFiles(store)) {
+  if (now === null) return
   const mark = path.join(store, "pruned")
   if (now - (statSync(mark, { throwIfNoEntry: false })?.mtimeMs ?? 0) < MAX_AGE_MS / 7) return
   writeWhole(mark, "")
