@@ -3,7 +3,7 @@ id: T-P6-614
 title: "The longest test files do no work twice: they set the length of every gate and of the check of main"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T10:36Z
 size: M
@@ -85,8 +85,45 @@ Measured: nearly all of the time of each Lean run of `verify` goes into reading 
 Where another machine makes other bytes, it only loses the gain; look at GitHub's run and say it in the handoff log. The reviewer writes `done` only when all five hold.
 
 ## Acceptance criteria
-- [ ] A table: each changed file, processor seconds and elapsed seconds before and after, measured in the same way.
+- [x] A table: each changed file, processor seconds and elapsed seconds before and after, measured in the same way.
 - [ ] Every row that was there is there; the mistakes that the changed rows find are planted before and after, with the same result.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T15:05Z · obj-O7 · in-progress → review
+- **Did:** branch `tsl/O7-longest-test-files`, seven commits on 5fd175016 (T-P6-517), code head 0370a69fd. Lands with or after T-P6-517.
+  - The text of the program that audits is also the module `lean/TsLeanJudge.lean`, written by `scripts/gen-judge.mjs`. Its compiled file is used only when its SHA-256 is the committed one (`judge-built.ts`); else the text is read. `project.auditProgram` says which.
+  - The rows import the part of Lean that they need, and `verify-shipped-build` extracts the corpus once.
+  - For that, the rows of `verify-shipped-build` with `--lake-root` call `verify` in the test process, no longer through the command line; the rows of a new project still start it. No row lost its title.
+  - After T-P6-593 the module, its hash and ten recordings in `packages/cli/test/fixtures/lean/` were made again.
+- **A repair after the first review (45f3bf0bc):** the combined run of `verify` loaded the compiled program, but its audit records did not say so. The report was right. A row in `verdict.test.ts` was red. `audit.ts` and `verdict.ts` changed. The later commits change `verdict.test.ts` only: one case for each run that can load the program or read it.
+- **Seconds, processor / elapsed.** Each file alone, before (5fd175016) and after (0836de9de) side by side, nothing reused, one pair each, load 26 to 53.
+
+| test file | before | after |
+|---|---|---|
+| verdict (39 rows before, 43 after) | 409 / 363 | 234 / 240 |
+| verify-shipped-build | 375 / 325 | 241 / 231 |
+| axiom-audit | 210 / 177 | 100 / 88 |
+| kept-library | 215 / 166 | 208 / 161 |
+| library-takes-no-part | 506 / 451 | 152 / 157 |
+| verify-project | 193 / 170 | 137 / 128 |
+| verify-matcher-deps | 13 / 12 | 6 / 6 |
+| pipeline | 26 / 23 | 26 / 24 |
+| lean-toolchain | 35 / 65 | 35 / 65 |
+| together | 1,982 | 1,139 |
+
+  New is `lean-judge-build`: 54 / 58, measured alone on an earlier head. With it the gain is about 790 processor seconds of 1,982. `verdict` has four rows more since. `kept-library` gains nothing that one pair can show. `tests/gate-table.test.ts` was not timed.
+- **Commands:** 24 test files, 1,384 tests on 980b705e4, exit 0; `verdict` 47 of 47 on 0370a69fd, with the real Lean; type check of the packages 0; `check-lean-seam` ok on 980b705e4.
+- **Mistakes planted, all found:**
+  - On 0370a69fd, by the rows without Lean: `introspect` hands over the text; an audit hands over the text; the last run decides what the report says; the pipeline forgets the form; the pipeline always says "compiled"; a separate audit loses it; the combined run loses it; the combined run always says it. This last one lived on 980b705e4, and the new rows find it.
+  - Before the rebase, not repeated since: the hash not compared; the hash of the text not compared; the Lean version not compared; never compiled; not built when it is missing; searched and not named; our module counted as one of Lean's; the text changed without a new hash; used without a wall; the report always says "compiled"; the pipeline reads the text; three about which modules are Lean's (`onlyBorneOut`, `readable`, `toolchainNames`).
+  - In `library-takes-no-part`, with the old import and with the new one, the same rows red both times: entries, structures, matcher, metadata, state, changed.
+- **Not done:**
+  - Criterion 2 is open for the reviewer: planting before and after was done for `library-takes-no-part` only.
+  - The run on GitHub: nothing is pushed yet, so whether that machine makes the same bytes is not known. Where it does not, the text is read and only the gain is lost.
+  - What a user gains per `verify`: waits for the quiet window.
+  - `pnpm check`, whole suites and `gate.mjs`: not run.
+- **Regenerated:** the ten recordings, by `node scripts/gen-judge.mjs` and then `node scripts/lean-scenarios.mjs --write`. T-P6-458 generates them anew after this.
+- **Flakes:** none seen.
+- **Next:** rebase over the landings on `main`, then the gate. A change of `introspect.ts`, `inspect.ts` or `kernel-audit.ts` needs both generators again.
