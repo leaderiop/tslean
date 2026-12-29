@@ -300,6 +300,18 @@ describe("no entry", () => {
   })
 })
 
+it("a CommonJS file that asks the loader gets no ES module of the program half loaded, and only that one has no entry", async () => {
+  const poke = (name: string): string => `import { createRequire } from "node:module"\nexport function poke(): string { try { return String((createRequire(process.argv[1]!)("${name}") as { readonly g: () => number }).g()) } catch { return "refused" } }\n`
+  const es = write({ "host.d.ts": HOST, "a.ts": POKES.replace("./b.ts", "./b.cts"), "b.cts": poke("./a.js") }, NODE, KINDS.es[1])
+  expect(node(es, ASKED)).toBe("refused")
+  const whole = await judged(es)
+  expect(whole.entries).toEqual({})
+  expect(whole.extracted).toContain("a.ts#g")
+  const commonjs = write({ "host.d.ts": HOST, "a.ts": 'export { early } from "./c.cts"\n', "c.cts": POKES.replace("./b.ts", "./b.cts"), "b.cts": poke("./c.cjs") }, NODE, KINDS.es[1])
+  expect(node(commonjs, ASKED)).toBe("undefined")
+  expect(Object.keys((await judged(commonjs)).entries)).toEqual(["c.cts#g"])
+})
+
 it("a function asks for the names of an import that it uses, and not for the others", async () => {
   const dir = at("commonjs", {
     "holder.ts": HOLDER, "x.ts": `import { limit } from "./a.ts"\nexport function one(): number { return 1 }\nexport function two(): number { return limit }\n`,
