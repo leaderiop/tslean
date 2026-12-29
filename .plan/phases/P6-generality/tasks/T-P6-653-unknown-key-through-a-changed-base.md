@@ -3,7 +3,7 @@ id: T-P6-653
 title: "A read under an unknown key, from an object that inherits from a changed built-in object, is proved as if nothing had changed"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-29T19:41Z
 size: M
@@ -65,3 +65,15 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T22:20Z · obj-O5 · claimed → review
+- Did: a base, and a place that can give one, are asked from the safe side (spec 007 §10, CCR-EL-646). A base does no harm only where the source shows `null`, or an object or a class of the program. Each other base is a built-in object with the bases that the library's declarations give it: the read is refused. Where the source does not show the base, or a function that gets an object is not known, it can be any: the read has an entry. `built-in-writes.ts` (`#startAtBase` and below), `changed-built-in.ts` (`#isInherited`, `#canBeHeir`, `ofUnshown`), `built-in-source.ts` (`BuiltInChange.base`, `heirs`).
+- `class E extends Error` with `Error.stackTraceLimit = 10`: an entry and no refusal, unless `E` itself goes somewhere as a value or has the type of the object that is read.
+- Known names: `p.a` with a name that the library does not declare is touched by a change under an unknown key; `p.max` and `k in p` were refused before in the rows here.
+- Price of the rule that was chosen, on 353014f9b: 0 of 507 extracted declarations lost and 0 new entries over tempo (2 projects), luxon, std-semver, zod (2), compare-versions and the corpus. With `Map.prototype.foo = 7` added to each, the rule for unknown bases takes no declaration and adds no entry (the same runs with it on and off). Price of the one that was not chosen, to refuse where the source does not show it: 6 declarations of tempo, measured on the first version.
+- Acceptance: static steps exit 0 on e3073afbe; `npx vitest run` over changed-built-in, changed-built-in-table, changed-built-in-cost, same-node-guard and source-rows-guard 1325 of 1326 on e3073afbe, the one red being the row of T-P6-574 in same-node-guard, which is 14 of 14 on 879186659.
+- Whole suites: in the gate.
+- Probes: one mutant for each condition. All that are in the code now were killed; conditions that survived went out or have a row. The mutants of `#isHandedOn`, `#canBeHeir`, `#inheritsByType` and the `extends` rule ran on an earlier version of the rule and were not repeated.
+- Regenerated artifacts: none moved by this task.
+- Deviations: three programs stay silent, on main too: the global object, or a `constructor` in a pattern, under a type of the program. They are named in §10 as a limit.
+- Open: T-P6-664 repairs these three.
