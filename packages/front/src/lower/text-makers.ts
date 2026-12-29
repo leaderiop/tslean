@@ -44,7 +44,8 @@ const CUTS: ReadonlySet<string> = new Set(["slice", "substring", "substr", "at",
 /** The members of what the library makes that can hold a text of the program. */
 export const GIVE_BACK: ReadonlySet<string> = new Set(["cause", "description", "error", "input", "message", "name", "reason", "segment", "source", "stack", "suppressed", "value"])
 
-/** How far into the word a text can have come at its end, one bit for each number of letters. */
+/** How far into the word a text can have come at its end, one bit for each number of letters. A word of more than 31 shares bits: it is found too
+ * early, never missed. */
 type State = number
 const START: State = 0
 const fold = (text: string): string => text.toUpperCase().toLowerCase()
@@ -182,7 +183,7 @@ export class TextMakers {
    * make that name is asked in the same way. There the members of the other repeated texts count as given, since each is asked here for itself. */
   #isGiven(at: Node): boolean {
     const name = at.kind === SyntaxKind.PropertyAccessExpression ? textOf(view(at).name) : undefined
-    return name !== undefined && name.length < 31 && !GIVE_BACK.has(name) && (this.#word !== WORD || new TextMakers(this.#files, this.#facts, name).find().length === 0)
+    return name !== undefined && !GIVE_BACK.has(name) && (this.#word !== WORD || new TextMakers(this.#files, this.#facts, name).find().length === 0)
   }
 
   /** `\u0063` in a text is a letter to `JSON.parse`. */
