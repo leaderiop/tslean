@@ -199,3 +199,9 @@ The neighbouring tests, 1113 in 14 files, had three red ones:
 - **Mutants:** the seven for the parts since the last review, six killed. k3 lives (`exists(entry)` after a rename that failed): it needs another run that takes the entry away in that moment, and then only the line about what is not kept would be missing. With the four above, 11, 10 killed.
 - **Checks:** on 13c904f05 1110 of the 1113 tests, the three above were red. With the repairs 301 of 301 in the seven files that they concern; the types and source-readers, guards, static-steps and source-rows are green. The other files did not run again: what changed in the sources is the place of two constants.
 - **Open:** the missing times, in the next quiet window, on the head after the rebase.
+
+### 2026-12-29T10:10Z · obj-O3-rev-409 · taken over, on the main that has T-P6-461, 497, 498, 591, 594 and 611
+- The session of obj-O1's author has ended; by the coordinator's order I take the task to main. The 13 commits of ec9147c2a lie on 57d6094ce in `tsl/T-P6-517-on-main`.
+- **One place by hand:** T-P6-594 had moved the row "what a library does while it is built …" from `lean-wall.test.ts` to `lean-wall-reach.test.ts`. Its four changes for the pipe and its new name are there now, word for word; `lean-wall.test.ts` has nothing of it. The rest was joined by git.
+- **Checks:** 421 of 421 in walled-build, lean-wall, lean-wall-reach, build-store, verify-interrupt, pipeline, kept-library, lean-toolchain, verify, verify-shipped-build and oracle-build; the types and `check-lean-seam`. They ran with the libraries built from this base.
+- **Open:** the reading of the join by a23725fad9c9aea9e, the missing times in the next quiet window, the gate.
