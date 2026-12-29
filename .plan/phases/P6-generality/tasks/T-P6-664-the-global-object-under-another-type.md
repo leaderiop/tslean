@@ -15,6 +15,10 @@ touches:
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/test/changed-built-in.test.ts"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/front/src/lower/changed-built-in.ts"
+  - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
