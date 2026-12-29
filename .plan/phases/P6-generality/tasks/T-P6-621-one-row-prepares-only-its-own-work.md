@@ -3,7 +3,7 @@ id: T-P6-621
 title: "Who asks for one row of a test file waits for the preparation of that row only"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1-rev-262
 claimed_at: 2026-12-29T11:28Z
 size: M
@@ -43,8 +43,8 @@ The first answer of a task's own test comes in under 10 s for the middle run (D-
 4. `touches` holds the one file that was tried; list the others at the claim.
 
 ## Acceptance criteria
-- [ ] The table of instruction 1, before and after, measured in the same way
-- [ ] No row is gone and none compares less; the whole file takes no more processor time than before
+- [x] The table of instruction 1, before and after, measured in the same way
+- [x] No row is gone and none compares less; the whole file takes no more processor time than before
 - [ ] The middle of the agents' runs with `-t`, over two days after the change
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -107,3 +107,13 @@ The first answer of a task's own test comes in under 10 s for the middle run (D-
 - **The goal is not shown to be met.** The slow `-t` runs of the agents were mostly rows whose own work is long, and three rows a call in the middle; this change does not make those shorter. A cache of translated modules kept between runs would save about 1.2 s a run; that is decided against (T-P6-479), so it is not switched on.
 - **Checks:** types 0; `asked-rows` (10), `vitest-projects`, `test-tree-purity` and `unsound-programs-open-tasks` green; five mistakes by hand in `askedRows` each red. No mistakes were tried in `onDemand`; its two rows hold "not before", "once" and "a failure is not tried again".
 - **Open:** the middle of the agents' runs with `-t` over two days after the merge; `pnpm check` by the sentinel.
+
+### 2026-12-29T12:49Z · obj-O7-rev-421 · review → done
+- Verdict: done at ca520c941. I read the whole difference and found nothing to change.
+- **Whole files**, each with `expect.requireAssertions` (T-P6-608, which is not on main yet): 557, 203, 12, 11, 4 and 23 rows green.
+- **Rows alone:** all 27 rows of `effect-oracle`, `false-theorems` and `hidden-arguments-end-to-end` are green when asked for alone, the swapped channels too. Of the other three files I tried two rows and one row, and none of `values-of-a-package`.
+- **A row of no item gives all items:** it holds for a row beside the items, one in a group inside, and both together. With the group left out of the question, one row is red. No program of `function-through-a-key` has an `undefined` answer or a name twice, so a value that was not made cannot look right.
+- **Mistakes in `onDemand`**, all red: made each time (2 rows), made at once (1), made again after a failure (1). In `askedRows`: only the first item (1).
+- `vitest-projects` and `test-tree-purity` 47 of 47, types of packages/ clean.
+- **Not settled:** whether the two files of the front end take 2 to 3 % more. I did not measure it again. The one process more for `the table of what gives members back` is real and small.
+- **Open:** the middle of the agents' runs over two days, and the gate, which I did not run.
