@@ -9,6 +9,14 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.514 | 2026-12-28 | [CCR-EL-511](changes/CCR-EL-511.md) | T-P6-515 | components/013-tsl-report, process/definitions-of-done | |
+| 1.513 | 2026-12-29 | [CCR-EL-572](changes/CCR-EL-572.md) | T-P6-572 | components/009-discriminated-unions | |
+| 1.512 | 2026-12-27 | [CCR-EL-465](changes/CCR-EL-465.md) | T-P6-351 | components/008-tsl-diagnostics | |
+| 1.511 | 2026-12-27 | [CCR-EL-464](changes/CCR-EL-464.md) | T-P6-350 | components/008-tsl-diagnostics | |
+| 1.510 | 2026-12-28 | [CCR-EL-561](changes/CCR-EL-561.md) | T-P6-561 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.509 | 2026-12-28 | [CCR-EL-544](changes/CCR-EL-544.md) | T-P6-544 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.508 | 2026-12-28 | [CCR-EL-545](changes/CCR-EL-545.md) | T-P6-548 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
+| 1.507 | 2026-12-28 | [CCR-EL-542](changes/CCR-EL-542.md) | T-P6-545 | components/008-tsl-diagnostics, subset/002-supported-subset-v1 | |
 | 1.506 | 2026-12-28 | [CCR-EL-502](changes/CCR-EL-502.md) | T-P6-473 | components/013-tsl-report | |
 | 1.505 | 2026-12-28 | [CCR-EL-540](changes/CCR-EL-540.md) | T-P6-540 | components/009-drt-encoding | |
 | 1.504 | 2026-12-28 | [CCR-EL-527](changes/CCR-EL-527.md) | T-P6-527 | components/009-drt-encoding | |

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 34 |
+| `claimed` | 32 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 22 |
-| `done` | 811 |
+| `review` | 16 |
+| `done` | 819 |
 | `dropped` | 27 |
 | **total** | **1118** |
 
@@ -823,10 +823,10 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-347](phases/P6-generality/tasks/T-P6-347-field-of-both-sides.md) | A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305) | front | S |  | T-P6-287, T-P6-297 |  | `todo` | — |
 | [T-P6-348](phases/P6-generality/tasks/T-P6-348-search-for-an-unknown-once.md) | `holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice | front | S |  | — |  | `done` | wf196-impl-T-P6-348 |
 | [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `done` | obj-O5 |
-| [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `review` | obj-O6 |
-| [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `review` | obj-O6 |
+| [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `done` | obj-O6 |
+| [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `done` | obj-O6 |
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340, T-P6-277, T-P6-305 |  | `done` | obj-O1 |
-| [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `review` | obj-O6 |
+| [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `done` | obj-O6 |
 | [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `todo` | — |
 | [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `todo` | — |
@@ -976,7 +976,7 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `done` | obj-O1-rev-401 |
 | [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `todo` | — |
-| [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `claimed` | obj-O2 |
+| [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `done` | obj-O2 |
 | [T-P6-504](phases/P6-generality/tasks/T-P6-504-the-order-is-ours-not-the-checkers.md) | The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version | front | M |  | — |  | `claimed` | obj-O1-rev-401 |
 | [T-P6-505](phases/P6-generality/tasks/T-P6-505-the-move-to-typescript-7-1.md) | The move to TypeScript 7.1.2: the paths and three calls of its API have changed | front | M |  | T-P6-504 |  | `todo` | — |
 | [T-P6-506](phases/P6-generality/tasks/T-P6-506-a-word-of-a-test-is-in-no-key.md) | The word that each command of a test gets is in no key of a recorded result | process | S |  | T-P6-486 |  | `done` | obj-O7-rev-421 |
@@ -988,7 +988,7 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `review` | obj-O9 |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `todo` | — |
-| [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `claimed` | obj-O1 |
+| [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `done` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515, T-P6-588 |  | `in-progress` | obj-O1 |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
@@ -1018,10 +1018,10 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `done` | obj-O1-rev-262 |
 | [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `review` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `done` | obj-O9 |
-| [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `review` | obj-O1-a091 |
+| [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `done` | obj-O1-a091 |
 | [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `review` | obj-O1-a091 |
 | [T-P6-547](phases/P6-generality/tasks/T-P6-547-a-referenced-project-is-checked-too.md) | A source that comes in through a project reference is checked by nobody, and a wrong type in it is extracted as evidence | front | M | ★ | T-P6-541, T-P6-542 |  | `dropped` | — |
-| [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `review` | obj-O1-a091 |
+| [T-P6-548](phases/P6-generality/tasks/T-P6-548-one-file-reached-by-two-paths.md) | One file that is reached by two paths (a symlink, a linked folder) is two files for the checker and one for Node: a write through the other path is missed | front | M | ★ | T-P6-545 |  | `done` | obj-O1-a091 |
 | [T-P6-549](phases/P6-generality/tasks/T-P6-549-the-file-that-node-loads-is-the-file-that-was-read.md) | An import that TypeScript and Node resolve to different files gives a result about a file that does not run, and no entry says so | front | M | ★ | T-P6-547, T-P6-542 |  | `dropped` | — |
 | [T-P6-550](phases/P6-generality/tasks/T-P6-550-a-wall-on-macos.md) | Does macOS offer a wall for the build of a proof library? | process | S |  | T-P6-472 |  | `todo` | — |
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `done` | obj-O2 |
@@ -1045,7 +1045,7 @@ Sizes: S = 513, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-569](phases/P6-generality/tasks/T-P6-569-the-ten-costliest-test-files.md) | One calculation of the keys of the DRT mutation results reads the goldens once, not 35 times | process | S |  | — |  | `review` | obj-O3-375 |
 | [T-P6-570](phases/P6-generality/tasks/T-P6-570-the-files-of-the-program-change-from-run-to-run.md) | Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them | front | M | ★ | — |  | `done` | obj-O1-a091 |
 | [T-P6-571](phases/P6-generality/tasks/T-P6-571-an-object-claimed-as-a-text.md) | Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption | front | M | ★ | T-P6-560 |  | `todo` | — |
-| [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `review` | obj-O7 |
+| [T-P6-572](phases/P6-generality/tasks/T-P6-572-a-member-is-chosen-by-all-it-says.md) | A member of a union goes to the member that every one of its constants fits, not to the one that a single property names | translate | M | ★ | T-P6-398 |  | `done` | obj-O7 |
 | [T-P6-573](phases/P6-generality/tasks/T-P6-573-functions-that-throw-nothing-compared.md) | The functions that claim to throw nothing are compared with Node where a value can be compared | drt | M |  | T-P6-322 |  | `in-progress` | obj-O7 |
 | [T-P6-574](phases/P6-generality/tasks/T-P6-574-what-the-source-shows.md) | What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library | front | M | ★ | T-P6-560, T-P6-490 |  | `todo` | — |
 | [T-P6-575](phases/P6-generality/tasks/T-P6-575-the-wall-is-asked-for-its-effect.md) | The probe of the wall tries the calls that the filter forbids, instead of counting filters | process | S |  | T-P6-472, T-P6-517 |  | `todo` | — |
