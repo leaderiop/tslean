@@ -105,18 +105,23 @@ export const BROKEN_LOG = "the log of the run is not whole"
  * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those whose reads nobody
  * can list: no run measures it, or it is green only without the tracer, and its record names nothing but the test itself, or the log of its run broke off.
  * `files` are the test files that run here, `never` gives the reason for one that no run measures.
+ *
+ * `keyless`, `[test, reason]`: a test that can have no key, as one that starts a program with mounts of its own, may have inputs that are never the same
+ * twice, so its record fits no tree. When it `speaks` for this one, it is judged by what it read all the same. A test that could have a key and has none is missing.
  */
-export function unmeasured(changed, files, records, never = new Map()) {
+export function unmeasured(changed, files, records, never = new Map(), speaks = () => false) {
   const missing = []
   const excused = []
+  const keyless = []
   for (const test of changed) {
     const record = records.get(test)
     if (!files.includes(test)) excused.push([test, "no run of this check profile has it"])
     else if (never.has(test)) excused.push([test, never.get(test)])
-    else if (record?.fits !== true) missing.push(test)
+    else if (record?.fits !== true && ((record?.none ?? null) === null || !speaks(record))) missing.push(test)
     else if ((record.none ?? null) !== null && (record.none === BROKEN_LOG || record.looks.every((file) => file === test))) excused.push([test, record.none])
+    else if ((record.none ?? null) !== null) keyless.push([test, record.none])
   }
-  return { missing, excused }
+  return { missing, excused, keyless }
 }
 
 /** Where to name a reader of `file`: the row it has, or that it needs one. */
@@ -171,11 +176,12 @@ export async function recordsHere(root, directory, any = false) {
 const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind", "suite", "--train", "--", "node", "scripts/test-record.mjs", "run", ...tests], { cwd: root, stdio: "inherit" }).status ?? 1
 
 /** The records of this tree after a look at the changed tests, or null when that look was red. */
-async function measured(root, directory, any, changed) {
+async function measured(root, directory, any, changed, commitTree) {
   let here = await recordsHere(root, directory, any)
   const list = path.join(root, "tests/known-failures.json")
   const never = new Map([...(existsSync(list) ? listedFiles(loadKnownFailures(list)) : [])].map((test) => [test, "it is in the list of known failures"]))
-  let { missing, excused } = unmeasured(changed, here.files, here.records, never)
+  const judge = () => unmeasured(changed, here.files, here.records, never, (record) => speaksForTree(record, here.tree, commitTree))
+  let { missing, excused, keyless } = judge()
   const off = offReason(directory) ?? freshReason() ?? (process.env.TSL_VITEST_SERIAL === "1" ? "TSL_VITEST_SERIAL=1" : null)
   if (missing.length > 0 && off !== null) {
     excused.push(...missing.map((test) => [test, `no records are made now: ${off}`]))
@@ -190,9 +196,10 @@ async function measured(root, directory, any, changed) {
       return null
     }
     here = await recordsHere(root, directory, any)
-    ;({ missing, excused } = unmeasured(changed, here.files, here.records, never))
+    ;({ missing, excused, keyless } = judge())
   }
   for (const [test, why] of excused) console.log(`check-gate-readers: NOT JUDGED: nobody can say what ${test} reads: ${why}`)
+  for (const [test, why] of keyless) console.log(`check-gate-readers: ${test} can have no key, so it runs in every check; judged by what it read: ${why.length > 200 ? `${why.slice(0, 200)}…` : why}`)
   for (const test of missing) {
     console.error(`check-gate-readers: ${test} ran and left no record, so nobody can say what it reads: run the gate again`)
     process.exitCode = 1
@@ -201,9 +208,6 @@ async function measured(root, directory, any, changed) {
 }
 
 async function main(root, directory, args) {
-  const here = await measured(root, directory, args.includes("--any"), args.filter((word) => !word.startsWith("--")))
-  if (here === null) return
-  const { files, records, tree } = here
   const trees = new Map()
   const commitTree = (commit) => {
     try {
@@ -213,6 +217,9 @@ async function main(root, directory, args) {
     }
     return trees.get(commit)
   }
+  const here = await measured(root, directory, args.includes("--any"), args.filter((word) => !word.startsWith("--")), commitTree)
+  if (here === null) return
+  const { files, records, tree } = here
   const owed = []
   /** Says it of a record that speaks for this tree, and keeps the others for the last line. */
   const isRed = (test, said) => {

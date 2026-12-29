@@ -166,13 +166,29 @@ describe("the guard over the records (T-P6-480)", () => {
     // The imports are on its list, what it read is not.
     const broken = "packages/smt/test/g.test.ts"
     records.set(broken, { fits: true, none: readLog(Buffer.from("r\0000\0/x\0"), { root: ROOT }).none!, looks: [broken, "packages/smt/src/solve.ts"] })
-    expect(unmeasured([broken], [broken], records)).toEqual({ missing: [], excused: [[broken, BROKEN_LOG]] })
+    expect(unmeasured([broken], [broken], records)).toEqual({ missing: [], excused: [[broken, BROKEN_LOG]], keyless: [] })
     const never = new Map([["tests/e.test.ts", "it is in the list of known failures"]])
     expect(unmeasured([...files, "tests/heavy.test.ts"], files, records, never)).toEqual({
       missing: ["tests/c.test.ts", "tests/d.test.ts"],
       excused: [["tests/b.test.ts", "green in vitest, red alone"], ["tests/e.test.ts", "it is in the list of known failures"], ["tests/heavy.test.ts", "no run of this check profile has it"]],
+      keyless: [["tests/f.test.ts", "asks git about this repository"]],
     })
-    expect(unmeasured([], files, records)).toEqual({ missing: [], excused: [] })
+    expect(unmeasured([], files, records)).toEqual({ missing: [], excused: [], keyless: [] })
+  })
+
+  it("a test that can have no key is judged by a record of the same code, whatever else changed since; one that could have a key is not (T-P6-472)", () => {
+    const [mounts, other, none] = ["packages/cli/test/any-new-one.test.ts", "tests/other.test.ts", "tests/none.test.ts"] as const
+    const why = "changes its view of the files (/newroot)"
+    const records = new Map([
+      [mounts, { none: why, looks: [mounts, GOLDEN] }],
+      [other, { none: null, looks: [other, GOLDEN] }],
+    ])
+    const judged = (speaks?: () => boolean) => unmeasured([mounts, other, none], [mounts, other, none], records, new Map(), speaks)
+    expect(judged(() => true)).toEqual({ missing: [other, none], excused: [], keyless: [[mounts, why]] })
+    expect(judged(() => false)).toEqual({ missing: [mounts, other, none], excused: [], keyless: [] })
+    expect(judged()).toEqual(judged(() => false))
+    // What it read needs its row like that of any other.
+    expect(leftOut([GOLDEN], records)).toEqual([{ file: GOLDEN, tests: [mounts, other] }])
   })
 
   it("the gate hands it the changed test files that are there, and nothing for a change that brings none", () => {
