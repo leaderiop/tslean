@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -66,9 +67,29 @@ describe("an option that names a place is written from the root of the checkout"
     for (const through of [(root: string) => `${root}/`, link]) expect(await optionsOf(files, through)).toMatchObject({ pathsBasePath: "p", outDir: "out" })
   })
 
-  it("not `mapRoot` and `sourceRoot`: TypeScript leaves them as they are written, and /src is a place of the reader of the map", async () => {
-    const options = { sourceMap: true, mapRoot: "../maps", sourceRoot: "/src" }
-    expect(await optionsOf({ "p/tsconfig.json": config(options) })).toMatchObject(options)
+  it("said by a linked package, under a root that is reached through a link: TypeScript gives the real path", async () => {
+    const files = { "packages/cfg/package.json": `{ "name": "cfg" }`, "packages/cfg/tsconfig.json": JSON.stringify({ compilerOptions: { outDir: "./out", paths: { "#x": ["./x.ts"] } } }), "p/tsconfig.json": programConfig({ extends: "cfg/tsconfig.json", compilerOptions: { ...BASE, declaration: true, declarationDir: "../../types" }, files: ["input.ts"] }) }
+    const linked = (root: string): string => {
+      mkdirSync(join(root, "node_modules"))
+      symlinkSync("../packages/cfg", join(root, "node_modules/cfg"))
+      return root
+    }
+    const written = { pathsBasePath: "packages/cfg", outDir: "packages/cfg/out", declarationDir: "../types" }
+    expect(await optionsOf(files, linked)).toMatchObject(written)
+    expect(await optionsOf(files, (root) => {
+      symlinkSync(linked(root), `${root}-link`)
+      return `${root}-link`
+    })).toMatchObject(written)
+  })
+
+  it("only when TypeScript resolves it: what it leaves as it is written stays so, whatever it begins with", async () => {
+    const typescript = dirname(createRequire(import.meta.url).resolve("typescript/package.json"))
+    const texts = [...readFileSync(join(typescript, "dist/api/compilerOptions.d.ts"), "utf8").matchAll(/^ {4}(\w+)\?: string;/gm)].map((m) => m[1]!)
+    const all = (names: readonly string[], text: string) => optionsOf({ "p/tsconfig.json": config(Object.fromEntries(names.map((name) => [name, text]))) })
+    const near = await all(texts, "./here")
+    const left = texts.filter((name) => near[name] === "./here")
+    expect(left).toEqual(expect.arrayContaining(["mapRoot", "sourceRoot", "jsxImportSource"]))
+    expect(await all(left, "/src")).toMatchObject(Object.fromEntries(left.map((name) => [name, "/src"])))
   })
 
   it("not a text that names no place", async () => {

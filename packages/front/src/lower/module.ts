@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { isAbsolute, relative } from "node:path"
 
@@ -2666,13 +2667,23 @@ function relPath(repoRoot: string, file: { fileName: string }): string {
   return file.fileName.startsWith(root) ? file.fileName.slice(root.length) : file.fileName
 }
 
-/** The options that TypeScript leaves as they are written: `/src` in them is a place of whoever reads the source map. */
-const AS_WRITTEN: ReadonlySet<string> = new Set(["mapRoot", "sourceRoot"])
+/** The text options that TypeScript leaves as they are written: `/src` in the first two is a place of whoever reads the source map, and
+ * the others are no places at all. */
+const AS_WRITTEN: ReadonlySet<string> = new Set(["mapRoot", "sourceRoot", "jsxImportSource", "jsxFactory", "jsxFragmentFactory", "reactNamespace", "ignoreDeprecations"])
+
+/** The absolute `place` from the root: `.` for the root itself, `../out` for a place outside it. TypeScript gives some places by their
+ * real path (what a linked package says), so where the root is reached through a link the shorter of both ways counts. */
+function fromRoot(place: string, repoRoot: string): string {
+  const [given, real] = [repoRoot, realpathSync(repoRoot)].map((root): string => relative(root, place).replaceAll("\\", "/"))
+  const up = (way: string): number => way.split("/").filter((part) => part === "..").length
+  return (up(real!) < up(given!) ? real! : given!) || "."
+}
 
 /**
  * The options as the document has them, the same in every copy of the repository: TypeScript resolves each other option that
- * names a place to an absolute path, and it is written from `repoRoot`, `.` for the root and `../out` for a place outside it.
- * Only a tsconfig that itself says an absolute path outside the root (`/opt/out`) still gives another text in another place.
+ * names a place to an absolute path, and it is written from `repoRoot`. The price: a tsconfig that itself says an absolute path
+ * outside the root (`/opt/out`) gives another text in a copy at another depth, since what TypeScript gives for it looks like
+ * what it gives for `../out`.
  */
 function serializableOptions(options: object, repoRoot: string): Record<string, string | number | boolean | null> {
   const out: Record<string, string | number | boolean | null> = {}
@@ -2685,7 +2696,7 @@ function serializableOptions(options: object, repoRoot: string): Record<string, 
     // canary, whose pin-vs-pin sanity check failed in a temp worktree.
     if (key === "configFilePath") continue
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-      out[key] = typeof value === "string" && isAbsolute(value) && !AS_WRITTEN.has(key) ? relative(repoRoot, value).replaceAll("\\", "/") || "." : value
+      out[key] = typeof value === "string" && isAbsolute(value) && !AS_WRITTEN.has(key) ? fromRoot(value, repoRoot) : value
     }
   }
   return out
