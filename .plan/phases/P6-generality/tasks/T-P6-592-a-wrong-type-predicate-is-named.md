@@ -3,9 +3,9 @@ id: T-P6-592
 title: "A type predicate that is wrong is named by no assumption of the report"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-29T01:23Z
 size: S
 priority: critical-path
 depends_on: [T-P6-560]
