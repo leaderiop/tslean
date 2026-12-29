@@ -3,7 +3,7 @@ id: T-P6-593
 title: "The screen of `verify` leaves out that the model may have stopped where Node goes on"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T01:14Z
 size: S
@@ -59,12 +59,12 @@ MyProofs.caught_never_one: PROVEN · rests on a:nonNull.1 a:realm.1 … c:caller
 6. The form is read from the elaborated statement in the environment, not from its text. Where a statement cannot be read to its end, it is noted.
 
 ## Acceptance criteria
-- [ ] Both programs are rows of a test that reads the screen: the note is on the line of the theorem.
-- [ ] Every boundary in the report file is on the screen; a boundary taken out of the line makes a test red.
-- [ ] For each form of instruction 4 a theorem that is PROVEN, with and without the note, among them one behind a definition.
-- [ ] A theorem `≠` about a function that cannot stop has no note.
-- [ ] How many theorems of the corpus get the note, by name, in the handoff. Counted: of 956 theorems 427 reach no place that can stop; of the other 529, 302 are harmless and 227 get the note. (The first rough count, over the printed text, was 357 and 172.)
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Both programs are rows of a test that reads the screen: the note is on the line of the theorem.
+- [x] Every boundary in the report file is on the screen; a boundary taken out of the line makes a test red.
+- [x] For each form of instruction 4 a theorem that is PROVEN, with and without the note, among them one behind a definition.
+- [x] A theorem `≠` about a function that cannot stop has no note.
+- [x] How many theorems of the corpus get the note, by name, in the handoff. Counted: of 956 theorems 427 reach no place that can stop; of the other 529, 302 are harmless and 227 get the note. (The first rough count, over the printed text, was 357 and 172.)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 (append-only)
@@ -115,3 +115,13 @@ MyProofs.caught_never_one: PROVEN · rests on a:nonNull.1 a:realm.1 … c:caller
 - Deviations: 1. a theorem that only looks at a field of a record with functions gets the note though it is harmless; the corpus has none that lacks another reason that I know of, and the note is on the safe side.
 - Open: a branch that adds a kind of boundary or assumption (T-P6-553, T-P6-592, `proof-build` in O1) has to give it words, or the types are red.
 - Next: the reviewer a16a6959638695214.
+
+### 2026-12-29T05:53Z · obj-O1-rev-262 · review → done
+- **Approved** on `tsl/T-P6-593-reviewed`: 9c6c6d12f, rebased by the author onto 976ffae07 (gate B, then T-P6-598). The rule and its test are the same bytes as at 005a3c464, which I had approved. All changes of source, docs and spec read.
+- **My finding before that**: `run (g y) *> …` of `Option` left a stop aside without a note. Closed, with a state and an outcome kept as a value too.
+- **Ten theorems of mine that hide a stop**, all noted, on 005a3c464: in a structure, a pair, a list, a subtype and a list of functions given to a block; behind a type variable; behind a definition of the type; the first part of a pair; the length of a list; a thrown outcome that is caught.
+- **Six mistakes of mine** in the rule, on 005a3c464. Five are red: every monad accepted; the type of the value not compared; an outcome as a value accepted; functions as values counted; records of the program counted. The sixth lives: `!given` left out of `runs`. By reading it can only give more notes; the author found no statement where it matters and keeps it.
+- **The corpus**: the committed report has 956 theorems and 227 notes, the names of the entry above exactly. Against 976ffae07 nothing in it differs but the new boundary.
+- **The words for `proof-build`**, new with the rebase, are right.
+- **Run on 9c6c6d12f, Node 26.13.0**: `theorem-notes-on-screen.test.ts` 102, `verify-shipped-build.test.ts` 7, the types.
+- **Not checked by me**: the split of the 227 by reason, and the 30 files that read a report; those figures are the author's.
