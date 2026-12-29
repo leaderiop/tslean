@@ -197,7 +197,7 @@ describe.runIf(linux)("the marks of a run", () => {
     expect(reused).toContain(DATA)
   })
 
-  it.each([["red", RED], ["green with another number of tests", { green: true, counts: { ...ONE, passed: 2 } }]])("a file that ended %s has its mark until the end of the run judges it", async (_, result) => {
+  it.each([["red", RED], ["red with the counts of its record", { green: false, counts: ONE }], ["green with another number of tests", { green: true, counts: { ...ONE, passed: 2 } }]])("a file that ended %s has its mark until the end of the run judges it", async (_, result) => {
     const { reporter } = await forced()
     reporter.starts(LEAF)
     reporter.ends(LEAF, result)
