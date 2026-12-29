@@ -23,8 +23,8 @@ import { pathToFileURL } from "node:url"
  * was first made on its present base is its author's business, unless that base is a new one: a commit below it was laid on another base, main was merged below it, or
  * git knows commits of the same task on an older base (a squash, `--reset-author`). Then each hunk is printed that takes out a line that came with the new base, or
  * brings one that went with it, and each that takes a line out of a file where a hand worked.
- * THE LIST. What else such a commit or such an amend takes out is not red. It is listed with the number of lines, and so is a commit on any base whose title names
- * no task, since nobody can look up what it was made of. The reviewer reads this list.
+ * THE LIST. Whatever else a commit without an earlier version or such an amend takes out, on any base, is not red. It is listed with the number of lines, so that nothing
+ * goes without a name: git cannot know an old copy of a file that was never committed, and knows no task of a commit that names none. The reviewer reads this list.
  *
  * The versions are found in all branches, in refs/tsl and in the logs of every worktree: a rebase, a cherry-pick and an amend keep the author and his date. A commit
  * that was made anew keeps at least its title. Of several ways from the first version to the present one, the one with the least to read counts, since
@@ -298,6 +298,7 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   const linesIn = (tree, file) => texts.get(`${tree} ${file}`) ?? texts.set(`${tree} ${file}`, countOf(text(tree, file).split("\n").map((line) => line.trim()).filter(speaks))).get(`${tree} ${file}`)
   const texts = new Map()
   const later = []
+  const takenOut = (hunks) => hunks.reduce((sum, { minus }) => sum + minus.filter(speaks).length, 0)
   /** How many commits were held against a merge of git. */
   let held = 0
   const judge = (commit) => {
@@ -320,11 +321,9 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
         const { came, went, hand } = of.get(file)
         return minus.some((line) => came.has(line.trim()) || (hand && speaks(line))) || plus.some((line) => went.has(line.trim()))
       }
-      // What a commit without a task in its title was made of, nobody can look up.
-      const listed = moved || tasksIn(version.title).length === 0
       return {
         items: [{ kind: "NOT JUDGED", how: `${version === commit ? "it" : short(version)} was made after its branch or its task stood on another base, has no earlier version, and takes out what the new base brought, or brings what it took out`, hunks: moved ? all.filter(isRed) : [] }],
-        out: listed ? all.filter((hunk) => !moved || !isRed(hunk)).reduce((sum, { minus }) => sum + minus.filter(speaks).length, 0) : 0,
+        out: takenOut(moved ? all.filter((hunk) => !isRed(hunk)) : all),
       }
     }
     /** The way with the least to read from the first version to the one at `i`. */
@@ -346,7 +345,9 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
       }
       return (ways[i] = best)
     }
-    const { items, out } = wayTo(versions.length - 1)
+    const { items, out: onTheWay, moved } = wayTo(versions.length - 1)
+    // Never laid on another base: what it takes out now, with all amends.
+    const out = moved.size === 0 && items.length === 0 ? takenOut(compare(treeOf(commit.parents[0]), commit.tree)) : onTheWay
     if (out > 0) later.push({ commit: short(commit), title: commit.title, out })
     return items
   }

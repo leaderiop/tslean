@@ -249,7 +249,7 @@ describe("a commit without an earlier version", () => {
     put("notes.md", "one\n")
     commit("T-P6-1: more")
     expect(kinds()).toEqual([`HAND ${MINE}`, "NOT JUDGED T-P6-1: resolved"])
-    expect(madeByHand(root)).toMatchObject({ commits: 3, later: [{ title: "T-P6-1: more", out: 1 }] })
+    expect(madeByHand(root)).toMatchObject({ commits: 3, later: [{ title: MINE, out: 1 }, { title: "T-P6-1: more", out: 1 }] })
   })
 
   it("the same cut in a commit of its own is no line of a new base: it is named with its size, not red", () => {
@@ -365,12 +365,38 @@ describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)",
     expect(found()).toEqual(QUIET)
   })
 
-  it("an older commit of the task on other files says nothing about this one", () => {
+  it("an older commit of the task on other files does not make this one red; it is on the list", () => {
     both(() => put("mine.ts", "x\n"), guarded)
     git("switch", "-q", "-c", "anew", "main")
     put(F, body("const x = 1"))
     commit("T-P6-1: takes the guard out")
-    expect(found()).toEqual(QUIET)
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: "T-P6-1: takes the guard out", out: 1 }] })
+  })
+
+  it("an old copy that was never committed keeps its name on the list after a rebase", () => {
+    git("switch", "-q", "-c", "work")
+    put(F, "")
+    commit(MINE)
+    git("switch", "-q", "main")
+    put("notes.md", "one\n")
+    commit("T-P6-9: main")
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    expect(madeByHand(root)).toMatchObject({ items: [], held: 1, later: [{ title: MINE, out: 5 }] })
+  })
+
+  it("a squash of commits that named no task is on the list, and so is a commit on a branch that never moved, with its amends", () => {
+    both(drops, guarded, "wip")
+    git("reset", "-q", "--soft", "main")
+    commit("T-P6-1: whole")
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: "T-P6-1: whole", out: 2 }] })
+    git("switch", "-q", "-c", "fresh", "main")
+    put("mine.ts", "x\n")
+    commit("T-P6-4: mine")
+    put(F, "")
+    git("add", "-A")
+    git("commit", "-q", "--amend", "--no-edit")
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: "T-P6-4: mine", out: 6 }] })
   })
 
   it("a file that main turned into a folder, and back, has no lines there", () => {
@@ -451,7 +477,7 @@ describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)",
     cutPage()
     git("add", "-A")
     git("commit", "-q", "--amend", "--no-edit")
-    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: MINE, out: 399 }] })
+    expect(madeByHand(root)).toMatchObject({ items: [], later: [{ title: MINE, out: 400 }] })
   })
 
   it("a commit that drops a line of main and cuts a page: the line is red, and the page is on the list, also once the line has its word", () => {
@@ -486,7 +512,9 @@ describe("a branch that moved without a rebase (a23725fad9c9aea9e, 2026-12-29)",
     put("mine.ts", "x\n")
     commit("T-P6-1: more")
     main([], root)
-    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing)"])
+    // The name stays after a rebase: what the first version took out was held against nothing.
+    expect(log.mock.calls.flat().slice(0, -1)).toEqual([expect.stringMatching(/^Not red, and for the reviewer/), expect.stringMatching(/^ {2}\w{9} takes out 1 line\(s\) {2}T-P6-1: mine$/)])
+    expect(log.mock.calls.flat().slice(-1)).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing)"])
   })
 })
 
@@ -526,7 +554,7 @@ describe("a commit says that a hunk was read", () => {
     commit(`T-P6-1: read\n\n${word}`)
     log.mockClear()
     expect(main([], root)).toBe(0)
-    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing; 2 hunks that a commit says were read)"])
+    expect(log.mock.calls.flat()).toContain("check-lost-lines: nothing to read (2 commits: 1 held against git's own merge, 1 first made on their present base and compared with nothing; 2 hunks that a commit says were read)")
     // The marks of a conflict name other commits after the next rebase; the hash is the same.
     git("switch", "-q", "main")
     put("other.md", "x\n")
