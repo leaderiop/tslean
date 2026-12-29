@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { startCheckersWith } from "../src/tsapi.ts"
 import { reversedFirst } from "./support/asked-before.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-605: the TSIR of a program does not depend on what the checker was asked before. Each program is extracted twice, the second time
  * from a checker that was already asked for every symbol, type and called signature of it, from the last node to the first. */
@@ -41,7 +42,7 @@ function two(f: (x: never, z: never) => number | string): number | string { retu
 export const p = two((x, z) => x.v + z.k)
 `)
       for (const noImplicitAny of [true, false]) {
-        writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noImplicitAny, noUncheckedIndexedAccess: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", noEmit: true, skipLibCheck: true, types: [] }, files: ["a.ts"] }))
+        writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noImplicitAny, noUncheckedIndexedAccess: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, files: ["a.ts"] }))
         startCheckersWith(undefined)
         const [plain, reversed] = await twice(join(dir, "tsconfig.json"), dir)
         for (const [, outcomes] of [plain, reversed]) expect(outcomes).toContainEqual(expect.objectContaining({ decl: "v:a.ts#p", status: "refused" }))

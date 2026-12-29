@@ -6,6 +6,7 @@ import { extractProgram } from "../src/extract.ts"
 import { startCheckersWith } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { closeKeptChecker, onKeptChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-605: the checker gives no symbol, no type or no signature for one node, whoever asks and however often. Whatever was refused stays
  * refused, and an assumption that accepted code rests on
@@ -36,7 +37,7 @@ const write = (name: string, files: Readonly<Record<string, string>>): string =>
   const dir = join(root, name.replaceAll(" ", "-"))
   mkdirSync(dir)
   for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, file), `${text}\n`)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: Object.keys(files) }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: Object.keys(files) }))
   return dir
 }
 
