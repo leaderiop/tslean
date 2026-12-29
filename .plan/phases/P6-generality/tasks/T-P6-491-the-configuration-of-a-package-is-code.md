@@ -3,7 +3,7 @@ id: T-P6-491
 title: 'The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T00:32Z
 size: M
@@ -112,3 +112,15 @@ T-P6-515 did most of it: `verify` writes every lakefile and manifest itself, fet
 - **Base:** T-P6-588 (46a011209), so that both land as one branch.
 - **Read by a868d9042a7000864 at 66ed0e069:** no way through; five more trials with the real program, no mark. `oracle-build.test.ts` 36 of 36.
 - **Open:** the wide run and four mutants (one for each command, one for the rule); the entry gets their result.
+
+### 2026-12-29T00:56Z · obj-O1-rev-430 · review → done (head 89c60e81f)
+- **Did:** read the four commits on T-P6-588 and every place of the CLI that starts Lake or takes a folder from the working directory. No code changed by me.
+- **Acceptance:** all but the last. A package with a `lakefile.lean` and one that is not there are refused by name since T-P6-515, so no report says `bwrap` for them; the criterion is met in that form. The times of a first and a second run, before and after, are in the entry of T-P6-515; this change builds nothing more. "`pnpm check` exits 0": deferred to the sentinel (§9.2).
+- **Tree:** 6f53ecc7731c3ef2e4d394b75296dafb575488e4
+- **Probes:** with the real program and the real Lean, started in a folder of others whose `lakefile.lean` makes an empty file. On b579a5091 `analyze --project`, `verify --project` and `drt` each left the file; `verify` of the corpus ended with exit 2 before that. On 66ed0e069 none of the four did. Five more on 66ed0e069, no file: a required package with a `lakefile.lean`, a package that is not there, and a project that brings its own `.reports/tsl/verify/workspace` with a `lakefile.lean`, as a link to such a folder, or with a manifest and an override that name another configuration.
+- **Mutants:** the sources of b579a5091 under the new tests: the four rows and the one of the nearest folder are red. The author's four mutants had not run when this was written.
+- **Commands:** `tsc -p packages/tsconfig.json` 0 and analyze, verify, main, drt-gate, lean-toolchain 294 of 294 on 59278a760 (the same program files but for `wall.ts` of T-P6-588); oracle-build and package-copy green on 89c60e81f.
+- **Not run:** whole suites, `pnpm check`, step 89. T-P6-588 has a review of its own; I read its change of `wall.ts` only.
+- **Valid for:** one move, if `git range-diff` shows only "=".
+- **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none seen.
+- **Next:** the gate, together with T-P6-588.
