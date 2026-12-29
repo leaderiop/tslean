@@ -78,3 +78,11 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 ### 2026-12-29T15:25Z · obj-O5 · claimed, with T-P6-283 in one branch (PROTOCOL §16)
 - On the coordinator's order while T-P6-490/533 wait. Branch `tsl/O5-literal-spreads`, worktree `../tsl-O5-changed-built-in`.
 - `object.ts` and `object-type.ts` are also in the `touches` of T-P6-371 (obj-O2), which moves imports in nearly every file of the front end. This task changes the literals only, and whichever lands second rebases.
+
+### 2026-12-29T17:02Z · obj-O5 · handoff (review)
+- **Tree:** as T-P6-283, code 403e5259f. CCR-EL-632, EL-COMP-016.
+- **On main the throw was gone** (T-P6-462): the literal became a conditional at the union that the checker makes of the sides, and the translator refused to convert that to the record (`TSL-E512`); in a held literal or a list it was `TSL-E305`.
+- **Rule:** a type of the checker that names no record is not the type of the record built (`literalRecordType`), so the record the position demands is asked. Where the position demands a tagged union, `literalAtUnion` builds the member of that union first, and the one of the checker's union only when that gives nothing. The draft lowered the literal once for each side; T-P6-462 does that part already, so little of the draft is left.
+- **`satisfies` demands nothing** (`isDemanded`): `const r = { … } satisfies R` keeps the type of the literal. The first version of this change refused it, where main translates it; `satisfiedRecord`, `satisfiedTag` and `satisfiedFixed` are the rows.
+- **Stays refused, `TSL-E214`:** a call, a function or an assertion beside a conditional that decides the tag (`tagClosure`, `tagFunction`, `tagAssumed`, `tagOrder` and the `mayFail…` rows): T-P6-462 writes these sources in both arms. The draft of wf190 translated the first four.
+- Mutants, tests and what is not run: the entry of T-P6-283.
