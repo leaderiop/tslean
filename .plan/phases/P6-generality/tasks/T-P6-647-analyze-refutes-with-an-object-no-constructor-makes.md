@@ -22,6 +22,8 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/replay-target.ts"
   - "packages/cli/test/analyze-class-objects.test.ts"
+  - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/fixtures/analyze-members/**"
   - "packages/cli/test/fixtures/analyze-class-objects/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/010-smt-analyzer.md"
@@ -72,3 +74,6 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 
 ### 2026-12-29T19:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the row for further models stands in `packages/smt/test/precision.test.ts` (it needs a query with more than one model), not in `reify.test.ts`; `fixtures/README.md` gets the row of the fixture; `lean-comparison.ts` is not changed.
+
+### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `analyze-lean-replay.test.ts` and its fixture `analyze-members`: three rows of T-P6-628 were REFUTED with an object of a class. Two take a record now, one is not confirmed.

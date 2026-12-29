@@ -12,7 +12,12 @@ depends_on: [T-P6-227, T-P6-360]
 human_gate: null
 touches:
   - "lean/TsLean/List.lean"
+  - "packages/translate/src/builders.ts"
+  - "packages/translate/src/effect.ts"
   - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/expr/rebinding.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/literal-size.ts"
   - "packages/translate/src/model-run/questions.ts"
@@ -22,6 +27,7 @@ touches:
   - "packages/translate/test/fixtures/literal-of-many-elements/**"
   - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/splice-rebinding.test.ts"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-643.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -87,3 +93,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
+
+### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `builders.ts`, `effect.ts`, `facade.ts`, `expr/lib-call.ts`, `expr/rebinding.ts` and `splice-rebinding.test.ts`: the review found that the arguments of `push`, `unshift` and `splice` are a list too, and by the same look those of `Math.max`, `Math.min` and of a port operation with a rest parameter.
