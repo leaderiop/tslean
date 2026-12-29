@@ -18,7 +18,7 @@ export type InputSets = Readonly<Record<string, Readonly<Record<string, string>>
 export function setHash(inputs: Readonly<Record<string, string>>): string
 export const HARNESS_ENTRIES: readonly string[]
 export const SYNTHETIC_ENTRY: string
-export function codeClosure(read: Reader, entries: readonly string[]): { readonly files: string[]; readonly packages: (readonly [importer: string, name: string])[] }
+export function codeClosure(read: Pick<Reader, "text"> & Partial<Reader>, entries: readonly string[]): { readonly files: string[]; readonly packages: (readonly [importer: string, name: string])[] }
 export function leanClosure(read: Reader, modules: readonly string[]): string[]
 export function mutantKeys(of: {
   readonly repo: string
