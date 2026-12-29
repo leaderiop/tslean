@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
+import { timeOfFiles } from "../scripts/lib/file-time.mjs"
 import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, recordFor, recordsHere, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
@@ -266,11 +267,14 @@ describe("the guard over the records (T-P6-480)", () => {
       const record = (file: string, endedAt: number): void =>
         writeRecord(directory, { file, endedAt, startedAt: endedAt, counts: { passed: 1 }, ms: 1, root: ROOT, commit: null, self: worktree(ROOT).state(file), none: "for this row", key: null, looks: [file], lists: [] })
       record("tests/gate.test.ts", now - 60_000)
-      record("tests/gate-table.test.ts", now)
+      utimesSync(path.join(directory, "tests__gate.test.ts"), new Date(now - 30_000), new Date(now - 30_000))
+      // Its run ended before the other's record was written; its own record was held back until now.
+      record("tests/gate-table.test.ts", now - 60_000)
+      const since = timeOfFiles(directory)! - 20_000
       const known = async (since: number): Promise<string[]> => [...(await recordsHere(ROOT, directory, true, () => null, since)).records.keys()].sort()
       expect(await known(0)).toEqual(["tests/gate-table.test.ts", "tests/gate.test.ts"])
-      expect(await known(now)).toEqual(["tests/gate-table.test.ts"])
-      expect(await known(now + 1)).toEqual([])
+      expect(await known(since)).toEqual(["tests/gate-table.test.ts"])
+      expect(await known(since + 60_000)).toEqual([])
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }

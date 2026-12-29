@@ -63,3 +63,10 @@ Without the names of test files the command starts no test and judges the record
 - **Mistakes planted, 10, all found:** nobody asks; the queues go on; red without a record; green writes one (this one lived first, and has a row now); no answer is red; asked after the last suite; red not passed on; `--since` left aside; the question names the changed tests; a wrong time is taken.
 - **Not run:** a real gate, `gate-together.test.ts`, `pnpm check`.
 - **Next:** review. It lands after T-P6-645, and I rebase it when that changes.
+
+### 2026-12-29T19:21Z · obj-O7 · the two findings of the review
+- **A red answer in a full folder, or about files that changed meanwhile, is none.** The question and `runCheck` ask the same two functions now, `hadNoRoom` and `movedSince`. After a question without an answer the next one is about the same records again.
+- **`--since` is the time at which a record was written** (`writtenAt`), by the clock of the files, and no more the end of its run: the reuse holds finished records back.
+- **Rows:** both kinds of red that is none, with no red record left; a record written late; an answer missing, then a later question from the same time; the question after an answer is about what came since.
+- **Mistakes planted, 11, all found**, two of them only after a row was added (the time after a missing answer) or by `temporary-room.test.ts`, which my first selection left out.
+- **Commands:** `gate`, `gate-readers`, `temporary-room` and `gate-table.test.ts` 115 of 115. `gate-together.test.ts` was green on this code of the gate, before the last edits of the tests. The static steps are run on the commit.

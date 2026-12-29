@@ -630,6 +630,9 @@ export function readRecords(dir, file, now = Date.now()) {
   })
 }
 
+/** When the last record of `file` was written, by the clock of the files; 0 without one. It can be long after its run has ended: `test-reuse.mjs` holds them back. */
+export const writtenAt = (dir, file) => statSync(folderOf(dir, file), { throwIfNoEntry: false })?.mtimeMs ?? 0
+
 const listHash = ({ looks, lists }) => sha256(JSON.stringify([looks, lists]))
 
 /** The newest record of `file`, or null. */

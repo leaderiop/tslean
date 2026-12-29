@@ -14,7 +14,7 @@
  * `--any` also takes the newest record of a test that another tree made, when the test has the same text here. So a gate can judge a change of
  * the table before the full check has run. What it finds may come from a helper that only the other tree has.
  *
- * `--since` looks only at the tests with a record written since that time, in milliseconds as `Date.now()` gives them: the gate asks so after each suite
+ * `--since` looks only at the tests with a record written since that time, in milliseconds as the files have it: the gate asks so after each suite
  * (T-P6-595).
  *
  * The test files are those that a change brings or edits (T-P6-494). Each is judged by a record of this tree. The suites of the gate have just made
@@ -33,7 +33,7 @@ import { keysOf } from "./lib/declared-inputs.mjs"
 import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
-import { committed, git, readRecord, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree, writtenAt } from "./lib/test-record.mjs"
 import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
 
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
@@ -176,7 +176,7 @@ export function recordFor(all, self, speaks, any = false) {
 }
 
 /** The records of the test files of `root` that say what they read in this tree. `fits`: made with every input as it is now. `since`: only of the tests
- * with a record that ended then or later. */
+ * with a record that was written then or later (`writtenAt`). */
 export async function recordsHere(root, directory, any = false, commitTree = () => null, since = 0) {
   const tree = worktree(root)
   const keyOf = keysOf(tree, sharedPart(root), settingsOf(tree))
@@ -185,7 +185,7 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
   const files = [...(await testFiles(root)).keys()].filter((file) => !excluded.includes(file))
   const records = new Map()
   for (const file of files) {
-    if (since > 0 && !(readRecord(directory, file)?.endedAt >= since)) continue
+    if (writtenAt(directory, file) < since) continue
     const { record, none, known } = findRecord(directory, file, tree, keyOf)
     const other = record !== undefined || none !== undefined ? { ...(record ?? known), fits: true } : recordFor(readRecords(directory, file), tree.state(file), (each) => speaksForTree(each, tree, commitTree), any)
     if (other !== undefined) records.set(file, other)
@@ -240,7 +240,7 @@ async function main(root, directory, args) {
   }
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { any: { type: "boolean" }, since: { type: "string", default: "0" } } })
   // With changed tests it would call one of them without a record that is older.
-  if (!/^\d+$/.test(values.since) || (values.since !== "0" && positionals.length > 0)) throw new Error("--since is a time in milliseconds, and goes without test files")
+  if (!/^\d+(\.\d+)?$/.test(values.since) || (values.since !== "0" && positionals.length > 0)) throw new Error("--since is a time in milliseconds, and goes without test files")
   const here = await measured(root, directory, values.any === true, positionals, commitTree, Number(values.since))
   if (here === null) return
   const { files, records, tree } = here

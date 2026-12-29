@@ -69,7 +69,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     after("queued-1", "start queued-3", "start free")
     const red = gate()
     expect(red.status).toBe(1)
-    expect(red.out).toMatch(/RED {2}judges, asked early: no other check begins .*judges\.log\n {4}\$ node fake\.mjs early 0\n {4}output of early/)
+    expect(red.out).toMatch(/RED {2}judges, asked early: no other check begins .*judges\.log\n {4}\$ node fake\.mjs early 0 --since 0\n {4}output of early/)
     const lines = started(ran())
     expect(lines).not.toContain("queued-4")
     expect(lines).not.toContain("judges")
@@ -82,6 +82,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("a green early answer is no result of that check; no answer leaves it to the run at the end, and after the last suite nobody asks (T-P6-595)", () => {
     const { dir, work, gate, ran, after, commit } = world({ "q/x": "1", "last/x": "1" })
+    const last = (log: string) => /--since (\S+)/.exec(readFileSync(log, "utf8"))?.[1]
     // The gate stops for another reason after a green answer: the check was not judged.
     writeFileSync(path.join(dir, "red-queued-4"), "")
     after("free", "end queued-4")
@@ -97,18 +98,49 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const lines = started(ran())
     expect(lines.filter((name) => name === "early").length).toBeGreaterThan(0)
     expect(lines.at(-1)).toBe("judges")
-    expect(lines.at(-2)).toBe("early")
+    expect(lines.at(-2)).toMatch(/^early/)
     rmSync(path.join(dir, "red-judges"))
-    writeFileSync(path.join(dir, "no-room-early"), "")
+    writeFileSync(path.join(dir, "red-early"), "3")
     commit(work, { "q/x": "2" })
     const unanswered = gate()
-    expect(unanswered.out).toMatch(/no early answer of judges: exit code 5 .*judges\.early\.log\n/)
+    const logs = [...unanswered.out.matchAll(/no early answer of judges: exit code 3 +(.*judges\.early\.log)\n/g)].map(([, log = ""]) => log)
+    expect(logs.length).toBeGreaterThan(1)
+    // The later question was about the same records again.
+    expect(logs.map(last)).toEqual(logs.map(() => "0"))
     expect(unanswered.status).toBe(0)
     expect(started(ran()).at(-1)).toBe("judges")
+    rmSync(path.join(dir, "red-early"))
+    // After an answer the next question is about what came since.
+    after("queued-4", "end early")
+    after("free", "end early-later")
+    commit(work, { "q/x": "4", "a/x": "3", "last/x": "3" })
+    expect(gate().status).toBe(0)
+    expect(Number(last(logs[0] ?? ""))).toBeGreaterThan(Date.now() - 600_000)
+    expect(started(ran()).filter((name) => name.startsWith("early")).slice(0, 2)).toEqual(["early", "early-later"])
     // One suite alone is the last one.
     commit(work, { "a/x": "2", "last/x": "2" })
     expect(gate().status).toBe(0)
-    expect(started(ran()).filter((name) => ["a", "early", "judges"].includes(name))).toEqual(["a", "judges"])
+    expect(started(ran()).filter((name) => name === "a" || name === "judges" || name.startsWith("early"))).toEqual(["a", "judges"])
+  })
+
+  it.each<readonly [string, string, (dir: string, work: string) => void]>([
+    ["with a full folder of temporary files", "the folder of temporary files is full", (dir) => writeFileSync(path.join(dir, "fills-early"), "1")],
+    ["on files that changed meanwhile", "the worktree changed while it ran", (dir) => {
+      writeFileSync(path.join(dir, "red-early"), "")
+      writeFileSync(path.join(dir, "edits-early"), "last/x")
+    }],
+  ])("a red early answer %s is none, and leaves no red record (T-P6-595)", (_, why, plant) => {
+    const { dir, work, gate, ran, after } = world({ "q/x": "1", "last/x": "1" })
+    writeFileSync(path.join(dir, "quick-queued-1"), "")
+    for (const name of ["queued-2", "queued-3", "free"]) after(name, "end early")
+    plant(dir, work)
+    const { out } = gate()
+    expect(out).toContain(`no early answer of judges: ${why}`)
+    expect(out).not.toContain("asked early")
+    expect(started(ran())).toContain("early")
+    rmSync(path.join(dir, "full"), { force: true })
+    git(work, "checkout", "-q", "--", ".")
+    expect(gate("--list").out).toMatch(/missing +judges:/)
   })
 
   it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {

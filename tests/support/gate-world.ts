@@ -25,8 +25,8 @@ export const put = (dir: string, file: string, text: string): void => {
 }
 
 /**
- * Each fake check notes its name in `ran.txt` beside the repositories, is red while the file `red-<name>` is there, and has no room for temporary files with `no-room-<name>`.
- * `fills-<name>` holds an exit code: the check fills the folder (the file `full`) and ends with it. `quick-<name>` lets it end at once. Only the rows that
+ * Each fake check notes its name in `ran.txt` beside the repositories, is red while the file `red-<name>` is there (with the exit code in it, else 1), and has no room for temporary files with `no-room-<name>`.
+ * `fills-<name>` holds an exit code: the check fills the folder (the file `full`) and ends with it. `edits-<name>` names a file of the worktree that it changes. `quick-<name>` lets it end at once. Only the rows that
  * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
  * `after-<name>` keeps it until each file named there has its text (`after`): checks that have to overlap wait for each other, and never for a time. For the
  * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`.
@@ -55,12 +55,16 @@ if (existsSync(once) || (existsSync(nth) && Number(readFileSync(nth, "utf8")) ==
   process.exit(1)
 }
 if (existsSync(process.env.GATE_NOTES + "/no-room-" + name)) process.exit(5)
+const edits = process.env.GATE_NOTES + "/edits-" + name
+if (existsSync(edits)) writeFileSync(readFileSync(edits, "utf8"), "edited")
 const fills = process.env.GATE_NOTES + "/fills-" + name
 if (existsSync(fills)) {
   writeFileSync(process.env.GATE_NOTES + "/full", "")
   process.exit(Number(readFileSync(fills, "utf8")))
 }
-process.exit(existsSync(process.env.GATE_NOTES + "/red-" + name) || existsSync(name + "/bad") || together ? 1 : 0)
+const red = process.env.GATE_NOTES + "/red-" + name
+if (existsSync(red)) process.exit(Number(readFileSync(red, "utf8")) || 1)
+process.exit(existsSync(name + "/bad") || together ? 1 : 0)
 `
 /** The disk of this machine, but full while the file `full` is there. The gate loads this first, so `stress-never-begins` holds its stress part here. */
 const ROOM = `
@@ -90,7 +94,7 @@ export const CHECKS = [
   { name: "asks-lean", seconds: 1, when: ["lean/Tests/"], run: [fake("asks-lean")], why: "w" },
   { name: "variables", seconds: 1, when: ["variables/"], run: [["node", "-e", "require('fs').writeFileSync(process.env.GATE_NOTES + '/variables', JSON.stringify(process.env))"]], why: "w" },
   { name: "partial", seconds: 1, when: ["variables/"], run: [["node", "scripts/run-check.mjs"]], why: "w" },
-  { name: "judges", last: true, seconds: 0, when: ["last/"], early: () => fake("early"), run: [fake("judges")], why: "w" },
+  { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
@@ -164,7 +168,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }

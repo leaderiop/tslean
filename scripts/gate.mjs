@@ -41,6 +41,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
+import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
@@ -182,10 +183,19 @@ function runCommand([program, ...args], log) {
   })
 }
 
+/** Did a command that ended with `code` have no room for temporary files? What is red in a full folder says nothing about the code. */
+const hadNoRoom = (code) => code === NO_ROOM || (code !== 0 && noRoomHere() !== null)
+
+/** Has what the check reads changed since `tree`, by a commit or an edit? A result is about the tree it began with, and is none then. */
+function movedSince(check, tree) {
+  const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
+  return affecting(check, [...changedPaths(root, tree, treeNow()), ...edited]).length > 0
+}
+
 /**
  * Runs one check: true when it is green, false when it is red. No result is null when the folder of temporary files is full, and "moved" when what the
  * check reads changed meanwhile. The folder is asked before each command,
- * and again after one that failed: what is red in a full folder says nothing about the code. A folder that has room again by then is not seen.
+ * and again after one that failed (`hadNoRoom`). A folder that has room again by then is not seen.
  */
 async function runCheck({ name, check, commands }) {
   const started = Date.now()
@@ -205,15 +215,13 @@ async function runCheck({ name, check, commands }) {
     }
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
     const code = await runCommand([program, ...args], log)
-    full = code === NO_ROOM || (code !== 0 && noRoomHere() !== null)
+    full = hadNoRoom(code)
     ok = code === 0
     processor += processorSeconds(fileOf(name, "log"))
     if (!ok) break
   }
   closeSync(log)
-  // A result is about the tree it began with: it is none when what the check reads has changed by now, by a commit or an edit.
-  const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
-  const moved = affecting(check, [...changedPaths(root, record.tree, treeNow()), ...edited]).length > 0
+  const moved = movedSince(check, record.tree)
   if (moved || full) rmSync(fileOf(name, "json"), { force: true })
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : full ? "NO RESULT, the folder of temporary files is full" : ok ? "green" : "RED"
@@ -248,9 +256,10 @@ function earlyQuestion(job) {
     if (red || asked === ended) return !red // another suite has ended since, and the question after it was about both
     asked = ended
     const from = since
-    since = Date.now()
-    const command = job.check.early(from)
     const { name } = job
+    // Of the clock that says when a record was written.
+    since = timeOfFiles(path.dirname(fileOf(name, "log")))
+    const command = job.check.early(from)
     const draft = fileOf(name, "early.log")
     const log = openSync(draft, "w")
     writeFileSync(log, `$ ${command.join(" ")}\n`)
@@ -260,9 +269,11 @@ function earlyQuestion(job) {
     closeSync(log)
     const text = readFileSync(draft, "utf8").trimEnd()
     if (code === 0) return true
-    // Without an answer the run at the end says it.
-    if (code !== 1) {
-      say(`no early answer of ${name}: ${code === null ? "it was ended" : `exit code ${code}`}  ${draft}`)
+    const why = hadNoRoom(code) ? "the folder of temporary files is full" : movedSince(job.check, record.tree) ? "the worktree changed while it ran" : code === null ? "it was ended" : code !== 1 ? `exit code ${code}` : null
+    if (why !== null) {
+      // The next question is about these records too, and the run at the end about all.
+      since = from
+      say(`no early answer of ${name}: ${why}  ${draft}`)
       return true
     }
     red = true
