@@ -465,7 +465,10 @@ int main(int count, char **names) {
       expect(behind("", "cat /proc/cpuinfo /proc/self/mountinfo /proc/sys/kernel/ostype > /dev/null").none).toBeNull()
       expect(behind("", "cat /proc/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
       expect(behind("--proc /data", "cat /data/loadavg").none).toContain("reads how busy the machine is (/proc/loadavg)")
-      expect(behind("--proc /data", "ls /data").none).toContain("lists the processes of the machine")
+      const listing = "lists the processes of the machine"
+      expect(trace("bwrap --dev-bind / / --proc /tmp ls /tmp").none).toContain(listing)
+      expect(trace("bwrap --dev-bind / / --unshare-pid ls /proc").none).toContain(listing)
+      expect(behind("--proc /data", "ls /data /proc").none, "the processes there are those of the run").toBeNull()
       expect(behind(`--ro-bind ${root}/a /data --chdir /data`, "cat /proc/self/cwd/one.txt").none).toContain("looks at a file through /proc")
     })
 

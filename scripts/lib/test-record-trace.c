@@ -973,6 +973,14 @@ static char kind_of(uint64_t flags) { return (flags & O_CREAT && flags & O_EXCL)
  */
 static const char ONLINE[] = "/sys/devices/system/cpu/online", PROCESSORS[] = "/proc/stat";
 
+/* Has the open folder `name`, a `/proc`, the processes of the run alone (`--unshare-pid`)? Its first one tells; that of the system says nothing. */
+static int own_processes(const char *name) {
+  char first[128];
+  struct statx theirs, ours;
+  snprintf(first, sizeof first, "%s/1/ns/pid", name);
+  return look_at(first, 0, &theirs) == 0 && look_at("/proc/self/ns/pid", 0, &ours) == 0 && theirs.stx_ino != ours.stx_ino;
+}
+
 /* As `leave`, for a thread with another view. No name of its view may reach the log untranslated. */
 static void leave_there(pid_t tid, struct thread *t, const struct user_regs_struct *regs, int error) {
   char inner[PATH_MAX + 64], real[PATH_MAX] = "", place[PATH_MAX], name[64], full[2 * PATH_MAX + 128], kind = t->call->kind;
@@ -984,7 +992,7 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
     snprintf(name, sizeof name, "/proc/%d/fd/%d", tid, (int)regs->rdi);
     if (inner[0] == '/') {
       if (opened(tid, name, inner, place, sizeof place) == LOST) lost(inner);
-      snprintf(t->path, sizeof t->path, "%s", place);
+      snprintf(t->path, sizeof t->path, "%s", kind == 'l' && strcmp(place, "/proc") == 0 && own_processes(name) ? "" : place);
     }
   } else if (strchr("Osif", t->call->kind) != NULL && !t->ready && inner[0] != 0) {
     struct statx open, there;
