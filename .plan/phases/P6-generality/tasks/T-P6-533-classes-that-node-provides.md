@@ -118,3 +118,16 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 - **Not run:** the gate, a whole package suite, Stryker, `record-tsir --all`.
 - **Touches to add on main:** `packages/front/test/changed-built-in.test.ts`, `packages/front/test/fixtures/panic-changed-built-in/given/input.ts`.
 - **Next:** review by a868d9042a7000864; T-P6-574 stands on this branch.
+
+### 2026-12-29T08:38Z · obj-O5 · review, second round
+- The time of the entry above is local time, 08:10Z.
+- **Tree:** code, rows and spec 66448b2ab, then the commit of this entry (one line in the fixture `panic-changed-built-in`, its two queries in the sweep). The base is still 95b3a39e3.
+- **Repaired, from the review of 53a5b6831:** a member that a type of the project's own source declares (`interface A { performance: … }`) is no object of Node by its name. Such a write gives the entry `a:realm.1.<name>.unshown` and is not refused. A `declare`, a declaration file and a member without a declaration stay refused. Rows stand for both sides, 18 in all.
+- **Said in spec 007 §10:** a value given to a package, by `new` or by a call (`take(URL)`, `patch(console)`), has no entry for the objects of Node; the first assumption, on the code of packages, covers them. Rows pin it for `console` and `URL`.
+- **Two older rows changed their answer:** `const n: { URL: any } = require("node:url")` is now an entry. The row of undici uses `typeof import("undici")` and stays refused.
+- **Corrects the entry above:** Node 22.22.0 is measured now. `changed-node-globals` passes 113 of 113 under 22.22.0 and under 26.13.0.
+- **qadi, the count that was missing** (extracted / with an entry, 95b3a39e3 → this branch): none of the nine packages changes. audit 116/61, core 103/58, devtools 158/82, http 98/50, predicate-prisma 105/60, predicate-sql 107/60, promise 103/58, react 108/59, testing 106/61. The seven new numbers and the two old ones were made on the code before the repair.
+- **Outputs, 53a5b6831 → 66448b2ab:** 0 of 705 programs changed.
+- **Mutants of the repair:** 8. 7 killed; `constraint` showed a needless condition, which is gone.
+- **Checks:** `changed-node-globals`, `changed-built-in`, `changed-built-in-table` and `lower-panic-fixtures` on 66448b2ab: 1387 of 1388. The red one asked for the new query of the edited fixture; with the commit of this entry the sweep passes, 201 of 201. Hygiene, `check-ccr` and `spec-changes --check` clean.
+- **Next:** a868d9042a7000864 looks at the difference from 53a5b6831.
