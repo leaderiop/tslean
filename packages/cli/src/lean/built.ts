@@ -86,10 +86,13 @@ export function alteredProgram(workspace: string, name: string): readonly Altere
   const program = join(resolve(workspace), BUILD, "bin", name)
   if (!isFile(program)) return []
   const trace = traceOf(`${program}.trace`)
-  const own = isMade(program, trace?.outputs) ? [] : [{ module: name, file: program, folder: join(resolve(workspace), BUILD) }]
   // The paths are those of the folder where it was built, which may be another one; what is below `ir` is the same in each.
   const linked = [...new Set([...JSON.stringify(trace?.inputs ?? null).matchAll(/"[^"]*[\\/]ir[\\/]([^"]+?)\.c\.o(\.\w+)?"/g)].map((each) => `${each[1]!.replaceAll(/\\+/g, "/")}\n${each[2] ?? ""}`))].map((each) => each.split("\n"))
-  const parts = auditPackages(workspace).packages.map((each) => resolve(workspace, each)).flatMap((dir) => linked.flatMap(([path, ending]): Altered[] => {
+  const packages = auditPackages(workspace).packages.map((each) => resolve(workspace, each))
+  // A program with a trace in which none of its object files is found was compared with nothing behind it: a new Lake may write another trace.
+  const known = linked.some(([path, ending]) => packages.some((dir) => isFile(join(dir, BUILD, "ir", `${path!}.c.o${ending!}`))))
+  const own = known && isMade(program, trace?.outputs) ? [] : [{ module: name, file: program, folder: join(resolve(workspace), BUILD) }]
+  const parts = packages.flatMap((dir) => linked.flatMap(([path, ending]): Altered[] => {
     const c = join(dir, BUILD, "ir", `${path!}.c`)
     const object = `${c}.o${ending!}`
     const made = (traceOf(join(dir, BUILT, `${path!}.trace`))?.outputs as { readonly c?: unknown } | null | undefined)?.c

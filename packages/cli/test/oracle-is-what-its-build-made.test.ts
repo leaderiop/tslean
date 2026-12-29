@@ -94,6 +94,17 @@ describe("a small repository", { timeout: 600_000 }, () => {
     expect(alteredProgram(dir, "tsl-oracle").map((each) => each.module)).toEqual(["tsl-oracle"])
   })
 
+  it.each<readonly [string, (inputs: unknown) => unknown]>([
+    ["in another form than we read", () => [["objects", "0123456789abcdef"]]],
+    ["under names that no package has", (inputs) => JSON.parse(JSON.stringify(inputs).replaceAll(/([\\/]ir[\\/])/g, "$1Gone")) as unknown],
+  ])("a program with the right hash, whose trace has what it was linked from %s: nothing behind it was compared, so it is named", (_, form) => {
+    const dir = copy()
+    const at = join(dir, `${PROGRAM}.trace`)
+    const trace = JSON.parse(readFileSync(at, "utf8")) as { readonly inputs: unknown }
+    writeFileSync(at, JSON.stringify({ ...trace, inputs: form(trace.inputs) }))
+    expect(alteredProgram(dir, "tsl-oracle").map((each) => each.module)).toEqual(["tsl-oracle"])
+  })
+
   it("a program linked from a wrong object, which still lies there: the program fits its own trace, and the object is named", () => {
     const dir = copy()
     cpSync(join(other, OBJECT), join(dir, OBJECT))
