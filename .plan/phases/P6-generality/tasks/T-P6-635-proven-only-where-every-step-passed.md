@@ -3,7 +3,7 @@ id: T-P6-635
 title: "A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T16:12Z
 size: M
@@ -89,7 +89,7 @@ What can fail, each with a row:
 - [x] A row for each line of the table: the words on the screen, the report, the digest; and exit code and verdict as before.
 - [x] A program shows that a caller of a function whose annotation is not read does not keep the word, nor a theorem that reaches it only in its proof, nor one about another function of the same recursion.
 - [x] A recorded report or combined report that says PROVEN beside a step that did not pass is refused, with its place.
-- [ ] Planted mistakes, each found by a row: the rule left out for one step; the reason left out in one of the places; the rule left out in the check of a recorded document.
+- [x] Planted mistakes, each found by a row: the rule left out for one step; the reason left out in one of the places; the rule left out in the check of a recorded document.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -119,3 +119,15 @@ What can fail, each with a row:
 - **The two that were still running** in the entry before: both found, 45 and 41 rows red.
 - **Not run:** `analyze.test`, `lean-wall*.test`, `verify-interrupt.test`, `pnpm check`, macOS and Windows.
 - **Next:** review by a868d9042a7000864, with T-P6-636 on it.
+
+### 2026-12-29T19:46Z · obj-O1-rev-430 · review → done (head 61ea50d6b)
+- **Did:** read the whole branch on 43550c30d, in the first head and in the repaired one. The finding of the first look (a theorem about `end` kept PROVEN beside its unread annotation) is repaired at the lookup, and a name that no declaration has fails closed.
+- **Acceptance:** boxes 1 to 3 by the rows; box 4 by the author's list of planted mistakes and my three; `pnpm check` stays unticked (§9.2).
+- **Tree:** no tracked file changed by me but this one.
+- **Probes, real Lean, 5 programs:** reserved names, two functions with reserved names that call each other, a namespace `Codec`, a function name with `ö`, a type with codecs and a record shape. No PROVEN stays for a theorem that reaches the unread annotation.
+- **Mutants, 3, all found:** the unknown names ignored in `judgeTheorem` (1 row red); a failure that belongs to a name asked of nobody (1); the marks of Lean kept in the comparison (2).
+- **Commands:** my 5 programs 5 of 5; the tests of the change with `program-config.test.ts` 239 of 239; static steps passed (partial run) on this head.
+- **Not run by me:** `analyze.test`, `lean-wall*.test`, `verify-interrupt.test`, whole suites, `pnpm check`, macOS and Windows.
+- **Limits:** a `sorry` in a macro that stands after a theorem counts to that theorem: too strict, never too loose. On main as well: `specs.ts` reads the name of an annotated function with an ASCII pattern, so an annotation above `größe` is refused (TSL-E261, naming `gr`); loud, not of this task.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move onto main if range-diff shows only "=".
