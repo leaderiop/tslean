@@ -30,6 +30,7 @@ touches:
   - "packages/cli/src/caller-inputs.ts"
   - "packages/translate/test/recorded/*.json.gz"
   - "packages/translate/test/recorded/requests/cli/function-input-register.json"
+  - "scripts/lib/gate-rules.mjs"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
