@@ -3,7 +3,7 @@ id: T-P6-461
 title: 'Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time'
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-28T04:03Z
 size: M
@@ -111,11 +111,11 @@ Most of them are in tempo, which is counted in two configurations: ordinary read
 5. Rows: each form above, run in Node; the controls of instruction 2.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/function-through-a-key.test.ts` → exit 0: each form above is refused, red before; the controls stay accepted
-- [ ] Hand-applied mutants are killed
-- [ ] `node scripts/compare-outputs.mjs --base <base>`: each lost declaration named and explained
-- [ ] EL-COMP-005 §2.1 states the rule, and no text names the hole as open any more
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front/test/function-through-a-key.test.ts` → exit 0: each form above is refused, red before; the controls stay accepted (green in the run of 2026-12-29 on 0d21174ae)
+- [x] Hand-applied mutants are killed (first review, on 0980d4e45)
+- [x] `node scripts/compare-outputs.mjs --base <base>`: each lost declaration named and explained (the author's entry: 31 of 723 programs against da2c48568, each with its cause)
+- [x] EL-COMP-005 §2.1 states the rule, and no text names the hole as open any more (it says that the class stays open until T-P6-490)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -132,3 +132,14 @@ Most of them are in tempo, which is counted in two configurations: ordinary read
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
 - **Open**: the class is NOT closed. A program that changes a built-in prototype (`Object.prototype.toString` too) is refused by T-P6-490's rule, which is not on main.
 - **Next**: `done` by the reviewer.
+
+### 2026-12-29T01:30Z · obj-O6-rev-382 · review → done (head 0d21174ae)
+- **Did**: compared the joined commits with the ones I approved. `git range-diff 0980d4e45^..0980d4e45 0af3fc2b7^..0af3fc2b7`: context, import lines, and the message of the refusal, which now ends with main's own addition as well; no line of the rule. Read d990c7103: the four rows of `t427.ts` and the whole of `t468.ts` stand unchanged in programs of their own, `optional-constant-of-an-arrow/read.ts` reads at written indexes, and three tests write their settings with `programConfig`.
+- **Tree**: ead6f019e, base da2c48568. The code is the one of 0d21174ae; only task files differ.
+- **Commands**: vitest of `function-through-a-key.test.ts` and `unsound-programs.test.ts` on 0d21174ae: 579 of 579. My own programs of the review against Node, once more on that head: 370 programs in seven sets (keyed reads, reflect, panic and state), none false, each answer the same as at the first review.
+- **Taken from the author, not run by me**: step 89 (27 of 27 and 82 of 82 PROVEN), `compare-outputs`, `record-tsir --check` (496 current), `tsc`.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21).
+- **Mutants**: none new on this head; those of the first review stand, because no line of the rule changed.
+- **Valid for**: this head, and one move of it if range-diff shows only "=" or context.
+- **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
+- **Open**: the class is not closed before T-P6-490 is on main (a changed built-in prototype).

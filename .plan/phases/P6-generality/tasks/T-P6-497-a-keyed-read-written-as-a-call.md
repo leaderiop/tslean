@@ -3,7 +3,7 @@ id: T-P6-497
 title: "`Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-28T11:24Z
 size: S
@@ -59,11 +59,11 @@ Seven forms, each at the top of a file and in a function, 14 programs, all false
 5. Count the real projects. In qadi `Reflect.get(frame.container, …)` of `JsonHazard.ts` is one such read.
 
 ## Acceptance criteria
-- [ ] No program of the sweep keeps a theorem that Node refutes
-- [ ] `Reflect.get(o, k)` and `o[k]` get the same answer in every row that has both
-- [ ] Every "no" of the table has a program that shows it in Node
-- [ ] The refusal names the read and a way out that works, as a row
-- [ ] The loss in the real projects is counted
+- [x] No program of the sweep keeps a theorem that Node refutes
+- [x] `Reflect.get(o, k)` and `o[k]` get the same answer in every row that has both
+- [x] Every "no" of the table has a program that shows it in Node
+- [x] The refusal names the read and a way out that works, as a row
+- [x] The loss in the real projects is counted (with T-P6-498, in its entry: tempo 0, zod 0, qadi 12 of 115)
 
 ## Handoff notes
 
@@ -77,3 +77,13 @@ Seven forms, each at the top of a file and in a function, 14 programs, all false
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
 - **Open**: `apply` taken out of `Reflect` and `Array.from.call`, both accepted by the reviewer; they are rows of T-P6-498's `GAPS`, with the entry.
 - **Next**: `done` by the reviewer.
+
+### 2026-12-29T01:30Z · obj-O6-rev-382 · review → done (head 0d21174ae)
+- **Did**: compared the joined commits with the ones I approved. `git range-diff 0980d4e45..ab0b581b7 0af3fc2b7..0ba2028a3`: six of nine are the same; the other three differ in context lines of `module-init.ts`, `module-statements.test.ts` and the table of the panic sweep. 0ba2028a3 only gives the Node process of the test a limit of time. The criteria were met at the first review and no line that they rest on changed.
+- **Tree**: ead6f019e, base da2c48568. The code is the one of 0d21174ae; only task files differ.
+- **Commands**: vitest of `function-through-a-key.test.ts` and `unsound-programs.test.ts` on 0d21174ae: 579 of 579. My own programs of the review against Node, once more on that head: 370 programs in seven sets (keyed reads, reflect, panic and state), none false, each answer the same as at the first review.
+- **Taken from the author, not run by me**: step 89 (27 of 27 and 82 of 82 PROVEN), `compare-outputs`, `record-tsir --check` (496 current), `tsc`.
+- **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21).
+- **Mutants**: none new on this head; those of the first review stand, because no line of the rule changed.
+- **Valid for**: this head, and one move of it if range-diff shows only "=" or context.
+- **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
