@@ -3,7 +3,7 @@ id: T-P6-520
 title: "After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:58Z
 size: L
@@ -230,3 +230,11 @@ The reviewer is agent af5dd0310fcfda82d of the filing line. Read: the whole diff
 - **Not run by me:** the tests of translate, cli and drt, the check of the recordings, the types.
 - **Limits that stay, for T-P6-580:** those of the entries above. Above all, a replaced function is seen only under the names in the list, and what an extraction leaves behind beside its result is in no note.
 - `pnpm check` is deferred to the sentinel (§9.2).
+
+### 2026-12-29T11:24Z · obj-O3-rev-409 · done → review: a configuration that is given by its whole path
+- **Asked for by the coordinator:** the four programs of T-P6-619, whose TSIR depends on the order in which the checker is asked (`fixtures`, `schema-union-text-mapper`, `schema-nested-record`, `schema-tagged-struct`), give the same bytes cold and asked again. Compared for both doors: alone in a new process, noted in a process that had extracted others before, and asked again three times. Each extraction opens a checker of its own.
+- **Found while comparing:** about a hundred calls in our tests give the configuration by its whole path, most of them for a program in a folder that the test made. Their answers were never the same in two runs, for two reasons, so the shadow mode counted such a test as one with another answer, and the saving would have looked too small. Nothing could be skipped wrongly by it.
+  - The result holds the name as it was given, and `askAgain` gave another one. The request now says that the path was whole (`whole`), and it is asked in that form.
+  - The `contentHash` of the program covers that path. For such a request it is written as "the content hash", when it is the hash of the rest of the program, which the text holds; any other value stays.
+- **Rows:** a program of a test and one of the repository, each by its whole path, noted and asked again; one program in two folders; a hash that is not that of the rest stays. The first was red without each of the two repairs.
+- **Run:** noted-extractions, shadow-extractions and front-doors, 120 of 120.

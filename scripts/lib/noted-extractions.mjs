@@ -74,7 +74,9 @@ function requestOf(tools, door, tsconfig, { repoRoot, ...options }) {
   const stays = at !== undefined && below(realpathSync(os.tmpdir()), path.join(root, config)) === undefined
   if (stays && root !== REPO && below(REPO, root) === undefined) throw new None("its root is above the repository")
   const program = stays ? { tsconfig: at } : programRequest(config, { root })
-  const request = { door, options: Object.fromEntries(plain.sort(([a], [b]) => (a < b ? -1 : 1))), ...(stays ? { in: path.relative(REPO, root), tsconfig: config } : { program }) }
+  // The result holds the name of the configuration as it was given.
+  const whole = path.isAbsolute(tsconfig)
+  const request = { door, ...(whole ? { whole } : {}), options: Object.fromEntries(plain.sort(([a], [b]) => (a < b ? -1 : 1))), ...(stays ? { in: path.relative(REPO, root), tsconfig: config } : { program }) }
   const { files, packages } = programInputs(stays ? at : config, stays ? REPO : root)
   const home = stays ? REPO : root
   const own = new Set(stays ? files.keys() : Object.keys(program.files))
@@ -87,6 +89,15 @@ function requestOf(tools, door, tsconfig, { repoRoot, ...options }) {
   }
 }
 
+/**
+ * The content hash of a program covers the name of its configuration. When that is a whole path, the hash is another one in each folder, so it is said by what it is: the hash of the rest,
+ * which the text holds. Not when it is anything else.
+ */
+export const withoutPlaceInHash = (say, program, contentHash) => {
+  const own = program?.contentHash
+  return own !== undefined && contentHash(program) === own ? (text) => say(text.replaceAll(own, "<the content hash>")) : say
+}
+
 /** Counts the requests of the thread, also when it loads the front end twice: each load notes into the same file. */
 let asks = 0
 
@@ -96,6 +107,7 @@ function noting(write) {
     const ask = asks++
     write({ ask })
     const tools = await import("../../packages/translate/test/support/recorded-program.ts")
+    const { contentHash } = await import("../../packages/tsir/src/canonical.ts")
     let made
     let none
     const attempt = (work) => {
@@ -127,7 +139,7 @@ function noting(write) {
         const unseen = made.unseen(loaded)
         if (unseen !== undefined) throw new None(`TypeScript read ${unseen}, which its name does not hold`)
         if (requestOf(tools, door, tsconfig, options).name !== made.name) throw new None("its program changed while it ran")
-        return sha256(canonicalText(ended, made.say))
+        return sha256(canonicalText(ended, made.request.whole ? withoutPlaceInHash(made.say, ended.result?.program, contentHash) : made.say))
       })
       write({ answer: ask, ms, ...(none === undefined ? { request: made.request, name: made.name, hash } : { none }) })
     }
@@ -209,7 +221,8 @@ export async function askAgain(request) {
   const root = scratch === undefined ? path.join(REPO, request.in) : path.join(scratch, "program")
   try {
     if (scratch !== undefined) (await import("./written-program.mjs")).writeProgram(request.program, root)
-    await (request.door === "extractProgram" ? doors.extractProgram : doors.extractTypeValid)(request.program?.tsconfig ?? request.tsconfig, { repoRoot: root, ...request.options }).catch(() => {})
+    const tsconfig = request.program?.tsconfig ?? request.tsconfig
+    await (request.door === "extractProgram" ? doors.extractProgram : doors.extractTypeValid)(request.whole ? path.join(root, tsconfig) : tsconfig, { repoRoot: root, ...request.options }).catch(() => {})
     return last
   } finally {
     if (scratch !== undefined) rmSync(scratch, { recursive: true, force: true })

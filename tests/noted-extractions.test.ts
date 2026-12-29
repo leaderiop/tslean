@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFile
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
-import { askedOf, canonicalText, noteInto, readNotes } from "../scripts/lib/noted-extractions.mjs"
+import { askedOf, canonicalText, noteInto, readNotes, withoutPlaceInHash } from "../scripts/lib/noted-extractions.mjs"
 import { buildTracer, readLog, runAlone, testFiles, withScratch } from "../scripts/lib/test-record.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
@@ -206,6 +206,15 @@ describe("the notes of the front end", () => {
     expect(after!.hash).not.toBe(before!.hash)
   })
 
+  it("are the same for one program in two folders, also when its configuration is given by its whole path, which its content hash covers", () => {
+    const [here, there] = [1, 2].map(() => answers(noted(`await extractProgram(root + "/tsconfig.json", { repoRoot: root })`))[0]!)
+    expect(here!.hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(there).toMatchObject({ name: here!.name, hash: here!.hash })
+    const [one, other] = ["a".repeat(64), "b".repeat(64)]
+    const say = (hash: string) => withoutPlaceInHash((text: string) => `${text}!`, { contentHash: one }, () => hash)(`1 ${one}`)
+    expect([say(one), say(other)], "a hash that is not that of the rest stays").toEqual(["1 <the content hash>!", `1 ${one}!`])
+  })
+
   it("hold a refusal with its text and place", () => {
     const refused = `await extractTypeValid("tsconfig.json", { repoRoot: root }).catch(() => {})`
     const [text] = answers(noted(refused, 'export const f: number = "x"\n'))
@@ -235,14 +244,18 @@ describe("the notes of the front end", () => {
 
   it("asked again give the same answer, of a program that is gone too; a program of the repository is asked where it is", () => {
     const FIXTURE = "packages/translate/test/fixtures/alias-variant-order/tsconfig.json"
-    const [own, repository] = answers(noted(`await extractTypeValid("tsconfig.json", { repoRoot: root, schemaDomains: true })
-      await extractTypeValid(${JSON.stringify(FIXTURE)}, { repoRoot: ${JSON.stringify(REPO)} })`))
+    // Most tests give the configuration by its whole path, and the result holds it as it was given.
+    const [own, repository, ownWhole, repositoryWhole] = answers(noted(`await extractTypeValid("tsconfig.json", { repoRoot: root, schemaDomains: true })
+      await extractTypeValid(${JSON.stringify(FIXTURE)}, { repoRoot: ${JSON.stringify(REPO)} })
+      await extractTypeValid(root + "/tsconfig.json", { repoRoot: root, schemaDomains: true })
+      await extractTypeValid(${JSON.stringify(path.join(REPO, FIXTURE))}, { repoRoot: ${JSON.stringify(REPO)} })`))
     expect(repository!.request).toMatchObject({ tsconfig: FIXTURE, in: "" })
+    expect(new Set([own, repository, ownWhole, repositoryWhole].flatMap((each) => [each!.name, each!.hash])).size).toBe(8)
     const script = path.join(dir, "again.mjs")
     writeFileSync(script, `
       const { askAgain } = await import(${JSON.stringify(path.join(REPO, "scripts/lib/noted-extractions.mjs"))})
       const answers = []
-      for (const request of ${JSON.stringify([own!.request, repository!.request, { ...repository!.request, tsconfig: "packages/no-such/tsconfig.json" }])}) answers.push(await askAgain(request))
+      for (const request of ${JSON.stringify([own!.request, repository!.request, { ...repository!.request, tsconfig: "packages/no-such/tsconfig.json" }, ownWhole!.request, repositoryWhole!.request])}) answers.push(await askAgain(request))
       console.log(JSON.stringify(answers))`)
     const above = mkdtempSync(path.join(dir, "above-"))
     // The second time as when a recorder measures the test that asks: its notes are there already.
@@ -251,6 +264,8 @@ describe("the notes of the front end", () => {
       expect(again[0]).toMatchObject({ name: own!.name, hash: own!.hash })
       expect(again[1]).toMatchObject({ name: repository!.name, hash: repository!.hash })
       expect(again[2]!.hash).toBeUndefined()
+      expect(again[3]).toMatchObject({ name: ownWhole!.name, hash: ownWhole!.hash })
+      expect(again[4]).toMatchObject({ name: repositoryWhole!.name, hash: repositoryWhole!.hash })
     }
     expect(askedOf(readNotes(above), SEVEN, 1e9), "it says no more than that a process made none").toEqual({ none: "a process opened the front end and made no notes" })
   })
