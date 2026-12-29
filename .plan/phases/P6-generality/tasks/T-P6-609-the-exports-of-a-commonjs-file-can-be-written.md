@@ -98,7 +98,7 @@ Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
 
 ## Handoff log
 
-### 2026-12-29, obj-O1 — for review by a868d9042a7000864, second round
+### 2026-12-29, obj-O1 — for review by a868d9042a7000864, third round
 
 **What it does.** `lower/exports-object.ts` follows each expression that gives the exports object of a CommonJS file and gives three answers: written (refused, `TSL-E244`), given away (entry `a:unwritten`), neither. `lower/file-kind.ts` says which file is a CommonJS module; `kindsOf` of T-P6-543 uses it too.
 
@@ -110,17 +110,22 @@ Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
 - `this.x = 7` in a method of a class that code takes as a value refuses `x` (the question about `C.prototype.go.call(r)`).
 - The question about `package.json`: both stores of results have each `package.json` above a file in their key (`recorded-program.ts`, `output-baseline.mjs`); the commands keep no results.
 
+**The second look on 3a3f24883** found one more cause: an `eval` of a text in the source that only reads counted as harmless, but it hands out what it reads. `eval("module").exports.x = 7` was silent, and so was `eval("o").n = 7` for any object of the program, on main too. Now a text is harmless only if it names nothing and calls nothing: numbers, strings, `true`, `false`, `null`, `typeof`, `void` and operators on them. `undefined` is a name: a module can declare it. The line is the one of T-P6-640 (obj-O9) without `undefined`; T-P6-640 drops its copy. Rows: 8 programs on the exports and 9 on other objects, each compared with Node, 23 texts that can hand out a map and 9 that cannot.
+
+**Three writes keep an entry though the source shows them** (coordinator, 2026-12-29): another `Object` on `globalThis`, a field of a class whose base returns its argument, a getter run by `Reflect.get(C.prototype, "q", r)`. The entry is true and names the place. EL-COMP-007 §10 has a line for each, and each has a row with Node's 8.
+
 **Harmless, but refused:** `exports = {}` at the end of a file (only a later export is lost), `require.main`, `process.mainModule`.
 
 **With T-P6-490 and T-P6-533, decided at the rebase:** a program that changes what Node loads modules with finds the exports as a loader does; code on a built-in object, which can be handed `Function`, counts as code out of a text. Both have a row.
 
 **Known limit.** Node runs a `.ts` file with `import` or `export` as an ES module, so the comparison cannot refute the entry for such a file: T-P6-626, T-P6-627.
 
-**Price**, 741 programs, main 1c0d0dd1b against this branch, both counted today: no program extracts less. zod (`tsconfig.ts-lean.json`) 18 as before, 7 entries more: 4 of this task (`INVALID`, `OK` three times) and 3 of T-P6-490 for `OK`, which is a member of an object now. No other program differs. **Not counted:** our package translate, which main itself did not finish in 4 h 45 min of processor time (T-P6-649). cli and front were counted on 7bbdbda60 against b35e84f04, before the review, without a difference, and not again.
+**Price**, 741 programs, main 1c0d0dd1b against this branch, both counted today: no program extracts less. zod (`tsconfig.ts-lean.json`) 18 as before, 7 entries more: 4 of this task (`INVALID`, `OK` three times) and 3 of T-P6-490 for `OK`, which is a member of an object now. No other program differs. **Not counted:** our package translate, which main itself did not finish in 4 h 45 min of processor time (T-P6-649). The `eval` rule was counted alone, by obj-O9 on e776a5ea4 (there `undefined` was still harmless): 0 of 741 programs differ. cli and front were counted on 7bbdbda60 against b35e84f04, before the review, without a difference, and not again.
 
 **Recordings.** Seven differ from main, by new entries and by the number of claims that an entry of T-P6-490 reaches. The TSIR goldens are unchanged.
 
 **Planted mistakes**, by `hand-mutants.mjs` against the whole of `exports-object.test.ts`: 98, of which 97 are killed. 84 of the kills were counted before the two rebases and not again, 13 after them. One survives, `lib-origin`: without `name === undefined ||` before `resolveOrigin` the answer is the same, because a computed key has no origin in the library; the test stays for the types.
+For the `eval` condition 23 more: 18 killed. Five survive and change no answer: without the parentheses, `=`, `;` or `#` among the forbidden characters a text still has to name something to hand it out, and `eval` with no argument or two does not type-check, or gets a harmless text anyway.
 
 **Commands on this head**
-RUNS
+The runs on this head follow in the next commit, which changes only this file. Whole suites: in the gate.
