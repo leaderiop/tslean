@@ -3,7 +3,7 @@ id: T-P6-643
 title: "`analyze` can run another function than the one it judges: `export { g as f }` beside an own `f`"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T16:44Z
 size: M
@@ -61,9 +61,9 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 3. A declaration exported only under another name is run under that name.
 
 ## Acceptance criteria
-- [ ] Each program of instruction 1: the row is that of the function judged, or `not replayed`; red before the change
-- [ ] `drt` runs the static method and the object of a default class beside an export of its name
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] Each program of instruction 1: the row is that of the function judged, or `not replayed`; red before the change
+- [x] `drt` runs the static method and the object of a default class beside an export of its name
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -76,6 +76,19 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 
 ### 2026-12-29T16:56Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the recordings are those of `packages/translate`; the front end's test writes its programs itself, so no fixture and no row in `fixtures/README.md`.
+
+### 2026-12-29T17:22Z · obj-O6 · claimed → review
+- Did: `packages/front/src/export-names.ts` reads from the syntax of a module which local name its own `export { … }` and `export default f` give to Node; `analyze` hands that to the replay (`replay-target.ts`). A declaration that the module does not export is not run ("the module does not export `f`", with the advice to export it), and one exported under another name is run under that name. `drt` had the same fault in one place: a member of `export default class C` was asked for as `C.member`, and `export { D as C }` beside it is another class. Such a member now carries `defaultExport`, and `exportNameOf` gives `default.member`.
+- Acceptance: the fixture `analyze-members` (`names`, `others`, `default-class`, `default-name`) gave 7 false rows before (encoder bug, translation divergence); now each is the verdict of the function judged, or `not replayed`. `npx tsc -p packages/tsconfig.json --noEmit` exit 0. `npx vitest run` of the 16 files that the change touches: 658 passed. `record-tsir --check`, `gen-corpus-lean --check`, `check-extract-callers`: exit 0.
+- Tree: code 3e1ef702167c57f15a4ea9535a21ae9d8122a4ac, on aa9356f13 of T-P6-628
+- Baseline-only: no
+- Probes: 21 hand mutants, 21 killed
+- Regenerated artifacts: one recording of `packages/translate/test/recorded` (a default class); the corpus is byte-identical
+- Flakes: none
+- Evidence: this entry
+- Deviations: none
+- Open: `export * from` another module gives a name that this module's syntax does not show. It is no fault: a name that the module declares itself wins over a star, and a function that it does not declare is not judged here.
+- Next: lands after T-P6-610 and T-P6-628. T-P6-639 stands on it.
 
 ### 2026-12-29T18:00Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`: check-step 67 asks for the new file `export-names.ts` in `front-core` (review of a868d9042a7000864).
