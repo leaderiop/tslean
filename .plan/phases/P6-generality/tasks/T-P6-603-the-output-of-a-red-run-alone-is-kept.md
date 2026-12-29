@@ -86,3 +86,10 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 - **"that names a file which is not there gives no key":** the place of the output stood between "spoiled" and the reason. It now stands before "with every file outside its declared list spoiled".
 - **Commands:** `declared-inputs`, `test-reuse` and `gate-readers.test.ts` 136 of 136.
 - **Not from this task:** two rows of `tests/noted-extractions.test.ts` are red on main without it too (T-P6-643).
+
+### 2026-12-29T23:04Z · obj-O1-rev-262 · the repair after `done`, read: right, stays done
+- **Read:** c6a58ba05, two files of code and tests. The place of the output now stands before the words about the declared list; no script reads that line, and the rows that look for its parts still hold. `git diff 4a02f6586 2dd6f48b3` is empty: below the repair stands what I approved.
+- **The row in `tests/test-reuse.test.ts`** now holds that the record gives its reason and names nothing but its test. `unmeasured` excuses exactly such a record, and its row for `tests/b.test.ts` in `tests/gate-readers.test.ts` says so. No single row goes the whole way any more; two rows that meet at the same shape are enough.
+- **Ran on c6a58ba05:** `declared-inputs` and `test-reuse` whole, 103 of 103; `static-steps`, `guards` (489), `source-readers` (315) and `source-rows` (74), green.
+- **Not asked before:** my entry above did not name `tests/declared-inputs.test.ts` as not run after the rebase. It should have.
+- **Not run:** mutants of this repair; `gate-readers` by me (by the author, on the same text). Whole suites: in the gate.
