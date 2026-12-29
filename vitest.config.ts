@@ -185,6 +185,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/changed-built-in.test.ts",
   "packages/front/test/changed-node-globals.test.ts",
   "packages/front/test/adapter-effect.test.ts",
+  "packages/front/test/code-out-of-a-package.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",
   "packages/front/test/specs-wiring.test.ts",
