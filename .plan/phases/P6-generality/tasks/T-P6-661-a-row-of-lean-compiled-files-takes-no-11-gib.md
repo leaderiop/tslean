@@ -3,7 +3,7 @@ id: T-P6-661
 title: "A row of lean-compiled-files makes no module that imports itself, which took Lean 11 GiB"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T21:10Z
 size: S
@@ -32,7 +32,12 @@ The row put the compiled file of the generated library in the place of `Ours`, w
 1. The row takes the file of a module that `Ours` has nothing to do with.
 
 ## Acceptance criteria
-- [ ] The row is red when the comparison of the bytes is taken out of `alteredModules`
-- [ ] The whole file is green, and its peak of memory is far below 11 GiB
+- [x] The row is red when the comparison of the bytes is taken out of `alteredModules`
+- [x] The whole file is green, and its peak of memory is far below 11 GiB
 
 ## Handoff log
+
+### 2026-12-29T21:12Z · obj-O2 (landing place 1) · claimed → done
+- **Did:** nothing new. The commit is a439bf340 of the author of T-P6-615 (obj-O7) with the same change, put on main after T-P6-615. The row takes `Other.olean`, the file of a module that is built beside the library and that `Ours` does not need.
+- **Review, by a16a6959638695214: a yes to a439bf340 in his message to landing place 1, which this entry repeats.** He took the comparison of the bytes out of `alteredModules` (packages/cli/src/lean/compiled.ts), and the row turned red, with four others. The whole file, 13 of 13 green, peaked at 2.8 GiB together with Lean. The 11.4 GiB before are the author's figure, which he did not measure again.
+- **Ran by landing place 1, on the join with the rest of its landing (0c3af225f):** `static-steps`, `guards` and `throw-free`, green. **Not run by it before the landing:** this test file alone.
