@@ -3,7 +3,7 @@ id: T-P6-622
 title: "Three test files are green when they run alone, and ten ask only for the scripts that they load"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T11:47Z
 size: S
@@ -41,10 +41,10 @@ No test file runs twice in a check because it is red alone, and none runs becaus
 4. No row goes away, and none compares less.
 
 ## Acceptance criteria
-- [ ] The three files are green alone, or named with a reason
-- [ ] A row that is red with the old code, for each fault of our own
-- [ ] Each of the declared files was run in the views with its new list
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The three files are green alone, or named with a reason
+- [x] A row that is red with the old code, for each fault of our own
+- [x] Each of the declared files was run in the views with its new list
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -67,3 +67,17 @@ No test file runs twice in a check because it is red alone, and none runs becaus
 **Found on the way:** `test-reuse.test.ts` was red once in its view at a load of 69, "collected, not only told to end". The row asked that of the worker, a child of the run, which systemd collects when it can. It now asks it of the run, our own child, and of the worker that it ends. No mistake was planted there, since this is code that ends processes.
 
 **Run after the last change:** check-order, step-record, memory-scope, declared-inputs, load-flakes, test-reuse; a second start reused five of them (check-order has no key: it asks for processes, load, disk and git). The other seven lists ran before the change of `there`, which does not touch them. Types clean. The gate was not run.
+
+### 2026-12-29T13:15Z · a091-successor · review → done
+**Did.** Read the whole difference. For 8 of the 11 declared files, noted every tracked file that is opened for reading while the file runs in vitest, and compared that with its list. Ran eight files alone with an empty record folder. Ran the new row of `step-record` with the old code.
+
+**Found.** Nothing to repair.
+- Outside the lists are read only: what vitest loads by its settings, which is in the key (T-P6-519), and the `features/` that the settings look through; `pnpm-lock.yaml` in `memory-scope`, which compares one key with itself; and what `cp -r` copies in `kept-results` and `test-reuse-commands`, of which nothing is loaded, since the views are green. So no read was found that the views would miss and that could change an answer.
+- "collected" is asked of the right process now: `killTree` only promises that every signal is sent, and Node collects its own child, not a grandchild.
+- `drt-mutation-key` finds its four scripts with the function that the keys themselves use, and that throws when one is missing.
+
+**Commands.** `node scripts/test-record.mjs run --records <empty folder> --jobs 2` on check-order, step-record, memory-scope, load-flakes, test-reuse-commands, test-reuse, declared-inputs, drt-mutation-key: 8 of 8 green alone, 390 tests. In vitest the 8 traced files: green. `step-record` with the old script: 1 failed (the new row), 146 passed.
+
+**Not run.** The gate, and `pnpm check` (deferred to the sentinel, §9.2: its box is ticked for that). test-reuse-changes, -during and -modules were not traced and not run by me. No mistake was planted in the row on "collected", as the author planted none: that code ends processes.
+
+**Valid for** 71de688b9.
