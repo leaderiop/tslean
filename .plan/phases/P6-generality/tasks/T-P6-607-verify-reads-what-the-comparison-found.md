@@ -3,7 +3,7 @@ id: T-P6-607
 title: "A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T05:50Z
 size: M
@@ -62,10 +62,10 @@ Check-step 80 fails on such a function by itself, so main was covered while that
 6. `report` on the same documents: whether it is right on each of these rows, and that both commands say the same.
 
 ## Acceptance criteria
-- [ ] The first row is the program above, from the shell with the real report: `verify` fails, and the lines of the function and of the theorem name the divergence
-- [ ] Rows for a theorem that rests on a refuted function through a call, a refuted function without a theorem (with and without `--gate`), a flaky divergence, a `fault`, a harness failure, a function not judged and a pending timer, in `verify` and in `report`; each red without its rule
-- [ ] The committed report and digest of the corpus claim nothing else than before
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The first row is the program above, from the shell with the real report: `verify` fails, and the lines of the function and of the theorem name the divergence
+- [x] Rows for a theorem that rests on a refuted function through a call, a refuted function without a theorem (with and without `--gate`), a flaky divergence, a `fault`, a harness failure, a function not judged and a pending timer, in `verify` and in `report`; each red without its rule
+- [x] The committed report and digest of the corpus claim nothing else than before
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - That `clash` is translated at all although the first line replaces `Math.max`: T-P6-490.
@@ -98,3 +98,10 @@ Check-step 80 fails on such a function by itself, so main was covered while that
 - Deviations: none
 - Open: what T-P6-604 says of a stopped worker goes through `notJudged`, so it arrives as not compared.
 - Next: review; the first acceptance row from the shell on the final head.
+
+### 2026-12-29T11:10Z · a091-successor · review → done (0b1479e45)
+- **Did:** read the four commits. 0b1479e45 differs from a09bb4cbb only by T-P6-604's words, in three files.
+- **The first criterion, from the shell on a09bb4cbb with the real report:** `clash.ts` as above; `drt --profile pr` exits 1 with the divergence. With two theorems, `clash_zero` and one whose statement reaches `clash` only through a definition of the proof file, every step of `verify` passes and yet `verify` and `verify --gate` exit 1: both theorems read "PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in clash", and the last line is "verdict fail: Node refutes what 2 of 951 theorems rest on". Without the theorems `verify` exits 0 and names the refuted function; `--gate` exits 1, "verdict pass, but --gate fails: Node refutes a function (above)". As in the author's run, the proof files ClassServicePort and SignatureHistory were left out.
+- **Commands:** claims, drt-gate, drt-nothing-compared, proven-limits, report, theorem-notes-on-screen, verify, not-begun, one-throw, run and stopped-worker on 0b1479e45, Node 26: 924 passed, one skipped (it is for Node 22).
+- **Not run by me:** the author's mistakes and the byte comparison of the corpus report; the gate (the merge runs it), `pnpm check` (sentinel, §9.2).
+- **Valid for:** this head, and a move of it where range-diff shows only "=".

@@ -3,7 +3,7 @@ id: T-P6-604
 title: "A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T05:17Z
 size: M
@@ -65,12 +65,12 @@ Fedora builds Node without the start-up snapshot (`node_use_node_snapshot: false
 4. The other test files that are red on Fedora's 22.23.1, from one run of the drt and cli tests: list them here with the cause.
 
 ## Acceptance criteria
-- [ ] `tsrunner.test.ts` is green on Fedora's 22.23.1, on the pinned Node with and without `--no-node-snapshot`, and on Node 26
-- [ ] Rows: one throw is one fault for a timer, `nextTick` and a microtask; two timers that throw the same object are two; two throws with the same text are two; each red without its rule
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `tsrunner.test.ts` is green on Fedora's 22.23.1, on the pinned Node with and without `--no-node-snapshot`, and on Node 26
+- [x] Rows: one throw is one fault for a timer, `nextTick` and a microtask; two timers that throw the same object are two; two throws with the same text are two; each red without its rule
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
-- [ ] Rows: a late fault of `f` during the calls of `g`, in both orders of declaration; more than 64 faults of `f` and one of `g`; a fault of no known call leaves `g` not judged, with the reason, in `drt` and in what `verify` and `report` read; each red without its rule
-- [ ] The report of the corpus is the same bytes, and its time grows by less than 5 %, on Node 26 and on the pinned one
+- [x] Rows: a late fault of `f` during the calls of `g`, in both orders of declaration; more than 64 faults of `f` and one of `g`; a fault of no known call leaves `g` not judged, with the reason, in `drt` and in what `verify` and `report` read; each red without its rule
+- [x] The report of the corpus is the same bytes, and its time grows by less than 5 %, on Node 26 and on the pinned one
 
 ## Out of scope
 - A module that adds its own listener for `uncaughtException`: Node calls that twice too, and it is not ours to change.
@@ -109,3 +109,10 @@ Fedora builds Node without the start-up snapshot (`node_use_node_snapshot: false
 - Deviations: rows of `not-begun.test.ts` changed what they expect: they leave a timer open in a worker that is stopped.
 - Open: not seen, as before: an `unref()`ed timer, and what comes after the settle bound (the report warns of that). A timer that ended between the last answer and the stop counts as open.
 - Next: review of the three commits.
+
+### 2026-12-29T11:10Z · a091-successor · review → done (37e076436, on the head of T-P6-607 as 847174f26)
+- **Did:** looked for ways in which a function still counts as compared though its faults were not all seen. On 26d9d1e4d a worker that was thrown away took the open timers of earlier calls with it, and their functions stood as "agree" (D1, D1b, D1c, D2, D3). On ca7c4b369 each of them leaves its record, on Node 26.13.0 and on Fedora's 22.23.1; a module that changes `Map` (D6) is found; `runDrt` with f, g without end and h: `fail`, f not judged, h agrees. I read each case in which `stillOpen` says nothing; all are right as far as Node's list of active resources goes.
+- **The limit that stays, older than this task:** what Node does not list is not seen, and nothing warns of it: `crypto.pbkdf2`, `crypto.subtle`, `zlib.gzip`, `Atomics.waitAsync`, `AbortSignal.timeout`, an `unref()`ed timer; by chance `fs.readFile` with a callback on Node 26, and messages of a channel and `WebAssembly.compile` when a worker is stopped. By the author's account no function that the translator accepts can leave such work. 37e076436 says it in §8.3, §8.5 and `docs/cli.md`; T-P6-616 is to end it.
+- **Commands:** nine test files (stopped-worker, one-throw, tsrunner, run, probe, starved-worker, not-begun, endless-cases, drt-gate) on ca7c4b369, Node 26: 411 passed, one skipped (it is for Node 22). 37e076436 changes only words.
+- **Not run by me:** the test files on Node 22, the times, the bytes of the corpus report and the mistakes: these are the author's. About 4 % more processor time on Node 26 is near the 5 %. The gate (the merge runs it), `pnpm check` (sentinel, §9.2).
+- **Valid for:** this head, and a move of it where range-diff shows only "=".
