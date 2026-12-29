@@ -31,6 +31,7 @@ const lean: LeanToolchain = processToolchain(resolveLake())
 const GEN = "TsLeanCorpus"
 /** `f` is `value` in the module that the generated library imports. */
 const sources = (value: number, claimed: number): Readonly<Record<string, string>> => ({
+  "Other.lean": "def Other.f : Nat := 7\n",
   "Ours.lean": `/-- The word pear. -/\ndef Ours.f : Nat := ${value}\n`,
   [`${GEN}.lean`]: `import Ours\ndef ${GEN}.g : Nat := Ours.f\n`,
   "Prf.lean": `import ${GEN}\ntheorem Prf.t : ${GEN}.g = ${claimed} := rfl\n`,
@@ -72,7 +73,7 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
   beforeAll(() => {
     built = write(temp(), sources(7, 8))
     other = write(temp(), sources(8, 8))
-    for (const dir of [built, other]) expect(lean.build(dir, [GEN]).exit).toBe(0)
+    for (const dir of [built, other]) expect(lean.build(dir, [GEN, "Other"]).exit).toBe(0)
   }, 900_000)
   const copy = (claimed: number): string => {
     const dir = temp()
@@ -135,7 +136,7 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
   const CHANGED = "was changed after the generated library was built"
   const AGAIN = "Starting verify again is safe once that one has ended"
   /** The proofs in a package of their own, which requires the one of the generated library. */
-  const proofsBeside = (dir: string): string => write(temp(), { "Away.lean": `import ${GEN}\ntheorem Away.t : ${GEN}.g = 7 := rfl\n` }, `\n[[require]]\nname = "p3"\npath = ${JSON.stringify(dir)}\n`)
+  const proofsBeside = (dir: string): string => write(temp(), { "Away.lean": `import ${GEN}\ntheorem Away.t : ${GEN}.g = 7 := rfl\n` }, `\n[[require]]\nname = "p4"\npath = ${JSON.stringify(dir)}\n`)
   it.each([
     ["the proofs were behind a wall: another program did it, and to start again is safe", true],
     ["the proofs had no wall: their code can have done it, with a trace that fits, and nothing of the kind is said", false],
@@ -154,7 +155,8 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
   it.each<readonly [string, (dir: string) => void]>([
     ["cut short", (dir) => writeFileSync(join(dir, OURS), readFileSync(join(dir, OURS)).subarray(0, 1000))],
     ["empty", (dir) => writeFileSync(join(dir, OURS), "")],
-    ["the file of another module", (dir) => cpSync(join(dir, COMPILED, `${GEN}.olean`), join(dir, OURS))],
+    // (Not of one that imports it: then the module imports itself, and Lean 4.34 takes 11 GiB before it gives up.)
+    ["the file of another module", (dir) => cpSync(join(dir, COMPILED, "Other.olean"), join(dir, OURS))],
   ])("%s: no step says that all is well", async (_, alter) => {
     const dir = copy(7)
     alter(dir)
