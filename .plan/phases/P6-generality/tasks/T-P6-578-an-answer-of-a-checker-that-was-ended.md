@@ -7,7 +7,7 @@ status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T23:50Z
 size: M
-priority: normal
+priority: critical-path
 depends_on: []
 human_gate: null
 touches:
@@ -25,10 +25,13 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/test/ended-checker.test.ts"
   - "docs/cli.md"
+  - "packages/cli/test/unread-annotations.test.ts"
+  - "packages/cli/test/verify-project.test.ts"
+  - "packages/front/test/mutation-specs-effects-specs.test.ts"
   - "vitest.config.ts"
   - "scripts/lib/output-worker.mjs"
   - "tests/compare-outputs.test.ts"
-kpis: []
+kpis: [TSL-S2]
 adrs: []
 evidence: []
 ---
@@ -43,7 +46,7 @@ When the TypeScript process is ended from outside, the whole run ends with a pla
 ## Why
 Shown on TypeScript 7.0.2: a process that gets SIGTERM while it works out the type errors of a program still answers, as if all were well. In 5 of 7 tries the one real error was missing and 16 to 20 were there that do not exist. The next question failed ("Unexpected EOF"). `contain` in `tsapi.ts` takes a failed question for a panic of the checker, so an ended process can read as "nothing there" too.
 
-**No false result comes out of `verify`** (shown after the filing; so the priority is normal and T-P6-316 does not wait). The server looks for its end mark before it reads a question, so at most one answer after the mark is wrong, and it is the last. When we close a program, the client asks a last question itself, `release`; in an ended process that fails and stops the run. That is luck: nothing of ours says so, the sentence is "project refused: EPIPE", and the kept process of the tests does not close after a program.
+**A false result comes out of `verify`** for a program with an annotation (`//@ ensures`): with the process of the annotations ended, it says "pass" and names nothing. Who wrote the annotation believes that it was looked at. The cause is wider: the front end took every error in that place for a fault of the annotation, and a fault of an annotation left "pass". So the task is on the critical path and T-P6-316 waits for it. For a program without annotations no such run passes: the server looks for its end mark before it reads a question, so at most one answer after the mark is wrong, and it is the last. When we close a program, the client asks a last question itself, `release`; in an ended process that fails and stops the run. That is luck: nothing of ours says so, the sentence is "project refused: EPIPE", and the kept process of the tests does not close after a program.
 
 When we close the process ourselves, no question is open: the client waits for each answer. The lines "context canceled" in the logs come from there.
 
@@ -54,6 +57,8 @@ When we close the process ourselves, no question is open: the client waits for e
 4. Every other place that starts TypeScript is named, also when it is safe.
 5. A test signals only the child it started, through its handle.
 6. The cost for one program is measured.
+7. An annotation that cannot be read, for any reason, is named in the output and in the report of `verify`, and the verdict is not `pass`.
+8. An error that is not about the annotation goes through as an error.
 
 ## Acceptance criteria
 - [ ] The table of instruction 1 is in the handoff, with the version of TypeScript
@@ -64,6 +69,8 @@ When we close the process ourselves, no question is open: the client waits for e
 - [ ] The kept process of the tests is asked too, before a result can become a record
 - [ ] The list of instruction 4
 - [ ] The cost
+- [ ] A row for each kind of annotation that is not read: named in the output and in the report of `verify`, the verdict not `pass`, also beside proofs that are all PROVEN
+- [ ] A row for an error that is not about the annotation: it goes through and is told of neither the annotation nor the project
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
