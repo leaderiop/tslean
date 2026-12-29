@@ -211,3 +211,10 @@ Left out, on the coordinator's order (one mutant for one question): texts of mes
 - **Limits:** `iso8601Match` keeps its entry, by 52 places that the handoff names; T-P6-571 has the rest.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** goldens, recordings, report and digest as the handoff says; no flake seen.
 - **Valid for:** this head, and one move whose range-diff shows only "=".
+
+### 2026-12-29T23:16Z · obj-O1-rev-430 · confirmed on the joint branch, done (head 8f4e48adf)
+- **Did:** range-diff from the head of my entry above: only imports, a list of new files, digests and texts of spec and plan differ. Read the two commits after it: a row of the `same-node` guard for two statements of one block, and the lists that the guard of the catalogue asks about.
+- **Commands:** `same-node-guard` 14 of 14 on 49e52256d. Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate itself is the whole run for this stack (PROTOCOL §9.2).
+- **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
+- **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
