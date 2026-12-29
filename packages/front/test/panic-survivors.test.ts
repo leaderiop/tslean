@@ -223,10 +223,13 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   const LOADER = "packages/front/test/fixtures/panic-trust-loader/tsconfig.json"
   /** The name of the file that `import()` loads stands in a constant. */
   const BY_NAME = "packages/front/test/fixtures/panic-trust-loader/by-name/tsconfig.json"
+  /** A failure at these two is caught in the analysis itself, and only a program that is refused for this one answer shows which way it is read (T-P6-618). */
+  const DEBUGGER = "packages/front/test/fixtures/panic-trust-loader/debugger/tsconfig.json"
+  const BASE_CLASS = "packages/front/test/fixtures/panic-trust-analysis/base-class/tsconfig.json"
   const loadOf = (tsconfig: string) => memoInTests(async () => {
     const extracted = await onKeptChecker(() => extractProgram(tsconfig, { repoRoot: root }))
-    // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
-    const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
+    // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217, and TSL-E248 for a debugger) are the analysis's own output: feed it every declaration as extracted.
+    const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217" || c === "TSL-E248") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
     const lowered: ReadonlySet<string> = new Set(extracted.program.modules.map((m) => m.path))
     const present: ReadonlySet<string> = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
     /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
@@ -247,6 +250,8 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   const deciding = loadOf(DECIDING)
   const loader = loadOf(LOADER)
   const byName = loadOf(BY_NAME)
+  const ofDebugger = loadOf(DEBUGGER)
+  const baseClass = loadOf(BASE_CLASS)
 
   type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
   /** One loaded project for a whole loop of faults. Each fault runs the analysis again over the same nodes, so an answer of the checker
@@ -312,7 +317,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     expect(bases.get(lowered)!.length).toBeGreaterThan(0)
     expect(SUBSET.size).toBe(2)
     expect(bases.get(SUBSET)!.length).toBeGreaterThan(0)
-    for (const { bases: own, lowered: all } of [await deciding(), await loader(), await byName()]) expect(own.get(all)!.length).toBeGreaterThan(0)
+    for (const { bases: own, lowered: all } of [await deciding(), await loader(), await byName(), await ofDebugger(), await baseClass()]) expect(own.get(all)!.length).toBeGreaterThan(0)
   })
 
   const CASES = {
@@ -321,6 +326,8 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     "one answer decides": async () => { const facts = await deciding(); return { facts, which: facts.lowered } },
     "a loader": async () => { const facts = await loader(); return { facts, which: facts.lowered } },
     "a file named by a constant": async () => { const facts = await byName(); return { facts, which: facts.lowered } },
+    "a debugger named by a constant": async () => { const facts = await ofDebugger(); return { facts, which: facts.lowered } },
+    "a class that extends another": async () => { const facts = await baseClass(); return { facts, which: facts.lowered } },
   }
   type Case = keyof typeof CASES
   const [ALL, ONE, LOADS] = ["all modules", "one answer decides", "a loader"] as const
