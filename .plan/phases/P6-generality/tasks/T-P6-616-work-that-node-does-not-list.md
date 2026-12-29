@@ -3,7 +3,7 @@ id: T-P6-616
 title: "what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T13:15Z
 size: S
@@ -65,3 +65,12 @@ A built-in that is patched in a late callback (`Math.floor = …`) is the assump
 - Probes: seven planted mistakes. Red: refresh, the two timers, `scheduler.wait`, a slow list. The line for `setImmediate` was superfluous and is deleted; its row stays. `syncBuiltinESMExports` survives: Node reads the names when a module first imports them, which is later. It stays for a preload that imports them before.
 - Node 22.12.0 (correction of the entry above): the two rows of a block fail there on the same record that b9f84775d gives for a plain timer that blocks: "this Node does not say whether the module or the machine did it" (§8.5). The time in the heading of the entry above is some minutes too late.
 - Regenerated artifacts: unchanged
+
+### 2026-12-29T14:43Z · obj-O1-rev-262 · review → done
+- **Approved:** 48e0cbe38, on `tsl/T-P6-616-reviewed`. On 3d4e180cd I found three faults, by running programs: a `node:timers/promises` timer with `ref: false` and an `unref()`ed timer started again by `refresh()` were silent, and a call that lets go of 100000 timers was "timeout". All three are repaired, with rows.
+- **Tried on 48e0cbe38, Node 26:** the same programs again; the same timers by `util.promisify(setTimeout)`, by `node:timers` and by the default export; a cancelled one, wrong options, the values they give; a module that changes the methods of `Map`. Each late throw is a fault of its call, and what the program sees is as in Node.
+- **Tried on 3d4e180cd:** a module that wraps `process.emit`; one that replaces it: the end of its worker is a fault, not silence; late work of `fs.stat`, a Worker, a child process, a PerformanceObserver, a stream and `fetch`.
+- **By hand:** a loop with work left that says it is idle: 10 rows red. What has ended stays counted: 1 row red.
+- **Ran:** `stopped-worker.test.ts`, 76 of 76. The branch joins main without a conflict.
+- **Agreed:** the deferral of `say(true)` stays as a precaution, and "died" for a first call that ends its worker at once is a failure of the harness, not an agreement.
+- **Not run by me:** the gate, Node 22.
