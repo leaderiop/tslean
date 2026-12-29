@@ -37,8 +37,8 @@ export interface AnalyzeArgs {
   oracle?: string
   /** `--lean-replay auto|off` (default `auto`). */
   leanReplay: "auto" | "off"
-  /** `--root <dir>`: the repository providing `TsLean` and `tsl-oracle` (default: the nearest ancestor of the working
-   * directory holding a `lakefile.toml` or `lakefile.lean`, else the working directory). */
+  /** `--root <dir>`: the repository providing `TsLean` and `tsl-oracle` (default: the one that this program
+   * belongs to). */
   root?: string
   /** `--oracle-build-timeout <seconds>`: the bound on each `lake` call of an oracle build (default: the environment
    * variable `TSL_ORACLE_BUILD_TIMEOUT`, else `ORACLE_BUILD_TIMEOUT_SECONDS`). */
@@ -136,10 +136,9 @@ Options:
                          ("disabled"); the TypeScript replay still runs
                          and no oracle is built.
   --root <dir>           The repository providing TsLean and tsl-oracle
-                         (default: the nearest ancestor of the working
-                         directory holding a lakefile.toml or lakefile.lean,
-                         else the working directory): the corpus oracle is
-                         built there, and the generated workspaces of
+                         (default: the one this program belongs to). Its
+                         lakefile and lean-toolchain are run with your
+                         rights: the corpus oracle is built there, and the generated workspaces of
                          --project and --bench require it. A directory that
                          is not this repository gives the reason "--root <dir>
                          has no lakefile.toml (it must be this repository,
@@ -942,7 +941,7 @@ async function analyzeRun(
   //   - the bench: the oracle of the seeded functions, in a temporary workspace of its own.
   // `--oracle` replaces the oracle in every mode; `--lean-replay off` builds nothing.
   const corpusMode = !explicit
-  const repository = resolve(args.root ?? defaultRepositoryRoot(process.cwd()))
+  const repository = resolve(args.root ?? defaultRepositoryRoot())
   const keepWorkspace = args.keepWorkspace === true
   const inProgram = new Set<TsirModule>(program.modules)
   const benchEntries = args.bench ? benchSet() : []

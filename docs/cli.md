@@ -195,17 +195,15 @@ information and never changes a verdict.
   their `.lake` are kept and stdout names each (`analyze: oracle workspace
   kept: <dir>`). A later run never reuses a kept workspace: it always
   generates a new one.
-- `--root <dir>`: the repository providing `TsLean` and `tsl-oracle`. Default:
-  the nearest ancestor of the working directory (itself included) holding a
-  `lakefile.toml` or `lakefile.lean`, else the working directory, so `analyze`
-  finds the repository from any subdirectory of it (`verify` and `drt` take
-  `.`). A directory without a `lakefile.toml` (from outside the repository
-  without `--root`, or a wrong `--root`) is not fatal: every Lean side is
+- `--root <dir>`: the repository providing `TsLean` and `tsl-oracle`. Default,
+  here and for `verify` and `drt`: the repository that this `ts-lean` belongs to,
+  whatever the working directory is. **Name only a repository that you trust:** its
+  `lakefile` and its `lean-toolchain` are run with your rights, outside the wall.
+  A directory without a `lakefile.toml` is not fatal: every Lean side is
   `skipped: "oracle unavailable: --root <dir> has no lakefile.toml (it must be
   this repository, which provides TsLean)"`. The corpus itself is read
   relative to the working directory (`fixtures/`), so a corpus run starts at the
-  repository root; `--project <tsconfig>` runs from anywhere with `--root`
-  naming the repository.
+  repository root; `--project <tsconfig>` runs from anywhere.
 - When a Lean side is skipped for more than one reason, `analyze` names the
   argument with no `tsl-value/0` form (`argument <name> (<path>): <why>`) before
   the translator's refusal (`no oracle entry: <refusal>`): its report is per

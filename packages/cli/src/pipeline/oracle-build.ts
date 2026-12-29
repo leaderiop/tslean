@@ -132,13 +132,14 @@ export async function processProgramOracleAsync(program: OracleProgram, dir: str
 
 const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 
-/** The repository `analyze` builds oracles in when `--root` is not given: the nearest ancestor of `cwd` (itself
- * included) holding a `lakefile.toml` or `lakefile.lean`, else `cwd` (the build then reports `--root <cwd> has no
- * lakefile.toml`, naming the flag). */
-export function defaultRepositoryRoot(cwd: string): string {
-  for (let dir = cwd; ; dir = dirname(dir)) {
+/** The repository that provides `TsLean` when `--root` is not given: the one that this program belongs to, the nearest folder above
+ * `from` (itself included) with a `lakefile.toml` or `lakefile.lean`, else `from` (a build then reports `--root <from> has no
+ * lakefile.toml`, naming the flag). Never one found around the working directory: Lake runs its `lakefile.lean` with the rights of
+ * the user, elan starts the program that its `lean-toolchain` names, and its `TsLean` says what a proof means (T-P6-491). */
+export function defaultRepositoryRoot(from: string = import.meta.dirname): string {
+  for (let dir = from; ; dir = dirname(dir)) {
     if (isFile(join(dir, "lakefile.toml")) || isFile(join(dir, "lakefile.lean"))) return dir
-    if (dirname(dir) === dir) return cwd
+    if (dirname(dir) === dir) return from
   }
 }
 

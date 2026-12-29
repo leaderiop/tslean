@@ -354,9 +354,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   process with that signal. SIGKILL cannot be handled and leaves the
   `tslean-*` directories.
 - **The root.** The repository that provides `TsLean` and `tsl-oracle` is
-  `--root`, by default the nearest ancestor of the working directory
-  (itself included) holding a `lakefile.toml` or `lakefile.lean`, else the
-  working directory. A root with no `lakefile.toml` is not an error of the
+  `--root`, by default the one that the program itself belongs to, and never
+  one found around the working directory (EL-COMP-013 §1.2). A root with no `lakefile.toml` is not an error of the
   run: every Lean side that needed an oracle is `skipped: oracle unavailable:
   --root <dir> has no lakefile.toml (it must be this repository, which
   provides TsLean)`.

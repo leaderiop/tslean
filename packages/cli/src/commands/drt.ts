@@ -12,7 +12,7 @@ import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECON
 import { outsideScopeLines } from "../lean-comparison.ts"
 import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
-import { installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
+import { defaultRepositoryRoot, installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 
 /** `ts-lean drt` (T-P4-05): the differential random testing gate
@@ -95,7 +95,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, fullLimits: false, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, zone: null, zones: false, help: false,
+    out: ".reports/tsl/drt", root: defaultRepositoryRoot(), tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, zone: null, zones: false, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -199,7 +199,8 @@ Options:
                         a build that outlives it is killed: exit 2, "oracle build
                         timed out after <N>s"
   --out <dir>           report directory (default .reports/tsl/drt)
-  --root <dir>          repository root (default .)
+  --root <dir>          repository root (default: the one this program belongs
+                        to); its lakefile and lean-toolchain are run
   --tsir <dir>          TSIR goldens (default ${CORPUS.goldens})
   --verbose             per-function progress on stderr
   --shard <i>/<n>       run shard i of n and write its raw report (used by --jobs)

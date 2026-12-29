@@ -89,7 +89,12 @@ written.
 `ts-lean verify [--gate] [--report <file>] [--digest <file>] [--root <dir>]
 [--lake-root <dir>] [--proofs <LeanLib>]` (the repository corpus) and
 `ts-lean verify --project <tsconfig> [--workspace <dir>] [--namespace <Root>]
-[--proofs <LeanLib> --proof-dir <dir>] …` (any other project, §1.3) run five
+[--proofs <LeanLib> --proof-dir <dir>] …` (any other project, §1.3) use the
+repository `--root`, by default the one that the program itself belongs to; so
+do `drt` and `analyze`. Its lakefile and its `lean-toolchain` are run with the
+rights of the user, outside the wall, and its `TsLean` says what a theorem
+means. So a folder is never taken for it because the command was started there
+(T-P6-491). The two forms run five
 steps, always in this order, and record each as `pass`, `fail` or
 `skipped`. On the corpus:
 

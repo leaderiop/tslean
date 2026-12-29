@@ -1,17 +1,18 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
-import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake, toolchainVersion } from "../src/lean/index.ts"
 import { SCENARIO_FORMAT, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { withLean } from "./support/fake-lake.ts"
+import { PROJECT_TSCONFIG, runCli } from "./support/verify-run.ts"
 
 const recordedTsir = recordings(import.meta.url)
 
@@ -588,16 +589,45 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
   })
 })
 
-describe("`--root` defaults to the repository that holds the lakefile (T-RUN-09)", () => {
-  it("the nearest ancestor of the working directory with a lakefile.toml or lakefile.lean, else the working directory", () => {
+describe("`--root` defaults to the repository that this program belongs to (T-RUN-09, T-P6-491)", () => {
+  it("the nearest folder above a place with a lakefile.toml or lakefile.lean, else that place", () => {
     const repo = temp("tsl-oracle-build-root-")
     mkdirSync(join(repo, "a/b"), { recursive: true })
     writeFileSync(join(repo, "a/lakefile.lean"), "")
     expect(defaultRepositoryRoot(join(repo, "a/b"))).toBe(join(repo, "a"))
     writeFileSync(join(repo, "a/b/lakefile.toml"), "")
     expect(defaultRepositoryRoot(join(repo, "a/b"))).toBe(join(repo, "a/b"))
-    // No lakefile anywhere above: the working directory itself (the build then names `--root <it>`).
+    // No lakefile anywhere above: the place itself (the build then names `--root <it>`).
     expect(defaultRepositoryRoot("/")).toBe("/")
+    expect(defaultRepositoryRoot()).toBe(REPO)
+  })
+
+  it.each([
+    ["analyze", ["analyze", "--project", "app/tsconfig.json", "--out", "out"]],
+    ["verify of a project", ["verify", "--project", "app/tsconfig.json"]],
+    ["verify", ["verify"]],
+    ["drt", ["drt"]],
+  ])("%s in a folder of others calls no Lake there: its `lakefile.lean` and `lean-toolchain` are programs", (_name, argv) => {
+    const theirs = temp("tsl-theirs-")
+    mkdirSync(join(theirs, "app"))
+    for (const [name, text] of Object.entries({
+      "lakefile.toml": 'name = "effect-lean"\n[[lean_lib]]\nname = "TsLean"\n[[lean_lib]]\nname = "TsLeanCorpus"\n[[lean_lib]]\nname = "TsLeanProofs"\n',
+      "lakefile.lean": "import Lake\n",
+      "lean-toolchain": readFileSync(join(REPO, "lean-toolchain"), "utf8"),
+      "app/tsconfig.json": PROJECT_TSCONFIG,
+      // Lean is asked about it, since there is a counterexample.
+      "app/a.ts": "export function f(xs: string[]): number { return xs[0]!.length }\n",
+    })) writeFileSync(join(theirs, name), text)
+    // Says where it was called, and which folders the lakefile there requires.
+    const dir = temp("tsl-lake-")
+    const said = join(dir, "said")
+    writeFileSync(join(dir, "lake"), `#!/bin/sh\npwd >> '${said}'\ngrep '^path' lakefile.toml >> '${said}'\n[ "$1" = env ] && { echo "Lean (version ${toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; }\nexit 1\n`)
+    chmodSync(join(dir, "lake"), 0o755)
+    const run = runCli(argv, theirs, { ...ENV, TSL_LAKE: withLean(join(dir, "lake")) })
+    const calls = readFileSync(said, "utf8")
+    expect(calls.split("\n").some((line) => line === REPO || line.includes(`"${REPO}"`)), run.stdout + run.stderr).toBe(true)
+    // The workspace that we write lies there with the report; it requires our repository.
+    expect(calls.split("\n").filter((line) => line === theirs || line.includes(`"${theirs}"`))).toEqual([])
   })
 
   it("a root that holds no lakefile is named, flag first, as the reason of the corpus oracle and of a program oracle (the exact failure text)", async () => {

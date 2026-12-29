@@ -31,7 +31,7 @@ import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/
 import { corpusTarget, projectTarget } from "../pipeline/target.ts"
 import type { VerifyTarget } from "../pipeline/target.ts"
 import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout } from "../pipeline/drt-corpus.ts"
-import { installInterruptCleanup } from "../pipeline/oracle-build.ts"
+import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
@@ -117,7 +117,7 @@ export interface VerifyArgs {
 }
 
 export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
-  const args: VerifyArgs = { root: ".", proofs: "TsLeanProofs", proofsGiven: false, report: ".reports/tsl/verify/report.json", gate: false, trustProofBuild: false, help: false }
+  const args: VerifyArgs = { root: defaultRepositoryRoot(), proofs: "TsLeanProofs", proofsGiven: false, report: ".reports/tsl/verify/report.json", gate: false, trustProofBuild: false, help: false }
   const valued = new Set(["--root", "--lake-root", "--proofs", "--proof-dir", "--report", "--digest", "--project", "-p", "--workspace", "--namespace", "--lake-timeout"])
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -184,7 +184,9 @@ Options:
                          its sha256 and size, the verdict, the step statuses,
                          the summary, every theorem's status and the register
                          ids), the form the corpus golden is kept in
-  --root <dir>           Repository root holding the corpus and TsLean (default .)
+  --root <dir>           Repository root holding the corpus and TsLean
+                         (default: the one this program belongs to). Its
+                         lakefile and lean-toolchain are run with your rights
   --lake-root <dir>      Lake workspace holding the proof library (default
                          --root; the corpus only). Its packages are built from
                          copies of their sources; nothing in it is changed
