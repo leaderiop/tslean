@@ -66,3 +66,13 @@ A push to `main` that changes only task files, trackers and the list of objectiv
 - **What a list of runs still shows:** GitHub calls a plan run a success like any other. Who asks whether a commit is green has to look at the job `check`, which is skipped there, or at the summary.
 - **Not tried:** the workflow itself. Only GitHub runs it: the first plan push after the landing has to be looked at, with its time.
 - **Not changed:** `.harness/03-spec-validation/README.md` says that CI runs `pnpm check` and nothing else. For a plan push that is no longer so.
+
+### 2026-12-29T04:49Z · obj-O3-rev-409 · after the review of ab8aa09ce4c03d8c2 and the coordinator's order; code at d65b12b14
+Where it differs from the entry above, this one holds.
+- **The hole:** the plan checks left out `tests/lean-canary.test.ts`, which is red when T-P6-502 or T-P6-505 closes. The records had named it, and I had overlooked it in their list. The gate and the sentinel had the same hole.
+- **One command:** `node scripts/plan-checks.mjs` runs `check-plan.mjs --check-trackers` and the five test files that read task files. GitHub calls it, and the `plan-state` row of the gate, there with `--branch <task>…`: the trackers of a branch are old, and the changed files are held against `touches`. 10 to 15 s here.
+- **The list is held by the records:** `check-gate-readers.mjs` is red when a test read a task file and is not in `PLAN_READERS`. Tried on the real records: green as it is, and without `lean-canary` it is red and names it. It runs in every full check and in the gate of a change of tests. A test that lists only the names of the task files, and reads none, is not judged.
+- **The registers and links of spec/ are out:** they read nothing of the plan.
+- **The summary** speaks of "the run of the push that brought it". The last commit with code is found by the same rule as the decision. It says too that **GitHub's badge of a green plan run is a success**: the badge says nothing about the code, only the job `check` does.
+- **`.harness/03-spec-validation/README.md`** says in its three places what a push of task files runs.
+- **Runs:** ci-scope, gate-readers and gate-table 110 of 110, the typecheck; the replay gives 50 and 9 as before. 14 mistakes more are caught. One is not: that `check-gate-readers.mjs` ends with 1 for such a reader has no row, it was seen by hand.
