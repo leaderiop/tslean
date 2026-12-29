@@ -161,4 +161,17 @@ describe("what is said of the users of a changed built-in", () => {
   ])("%s", (_, [lines, writes, lost, more], expected) => {
     expect(saidOf(lines, writes, lost, more)).toEqual(expected)
   })
+
+  // The old search left out the name in the declaration by its place alone, and so the use in the other file.
+  it("a use at the place where another file declares the constant is one like any other", () => {
+    const other = 'import { b } from "./a"\nexport function f(): any { return b }\n'
+    const first = 'import { run } from "pkg"\n'
+    const [declared, used] = [`${first}export const`.length, other.indexOf(" b }\n")]
+    for (const [away, writes] of [[0, "run(Date)"], [1, "run(Date)"], [0, ABS], [1, ABS]] as const) {
+      const pad = `/*${"x".repeat(used - declared - "/**/\n".length + away)}*/`
+      const constant = "export const b: any = [new Date(), Math.abs(1)]"
+      expect(`${first}${pad}\n${constant}`.indexOf(" b:"), "the two names stand at one place").toBe(used + away)
+      expect(saidOf([pad, constant], writes, [], { "a2.ts": other }).map((said) => said.split(" ")[0]), `${writes}, ${String(away)} characters away`).toEqual(["b", "f"])
+    }
+  })
 })
