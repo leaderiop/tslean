@@ -3,9 +3,9 @@ id: T-P6-609
 title: "A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-29T11:39Z
 size: M
 priority: critical-path
 depends_on: [T-P6-543]
