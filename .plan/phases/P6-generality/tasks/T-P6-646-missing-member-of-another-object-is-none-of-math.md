@@ -3,15 +3,17 @@ id: T-P6-646
 title: "A member that may be missing from another object is no use of a changed `Math`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T19:11Z
 size: S
 priority: normal
 depends_on: [T-P6-574, T-P6-568]
 human_gate: null
 touches:
   - "packages/front/src/lower/changed-built-in.ts"
+  - "packages/front/src/lower/built-in-writes.ts"
+  - "packages/front/src/lower/built-in-source.ts"
   - "packages/front/test/changed-built-in.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
   - "packages/front/test/support/changed-built-in-programs.ts"
