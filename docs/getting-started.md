@@ -88,7 +88,7 @@ verify: build: pass — lake build TsLeanProject MyProofs: ok
 verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
 verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
   v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · never compared with Node: the project has no DRT report · assumptions a:realm.1 … c:callers
-    double_two: PROVEN · rests on a:realm.1 … c:callers · every caller of double passes values of the declared types
+    double_two: PROVEN · rests on a:realm.1 … (the program runs as the model takes it to: …), c:callers (every caller passes values of the declared types) · every caller of double passes values of the declared types · the model may stop where Node does not, and says nothing of Node there (double) · about a function never compared with Node: …
 verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)
 verify: verdict pass
 ```
@@ -108,6 +108,13 @@ same as in the JSON report. For example,
 realm: built-ins are unmodified, there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends
 on.
+
+Read the end of the row too. The model stops at what it does not hold, such as
+`xs[0]!` of an empty list, where Node throws and may go on in a `catch`. So a
+theorem like `run (f []) ≠ some (.ok 1)` can be proven only because the model
+stopped, while Node answers 1. Such a theorem says `MAY BE FALSE IN NODE` in its
+row, and has the boundary `stop-unseen` in the JSON report. To get rid of it,
+say what the call gives (`run (f []) = some (.ok 1)`), not what it does not.
 
 A theorem says nothing about a call that breaks the types: TypeScript does not
 check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass

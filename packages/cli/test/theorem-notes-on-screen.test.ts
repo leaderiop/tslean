@@ -1,0 +1,211 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { beforeAll, describe, expect, it } from "vitest"
+import { textSummary, validateReport } from "../src/commands/verify.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { TheoremBoundary } from "../src/claims.ts"
+import { ASSUMPTION_WORDS, BOUNDARY_WORDS } from "../src/theorem-words.ts"
+import type { AssumptionKind } from "../src/theorem-words.ts"
+import { realmReliance, tslC3 } from "../src/tsl-c3.ts"
+import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+
+/* T-P6-593: who reads only the screen does not take a theorem about the model for one about Node. Every theorem below is true in Lean
+ * and PROVEN. The model stops in `caught` and `tag` for the arguments used here, and Node answers 1. */
+
+removeScratch()
+
+const TS = `type Item = { readonly k: "item"; readonly tag: string }
+type S = Item | { readonly k: "gap" }
+const isItem = (s: S): s is Item => s.k.length > 0
+const tagLength = (s: S): number => (isItem(s) ? s.tag.length : 0)
+export function tag(s: S): number { try { return tagLength(s) } catch { return 1 } }
+const size = (xs: readonly string[]): number => xs[0]!.length
+export function caught(xs: readonly string[]): number { try { return size(xs) } catch { return 1 } }
+export const half = (x: number): number => x / 2
+export function thrower(x: number): number { if (x > 1) throw new Error("no"); return x }
+export const apply = (f: (n: number) => number): number => f(1)
+export const same = (s: string): string => s
+`
+
+const PRELUDE = `import TsLeanProject
+open TsLean TsLeanProject
+namespace P
+abbrev R := JsResult JsString JsNum
+def one : JsNum := .int 1
+def two : R := A.half (.int 4)
+def stopped : R := A.caught []
+def Never (r : R) : Prop := run r ≠ some (.ok one)
+def Answers (r : R) (n : JsNum) : Prop := run r = some (.ok n)
+inductive Kept : Prop where
+  | intro : run stopped ≠ some (.ok one) → Kept
+def orOne (r : R) : JsNum := match run r with
+  | some (.ok n) => n
+  | _ => one
+structure Box where
+  inner : R
+  sound : True
+theorem sound (_ : R) : True := .intro
+noncomputable def twoIf (p : Prop) : JsNum := open Classical in if p then .int 2 else one
+def gone : R := ExceptT.mk (some (.error (.model .unsupported)))
+def catching : Bind (JsResult JsString) := ⟨fun r next => match run r with
+  | some (.ok n) => next n
+  | _ => ExceptT.mk none⟩
+${Array.from({ length: 14 }, (_, k) => `def Twice${k} : Prop := ${k === 0 ? "Answers two (.int 2)" : `Twice${k - 1} ∧ Twice${k - 1}`}\ntheorem twice${k} : Twice${k} := ${k === 0 ? "rfl" : `⟨twice${k - 1}, twice${k - 1}⟩`}\n`).join("")}`
+
+/** Each theorem without its name. These say that a call answered, or have nothing in them that can stop: Node has them where the model does. */
+const HOLDS: Readonly<Record<string, string>> = {
+  value: ": run two = some (.ok (.int 2)) := rfl",
+  value_pure: ": two = pure (.int 2) := rfl",
+  value_first: ": some (.ok (.int 2)) = run two := rfl",
+  value_exists: ": ∃ n, run two = some (.ok n) ∧ n ≠ one := ⟨.int 2, rfl, by decide⟩",
+  value_is_ok: ": isOk two := ⟨.int 2, rfl⟩",
+  value_definition: ": Answers two (.int 2) := rfl",
+  value_let: ": let r := two; run r = some (.ok (.int 2)) := rfl",
+  thrown: ": ∃ e, run (A.thrower (.int 2)) = some (.error (.thrown e)) := ⟨_, rfl⟩",
+  both: ": run two = some (.ok (.int 2)) ∧ run (A.thrower one) = some (.ok one) := ⟨rfl, rfl⟩",
+  one_of_two: ": run two = some (.ok (.int 2)) ∨ run two = some (.ok (.int 3)) := .inl rfl",
+  of_a_list: "(s : JsString) (xs : List JsString) (h : xs = []) : xs.length = 0 ∧ run two = some (.ok (.int 2)) := ⟨by simp [h], rfl⟩",
+  block: ": run (do let a ← two; A.half a) = some (.ok one) := rfl",
+  block_map: ": run ((fun n => n) <$> two) = some (.ok (.int 2)) := rfl",
+  block_run: ": ExceptT.run two = some (.ok (.int 2)) := rfl",
+  in_a_structure: ": run (Box.mk two (sound two)).inner = some (.ok (.int 2)) := rfl",
+  no_stop_to_catch: ": run two = some (.ok (.int 2)) ∧ run (TsLean.tryCatch (pure one : R) (fun _ => pure one)) ≠ some (.ok (.int 2)) := ⟨rfl, by decide⟩",
+  given: ": run (A.apply (fun n => pure n) : R) = some (.ok one) := rfl",
+  given_any: "(f : JsNum → R) : 1 = 1 ∨ run (A.apply f) = some (.ok one) := .inl rfl",
+  assumed_not: "(h : run stopped ≠ some (.ok one)) : run two = some (.ok (.int 2)) := rfl",
+  assumed_never: ": Never stopped → 1 = 1 := fun _ => rfl",
+  large: ": Twice6 := twice6",
+}
+/** These are true of the model because it stopped, or could be. */
+const NOTED: Readonly<Record<string, string>> = {
+  caught_never_one: ": run (A.caught [] : R) ≠ some (.ok one) := by decide",
+  tag_never_one: ": run (A.tag (.gap {}) : R) ≠ some (.ok one) := by decide",
+  not_one: ": ¬ run stopped = some (.ok one) := by decide",
+  to_false: ": run stopped = some (.ok one) → False := by decide",
+  never_definition: ": Never stopped := by unfold Never; decide",
+  never_inductive: ": Kept := .intro (by decide)",
+  not_isOk: ": ¬ isOk stopped := by intro ⟨_, h⟩; cases h",
+  differs: ": run stopped ≠ run two := by decide",
+  same_stop: ": run stopped = run (A.size [] : R) := rfl",
+  stop_said: ": run stopped = some (.error (.model .unsupported)) := rfl",
+  some_error: ": ∃ e, run stopped = some (.error e) := ⟨_, rfl⟩",
+  one_or_not: ": run stopped = some (.ok one) ∨ run stopped ≠ some (.ok one) := .inr (by decide)",
+  both_or_not: ": run two = some (.ok (.int 2)) ∧ run stopped ≠ some (.ok one) := ⟨rfl, by decide⟩",
+  said_of_a_fault: ": 1 = 2 → run stopped = some (.error (Classical.choice ⟨.thrown ⟨#[]⟩⟩)) := fun h => absurd h (by decide)",
+  exists_in_a_type: ": ∃ _ : PLift (orOne stopped = one), 1 = 1 := ⟨⟨rfl⟩, rfl⟩",
+  not_exists_in_a_type: ": ¬ ∃ _ : PLift (orOne stopped ≠ one), 1 = 1 := fun ⟨⟨h⟩, _⟩ => h rfl",
+  gone_never_one: ": run two = some (.ok (.int 2)) ∧ run gone ≠ some (.ok one) := ⟨rfl, by decide⟩",
+  any_gone_never_one: "(e : ModelError) : run two = some (.ok (.int 2)) ∧ run (ExceptT.mk (some (.error (.model e))) : R) ≠ some (.ok one) := ⟨rfl, by intro h; cases h⟩",
+  iff: ": run stopped = some (.ok one) ↔ 1 = 2 := by decide",
+  assumed_answer: "(h : run stopped = some (.ok one)) : 1 = 2 := by revert h; decide",
+  assumed_answer_inside: ": 1 = 1 ∧ (Answers stopped one → 1 = 2) := ⟨rfl, by unfold Answers; decide⟩",
+  assumed_not_never: ": ¬ Never two → 1 = 1 := fun _ => rfl",
+  assumed_of_all: "(h : ∀ f : JsNum → R, run (A.apply f) ≠ some (.ok one)) : 1 = 1 := rfl",
+  some_function: ": ∃ f : JsNum → R, run (A.apply f) = some (.ok one) := ⟨fun n => pure n, rfl⟩",
+  function_of_any: "(f : JsNum → R) : f one = f one ∧ run two = some (.ok (.int 2)) := ⟨rfl, rfl⟩",
+  some_program: ": ∃ r : R, r = stopped ∧ 1 = 1 := ⟨_, rfl, rfl⟩",
+  in_a_type: "(n : { n : JsNum // run stopped = some (.ok n) }) : 1 = 2 := by obtain ⟨_, h⟩ := n; cases h",
+  looked_at: ": orOne stopped = one := rfl",
+  looked_at_in_argument: ": run (A.thrower (orOne stopped)) = some (.ok one) := rfl",
+  looked_at_in_function: ": run (A.apply (fun n => match run stopped with | some (.ok m) => pure m | _ => pure n) : R) = some (.ok one) := rfl",
+  looked_at_in_answer: ": run (A.thrower one) = some (.ok (orOne stopped)) := rfl",
+  looked_at_by_recursor: "(f : JsFault JsString) : run two = some (.ok (.int 2)) ∧ run (JsFault.rec (motive := fun _ => R) (fun _ => pure one) (fun _ => pure one) f) = some (.ok one) := ⟨rfl, by cases f <;> rfl⟩",
+  looked_at_as_a_claim: ": run (A.thrower (twoIf (isOk (A.caught [] : R)))) = some (.ok one) := by have h : ¬ isOk (A.caught [] : R) := (by intro ⟨_, h⟩; cases h); simp only [twoIf, if_neg h]; rfl",
+  looked_at_by_toolchain: ": ((run stopped).filter (fun _ => false)).or (some (.ok one)) = some (.ok one) := rfl",
+  looked_at_by_cases: ": (JsFault.casesOn (motive := fun _ => R) (.model .unsupported : JsFault JsString) (fun _ => pure one) (fun _ => pure one) : R) = pure one ∧ run two = some (.ok (.int 2)) := ⟨rfl, rfl⟩",
+  looked_at_by_instance: ": @Bind.bind (JsResult JsString) catching JsNum JsNum two (fun n => A.half n) = pure one := rfl",
+  too_large: ": Twice13 := twice13",
+}
+interface Theorem { readonly name: string; readonly status: string; readonly boundaries: readonly TheoremBoundary[]; readonly assumptions: readonly string[] }
+interface Document { readonly verdict: string; readonly theorems: readonly Theorem[]; readonly assumptions: readonly { readonly id: string; readonly kind: AssumptionKind }[] }
+let report: Document
+let printed: readonly string[] = []
+let project = ""
+
+beforeAll(async () => {
+  const dir = tempDir("tsl-theorem-notes-")
+  const proofDir = join(dir, "proofs")
+  mkdirSync(proofDir)
+  project = tsProject({ "a.ts": TS })
+  writeFileSync(join(proofDir, "P.lean"), `${PRELUDE}${Object.entries({ ...HOLDS, ...NOTED }).map(([name, lean]) => `theorem ${name} ${lean}\n`).join("")}end P\n`)
+  const out = join(dir, "report.json")
+  const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "P", "--proof-dir", proofDir], processToolchain(resolveLake()))
+  printed = run.stdout.split("\n")
+  report = JSON.parse(readFileSync(out, "utf8")) as Document
+}, 600000)
+
+const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `P.${name}`)!
+/** The rows of a theorem: one below each declaration that it is about. */
+const rowsOf = (name: string): readonly string[] => printed.filter((l) => l.startsWith(`    ${name}: `))
+const summary = (doc: object, gate: boolean): readonly string[] =>
+  textSummary(doc as Record<string, unknown>, gate, tslC3([]), realmReliance([], [])).split("\n")
+
+describe("a theorem about the model beside Node (T-P6-593)", () => {
+  it("Node answers 1 where the model stops", async () => {
+    const js = (await import(join(project, "a.ts"))) as { caught: (xs: readonly string[]) => number; tag: (s: { k: string }) => number }
+    expect([js.caught([]), js.tag({ k: "gap" })]).toEqual([1, 1])
+  })
+
+  it("every theorem of the rows is true of the model, and the report is valid", () => {
+    expect(report.verdict, printed.join("\n")).toBe("pass")
+    expect(validateReport(report)).toEqual([])
+    expect(Object.keys({ ...HOLDS, ...NOTED }).filter((name) => theorem(name)?.status !== "PROVEN")).toEqual([])
+  })
+
+  it.each([...Object.keys(HOLDS).map((n) => [n, false] as const), ...Object.keys(NOTED).map((n) => [n, true] as const)])("%s: may be false in Node: %s", (name, noted) => {
+    expect(theorem(name).boundaries).toEqual(["model-fault", ...(noted ? ["stop-unseen"] : []), "not-compared"])
+    expect(rowsOf(`P.${name}`).length).toBeGreaterThan(0)
+    for (const row of rowsOf(`P.${name}`)) expect(row.includes("MAY BE FALSE IN NODE"), row).toBe(noted)
+  })
+
+  it("the row names the functions in which the model may stop", () => {
+    expect(rowsOf("P.caught_never_one")[0]).toContain(`${BOUNDARY_WORDS["model-fault"]} (caught, size)`)
+  })
+
+  it("without the table, each boundary has a line, and the theorems that may be false in Node are named", () => {
+    const lines = summary(report, true)
+    expect(lines.filter((l) => l.startsWith("    "))).toEqual([])
+    const line = lines.find((l) => l.includes("boundary stop-unseen"))!
+    const names = report.theorems.filter((t) => t.boundaries.includes("stop-unseen")).map((t) => t.name)
+    expect(names).toContain("P.caught_never_one")
+    expect(line).toBe(`verify: ${names.length} of ${report.theorems.length} theorems, boundary stop-unseen: ${BOUNDARY_WORDS["stop-unseen"]}: ${names.join(", ")}`)
+    for (const b of ["model-fault", "not-compared"] as const) expect(lines.some((l) => l.endsWith(`boundary ${b}: ${BOUNDARY_WORDS[b]}`))).toBe(true)
+    expect(lines.some((l) => l.includes("fidelity-refuted"))).toBe(false)
+    expect(lines.some((l) => l.includes("b:proof-library-build"))).toBe(true)
+  })
+
+  it("a report with a boundary of no kind, or with stop-unseen alone, is refused", () => {
+    const edited = (boundaries: readonly string[]) => validateReport({ ...report, theorems: report.theorems.map((t, i) => (i === 0 ? { ...t, boundaries } : t)) }).filter((p) => p.includes("boundaries"))
+    expect(edited(["model-fault", "other"])).toEqual([expect.stringContaining("boundaries: other is not model-fault or ")])
+    expect(edited(["stop-unseen"])).toEqual(expect.arrayContaining([expect.stringContaining("boundaries: stop-unseen without model-fault")]))
+  })
+})
+
+/* The kinds are the keys of the two tables, whose types are the ones of the report: a new kind has to have words to compile. */
+describe("whatever the report file says of a theorem is on the screen", () => {
+  const first = (): Theorem => report.theorems[0]!
+  const rowWith = (over: Partial<Theorem>, register: Document["assumptions"] = []): string => {
+    const name = first().name
+    const doc = { ...report, assumptions: [...report.assumptions, ...register], theorems: [{ ...first(), ...over }] }
+    return summary({ ...doc, declarations: [] }, false).find((l) => l.startsWith(`    ${name}: `))!
+  }
+  it.each(Object.keys(BOUNDARY_WORDS) as TheoremBoundary[])("the boundary %s", (b) => {
+    expect(BOUNDARY_WORDS[b].length).toBeGreaterThan(20)
+    expect(rowWith({ boundaries: [b] })).toContain(` · ${BOUNDARY_WORDS[b]}`)
+    expect(rowWith({ boundaries: [] })).not.toContain(BOUNDARY_WORDS[b])
+  })
+  it.each(Object.keys(ASSUMPTION_WORDS) as AssumptionKind[])("the assumption %s", (kind) => {
+    const register = [{ id: "x:1", kind }, { id: "x:2", kind }]
+    expect(ASSUMPTION_WORDS[kind].length).toBeGreaterThan(20)
+    expect(rowWith({ assumptions: ["x:1", "x:2"] }, register)).toContain(`rests on x:1 x:2 (${ASSUMPTION_WORDS[kind]})`)
+  })
+  it("no two kinds have the same words", () => {
+    const words = [...Object.values(BOUNDARY_WORDS), ...Object.entries(ASSUMPTION_WORDS).filter(([k]) => k !== "exact").map(([, w]) => w)]
+    expect(new Set(words).size).toBe(words.length)
+  })
+  it("the kinds of the committed report of the corpus are among them", () => {
+    const doc = JSON.parse(readFileSync(join(REPO, ".reports/tsl/verify/report.json"), "utf8")) as Document
+    expect(doc.assumptions.map((a) => a.kind).filter((k) => !Object.hasOwn(ASSUMPTION_WORDS, k))).toEqual([])
+    expect(doc.theorems.flatMap((t) => t.boundaries).filter((b) => !Object.hasOwn(BOUNDARY_WORDS, b))).toEqual([])
+  })
+})

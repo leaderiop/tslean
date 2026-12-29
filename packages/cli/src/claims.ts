@@ -13,6 +13,7 @@
  */
 import { CALLERS_ID } from "./caller-inputs.ts"
 import { stopsProblems } from "./model-stops.ts"
+import { BOUNDARY_WORDS } from "./theorem-words.ts"
 import type { ModelStop } from "./model-stops.ts"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
@@ -332,6 +333,14 @@ export function theoremBoundaries(
 /** T-P6-411: a theorem about a function that was never compared with Node keeps its level, since it holds of the Lean model,
  * and gains this boundary: nothing checked that the model answers as the TypeScript does. It does not fail a verdict. */
 export const NOT_COMPARED_BOUNDARY = "not-compared"
+
+/** T-P6-429: the model may stop in a declaration that the theorem reaches. */
+export const MODEL_FAULT_BOUNDARY = "model-fault"
+/** T-P6-593: with `model-fault`, a statement that can be true of the model because it stopped, and false of Node (`run (f x) ≠ some (.ok 1)`). */
+export const STOP_UNSEEN_BOUNDARY = "stop-unseen"
+
+/** Each has its words on the screen (theorem-words.ts). */
+export type TheoremBoundary = typeof MODEL_FAULT_BOUNDARY | typeof STOP_UNSEEN_BOUNDARY | typeof FIDELITY_REFUTED_BOUNDARY | typeof NOT_COMPARED_BOUNDARY
 
 /** The declarations of `functions` that no comparison with Node reached: not compared themselves, and called by no compared one.
  * `deps`: what each declaration calls. A comparison that ran a declaration of a module that changed since (`isStale`), itself or
@@ -1585,11 +1594,12 @@ function moduleCoverageViolations(
   return out
 }
 
-const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_REFUTED_BOUNDARY, NOT_COMPARED_BOUNDARY])
+const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(Object.keys(BOUNDARY_WORDS))
 
 /** F3: a theorem's trust lists are bound to what the document records. `about` names declarations of the document,
  * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
- * `model-fault` / `fidelity-refuted` / `not-compared` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
+ * `model-fault` / `fidelity-refuted` / `not-compared` / `stop-unseen` only (`model-fault` iff a declaration the theorem reaches has a
+ * modelFault; `stop-unseen` only with it, and what verify read of the statement is not in the document),
  * `assumed` is the union of the assumptions of the declarations it reaches, `c:callers` where one of them is a constant
  * that a wrong value could change, plus theorem-scoped
  * `external-hypothesis` register entries. The latter cannot be bound: the document does not embed the Lean
@@ -1631,6 +1641,7 @@ function theoremBindingViolations(
       const fault = reached.some((r) => r.modelFault !== "none")
       if (t.boundaries.includes("model-fault") !== fault) out.push(`${here}.boundaries: ${fault ? "missing" : "carries"} model-fault (re-derived from the modelFault of the declarations it reaches)`)
       if (t.boundaries.includes("model-fault")) modelFaultUsed = true
+      else if (t.boundaries.includes(STOP_UNSEEN_BOUNDARY)) out.push(`${here}.boundaries: ${STOP_UNSEEN_BOUNDARY} without model-fault`)
       if (new Set(t.assumed).size !== t.assumed.length || t.assumed.join("\u0000") !== [...t.assumed].sort(byString).join("\u0000")) out.push(`${here}.assumed: not sorted and unique`)
       const want = new Set(reached.flatMap((r) => r.assumed.map((a) => a.register)))
       // It is of the run and not of a declaration: every theorem of the run rests on it, or none.

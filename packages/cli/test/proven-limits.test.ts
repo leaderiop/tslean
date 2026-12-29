@@ -373,9 +373,9 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
     })
 
     it("the printed report says both", () => {
-      expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types\n/)
+      expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types · about a function never compared with Node/)
       expect(printed).toContain("verify: assumed of 18 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
-      expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · rests on .*c:callers.* · no wrong value changes kept\n/)
+      expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · rests on .*c:callers.* · no wrong value changes kept( · |\n)/)
       expect(printed).toMatch(/verify: a wrong value could also change 3 constants that hold an object \(kept, shown, table\)\. It could come through \d+ declarations, and every theorem .*: .*\bput, run\b.*\n/)
     })
 

@@ -10,8 +10,8 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
-import type { InputDomainEvidence } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, judgeAssumption, judgeInputDomain, comparedThrough, judgeTheorem } from "../claims.ts"
+import type { InputDomainEvidence, TheoremBoundary } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput, CallerState } from "../caller-inputs.ts"
 import { comparisonProblems, comparisonText, comparisonsOf } from "../node-comparison.ts"
@@ -35,6 +35,8 @@ import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/orac
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
+import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines } from "../theorem-words.ts"
+import type { AssumptionKind } from "../theorem-words.ts"
 import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
 
@@ -240,9 +242,12 @@ export interface ReportStep {
   readonly failures: readonly ReportFailure[]
 }
 
+/** The build of a proof library runs its code (EL-COMP-013 §3). */
+const PROOF_BUILD_ID = "b:proof-library-build"
+
 interface RegisterEntry {
   id: string
-  kind: string
+  kind: AssumptionKind
   statement: string
   scope: "module" | "declaration" | "theorem"
   modules: string[]
@@ -664,7 +669,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       reads,
       hides: t.hides,
       full: t.full,
-      boundaries: [...(fault ? ["model-fault"] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
+      boundaries: [...(fault ? [MODEL_FAULT_BOUNDARY] : []), ...(fault && !t.inNode ? [STOP_UNSEEN_BOUNDARY] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
       statement: t.statement,
     }
   })
@@ -697,7 +702,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
   if (theorems.length > 0 && ctx.proofBuild?.wall !== false) {
     addRegister({
-      id: "b:proof-library-build",
+      id: PROOF_BUILD_ID,
       kind: "model-boundary",
       statement: ctx.proofBuild !== null ? `building the proof library ${proofs ?? ""} ran the code of the packages ${ctx.proofBuild.packages.join(", ")} behind a wall (bwrap): it could write only the compiled files of its own package. The libraries of one package can change each other. A compiled file that is no valid Lean data could still steer the program that reads it, which runs behind the same wall` : `building the proof library ${proofs ?? ""} runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source`,
       scope: "theorem",
@@ -949,6 +954,9 @@ export function validateReport(report: unknown): string[] {
     })
     if (Array.isArray(t.hides) && (t.hides.length > 0) !== (typeof t.full === "string")) problems.push(`${at}.full: the statement in full belongs to one that hides something`)
     strArr(`${at}.boundaries`, t.boundaries)
+    const bounds = Array.isArray(t.boundaries) ? t.boundaries.map(String) : []
+    for (const b of bounds) if (!Object.hasOwn(BOUNDARY_WORDS, b)) problems.push(`${at}.boundaries: ${b} is not ${Object.keys(BOUNDARY_WORDS).join(" or ")}`)
+    if (bounds.includes(STOP_UNSEEN_BOUNDARY) && !bounds.includes(MODEL_FAULT_BOUNDARY)) problems.push(`${at}.boundaries: ${STOP_UNSEEN_BOUNDARY} without ${MODEL_FAULT_BOUNDARY}`)
     str(`${at}.statement`, t.statement)
     if (!Array.isArray(t.hypotheses)) problems.push(`${at}.hypotheses: not an array`)
     else t.hypotheses.forEach((h, j) => {
@@ -985,8 +993,11 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
-    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly boundaries: readonly string[] }[]
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : t.assumptions.join(" ")}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}`]))
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly boundaries: readonly TheoremBoundary[] }[]
+    const kindOf = new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.kind]))
+    const declOf = new Map((report.declarations as readonly DeclRow[]).map((d) => [d.id, d]))
+    const stopping = (about: readonly string[]): string[] => [...new Set(about.flatMap((id) => [id, ...(declOf.get(id)?.deps ?? [])]))].filter((id) => (declOf.get(id)?.modelFault ?? "none") !== "none").sort(byString).map(idName)
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
@@ -1016,6 +1027,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (t.hides.length === 0) continue
     lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
+  lines.push(...boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
+  if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) {
     lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)

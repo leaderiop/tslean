@@ -387,7 +387,8 @@ produced for another TSIR (stale, per module), lists contradictions and the
 `fidelity-refuted` boundary, and fails its verdict on any of them. A theorem
 about a function that was never compared with Node stays PROVEN and gets the
 boundary `not-compared`: it holds of the Lean model, which nothing checked
-against your TypeScript there. Two runs on
+against your TypeScript there. One that may be true only because the model
+stopped gets `stop-unseen`; the command names each of them. Two runs on
 the same inputs write identical bytes. The `bench.entries` of an smt report made
 with `--bench` are checked (a forged entry fails the verdict) but not listed: the
 seeded functions are not declarations of the verified program (EL-COMP-013

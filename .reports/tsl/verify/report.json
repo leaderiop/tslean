@@ -35763,7 +35763,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -35813,7 +35814,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -35863,7 +35865,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -35913,7 +35916,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -35963,7 +35967,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36013,7 +36018,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36063,7 +36069,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36113,7 +36120,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36163,7 +36171,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36213,7 +36222,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36271,7 +36281,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36329,7 +36340,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36379,7 +36391,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36453,7 +36466,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -36741,7 +36755,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/class-service-port.ts#Directory.findUser",
@@ -37360,7 +37375,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37409,7 +37425,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37449,7 +37466,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37506,7 +37524,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37555,7 +37574,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37604,7 +37624,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37661,7 +37682,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37710,7 +37732,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37799,7 +37822,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37888,7 +37912,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37937,7 +37962,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -37977,7 +38003,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38034,7 +38061,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38074,7 +38102,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38123,7 +38152,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38163,7 +38193,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38269,7 +38300,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38318,7 +38350,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38463,7 +38496,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38552,7 +38586,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38666,7 +38701,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -38731,7 +38767,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -39230,7 +39267,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -39390,7 +39428,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -40762,7 +40801,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -40800,7 +40840,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead",
@@ -41062,7 +41103,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -41748,7 +41790,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -41856,7 +41899,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -41984,7 +42028,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareShapes",
@@ -42066,7 +42111,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareShapes",
@@ -42308,7 +42354,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareShapes",
@@ -42367,7 +42414,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareShapes",
@@ -42496,7 +42544,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#isStrictPrefix"
@@ -42732,7 +42781,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#samePath"
@@ -42896,7 +42946,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#parseFieldPath",
@@ -42953,7 +43004,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#parseFieldPath",
@@ -43260,7 +43312,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/group-by-head.ts#groupByHead"
@@ -43994,7 +44047,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44093,7 +44147,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44200,7 +44255,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44245,7 +44301,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44299,7 +44356,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44406,7 +44464,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -44453,7 +44512,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -45528,7 +45588,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -45620,7 +45681,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -45667,7 +45729,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -45723,7 +45786,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenAll",
@@ -45927,7 +45991,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -46015,7 +46080,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -46140,7 +46206,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -46569,7 +46636,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -46642,7 +46710,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -47087,7 +47156,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47131,7 +47201,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47175,7 +47246,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47219,7 +47291,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47263,7 +47336,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47307,7 +47381,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -47369,7 +47444,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -47563,7 +47639,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -47609,7 +47686,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -47718,7 +47796,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -47819,7 +47898,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepth",
@@ -48024,7 +48104,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48068,7 +48149,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48121,7 +48203,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48198,7 +48281,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48242,7 +48326,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48286,7 +48371,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -48525,7 +48611,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -48576,7 +48663,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -48678,7 +48766,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -48763,7 +48852,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -48822,7 +48912,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -48932,7 +49023,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -49015,7 +49107,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -49082,7 +49175,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -49141,7 +49235,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -49278,7 +49373,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -49322,7 +49418,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -49417,7 +49514,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -49454,7 +49552,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [],
       "externals": [],
@@ -49658,7 +49757,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [],
       "externals": [],
@@ -49761,7 +49861,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [],
       "externals": [],
@@ -49873,7 +49974,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [],
       "externals": [],
@@ -51337,7 +51439,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -51615,7 +51718,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -51674,7 +51778,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -51974,7 +52079,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -52536,7 +52642,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -52818,7 +52925,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -52894,7 +53002,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -53255,7 +53364,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -53312,7 +53422,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -53443,7 +53554,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -53641,7 +53753,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -53698,7 +53811,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -53763,7 +53877,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -54090,7 +54205,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -54178,7 +54294,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -54278,7 +54395,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54376,7 +54494,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54416,7 +54535,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54465,7 +54585,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54674,7 +54795,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54794,7 +54916,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54892,7 +55015,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -54997,7 +55121,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -55109,7 +55234,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -55292,7 +55418,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-eval.ts#evaluateMExpr"
@@ -55863,7 +55990,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-refs.ts#referencesTag"
@@ -55943,7 +56071,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-refs.ts#referencesTag"
@@ -55992,7 +56121,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-refs.ts#referencesTag"
@@ -56756,7 +56886,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#everyMatch",
@@ -56799,7 +56930,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -56841,7 +56973,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#fieldMatch",
@@ -56884,7 +57017,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -56992,7 +57126,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth",
@@ -57035,7 +57170,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -57604,7 +57740,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isBoundedValue"
@@ -57721,7 +57858,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isBoundedValue"
@@ -57905,7 +58043,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isInvalidPermits",
@@ -57984,7 +58123,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isValidPermits"
@@ -58282,7 +58422,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -58336,7 +58477,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -58390,7 +58532,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -58447,7 +58590,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -58503,7 +58647,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -58614,7 +58759,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -60535,7 +60681,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-field-options.ts#fieldsKey",
@@ -61123,7 +61270,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/policy-history-options.ts#fieldsKey",
@@ -62140,7 +62288,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#evalAll2",
@@ -62189,7 +62338,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#compileLeaf",
@@ -62232,7 +62382,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainAll2",
@@ -62294,7 +62445,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#evalAny2",
@@ -62343,7 +62495,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#compileLeaf",
@@ -62386,7 +62539,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainAny2",
@@ -62481,7 +62635,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#evalMatcher",
@@ -62526,7 +62681,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#compileLeaf",
@@ -62606,7 +62762,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainAll2",
@@ -62679,7 +62836,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainAny2",
@@ -62751,7 +62909,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare"
@@ -62797,7 +62956,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare"
@@ -62836,7 +62996,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare"
@@ -62890,7 +63051,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare"
@@ -62929,7 +63091,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare",
@@ -62996,7 +63159,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainAll2",
@@ -63081,7 +63245,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#evalMatcher",
@@ -63130,7 +63295,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#compileLeaf",
@@ -63173,7 +63339,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-agreement.ts#explainCompare",
@@ -63496,7 +63663,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63578,7 +63746,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63628,7 +63797,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63710,7 +63880,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63751,7 +63922,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63883,7 +64055,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -63965,7 +64138,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64015,7 +64189,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64073,7 +64248,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64131,7 +64307,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64189,7 +64366,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64313,7 +64491,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64363,7 +64542,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64413,7 +64593,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -64594,7 +64775,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -64644,7 +64826,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -64702,7 +64885,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -64760,7 +64944,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -64818,7 +65003,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -64944,7 +65130,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree",
@@ -64995,7 +65182,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65045,7 +65233,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65095,7 +65284,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65276,7 +65466,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65440,7 +65631,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65531,7 +65723,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65572,7 +65765,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65613,7 +65807,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -65704,7 +65899,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -66128,7 +66324,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -66169,7 +66366,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -68813,7 +69011,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/schema-struct-widening.ts#describeSignature"
@@ -68907,7 +69106,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/schema-struct-widening.ts#describeSignature"
@@ -70206,7 +70406,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/security-label.ts#join"
@@ -70761,7 +70962,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/security-label.ts#covers"
@@ -70824,7 +71026,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/service-port.ts#activate"
@@ -71282,7 +71485,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
@@ -71719,7 +71923,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -71777,7 +71982,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -71836,7 +72042,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72135,7 +72342,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72194,7 +72402,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72443,7 +72652,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72491,7 +72701,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72595,7 +72806,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72643,7 +72855,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72700,7 +72913,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72748,7 +72962,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72853,7 +73068,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -72903,7 +73119,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/simplify-policy.ts#flattenAllOf",
@@ -73466,7 +73683,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73521,7 +73739,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73577,7 +73796,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73633,7 +73853,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73721,7 +73942,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73768,7 +73990,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -73824,7 +74047,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -74104,7 +74328,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/visible-fields.ts#unionFields"
@@ -74143,7 +74368,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/visible-fields.ts#unionFields"
@@ -74485,7 +74711,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "stop-unseen"
       ],
       "callers": [
         "v:apps/void-and-return-record.ts#fieldsKey"

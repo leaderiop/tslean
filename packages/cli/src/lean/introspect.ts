@@ -34,6 +34,7 @@
  *   (a syntactic over-approximation: nothing means no path exists).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
+import { ANSWERS_LEAN } from "./answers.ts"
 import { INSPECT_LEAN } from "./inspect.ts"
 import { AUDIT_LEAN, KERNEL_AUDIT_LEAN, parseAudits } from "./kernel-audit.ts"
 import type { AuditFinding } from "./kernel-audit.ts"
@@ -66,6 +67,7 @@ ${introspectionLean(proofLib, corpusNames, root, refused)}
 /** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it. */
 export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string, refused: readonly string[] = []): string {
   return `${SHOWN_LEAN}
+${ANSWERS_LEAN}
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -368,8 +370,8 @@ def inLibraries (env : Environment) (n : Name) : Bool :=
 fault in it? There is one in \`JsResult\`, the type of what a function of the program gives.
 The definitions and the fields of the types it names are followed. A function
 with any other result is total in Lean (the offsets of a time zone). \`none\`: a
-type on the way has no definition. -/
-partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run do
+type on the way has no definition. \`follow\`: the libraries whose definitions are followed. -/
+partial def canHoldStop (env : Environment) (e : Expr) (follow : Name → Bool := inLibraries env) : Option Bool := Id.run do
   let mut seen : NameSet := {}
   let mut followed := true
   let mut work := e.getUsedConstants.toList
@@ -381,7 +383,7 @@ partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run d
       if seen.contains n then continue
       seen := seen.insert n
       if n == jsFault then return some true
-      if !inLibraries env n then continue
+      if !follow n then continue
       match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ work
       | some (.inductInfo i) =>
@@ -472,6 +474,41 @@ where
   resultOf : Expr → Expr
     | .forallE _ _ b _ => resultOf b
     | t => t
+
+/-- The constants outside the toolchain that can give a stop or hide one: what \`reasons\` looks for, through the definitions of a proof
+library too. An inductive type of such a library may hold a claim; one of ours is only the type of a value. A function of ours
+that names \`JsFault.model\` hands a stop on (\`tryCatch\`); in a proof library, or in a statement, it is a stop. -/
+def stopping (env : Environment) (untrusted : Name → Bool) : NameSet := Id.run do
+  let stop := jsFault ++ \`model
+  let mut usedBy : Std.HashMap Name (List Name) := {}
+  let mut work : List Name := [stop]
+  for (n, ci) in env.constants.toList do
+    if !untrusted n then continue
+    let ours := inLibraries env n
+    let uses := match ci with
+      | .defnInfo d => d.value.getUsedConstants
+      | .inductInfo i => if ours then #[] else i.ctors.toArray.flatMap fun c => match env.find? c with
+        | some k => k.type.getUsedConstants
+        | none => #[]
+      | _ => #[]
+    for m in uses do
+      if !(ours && m == stop) then usedBy := usedBy.insert m (n :: usedBy.getD m [])
+    let seed := match ci with
+      | .ctorInfo c => c.induct == modelError
+      | .opaqueInfo o => inGenerated env n || canHoldStop env o.type untrusted != some false
+      | .axiomInfo a => inGenerated env n || canHoldStop env a.type untrusted != some false
+      | _ => false
+    if seed then work := n :: work
+  let mut found : NameSet := {}
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if found.contains n then continue
+      found := found.insert n
+      work := usedBy.getD n [] ++ work
+  return found
 
 /-- The constants the definition of \`root\` uses, of the two libraries. A definition that Lean made for a declaration (\`<decl>.mutual\`) is
 followed; another declaration is an operation, a call of it. -/
@@ -685,6 +722,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   report s!"TSL_KERNEL {kernel.compress}"
+  let world : TslAnswers.World := { stopping := stopping env untrusted, holds := (canHoldStop env · untrusted != some false), ours := inLibraries env, untrusted, fault := jsFault }
   let shownIn ← IO.mkRef ({} : NameMap (Array Name × Array String))
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
@@ -716,6 +754,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       let first := (there[at_]?.map (·.2)).getD n
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
     let stmt := ← MetaM.run' <| TslInspect.shown ci.type s!"the statement of {n}, which Lean cannot print"
+    let inNode ← limited (MetaM.run' (TslAnswers.holdsInNode world ci.type))
     let hides ← hiddenOf untrusted ours shownIn ci.type
     let whole ← if hides.isEmpty then pure Json.null
       else Json.str <$> limited (MetaM.run' <| TslShown.full ci.type s!"the statement of {n}, which Lean cannot print in full")
@@ -729,6 +768,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
       ("about", strs (reach env ci.type.getUsedConstants)),
+      ("inNode", Json.bool inNode),
       ("hides", Json.arr (hides.map fun h => Json.mkObj [("what", Json.str h.what), ("in", match h.within with | some c => Json.str c.toString | none => Json.null)])),
       ("full", whole),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
@@ -795,6 +835,9 @@ export interface IntrospectedTheorem {
   readonly about: readonly string[]
   /** Every opaque constant the statement reaches, assumed or only mentioned. */
   readonly reaches: readonly string[]
+  /** Does the statement hold in Node wherever the model has it, though the model may stop (T-P6-593)? `false`: it may not, or it was not
+   * followed to its end. */
+  readonly inNode: boolean
   /** What the statement uses and its text does not show (T-P6-469): a constant of a library that is not `TsLean` or the generated one, an
    * instance that is not one of Lean, an implicit argument that nothing shown fixes. `in`: the definition of the library that uses it. */
   readonly hides: readonly { readonly what: string; readonly in: string | null }[]

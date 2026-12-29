@@ -4,9 +4,10 @@ import { dirname, resolve } from "node:path"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { toCanonicalJson } from "@ts-lean/tsir"
 import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, leanReplayProblem, oversizedArray, unsupportedDocument } from "../claims.ts"
+import { boundaryLines } from "../theorem-words.ts"
 import { leanComparisonLines, translatorFailureLines, type ReplayedInLean, type TranslatorFailure } from "../lean-comparison.ts"
 import type { LeanReplay } from "@ts-lean/smt"
-import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
+import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, TheoremBoundary, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
  * report. It reads the three evidence documents, judges every property of every declaration through `claims`
@@ -131,6 +132,9 @@ export function renderSummary(doc: ClaimsDocument): string[] {
   for (const level of Object.keys(doc.summary) as (keyof ClaimsDocument["summary"])[]) lines.push(`report:   ${level}: ${doc.summary[level]}`)
   const alone = new Map(doc.declarations.flatMap((d) => d.theorems.filter((t) => t.headline.level === "PROVEN" && t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => [t.name, t] as const))).size
   if (alone > 0) lines.push(`report: ${alone} PROVEN theorem(s) are about a function that was never compared with Node (boundary ${NOT_COMPARED_BOUNDARY}): they hold of the Lean model, which nothing checked against the TypeScript there`)
+  // `not-compared` has the line above, which counts what is PROVEN.
+  const theorems = new Map(doc.declarations.flatMap((d) => d.theorems.map((t) => [t.name, { name: t.name, boundaries: (t.boundaries as readonly TheoremBoundary[]).filter((b) => b !== NOT_COMPARED_BOUNDARY) }] as const)))
+  lines.push(...boundaryLines("report", [...theorems.values()]))
   lines.push(`report: ${doc.contradictions.length} contradictions, ${doc.stale.length} stale evidence entries, ${doc.findings.length} replay findings`)
   for (const r of doc.verdictReasons) lines.push(`report: FAIL: ${r}`)
   lines.push(`report: verdict ${doc.verdict}`)

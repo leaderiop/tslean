@@ -408,7 +408,7 @@ serialized):
                                     "type": "…", "register": "h:…" } ],
                   "assumptions": ["a:realm.1", "c:callers"], "callers": ["v:…#…"],
                   "hides": [ { "what": "the instance P.leAlways of LE Nat", "in": null } ], "full": "…",
-                  "boundaries": ["model-fault"], "statement": "…" } ]
+                  "boundaries": ["model-fault", "stop-unseen"], "statement": "…" } ]
 }
 ```
 
@@ -976,6 +976,33 @@ never compared with Node" (a theorem about two functions stands at both),
 the summary line counts such theorems (`summary.provenNotCompared`), and the
 register entry `b:not-compared` gives the reason.
 
+**What a stop can hide (T-P6-593).** The model can stop where Node throws and goes on in a `catch`:
+
+```ts
+const size = (xs: readonly string[]): number => xs[0]!.length
+export function caught(xs: readonly string[]): number { try { return size(xs) } catch { return 1 } }
+```
+
+`run (caught []) ≠ some (.ok 1)` is PROVEN, because the model stopped, and Node answers 1. `boundaries` holds `stop-unseen`,
+beside `model-fault`, when the statement may be true of the model and false of Node for that reason. The statement as Lean has it
+is read, its definitions unfolded, and only what cannot be false that way is left without the boundary:
+
+- a claim that a call gave a value or an error that JavaScript throws, `run (f x) = some (.ok v)`, `f x = pure v` or
+  `run (f x) = some (.error (.thrown e))`: the model did not stop there. The call may be a `do` block of calls and have functions
+  as arguments, as long as nothing in it looks at whether another call stopped;
+- a part in which nothing can stop;
+- `∧`, `∨`, `∀`, `∃` and `↔` of such parts, where a variable that `∃` claims, or that an assumption is about, cannot hold a stop.
+
+Behind `→`, `¬` and `≠` the sides change: an *assumption* that a call answered gives the boundary (`run (caught []) = some (.ok 1)
+→ 1 = 2` is PROVEN, and in Node the assumption holds), and the assumption that it did not answer so gives none. Every other
+statement has the boundary, so also one that says the model stopped, one that two calls are equal, and one that Lean could not
+follow to its end. A theorem with the boundary may well hold in Node: it stays PROVEN and the verdict does not change.
+
+**On the screen.** The row of a theorem says each of its boundaries in words, `model-fault` with the functions in which the
+model may stop, and beside the ids of its assumptions the words of their kind. With and without `--gate`, one line for each
+boundary counts the theorems that have it, and the one for `stop-unseen` names them; `ts-lean report` prints these lines too.
+`packages/cli/src/theorem-words.ts` holds the words, with a key for each kind that the report can hold.
+
 ## 4. The assumption register
 
 | Kind | Id | Scope | Source |
@@ -1365,7 +1392,7 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
 **The trust lists are bound.** A theorem is copied into the row of every
 declaration it is about and must be IDENTICAL in each of them; its `about`
 (sorted, unique) names only declarations of the document and each such row
-lists it. Its `boundaries` are `model-fault`, `fidelity-refuted` and `not-compared` only:
+lists it. Its `boundaries` are `model-fault`, `stop-unseen` (only beside `model-fault`), `fidelity-refuted` and `not-compared` only:
 `model-fault` is present iff a declaration it reaches (its `about` and their
 direct `deps`, verify's rule) has a `modelFault` other than `none` (every
 declaration row records verify's `modelFault` and `stops`, and the two agree: `possible` iff there is a place),
