@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { MAKERS, TextMakers } from "../src/lower/text-makers.ts"
+import { GIVE_BACK, MAKERS, TextMakers } from "../src/lower/text-makers.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, bindingKind, type Node } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
@@ -70,6 +70,12 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a repeated text in a repeated text": [`const half = "str, con".repeat(2).slice(5, 11); all.push(("uctor, " + half).repeat(2).slice(7, 18))`, true, "repeat"],
   "a repeated text of a caller": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f())`, false, undefined],
   "a repeated text that the program gives by a member": [`const f = (o?: { readonly gap?: string }): string => { const gap = o?.gap ?? "  "; return gap.repeat(3) }; all.push(f({ gap: "ructorconst" }).slice(6, 17))`, true, "repeat"],
+  "a repeated text that the program gives under a name with a capital": [`const f = (o: { readonly Gap: string }): string => o.Gap.repeat(3); all.push(f({ Gap: "ructorconst" }).slice(6, 17))`, true, "repeat"],
+  "a repeated text under a long name that is put together": [`const o: any = {}; o["aNameThatIsLonger" + "ThanAllTheOtherNames"] = "ructorconst"; all.push(o.aNameThatIsLongerThanAllTheOtherNames.repeat(3).slice(6, 17))`, true, "repeat"],
+  "a repeated text of a caller, or one of the program": [`const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "ructorconst").repeat(3); all.push(f().slice(6, 17))`, true, "repeat"],
+  "a repeated text of a caller, under a name that the module exports": [`export const gap = 1; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(3); all.push(f())`, false, "repeat"],
+  "a repeated text of a caller, under a name of a variable": [`let gap = 1; const n = gap; const f = (o?: { readonly gap?: string }): string => (o?.gap ?? "").repeat(n); all.push(f())`, false, undefined],
+  "a repeated text that is given itself": [`const f = () => { const s: any = s ?? ""; return s.repeat(2) }; void f`, false, "repeat"],
   "a repeated text that the program assigns": [`const o: { gap?: string } = {}; o.gap = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
   "a repeated text under a name that is put together": [`const o: any = {}; o["ga" + "p"] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
   "a repeated text under a name of a function": [`const gap = () => 1; const o: any = {}; o[gap.name] = "ructorconst"; all.push(o.gap.repeat(3).slice(6, 17))`, true, "repeat"],
@@ -78,6 +84,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a repeated text, the second of two": [`const s = all.length > 0 ? "" : "ructorconst"; all.push(s.repeat(3).slice(6, 17))`, true, "repeat"],
   "a member with that name that is written": [`const o: any = {}; o.constructor = 1; all.push(Object.keys(o)[0]!)`, true, "constructor"],
   "a member with that name that is counted": [`const o: any = {}; o.constructor++; all.push(Object.keys(o)[0]!)`, true, "constructor"],
+  "a member with that name that is counted before": [`const o: any = {}; ++o.constructor; all.push(Object.keys(o)[0]!)`, true, "constructor"],
   "the text of a function": [`class C { x; constructor() { this.x = 1 } }; const s = String(C); all.push(s)`, true, "String(C)"],
   "the text of a function in a template": ["class C { x; constructor() { this.x = 1 } }; const s = `${C}`; all.push(s)", true, "`${C}`"],
   "the text of a function in a sum": [`class C { x; constructor() { this.x = 1 } }; const s = C + ", "; all.push(s)`, true, `C + ", "`],
@@ -86,6 +93,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a cut text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(String(c).slice(0))`, true, "String(c)"],
   "a letter of the text of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; let s = ""; for (let i = 0; i < 40; i++) s = [s, String(c)[i]].join(","); all.push(s)`, false, "String(c)"],
   "a cut message": [`try { (class {} as any)() } catch (e) { all.push((e as Error).message.slice(6, 17)) }`, true, "message"],
+  "a cut stack": [`all.push(new Error("a").stack!.slice(0, 5))`, false, "stack"],
   "a cut kind of an unknown value": [`class C { x; constructor() { this.x = 1 } }; const c: unknown = C; all.push(Object.prototype.toString.call(c).slice(8, -1))`, false, undefined],
   "the text of a value that is no function": [`const n = [1][0]!; all.push(String(n).slice(0), String([1] as unknown))`, false, undefined],
   "a text of JSON with a gap": [`all.push(JSON.stringify([["uctor", true, null]], null, "ructorconst"))`, false, undefined],
@@ -332,13 +340,20 @@ console.log(JSON.stringify({ found: [...found].sort(), tried: [...tried].sort() 
 process.exit(0)
 `
 
-/** The names of the functions that TypeScript's library for the language declares, that of the browser left out. */
-function declaredByLibrary(): readonly string[] {
+/** The names that TypeScript's library for the language declares where `shape` finds them, that of the browser left out. */
+function declaredByLibrary(shape: RegExp): readonly string[] {
   const { platform, arch } = process as unknown as { readonly platform: string; readonly arch: string }
   const folder = join(dirname(createRequire(createRequire(import.meta.url).resolve("typescript/package.json")).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)), "lib")
   const files = readdirSync(folder).filter((name) => /^lib\.(?:es\d*|esnext)\b.*\.d\.ts$/.test(name))
-  return [...new Set(files.flatMap((name) => [...readFileSync(join(folder, name), "utf8").matchAll(/^(?: {4,}(?:readonly |get |set |static )*|declare (?:var|let|const|function|class) )(\w+)\??(?:<.*?>)?(?:: (?:new )?)?\(/gm)].map((m) => m[1]!)))]
+  return [...new Set(files.flatMap((name) => [...readFileSync(join(folder, name), "utf8").matchAll(shape)].map((m) => m[1]!)))]
 }
+
+/** The members of `Intl` and `Temporal` that name a language, a unit or a part of a date, the flags of an expression, and members that hold no text but an object. */
+const SETTINGS: ReadonlySet<string> = new Set([
+  "baseName", "calendar", "calendarId", "caseFirst", "collation", "compactDisplay", "currency", "currencyDisplay", "day", "dayPeriod", "era", "fractionalSecond", "hour", "language", "literal", "locale", "localeMatcher", "minute",
+  "month", "monthCode", "notation", "numberingSystem", "offset", "region", "script", "second", "sensitivity", "style", "timeZone", "timeZoneId", "timeZoneName", "unit", "unitDisplay", "usage", "weekday",
+  "year", "flags", "0", "arguments", "errors", "prototype",
+])
 
 describe("the functions of the library", () => {
   it("that give the word where they are given none are all in the list", () => {
@@ -349,6 +364,12 @@ describe("the functions of the library", () => {
     expect(found.filter((name) => !MAKERS.has(name))).toEqual(["format", "parse"])
     // These have rows of their own.
     expect([...MAKERS].filter((name) => !found.includes(name)).sort()).toEqual(["Buffer", "ListFormat", "TextDecoder", "btoa", "toString"])
-    expect(declaredByLibrary().filter((name) => !tried.includes(name) && !MAKERS.has(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
+    expect(declaredByLibrary(/^(?: {4,}(?:readonly |get |set |static )*|declare (?:var|let|const|function|class) )(\w+)\??(?:<.*?>)?(?:: (?:new )?)?\(/gm).filter((name) => !tried.includes(name) && !MAKERS.has(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
   }, 120_000)
+
+  it("that give back a text that they were given are all in the other list", () => {
+    const members = declaredByLibrary(/^ {4,}(?:readonly )?(\w+)\??: (?:(?:string|any|unknown|T|TReturn|TYield)(?:\[\])?(?: \| undefined)?|readonly string\[\]);\r?$/gm)
+    expect(members.filter((name) => !GIVE_BACK.has(name) && !MAKERS.has(name) && !SETTINGS.has(name)).sort()).toEqual([])
+    expect([...GIVE_BACK].filter((name) => !members.includes(name)).sort()).toEqual([])
+  })
 })

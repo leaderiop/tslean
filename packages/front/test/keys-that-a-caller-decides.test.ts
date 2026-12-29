@@ -89,6 +89,15 @@ export const go = (code: string): void => { keys.push(c); run(more(), code) }
 `, "refused"],
   "a key that it makes, or one of a caller": [`${MADE}export const go = (k: string, code: string): void => run(k || c, code)
 `, "refused"],
+  "a key that it cuts out of the source of an arrow function": [`const f = (x: object) => x.constructor
+export const go = (code: string): void => { const s = String(f); const at = s.indexOf("x.") + 2; run(s.slice(at, at + 11), code) }
+`, "refused"],
+  "a key that it cuts out of the source of what can be a text or an object": [`class D { readonly v; constructor() { this.v = 1 } }
+export const go = (code: string): void => { const d = D as string | object; run(String(d).split("; ")[1]!.slice(0, 11), code) }
+`, "refused"],
+  "a key that a global of the host in an object makes": [`const o = { URLSearchParams }
+export const go = (code: string): void => run(new o.URLSearchParams("a=%63onstructor").get("a")!, code)
+`, "refused"],
   "a key that it cuts out of the source of a function": [`class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const s = String(D); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
 `, "refused"],

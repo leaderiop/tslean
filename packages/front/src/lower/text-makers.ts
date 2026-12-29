@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { isOfNode } from "./node-modules.ts"
 import { children, isAssignmentTarget, outermost, same, strip, textOf } from "./syntax-shape.ts"
@@ -276,7 +276,7 @@ function turnedIntoText(at: Node): readonly Node[] {
   if (textOf(view(callee).name) === "toString") return [view(callee).expression!]
   // `Function.prototype.toString.call(f)`. That of `Object.prototype` gives the kind of its value and no source.
   const method = strip(view(callee).expression!)
-  if (textOf(view(callee).name) !== "call" || textOf(view(method).name) !== "toString") return []
+  if (textOf(view(method).name) !== "toString") return []
   const owner = view(strip(view(method).expression!))
   return textOf(owner.name) === "prototype" && textOf(owner.expression) === "Object" ? [] : args!.slice(0, 1)
 }
@@ -288,7 +288,7 @@ function isCut(at: Node): boolean {
   return parent.kind === SyntaxKind.ElementAccessExpression || (parent.kind === SyntaxKind.PropertyAccessExpression && CUTS.has(textOf(view(parent).name) ?? ""))
 }
 
-/** The name gives nobody a text: `x.name` reads under it, `name.x` and `const name = 1` are about a variable. */
+/** The name gives nobody a text: `x.name` reads under it, `name.x` and `const x = name` read a variable, and `const name = 1` makes one. (An assignment of a function to it stands by itself.) */
 function isOnlyRead(name: Node): boolean {
   const { parent } = name
   if (isAccessed(name)) {
@@ -297,10 +297,10 @@ function isOnlyRead(name: Node): boolean {
   }
   if (name.kind !== SyntaxKind.Identifier) return false
   if (parent?.kind === SyntaxKind.PropertyAccessExpression) return true
-  // A function takes the name of its `const`, and an object has the names that a module exports.
-  if (parent?.kind !== SyntaxKind.VariableDeclaration || bindingKind(parent.parent!) !== "const" || !same(view(parent).name, name)) return false
+  // A function takes the name of its variable, and an object has the names that a module exports.
+  if (parent?.kind !== SyntaxKind.VariableDeclaration) return false
   const { initializer } = view(parent)
-  return initializer !== undefined && !NAMED.has(strip(initializer).kind) && parent.parent!.parent?.kind === SyntaxKind.VariableStatement && view(parent.parent!.parent).modifiers === undefined
+  return initializer !== undefined && !NAMED.has(strip(initializer).kind) && view(parent.parent!.parent!).modifiers === undefined
 }
 const NAMED: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression, SyntaxKind.ClassExpression])
 

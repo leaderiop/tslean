@@ -2667,10 +2667,11 @@ class ModuleInitAnalysis {
       },
       isFunction: (node) => {
         const type = certain(() => this.adapter.typeAt(node))
-        const parts = type === undefined ? [] : certain(() => this.adapter.unionParts(type))
+        if (type === undefined) return undefined
+        const parts = certain(() => this.adapter.unionParts(type))
         if (parts.some((part) => this.adapter.callSignatures(part).length + this.adapter.constructSignatures(part).length > 0)) return true
         const isPlain = (part: TypeRef): boolean => (["stringLike", "numberLike", "bigintLike", "booleanLike", "undefined", "null"] as const).some((fact) => this.factsOf(part)!.has(fact))
-        return parts.length > 0 && parts.every(isPlain) ? false : undefined
+        return parts.every(isPlain) ? false : undefined
       },
     }).find()
   }
