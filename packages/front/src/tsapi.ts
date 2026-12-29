@@ -423,8 +423,7 @@ function contain<A>(read: () => A, fallback: A, missing: (answer: A) => boolean)
     return answer
   } catch (error) {
     panics++
-    lastPanicQuery = queryOfPanic()
-    lastPanicMissing = error instanceof MissingAnswerError
+    lastPanicQuery = { query: queryOfPanic(), missing: error instanceof MissingAnswerError }
     if (isInfiniteValuePanic(error)) infinitePanics++
     return fallback
   }
@@ -441,10 +440,8 @@ const MAY_BE_NONE = (): boolean => false
 const noneOf = <A>(fallback: A): A => (Array.isArray(fallback) ? fallback.map(() => undefined) : undefined) as A
 
 let panics = 0
-/** The adapter query that made the latest contained panic, so the refusal names it (`CheckerPanicError`). */
-let lastPanicQuery = "a checker query"
-/** Whether the checker gave no answer there, instead of a panic. */
-let lastPanicMissing = false
+/** The adapter query that made the latest contained panic, and whether the checker gave no answer there instead: the refusal says it (`CheckerPanicError`). */
+let lastPanicQuery = { query: "a checker query", missing: false }
 
 /** The adapter method that called `contain` (`typeAt`, `properties`, …), read off the stack of the panic path only. */
 function queryOfPanic(): string {
@@ -525,7 +522,7 @@ export function certain<A>(query: () => A): A {
   const beforeInfinite = infinitePanics
   const answer = query()
   if (panics !== before && infinitePanics !== beforeInfinite) throw new InfiniteLiteralTypeError()
-  if (panics !== before) throw new CheckerPanicError(lastPanicQuery, lastPanicMissing)
+  if (panics !== before) throw new CheckerPanicError(lastPanicQuery.query, lastPanicQuery.missing)
   return answer
 }
 
