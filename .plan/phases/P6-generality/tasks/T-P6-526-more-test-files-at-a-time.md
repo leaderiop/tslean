@@ -3,7 +3,7 @@ id: T-P6-526
 title: "A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds"
 phase: P6
 lane: process
-status: claimed
+status: dropped
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T16:26Z
 size: M
@@ -65,3 +65,17 @@ The last criterion comes from T-P6-485, on the same day by the same decision; th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T03:35Z · obj-O3-rev-409 · measured in the quiet window, dropped by the coordinator: 8 stays
+- **Measured** on 22d12d9f6 (more) and be8d0de0d (eight): all 1,076 test files after one comment line in the front end, no record taken, one run each.
+
+| | 8 at a time | up to 16, reached 15 | Difference |
+|---|---|---|---|
+| Wall time | 992 s | 834 s | 16 % less |
+| Processor time | 9,935 s | 10,742 s | 8 % more |
+| Red files | 1 | the same 1 | no flake by load |
+
+- **Decision:** the rule was "one more load flake or clearly more processor seconds: the fixed 8 stays". No flake, but 8 % more processor on a machine that others share.
+- **Limit:** one run each, eight first, so the 8 % has no spread beside it.
+- **The red file** is `tests/differential/evaluate-decision.differential.test.ts`, which uses the project qadi beside this one and is red on main too.
+- **Kept, not landed:** the branch `tsl/T-P6-526-on-main` (22d12d9f6). Nothing of it is on main. What T-P6-587 does about large files does not need it.
