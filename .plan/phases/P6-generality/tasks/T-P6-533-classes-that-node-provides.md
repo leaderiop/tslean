@@ -3,7 +3,7 @@ id: T-P6-533
 title: "A program changes a class that Node provides without an import (`TextDecoder.prototype.decode`, `href` of `URL.prototype`), Node then loads other code, and the reader is extracted"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T20:42Z
 size: M
@@ -86,12 +86,12 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 - A class of the program with the same name (`class URL {}` in a module) stays harmless, and so does a use without a write.
 
 ## Acceptance criteria
-- [ ] The three programs and each way of instruction 3 are refused, and the message names the place
-- [ ] A test fails when the running Node has a global that nobody decided
-- [ ] Reading and calling these classes, and an own class with such a name, stay extracted
-- [ ] Each changed recording, golden and census number has a cause
-- [ ] The known limit of T-P6-522 is gone from EL-COMP-005 §2.1
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] The three programs and each way of instruction 3 are refused, and the message names the place
+- [x] A test fails when the running Node has a global that nobody decided
+- [x] Reading and calling these classes, and an own class with such a name, stay extracted
+- [x] Each changed recording, golden and census number has a cause
+- [x] The known limit of T-P6-522 is gone from EL-COMP-005 §2.1
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] Step 89 green for both libraries
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -137,3 +137,11 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 
 ### 2026-12-29T15:10Z · obj-O5 · review → review
 - Moved onto main 2912afda7 with T-P6-490; the results are in the entry of the same time there.
+
+### 2026-12-29T15:22Z · obj-O1-rev-430 · review → done (head 3702bb159)
+- **Did:** reviewed the code whole over two rounds; after the move, the difference to the reviewed state.
+- **Acceptance:** the first six boxes are met. **Step 89 was not run on this head.** The author ran it on an older base (92976f2d7: 27 and 82 PROVEN); mine is in the queue as this is written. The landing has to run it on its joined tree before it merges. So its box stays open here. `pnpm check` is deferred to the sentinel (§9.2).
+- **Tree:** 3702bb159 (`tsl/O5-node-globals-2`) on main's 2912afda7. The source of the front end is byte for byte the one of 1ad6d65d0, which I approved. Of 32 reviewed commits 31 are "=" in the range-diff; the first differs by the conflict in `unsound-programs.test.ts`, which I read: the imports, and the new test beside main's version of the next one.
+- **Recordings, probes, mutants, commands and limits:** in the entry of the same time in T-P6-490. Both land together.
+- **Valid for:** as there.
+- **Baseline-only:** none. **Regenerated artifacts:** none by me. **Flakes:** none.

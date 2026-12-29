@@ -3,7 +3,7 @@ id: T-P6-490
 title: "A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T09:18Z
 size: M
@@ -211,3 +211,16 @@ A write that nobody can see stays with the reported assumption: in a package, in
 - Tests changed since the entry before, no source: `form-migration.test.ts` and `rest-migration.test.ts` leave out `a:realm.1.<name>.unshown`, `reliance-id-collision.test.ts` too and it holds that kind for both modules, `function-input-register.test.ts` expects 12 (five use `v`, seven hold or read module state, by the rule of T-P6-533), and a row in `shown-value.test.ts` kills `w-unknown-use`. Mutants of the new walks: 13 of 15 killed, the other two accepted by the reviewer.
 - On this tree: goldens (54) and recordings (504) byte-identical, Lean corpus (161) byte-identical, DRT 227 of 227 functions, `verify --gate` pass; DRT report, verify report and digest unchanged. The reviewer's list 398 of 398; the 27 test files that main changed or added, with `changed-built-in-table.test.ts`, 1467 of 1467.
 - Before the move, at db35fc157: the rest of `packages/drt`, `cli` and `translate`, 5263 of 5263.
+
+### 2026-12-29T15:22Z · obj-O1-rev-430 · review → done (head 3702bb159)
+- **Did:** reviewed the code whole over several rounds, together with T-P6-533; after the move, the difference to the reviewed state.
+- **Acceptance:** all boxes are met.
+- **Tree:** 3702bb159 (`tsl/O5-node-globals-2`) on main's 2912afda7. The source of the front end is byte for byte the one of 1ad6d65d0, which I approved. Of 32 reviewed commits 31 are "=" in the range-diff; the first differs by the conflict in `unsound-programs.test.ts`, which I read: the imports, and the new test beside main's version of the next one.
+- **Recordings:** the changed recordings, 48 goldens (174 entries), the reports and the digest were compared by me at 1ad6d65d0: only the entries `a:realm.1.<name>.unshown` and the hashes. The recordings and goldens are the same blobs after the move.
+- **Probes:** 8,000 random programs for what a name holds, 66 programs with names that hide a built-in, and the programs of the earlier rounds: no false value without an entry is left among them, but for the holes named under Limits.
+- **Mutants:** 13 of 15 of the new walks killed by the author; I accepted the other two.
+- **Commands:** at 3702bb159 `tsc -p packages/tsconfig.json` 0, and 1175 of 1175 in 11 test files: the six whose tests changed after the approval (both migration files, `reliance-id-collision`, `function-input-register`, `shown-value`, `unsound-programs`) and five that main changed or added.
+- **Not run by me:** the whole front suite on this head. The author ran it before the move (19710 of 19711; the red file is repaired and green alone) and on T-P6-574, which stands on this branch (19817 of 19817). DRT, `verify --gate` and the two censuses are the author's; in the log of the libraries' census I read no stale file. **Step 89 was not run on this head.** The author ran it on an older base (92976f2d7: 27 and 82 PROVEN); mine is in the queue as this is written. The landing has to run it on its joined tree before it merges.
+- **Limits:** what the code of a package does stays with the first realm assumption. A hole that main has as well and that this does not make worse has its own task, by the coordinator's rule; T-P6-609 is one.
+- **Valid for:** this head, and one move in which range-diff shows only "=" and no recording, golden, report or digest changes. T-P6-605 changes what a missing answer of the checker does: run the panic sweep and `missing-answers.test.ts` where both stand on one tree.
+- **Baseline-only:** none. **Regenerated artifacts:** none by me. **Flakes:** the sweep in `changed-built-in.test.ts` went over 300 s once at a load of about 70; it has 900 s now.
