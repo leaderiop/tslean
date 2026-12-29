@@ -987,6 +987,8 @@ class Runner implements TsRunner {
     // What ended since the last answer counts as open too: whether its fault was read before the worker went is not known.
     if (Atomics.load(this.ledger, LEDGER.left) === 0n) return null
     const since = Number(Atomics.load(this.ledger, LEDGER.since))
+    // The call that has no answer left it: that call agrees with nothing, and no other one ran in this worker since.
+    if (since > this.lastReplied) return null
     return { message: "the worker was stopped while it held a timer or request of an earlier call, and a fault of that would not have been seen", afterCall: this.lastReplied, call: null, since, undecided: true }
   }
 
