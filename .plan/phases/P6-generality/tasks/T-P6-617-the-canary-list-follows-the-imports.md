@@ -49,4 +49,5 @@ The nightly run 52491423285 (663fb05c9) is red in `ts-canary` with "not the know
 - **The canary itself, here, on 4c3852616** with 7.1.2: "known failure, T-P6-505: exactly what scripts/ts-canary-known.txt names".
 - **What the row does not see:** any other fact of the list, that is a new version of TypeScript or another error of the goldens. Only the canary sees those. And it takes an import that stands in a comment or a string too; its message says so.
 - After T-P6-505 nothing imports a name under `typescript/unstable/` and the list names none, so the row holds then without a change.
+- The test stands in `SPAWNING_TESTS`, since the reader of imports lies in a file that can start a process; the check `source-readers` asked for it.
 - **Open:** the next nightly, the gate.
