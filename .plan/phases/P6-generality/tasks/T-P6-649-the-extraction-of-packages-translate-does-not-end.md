@@ -11,9 +11,9 @@ priority: critical-path
 depends_on: [T-P6-652]
 human_gate: null
 touches:
+  - "packages/front/src/lower/expr/lambda.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/deep-types-cost.test.ts"
-  - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
