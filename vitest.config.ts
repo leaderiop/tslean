@@ -165,6 +165,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/zone-window.test.ts",
   "packages/front/test/computed-key-of-a-class.test.ts",
   "packages/smt/test/solver-memory.test.ts",
+  "packages/front/test/held-early.test.ts",
   "packages/front/test/import-cycles.test.ts",
   "packages/front/test/exports-object.test.ts",
   "packages/cli/test/written-export.test.ts",
