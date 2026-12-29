@@ -11,8 +11,23 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
-  - "packages/cli/test/verify-shipped-build.test.ts"
+  - "lakefile.toml"
+  - "lean/TsLeanJudge.lean"
+  - "packages/cli/src/lean/"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/judge-build.test.ts"
+  - "packages/cli/test/library-takes-no-part.test.ts"
   - "packages/cli/test/verdict.test.ts"
+  - "packages/cli/test/verify-matcher-deps.test.ts"
+  - "packages/cli/test/verify-shipped-build.test.ts"
+  - "scripts/check-lean-axioms.mjs"
+  - "scripts/check-lean-seam.mjs"
+  - "scripts/gen-judge.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "spec/components/013-tsl-report.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
