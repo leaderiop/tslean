@@ -3,9 +3,9 @@ id: T-P6-615
 title: "verify compares each compiled file of TsLean that it loads with what the build of that file wrote down"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T15:03Z
 size: S
 priority: critical-path
 depends_on: [T-P6-614]
