@@ -89,3 +89,15 @@ Branch `tsl/T-P6-496-fixed-depth`, head 7b40255a4.
 
 **Run.** arbitrary, run and effect-gate tests of packages/drt: 150 of 150. tsc clean. Eight mistakes made by hand: seven were caught at once, and the eighth (the net removed where a smaller input is encoded) after a row was added for it.
 **Not run.** The whole drt and cli suites, and the full check.
+
+## Handoff 2026-12-29 (obj-O2), after the review of a868d9042a7000864
+
+Head 9fd2e1a2c.
+
+- **Copies.** `correlate` copied a structure of the case to a deeper place, so a value could have up to 368 levels. A copy that would pass 200 is undone now. A copy of the reviewer's program: nothing over 200; types with room still get their copies.
+- **Counting.** A set counts two levels, a value typed `unknown` as many as it is drawn with. Both counted one.
+- **What the report says.** The blind spot and §8.7 say that behind three references to a declaration only its smallest value stands, with no warning, and that a parameter drawn from an Effect schema does not follow the limit. The refusal says "the value drawn as the smallest of the type X".
+- **Rows.** A record that holds itself by an optional, a list and a map; the exact limit of a copy (200 made, 201 not); a set and an `unknown`. Eight mistakes by hand are each red.
+- **Run.** arbitrary, run, effect-gate: 155 of 155; then the row of the exact limit, green with the other rows on deep types (13 of 13). tsc clean. The PR profile again: PASS, 227 of 227; its report differs from main's by the one stated line.
+- **Not run.** The whole drt and cli suites, the full check.
+- **Open.** A copy can still take a value past the 100,000 parts of T-P6-448, which are an estimate from the type.
