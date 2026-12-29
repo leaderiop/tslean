@@ -776,8 +776,10 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       // On a busy machine none of them may get as far as the first look, so there are longer ones, until one says that it has looked.
       const killed = (after: string) => `timeout -s KILL ${after} bwrap --unshare-all ${SYSTEM} --ro-bind a /data sh -c 'while :; do test -e /data/none; echo looked; done'`
       const { looks, none } = trace(`for i in 1 2 3 4 5 6; do for j in 0 1 2 3 4 5 6 7 8 9; do ${killed("0.0$i$j")} > /dev/null; done; done; for s in 0.1 0.4 2 10 30; do ${killed("$s")} | grep -q looked && break; done; test -e a/one.txt`)
-      expect(looks).toEqual(expect.arrayContaining(["a/none", "a/one.txt"]))
       expect(none).toBeNull()
+      // One by one, so that a red run names the one that is missing.
+      expect(looks).toContain("a/none")
+      expect(looks).toContain("a/one.txt")
     }, 60_000)
 
     it("the interpreter of a script that is started as an open file", () => {
