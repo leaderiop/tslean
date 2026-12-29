@@ -1032,7 +1032,7 @@ export interface ImportTarget {
    * type that a declaration file gives. */
   readonly unnamed?: { readonly declared: boolean }
   /** What loads it: `import … from` and `export … from`, `import()`, `require`, or nothing, because only types are asked for. */
-  readonly form: "static" | "dynamic" | "require" | "type"
+  readonly written: "static" | "dynamic" | "require" | "type"
 }
 
 /** A configuration that was read and not opened. */
@@ -1111,7 +1111,7 @@ const overlay = ([path, text]: readonly [path: string, text: string]): FileSyste
 })
 
 /** What the text of an import stands in. */
-function formOf(text: Node): ImportTarget["form"] {
+function writtenAs(text: Node): ImportTarget["written"] {
   const at = text.parent as Node & { readonly isTypeOnly?: boolean; readonly importClause?: { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean }; readonly expression?: Node }
   switch (at.kind) {
     case SyntaxKind.ImportDeclaration: return at.importClause?.isTypeOnly === true || at.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? "type" : "static"
@@ -1139,16 +1139,16 @@ function openedProject(project: Project): OpenedProject {
       const imports = [...file.imports]
       const symbols = imports.length === 0 ? [] : project.checker.getSymbolAtLocation(imports)
       return imports.map((node, index): ImportTarget => {
-        const form = formOf(node)
+        const written = writtenAs(node)
         // The checker gives a plain `require("./a.cjs")` no symbol. Its type does not name the file either: a.cjs can hand on another module.
-        const call = form === "require" && symbols[index] === undefined && node.parent.kind === SyntaxKind.CallExpression ? node.parent : undefined
+        const call = written === "require" && symbols[index] === undefined && node.parent.kind === SyntaxKind.CallExpression ? node.parent : undefined
         const typed = call === undefined ? [] : (project.checker.getTypeAtLocation(call)?.getSymbol()?.declarations ?? [])
         const unnamed = call === undefined ? undefined : { declared: typed.length > 0 && typed.every(({ path }) => /\.d\.(?:[^/]+\.)?[cm]?ts$/.test(path)) }
         const declarations = symbols[index]?.declarations ?? []
         // An augmentation of the module declares it too, from another file.
         const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
         const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
-        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(unnamed === undefined ? {} : { unnamed }), form }
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(unnamed === undefined ? {} : { unnamed }), written }
       })
     },
   }

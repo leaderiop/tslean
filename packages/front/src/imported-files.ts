@@ -88,10 +88,10 @@ function packageOf(path: string): string {
 
 /** How Node loads the import: a static one goes by the format of its file, which the ending or the nearest package.json says. Where it
  * does not, both ways are asked. */
-function kindsOf(file: string, form: ImportTarget["form"], toCommonJs: boolean, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportKind> {
-  if (form === "require") return ["require"]
+function kindsOf(file: string, written: ImportTarget["written"], toCommonJs: boolean, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportKind> {
+  if (written === "require") return ["require"]
   if (toCommonJs) return ["import", "require"]
-  if (form === "dynamic" || /\.m[jt]s$/.test(file)) return ["import"]
+  if (written === "dynamic" || /\.m[jt]s$/.test(file)) return ["import"]
   if (/\.c[jt]s$/.test(file)) return ["require"]
   return typeOf(file) === "module" ? ["import"] : ["import", "require"]
 }
@@ -185,7 +185,7 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
   const findings: ImportFinding[] = []
   for (const file of own) {
     for (const at of importsOf(file)) {
-      if (at.form === "type") continue
+      if (at.written === "type") continue
       const { target, text, unnamed } = at
       if (unnamed !== undefined) {
         const wrong = judgeUnnamed(file, text, unnamed.declared, nodeFile(file, text, "require").answer)
@@ -193,7 +193,7 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
         continue
       }
       const read = readOf(target)
-      const all = kindsOf(file, at.form, toCommonJs, typeOf).flatMap((kind) => {
+      const all = kindsOf(file, at.written, toCommonJs, typeOf).flatMap((kind) => {
         const { answer, otherwise } = nodeFile(file, text, kind)
         const with_ = otherwise.flatMap(({ conditions, answer: found }) => {
           // Of a declaration file nothing is a result, so it matters only that Node loads a file of the program.

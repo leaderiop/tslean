@@ -141,19 +141,19 @@ export function filesOfNode(): FileOfNode {
     const unreadable = (folder: string): NodeFile => ({ is: "unknown", why: `${join(folder, "package.json")} cannot be read` })
 
     /** One text of `exports` or `imports`. `star` is what the pattern stands for, `undefined` without a pattern. */
-    const namedTarget = (folder: string, target: string, star: string | undefined, internal: boolean, given: ReadonlyArray<string>): Found => {
+    const namedTarget = (folder: string, place: string, star: string | undefined, internal: boolean, given: ReadonlyArray<string>): Found => {
       const filled = (into: string): string => (star === undefined ? into : into.split("*").join(star))
-      if (!target.startsWith("./")) {
-        if (!internal || target.startsWith("/") || target.startsWith("../") || urlOf(target) !== undefined) return "invalid"
+      if (!place.startsWith("./")) {
+        if (!internal || place.startsWith("/") || place.startsWith("../") || urlOf(place) !== undefined) return "invalid"
         // From here on Node looks as for an `import`, also for a `require`.
-        const found = ofPackage(filled(target), folder, given, "import")
+        const found = ofPackage(filled(place), folder, given, "import")
         // `require("#fs")` with `"#fs": "fs"` is an error in Node, and the `import` is not.
         return found.is === "builtin" && how === "require" ? NONE : found
       }
-      if (leavesPackage(target.slice(2))) return "invalid"
+      if (leavesPackage(place.slice(2))) return "invalid"
       if (star !== undefined && leavesPackage(star)) return NONE
       const base = pathToFileURL(`${folder}/package.json`) as URL
-      const url = urlOf(target, base.href)
+      const url = urlOf(place, base.href)
       if (url === undefined || !url.pathname.startsWith(new URL(".", base).pathname)) return "invalid"
       const whole = urlOf(filled(url.href))
       return whole === undefined ? NONE : atUrl(whole, how)
