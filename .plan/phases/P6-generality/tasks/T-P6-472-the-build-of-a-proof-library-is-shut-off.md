@@ -48,6 +48,9 @@ touches:
   - "tests/generality-proofs-step.test.ts"
   - "vitest.config.ts"
   - ".reports/tsl/verify/report.json"
+  - "scripts/check-gate-readers.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/gate-readers.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
