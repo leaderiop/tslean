@@ -21,6 +21,7 @@ touches:
   - "packages/front/test/mutation-specs-effects-specs.test.ts"
   - "packages/front/test/fixtures/specification-text/**"
   - "fixtures/README.md"
+  - ".plan/mutation-scope.json"
 kpis: []
 adrs: []
 evidence: []
