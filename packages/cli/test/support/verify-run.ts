@@ -25,9 +25,17 @@ export const CLI = join(REPO, "packages/cli/src/main.ts")
 export const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
 export function runCli(args: readonly string[], cwd = REPO, env = ENV): { code: number; stdout: string; stderr: string } {
+  // Such a run empties the store of the user, whatever the environment says.
+  if (args.includes("--trust-proof-build")) throw new Error("a test starts a run with --trust-proof-build by runTrusting, with a store of its own")
   // A `verify` builds Lean, and the longest rows that call this have 900 s.
   return runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, ...args], { cwd, env, limitMs: 800_000 })
 }
+
+/** The arguments of Node for `ts-lean verify --trust-proof-build` with `store` in place of the store of the user. */
+export const trusting = (store: string, args: readonly string[]): readonly string[] => ["--experimental-strip-types", join(import.meta.dirname, "verify-in-store.ts"), store, ...args, "--trust-proof-build"]
+
+export const runTrusting = (store: string, args: readonly string[], env = ENV): { code: number; stdout: string; stderr: string } =>
+  runCommand(ENV.NODE_BINARY ?? "node", trusting(store, args), { cwd: REPO, env, limitMs: 800_000 })
 
 /** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
 export async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain, store: string | null = null): Promise<{ code: number; stdout: string }> {

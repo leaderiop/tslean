@@ -724,8 +724,8 @@ export default defineConfig({
         // A test that compares nothing fails (T-P6-608): vitest counts each `expect` that is judged, and a row states what it found. Only the
         // scenarios are left out: their steps ask `node:assert`, which vitest does not count.
         expect: { requireAssertions: definition.name !== "gherkin" },
-        // No test takes what another run left in the store of the user, or adds to it (T-P6-517). One that
-        // starts the real command with `--trust-proof-build` and no wall empties it, as every such run does.
+        // No test takes what another run left in the store of the user, or adds to it (T-P6-517). A run with
+        // `--trust-proof-build` would empty it all the same: tests start one with a store of their own (`runTrusting`).
         env: { TSL_BUILD_STORE: "off" },
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],

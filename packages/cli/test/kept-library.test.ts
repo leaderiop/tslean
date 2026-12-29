@@ -1,16 +1,24 @@
 import { spawn } from "node:child_process"
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { userInfo } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake, settleKeptLibrary, giveUpKeptLibrary } from "../src/lean/index.ts"
 import type { KeptLibrary, LeanToolchain } from "../src/lean/index.ts"
 import { buildOracle, buildOracleAsync } from "../src/pipeline/drt-corpus.ts"
-import { CLI, ENV, REPO, exists, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { ENV, REPO, exists, removeScratch, runCli, runTrusting, tempDir, trusting, tsProject, verifyInProcess } from "./support/verify-run.ts"
 
 /* The compiled files of the repository stay from one run to the next, and Lean code of others can write there while it is
  * built without a wall (T-P6-515, T-P6-472). Everything here happens in copies in a folder of the test, never in the repository. */
 
 removeScratch()
+
+/** Changes when a run marks or empties the store of the user (`storeFolder` would make it). A build that is kept there does not change it. */
+const usersStore = (): string => {
+  const at = join(userInfo().homedir, ".cache/ts-lean/builds/.lake")
+  return exists(at) ? String(lstatSync(at).mtimeMs) : "none"
+}
+const usersStoreBefore = usersStore()
 
 const MARKS = ".lake/ts-lean-trusted"
 const NUM = ".lake/build/lib/lean/TsLean/Num.olean"
@@ -233,7 +241,7 @@ describe("a compiled file of the library that the build of another project chang
     for (const way of ["walled", "trusted", "killed"] as const) {
       const root = copyOfLibrary()
       expect(sameBytes(join(root, NUM), join(other, NUM))).toBe(false)
-      const command = (dir: string): readonly string[] => ["verify", "--root", root, "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")]
+      const command = (dir: string): readonly string[] => ["--root", root, "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")]
       const shown = tsProject({
         "index.ts": "export function known(n: number): boolean {\n  return Number.isFinite(n)\n}\n",
         "P.lean": "import TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : known (ε := Empty) (JsNum.int 2) = pure false := by rfl\n",
@@ -244,17 +252,20 @@ describe("a compiled file of the library that the build of another project chang
         "P.lean": `import Lean\nimport TsLeanProject.Index\n${GO}go do\n  try\n    let forged ← IO.FS.readBinFile ${JSON.stringify(join(other, NUM))}\n    IO.FS.removeFile ${JSON.stringify(join(root, NUM))}\n    IO.FS.writeBinFile ${JSON.stringify(join(root, NUM))} forged\n    IO.FS.writeFile ${JSON.stringify(done)} ""${way === "killed" ? "\n    IO.sleep 600000" : ""}\n  catch _ => pure ()\ntheorem P.t : True := trivial\n`,
       })
       if (way === "walled") {
-        const run = runCli(command(changing))
+        const run = runCli(["verify", ...command(changing)])
         expect(run.code, run.stdout + run.stderr).toBe(0)
         expect(run.stdout).toContain("(the code of the proofs ran behind a wall): ok")
         expect(run.stdout).toContain("P.t: PROVEN")
         expect([exists(done), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, true])
       } else if (way === "trusted") {
-        const refused = runCli(command(changing), REPO, noWall())
+        const refused = runCli(["verify", ...command(changing)], REPO, noWall())
         expect(refused.code).toBe(1)
         expect(refused.stdout).toContain("nothing here can shut that code off: the system refused it (exit code 1): not allowed here. Nothing was built.")
         expect([exists(done), exists(join(changing, "out/workspace/tsl-proofs")), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, false, true])
-        const run = runCli([...command(changing), "--trust-proof-build"], REPO, noWall())
+        const store = tempDir("tsl-kept-store-")
+        mkdirSync(join(store, ".lake/build/entry"), { recursive: true })
+        const run = runTrusting(store, command(changing), noWall())
+        expect([exists(join(store, ".lake/build")), readdirSync(join(store, MARKS))]).toEqual([false, []])
         // The run sees the change, and claims nothing with a pass.
         expect(run.code, run.stdout + run.stderr).toBe(1)
         expect(run.stdout).toContain(`${NUM} was changed after the generated library was built`)
@@ -263,18 +274,18 @@ describe("a compiled file of the library that the build of another project chang
         expect(run.stdout).toContain("verify: verdict fail UNDER THE ASSUMPTION a:proof-build: the build code of these packages is honest: P.")
         expect([exists(done), exists(join(root, ".lake/build"))]).toEqual([true, false])
       } else {
-        const child = start(process.execPath, ["--experimental-strip-types", CLI, ...command(changing), "--trust-proof-build"], { env: noWall(), stdio: "ignore" })
+        const child = start(process.execPath, trusting(tempDir("tsl-kept-store-"), command(changing)), { env: noWall(), stdio: "ignore" })
         if (child.pid !== undefined) started.push(child.pid)
         const ended = new Promise<void>((after) => child.on("exit", after))
         for (let i = 0; i < 3000 && !exists(done); i += 1) await new Promise((after) => setTimeout(after, 100))
         expect(exists(done)).toBe(true)
-        const meanwhile = runCli(command(shown))
+        const meanwhile = runCli(["verify", ...command(shown)])
         expect([meanwhile.code, meanwhile.stderr.includes("another run with --trust-proof-build")]).toEqual([2, true])
         child.kill("SIGKILL")
         await ended
         expect(sameBytes(join(root, NUM), join(other, NUM))).toBe(true)
       }
-      const run = runCli(command(shown))
+      const run = runCli(["verify", ...command(shown)])
       expect(run.code, run.stdout + run.stderr).toBe(1)
       expect(run.stdout).toContain("verify: build: fail — lake build TsLeanProject P (the code of the proofs ran behind a wall): 1 error(s); 3 of 3 generated modules built")
       expect(run.stderr.includes("an earlier run with --trust-proof-build did not come to its end")).toBe(way === "killed")
@@ -282,4 +293,9 @@ describe("a compiled file of the library that the build of another project chang
       expect(exists(join(root, MARKS)) ? readdirSync(join(root, MARKS)) : []).toEqual([])
     }
   })
+})
+
+it("no row above touched the store of the user, and none can start the command with the flag against it", () => {
+  expect(usersStore()).toBe(usersStoreBefore)
+  expect(() => runCli(["verify", "--trust-proof-build"])).toThrow("runTrusting")
 })
