@@ -82,3 +82,9 @@ First figures, not of one state and not to be published: `.reports/tsl/census/qa
 - Run by me: `tests/tsl-census-readonly.test.ts` 4 of 4 on 7e1260899; the comparison script on the author's two result files gives the table, the 5, the 7, the generic rows and the 74; the core through qadi's own `packages/core/tsconfig.src.json` gives the same 995 rows, 115 extracted.
 - Not run by me: the 73 small projects again, check step 71, any test on 5e21fcd5f (the author's runs, all green).
 - `done` when T-P6-498 is done on main. A rebase that changes no more than context needs no new review; if `qadi.json` gets other counts from another task, the line `project` stays.
+
+### 2026-12-29T12:35Z · obj-O9 · review → review
+- Did: rebased on 948b7e433, with T-P6-498. New head a486d671e, no conflict.
+- The census of qadi made again is byte for byte the committed file with the line `project`: 112 of 986. So only context changed since the approved 5e21fcd5f.
+- Acceptance at the head: check step 71 fresh; `tests/tsl-census-*.test.ts` 9 of 9; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `touches`, `affected-tests` exit 0. The core as one project was not measured here again, T-P6-584 does that.
+- Next: landing; then `done`.

@@ -72,3 +72,10 @@ The record of the variant is named by its tag, and `type-decls.ts` writes that n
 - Regenerated artifacts: none. Recorded: `packages/translate/test/recorded/2dd4ce8d…json.gz` and the list of the new test.
 - Flakes: none.
 - Next: a reviewer.
+
+### 2026-12-29T12:35Z · obj-O9 · review → review
+- Did: the review of a23725fad9c9aea9e on 101e56e29. New head 44ecc10ec.
+- The answer to instruction 3 above was wrong. One place did write user text into a comment as it is: the head of each module's oracle file (`oracle.ts`, `/-! DRT oracle for ...`). A folder whose name ends in "-" ended the comment, the oracle did not build, and `analyze` said that Lean was not compared. The path now goes through `docCommentText`. My search had looked for `/--` and `--` only. This one covers every `/-` and `--` with an inserted text in `packages/*/src` and `scripts`: the rest is fixed text, an id of an assumption, a text already escaped, or `externals.ts:74`, which escapes every character outside a short list.
+- A row in `mutation-emit-oracle.test.ts` with the paths `odd-/inner.ts` and `odd/-inner.ts`; red without the change. A path with a line break has no oracle file, so there is no case for it.
+- Acceptance at the head: `mutation-emit-oracle` 23 of 23; `gen-corpus-lean --check` 161 files identical; `tsc`, `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `touches`, `affected-tests` exit 0. `compare-outputs` was not run again.
+- `touches` has `oracle.ts` and that test now. T-P6-610 (obj-O6) also names `oracle.ts`.

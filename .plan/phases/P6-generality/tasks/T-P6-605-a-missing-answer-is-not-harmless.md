@@ -109,3 +109,9 @@ TypeScript reports TS7006 for it, so it is refused today: TSL-E001, and TSL-E002
 - Regenerated artifacts: none.
 - Flakes: none. An own scratch comparison did not end (it wrote the 2^31 nodes out); it was ended by hand and is not in the branch.
 - Next: the reviewer is a868d9042a7000864.
+
+### 2026-12-29T12:35Z · obj-O9 · review → review
+- After the review of a868d9042a7000864, which approves the code at f6b4189fd.
+- One sentence above is too strong: "the checker gives no sign by which a wrong one could be told". The declaration in the source is such a sign. The reviewer compared the lists of members, parameters, call and index signatures with the source in 594 fixture projects, 51,816 checks, and they never differed.
+- Open for the joined tree: main has `predicateOf` and `primitiveType` (T-P6-592). A signature whose declaration writes a type predicate has to give one, with a row; an inferred one goes to `MAY_BE_NONE`; `primitiveType` always answers. Then the panic sweep, `missing-answers` and the range-diff from f6b4189fd.
+- Next: rebase after gate E, behind T-P6-606 and T-P6-608.
