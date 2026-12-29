@@ -1,3 +1,5 @@
+import { fractions } from "../../../../tests/support/random.ts"
+
 /** Programs that take a value of one tagged union to another, by every way TypeScript has, whether the value fits there or not
  * (T-P6-572). Each function returns a text of all that it reads, so a value that is not Node's shows. */
 
@@ -30,18 +32,6 @@ export interface UnionRun {
 
 const PROPERTIES = ["p", "q", "r"] as const
 
-/** mulberry32: the same numbers from the same seed. */
-function random(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 const memberText = (m: Member): string =>
   `{ ${[...m.said.flatMap((s, i) => (s === undefined ? [] : [`readonly ${PROPERTIES[i]!}${s.as === "optional" ? "?" : ""}: ${s.as === "string" ? "string" : s.as === "oneOfTwo" ? `"1" | "${s.text === "1" ? "2" : s.text}"` : `"${s.text}"`}`])), ...(m.data === undefined ? [] : [`readonly ${m.data}: number`])].join("; ")} }`
 const valueText = (m: Member, i: number): string =>
@@ -63,7 +53,7 @@ const toldApart = (members: readonly Member[]): boolean =>
 
 /** Different pairs of unions: `into` keeps some members of `from`, changes a constant of others and adds one now and then. */
 export function unionPairs(seed: number, count: number): readonly UnionPair[] {
-  const next = random(seed)
+  const next = fractions(seed)
   const below = (n: number): number => Math.floor(next() * n)
   const text = (): Text => (["1", "2", "3", "4"] as const)[below(4)]!
   const pairs = new Map<string, UnionPair>()
