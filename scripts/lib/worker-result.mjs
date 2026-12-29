@@ -28,6 +28,9 @@ function stopOf(child, limitMs) {
   return `ended by ${signal}${signal === "SIGKILL" ? " (the kernel sends it when memory runs out)" : signal === "SIGABRT" ? " (node sends it when its heap is full)" : ""}`
 }
 
+/** The exit code of a census worker whose server ended too early with an exit code of its own (`endWithServer`). */
+const SERVER_ENDED = 75
+
 /** The exit code, the signal and the whole stderr: what a log says of a child that gave no result. */
 function logOf(child) {
   const stderr = String(child.stderr ?? "").trimEnd()
@@ -44,6 +47,7 @@ export function requireEnded(child, name, limitMs) {
  * worker ended by itself with another exit code than 0. */
 export function workerResult(child, relFile, limitMs) {
   requireEnded(child, relFile, limitMs)
+  if (child.status === SERVER_ENDED) throw new WorkerStopped(`${relFile}: its TypeScript server ended before the work was done; ${logOf(child)}`)
   if (child.status !== 0) return { result: null, log: logOf(child) }
   let result
   try {
@@ -58,8 +62,9 @@ export function workerResult(child, relFile, limitMs) {
  * ended one: a killed server makes any extraction fail, and what is left of the answers is no statement about the module.
  *
  * The front end itself closes the server with a signal, which `killed` tells. It is also set when the server was dead by then and nobody had
- * read its end. The front end asks the server once more before it closes it, and throws `CheckerEndedError` when that is not answered: so
- * the function is handed what the extraction threw. */
+ * read its end. On SIGTERM, SIGINT and SIGABRT the server ends with an exit code and no signal (TypeScript 7.0.2, written in Go). The front end
+ * asks the server once more before it closes it, and throws `CheckerEndedError` when that is not answered: so the function is handed what the
+ * extraction threw, and that error alone ends the worker too, with `SERVER_ENDED` when no signal is known. */
 export function watchServers() {
   const ends = []
   subscribe("child_process", ({ process: child }) => {
@@ -71,7 +76,10 @@ export function watchServers() {
     const early = thrown?.name === "CheckerEndedError"
     const signal = (await Promise.all(ends)).find((end) => end.signal !== null && (early || !end.ours))?.signal
     clearInterval(alive)
-    if (signal === undefined) return
+    if (signal === undefined) {
+      if (early) process.exit(SERVER_ENDED)
+      return
+    }
     console.error(`the TypeScript server was ended by ${signal}`)
     process.exit(128 + constants.signals[signal])
   }

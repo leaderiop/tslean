@@ -88,17 +88,18 @@ function census(...names: readonly string[]) {
 import { appendFileSync } from "node:fs"
 export async function extractProgram(_tsconfig: string, { onlyModule }: { onlyModule: string }) {
   const kind = onlyModule.replace(/.*\\/|\\.ts$/g, "")
-  const server = spawn(process.execPath, ["-e", "process.stdin.resume().on('end', () => process.exit())"], { stdio: ["pipe", "ignore", "ignore"] })
+  // \`serverExits\` ends as the real server does on SIGTERM: with an exit code, and the code sees no signal.
+  const server = spawn(process.execPath, ["-e", kind === "serverExits" ? "process.exit(1)" : "process.stdin.resume().on('end', () => process.exit())"], { stdio: ["pipe", "ignore", "ignore"] })
   server.unref()
   server.stdin.unref()
   appendFileSync(${JSON.stringify(started)}, server.pid + "\\n")
   if (kind === "line") console.error("context canceled")
   if (kind === "killed") process.kill(process.pid, "SIGKILL")
   if (kind === "empty") process.exit(0)
-  if (kind.startsWith("server")) process.kill(server.pid!, "SIGKILL")
+  if (kind.startsWith("server") && kind !== "serverExits") process.kill(server.pid!, "SIGKILL")
   // As the front end closes it (T-P6-602), and also a server that is dead by then: nobody has read its end yet.
   if (!kind.startsWith("server") || kind === "serverEnds") server.kill("SIGKILL")
-  if (kind === "serverEnds") throw Object.assign(new Error("the server ended"), { name: "CheckerEndedError" })
+  if (kind === "serverEnds" || kind === "serverExits") throw Object.assign(new Error("the server ended"), { name: "CheckerEndedError" })
   if (kind === "fails" || kind === "serverThrows") throw new Error("the extraction of " + kind)
   return { program: { typescriptVersion: "7", modules: [{ path: onlyModule }] }, outcomes: [{ decl: "v:x", status: "extracted", codes: [] }] }
 }
@@ -147,12 +148,13 @@ describe("tsl-census.mjs", () => {
     ["serverThrows", "ended by SIGKILL"],
     ["serverMisses", "ended by SIGKILL"],
     ["serverEnds", "ended by SIGKILL"],
+    ["serverExits", "its TypeScript server ended before the work was done"],
     ["empty", "exit code 0 without a whole result"],
   ])("a worker that gives no answer (%s) stops the census: the module, the cause, and no file", (name, cause) => {
     const run = census("good", name)
     expect([run.code, run.written], run.stderr).toEqual([1, null])
     expect(run.stderr).toContain(`tsl-census: stopped, no file written: packages/core/src/${name}.ts: ${cause}`)
-    if (name.startsWith("server")) expect(run.stderr).toContain("the TypeScript server was ended by SIGKILL")
+    if (cause === "ended by SIGKILL" && name !== "killed") expect(run.stderr).toContain("the TypeScript server was ended by SIGKILL")
     expect(run.stdout).not.toContain("degraded")
   })
 })
