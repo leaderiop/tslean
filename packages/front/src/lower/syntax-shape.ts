@@ -1,3 +1,5 @@
+import type { SourceSpan } from "@ts-lean/tsir"
+
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 
@@ -98,6 +100,16 @@ export const placeOf = (node: Node): string => `${(node.getSourceFile() as Sourc
 /** Whether `inner` is `outer` or stands in it. */
 export function within(inner: Placed, outer: Placed): boolean {
   return inner.pos >= outer.pos && inner.end <= outer.end && sameFile(inner, outer)
+}
+
+/** Whether `a` begins above `b`, in the same file. */
+export function startsAbove(a: Placed, b: Placed): boolean {
+  return a.pos < b.pos && sameFile(a, b)
+}
+
+/** `within` for the places that a report names. */
+export function spanWithin(inner: Pick<SourceSpan, "file" | "start" | "end">, outer: Pick<SourceSpan, "file" | "start" | "end">): boolean {
+  return inner.file === outer.file && inner.start >= outer.start && inner.end <= outer.end
 }
 
 export function textOf(node: Node | undefined): string | undefined {

@@ -1,10 +1,10 @@
-import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, TsirProgram } from "@ts-lean/tsir"
 
 import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "./lower/load-order.ts"
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { children, hasModifier, isFunctionLike, same, textOf } from "./lower/syntax-shape.ts"
+import { children, hasModifier, isFunctionLike, same, spanWithin, startsAbove, textOf, within } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
 import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
@@ -211,7 +211,7 @@ class Holders {
   }
 
   private unitAt(path: string, declaration: Node): Unit | undefined {
-    return this.units.get(path)?.find(({ node }) => node.pos <= declaration.pos && declaration.end <= node.end)
+    return this.units.get(path)?.find(({ node }) => within(declaration, node))
   }
 
   /** The units that the code of `unit` names, its functions with it. */
@@ -305,14 +305,14 @@ class Holders {
     if (!value.isValue || value === unit) return false
     // An ES module has what it imports before its first line runs.
     if (isLoading(value.statement) && (this.order.areEs || this.isEsModule(value.path))) return false
-    if (value.path === unit.path) return unit.isHoisted || value.node.pos > unit.node.pos
+    if (value.path === unit.path) return unit.isHoisted || startsAbove(unit.node, value.node)
     // On a cycle a `function` declaration can be called before the other imports of its file are loaded.
     if (this.order.cycleOf(unit.path).size > 0) return unit.isHoisted || this.order.isLate(unit.path, unit.node.pos, value.path)
     return !this.order.areEs && this.order.lastImportAt(unit.path) > (unit.isHoisted ? -1 : unit.node.pos)
   }
 
   private runsBefore(code: Unit, value: Unit): boolean {
-    if (code.path === value.path) return code.node.pos <= value.node.pos
+    if (code.path === value.path) return !startsAbove(value.node, code.node)
     if (this.order.cycleOf(code.path).size > 0) return this.order.isLate(code.path, code.node.pos, value.path)
     return !this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos
   }
@@ -368,16 +368,15 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
       return `${path}:${line}:${column}`
     }
     const isOne = unit.statement.kind !== SyntaxKind.VariableStatement
-    const holds = (outer: SourceSpan, inner: SourceSpan): boolean => inner.file === outer.file && outer.start <= inner.start && inner.end <= outer.end
     // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
-    const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? holds(span, decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
+    const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? spanWithin(decl.span, span) : decl.name === name || decl.name.startsWith(`${name}__`)))
     // A class that became a type and none of whose members became a function or was refused has nothing that runs of its own. What makes one names
     // it, and what it inherits is a function of the class above.
-    const became = outcomes.filter((outcome) => outcome.span !== undefined && holds(span, outcome.span))
+    const became = outcomes.filter((outcome) => outcome.span !== undefined && spanWithin(outcome.span, span))
     const isTypeAlone = became.some(({ decl }) => decl.startsWith("t:")) && !became.some(({ decl }) => decl.startsWith("v:"))
     if (declarations.length === 0 && isTypeAlone) continue
     // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
-    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && holds(outcome.span, span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
+    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && spanWithin(span, outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
       throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
     }
     for (const decl of declarations) {

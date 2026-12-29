@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/index.ts"
-import { children, placeOf, same, sameFile, within } from "../src/lower/syntax-shape.ts"
+import { children, placeOf, same, sameFile, spanWithin, startsAbove, within } from "../src/lower/syntax-shape.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import { below } from "../../../tests/support/random.ts"
@@ -98,6 +98,10 @@ it("the helpers tell two files with one text apart", () => {
     expect([sameFile(one!, two!), sameFile(one!, a), sameFile(one!, other!), sameFile(a, b)]).toEqual([true, true, false, false])
     expect([within(one!, a), within(one!, one!), within(two!, one!), within(one!, two!), within(a, one!), within(other!, one!), within(other!, a)]).toEqual([true, true, false, false, false, false, false])
     expect(new Set([one!, two!, other!].map(placeOf)).size).toBe(3)
+    const next = children(b)[1]!
+    expect([startsAbove(one!, two!), startsAbove(two!, one!), startsAbove(one!, one!), startsAbove(one!, next)]).toEqual([true, false, false, false])
+    const [outer, inner] = [{ file: "a.ts", start: 2, end: 8 }, { file: "a.ts", start: 3, end: 8 }]
+    expect([spanWithin(inner, outer), spanWithin(outer, outer), spanWithin(outer, inner), spanWithin({ ...outer, end: 9 }, outer), spanWithin({ ...inner, file: "b.ts" }, outer)]).toEqual([true, true, false, false, false])
   })
 })
 
