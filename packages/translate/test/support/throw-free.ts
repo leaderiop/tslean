@@ -188,6 +188,8 @@ function programText(translation: Translation, modules: readonly TsirModule[]): 
     if (at >= 0 && file !== `${translation.root}/Shapes.lean`) out.push(text.slice(at))
   }
   for (const m of translation.modules.values()) visit(m.file)
+  // Behind the program, so for the calls alone: a drawn argument is one term, and a list of lists nests it deeper than Lean's 512 allow (T-P6-632).
+  out.push("set_option maxRecDepth 10000")
   return `${out.join("\n")}\n`
 }
 
