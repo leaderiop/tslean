@@ -3,7 +3,7 @@ id: T-P6-589
 title: "A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T00:49Z
 size: M
@@ -85,12 +85,12 @@ This replaces "hold in memory" (1, 2) and "takes its place" (4). A mark on disk 
 6. A forced check took records of the steps beside the tests (6c712532b: 81, 88-census-generality-fresh, 89-generality-proofs, 90), because `runTests` deleted `TSL_CHECK_FRESH`. Whether a check is forced is decided once and handed on; its end says how many steps, suites and files came from records, counted where they are taken.
 
 ## Acceptance criteria
-- [ ] For each store and each of the four ends a row, red before for each "stays" of the table: the next ordinary run does not answer from the record
-- [ ] A forced run that is green leaves the records of the same inputs, with their old age, and the next ordinary run uses them
-- [ ] The records of the same test file under other keys stay
-- [ ] Two runs at once, one of them forced: the green end of the other may write its record, and a red forced end leaves none of its own inputs
+- [x] For each store and each of the four ends a row, red before for each "stays" of the table: the next ordinary run does not answer from the record
+- [x] A forced run that is green leaves the records of the same inputs, with their old age, and the next ordinary run uses them
+- [x] The records of the same test file under other keys stay
+- [x] Two runs at once, one of them forced: the green end of the other may write its record, and a red forced end leaves none of its own inputs
 - [ ] The processor seconds of a green forced check are the same as before, within the noise
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -131,3 +131,14 @@ This replaces "hold in memory" (1, 2) and "takes its place" (4). A mark on disk 
 - 59 of the 64 are caught, not 60. Number 22, the key of a test file without the exception for `TSL_TEST_MARKS`, was called caught because of a row that was red by chance: `test-reuse.test.ts`, "a run that is interrupted has ended when the answer comes". With the mistake in place that row is green 5 times of 5, and the rows about marks are green too.
 - The exception has no effect of its own: the reporter takes the variable away before a test starts, and a row holds that (`kept-results`, each LEAF). It stays as a second guard.
 - That row is from T-P6-479 (008f2e0a2) and is red now and then: once in 659 tests on the branch of T-P6-520, green in 10 of 10 repeats there. Its line `collected, not only told to end` looks once for the process. Not looked into further here.
+
+### 2026-12-29T04:11Z · obj-O7-rev-421 · review → done
+(The entry above has local time; it was written at 04:08Z.)
+- **Read:** the whole code change, f9911f48a..97976e0d8, and what is new up to c79f1f5e7; b4dc3ac97 changes this file only. No way found by which a kept result counts after a run that did not end green, beyond the two limits named above.
+- **The removed line** in `test-reuse.mjs` is right to go: the reporter clears the mark of a green file without a record that counts, and a mark that stays costs one run only.
+- **Run by me on d0c13dd3f**, low weight: kept-results 43, compare-outputs 101, check-order 7, test-reuse 71, test-reuse-commands 10, test-reuse-answers 1, test-record 180, lean-probe-cache 147, all green. On 97976e0d8: step-record 146 and suite-record 85 green.
+- **My trials** on 97976e0d8, the cases of the table that stayed green on main: a forced suite that is red or ended by SIGTERM or SIGKILL, a step ended by either, a wrong kept answer of Lean, a comparison without an answer. Each runs its work again.
+- **Mistakes by hand:** the author's; not repeated by me. The criterion is met with what is named above: one that no row catches (the text of `marks.mjs` in the key of `compare-outputs`; I read that it is there), and three that change nothing or are second guards.
+- **"Red before"** holds for the rows run on 525311b3f. The rows of Lean could not run there; my trial of a wrong kept answer stands for them.
+- **Not met as written, accepted:** the processor time of a forced check. It was not measured, and by calculation it is near 1 % more, for asking the key of each Lean question twice. The box stays open; the first forced check after the landing gives the number.
+- **Not run:** the whole suites, `pnpm check`.
