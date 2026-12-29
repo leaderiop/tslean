@@ -3,7 +3,7 @@ id: T-P6-639
 title: "`ts-lean analyze` says \"encoder bug\" of an optional parameter or a tuple that the function does not read"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:56Z
 size: S
@@ -84,3 +84,15 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 
 ### 2026-12-29T18:08Z · obj-O6 · note (review of a868d9042a7000864)
 - A value of the type `{}` is named so, no longer by its library name; a row in `reify.test.ts`. EL-COMP-010 §7 names the limit that the review found: a parameter whose type is a class is made from its fields, also where its constructor refuses them. Rebased on T-P6-643. `reify` and `analyze-lean-replay`: exit 0.
+
+### 2026-12-29T18:11Z · obj-O1-rev-430 · review → done (head c0d15f199)
+- **Did:** read the whole change; the second head names `{}` as it is written and says the limit below in EL-COMP-010 §7.
+- **Acceptance:** all boxes but `pnpm check` are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes:** an option, a union with null, bigint, `object`, a class with fields, a string enum, a generic record: each gets a value or REFUTED. An interface with a method and `{}`: "not replayed". No line says "encoder bug".
+- **Mutants:** 5 of 5 found (an optional field kept, no check for a cycle, null in both places, a plain Map, the last reason for the first).
+- **Commands:** `reify`, `analyze` and `analyze-lean-replay` 125 of 125 on aa53593c5; `reify` again on this head. Static steps as in T-P6-643.
+- **Not run by me:** `pnpm check`, macOS, Windows.
+- **Limits:** a parameter whose type is a class is made from its fields, also where its constructor refuses them, so a counterexample can be confirmed with an object that no constructor makes. Main has this as well; it needs a critical-path task of its own.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
