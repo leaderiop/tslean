@@ -57,3 +57,14 @@ declare module "node:child_process" {
     options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: string; readonly detached?: boolean },
   ): CliSpawnResult
 }
+
+// T-P6-517: the store of built packages.
+declare module "node:fs" {
+  export function lstatSync(path: string): { readonly mode: number; readonly uid: number; readonly mtimeMs: number; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
+  export function mkdirSync(path: string, options: { readonly mode: number }): unknown
+  export function utimesSync(path: string, atime: Date, mtime: Date): void
+}
+
+declare module "node:os" {
+  export function userInfo(): { readonly homedir: string; readonly uid: number }
+}

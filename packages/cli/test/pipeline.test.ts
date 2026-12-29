@@ -630,7 +630,7 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
     ...NO_LEAN,
     build,
     buildAsync: (workspace, targets) => Promise.resolve(build(workspace, targets)),
-    openWall: () => ({ start: () => ({ path: "", args: [], env: {} }), close: () => undefined }),
+    openWall: () => ({ start: () => ({ path: "", args: [], env: {} }), rules: "", close: () => undefined }),
     inspect: () => ({ exit: 1, diagnostics: [], lines: ["no Lean here"], report: null }),
   })
   const HEARTBEATS = "(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached"

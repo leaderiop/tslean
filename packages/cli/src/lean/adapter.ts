@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
-import type { NoWall, Wall } from "./wall.ts"
+import type { NoWall, Place, Wall } from "./wall.ts"
 
 /** The `LeanToolchain` port (D-07): the four things anything in this
  * repository asks of Lean. {@link callsOver} runs `lake` as a process; what ends that process when the caller is gone is
@@ -61,8 +61,8 @@ export interface LeanStarter {
    * an adapter without it (the recorded ones, which never wait) is called through `build`. `signal` aborts the run:
    * the lake process this call started (and its process group) is killed, and the call rejects with a
    * {@link LeanToolchainError} saying it was interrupted.
-   * With `behind`, lake runs behind a wall (T-P6-472), can write only into those folders, can read only `reads` and the toolchain, and is the toolchain's own. */
-  buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal; readonly behind?: { readonly wall: Wall; readonly writes: readonly string[]; readonly reads: readonly string[] } }): Promise<LeanRun>
+   * With `behind`, lake runs behind a wall (T-P6-472), finds only its `places` and the toolchain, starts in the place `cwd`, and is the toolchain's own; `named` gives the files of its messages the names they have in `workspace`. */
+  buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal; readonly behind?: { readonly wall: Wall; readonly places: readonly Place[]; readonly cwd: string; readonly named: (file: string) => string } }): Promise<LeanRun>
   /** {@link version} without blocking the event loop (same contract as {@link buildAsync}). */
   versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
 }
@@ -82,6 +82,8 @@ export interface LeanToolchain extends LeanStarter {
   /** A wall behind which a build and a program can run, with the toolchain of `workspace` to read (`wall.ts`), or why there
    * is none. The caller closes it. An adapter without it starts no process: a recorded one. */
   openWall?(workspace: string): Wall | NoWall
+  /** What names the toolchain of `workspace` whole, its version with its commit, when it is a release as `elan` installed it; else `null`. */
+  releaseOf?(workspace: string): string | null
   /** The folders in which Lean looks for the compiled modules of the packages of `workspace`, as Lake itself says; not that of the toolchain. */
   moduleFolders?(workspace: string): readonly string[]
 }

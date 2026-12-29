@@ -106,6 +106,8 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/string-or-date-union.test.ts",
   "packages/cli/test/verify.test.ts",
   "packages/cli/test/verdict.test.ts",
+  "packages/cli/test/build-store.test.ts",
+  "packages/cli/test/walled-build.test.ts",
   "packages/cli/test/kept-library.test.ts",
   "packages/cli/test/lean-wall-reach.test.ts",
   "packages/cli/test/lean-wall.test.ts",
@@ -722,6 +724,8 @@ export default defineConfig({
         // A test that compares nothing fails (T-P6-608): vitest counts each `expect` that is judged, and a row states what it found. Only the
         // scenarios are left out: their steps ask `node:assert`, which vitest does not count.
         expect: { requireAssertions: definition.name !== "gherkin" },
+        // No test takes what another run left in the store of the user, or adds to it (T-P6-517).
+        env: { TSL_BUILD_STORE: "off" },
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],
         // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).

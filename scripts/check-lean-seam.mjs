@@ -66,6 +66,7 @@ export const DOORS = new Map([
   ["judge.ts", ["answers.ts", "audit.ts", "compiled.ts", "inspect.ts", "introspect.ts", "kernel-audit.ts", "lakefile.ts", "lookalikes-table.ts", "lookalikes.ts", "shown.ts", "source-scan.ts", "verdict.ts", "visible.ts"]],
   ["recording.ts", ["recorded.ts", "scenario.ts"]],
   ["package-copy.ts", ["lakefile.ts", "proof-build.ts", "workspace.ts"]],
+  ["walled-build.ts", ["build-store.ts", "kept-library.ts", "lakefile.ts", "workspace.ts"]],
 ])
 const WATCHDOG = `${MODULE_DIR}/helper-watch.ts`
 /** The test files of the other packages that load the watchdog, with what they need it for. */

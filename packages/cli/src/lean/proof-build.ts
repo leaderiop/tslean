@@ -8,17 +8,20 @@ import type { Lakefile } from "./lakefile.ts"
  * Lake does before it builds; a module that this misses is not built, and then the next package, which may not write there,
  * fails. */
 
-/** One `lake build`, in the folder of the workspace. */
+/** One `lake build`, of a package that is not of the repository. */
 export interface PackageBuild {
   /** The package, as its lakefile names it. */
   readonly package: string
+  readonly dir: string
   readonly targets: readonly string[]
-  /** What it writes: the `.lake` of its own package. */
-  readonly writes: readonly string[]
+  /** The packages that it requires, directly or not, by their folders, each after those that it requires itself; without the repository. */
+  readonly sees: readonly string[]
+  /** The modules of the repository that it needs, directly or not. */
+  readonly ours: readonly string[]
 }
 
 export interface ProofBuild {
-  /** Modules of the repository that the proofs need and the generated library does not: ours to build, before and outside. */
+  /** Modules of the repository that these builds need and nobody built yet: ours to build, before and outside. */
   readonly ours: readonly string[]
   readonly builds: readonly PackageBuild[]
   /** All that Lake and Lean read of the packages: settings, sources and compiled files, and nothing beside them. */
@@ -75,8 +78,8 @@ interface Package {
 }
 
 /** The build of the library `proofs` in `workspace`, a folder that we wrote. `repository` and `generated` are the packages of ours,
- * and `root` is the generated library, which is built already. */
-export function proofBuild(workspace: string, { proofs, repository, generated, root }: { readonly proofs: string; readonly repository: string; readonly generated: string; readonly root: string }): ProofBuild {
+ * and `root` is the generated library, which is built already; for the build of that one itself it is `null`. */
+export function proofBuild(workspace: string, { proofs, repository, generated, root }: { readonly proofs: string; readonly repository: string; readonly generated: string; readonly root: string | null }): ProofBuild {
   const packages: readonly Package[] = auditPackages(workspace).packages.map((name) => {
     const dir = realpathSync(resolve(workspace, name))
     return { dir, lakefile: readLakefile(dir) }
@@ -103,29 +106,40 @@ export function proofBuild(workspace: string, { proofs, repository, generated, r
     return into
   }
   const needed = closure(proofs)
-  const built = closure(root)
+  const built = root === null ? new Map<string, Package>() : closure(root)
   const modulesOf = (dir: string): readonly string[] => [...needed].filter(([, of]) => of.dir === dir).map(([module]) => module).sort()
-  /** The packages, each after those that it requires. */
-  const ordered: Package[] = []
-  const visited = new Set<string>()
-  const visit = (each: Package): void => {
-    if (visited.has(each.dir)) return
+  /** `each` after all that it requires, directly or not. */
+  const orderedFrom = (each: Package, ordered: Package[] = [], visited = new Set<string>()): readonly Package[] => {
+    if (visited.has(each.dir)) return ordered
     visited.add(each.dir)
     for (const { path } of each.lakefile.requires) {
       const required = path === null ? undefined : packages.find((p) => p.dir === realpathSync(resolve(each.dir, path)))
-      if (required !== undefined) visit(required)
+      if (required !== undefined) orderedFrom(required, ordered, visited)
     }
     ordered.push(each)
+    return ordered
   }
-  if (packages[0] !== undefined) visit(packages[0])
+  const ordered = packages[0] === undefined ? [] : orderedFrom(packages[0])
+  const home = realpathSync(repository)
   const theirs = ordered.filter((each) => !mine.has(each.dir))
   const own = packages[0]?.dir
+  // What is read later is named now, and only what is there.
   for (const { dir } of theirs) mkdirSync(join(dir, ".lake"), { recursive: true })
   return {
     ours: [...needed].filter(([module, of]) => mine.has(of.dir) && !built.has(module)).map(([module]) => module).sort(),
-    builds: theirs.flatMap(({ dir, lakefile }) => {
-      const targets = dir === own ? [proofs] : modulesOf(dir).map((module) => `+${module}`)
-      return targets.length === 0 ? [] : [{ package: lakefile.name ?? dir, targets, writes: [join(dir, ".lake")] }]
+    builds: theirs.flatMap((each) => {
+      const { dir, lakefile } = each
+      const modules = dir === own ? [proofs] : modulesOf(dir)
+      if (modules.length === 0) return []
+      const uses = new Map<string, Package>()
+      for (const module of modules) closure(module, uses)
+      return [{
+        package: lakefile.name ?? dir,
+        dir,
+        targets: dir === own ? [proofs] : modules.map((module) => `+${module}`),
+        sees: orderedFrom(each).map((p) => p.dir).filter((path) => path !== dir && path !== home),
+        ours: [...uses].filter(([, of]) => of.dir === home).map(([module]) => module).sort(),
+      }]
     }),
     reads: packages.flatMap(({ dir, lakefile }) => [
       ...[...SETTINGS, ".lake"].map((name) => join(dir, name)),

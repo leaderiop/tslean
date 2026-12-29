@@ -30,14 +30,14 @@ export function runCli(args: readonly string[], cwd = REPO, env = ENV): { code: 
 }
 
 /** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
-export async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain): Promise<{ code: number; stdout: string }> {
+export async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain, store: string | null = null): Promise<{ code: number; stdout: string }> {
   const lines: string[] = []
   const keep = (...parts: unknown[]): void => {
     lines.push(parts.map(String).join(" "))
   }
   const spies = [vi.spyOn(console, "log").mockImplementation(keep), vi.spyOn(console, "error").mockImplementation(keep)]
   try {
-    const code = await runVerify(argv, { toolchain: () => toolchain })
+    const code = await runVerify(argv, { toolchain: () => toolchain, store })
     return { code, stdout: lines.join("\n") }
   } finally {
     for (const spy of spies) spy.mockRestore()

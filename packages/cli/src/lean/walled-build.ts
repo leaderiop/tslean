@@ -1,0 +1,207 @@
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import type { LeanRun } from "./adapter.ts"
+import { buildKey, copyListed, listOf, ownFile, writeListed } from "./build-store.ts"
+import type { BuildStore, Listed } from "./build-store.ts"
+import { exists, readLakefile, relativePath } from "./lakefile.ts"
+import type { Lakefile } from "./lakefile.ts"
+import type { PackageBuild } from "./proof-build.ts"
+import type { Place, Wall } from "./wall.ts"
+import { NO_ARTIFACT_CACHE, manifestText } from "./workspace.ts"
+
+export { buildKey, buildStore, giveUpStore, listOf, ownFile, storeFolder, usedStore } from "./build-store.ts"
+export type { BuildInput, BuildStore, Listed } from "./build-store.ts"
+
+/** Builds packages behind the wall, each alone (T-P6-517). A build sees copies: of its own sources, of the packages that it requires, and
+ * of those modules of the repository that it needs, at places that are the same in every project. So it sees what its key says
+ * (`build-store.ts`), and what one project got serves another. The compiled files are put into the package afterwards, where the audit
+ * reads them. */
+
+const OURS = "/w/ts-lean"
+const BUILD = ".lake/build"
+const LAKEFILE = "lakefile.toml"
+const TOOLCHAIN = "lean-toolchain"
+const MANIFEST = "lake-manifest.json"
+
+/** What a run has of one package. */
+interface Copy {
+  readonly name: string
+  /** The copy, and where a build finds it. */
+  readonly at: string
+  readonly place: string
+  /** The libraries, each with its folder in the copy, which is the one of the package unless that lies outside of it. */
+  readonly folders: readonly { readonly of: Lakefile["libraries"][number]; readonly dir: string }[]
+  own: readonly Listed[]
+  /** `null`: something lies there that no list can say, and what sees it is not kept. */
+  built: readonly Listed[] | null
+}
+
+export interface WalledBuilds {
+  /** `lake build` of `targets` (all of the package unless given), over what the last build of this run left. The files of the diagnostics
+   * are named from the folder of the package. */
+  build(plan: PackageBuild, targets?: readonly string[]): Promise<LeanRun>
+  /** Whether builds stay for the next run. */
+  readonly keeps: boolean
+  close(): void
+}
+
+/** The regular files at `path` and below, from `dir`; one that a link leads to counts when it lies in the same library. */
+function filesAt(dir: string, path: string, inside: (real: string) => boolean): readonly string[] {
+  const at = join(dir, path)
+  if (!exists(at) || !inside(realpathSync(at))) return []
+  const info = lstatSync(realpathSync(at))
+  // A link to a folder is not entered: it may lead to one above it.
+  if (info.isDirectory()) return realpathSync(at) !== join(realpathSync(dirname(at)), basename(at)) ? [] : readdirSync(at).flatMap((name) => filesAt(dir, join(path, name), inside))
+  return info.isFile() ? [path] : []
+}
+
+/** What a build left that can be copied. The code of the package can put a link or a pipe there: the audit then misses the file. */
+const regularFiles = (dir: string, inside = ""): readonly string[] =>
+  readdirSync(join(dir, inside), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(inside, entry.name)
+    return entry.isDirectory() ? regularFiles(dir, path) : entry.isFile() ? [path] : []
+  })
+
+export function walledBuilds({ wall, repository, store, release, run }: {
+  readonly wall: Wall
+  readonly repository: string
+  /** Where builds stay for the next run, or `null`; without a `release` of Lean nothing stays. */
+  readonly store: BuildStore | null
+  readonly release: string | null
+  /** `lake build` of `targets` for the package in `dir`. */
+  readonly run: (dir: string, targets: readonly string[], behind: { readonly wall: Wall; readonly places: readonly Place[]; readonly cwd: string; readonly named: (file: string) => string }) => Promise<LeanRun>
+}): WalledBuilds {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), "tsl-build-")))
+  const copies = new Map<string, Copy>()
+  const home = { dir: realpathSync(repository), lakefile: readLakefile(repository) }
+  const ours = new Map<string, { readonly at: string; readonly files: readonly Listed[] }>()
+
+  /** The modules of the repository with their compiled files, and nothing else of it. */
+  const oursWith = (modules: readonly string[]): { readonly at: string; readonly files: readonly Listed[] } => {
+    const id = modules.join(" ")
+    const known = ours.get(id)
+    if (known !== undefined) return known
+    const paths = modules.flatMap((module) => {
+      const path = module.split(".").join("/")
+      const source = home.lakefile.libraries.map((l) => join(l.srcDir, `${path}.lean`)).find((file) => exists(join(home.dir, file)))
+      const made = ["lib/lean", "ir"].flatMap((kind) => {
+        const dir = join(BUILD, kind, dirname(path))
+        return exists(join(home.dir, dir)) ? readdirSync(join(home.dir, dir)).filter((name) => name.startsWith(`${basename(path)}.`)).map((name) => join(dir, name)) : []
+      })
+      return [...(source === undefined ? [] : [source]), ...made]
+    })
+    const at = join(folder, `ours-${ours.size}`)
+    const settings = [LAKEFILE, TOOLCHAIN, MANIFEST].filter((name) => exists(join(home.dir, name)))
+    const made = { at, files: copyListed(home.dir, at, [...new Set([...settings, ...paths])]) }
+    ours.set(id, made)
+    return made
+  }
+
+  const copyOf = (dir: string, sees: readonly string[]): Copy => {
+    const lakefile = readLakefile(dir)
+    const known = copies.get(dir)
+    const at = known?.at ?? join(folder, String(copies.size))
+    const folders = lakefile.libraries.map((of, i) => {
+      const inside = relativePath(dir, resolve(dir, of.srcDir))
+      return { of, dir: inside === ".." || inside.startsWith("../") ? `outside-${i}` : inside || "." }
+    })
+    // What an earlier build of this run made stays; the sources can be others by now.
+    if (known !== undefined) for (const name of readdirSync(at)) if (name !== ".lake") rmSync(join(at, name), { recursive: true, force: true })
+    const place = known?.place ?? `/w/${copies.size}`
+    const named = (path: string): { readonly name: string; readonly dir: string } =>
+      path === home.dir ? { name: home.lakefile.name ?? "ts-lean", dir: OURS } : { name: copies.get(path)!.name, dir: copies.get(path)!.place }
+    const direct = lakefile.requires.flatMap(({ name, path }) => (path === null ? [] : [{ dir: realpathSync(resolve(dir, path)), name }]))
+    const name = lakefile.name ?? "workspace"
+    const own = [
+      ...folders.flatMap(({ of, dir: to }) => {
+        const from = resolve(dir, of.srcDir)
+        const module = of.name.split(".").join("/")
+        const roots = [`${module}.lean`, module].filter((path) => exists(join(from, path))).map((path) => join(realpathSync(from), path))
+        const inside = (real: string): boolean => roots.some((root) => real === root || real.startsWith(`${root}/`))
+        const files = [`${module}.lean`, module].flatMap((path) => filesAt(from, path, inside))
+        return copyListed(from, join(at, to), files).map((f) => ({ ...f, path: join(to, f.path) }))
+      }),
+      ...writeListed(at, {
+        [TOOLCHAIN]: readFileSync(join(home.dir, TOOLCHAIN), "utf8"),
+        [LAKEFILE]: [
+          `name = ${JSON.stringify(name)}`,
+          NO_ARTIFACT_CACHE,
+          ...direct.flatMap((each) => ["", "[[require]]", `name = ${JSON.stringify(each.name ?? named(each.dir).name)}`, `path = ${JSON.stringify(named(each.dir).dir)}`]),
+          ...folders.flatMap(({ of, dir: to }) => ["", "[[lean_lib]]", `name = ${JSON.stringify(of.name)}`, `srcDir = ${JSON.stringify(to)}`]),
+          "",
+        ].join("\n"),
+        [MANIFEST]: manifestText(name, [...sees, home.dir].map((path) => ({ ...named(path), inherited: !direct.some((each) => each.dir === path) }))),
+      }),
+    ]
+    mkdirSync(join(at, BUILD), { recursive: true })
+    const copy: Copy = { name, at, place, folders, own, built: known === undefined ? [] : known.built }
+    copies.set(dir, copy)
+    return copy
+  }
+
+  return {
+    async build(plan, targets = plan.targets) {
+      const first = !copies.has(plan.dir)
+      // Not built here: one of which no module is needed, whose settings Lake reads, or the generated library, built outside.
+      for (const [i, dir] of plan.sees.entries()) if (!copies.has(dir)) {
+        const other = copyOf(dir, plan.sees.slice(0, i))
+        if (exists(join(dir, BUILD))) other.built = copyListed(join(dir, BUILD), join(other.at, BUILD), regularFiles(join(dir, BUILD)))
+      }
+      const copy = copyOf(plan.dir, plan.sees)
+      const repo = oursWith(plan.ours)
+      const seen = plan.sees.map((dir) => copies.get(dir)!)
+      const build = join(copy.at, BUILD)
+      const named = (file: string): string => {
+        const from = copy.folders.find(({ dir }) => dir.startsWith("outside-") && file.startsWith(`${dir}/`))
+        return from === undefined ? file : join(from.of.srcDir, file.slice(from.dir.length + 1))
+      }
+      const lake = (writes: boolean): Promise<LeanRun> =>
+        run(plan.dir, targets, {
+          wall,
+          cwd: copy.place,
+          named,
+          places: [{ from: repo.at, to: OURS }, ...seen.map((each) => ({ from: each.at, to: each.place })), { from: copy.at, to: copy.place }, ...(writes ? [{ from: build, to: `${copy.place}/${BUILD}`, writes }] : [])],
+        })
+      const modules = new Set(copy.own.flatMap(({ path }) => copy.folders.flatMap(({ dir }) => {
+        const inside = dir === "." ? path : relativePath(dir, path)
+        return inside.startsWith("../") || !inside.endsWith(".lean") ? [] : [inside.slice(0, -".lean".length).split("/").join(".")]
+      })))
+      const belongs = ownFile(modules)
+      // Only what began with an empty folder is kept: what lies there is then made of what the key says, and of nothing older.
+      const key = !first || store === null || release === null || seen.some((each) => each.built === null) ? null : buildKey({
+        lean: release,
+        wall: wall.rules,
+        command: [copy.place, "lake", "build", ...targets],
+        own: copy.own,
+        seen: new Map([[OURS, { own: repo.files, built: [] }], ...seen.map((each) => [each.place, { own: each.own, built: each.built! }] as const)]),
+      })
+      const done = (result: LeanRun): LeanRun => {
+        copy.built = listOf(build)
+        const files = regularFiles(build)
+        if (files.length > 0) {
+          rmSync(join(plan.dir, BUILD), { recursive: true, force: true })
+          copyListed(build, join(plan.dir, BUILD), files)
+        }
+        return result
+      }
+      if (key !== null) {
+        rmSync(build, { recursive: true, force: true })
+        if (store!.take(key, build, belongs)) {
+          // Lake holds it against the sources. It can write nothing here, so when it wants to build anything it fails.
+          const taken = await lake(false)
+          if (taken.exit === 0) return done(taken)
+          store!.drop(key)
+          rmSync(build, { recursive: true, force: true })
+        }
+        mkdirSync(build, { recursive: true })
+      }
+      const result = await lake(true)
+      if (key !== null && result.exit === 0) store!.put(key, build, belongs)
+      return done(result)
+    },
+    keeps: store !== null && release !== null,
+    // A Lake that was just killed can still let go of files there.
+    close: () => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
+  }
+}

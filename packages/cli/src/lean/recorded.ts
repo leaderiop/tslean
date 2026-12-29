@@ -62,7 +62,7 @@ export function recordedToolchain(s: LeanScenario, dir: string, options: { reado
     build,
     buildAsync: async (workspace, targets) => build(workspace, targets),
     // Nothing runs, so nothing has to be shut off.
-    openWall: () => ({ start: (path, args) => ({ path, args, env: {} }), close() {} }),
+    openWall: () => ({ start: (path, args) => ({ path, args, env: {} }), rules: "", close() {} }),
     elaborate(workspace, program) {
       const call = take({ op: "elaborate", workspace: recordedWorkspace(workspace, dir, repo), program: programKey(program) })
       return (call as Extract<RecordedCall, { op: "elaborate" }>).result

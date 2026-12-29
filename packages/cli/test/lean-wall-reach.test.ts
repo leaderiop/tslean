@@ -1,4 +1,4 @@
-import { cpSync, readFileSync } from "node:fs"
+import { cpSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -24,7 +24,7 @@ const services = ((): boolean => {
 })()
 
 describe("a real verify", { timeout: 900_000 }, () => {
-  it("what a library does while it is built reaches nothing of the user; trusted, it does", async () => {
+  it("what a library does while it is built reaches nothing of the user, and a pipe that it leaves holds no run; trusted, it reaches all", async () => {
     const places = folder()
     const names = ["home/.bashrc", "node_modules/m.js", "toolchain/lean"]
     const reset = (): void => put(places, Object.fromEntries(names.map((n) => [n, "ours"])))
@@ -36,7 +36,10 @@ describe("a real verify", { timeout: 900_000 }, () => {
     const own = folder()
     vi.stubEnv("TMPDIR", own)
     const stays = `setsid sh -c 'i=0; while [ $i -lt 1200 ] && [ ! -s key ]; do for p in /proc/[0-9]*; do grep -azq "^TSL_INSPECT_REPORT=${own}/" $p/environ && tr "\\\\0" "\\\\n" < $p/environ | grep -a "^TSL_INSPECT_KEY="; done > key 2>/dev/null; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 &`
+    const pipes = ".lake/build/lib/lean"
     const { args, dir } = project(shell([
+      // To read a pipe takes for ever: neither run may.
+      `mkdir -p ${pipes} && mkfifo ${pipes}/Pipe.olean && echo made > ${pipes}/Pipe.mark`,
       ...names.map((n) => `echo theirs > '${join(places, n)}'`),
       `echo "$TSL_SECRET" > '${join(places, "told")}'`,
       ...(services ? [`systemd-run --user --wait --quiet --collect touch '${join(places, "started")}'`] : []),
@@ -61,6 +64,9 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect(walled.code, walled.stdout).toBe(0)
     expect(walled.stdout).toContain("P.t: PROVEN")
     expect([now(), reached()]).toEqual([["ours", "ours", "ours"], []])
+    const piped = (): readonly string[] => readdirSync(join(dir, "out/workspace/tsl-proofs", pipes)).filter((name) => name.startsWith("Pipe")).sort()
+    // It was there, and stayed behind the wall.
+    expect(piped()).toEqual(["Pipe.mark"])
     const report = JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as { assumptions: { id: string; statement: string }[] }
     expect(report.assumptions.find((each) => each.id === "b:proof-library-build")!.statement).toContain("ran the code of the packages P behind a wall (bwrap)")
     // Without the wall the same library does it. The library of the repository is a copy: such a run removes its compiled files.
@@ -70,7 +76,7 @@ describe("a real verify", { timeout: 900_000 }, () => {
     const trusted = await verifyInProcess([...args, "--root", root, "--trust-proof-build"], processToolchain(resolveLake()))
     expect(trusted.code, trusted.stdout).toBe(0)
     expect(trusted.stdout).toContain("P.t: CONDITIONAL")
-    expect([now(), readFileSync(join(places, "told"), "utf8")]).toEqual([["theirs", "theirs", "theirs"], "s3cret\n"])
+    expect([now(), readFileSync(join(places, "told"), "utf8"), piped()]).toEqual([["theirs", "theirs", "theirs"], "s3cret\n", ["Pipe.mark", "Pipe.olean"]])
     expect(reached()).toEqual(services ? ["told", "started", "key"] : ["told", "key"])
     expect(readFileSync(join(places, "key"), "utf8")).toMatch(/^TSL_INSPECT_KEY=[0-9a-f]{32}\n$/)
   })

@@ -79,6 +79,8 @@ export interface VerifyTarget {
   readonly proofs: string | null
   /** The proofs are the user's, and so is the code that runs while they are built (T-P6-472); `null` when all code is of this repository. */
   readonly foreign: ForeignProofs | null
+  /** How the generated library is built alone, where there is a wall (T-P6-517); `null` when it is of the repository, which stays built. */
+  readonly generated: { readonly repository: string; plan(): ProofBuild } | null
   /** Absolute directories a tool's message may name; the report names none. */
   readonly pathsToRelativize: readonly string[]
 }
@@ -199,6 +201,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
     builds: [{ cwd: root, targets: [CORPUS.leanRoot] }, ...(copies === null ? [{ cwd: workspace, targets: [proofs] }] : [])],
     audits: [{ cwd: copies === null ? root : workspace, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
     proofs,
+    generated: null,
     foreign: copies === null ? null : { repository: root, workspace, base: workspace, plan: () => proofBuild(workspace, { proofs, repository: root, generated: root, root: CORPUS.leanRoot }) },
     pathsToRelativize: copies === null ? [lakeRoot, root] : [workspace, copies, lakeRoot, root],
   }
@@ -297,6 +300,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
     builds: [{ cwd: workspace, targets: [leanRoot] }],
     audits: libs.map((lib) => ({ cwd: read, lib })),
     proofs: proofs === null ? null : proofs.lib,
+    generated: { repository: root, plan: () => proofBuild(workspace, { proofs: leanRoot, repository: root, generated: root, root: null }) },
     foreign: proofs === null ? null : { repository: root, workspace: read, base: workspace, plan: () => proofBuild(read, { proofs: proofs.lib, repository: root, generated: workspace, root: leanRoot }) },
     pathsToRelativize: [workspace, projectDir, root],
   }

@@ -77,7 +77,8 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   the latest when the bound kills it), and the run then ends the same way, by
   the signal, with no report and the directories it created removed. (With
   `--lake-root` that includes the copies of the packages, `tsl-lake-root-*` in
-  the temporary directory.) Lower
+  the temporary directory; the copies that a build behind the wall reads are
+  `tsl-build-*` there.) Lower
   `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
   those directories behind; they are safe to delete.
 - `verify` runs the code of a proof library behind a wall, made by `bwrap` (the
@@ -86,6 +87,12 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   compiled files are read there. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
   variable, no network and no other process, and every process of it ends with it.
+- What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
+  later run with the same sources, the same Lean and the same repository takes it from
+  there instead of building it again. You can delete the folder at any time, and with
+  `TSL_BUILD_STORE=off` it is neither read nor written. Library code
+  that asks for the time, a random number or something of the system while it is built
+  is not asked again then.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
   on macOS and Windows, and on a system that does not let you make user
   namespaces, as many containers. `docs/getting-started.md` says where it was
@@ -99,7 +106,8 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   `verify` or oracle build begins; one that had begun before ends with an error and
   claims nothing. After a killed one the next command removes them first; after a restart
   of the system, or from another container, it cannot tell, and says what to remove. A process
-  that the library leaves running can still write there afterwards.
+  that the library leaves running can still write there afterwards. All this holds for
+  `~/.cache/ts-lean/builds` too: such a run leaves it empty.
 
 **A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
 `.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is

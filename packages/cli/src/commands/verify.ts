@@ -32,6 +32,7 @@ import type { VerifyTarget } from "../pipeline/target.ts"
 import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout } from "../pipeline/drt-corpus.ts"
 import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
+import { storeFolder, usedStore } from "../lean/walled-build.ts"
 import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines } from "../theorem-words.ts"
@@ -1174,6 +1175,8 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
  * exception for a missing or mismatched one. Default: the process toolchain, bounded. */
 export interface VerifyDeps {
   readonly toolchain?: (root: string) => LeanToolchain
+  /** The store of the user, where builds stay for the next run (T-P6-517); none with a toolchain of the caller, unless given. */
+  readonly store?: string | null
 }
 
 /** The outermost directory of `dir` that does not exist yet (what creating `dir` creates); `null` when it exists. */
@@ -1257,8 +1260,14 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
     if ("problem" in made) return usage(made.problem)
     target = made
   }
+  const userStore = (): string | null => (deps.store !== undefined ? deps.store : deps.toolchain === undefined ? storeFolder() : null)
+  const store = usedStore(userStore)
+  if (store !== null) {
+    const found = settleKeptLibrary(store)
+    if ("problem" in found) console.error(`verify: nothing is taken from earlier builds and nothing is kept: ${found.problem}`)
+  }
   try {
-    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed })
+    const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed, store, userStore, onInterrupt: guard.onInterrupt })
     // A run that gave them up itself has looked before that, and what it says rests on its own packages by name.
     const disturbed = evidence.proofBuild?.wall === false ? null : kept.disturbed()
     if (disturbed !== null) {

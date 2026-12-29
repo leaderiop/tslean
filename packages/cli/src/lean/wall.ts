@@ -21,12 +21,21 @@ export interface Walled {
   readonly env: Readonly<Record<string, string>>
 }
 
+/** A folder, and where the program finds it. */
+export interface Place {
+  readonly from: string
+  readonly to: string
+  readonly writes?: boolean
+}
+
 /** One call behind the wall. */
 export interface WallCall {
   /** The folder it starts in: one that can be read. */
   readonly cwd: string
+  /** Instead of all other folders, those of the wall too: what this call has, an outer place before those in it. */
+  readonly places?: readonly Place[]
   /** The folders that it can write; they exist. */
-  readonly writes: readonly string[]
+  readonly writes?: readonly string[]
   /** Folders of this call alone that it can read. */
   readonly reads?: readonly string[]
   readonly env?: Readonly<Record<string, string>>
@@ -35,6 +44,8 @@ export interface WallCall {
 export interface Wall {
   /** How to start `command` (a full path) behind the wall. */
   start(command: string, args: readonly string[], call: WallCall): Walled
+  /** All that decides what a call finds, but for the call itself: what was made behind another wall was made of something else. */
+  readonly rules: string
   close(): void
 }
 
@@ -91,8 +102,9 @@ function filterBytes(): Uint8Array {
   return bytes
 }
 
-/** Hands the filter over as descriptor 9 and closes what the caller has open besides. */
-const WITH_FILTER = 'exec 9<"$1" 3>&- 4>&-; shift; exec "$@"'
+/** Hands the filter over as descriptor 9 and the arguments of the wall as descriptor 8, and closes what the caller has open besides. The
+ * program behind the wall reads its command line in `/proc/1/cmdline`, and that names no folder of the user then. */
+const WITH_FILTER = 'exec 9<"$1" 8<"$2" 3>&- 4>&-; shift 2; exec "$@"'
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
  * one that it may write, what is mounted there, its number and namespaces, and whether calls are filtered. No name of a folder is read:
@@ -128,24 +140,29 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   const own = realpathSync(mkdtempSync(join(tmpdir(), "tsl-wall-")))
   const filter = join(own, "filter")
   writeFileSync(filter, filterBytes())
+  let calls = 0
+  /** The arguments of `bwrap` for one call. `--as-pid-1`: otherwise a process of bwrap is the first one behind the wall. It shows its
+   * environment, with the folder where it was started, and bwrap tells the end of the program while others still write. */
+  const argsOf = (given: Readonly<Record<string, string>>, placed: readonly Place[], cwd: string): readonly string[] => [
+    "--unshare-all", "--as-pid-1", "--die-with-parent", "--new-session", "--clearenv", "--seccomp", "9",
+    ...Object.entries(given).flatMap(([name, value]) => ["--setenv", name, value]),
+    ...SYSTEM.flatMap((path) => ["--ro-bind-try", path, path]),
+    // The names of the keys that the kernel holds for the user are in /proc/keys.
+    "--proc", "/proc", "--ro-bind-try", "/dev/null", "/proc/keys", "--dev", "/dev", "--tmpfs", "/tmp", "--dir", HOME,
+    ...placed.flatMap(({ from, to, writes }) => [writes === true ? "--bind" : "--ro-bind", from, to]),
+    "--remount-ro", "/", "--chdir", cwd,
+  ]
+  const environment = (env: Readonly<Record<string, string>>): Readonly<Record<string, string>> => ({ PATH: "/usr/bin:/bin", HOME, TMPDIR: "/tmp", LANG: "C.UTF-8", ...env })
   const wall: Wall = {
-    start(command, args, { cwd, writes, reads: also = [], env = {} }) {
-      const given: Readonly<Record<string, string>> = { PATH: "/usr/bin:/bin", HOME, TMPDIR: "/tmp", LANG: "C.UTF-8", ...env }
+    rules: JSON.stringify([argsOf(environment({}), [], ""), FILTER, WITH_FILTER]),
+    start(command, args, { cwd, places, writes = [], reads: also = [], env = {} }) {
+      const itself = (writes: boolean) => (path: string): Place => ({ from: path, to: path, writes })
+      const placed = places?.map((each) => ({ ...each, from: realpathSync(each.from) })) ?? [...real([...reads, ...also]).map(itself(false)), ...real(writes).map(itself(true))]
+      const list = join(own, `args-${(calls += 1)}`)
+      writeFileSync(list, argsOf(environment(env), placed, places === undefined ? realpathSync(cwd) : cwd).map((each) => `${each}\0`).join(""), "utf8")
       return {
         path: sh,
-        args: [
-          "-c", WITH_FILTER, "tsl-wall", filter,
-          // Without `--as-pid-1` a process of bwrap is the first one behind the wall. It shows its own environment, with the folder where it
-          // was started, and bwrap tells the end of the program while others still write.
-          bwrap, "--unshare-all", "--as-pid-1", "--die-with-parent", "--new-session", "--clearenv", "--seccomp", "9",
-          ...Object.entries(given).flatMap(([name, value]) => ["--setenv", name, value]),
-          ...SYSTEM.flatMap((path) => ["--ro-bind-try", path, path]),
-          // The names of the keys that the kernel holds for the user are in /proc/keys.
-          "--proc", "/proc", "--ro-bind-try", "/dev/null", "/proc/keys", "--dev", "/dev", "--tmpfs", "/tmp", "--dir", HOME,
-          ...real([...reads, ...also]).flatMap((path) => ["--ro-bind", path, path]),
-          ...real(writes).flatMap((path) => ["--bind", path, path]),
-          "--remount-ro", "/", "--chdir", realpathSync(cwd), "--", command, ...args,
-        ],
+        args: ["-c", WITH_FILTER, "tsl-wall", filter, list, bwrap, "--args", "8", "--", command, ...args],
         env: OUTSIDE,
       }
     },

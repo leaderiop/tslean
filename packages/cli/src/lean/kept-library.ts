@@ -79,6 +79,11 @@ function removeAll(root: string): void {
   remove(root, away)
 }
 
+/** Removes the compiled files of `root`, if there is one. */
+export const emptyKeptLibrary = (root: string | null): void => {
+  if (root !== null) removeAll(root)
+}
+
 /** The compiled files of a repository, as one run found them. */
 export interface KeptLibrary {
   /** What was done before this run could believe them. */
@@ -115,8 +120,9 @@ export function settleKeptLibrary(root: string): KeptLibrary | { readonly proble
 
 /** Marks the compiled files of `root`, before code of others is built without a wall. What it returns removes them, once
  * every process of the build has ended and all has been read. A `problem` when the mark cannot be written, or when another
- * such run is there already: the code of the one would change what the other reads. */
-export function giveUpKeptLibrary(root: string): (() => void) | { readonly problem: string } {
+ * such run is there already: the code of the one would change what the other reads. With `unread`, several may be there at once: none
+ * of them reads what it marks. */
+export function giveUpKeptLibrary(root: string, { unread = false }: { readonly unread?: boolean } = {}): (() => void) | { readonly problem: string } {
   const name = `${MARKS}/${ownName()}`
   try {
     mkdirSync(join(root, MARKS), { recursive: true })
@@ -136,7 +142,7 @@ export function giveUpKeptLibrary(root: string): (() => void) | { readonly probl
     return { problem: `the mark of a run with --trust-proof-build cannot be written in ${root}/.lake (${codeOf(error)}), and without it a later run would believe compiled files that the code of the proofs changed. Give --root a copy of the repository where you can write` }
   }
   // Both marks are there before either run looks, so two that come together cannot miss each other.
-  const other = marks(root).find((each) => !name.endsWith(`/${each.name}`) && each.state !== "ended")
+  const other = unread ? undefined : marks(root).find((each) => !name.endsWith(`/${each.name}`) && each.state !== "ended")
   if (other !== undefined) {
     remove(root, name)
     return { problem: inTheWay(root, other) }

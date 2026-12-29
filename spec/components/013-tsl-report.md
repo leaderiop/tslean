@@ -217,19 +217,24 @@ other program that links one of these files, moves it or changes its rights whil
 library of `--proofs` with `--project`. It is made by `bwrap`, with namespaces of
 its own for users, files, processes, network, messages and the name of the host.
 
-- What is behind it can read the programs of the system, the Lean toolchain and,
-  of each package, its settings, its `.lake`, and the root file and the folder of
-  each library. Nothing else of the user is there. What a link in a package of
-  the user leads to is not opened.
-- It can write the `.lake` of the one package that is built, and a `/tmp` and a
-  `/dev` of its own. The packages are built one after the other, each after those
+- Each package is built alone, from copies in a folder of the run (T-P6-517): the
+  settings that we write, and the root file and the folder of each library, of
+  itself and of the packages that it requires, and those modules of the repository
+  that it needs. It finds them, and the Lean toolchain, at places that are the same
+  for every project, and it can read the programs of the system. Nothing else of
+  the user is there. A link in a library is copied as the file that it leads to
+  when that lies in the same library, and is left out otherwise, as is a link to a
+  folder.
+- It can write the `.lake/build` of the one package that is built, and a `/tmp` and a
+  `/dev` of its own. The regular files of that folder are put into the package
+  afterwards. The packages are built one after the other, each after those
   that it requires, so the code of one cannot change a compiled file of another, of the
   generated library or of the repository.
 - It has no variable of the run, a home folder of its own, no network, no `/run`
   with the services of the system and of the user, and no key of the kernel's
   keyrings. All its processes end with the call.
 - The kernel audit and the introspection (§3) read the compiled files behind the
-  same wall.
+  same wall, where they find of each package its settings, its `.lake` and its libraries.
 
 What is of the repository is built before and outside, by its own code. `verify`
 tries the wall before it builds anything: a probe behind it writes into each
@@ -258,7 +263,36 @@ the run, can still write afterwards; the libraries of one package can change eac
 file that is no valid Lean data could steer the program that reads it, which is
 behind the wall but writes the report of what it read (T-P6-474); an error in the
 kernel of the system or in `bwrap`; and what a library was allowed to do before the
-run, by an editor or by hand. Every package is built in each run (T-P6-517).
+run, by an editor or by hand.
+
+**A build stays for the next run (T-P6-517).** What was built of a package behind the
+wall is kept in `.cache/ts-lean/builds` of the home folder that the system names for
+the user; no variable and no setting moves it, and
+`TSL_BUILD_STORE=off` does without it. With `--project` the generated library
+is then built behind the wall and kept too. A kept build is used only for the same
+input, and the audit and the replay read its files in every run as they read new ones.
+
+- The key is the SHA-256 of all that the build sees of the project: the version and
+  commit of Lean with its target, the command, each file of the
+  package, and each file of the packages that it requires, compiled ones included.
+  Lake believes the `.hash` file beside a compiled one, which the code of a package
+  can write; the key does not.
+- Only `verify` writes there, after a build that began with an empty folder,
+  succeeded, and left nothing but regular files of the modules of the package; in one
+  step, so that no run finds half of an entry.
+- An entry is copied, and the copy is held against the list of its files with their
+  hashes. Then Lake holds it against the sources, behind the wall, and can write
+  nothing. An entry that does not fit is removed, and the package is built.
+- Nothing is kept or used without a wall; with a Lean that is no release as `elan`
+  installs it; or where the folder is a link, of another user, or can be written by
+  others. A run with `--trust-proof-build` and no wall leaves its mark there as in the
+  repository: no other run uses the store until it has ended, and it is empty then.
+- The entries take 1 GiB at most; the one used longest ago goes first.
+
+A build also sees the machine, the time and chance, which no key covers: code that
+asks the system for something, for the time or for a random number gets the answer
+of the first run. A program of the user outside every wall can change an entry with its
+list, as it can change the library or `ts-lean` itself.
 
 ### 1.3 `ts-lean verify --project`
 
@@ -281,7 +315,8 @@ compiled file there, the manifest and what it names are of this run. TsLean, in
 `--root`, is not built again. An entry of the workspace that neither `verify` nor Lake puts there, a link in the
 place of a generated file or folder or in `.lake/`, `.lake/` or a manifest
 without the generated lakefile, and a `--proof-dir` inside the workspace are
-usage errors that name what is there; nothing is removed then.
+usage errors that name what is there; nothing is removed then. What stays from one run
+to the next lies outside of every project (§1.2).
 
 The root namespace and
 the proof library name are compared with the repository's libraries and with

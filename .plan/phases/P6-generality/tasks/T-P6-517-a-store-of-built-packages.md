@@ -3,7 +3,7 @@ id: T-P6-517
 title: 'What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall'
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T00:02Z
 size: M
@@ -83,19 +83,19 @@ From T-P6-513 on `verify --project` removes what an earlier run compiled in the 
 - All packages of a build write into the same one, so the code of one can change the entry of another.
 
 ## Acceptance criteria
-- [ ] A row by the real command: the second run builds no package that did not change, and the report is the same byte for byte
-- [ ] Rows: a changed file, a changed package that it requires, and another toolchain each give a new build
-- [ ] Rows: code of a package that writes into the store, or into the build folder of another package, changes no entry of another package
-- [ ] A row: without a wall the store is neither read nor written
+- [x] A row by the real command: the second run builds no package that did not change, and the report is the same byte for byte — `packages/cli/test/walled-build.test.ts`, "builds nothing the second time and reports the same"
+- [x] Rows: a changed file, a changed package that it requires, and another toolchain each give a new build — `packages/cli/test/walled-build.test.ts`, "is made again after a change of …", 7 cases
+- [x] Rows: code of a package that writes into the store, or into the build folder of another package, changes no entry of another package — `packages/cli/test/walled-build.test.ts`, "the code of a package sees the same … it writes nowhere but beside its own build"
+- [x] A row: without a wall the store is neither read nor written — `packages/cli/test/walled-build.test.ts`, "without a wall nothing is taken from the store; …"
 - [ ] The time of a first and of a second run, before and after, on the library that T-P6-515 measured
 - [ ] tempo and qadi with `--project`: the second run meets the goal in both times, the first is not slower; three measurements each, before and after, at the same load
-- [ ] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used
-- [ ] Rows for the entry (the coordinator, 2026-12-28): a changed dependency, a changed or broken entry, two runs at once, a run stopped in the middle; each gives a build or a right use, never a wrong one
-- [ ] A row: a build sees what its key covers, the machine, time and chance, and nothing of the project or its path: a package whose code writes `/proc/1/cmdline`, `mountinfo` and the mode of its own source into a definition gives the same text for two projects at two paths, but for the name of the folder of the run
-- [ ] A row: `R` gives another definition in each build and always the same `.hash`; when its entry is made again, `P` is built again
-- [ ] Rows: a compiled file of a module that the package does not have, a link, an entry under the name of another key: no entry is written, and none is used
-- [ ] Rows: a run that trusts foreign code without a wall writes no entry and empties the store; a run beside it takes nothing from it
-- [ ] A row: the store stays under its bound, and the entry used longest ago goes first
+- [x] Rows with `--project`: a changed source, a changed option, another TsLean and a changed import each give a new build; a compiled file in the workspace of the project, with a trace that fits, is not used — `packages/cli/test/walled-build.test.ts`: the changed program and the compiled file in the workspace by the real command; setting, module of ts-lean and import on the builder that `--project` uses
+- [x] Rows for the entry (the coordinator, 2026-12-28): a changed dependency, a changed or broken entry, two runs at once, a run stopped in the middle; each gives a build or a right use, never a wrong one — `packages/cli/test/build-store.test.ts`, 11 broken entries, "the first of two runs with one key wins, and what a stopped run left is no entry"; `packages/cli/test/walled-build.test.ts`, the changed dependency, two runs at once
+- [x] A row: a build sees what its key covers, the machine, time and chance, and nothing of the project or its path: a package whose code writes `/proc/1/cmdline`, `mountinfo` and the mode of its own source into a definition gives the same text for two projects at two paths, but for the name of the folder of the run — `packages/cli/test/walled-build.test.ts`, "the code of a package sees the same in two projects at two paths"
+- [x] A row: `R` gives another definition in each build and always the same `.hash`; when its entry is made again, `P` is built again — `packages/cli/test/walled-build.test.ts`, "a required package with the same sources and another compiled file, under the `.hash` and the trace of the first"
+- [x] Rows: a compiled file of a module that the package does not have, a link, an entry under the name of another key: no entry is written, and none is used — `packages/cli/test/build-store.test.ts`, "an entry with a file of a module that the package does not have", "a folder with a link, a pipe or an empty folder", "the list of another key"
+- [x] Rows: a run that trusts foreign code without a wall writes no entry and empties the store; a run beside it takes nothing from it — `packages/cli/test/build-store.test.ts`, "is none while that run is at work, empty after it"; `packages/cli/test/walled-build.test.ts`, "without a wall …"
+- [x] A row: the store stays under its bound, and the entry used longest ago goes first — `packages/cli/test/build-store.test.ts`, "stays under its bound"
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -143,3 +143,22 @@ He would build it, and broke both points that I asked about. **Point 2, tried by
 5. The hashes are taken from the copies, not from the files of the user, which can change in between. The arguments and the environment of Lake belong to the text that is hashed. The list names its own key, and is not used under another name. A toolchain that is no release of Lean as `elan` installed it, by its folder and without a link, has no store.
 
 By reading, the replay would likely have refused his `P`; the store may not rest on that alone, and a run that takes from it must say what a fresh one says.
+
+### 2026-12-29T00:08Z · obj-O1 · in-progress → review
+Built as the design says, with the points that a868d9042a7000864 changed. `build-store.ts` holds the entries and their keys, `walled-build.ts` builds a package alone from copies at `/w/<n>`. Spec: CCR-EL-512, 013-tsl-report §1.2.
+
+- **Where the code differs from the design:** after a hit Lake runs with the build folder read-only; when it fails, the entry goes and the package is built from empty. `TSL_BUILD_STORE=off` does without the store; no variable moves it. All tests run with it, so none takes what another worktree left there, and a test that trusts foreign code does not empty the store of the user.
+- **Found by the older rows:** an interrupted run left its folders `tsl-wall-*` and `tsl-build-*` in the temporary directory. The first is as old as T-P6-472, for a run with foreign proofs. The run now hands both to its interrupt guard; new row in `verify-interrupt.test.ts`, red before.
+- **Lost:** a library that is a link to a folder, and links that lead out of a library, are not copied, so a build that needs them fails with Lake's message. A program for which Lean gave up on something is built again and not kept. A changed module of ts-lean that a package needs gives new builds. Code that asks for the time or a random number is not asked again after a hit (`docs/cli.md`).
+- **Time.** One round, s: waiting | processor. Not quiet: the load lay between 23 and 48, so the lines cannot be held against each other closely.
+
+  | | before, first | before, second | store, first | store, second |
+  |---|---|---|---|---|
+  | tempo with its proofs | 59.8 \| 129.6 | 61.4 \| 137.3 | 55.5 \| 138.8 | 28.6 \| 32.1 |
+  | qadi core | 35.8 \| 117.7 | 34.0 \| 112.0 | 54.7 \| 163.1 | 27.5 \| 33.2 |
+
+  An earlier round at load 55 gave qadi 52.6 \| 48.6 for its second run. The second runs meet the goal in this round. **Whether qadi's first run is dearer with the store is open**: 163 against 118 s here, 128 against 138 s in the earlier round. The criterion about the times stays open until the quiet window.
+- **Mutants:** 41, all killed (24 on the store, 14 on the builder, 3 on the guards). Four of them survived first and got rows.
+- **Not shown:** nothing here is tried on AArch64.
+- **Checks:** 1104 tests of the files that these changes reach, 8 red for the folders above and green since (12 of 12 in that file, 13 with the new row). `tsc` and `check-lean-seam` pass.
+- **For the reviewer:** a wrong hit above all — another Lean, another option, another imported module, a stored file altered by hand, two runs that fill one entry. The two places I would try first are `buildKey` against what `walledBuilds` mounts, and `ownFile`.

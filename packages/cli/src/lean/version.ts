@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import type { LeanToolchain } from "./toolchain.ts"
 
@@ -53,3 +53,7 @@ function compareVersion(expected: string, reported: string): void {
   const actual = /^Lean \(version (\S+?),/.exec(reported)?.[1]
   if (actual !== expected) throw new LeanToolchainMismatch(expected, actual ?? JSON.stringify(reported))
 }
+
+/** Is the toolchain in the folder `prefix` a release as `elan` installs it? One that a user linked (`elan toolchain link`) can change under the
+ * same version. */
+export const isRelease = (prefix: string): boolean => /\/toolchains\/leanprover--lean4---v[\w.-]+$/.test(prefix) && realpathSync(prefix) === prefix

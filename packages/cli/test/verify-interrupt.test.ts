@@ -188,6 +188,34 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     })
   }
 
+  it("SIGTERM while lake build hangs and a wall waits for the code of the proofs: what the run made for the wall is removed too", async () => {
+    const { lake, pids } = hangingLake()
+    const project = tsProject({ "index.ts": DOUBLE })
+    const proofs = tempDir("tsl-verify-proofs-")
+    writeFileSync(join(proofs, "Mine.lean"), "theorem Mine.t : 1 = 1 := rfl\n")
+    const home = tempDir("tsl-verify-home-")
+    // The report (and so the default workspace, workspace/ next to it) inside the child's TMPDIR.
+    const report = join(home, "out", "r.json")
+    const child = spawnChild(process.execPath, ["--experimental-strip-types", CLI, "verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--proofs", "Mine", "--proof-dir", proofs, "--report", report], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+    if (child.pid !== undefined) started.push(child.pid)
+    const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+    for (let i = 0; i < 1200 && pidsOf(pids).length < 2; i += 1) await sleep(100)
+    expect(pidsOf(pids)).toHaveLength(2)
+    // The build is hanging inside the workspace this run generated.
+    expect(exists(join(home, "out", "workspace", "lakefile.toml"))).toBe(true)
+    expect(readdirSync(home).map((name) => name.replace(/-[^-]*$/, "")).sort()).toEqual(["out", "tsl-build", "tsl-wall"])
+    child.kill("SIGTERM")
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error(`verify did not end within 60 s of SIGTERM`)
+    }
+    expect(end.signal).toBe("SIGTERM")
+    expect(end.code).toBeNull()
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    expect(readdirSync(home)).toEqual([])
+  })
+
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     it(`${signal} while the theorem introspection (a blocking lake env lean) hangs is not lost: once the bounded call returns, the process ends by ${signal}, no report, nothing left in TMPDIR`, async () => {
       const { lake, pids } = elaborateHangingLake()

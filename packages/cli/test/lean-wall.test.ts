@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { parseVerifyArgs } from "../src/commands/verify.ts"
 import { processToolchain, readLakefile, resolveLake } from "../src/lean/index.ts"
 import type { NoWall, Wall } from "../src/lean/index.ts"
+import { workspaceMarks } from "../src/lean/judge.ts"
 import { proofBuild } from "../src/lean/package-copy.ts"
 import { importsOf } from "../src/lean/proof-build.ts"
 import { likelyCause, moreFilters, openWall } from "../src/lean/wall.ts"
@@ -130,20 +131,24 @@ describe("the wall", () => {
   })
 
   const refusal = (reads: readonly string[] = []): string => (openWall({ reads, run }) as NoWall).reason
+  /** A `bwrap` whose arguments, one on a line, `sed` changed before. */
+  const edited = (script: string): string => {
+    const list = join(folder(), "list")
+    return `tr '\\0' '\\n' <&8 | sed '${script}' | tr '\\n' '\\0' > '${list}'; exec 8<'${list}'; exec /usr/bin/bwrap "$@"`
+  }
   it("is none where `bwrap` does not do what it is asked, and says what is missing", () => {
     const real = "/usr/bin/bwrap"
-    const drop = (what: string): string => `for a; do shift; case "$a" in ${what}) ;; *) set -- "$@" "$a";; esac; done; exec ${real} "$@"`
     const cases: readonly (readonly [string, string])[] = [
       ["echo not allowed >&2; exit 1", "the system refused it (exit code 1): not allowed"],
       ["exit 0", "the system refused it (exit code 0)"],
       // It starts the program with no wall at all.
       ['while [ "$1" != -- ]; do shift; done; shift; exec "$@"', "a folder that is only read could be written behind it"],
-      [`for a; do shift; case "$a" in --ro-bind) set -- "$@" --bind;; *) set -- "$@" "$a";; esac; done; exec ${real} "$@"`, "a folder that is only read could be written behind it"],
-      [drop("--unshare-all"), "--as-pid-1 requires --unshare-pid"],
-      [drop("--unshare-all|--as-pid-1"), "the program behind it is not in a namespace of its own (pid)"],
-      [drop("--as-pid-1"), "the program behind it is not the first process there"],
+      [edited("s/^--ro-bind$/--bind/"), "a folder that is only read could be written behind it"],
+      [edited("/^--unshare-all$/d"), "--as-pid-1 requires --unshare-pid"],
+      [edited("/^--unshare-all$/d; /^--as-pid-1$/d"), "the program behind it is not in a namespace of its own (pid)"],
+      [edited("/^--as-pid-1$/d"), "the program behind it is not the first process there"],
       [`exec ${real} --share-net "$@"`, "is not in a namespace of its own"],
-      [drop("--seccomp|9"), "the calls to the keyrings of the kernel are not refused behind it"],
+      [edited("/^--seccomp$/,/^9$/d"), "the calls to the keyrings of the kernel are not refused behind it"],
     ]
     const reads = folder()
     for (const [script, reason] of cases) {
@@ -170,7 +175,7 @@ describe("the wall", () => {
     const home = folder()
     put(home, { ".secret": "" })
     vi.stubEnv("HOME", home)
-    instead(`for a; do shift; case "$a" in --remount-ro) set -- "$@" --ro-bind '${home}' '${home}' "$a";; *) set -- "$@" "$a";; esac; done; exec /usr/bin/bwrap "$@"`)
+    instead(edited(`s|^--remount-ro$|--ro-bind\\n${home}\\n${home}\\n--remount-ro|`))
     expect(refusal([folder()])).toBe(`${home} was seen behind it`)
   })
 
@@ -236,9 +241,12 @@ describe("what is built, and in which order", () => {
     const plan = proofBuild(top, { proofs: "P", repository: join(base, "repo"), generated: join(base, "made"), root: "G" })
     expect(plan.ours).toEqual(["R.More"])
     expect(plan.builds).toEqual([
-      { package: "low", targets: ["+Low"], writes: [join(base, "low/.lake")] },
-      { package: "top", targets: ["P"], writes: [join(top, ".lake")] },
+      { package: "low", dir: join(base, "low"), targets: ["+Low"], sees: [], ours: ["R.More"] },
+      { package: "top", dir: top, targets: ["P"], sees: ["made", "idle", "low"].map((each) => join(base, each)), ours: ["R.More", "R.Used"] },
     ])
+    // The generated library itself: no package of others, and all that it needs is still to build.
+    const made = proofBuild(join(base, "made"), { proofs: "G", repository: join(base, "repo"), generated: join(base, "repo"), root: null })
+    expect([made.ours, made.builds]).toEqual([["R.Used"], [{ package: "made", dir: join(base, "made"), targets: ["G"], sees: [], ours: ["R.Used"] }]])
     expect(plan.reads).toEqual(expect.arrayContaining(["top/P.lean", "top/P", "top/.lake", "low/Low", "low/Low.lean", "repo/R", "idle/Idle.lean"].map((each) => join(base, each))))
     expect(plan.reads.filter((each) => /note|other/.test(each) || [top, join(base, "low")].includes(each))).toEqual([])
     expect([...plan.folders].sort()).toEqual(["idle", "low", "made", "repo", "top"].map((each) => join(base, each, ".lake/build/lib/lean")))
@@ -299,22 +307,26 @@ describe("a real verify", { timeout: 900_000 }, () => {
     }
   })
 
-  it("a pipe that a library puts beside its compiled files holds no run, and a compiled file of a generated module there gives no claim", async () => {
+  it("a compiled file of a generated module that a library puts beside its own gives no claim", async () => {
     const built = ".lake/build/lib/lean"
     /** A run whose library does `script` in its own build folder; the workspace is at `at`. */
-    const after = async (script: (at: string) => string): Promise<{ readonly code: number; readonly stdout: string; readonly made: string }> => {
+    const after = async (script: string): Promise<{ readonly code: number; readonly stdout: string; readonly made: string }> => {
       const { args, dir } = project("")
       const at = join(realpathSync(dir), "out/workspace")
-      put(dir, { "P.lean": readFileSync(join(dir, "P.lean"), "utf8") + shell(`mkdir -p '${at}/tsl-proofs/${built}' && ${script(at)}`) })
+      put(dir, { "P.lean": readFileSync(join(dir, "P.lean"), "utf8") + shell(`mkdir -p '${built}' && ${script}`) })
       return { ...await verifyInProcess(args, processToolchain(resolveLake())), made: join(at, "tsl-proofs", built) }
     }
-    const piped = await after((at) => `mkfifo '${at}/tsl-proofs/${built}/Pipe.olean'`)
-    expect(readdirSync(piped.made)).toContain("Pipe.olean")
-    expect(piped.code, piped.stdout).toBe(0)
-    const twice = await after((at) => `cp -r '${at}/${built}/.' '${at}/tsl-proofs/${built}'`)
+    const twice = await after(`cp -r "$(dirname /w/*/${built}/TsLeanProject.olean)/." '${built}'`)
     expect(readdirSync(twice.made)).toContain("TsLeanProject.olean")
     expect(twice.code, twice.stdout).toBe(1)
     expect(twice.stdout).toContain("the compiled file of the module TsLeanProject.Index is in ")
+  })
+
+  it("a pipe in a build folder is not read, wherever it came from", () => {
+    const dir = folder()
+    put(dir, { "lakefile.toml": 'name = "a"\n\n[[lean_lib]]\nname = "A"\n', "A.lean": "", ".lake/build/lib/lean/A.olean": "" })
+    runCommand("mkfifo", [join(dir, ".lake/build/lib/lean/Pipe.olean")])
+    expect([...workspaceMarks(dir).values()].map((each) => `${each.kind} ${each.module}`).sort()).toEqual(["compiled A", "setting null", "source A"])
   })
 
   it("the library of one package does not change that of another, nor the generated one: a theorem about `D.n` is about the source of `D`", async () => {
@@ -333,7 +345,7 @@ describe("a real verify", { timeout: 900_000 }, () => {
       "lakefile.toml": `name = "w"\n\n[[require]]\nname = "${readLakefile(REPO).name!}"\npath = ${JSON.stringify(REPO)}\n\n[[require]]\nname = "d"\npath = "../d"\n\n[[lean_lib]]\nname = "MyP"\n`,
       // The forged file comes with the library, as text; it goes wherever in the folder of this test a compiled `D` can be written.
       // The copies that `verify` makes are in it too. It never looks outside: with a hole in the wall this row would do it there.
-      "MyP/Go.lean": `import Lean\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; for each in $(find '${base}' -name D.olean 2>/dev/null); do rm -f "$each"; cp /tmp/f "$each"; done`)}`,
+      "MyP/Go.lean": `import Lean\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; for each in $(find '${base}' /w -name D.olean 2>/dev/null); do rm -f "$each"; cp /tmp/f "$each"; done`)}`,
       "MyP/forged": runCommand("base64", [join(base, "forged")]).stdout,
       "MyP.lean": "import TsLeanCorpus\nimport MyP.Go\nimport D\ntheorem MyP.t : D.n = 2 := rfl\n",
     })

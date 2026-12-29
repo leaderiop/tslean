@@ -8,12 +8,15 @@ import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
 import { INSPECT_ENV, readReport } from "./inspect.ts"
-import { pinnedToolchain } from "./version.ts"
+import { isRelease, pinnedToolchain } from "./version.ts"
 import { openWall } from "./wall.ts"
 import type { Walled } from "./wall.ts"
 
 export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
 export type { LeanDiagnostic, LeanInspection, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
+
+/** Where a build behind the wall finds the toolchain. */
+const TOOLCHAIN = "/w/lean"
 
 /** The production adapter: every call is on the list of the watchdog (T-P6-391), so lake and the `lean` processes it starts
  * end with this process at once, however it ends, or plainly where there is no watchdog. */
@@ -64,9 +67,18 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
       // The toolchain's own lake and lean: elan would look for its settings in the home of the user.
       const bin = dirname(leanOf(workspace, tmpdir()))
       const args = ["build", ...targets]
-      const call = walled(behind.wall.start(join(bin, "lake"), args, { cwd: workspace, writes: behind.writes, reads: behind.reads, env: { PATH: `${bin}:/usr/bin:/bin`, LAKE_ARTIFACT_CACHE: "false" } }), ["lake", ...args])
+      const places = [{ from: dirname(bin), to: TOOLCHAIN }, ...behind.places]
+      const call = walled(behind.wall.start(`${TOOLCHAIN}/bin/lake`, args, { cwd: behind.cwd, places, env: { PATH: `${TOOLCHAIN}/bin:/usr/bin:/bin`, LAKE_ARTIFACT_CACHE: "false" } }), ["lake", ...args])
       const r = await runAsync(call.args, workspace, signal, call.program)
-      return { exit: r.exit, ...parseLeanDiagnostics(r.output, workspace) }
+      const said = parseLeanDiagnostics(r.output, behind.cwd)
+      return { exit: r.exit, ...said, diagnostics: said.diagnostics.map((each) => (each.file === null ? each : { ...each, file: behind.named(each.file) })) }
+    },
+    releaseOf(workspace) {
+      const lean = leanOf(workspace, tmpdir())
+      const prefix = dirname(dirname(lean))
+      if (!isRelease(prefix)) return null
+      const r = run(["--version"], tmpdir(), { path: lean, env: plainEnv() })
+      return r.exit === 0 ? r.output.trim() : null
     },
     moduleFolders(workspace) {
       const toolchains = join(leanOf(workspace, tmpdir()), "../../lib/lean")

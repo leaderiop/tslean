@@ -4,6 +4,8 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
+import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
+import type { WalledBuilds } from "../lean/walled-build.ts"
 import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
@@ -99,7 +101,7 @@ async function yieldForSignal(signal: AbortSignal | undefined): Promise<void> {
  *
  * One Lean run gives the audits and the introspection when every library is clean (T-P6-424). When it does not, for a
  * finding, or because the run failed or was ended, the introspection and each library's audit run one by one. */
-export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal; readonly trustProofBuild?: boolean; readonly disturbed?: () => string | null }): Promise<VerifyEvidence> {
+export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal; readonly trustProofBuild?: boolean; readonly disturbed?: () => string | null; readonly store?: string | null; readonly userStore?: () => string | null; readonly onInterrupt?: (close: () => void) => void }): Promise<VerifyEvidence> {
   const { toolchain } = deps
   /** What reads the libraries: behind the wall, once there is one, and told where they are. */
   let tc = toolchain
@@ -112,8 +114,16 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const { foreign } = target
   let wall: Wall | null = null
   let proofBuild: VerifyEvidence["proofBuild"] = null
-  /** Removes the compiled files of the repository, once code of others is about to be built beside them without a wall. */
-  let giveUpKept: (() => void) | null = null
+  /** What builds behind the wall; `undefined` until a wall was looked for, `null` where there is none. */
+  let builds: WalledBuilds | null | undefined
+  const closeBuilds = (): void => {
+    builds?.close()
+    wall?.close()
+  }
+  // A signal ends the process before anything below can clean up.
+  deps.onInterrupt?.(closeBuilds)
+  /** Each removes compiled files that stay for the next run, once code of others is about to be built beside them without a wall. */
+  const giveUp: (() => void)[] = []
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -122,8 +132,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     return [...new Map(ts.map((x) => [x.decl, x])).values()]
   }
 
-  const lakeBuild = async (cwd: string, targets: readonly string[], behind: { readonly behind?: { readonly wall: Wall; readonly writes: readonly string[]; readonly reads: readonly string[] } } = {}): Promise<LeanRun> =>
-    toolchain.buildAsync === undefined ? toolchain.build(cwd, targets) : await toolchain.buildAsync(cwd, targets, { ...(signal === undefined ? {} : { signal }), ...behind })
+  const lakeBuild = async (cwd: string, targets: readonly string[]): Promise<LeanRun> =>
+    toolchain.buildAsync === undefined ? toolchain.build(cwd, targets) : await toolchain.buildAsync(cwd, targets, signal === undefined ? {} : { signal })
   /** Reads the declarations `maps` name (and the theorems of `proofs`) from the environment of the built `imports`. */
   const introspected = async (translated: TranslatedLean, request: { readonly proofs: string | null; readonly imports?: readonly string[] }): Promise<Introspection | IntrospectionFailure> => {
     let read: Introspection | IntrospectionFailure
@@ -167,10 +177,15 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     async build(translated) {
       index = indexMaps(translated.maps, translated.leanModules)
       // Once for the run: what Lean gave up on is left out and built again (T-P6-448).
-      if (foreign !== null && wall === null) {
-        const offered = (toolchain.buildAsync === undefined ? undefined : toolchain.openWall?.(foreign.repository)) ?? { reason: "this toolchain has none" }
-        if ("start" in offered) wall = offered
-        else if (deps.trustProofBuild !== true) {
+      const repository = (foreign ?? (deps.store == null ? null : target.generated))?.repository ?? null
+      if (repository !== null && builds === undefined) {
+        builds = null
+        const offered = (toolchain.buildAsync === undefined ? undefined : toolchain.openWall?.(repository)) ?? { reason: "this toolchain has none" }
+        if ("start" in offered) {
+          wall = offered
+          const store = deps.store == null ? null : buildStore(deps.store)
+          builds = walledBuilds({ wall, repository, store, release: store === null ? null : toolchain.releaseOf?.(repository) ?? null, run: (dir, targets, behind) => toolchain.buildAsync!(dir, targets, { ...(signal === undefined ? {} : { signal }), behind }) })
+        } else if (foreign !== null && deps.trustProofBuild !== true) {
           const why = `the proof library ${target.proofs!} runs its code while it is built, and nothing here can shut that code off: ${offered.reason}. Nothing was built. Run verify on Linux with bubblewrap (the program bwrap), or, if you know that code, with --trust-proof-build: what is proven then rests on it`
           return step("build", "fail", "the proofs were not built: there is no wall for their code", [{ message: why, lean: null, theorem: null, ts: [] }])
         }
@@ -188,28 +203,39 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         if (generated && translated.declarationsAt !== null) for (const [id, said] of gaveUpIn(run, translated.declarationsAt)) gaveUp.set(id, said)
       }
       /** `lake build`, or `null` when it gave no answer (then a failure of the step). */
-      const built = async (cwd: string, targets: readonly string[], behind?: Parameters<typeof lakeBuild>[2]): Promise<LeanRun | null> => {
+      const built = async (cwd: string, targets: readonly string[], build = (): Promise<LeanRun> => lakeBuild(cwd, targets)): Promise<LeanRun | null> => {
         try {
-          return await lakeBuild(cwd, targets, behind)
+          return await build()
         } catch (error) {
           if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
           failures.push({ message: lakeCallProblem(`lake build ${targets.join(" ")}`, error), lean: null, theorem: null, ts: [] })
           return null
         }
       }
+      /** The modules of the repository that a build behind the wall needs: nobody could write them there. */
+      const oursBuilt = async (modules: readonly string[]): Promise<boolean> => {
+        if (modules.length === 0) return true
+        const run = await built(repository!, modules.map((name) => `+${name}`))
+        if (run !== null && run.exit !== 0) failed(run, repository!, false)
+        return run?.exit === 0
+      }
       const mark = (): void => {
         marks = new Map([...new Set(target.audits.map((each) => each.cwd))].map((cwd) => [cwd, workspaceMarks(cwd)]))
       }
       for (const b of target.builds) {
         if (target.proofs !== null && b.targets.includes(target.proofs)) mark()
-        const run = await built(b.cwd, b.targets)
         const generated = b.targets.includes(layout.leanRoot)
+        // The generated library is built behind the wall too, so that it can stay for the next run (T-P6-517).
+        const walled = generated && builds?.keeps === true ? target.generated?.plan() : undefined
+        if (walled !== undefined && !(await oursBuilt(walled.ours))) break
+        const again = (targets: readonly string[]): Promise<LeanRun | null> => built(b.cwd, targets, walled === undefined ? undefined : () => builds!.build(walled.builds[0]!, targets))
+        const run = await again(b.targets)
         if (run !== null && run.exit !== 0) failed(run, b.cwd, generated)
         if (run === null || graph.size === 0 || !generated) continue
         // The library's build: what it says of each generated module, whatever became of the others (T-P6-317).
         modulesBuilt = run.exit === 0
           ? new Map([...graph.keys()].map((name) => [name, "built"]))
-          : await moduleBuilds(graph, layout.leanRoot, run, (targets) => built(b.cwd, targets), (r) => failed(r, b.cwd, true))
+          : await moduleBuilds(graph, layout.leanRoot, run, again, (r) => failed(r, b.cwd, true))
         // The library is built again without it, over the files of this build: no code of the proof library runs before that, which could
         // leave compiled files that the next build takes for its own.
         if (gaveUp.size > 0) break
@@ -220,21 +246,21 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         const readBehind = wall
         const { folders, reads } = plan
         tc = { ...toolchain, inspect: (workspace, program) => toolchain.inspect(workspace, program, { folders, ...(readBehind === null ? {} : { wall: readBehind, reads }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
-        // The modules of ours that only the proofs need: nobody could write them behind the wall.
-        if (plan.ours.length > 0) {
-          const run = await built(foreign.repository, plan.ours.map((name) => `+${name}`))
-          if (run !== null && run.exit !== 0) failed(run, foreign.repository, false)
-        }
+        await oursBuilt(plan.ours)
         mark()
         if (wall === null) {
           // What was built up to here has read the compiled files of the repository. From here on this run gives them up itself.
           const disturbed = deps.disturbed?.() ?? null
-          const given = disturbed === null ? giveUpKeptLibrary(foreign.repository) : { problem: disturbed }
-          if ("problem" in given) failures.push({ message: given.problem, lean: null, theorem: null, ts: [] })
-          else giveUpKept = given
+          // The store too, whether this run uses it or not: the code can write there.
+          for (const mark of [() => giveUpKeptLibrary(foreign.repository), () => giveUpStore(deps.userStore ?? (() => deps.store ?? null))]) {
+            const given = disturbed === null ? mark() : { problem: disturbed }
+            if ("problem" in given) failures.push({ message: given.problem, lean: null, theorem: null, ts: [] })
+            else giveUp.push(given)
+            if (failures.length > 0) break
+          }
         }
         for (const each of failures.length === 0 ? plan.builds : []) {
-          const run = await built(foreign.workspace, each.targets, wall === null ? {} : { behind: { wall, writes: each.writes, reads } })
+          const run = await built(foreign.workspace, each.targets, builds == null ? undefined : () => builds!.build(each))
           if (run !== null && run.exit !== 0) failed({ ...run, diagnostics: run.diagnostics.map(from(foreign)) }, foreign.base, false)
           // What the next package needs is not there.
           if (run === null || run.exit !== 0) break
@@ -344,8 +370,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     steps = await runSteps(plan)
   } finally {
     // Whatever became of the run. No process of the build is left: each lake call ends those it started.
-    ;(giveUpKept as (() => void) | null)?.()
-    ;(wall as Wall | null)?.close()
+    for (const each of giveUp) each()
+    closeBuilds()
   }
 
   const relative = relativeTo(target.pathsToRelativize)
