@@ -128,7 +128,7 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 ## Acceptance criteria
 - [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
 - [ ] The refusal says how many reads there are, and names the first form as a way out
-- [ ] The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines
+- NOT MET, and moved word for word to T-P6-585 by the coordinator, because a repair of false results is not held back for it: 36 reads refuse, at most 15 were asked; twelve of 115 are lost (`Errors.ts` 8, `HydrationMetrics.ts` 2, `PortSpanEncode.ts` 1, `Signature.ts` 1). It asked: "The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines"
 - [ ] tempo is counted before and after (51 lost in each config, 28 lines bring them back)
 
 ## Handoff notes
