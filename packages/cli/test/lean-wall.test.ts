@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -69,7 +69,7 @@ describe("the wall", () => {
       echo "keys $(cat /proc/keys | wc -c)"
       echo "pids $(ls /proc | grep -c '^[0-9]')"
       read -r pid name state parent group session rest < /proc/self/stat; echo "session $session"
-      echo "secret $(cat /proc/*/environ 2>/dev/null | tr '\\0' '\\n' | grep -c s3cret)"
+      echo "secret $(cat /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n' | grep -c s3cret)"
       echo "a $(cat '${shown}/a') b $(cat '${hidden}/b' 2>/dev/null)"
       cd /; for each in *; do [ -d "$each" ] && (: > "$each/${name}"); done 2>/dev/null; ls -d /*/${name}`, { reads: [shown], env: { GIVEN: "1" } }).split("\n")
     expect(seen[0]).toMatch(/^env GIVEN HOME LANG (?:OLDPWD )?PATH PWD (?:SHLVL )?TMPDIR (?:_ )?$/)
@@ -79,7 +79,7 @@ describe("the wall", () => {
     expect(seen[7]).toMatch(/^session [1-9]/)
     // `/dev` and `/tmp` are of the wall alone, and gone with it.
     expect(seen.slice(8)).toEqual(["secret 0", "a A b ", `/dev/${name}`, `/tmp/${name}`])
-    expect(["/dev", "/tmp"].filter((dir) => exists(`${dir}/${name}`))).toEqual([])
+    expect(["/dev", "/tmp"].filter((dir) => existsSync(`${dir}/${name}`))).toEqual([])
   })
 
   it("lets a call write into its own folders only; one of them can lie in a folder that is only read", () => {
