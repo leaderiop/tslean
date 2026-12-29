@@ -3,7 +3,7 @@ id: T-P6-378
 title: "Measure the development speed again, and decide the number of agents"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T11:06Z
 size: S
@@ -36,8 +36,8 @@ The study expects one task about 1.3 times faster and about twice the finished w
 2. The limit of 16 agents is the owner's. Propose a new one only from measured idle processor and memory.
 
 ## Acceptance criteria
-- [ ] Every number of D-33 has its value of today beside it
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Every number of D-33 has its value of today beside it
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -68,3 +68,10 @@ The study expects one task about 1.3 times faster and about twice the finished w
 - **The share of repeated checks** says that it is by agent, and how large it is by worktree.
 - **The first answer** has both times: vitest's own, and from the call to the answer.
 - **Claim to merge** is split; the numbers are the reviewer's.
+
+### 2026-12-29T11:40Z · a091-successor · review → done (d59608389)
+- **Did:** computed the four rows of D-33's target again from the sentinel's logs, the transcripts and the history of main, with scripts of my own. The same: 15.3 and 13.1 min over 52 and 42 checks, 113 and 187 tasks, claim to merge 6.1 and 18.2 h. Not one quantity: "about 10,000 to about 5,900"; the two parts stand apart now. The other corrections are in the entry above, and I read them in the report.
+- **Weak points that stay:** the gates before 27 December 16:54 were not measured, so nobody can say how far the whole sum fell. The first answer of 18.8 s holds other commands of the same call. The split of claim to merge uses the dates of commits, so work before the first commit counts as waiting.
+- **Not checked by me:** the import cycles, the replay, the split of the agents' time, the samples of processor and memory, and so the ground of the proposal to keep 16 agents.
+- **Not run:** the gate (the merge runs it), `pnpm check` (sentinel, §9.2). Only the report and this file change.
+- **Valid for:** this head, and a move of it where range-diff shows only "=".
