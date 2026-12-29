@@ -43,6 +43,7 @@
 #include <linux/magic.h>
 #include <linux/openat2.h>
 #include <linux/seccomp.h>
+#include <poll.h>
 #include <sched.h>
 #include <signal.h>
 #include <stddef.h>
@@ -389,11 +390,11 @@ static void drop_table(struct table *table) {
   *table = (struct table){0};
 }
 
-/* One that cannot be read is empty, and then no file has a place. */
-static void read_table(const char *name, struct table *table) {
-  *table = (struct table){0};
-  FILE *file = fopen(name, "re");
-  if (file == NULL) return;
+static void read_table(int from, struct table *table) {
+  drop_table(table);
+  FILE *file = fdopen(dup(from), "re");
+  if (file == NULL) die("a mountinfo");
+  rewind(file);
   char *line = NULL;
   size_t size = 0;
   while (getline(&line, &size, file) > 0) {
@@ -450,31 +451,70 @@ static int shares_view(pid_t tid) {
   return look_at("/", 0, &ours) == 0 && look_at(name, 0, &theirs) == 0 && same_place(&ours, &theirs);
 }
 
+/*
+ * The mounts of each view are read again when they changed: the kernel says so on the open file (`poll`), at each stopped call. Few views
+ * are kept, because one that is kept lives on after its programs.
+ */
+struct mounts {
+  int file, used;
+  uint64_t space, mount, root;
+  struct table table;
+};
+static struct mounts kept[4];
+
+/* The mounts that the thread sees, or this process (`self`); an empty table when nobody can say. */
+static struct mounts *mounts_of(const char *who) {
+  static struct mounts none = {.file = -1};
+  static int now;
+  char name[64];
+  struct statx space, root;
+  snprintf(name, sizeof name, "/proc/%s/ns/mnt", who);
+  if (look_at(name, 0, &space) != 0) return &none;
+  snprintf(name, sizeof name, "/proc/%s/root/", who);
+  if (look_at(name, 0, &root) != 0) return &none;
+  struct mounts *oldest = &kept[0];
+  for (size_t i = 0; i < sizeof kept / sizeof *kept; i++) {
+    struct mounts *each = &kept[i];
+    if (each->used != 0 && each->space == space.stx_ino && each->mount == root.stx_mnt_id && each->root == root.stx_ino) {
+      struct pollfd change = {.fd = each->file, .events = POLLPRI};
+      if (poll(&change, 1, 0) != 0) read_table(each->file, &each->table);
+      each->used = ++now;
+      return each;
+    }
+    if (each->used < oldest->used) oldest = each;
+  }
+  snprintf(name, sizeof name, "/proc/%s/mountinfo", who);
+  int file = open(name, O_RDONLY | O_CLOEXEC);
+  if (file < 0) return &none;
+  if (oldest->used != 0) close(oldest->file);
+  oldest->file = file;
+  oldest->space = space.stx_ino;
+  oldest->mount = root.stx_mnt_id;
+  oldest->root = root.stx_ino;
+  oldest->used = ++now;
+  read_table(file, &oldest->table);
+  return oldest;
+}
+
 struct view {
-  struct table inner, outer;
+  struct mounts *inner, *outer;
   char root[32];
 };
 static void open_view(struct view *view, pid_t tid) {
-  char name[64];
+  char who[16];
   snprintf(view->root, sizeof view->root, "/proc/%d/root", tid);
-  snprintf(name, sizeof name, "/proc/%d/mountinfo", tid);
-  read_table(name, &view->inner);
-  read_table("/proc/self/mountinfo", &view->outer);
-}
-static void close_view(struct view *view) {
-  drop_table(&view->inner);
-  drop_table(&view->outer);
+  snprintf(who, sizeof who, "%d", tid);
+  /* Ours first: it stays the newer one of the two, whatever has to go. */
+  mounts_of("self");
+  view->inner = mounts_of(who);
+  view->outer = mounts_of("self");
 }
 
 /* An open file or folder (`/proc/<tid>/fd/<n>`) that lies in no mount of ours: a thread with our view can hold one, and its name says nothing. */
 static int foreign(const char *name) {
   struct statx open;
   if (!views || look_at(name, 0, &open) != 0 || (!S_ISREG(open.stx_mode) && !S_ISDIR(open.stx_mode))) return 0;
-  struct table ours;
-  read_table("/proc/self/mountinfo", &ours);
-  int known = mount_of(&ours, open.stx_mnt_id) != NULL;
-  drop_table(&ours);
-  return !known;
+  return mount_of(&mounts_of("self")->table, open.stx_mnt_id) == NULL;
 }
 
 /* Are the folders around `inside` and `here`, two names of one file, the same? A file can have several names (hard links), and only one of them was used. */
@@ -495,18 +535,19 @@ enum place { LOST = -1, NOWHERE, FOUND, RAW };
  * Where the file `found` lies in our view, into `to`. `path` is its path in the other view, without links. NOWHERE: it is in a tmpfs or
  * among the terminals that a program of the run made for itself, so nothing in it is from here. A `/proc` says the same in each view.
  */
-static enum place outside(const struct view *view, const struct statx *found, const char *path, char *to, size_t size) {
-  const struct mount *mount = mount_of(&view->inner, found->stx_mnt_id);
+static enum place place_of_file(const struct view *view, const struct statx *found, const char *path, char *to, size_t size) {
+  const struct mount *mount = mount_of(&view->inner->table, found->stx_mnt_id);
   const char *rest = mount == NULL ? NULL : below(path, mount->at);
   to[0] = 0;
   if (rest == NULL) return LOST;
-  char whole[2 * PATH_MAX], place[2 * PATH_MAX], worktree[PATH_MAX];
-  if (getcwd(worktree, sizeof worktree) == NULL) worktree[0] = 0;
+  char whole[2 * PATH_MAX], place[2 * PATH_MAX];
+  static char worktree[PATH_MAX];
+  if (worktree[0] == 0 && getcwd(worktree, sizeof worktree) == NULL) snprintf(worktree, sizeof worktree, "?");
   snprintf(whole, sizeof whole, "%s%s", strcmp(mount->root, "/") == 0 ? "" : mount->root, rest);
   if (strcmp(mount->type, "proc") == 0) return (size_t)snprintf(to, size, "/proc%s", whole) < size ? FOUND : LOST;
   int known = 0, best = 0;
-  for (size_t i = 0; i < view->outer.count; i++) {
-    const struct mount *ours = &view->outer.rows[i];
+  for (size_t i = 0; i < view->outer->table.count; i++) {
+    const struct mount *ours = &view->outer->table.rows[i];
     if (strcmp(ours->device, mount->device) != 0) continue;
     known = 1;
     const char *part = below(whole, ours->root);
@@ -515,7 +556,7 @@ static enum place outside(const struct view *view, const struct statx *found, co
     if (look_at(place, AT_SYMLINK_NOFOLLOW, &here) != 0 || !same_file(&here, found)) continue;
     if (!S_ISDIR(found->stx_mode) && found->stx_nlink > 1 && rest[0] != 0 && !same_folder(view, path, place)) continue;
     /* Of several places the one in the worktree, else the first by name: the order of the mounts is no input. */
-    int rank = worktree[0] != 0 && below(place, worktree) != NULL ? 2 : 1;
+    int rank = below(place, worktree) != NULL ? 2 : 1;
     if (rank > best || (rank == best && strcmp(place, to) < 0)) {
       snprintf(to, size, "%.*s", (int)size - 1, place);
       best = rank;
@@ -523,6 +564,15 @@ static enum place outside(const struct view *view, const struct statx *found, co
   }
   if (best > 0) return FOUND;
   return !known && (strcmp(mount->type, "tmpfs") == 0 || strcmp(mount->type, "devpts") == 0) ? NOWHERE : LOST;
+}
+
+/* The folder that a mount shows can get another name, and that is no change of the mounts. So they are read once more before a file is lost. */
+static enum place outside(const struct view *view, const struct statx *found, const char *path, char *to, size_t size) {
+  enum place place = place_of_file(view, found, path, to, size);
+  if (place != LOST || view->inner->file < 0 || view->outer->file < 0) return place;
+  read_table(view->inner->file, &view->inner->table);
+  read_table(view->outer->file, &view->outer->table);
+  return place_of_file(view, found, path, to, size);
 }
 
 /* Where the open file or the folder `name` (`/proc/<tid>/fd/<n>`, `/proc/<tid>/exe`) lies in our view; `path` is what its link says. */
@@ -533,7 +583,6 @@ static enum place opened(pid_t tid, const char *name, const char *path, char *to
   if (look_at(name, 0, &found) != 0) return LOST;
   open_view(&view, tid);
   enum place place = outside(&view, &found, path, to, size);
-  close_view(&view);
   if (place != LOST) return place;
   /* A file without a name: its last one was seen when it was made or removed. */
   if (S_ISREG(found.stx_mode) && found.stx_nlink == 0) return NOWHERE;
@@ -604,11 +653,11 @@ static enum place walk(pid_t tid, const char *top, const char *path, char *to, s
     }
     enum place here = outside(&view, &found, at, place, sizeof place);
     if (here == LOST) goto done;
-    const struct mount *mount = mount_of(&view.inner, found.stx_mnt_id);
+    const struct mount *mount = mount_of(&view.inner->table, found.stx_mnt_id);
     if (strcmp(mount->type, "proc") == 0) {
       /* `/proc/self` is another process here, so what is behind the link stays as it is written. Then nothing may be mounted at a process. */
-      for (size_t i = 0; i < view.inner.count; i++) {
-        const char *part = below(view.inner.rows[i].at, mount->at);
+      for (size_t i = 0; i < view.inner->table.count; i++) {
+        const char *part = below(view.inner->table.rows[i].at, mount->at);
         if (part != NULL && part[0] == '/' && part[1] >= '0' && part[1] <= '9') goto done;
       }
       char *result = is_link ? end : to;
@@ -644,7 +693,6 @@ static enum place walk(pid_t tid, const char *top, const char *path, char *to, s
   answer = to[0] == 0 && end[0] == 0 ? NOWHERE : FOUND;
 done:
   if (answer == LOST) to[0] = end[0] = real[0] = 0;
-  close_view(&view);
   return answer;
 }
 
