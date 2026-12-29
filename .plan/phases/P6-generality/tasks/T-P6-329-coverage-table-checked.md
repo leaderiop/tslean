@@ -3,9 +3,9 @@ id: T-P6-329
 title: "The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T14:42Z
 size: M
 priority: normal
 depends_on: [T-P6-296]
