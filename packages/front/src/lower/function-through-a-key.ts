@@ -2,7 +2,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { CheckerPanicError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { children, handedOn, outermost, same, storedInto, strip, takesAFunction, textOf } from "./syntax-shape.ts"
-import { testedKind } from "./typeof-test.ts"
+import { TypeofTests } from "./typeof-test.ts"
 
 /**
  * Function out of a key nobody knows (T-P6-461, EL-COMP-005 §2.1).
@@ -27,6 +27,7 @@ export interface ScanFacts {
 
 export class KeyReads {
   private readonly facts: ScanFacts
+  private readonly typeofTests = new TypeofTests()
 
   constructor(facts: ScanFacts) {
     this.facts = facts
@@ -61,7 +62,7 @@ export class KeyReads {
     // `const v = d[k]`: the uses of `v` say it.
     if (parent?.kind !== SyntaxKind.VariableDeclaration || parent.name?.kind !== SyntaxKind.Identifier) return true
     const uses = this.usesOf(parent)
-    return uses === undefined || uses.some((use) => testedKind(use, blockOf(parent)) === undefined && this.goesOn(use, handsOnItsReceiver))
+    return uses === undefined || uses.some((use) => this.typeofTests.kind(use, blockOf(parent)) === undefined && this.goesOn(use, handsOnItsReceiver))
   }
 
   /** Where a `const` of a block is read; `undefined`: other files can read it, it is no `const`, or it stands in the head of a loop, where a

@@ -6,7 +6,7 @@ import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, runsIt, same, sameFile, strip, textOf } from "./syntax-shape.ts"
-import { testedKind } from "./typeof-test.ts"
+import { TypeofTests } from "./typeof-test.ts"
 
 /**
  * What the source shows about a value (T-P6-560, T-P6-490; EL-COMP-005 §2.1).
@@ -147,6 +147,8 @@ export class ShownValues {
   readonly #known = new Map<Node, readonly Shown[]>()
   readonly #reached = new Map<Node, readonly Shown[]>()
   readonly #numeric = new Map<Node, boolean>()
+  readonly #typeofTests = new TypeofTests()
+  readonly #written = new Map<Node, boolean>()
   readonly #untouched = new Map<Node, boolean>()
   /** By the declaration of the name: all its uses count, whichever of them is asked about. */
   readonly #untouchedNames = new Map<Node, boolean>()
@@ -387,11 +389,17 @@ export class ShownValues {
     const list = root.kind === SyntaxKind.VariableDeclaration && root.parent?.kind === SyntaxKind.VariableDeclarationList ? root.parent : undefined
     if (list === undefined ? root.kind !== SyntaxKind.Parameter : bindingKind(list) === "var") return undefined
     const holder = list === undefined ? root.parent! : list.parent!
-    const kind = testedKind(name, holder.kind === SyntaxKind.VariableStatement ? holder.parent! : holder)
+    const kind = this.#typeofTests.kind(name, holder.kind === SyntaxKind.VariableStatement ? holder.parent! : holder)
     if (kind === undefined || (list !== undefined && bindingKind(list) === "const")) return kind === undefined ? undefined : BY_TYPEOF.get(kind)
     // (`arguments[0] = v` writes a parameter where the code is not strict.)
     const isElsewhere = this.#isOfScript(root) || this.#hasEval(name) || (list === undefined && this.#namesOf(name).has("arguments"))
-    return isElsewhere || this.#usesOf(declaration).some(isStoredInto) ? undefined : BY_TYPEOF.get(kind)
+    return isElsewhere || this.#isWritten(declaration) ? undefined : BY_TYPEOF.get(kind)
+  }
+
+  #isWritten(declaration: Node): boolean {
+    const known = this.#written.get(declaration) ?? this.#usesOf(declaration).some(isStoredInto)
+    this.#written.set(declaration, known)
+    return known
   }
 
   /** What a name of the global object holds. */

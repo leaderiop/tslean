@@ -63,6 +63,10 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a let behind typeof": [`let v: any = [EVIL, "a"][1]; if (typeof v === "string") probe(v)`, "", "text", true],
   "a part of a pattern behind typeof": [`const f = ({ v }: any): void => { if (typeof v === "string") probe(v) }\nf({ v: "a" }); f({ v: EVIL })`, "", "text", true],
   "a parameter of a declared function behind typeof": [`function f(v: any): void { if (typeof v === "string") probe(v) }\nf("a"); f(EVIL)`, "", "text", true],
+  "a let behind typeof, beside a function with arguments": [`let v: any = [EVIL, "a"][1]; function g(): any { return arguments }; if (typeof v === "string") probe(v)`, "", "text", true],
+  "a const behind typeof, beside eval": [`const v: any = [EVIL, "a"][1]; eval("1"); if (typeof v === "string") probe(v)`, "", "text", true],
+  "behind two that leave": [`const f = (v: any, w: any): void => { if (typeof w !== "number") return; if (typeof v !== "string") return; probe(v) }\nf("a", 1); f(EVIL, 1)`, "", "text", true],
+  "after a return that comes later": [`const f = (v: any): void => { probe(v); if (typeof v !== "string") return }\nf(EVIL)`, "", "?", false],
   "written after typeof": [`const f = (v: any): void => { if (typeof v === "string") { v = EVIL; probe(v) } }\nf("a")`, "", "?", false],
   "written after typeof, by a function": [`const f = (v: any): void => { const w = (): void => { v = EVIL }; if (typeof v === "string") { w(); probe(v) } }\nf("a")`, "", "?", false],
   "written after typeof, by a pattern": [`const f = (v: any): void => { if (typeof v === "string") { ({ v } = { v: EVIL }); probe(v) } }\nf("a")`, "", "?", false],
@@ -260,7 +264,7 @@ const ROWS: Readonly<Record<string, Row>> = {
 const NOT_IN_NODE: ReadonlySet<string> = new Set(["a name in a namespace", "a name in its namespace", "a constant that is given itself by another", "a class that extends itself", "a class with a decorator", "a declared class with a decorator"])
 
 /** A script. Another one can assign its variables, but not what a block ends. */
-const SCRIPT = `{ var a: any = "a" }\nprobe(a)\n{ let b: any = "b"; probe(b) }\nlet c: any = "c"\nprobe(c)\nconst d = "d"\nprobe(d)\nfunction f() {}\nprobe(f)\nconst i: any = [1]\nprobe(i.slice())\nconst g = () => { var h: any = "h"; probe(h) }\n`
+const SCRIPT = `{ var a: any = "a" }\nprobe(a)\n{ let b: any = "b"; probe(b) }\nlet c: any = "c"\nprobe(c)\nconst d = "d"\nprobe(d)\nfunction f() {}\nprobe(f)\nconst i: any = [1]\nprobe(i.slice())\nconst g = () => { var h: any = "h"; probe(h) }\nlet j: any = g()\nif (typeof j === "string") probe(j)\n`
 
 /** Every function of the library with every list of arguments, on objects of the library: whatever is said of the result is true in Node. */
 const OBJECTS: Readonly<Record<string, readonly string[]>> = {
@@ -472,7 +476,7 @@ console.log(JSON.stringify({ out, compared }))`)
   })
 
   it("knows which variables of a script another one can assign", () => {
-    expect(ofScript).toEqual(["?", "text b", "?", "text d", "?", "?", "text h | nothing"].map(sorted))
+    expect(ofScript).toEqual(["?", "text b", "?", "text d", "?", "?", "text h | nothing", "?"].map(sorted))
   })
 
   it("has an answer for every form of expression that the compiler knows", () => {

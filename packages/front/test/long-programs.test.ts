@@ -71,6 +71,8 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "members read of one list": { of: (n) => `export function all(k: number): number { const xs: number[] = [1]; let s = k\n${lines(n, () => "s = s + xs.slice().length")}return s }`, emits: () => 0, from: 240 },
   "a member put on what one name holds": { of: (n) => `export function all(k: number): number { const o: Record<string, number> = {}\n${lines(n, (i) => `o["a${i}"] = k`)}return k }`, emits: () => 0, from: 240 },
   "names that each hold one of the two before": { of: (n) => `export function all(k: number, xs: number[]): number { const c0 = 0; const c1 = 1\n${lines(n, (i) => `const c${i + 2} = k > ${i} ? c${i} : c${i + 1}; xs[c${i + 2}] = 1`)}return k }`, emits: () => 0 },
+  "names behind typeof in one body": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\n${lines(n, (i) => `const c${i}: unknown = x; if (typeof c${i} !== "string") return 1; o[c${i}] = 1`)}return 0 }`, emits: () => 1, from: 240 },
+  "one name behind typeof, used often": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\nif (typeof x !== "string") return 1\n${lines(n, () => "o[x] = 1")}return 0 }`, emits: () => 1, from: 240 },
   "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }

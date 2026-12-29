@@ -124,14 +124,14 @@ row, and has the boundary `stop-unseen` in the JSON report. To get rid of it,
 say what the call gives (`run (f []) = some (.ok 1)`), not what it does not.
 
 Tests count as files of your project if your `tsconfig.json` includes them, and
-one write to a prototype can refuse functions far away from it. The library zod
-shows how much: with its own `tsconfig.json`, which includes its tests and
-benchmarks, 14 declarations are extracted where 29 were before this rule. Its
-`ZodError` changes a prototype that the source does not name, and 12 of the 15
-that fall are regular expressions, because `re.test(x)` is taken to run code that
-stands on a changed built-in. This is wider than it needs to be (T-P6-574 will
-narrow it). With a `tsconfig` that leaves tests and benchmarks out, no
-declaration of zod is lost. Each refusal names the write, by file and line.
+one write can concern functions far away from it. Where the source shows which
+built-in a file changes, what uses it is refused, and the refusal names the write
+by file and line. Where the source does not show what is written to, the report
+says so once for the program, as `a:realm.1.unshown`, with every such place, and
+each declaration that rests on it names it. The library zod shows how much that
+can be: of the 29 declarations that are extracted with its own `tsconfig.json`,
+15 rest on this assumption. One of its places is the class `ZodError`, which
+changes a prototype that the source does not name.
 
 A theorem says nothing about a call that breaks the types: TypeScript does not
 check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass
