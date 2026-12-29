@@ -69,9 +69,7 @@ const READERS: ReadonlySet<string> = new Set([
  * seen where it is put. Only the global object has one that reaches it, `global`. */
 const COPIES: ReadonlySet<string> = new Set(["values", "entries", "assign"])
 /** The new object inherits from it. From a prototype it gets the ways that every value has, `constructor` and `__proto__`, which are asked of every
- * value. From any other object it gets what that one holds, and that object's code runs on it. */
-const INHERITS: ReadonlySet<string> = new Set(["create", "setPrototypeOf"])
-/** The argument from which they let it inherit. */
+ * value. From any other object it gets what that one holds, and that object's code runs on it. The number is the argument from which it inherits. */
 const INHERITS_FROM: ReadonlyMap<string, number> = new Map([["create", 0], ["setPrototypeOf", 1]])
 /** What is written to such a member is what an object inherits from. */
 const HOLDS_BASE: ReadonlySet<string | undefined> = new Set(["prototype", "__proto__"])
@@ -841,7 +839,7 @@ export class Changes {
     }
     if (ref.owner === GLOBAL_OWNER && ref.member === "Object") return this.#go({ ...place, node: call })
     if ((ref.owner === "Object" || ref.owner === "Reflect") && ref.placement === "static") {
-      if (READERS.has(ref.member) || (COPIES.has(ref.member) && place.part.owner !== GLOBAL_OWNER) || (INHERITS.has(ref.member) && place.part.side === "instance")) return
+      if (READERS.has(ref.member) || (COPIES.has(ref.member) && place.part.owner !== GLOBAL_OWNER) || (INHERITS_FROM.has(ref.member) && place.part.side === "instance")) return
       // `Reflect.set(o, k, v, Math)` stores into the last.
       if (ref.member === "set" && index === 3) return this.#writtenBy(place, "set", call, args)
       if (index === 0) switch (ref.member) {

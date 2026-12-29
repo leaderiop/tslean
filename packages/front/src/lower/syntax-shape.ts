@@ -174,9 +174,13 @@ const NO_FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.NumericLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.PrefixUnaryExpression,
 ])
 
-const CALLERS: ReadonlySet<string | undefined> = new Set(["call", "apply", "bind", "valueOf"])
+/** The functions that run the one they are called on. */
+export const CALLERS: ReadonlySet<string | undefined> = new Set(["call", "apply", "bind"])
 /** `o.f.call(p)` runs `f` on another object, and so can a member under a key. Any other member of a function does not give it. */
-export const runsIt = (access: Node): boolean => access.kind === SyntaxKind.ElementAccessExpression || CALLERS.has(textOf((access as unknown as { readonly name: Node }).name))
+export const runsIt = (access: Node): boolean => {
+  const name = access.kind === SyntaxKind.ElementAccessExpression ? undefined : textOf((access as unknown as { readonly name: Node }).name)
+  return name === undefined || CALLERS.has(name) || name === "valueOf"
+}
 
 /** The value of `expression` can be a function that is called on another object. Every place hands it on but those listed here, which are
  * known to keep it: it goes into an operator or a test, or only a member of it is read (`call`, `apply` and `bind` are judged by name).

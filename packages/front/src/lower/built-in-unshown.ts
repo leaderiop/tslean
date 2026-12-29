@@ -4,7 +4,7 @@ import { HANDLERS, NAMESPACES, fileOf, isAccess, isClass, isWritten, view } from
 import type { Source } from "./built-in-source.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import type { LibraryFunction, Shown, ShownValues } from "./shown-value.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, runsIt, same, strip, textOf } from "./syntax-shape.ts"
+import { CALLERS, children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, runsIt, same, strip, textOf } from "./syntax-shape.ts"
 
 /** The second half of T-P6-490 (EL-COMP-007 §10). `built-in-writes.ts` finds the built-in objects that the project is seen to write to. Here is
  * every other write of its source, and **the default is that it reaches one**: a write is left out only where {@link ShownValues} says of each
@@ -29,7 +29,6 @@ export const ANY_INDEX = "an index"
 /** What a function that writes to a list writes: a list has a length of its own, and another object gets one. */
 const OF_A_LIST = [ANY_INDEX, "length"] as const
 const never = (): boolean => false
-const CALLERS: ReadonlySet<string | undefined> = new Set(["call", "apply", "bind"])
 /** They write to their first argument. */
 export const TO_AN_ARGUMENT: ReadonlySet<string> = new Set([...HANDLERS].filter((name) => name !== "get" && name !== "getPrototypeOf"))
 const ACCESSORS: ReadonlySet<string> = new Set(["__defineGetter__", "__defineSetter__"])
