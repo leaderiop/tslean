@@ -1570,7 +1570,7 @@ runs a private copy of the project, emitted as CommonJS. The copy also exports
 each module-level name that its module does not export, under the name
 `tsl:inner:<module>:<name>`, which no source has. So a declaration is compared whether or
 not its module exports it. The copy exports a class so too, for its members (§8.6);
-a member of a class whose constructor the model does not have (a derived class) stays `not-run`, with that reason.
+a member of a class whose constructor the model does not have stays `not-run`, with that reason.
 
 **The library's own calls** (T-P6-632). A drawn string is hardly ever an offset or a version, so a
 function that wants one would only throw. The library's own tests say what it is
