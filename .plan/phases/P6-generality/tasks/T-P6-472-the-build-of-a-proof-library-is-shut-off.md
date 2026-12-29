@@ -3,7 +3,7 @@ id: T-P6-472
 title: "The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T06:06Z
 size: L
@@ -254,3 +254,14 @@ tempo trusted | wall 46.175 user+sys of all processes 80.4 + 15.7 | load 43.93 |
 - **Read 43622a6af:** tests only, and right. The one caller in the product gets both fields from `evidenceContext`.
 - **Three more files build the context by hand and do not name the fields:** `string-or-date-union` and `tests/id-grammar-callers` leave both out, `module-isolation` takes them from `evidenceContext`. The first two have no theorem, so `assembleReport` never reads `proofBuild.packages` there. Run on this head: `module-isolation`, `string-or-date-union`, `schema-domain-report` 48 of 48, `id-grammar-callers` 6 of 6.
 - The 50 rows of the four files are the author's run.
+
+### 2026-12-29T02:10Z · obj-O1 · done → review
+- **Two findings of the joint gate (`gate-readers`), both repaired**, on the coordinator's order. The branch now holds T-P6-472, 588 and 491 on main with T-P6-515.
+- **The trial of the wall reads no name of a folder.** It asked for the names around the folders it shows, so the names beside the worktree were an input of each test that starts the wall. Now it reads the list of mounts: anything mounted that was not asked for means no wall, and the root, `/tmp`, `/proc` and `/dev` must be on devices that are not mounted outside.
+- **`gate-readers` judges a test that can have no key by a record of the same code.** The record of such a test fits no tree, because its inputs are never the same twice. The rule names no test, and the check names each one with its reason. A test that could have a key and has none stays red.
+- **A record of another worktree no longer hides the one that speaks for this tree.** Found while I ran the check: the joint gate had measured verify-shipped-build a few minutes later with other code, and the check then said that the test left no record.
+- `lean-wall` and `oracle-build` stand in the rows of the data files that they read.
+- **Cost:** five tests run in every check until T-P6-594.
+- **Acceptance**, on 83c196271, which has the same code as this branch before the rebase: `node scripts/check-gate-readers.mjs --any <the changed tests>`: exit 0. `lean-wall` and module-isolation whole: 53 of 53. Ten test files about the gate: 861 of 861 before the last two commits, gate-readers and gate-table 66 of 66 after them. Mutants: eleven, all killed; one of them only after a row was added. `tsc`: exit 0, also after the rebase.
+- **Seen once and not explained:** `statement-assumptions` was red alone in one run at a load of 40 to 50, and green in vitest in the same run. The log kept no name of a row. It was green alone in four other runs of the same text.
+- Next: a23725fad9c9aea9e, who read 4ba55e807, reads the last two commits and this entry.

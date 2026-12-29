@@ -19,6 +19,7 @@ touches:
   - "packages/cli/src/pipeline/oracle-build.ts"
   - "packages/cli/test/oracle-build.test.ts"
   - "spec/changes/CCR-EL-505.md"
+  - "tests/drt-mutation-key.test.ts"
   - "spec/components/010-smt-analyzer.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
