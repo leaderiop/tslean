@@ -9,7 +9,7 @@ import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
-import type { Node, SourceFile } from "./tsapi.ts"
+import type { Node, SourceFile, VariableStatement } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
@@ -461,10 +461,9 @@ export function annotationBlocks(path: string, source: SourceFile): readonly Ann
 function declarationsOf(source: SourceFile): readonly PlacedDeclaration[] {
   const found: PlacedDeclaration[] = []
   const visit = (node: Node, top: boolean): void => {
-    const { name, body, declarationList } = node as unknown as { readonly name?: Node; readonly body?: Node; readonly declarationList?: { readonly declarations: readonly { readonly name: Node }[] } }
-    const isFunction = node.kind === SyntaxKind.FunctionDeclaration
-    const named = isFunction ? name : node.kind === SyntaxKind.VariableStatement ? declarationList!.declarations[0]?.name : undefined
-    if (named?.kind === SyntaxKind.Identifier) found.push({ name: (named as unknown as { readonly text: string }).text, annotates: top && (!isFunction || body !== undefined), after: node.pos, start: node.getStart(source) })
+    const fn = node.kind === SyntaxKind.FunctionDeclaration ? (node as Node & { readonly name?: VariableStatement["declarationList"]["declarations"][number]["name"]; readonly body?: Node }) : undefined
+    const named = node.kind === SyntaxKind.VariableStatement ? (node as VariableStatement).declarationList.declarations[0]?.name : fn?.name
+    if (named?.kind === SyntaxKind.Identifier) found.push({ name: named.text, annotates: top && (fn === undefined || fn.body !== undefined), after: node.pos, start: node.getStart(source) })
     node.forEachChild((child) => visit(child, false))
   }
   source.forEachChild((statement) => visit(statement, true))

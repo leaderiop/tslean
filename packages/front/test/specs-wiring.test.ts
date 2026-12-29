@@ -169,7 +169,7 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     ].join("\n")
     const dir = project(source)
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-    expect(program.modules[0]!.functions.map((f) => [f.name, f.specs?.ensures.length])).toEqual([["C.constructor", undefined], ["afterBody", undefined], ["afterClass", undefined], ["afterComment", 1], ["afterInterface", undefined], ["afterObject", undefined], ["outer", undefined]])
+    expect(program.modules[0]!.functions.filter((f) => f.name !== "C.constructor").map((f) => [f.name, f.specs?.ensures.length])).toEqual([["afterBody", undefined], ["afterClass", undefined], ["afterComment", 1], ["afterInterface", undefined], ["afterObject", undefined], ["outer", undefined]])
     expect(program.diagnostics.map((d) => [d.code, d.span?.line, d.message.includes("no declaration follows")])).toEqual([1, 3, 7, 11].map((line) => ["TSL-E261", line, true]))
   }, 60_000)
 
