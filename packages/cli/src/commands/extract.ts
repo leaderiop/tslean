@@ -3,6 +3,7 @@ import { moduleFileName, writeProgram } from "@ts-lean/front/write.ts"
 import { unlinkSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { PROGRAM_INDEX, ProjectRefused, formatDiagnostic, staleTsirFiles, tsirGoldenFiles } from "../corpus.ts"
+import { NO_RESULT_EXIT, NO_RESULT_HELP, NoResult, noResultLine } from "../pipeline/defects.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import { projectLayout } from "../pipeline/layout.ts"
 
@@ -11,7 +12,8 @@ import { projectLayout } from "../pipeline/layout.ts"
  * (`ts-lean internal error: <message>` on stderr, nothing written, T-P6-34);
  * 2 — project refused (an error-category TypeScript diagnostic, TSL-E001;
  * `strict` missing, TSL-E002; two modules in one TSIR document, TSL-E510), or
- * an output directory holding files extract did not write; nothing written.
+ * an output directory holding files extract did not write; nothing written;
+ * 5 — no result: the TypeScript process was ended; nothing written (T-P6-578).
  *
  * `--out` receives one canonical module document per module,
  * `program.tsir.json` (the program index) and `manifest.json`, the
@@ -66,7 +68,8 @@ Exit codes:
   1  some declarations refused, or an internal error (ts-lean internal error:
      <message> on stderr; nothing written)
   2  project refused (ill-typed: TSL-E001; strict missing: TSL-E002;
-     bad options), with the located diagnostics; nothing written`
+     bad options), with the located diagnostics; nothing written
+${NO_RESULT_HELP}`
 
 /** What `runExtract` takes from outside: the type-valid extractor of the run. Default: the pipeline's
  * {@link extractTypeValid}. A test seam: it lets a test make the extraction fail or return a forged result without a
@@ -101,6 +104,10 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps = {}
       else for (const d of error.diagnostics) console.log(formatDiagnostic(d))
       console.error(`extract: ${error.what}: ${error.diagnostics.length} error diagnostic(s); nothing written`)
       return 2
+    }
+    if (error instanceof NoResult) {
+      console.error(noResultLine(error))
+      return NO_RESULT_EXIT
     }
     // Anything else is a defect of ts-lean, not of the project: an internal error (exit 1, nothing written), the
     // convention of `analyze` and `claims` (spec 010 §7), so a crash is never counted as an honest refusal (T-P6-34).

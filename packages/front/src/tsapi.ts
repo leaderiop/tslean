@@ -1074,7 +1074,39 @@ const CHECKER_GOGC = "250"
 declare const process: { readonly env: Record<string, string | undefined> }
 
 /** What this module asks of a checker process. */
-export type CheckerProcess = Pick<API, "updateSnapshot" | "parseConfigFile" | "clearSourceFileCache" | "close">
+export type CheckerProcess = Pick<API, "updateSnapshot" | "parseConfigFile" | "clearSourceFileCache" | "close"> & Echoing
+
+/** The client of an `API`, which its types keep private: `echo` gives back the text it is asked with. */
+interface Echoing {
+  readonly client: { echo(text: string): string }
+}
+
+/** The checker process ended before its work was done. No answer of the run counts, so no declaration is refused for it (T-P6-578). */
+export class CheckerEndedError extends Error {
+  override readonly name = "CheckerEndedError"
+  constructor(cause: unknown) {
+    super("the TypeScript process was ended from outside, or ran out of memory; run it again", { cause })
+  }
+}
+
+let echoes = 0
+
+/** Throws {@link CheckerEndedError} unless the process still answers. Asked after the last answer that a run uses.
+ *
+ * On SIGTERM and SIGINT the process sets a mark, which cancels the work in hand, and still answers as if nothing had happened: a
+ * type error is missing, or there is one that does not exist (TypeScript 7.0.2). It looks at the mark before it reads a question, so at
+ * most one answer after it is wrong, and that one is its last. When this question is answered, every answer before it was given
+ * without the mark. The text is new each time: no earlier answer is this one. */
+function assertStillRuns(api: CheckerProcess): void {
+  const text = `ts-lean ${++echoes}`
+  let answer: string
+  try {
+    answer = api.client.echo(text)
+  } catch (error) {
+    throw new CheckerEndedError(error)
+  }
+  if (answer !== text) throw new CheckerEndedError(new Error(`asked for ${JSON.stringify(text)}, the process answered ${JSON.stringify(answer)}`))
+}
 
 /** Test seam (T-P6-383): what starts a checker for a directory; it is handed the start of the product. The panic sweeps give one
  * process to many extractions of one project (`test/support/kept-checker.ts`). Only the start is replaced: opening the project and
@@ -1085,7 +1117,7 @@ export function startCheckersWith(start: typeof checkerStart): void {
 }
 
 const newChecker = (cwd: string): CheckerProcess => {
-  const start = (): CheckerProcess => new API({ cwd })
+  const start = (): CheckerProcess => new API({ cwd }) as unknown as CheckerProcess
   return checkerStart === undefined ? start() : checkerStart(cwd, start)
 }
 
@@ -1154,10 +1186,10 @@ function openedProject(project: Project): OpenedProject {
   }
 }
 
-/** Run one synchronous unit of checker work and release tsgo on every exit path. With `inMemory` the checker sees one file more than there is. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
+/** Run one synchronous unit of checker work and release tsgo on every exit path. Throws {@link CheckerEndedError}, whatever `use` made of it, when the process was ended meanwhile. With `inMemory` the checker sees one file more than there is. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
 export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemory?: readonly [path: string, text: string]): A {
   // Only a project with references has a file in memory, and no test replaces the start of its checker.
-  const api = inMemory === undefined ? startChecker(cwd) : startChecker(cwd, (at): CheckerProcess => new API({ cwd: at, fs: overlay(inMemory) }))
+  const api = inMemory === undefined ? startChecker(cwd) : startChecker(cwd, (at): CheckerProcess => new API({ cwd: at, fs: overlay(inMemory) }) as unknown as CheckerProcess)
   try {
     return use({
       openProject(tsconfig) {
@@ -1174,6 +1206,24 @@ export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemor
       parseConfig: (tsconfig) => contain(() => api.parseConfigFile(tsconfig), undefined),
     })
   } finally {
-    api.close()
+    // Also after an error of `use`: a wrong answer can refuse a project that is right.
+    endAfter(api)
   }
+}
+
+/** Ends the process, after {@link assertStillRuns}. */
+function endAfter(api: CheckerProcess): void {
+  let ended: unknown
+  try {
+    assertStillRuns(api)
+  } catch (error) {
+    ended = error
+  }
+  try {
+    api.close()
+  } catch (error) {
+    // An ended process does not answer that it is released.
+    ended ??= new CheckerEndedError(error)
+  }
+  if (ended !== undefined) throw ended
 }

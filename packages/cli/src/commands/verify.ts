@@ -21,7 +21,7 @@ import type { FunctionReport } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
-import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
+import { DEFECT_HELP, NO_RESULT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, entryOf, indexMaps, relative, toPosix, tsPath } from "../pipeline/locate.ts"
@@ -220,6 +220,7 @@ Exit codes:
      (e.g. ill-typed: TSL-E001 at its TypeScript location), or the Lean
      toolchain is missing, the wrong version or did not answer in time
 ${DEFECT_HELP}
+${NO_RESULT_HELP}
 
 SIGINT/SIGTERM kill the lake the run started, remove the generated workspace
 if this run created it, write no report and end the process with the signal.

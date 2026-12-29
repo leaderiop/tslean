@@ -112,6 +112,14 @@ error: <what happened>` and exits **4** too. This is a defect of ts-lean, so ple
 it. Where the message says that the stack ran out, a larger stack (`node
 --stack-size=<KB>`) can help.
 
+**A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
+TypeScript process of its own. When that process is ended from outside, or runs out of
+memory, no answer of the run counts: the command prints `error: no result: the
+TypeScript process was ended from outside, or ran out of memory; run it again` on
+standard error and exits **5**. It writes no TSIR and no report, and it says nothing
+about your project. A Ctrl-C reaches `ts-lean` too, which then ends with the signal's
+own status.
+
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]

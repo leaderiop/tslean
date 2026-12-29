@@ -14,7 +14,7 @@ import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, LEAST_VALUE_CHARS, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirLines, translatorFailureLines, type ReplayedInLean } from "../lean-comparison.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
-import { DEFECT_HELP, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
+import { DEFECT_HELP, NO_RESULT_HELP, NoResult, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
 import type { TranslatorFailure } from "../pipeline/defects.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
@@ -22,7 +22,7 @@ import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsy
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
-/** Exit codes: 0 report written; 2 usage/project problems; 4 a defect of ts-lean met while the replay's table or oracle was made. */
+/** Exit codes: 0 report written; 2 usage/project problems; 4 a defect of ts-lean met while the replay's table or oracle was made; 5 the TypeScript process was ended. */
 
 /** The spec-annotation diagnostics (EL-COMP-008, CCR-EL-157). */
 const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E262", "TSL-E263"])
@@ -162,6 +162,7 @@ Exit codes:
   2  usage error (including a bad --lean-replay value), or project refused (ill-typed: TSL-E001; strict missing:
      TSL-E002), with the located diagnostics; nothing written
 ${DEFECT_HELP}
+${NO_RESULT_HELP}
   137  (1 on Windows) before Node 22.15 and on Windows only: report written and complete, but a replayed function
      goes on that Node cannot stop, so the process ended itself; stderr says so, with the exit code it would have had
 
@@ -919,7 +920,7 @@ async function analyzeRun(
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
-      if (error instanceof ProjectRefused) throw error
+      if (error instanceof ProjectRefused || error instanceof NoResult) throw error
       throw new Error(`analyze: project refused: ${error instanceof Error ? error.message : String(error)}`)
     }
   })()
@@ -1229,6 +1230,7 @@ async function analyzeAndWrite(argv: readonly string[], analyze: typeof runAnaly
       console.error(`analyze: project refused: ${error.diagnostics.length} error diagnostic(s); no report written`)
       return 2
     }
+    if (error instanceof NoResult) throw error
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }

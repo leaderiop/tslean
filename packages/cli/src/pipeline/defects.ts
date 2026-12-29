@@ -9,6 +9,20 @@ import type { TsirModule } from "@ts-lean/tsir"
 /** The exit code of a command that met a defect of ts-lean. */
 export const DEFECT_EXIT = 4
 
+/** The exit code of a command that has no result, for a reason that is neither in the program nor in ts-lean. */
+export const NO_RESULT_EXIT = 5
+
+/** The run has no result: the TypeScript process was ended under it (T-P6-578). It says nothing of the project, and nothing is written. */
+export class NoResult extends Error {
+  override readonly name = "NoResult"
+}
+
+export const noResultLine = (error: NoResult): string => `error: no result: ${error.message}`
+
+/** The line of the help of a command that extracts. */
+export const NO_RESULT_HELP = `  ${NO_RESULT_EXIT}  no result: the TypeScript process was ended from outside, or ran out of
+     memory; it says nothing of the project, and nothing is written`
+
 /** The defects the commands of this process met since the last {@link failingOnDefects} began, by declaration. */
 const met = new Map<string, Defect>()
 const INTERNAL = "ts-lean internal error: "
@@ -70,7 +84,8 @@ export function translating(modules: readonly TsirModule[], options: Parameters<
   return translation
 }
 
-/** The command `run`, ending with {@link DEFECT_EXIT} when a translation has a defect, or an error ended one. */
+/** The command `run`, ending with {@link DEFECT_EXIT} when a translation has a defect, or an error ended one, and with
+ * {@link NO_RESULT_EXIT} on a {@link NoResult}. */
 export const failingOnDefects = <Args extends readonly unknown[]>(run: (...args: Args) => Promise<number>) => async (...args: Args): Promise<number> => {
   met.clear()
   failures.clear()
@@ -78,6 +93,10 @@ export const failingOnDefects = <Args extends readonly unknown[]>(run: (...args:
     const code = await run(...args)
     return defectsMet() ? DEFECT_EXIT : code
   } catch (error) {
+    if (error instanceof NoResult) {
+      console.error(noResultLine(error))
+      return NO_RESULT_EXIT
+    }
     if (!(error instanceof TranslatorFailure)) throw error
     return DEFECT_EXIT
   } finally {

@@ -72,7 +72,11 @@ function keepCheckers(): void {
     // The front end opens the program of the specs while the user's is open. The kept process holds one: the inner one has its own.
     if (inUse) return start()
     const begin = (): CheckerProcess => {
-      closeKeptChecker()
+      try {
+        closeKeptChecker()
+      } catch {
+        // It was ended from outside, so there is nothing left to end.
+      }
       const process = start()
       counts.started++
       kept = { process, mutant: activeMutant() }
@@ -81,6 +85,9 @@ function keepCheckers(): void {
     let process = kept !== undefined && kept.mutant === activeMutant() ? kept.process : begin()
     inUse = true
     return {
+      get client() {
+        return process.client
+      },
       updateSnapshot(opening) {
         try {
           return reopen(process, opening)

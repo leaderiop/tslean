@@ -9,7 +9,7 @@ import { prepareProofs, prepareWorkspace, proofsWorkspace, checkWorkspace, empty
 import type { WorkspaceProblem } from "../lean/index.ts"
 import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
 import type { ProofBuild } from "../lean/package-copy.ts"
-import { TranslatorFailure, defectLine } from "./defects.ts"
+import { NoResult, TranslatorFailure, defectLine } from "./defects.ts"
 import { extractTypeValid } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
@@ -87,10 +87,12 @@ export interface VerifyTarget {
 const refusalFailures = (error: ProjectRefused, sourceRoot: string): ReportFailure[] =>
   error.diagnostics.map((d) => ({ message: formatDiagnostic(d, sourceRoot), lean: null, theorem: null, ts: [] }))
 
-const refusedExtract = (error: unknown, sourceRoot: string): StepOutcome<ExtractedTsir> =>
-  error instanceof ProjectRefused
+const refusedExtract = (error: unknown, sourceRoot: string): StepOutcome<ExtractedTsir> => {
+  if (error instanceof NoResult) throw error
+  return error instanceof ProjectRefused
     ? step("extract", "fail", `${error.what}: ${error.diagnostics.length} error diagnostic(s)`, refusalFailures(error, sourceRoot))
     : step("extract", "fail", `project refused: ${error instanceof Error ? error.message : String(error)}`)
+}
 
 const sourceMaps = (files: Readonly<Record<string, string>>): ModuleSourceMap[] =>
   Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
