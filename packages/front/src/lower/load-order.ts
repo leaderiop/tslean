@@ -174,6 +174,9 @@ export interface LoadOrder {
   readonly loadedBy: (file: string) => readonly string[]
   /** Whether `file` itself loads code that is not of the program, nor a module of Node. */
   readonly loadsUnread: (file: string) => boolean
+  /** The lines that hand on what `identifier` means in `reader`, a name that is imported or a member of the object of a module: imports, exports
+   * from another file, and copies (`export default x`). Without `at` any code of the file can; `undefined`: no telling. */
+  readonly linesTo: (reader: string, identifier: Node) => readonly { readonly path: string; readonly at?: number }[] | undefined
 }
 
 export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): LoadOrder {
@@ -193,6 +196,14 @@ export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): Load
     lastImportAt: (file) => imports.get(file)!.lastAt,
     loadedBy: (file) => runOrder(file, (key) => imports.get(key)!.loads.map(({ path }) => path)),
     loadsUnread: (file) => imports.get(file)!.isUnread,
+    linesTo: (reader, identifier) => {
+      const lines: { readonly path: string; readonly at?: number }[] = []
+      const end = onTheWay(program.adapter, imports, reader, identifier, objectOf(identifier), (path, way) => {
+        lines.push({ path, at: way.at }, ...(way.copiedBy === undefined ? [] : [{ path, at: way.copiedBy.pos }]), ...(imports.get(way.path)?.isReplaced === true ? [{ path: way.path }] : []))
+        return false
+      })
+      return end === undefined ? lines : undefined
+    },
   }
 }
 

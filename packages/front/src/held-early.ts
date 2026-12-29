@@ -31,8 +31,10 @@ interface Unit extends LoadedUnit {
   readonly isHoisted: boolean
   /** It has no value until its line has run. */
   readonly isValue: boolean
-  /** The pieces of it that run with its line: they can call something, and they can throw. */
+  /** The pieces of it that can call something when its line runs. */
   readonly running: readonly Node[]
+  /** The pieces that can throw then, these with them. */
+  readonly throwing: readonly Node[]
 }
 
 /** A function, or an object or a class with one, that somebody can hold before `value` is there. */
@@ -52,7 +54,7 @@ const isType = (node: Node): boolean =>
   TYPE_KEYWORDS.has(node.kind) || (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration
 
 /** The forms that surely run nothing when their line does, neither code of the program nor of anybody else; `running` says of some what else has to
- * hold. Every other kind counts as code that can call something and can throw, one that TypeScript adds with them. */
+ * hold, and which of them can throw. Every other kind counts as code that can do both, one that TypeScript adds with them. */
 export const RUNS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.Identifier, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.RegularExpressionLiteral,
   SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword, SyntaxKind.ObjectLiteralExpression, SyntaxKind.PropertyAssignment, SyntaxKind.ShorthandPropertyAssignment,
@@ -72,34 +74,51 @@ const isPrimitive = (node: Node): boolean => {
   const { left, right, operand } = node as Operands
   return PRIMITIVES.has(node.kind) || (node.kind === SyntaxKind.BinaryExpression ? isPrimitive(left) && isPrimitive(right) : node.kind === SyntaxKind.PrefixUnaryExpression && (operand.kind === SyntaxKind.BigIntLiteral || isPrimitive(operand)))
 }
-/** The outermost pieces of `node` that can run something when its line does. `isField`: whether a member of this name is surely no accessor. */
-export function running(node: Node, isField: (member: Node) => boolean): readonly Node[] {
+/** Whether a decorator stands before it, before a member of it or before a parameter of one. */
+const isDecorated = (node: Node): boolean =>
+  children(node).some((part) => part.kind === SyntaxKind.Decorator || ((isFunctionLike(part) || part.kind === SyntaxKind.PropertyDeclaration || part.kind === SyntaxKind.Parameter) && isDecorated(part)))
+/** The outermost pieces of `node` that can run something when its line does. `isField`: whether a member of this name is surely no accessor.
+ * With `canThrow` those too that run nothing and can throw: a name before its line has run, a member of a value that is not there. */
+export function running(node: Node, isField: (member: Node) => boolean, canThrow = false): readonly Node[] {
   if (isType(node) || isModifier(node)) return []
-  // A decorator is handed what it decorates.
-  if (!RUNS_NOTHING.has(node.kind) || children(node).some(({ kind }) => kind === SyntaxKind.Decorator)) return [node]
-  const inside = (parts: readonly (Node | undefined)[]): readonly Node[] => parts.flatMap((part) => (part === undefined ? [] : running(part, isField)))
+  if (!RUNS_NOTHING.has(node.kind)) return [node]
+  const inside = (parts: readonly (Node | undefined)[]): readonly Node[] => parts.flatMap((part) => (part === undefined ? [] : running(part, isField, canThrow)))
   const { name, initializer } = node as Node & { readonly name?: Node; readonly initializer?: Node }
   const { expression, left, right, operatorToken, operator } = node as Operands
-  if (isFunctionLike(node)) return inside([name])
+  /** A name that is written there runs nothing. */
+  const key = name?.kind === SyntaxKind.ComputedPropertyName ? name : undefined
+  if (isFunctionLike(node)) return inside([key])
   switch (node.kind) {
+    case SyntaxKind.Identifier:
+    case SyntaxKind.ShorthandPropertyAssignment:
+      return canThrow && textOf(node) !== "undefined" ? [node] : []
+    case SyntaxKind.PropertyAssignment:
+      return inside([key, initializer])
     // An object that is a key gives its text.
     case SyntaxKind.ComputedPropertyName:
       return isPrimitive(expression) ? [] : [node]
     case SyntaxKind.ClassDeclaration:
     case SyntaxKind.ClassExpression:
-      return children(node).flatMap((part) => (part.kind === SyntaxKind.HeritageClause ? (isImplements(part) ? [] : inside(children(part).map((base) => (base as Operands).expression))) : running(part, isField)))
+      // A decorator is handed the class, or the object that its instances share, with every member.
+      if (isDecorated(node)) return [node]
+      return children(node).flatMap((part) => {
+        if (part.kind === SyntaxKind.HeritageClause) return isImplements(part) ? [] : canThrow ? [part] : inside(children(part).map((base) => (base as Operands).expression))
+        return part === name ? [] : inside([part])
+      })
     case SyntaxKind.PropertyDeclaration:
-      if (!hasModifier(node, SyntaxKind.StaticKeyword) || initializer === undefined) return inside([name])
+      if (!hasModifier(node, SyntaxKind.StaticKeyword) || initializer === undefined) return inside([key])
       // Without `useDefineForClassFields` it is an assignment, which a setter of the class below it sees: the class names that one.
-      return isField(name!) ? inside([name, initializer]) : [node.parent]
+      return isField(name!) ? inside([key, initializer]) : [node.parent]
     // As a pattern reads members and iterators; what a `using` holds is cleaned up when the loading ends, by a throw too.
     case SyntaxKind.VariableDeclaration:
       return name!.kind === SyntaxKind.Identifier && (node.parent.kind !== SyntaxKind.VariableDeclarationList || !/using/i.test(bindingKind(node.parent))) ? inside([initializer]) : [node]
     // `E[E.A = value] = "A"`: the value becomes a key.
     case SyntaxKind.EnumMember:
       return initializer === undefined || isPrimitive(initializer) ? [] : [node]
+    case SyntaxKind.EnumDeclaration:
+      return inside(children(node).filter(({ kind }) => kind === SyntaxKind.EnumMember))
     case SyntaxKind.PropertyAccessExpression:
-      return isField(name!) ? inside([expression]) : [node]
+      return !canThrow && isField(name!) ? inside([expression]) : [node]
     case SyntaxKind.BinaryExpression:
       return ASKS_NOTHING.has(operatorToken.kind) ? inside([left, right]) : isPrimitive(node) ? [] : [node]
     case SyntaxKind.PrefixUnaryExpression:
@@ -121,6 +140,9 @@ function hasFunction(node: Node): boolean {
 }
 
 const isImport = ({ kind }: Node): boolean => kind === SyntaxKind.ImportDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ImportEqualsDeclaration
+/** What loads another file, or a package. */
+const isLoading = (statement: Node): boolean =>
+  isImport(statement) && (statement.kind !== SyntaxKind.ImportEqualsDeclaration || (statement as Node & { readonly moduleReference: Node }).moduleReference.kind === SyntaxKind.ExternalModuleReference)
 const VALUES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.VariableStatement, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.ExportAssignment, SyntaxKind.ImportEqualsDeclaration])
 
 function unitsOf(path: string, file: SourceFile, isField: (member: Node) => boolean): Unit[] {
@@ -131,7 +153,7 @@ function unitsOf(path: string, file: SourceFile, isField: (member: Node) => bool
     const nodes = statement.kind === SyntaxKind.VariableStatement ? (statement as VariableStatement).declarationList.declarations : [statement]
     for (const node of nodes) {
       const isHoisted = statement.kind === SyntaxKind.FunctionDeclaration
-      units.push({ key: `${path}:${node.pos}`, path, file, statement, node, isHoisted, isValue: VALUES.has(statement.kind), running: isImport(statement) ? [] : running(node, isField) })
+      units.push({ key: `${path}:${node.pos}`, path, file, statement, node, isHoisted, isValue: VALUES.has(statement.kind) || isImport(statement), running: isLoading(statement) ? [] : running(node, isField), throwing: isLoading(statement) ? [] : running(node, isField, true) })
     }
   }
   return units
@@ -196,7 +218,8 @@ class Holders {
   private names(unit: Unit): ReadonlySet<Unit> {
     const known = this.named.get(unit.key)
     if (known !== undefined) return known
-    const found = this.namesIn(unit, [unit.node])
+    // Whoever uses one name of an import asks for no other of it.
+    const found = isLoading(unit.statement) ? new Set<Unit>() : this.namesIn(unit, [unit.node])
     this.named.set(unit.key, found)
     return found
   }
@@ -204,6 +227,17 @@ class Holders {
   private namesIn(unit: Unit, nodes: readonly Node[]): Set<Unit> {
     const found = new Set<Unit>()
     const all = (path: string): void => this.units.get(path)?.forEach((other) => found.add(other))
+    const everything = (): void => [...this.units.keys()].forEach(all)
+    /** The lines that hand a name on: before they have run it is not there. */
+    const lines = (reader: string, name: Node): void => {
+      const known = this.order.linesTo(reader, name)
+      if (known === undefined) return everything()
+      for (const { path, at } of known) {
+        const line = at === undefined ? undefined : this.units.get(path)?.find(({ statement }) => statement.pos <= at && at < statement.end)
+        if (line === undefined) all(path)
+        else if (line !== unit) found.add(line)
+      }
+    }
     const names: Node[] = []
     const visit = (node: Node, isOfFile: boolean): void => {
       if (isType(node)) return
@@ -217,15 +251,24 @@ class Holders {
       const symbols = certain(() => this.adapter.symbolsAt(names))
       for (const [at, name] of names.entries()) {
         const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => this.adapter.shorthandValueSymbol(name.parent!)) : symbols[at]
-        const declarations = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol), (path) => this.files.has(path.toLowerCase())))
+        const inFiles = (path: string): boolean => this.files.has(path.toLowerCase())
+        // The name itself, where an import declares it: also one of a package.
+        for (const own of symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol, inFiles))) {
+          const line = this.unitAt((own.getSourceFile() as SourceFile).fileName.toLowerCase(), own)
+          if (line === undefined || line === unit || !isImport(line.statement)) continue
+          found.add(line)
+          if (line.path === unit.path) lines(unit.path, name)
+        }
+        const declarations = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol), inFiles))
         // What gives the file's names to whoever has it: the objects of CommonJS, and code that is built in the file. The program can declare them.
         const isOutside = declarations.every((each) => each.kind !== SyntaxKind.SourceFile && this.unitAt((each.getSourceFile() as SourceFile).fileName.toLowerCase(), each) === undefined)
         if (isOutside && /^(?:exports|module|eval|require)$/.test(textOf(name) ?? "")) all(unit.path)
         for (const declaration of declarations) {
           const path = (declaration.getSourceFile() as SourceFile).fileName.toLowerCase()
           if (declaration.kind === SyntaxKind.SourceFile) {
-            const parent = name.parent as (Node & { readonly expression?: Node }) | undefined
-            if (parent?.kind !== SyntaxKind.PropertyAccessExpression || !same(parent.expression, name)) all(path)
+            const parent = name.parent as (Node & { readonly expression?: Node; readonly name?: Node }) | undefined
+            if (parent?.kind === SyntaxKind.PropertyAccessExpression && same(parent.expression, name)) lines(unit.path, parent.name!)
+            else all(path)
             continue
           }
           const other = this.unitAt(path, declaration)
@@ -234,7 +277,7 @@ class Holders {
       }
     } catch (error) {
       if (!(error instanceof CheckerPanicError)) throw error
-      for (const path of this.units.keys()) all(path)
+      everything()
     }
     return found
   }
@@ -260,6 +303,8 @@ class Holders {
   /** Whether `value` can be missing although `unit` exists. */
   private isMissing(unit: Unit, value: Unit): boolean {
     if (!value.isValue || value === unit) return false
+    // An ES module has what it imports before its first line runs.
+    if (isLoading(value.statement) && (this.order.areEs || this.isEsModule(value.path))) return false
     if (value.path === unit.path) return unit.isHoisted || value.node.pos > unit.node.pos
     // On a cycle a `function` declaration can be called before the other imports of its file are loaded.
     if (this.order.cycleOf(unit.path).size > 0) return unit.isHoisted || this.order.isLate(unit.path, unit.node.pos, value.path)
@@ -267,26 +312,27 @@ class Holders {
   }
 
   private runsBefore(code: Unit, value: Unit): boolean {
-    if (code.running.length === 0) return false
     if (code.path === value.path) return code.node.pos <= value.node.pos
     if (this.order.cycleOf(code.path).size > 0) return this.order.isLate(code.path, code.node.pos, value.path)
     return !this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos
   }
 
   *held(): Generator<HeldEarly> {
-    const active = [...this.units.values()].flat().filter(({ running: parts }) => parts.length > 0)
+    const all = [...this.units.values()].flat()
+    const active = all.filter(({ running: parts }) => parts.length > 0)
+    const throwers = all.filter(({ throwing }) => throwing.length > 0)
     for (const units of this.units.values()) {
       for (const unit of units) {
         if (isImport(unit.statement) || !hasFunction(unit.node)) continue
         const missing = [...this.reach(unit)].filter((value) => this.isMissing(unit, value)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
         if (missing.length === 0) continue
-        const found = this.holderOf(unit, missing, active)
+        const found = this.holderOf(unit, missing, active, throwers)
         if (found !== undefined) yield { unit, ...found }
       }
     }
   }
 
-  private holderOf(unit: Unit, missing: readonly Unit[], active: readonly Unit[]): Omit<HeldEarly, "unit"> | undefined {
+  private holderOf(unit: Unit, missing: readonly Unit[], active: readonly Unit[], throwers: readonly Unit[]): Omit<HeldEarly, "unit"> | undefined {
     for (const value of missing) {
       // Its own line can hand on the function that reads the value: `const g = Effect.sync(() => limit)`.
       const holder = active.find((code) => this.runsBefore(code, value) && (code === unit ? unit.running.some(hasFunction) && this.handed(unit).has(value) : this.handed(code).has(unit)))
@@ -296,8 +342,8 @@ class Holders {
     // Under CommonJS a file of the cycle that has ended keeps what it has, although the loading has thrown. Where all of them are ES
     // modules, all fail with it, and nobody gets to what they export.
     if (cycle.size < 2 || [...cycle].every((file) => this.isEsModule(file))) return undefined
-    const throws = [...cycle].some((file) => this.order.loadedBy(file).some((loaded) => this.order.loadsUnread(loaded) || (!cycle.has(loaded) && active.some(({ path }) => path === loaded))))
-    const value = missing.find((each) => throws || active.some((code) => cycle.has(code.path) && this.runsBefore(code, each)))
+    const throws = [...cycle].some((file) => this.order.loadedBy(file).some((loaded) => this.order.loadsUnread(loaded) || (!cycle.has(loaded) && throwers.some(({ path }) => path === loaded))))
+    const value = missing.find((each) => throws || throwers.some((code) => cycle.has(code.path) && this.runsBefore(code, each)))
     return value === undefined ? undefined : { value, holder: undefined }
   }
 }
@@ -325,12 +371,15 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     const holds = (outer: SourceSpan, inner: SourceSpan): boolean => inner.file === outer.file && outer.start <= inner.start && inner.end <= outer.end
     // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
     const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? holds(span, decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
+    // A class without a member that runs is a type alone. What makes one names it, and has an entry of its own.
+    const isTypeAlone = unit.statement.kind === SyntaxKind.ClassDeclaration && !children(unit.statement).some((part) => isFunctionLike(part) || part.kind === SyntaxKind.PropertyDeclaration)
+    if (declarations.length === 0 && isTypeAlone) continue
     // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
     if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && holds(outcome.span, span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
       throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
     }
     for (const decl of declarations) {
-      const missing = `\`${nameOf(value)}\` (${placeOf(value.node, value.file)}) has none until its line has run`
+      const missing = isImport(value.statement) ? `the import at ${placeOf(value.node, value.file)} gives nothing until its line has run` : `\`${nameOf(value)}\` (${placeOf(value.node, value.file)}) has none until its line has run`
       const held = holder !== undefined ? `, and the code at ${placeOf(holder, holder.getSourceFile() as SourceFile)} can run before that and has a way to \`${decl.name}\`` : `, and never has one when the loading throws before that; a file whose imports lead back to ${span.file} still has a way to \`${decl.name}\` then`
       const note = `no code of \`${decl.name}\` runs before each value that it reads at module level is there (EL-COMP-007 §9, ASSUMED): ${missing}${held}. In Node such a run finds \`undefined\`, or throws a \`ReferenceError\``
       out.set(module.path, [...(out.get(module.path) ?? []), { id: `${HELD_EARLY_PREFIX}${decl.name}.1` as Assumption["id"], k: "external", span, note }])

@@ -71,6 +71,8 @@ const THROWS = 'const boom = (n: number): number => { if (n > 0) throw new Error
 const LIMIT = "export const limit: number = 2\n"
 const SEEN = 'async (load) => { await load("a"); return (await load("holder")).seen.join() }'
 const KEPT = 'async (load, answer) => { await load("a"); return answer((await load("holder")).kept[0]) }'
+const TWO = "export function two(): number { return 2 }\n"
+const FROM_C = 'async (load, answer) => { await load("c"); return answer((await load("b")).h) }'
 const THROUGH_B = 'async (load, answer) => { await load("a"); return answer((await load("b")).h) }'
 
 interface Row {
@@ -80,6 +82,7 @@ interface Row {
   readonly node: { readonly [kind in Kind]?: string }
   /** Which declarations have the entry; `g` of `a.ts` when it is left out. */
   readonly held?: readonly string[]
+  readonly options?: object
 }
 const one = (a: string): Files => ({ "holder.ts": HOLDER, "a.ts": IMPORT + a })
 const G = "export const g = (): number => limit\n"
@@ -134,6 +137,18 @@ const HELD: Readonly<Record<string, Row>> = {
   "a default export without a name": { files: one(`export default function (): number { return limit }\nimport own from "./a.ts"\ncall(own)\n${LIMIT}`), run: SEEN, node: BOTH, held: ["a.ts#<anonymous>"] },
   "an object that becomes a number": { files: one(`${G}const o = { valueOf(): number { call(g); return 1 } }\nexport const w: number = -(o as unknown as number)\n${LIMIT}`), run: SEEN, node: BOTH },
   "a file of the cycle, after a division of `bigint` literals threw": { files: { "a.ts": `import { one } from "./b.ts"\n${G}export const k = (): number => one\nexport const bad: bigint = 1n / 0n\n${LIMIT}`, "b.ts": 'import * as a from "./a.ts"\nexport const one: number = 1\nexport const h = (): number => a.g()\n' }, run: THROUGH_B, node: { commonjs: "undefined" } },
+  "a function that an import below the code brings": { files: { "holder.ts": HOLDER, "x.ts": TWO, "a.ts": `${IMPORT}export const g = (): number => two()\ncall(g)\nimport { two } from "./x.ts"\n` }, run: SEEN, node: { commonjs: "ReferenceError" } },
+  "a function that an import below the code brings, through another file": { files: { "holder.ts": HOLDER, "y.ts": TWO, "x.ts": 'export { two } from "./y.ts"\n', "a.ts": `${IMPORT}export const g = (): number => two()\ncall(g)\nimport { two } from "./x.ts"\n` }, run: SEEN, node: { commonjs: "ReferenceError" } },
+  "a function whose import has not run when a file of the cycle does": { files: { "holder.ts": HOLDER, "x.ts": TWO, "a.ts": 'import { one } from "./b.ts"\nimport { two } from "./x.ts"\nexport function g(): number { return two() }\nexport const k = (): number => one\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\nexport const one: number = 1\ncall(() => g())\n` }, run: SEEN, node: { commonjs: "ReferenceError" }, held: ["a.ts#g", "a.ts#k"] },
+  "a function that a file of the cycle has not handed on yet": { files: { "holder.ts": HOLDER, "y.ts": TWO, "c.ts": 'import "./b.ts"\nexport { two } from "./y.ts"\n', "a.ts": 'import { two } from "./c.ts"\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }, run: 'async (load) => { await load("c"); return (await load("holder")).seen.join() }', node: { commonjs: "TypeError" } },
+  "a function that a file of the cycle copies into its default export below": { files: { "holder.ts": HOLDER, "c.ts": 'import "./b.ts"\nfunction two(): number { return 2 }\nexport default two\n', "a.ts": 'import two from "./c.ts"\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }, run: 'async (load) => { await load("c"); return (await load("holder")).seen.join() }', node: { commonjs: "TypeError" } },
+  "a function of a package, imported below the code": { files: { "effect.txt": "", "holder.ts": HOLDER, "a.ts": `${IMPORT}export const g = (): Effect.Effect<number> => Effect.succeed(2)\ncall(g as unknown as () => number)\nimport { Effect } from "effect"\n` }, run: SEEN, node: { commonjs: "ReferenceError" }, options: { skipLibCheck: true } },
+  "a member of a value of the cycle that is not there throws": { files: { "c.ts": 'import { z } from "./a.ts"\nexport const obj = { v: 1 }\nexport const use = (): number => z\n', "a.ts": `import { h } from "./b.ts"\nimport { obj } from "./c.ts"\nexport const z: number = obj.v\n${LIMIT}export const again = (): number => h()\n`, "b.ts": 'import { limit } from "./a.ts"\nexport const h = (): number => limit\n' }, run: FROM_C, node: { commonjs: "undefined" }, held: ["b.ts#h"] },
+  "a class of the cycle that is extended and not there throws": { files: { "c.ts": 'import { D } from "./a.ts"\nexport class B {}\nexport const use = (): unknown => D\n', "a.ts": `import { h } from "./b.ts"\nimport { B } from "./c.ts"\nexport class D extends B {}\n${LIMIT}export const again = (): number => h()\n`, "b.ts": 'import { limit } from "./a.ts"\nexport const h = (): number => limit\n' }, run: FROM_C, node: { commonjs: "undefined" }, held: ["b.ts#h"] },
+  "a name whose import stands below throws": { files: { "c.ts": 'import { z } from "./a.ts"\nexport const obj = 1\nexport const use = (): number => z\n', "a.ts": `import { h } from "./b.ts"\nexport const z = { obj }\n${LIMIT}export const again = (): number => h()\nimport { obj } from "./c.ts"\n`.replace("z = { obj }", "z = obj"), "b.ts": 'import { limit } from "./a.ts"\nexport const h = (): number => limit\n' }, run: FROM_C, node: { commonjs: "undefined" }, held: ["b.ts#h"] },
+  "a decorator of a parameter": { files: one(`const dec = (_: object, __: string | symbol | undefined, ___: number): void => call(g)\n${G}class K { m(@dec p: number): number { return p } }\n${LIMIT}`), run: SEEN, node: BOTH, options: { experimentalDecorators: true } },
+  "a decorator of a parameter of the constructor": { files: one(`const dec = (_: object, __: string | symbol | undefined, ___: number): void => call(g)\n${G}class K { constructor(@dec p: number) { void p } }\n${LIMIT}`), run: SEEN, node: BOTH, options: { experimentalDecorators: true } },
+  "a decorator of a member, which gets the other members": { files: one(`${G}const dec = (all: { readonly n: () => number }, _: string): void => call(() => all.n())\nclass K { @dec m(): number { return 1 }\nn(): number { return g() } }\n${LIMIT}`), run: SEEN, node: BOTH, options: { experimentalDecorators: true } },
   "an object that becomes a text": { files: one(`${G}const o = { toString(): string { call(g); return "" } }\nexport const w = "x" + o\n${LIMIT}`), run: SEEN, node: BOTH },
   "the module as a whole": { files: { "holder.ts": HOLDER, "a.ts": `import "./b.ts"\nexport function g(): number { return limit }\n${LIMIT}`, "b.ts": 'import * as a from "./a.ts"\nimport { call } from "./holder.ts"\nconst use = (m: { readonly g: () => number }): void => call(() => m.g())\nuse(a)\n' }, run: SEEN, node: BOTH },
   "a value that is no constant but a class": { files: { "a.ts": "const use = (f: () => number): number => f()\nexport const g = (): number => new K(2).n\nexport const early: number = use(g)\nexport class K { readonly n: number\nconstructor(n: number) { this.n = n } }\n" }, run: EARLY, node: { commonjs: "does not load", es: "does not load" } },
@@ -142,15 +157,28 @@ const HELD: Readonly<Record<string, Row>> = {
 const cases = Object.entries(HELD).flatMap(([name, row]) => (Object.keys(row.node) as Kind[]).map((kind) => [name, kind, row] as const))
 
 describe("a function that can run before a value it reads is there has an entry", () => {
-  it.each(cases)("%s (%s)", async (_, kind, { files, run, node: answers, held = ["a.ts#g"] }) => {
-    const dir = at(kind, files)
+  it.each(cases)("%s (%s)", async (_, kind, { files, run, node: answers, held = ["a.ts#g"], options }) => {
+    const dir = write(files, { ...KINDS[kind][0], ...options }, KINDS[kind][1])
+    if ("effect.txt" in files) {
+      mkdirSync(join(dir, "node_modules"))
+      symlinkSync(resolve("node_modules/effect"), join(dir, "node_modules/effect"))
+    }
     expect(node(dir, run)).toBe(answers[kind])
     // Where Node surely takes the files for ES modules, only what can happen without a throw is left on a cycle.
-    for (const place of [dir, ...(kind === "es" ? [write(files, NODE, KINDS.es[1])] : [])]) {
+    for (const place of [dir, ...(kind === "es" ? [write(files, { ...NODE, ...options }, KINDS.es[1])] : [])]) {
       const { entries, extracted } = await judged(place)
       expect(Object.keys(entries).filter((name) => held.includes(name)).sort()).toEqual(held.filter((name) => extracted.includes(name)))
       expect(held.filter((name) => extracted.includes(name))).not.toEqual([])
     }
+  })
+
+  // Both are refused today. Who takes such a refusal away has to see that the entry comes in its place.
+  it.each([
+    ["a member of a module that is imported as a whole below the code", { "holder.ts": HOLDER, "x.ts": TWO, "a.ts": `${IMPORT}export const g = (): number => x.two()\ncall(g)\nimport * as x from "./x.ts"\n` }],
+    ["a name that a file of the cycle has not handed on with `export *` yet", { "holder.ts": HOLDER, "y.ts": TWO, "c.ts": 'import "./b.ts"\nexport * from "./y.ts"\n', "a.ts": 'import { two } from "./c.ts"\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }],
+  ])("%s: refused, or it has the entry", async (_, files) => {
+    const { entries, refused } = await judged(at("commonjs", files))
+    expect([...Object.keys(entries), ...refused]).toContain("a.ts#g")
   })
 
   it("the entry names the first value that can be missing and the code that comes before it", async () => {
