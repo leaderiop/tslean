@@ -117,6 +117,7 @@ export async function extractProgram(
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
+  let types: readonly string[] | undefined
   const lowered = await extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     // Census plumbing (T-P0-13): the per-file workers restrict lowering to
@@ -129,6 +130,7 @@ export async function extractProgram(
     registry,
     keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project, outcomes) => {
+      types = project.options.types
       // Two declarations never share an id (T-P6-35): a reference, an outcome row or a Lean name would resolve to the
       // wrong one. The lowering guarantees it (the monomorphization plan refuses an instance named like a declaration
       // of its module); this checks it once, before any pass keys a table by id.
@@ -296,6 +298,7 @@ export async function extractProgram(
     tsconfigPath,
     options.repoRoot,
     registry,
+    types,
   )
 }
 

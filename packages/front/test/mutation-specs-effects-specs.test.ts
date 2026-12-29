@@ -287,12 +287,14 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
   }, 60_000)
 
   it("an error of the spec project outside the synthetic file fails every annotation once, with the project's message", async () => {
-    // The spec project turns `declaration` off; a root that emits declarations only is then a project-level error there.
-    const options = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", declaration: true, emitDeclarationOnly: true }
+    // The spec project loads what `types` names and no other file of the project: a declaration that needs one is an error there.
+    const options = { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true, types: ["./env.d.ts"] }
     const dir = project(
       "//@ requires n > 0\n//@ requires n < 9\nexport function f(n: number): number { return n }\n//@ ensures __result > 0\nexport function g(n: number): number { return n }\n",
       programConfig({ compilerOptions: options, include: ["./**/*.ts"] }),
     )
+    writeFileSync(join(dir, "env.d.ts"), "declare const LIMIT: Limit\n")
+    writeFileSync(join(dir, "limit.d.ts"), "type Limit = 5\n")
     const program = await extract(dir)
     expect(fn(program, "f").specs).toBeNull()
     expect(fn(program, "g").specs).toBeNull()
@@ -302,7 +304,7 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
       ["TSL-E262", 2, 14, 32, 37],
       ["TSL-E262", 4, 13, 100, 112],
     ])
-    const reported = "the spec project reported TS5069: Option 'emitDeclarationOnly' cannot be specified without specifying option 'declaration' or option 'composite'."
+    const reported = "the spec project reported TS2304: Cannot find name 'Limit'."
     expect(diagnostics.map((d) => d.message)).toEqual(["f", "f", "g"].map((name) => `Spec annotation of \`${name}\` could not be checked: ${reported}`))
     expect(diagnostics.map((d) => d.hint)).toEqual(Array(3).fill("Fix the project configuration error, then re-run."))
     expect(specDirs(dir)).toEqual([])
@@ -356,13 +358,50 @@ describe("an annotation that is not read, and an error that is none of an annota
 
   it("one bad annotation names itself and leaves the other functions their own", async () => {
     // Its text closes the wrapper, or the body of it: the whole line is no expression, and what stands before the break is not taken for it.
-    for (const text of ["true) } export function h(): boolean { return (true", "true); return (false"]) {
+    for (const text of ["true) } export function h(): boolean { return (true", "true); return (false", "true) || (false"]) {
       expect(await read(f(text) + g)).toEqual({ kept: ["g"], said: [[1, "TSL-E260", `Malformed spec annotation on \`f\`: \`${text}\` is not one expression`]] })
     }
     // The checker cannot read it.
     const { kept, said } = await read(f("__result !== 1e999") + g)
     expect([kept, said.map(([line, code]) => [line, code])]).toEqual([["g"], [[1, "TSL-E262"]]])
     expect(said[0]![2]).toMatch(/^Spec annotation on `f` is refused: `__result !== 1e999` — TSL-E218: /)
+  }, 60_000)
+
+  it("a function with a default value or a pattern among its parameters takes no annotation; it is named, and the others are read", async () => {
+    const taking = (parameters: string): string => `//@ requires true\n//@ ensures __result > n\nexport function f(n: number, ${parameters}): number { return n }\n`
+    for (const parameters of ["by: number = 1", "{ a }: { a: number }", "[a, b]: [number, number]"]) {
+      expect(await read(taking(parameters) + g), parameters).toEqual({
+        kept: ["g"],
+        said: [[1, "TSL-E262", "Spec annotation on `f`: parameter 2 has a default value or is a pattern, and a function with such a parameter takes no `requires` or `ensures`"]],
+      })
+    }
+    expect((await read(taking("by?: number") + g)).kept).toEqual(["f", "g"])
+  }, 60_000)
+
+  it("each line end of TypeScript begins an annotation, and ends it", async () => {
+    for (const end of ["\r", "\r\n", "\u2028", "\u2029"]) expect(await read(["const a = 1", ...f("n > 0").split("\n")].join(end) + g), JSON.stringify(end)).toEqual({ kept: ["f", "g"], said: [] })
+    expect(scanSpecAnnotations("m.ts", "a\r//@ requires x\r\nfunction f() {}\u2028").map((b) => [b.declName, b.declLines, b.span.line, b.span.start, b.span.end])).toEqual([["f", [3], 2, 2, 16]])
+  }, 60_000)
+
+  it("settings that say how to emit keep no annotation from being read", async () => {
+    const emits = { noEmit: false, outDir: "dist", declaration: true }
+    for (const options of [{ declarationMap: true }, { declarationMap: true, mapRoot: "maps" }, { declarationDir: "types" }, { emitDeclarationOnly: true }, { isolatedDeclarations: true }, { composite: true }, { incremental: true, tsBuildInfoFile: "dist/x.tsbuildinfo" }]) {
+      const program = await extract(project(f("n > 0"), programConfig({ compilerOptions: { ...TSCONFIG_OPTIONS, ...emits, ...options }, include: ["./**/*.ts"] })))
+      expect([fn(program, "f").specs?.ensures.length, specDiagnostics(program)], JSON.stringify(options)).toEqual([1, []])
+    }
+  }, 60_000)
+
+  it("an entry of `types` that is a path is found from the folder of the tsconfig", async () => {
+    for (const types of [["./env.d.ts"], ["./types/env"], ["../env"]]) {
+      const root = project("")
+      const dir = join(root, "p")
+      mkdirSync(join(dir, "types"), { recursive: true })
+      for (const at of [join(root, "env.d.ts"), join(dir, "env.d.ts"), join(dir, "types/env.d.ts")]) writeFileSync(at, "declare const LIMIT: 5\n")
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...TSCONFIG_OPTIONS, types }, include: ["./*.ts"] }))
+      writeFileSync(join(dir, "index.ts"), f("n > 0"))
+      const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: root })
+      expect([fn(program, "f").specs?.ensures.length, specDiagnostics(program)], types[0]).toEqual([1, []])
+    }
   }, 60_000)
 
   it("an annotation that keeps the others from being read is named, and each of them too", async () => {

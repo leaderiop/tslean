@@ -119,7 +119,8 @@ function, it stands above a declaration that was refused) says nothing about you
 program. `verify` names each one in its output and in the report, fails its extraction step
 and exits **1**, also when every theorem is PROVEN; the steps after it still run. A
 function with one such line is taken without any of its annotations. A comment that does
-not begin its line (`f() //@ ensures …`) is no annotation, and nothing is said about it.
+not begin its line (`f() //@ ensures …`) is no annotation, and nothing is said about it; nor
+about one in a declaration file (`.d.ts`), of which nothing is extracted.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, or runs out of

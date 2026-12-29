@@ -316,11 +316,8 @@ function isSpecLine(trimmed: string): boolean {
 export function scanSpecAnnotations(file: string, text: string): readonly AnnotationBlock[] {
   const blocks: AnnotationBlock[] = []
   const lines: { text: string; start: number }[] = []
-  let offset = 0
-  for (const raw of text.split("\n")) {
-    lines.push({ text: raw, start: offset })
-    offset += raw.length + 1
-  }
+  // The line ends of TypeScript, which begins a comment after each of them.
+  for (const line of text.matchAll(/([^\n\r\u2028\u2029]*)(?:\r\n|[\n\r\u2028\u2029]|$)/g)) lines.push({ text: line[1]!, start: line.index })
   let index = 0
   while (index < lines.length) {
     const first = lines[index]!
@@ -603,7 +600,8 @@ function wrapperOf(sf: SourceFile, w: Wrapper): { readonly expression: Node; rea
   // The wrapper's text ends with "}" and a line end.
   const only = body?.statements.length === 1 && statement.end === w.end - 1 ? body.statements[0]! : undefined
   let expression = only?.kind === SyntaxKind.ReturnStatement ? (only as unknown as { readonly expression?: Node }).expression : undefined
-  // Unwrap the parentheses the wrapper puts around the user's text.
+  // The parentheses of the wrapper hold all that it returns, else the text closed them: `true) || (false`.
+  if (expression?.kind !== SyntaxKind.ParenthesizedExpression) return "open"
   while (expression?.kind === SyntaxKind.ParenthesizedExpression) expression = (expression as unknown as { readonly expression: Node }).expression
   return expression === undefined ? "open" : { expression, parameterNames: parameters.map((p) => p.name) }
 }
@@ -613,12 +611,14 @@ function wrapperOf(sf: SourceFile, w: Wrapper): { readonly expression: Node; rea
  * input unchanged when the program carries no annotation. The pass itself is
  * synchronous; the promise settles once the pass's signal listener is
  * released (T-PS-18: see the lifetime notes below), so a host that awaits it
- * has its own signal dispositions back when it resumes. */
+ * has its own signal dispositions back when it resumes. `types` is that option of the
+ * project as TypeScript reads it; without it, what the project's own tsconfig says holds. */
 export async function attachSpecAnnotations(
   result: ExtractResult,
   tsconfigPath: string,
   repoRoot: string,
   registry: LibraryRegistry,
+  types?: readonly string[],
 ): Promise<ExtractResult> {
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
@@ -647,6 +647,17 @@ export async function attachSpecAnnotations(
           `Spec annotation on \`${fn.name}\`, whose parameter is named \`__result\`: the name is reserved for the function's result in specs`,
           block.span,
           "Rename the parameter.",
+        ))
+        continue
+      }
+      // The front end gives such a parameter an id of its own (`l:by'`, T-P6-19, T-P6-45); the body binds the names of the source from it.
+      const rebound = fn.params.findIndex((p) => p.id.includes("'"))
+      if (rebound !== -1) {
+        diagnostics.push(specDiagnostic(
+          "TSL-E262",
+          `Spec annotation on \`${fn.name}\`: parameter ${String(rebound + 1)} has a default value or is a pattern, and a function with such a parameter takes no \`requires\` or \`ensures\``,
+          block.span,
+          "Take the parameter under one name without a default value, and give the default or take it apart in the body.",
         ))
         continue
       }
@@ -733,13 +744,17 @@ export async function attachSpecAnnotations(
       const syntheticPath = join(projectDir, "specs.ts")
       synthetic = syntheticPath.slice(projectRoot.length).replaceAll("\\", "/")
       writeFileSync(syntheticPath, content)
+      // Nothing is emitted, so what only says how to emit is switched off: some of it is an error beside `declaration: false`.
+      const quiet = { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, incremental: false, tsBuildInfoFile: null, declaration: false, declarationMap: false, declarationDir: null, emitDeclarationOnly: false, isolatedDeclarations: false, mapRoot: null }
+      // An entry of `types` that is a path starts at the folder of the tsconfig, and that is another one here (T-P6-578).
+      const typeEntries = types?.map((entry) => (/^\.\.?(?:[\\/]|$)/.test(entry) ? resolve(dirname(userConfig), entry) : entry))
       // An ES module whatever the user's package says: the wrappers are
       // `export`ed, and a CommonJS file may not do that under a node module
       // kind with `verbatimModuleSyntax`.
       writeFileSync(join(projectDir, "package.json"), `${JSON.stringify({ type: "module" })}\n`)
       writeFileSync(join(projectDir, "tsconfig.json"), `${JSON.stringify({
         extends: userConfig,
-        compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
+        compilerOptions: { ...quiet, ...(typeEntries === undefined ? {} : { types: typeEntries }), rootDir: "." },
         files: ["specs.ts"],
         include: [],
       }, null, 2)}\n`)
