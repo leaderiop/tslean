@@ -43,6 +43,7 @@ touches:
   - "spec/changes/CCR-EL-610.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/decisions/014-differential-random-testing-gate.md"
+  - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
@@ -90,3 +91,4 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
+- `touches` += `vitest.config.ts`: the gate `source-readers` asks for `handed.test.ts` in the list of the tests that start processes.
