@@ -174,3 +174,6 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 - **T-P6-585 brings them back**: the same census on its commit 02d22cfac gives the file of main byte for byte, 112 and 503. `WIRE_VERSIONS` is not among the twelve that T-P6-585 names, for in one program it was not counted as lost.
 - **Tree**: that of the joined head fccf623c2, on main 075f59029. Only the census and this entry change.
 - **Regenerated artifacts**: the census, with `scripts/tsl-census.mjs` against the unchanged pin.
+
+### 2026-12-29T09:25Z · obj-O5 · a row of the gate's table, for the landing
+- **Did**: `scripts/lib/gate-rules.mjs`: `packages/front/test/keyed-reads-of-the-project.test.ts` reads the files of tempo, so the row `fixtures/generality/tempo*/` names it. The check `gate-readers` of the landing asked for it. No other code changes since the review; the 48 commits below are "=" in range-diff over the move to main at 7f5ef5d48.
