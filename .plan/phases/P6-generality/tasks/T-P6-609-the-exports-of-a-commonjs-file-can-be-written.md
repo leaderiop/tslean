@@ -3,7 +3,7 @@ id: T-P6-609
 title: "A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T11:39Z
 size: M
@@ -88,9 +88,9 @@ As ES modules the exports of a module cannot be written. T-P6-543 refuses what a
 6. Count what it costs in the fixtures, the libraries and our own packages.
 
 ## Acceptance criteria
-- [ ] A row for each line of the table and each way of instruction 1, compiled by `tsc` and run in Node: refused, or the entry is in the claim; each red without its rule
-- [ ] Rows for harmless programs that stay extracted: names read through `import * as`, `module.exports = require(...)` without a write
-- [ ] The price is counted and stands in the handoff
+- [x] A row for each line of the table and each way of instruction 1, compiled by `tsc` and run in Node: refused, or the entry is in the claim; each red without its rule
+- [x] Rows for harmless programs that stay extracted: names read through `import * as`, `module.exports = require(...)` without a write
+- [x] The price is counted and stands in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -128,4 +128,13 @@ Foreign code that writes the exports of a file: `a:unwritten` (T-P6-490).
 For the `eval` condition 23 more: 18 killed. Five survive and change no answer: without the parentheses, `=`, `;` or `#` among the forbidden characters a text still has to name something to hand it out, and `eval` with no argument or two does not type-check, or gets a harmless text anyway.
 
 **Commands on this head**
-The runs on this head follow in the next commit, which changes only this file. Whole suites: in the gate.
+All on a4fe30ce2, or on add59b8cb, which differs from it in this file only; the commit after it changes only this file too.
+- `npx vitest run` of the touched test files (exports-object, import-cycles, same-node, written-export, function-input-register, mutation-scope, builtin-facts-guard): exit 0, 807 tests
+- all guards (`packages/front/test/*guard*`, `tests/*guard*`), front's program-config, random-numbers, vitest-projects: exit 0, 472 tests
+- the four `packages/front/test/lower-panic*.test.ts`: exit 0, 553 tests
+- `node scripts/record-tsir.mjs --check --jobs 4`: exit 0, 505 recordings
+- `gate.mjs --only static-steps` and `--only test-lists`: green
+- Generated files: nothing moved in this round.
+- **Whole suites: in the gate.**
+
+`tests/builtin-facts-guard.test.ts` has one row more, for `MAKES_PRIMITIVE`: the catalogue has a row for a member, none for who runs it without a name in the source.
