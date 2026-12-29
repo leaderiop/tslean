@@ -27,6 +27,17 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(ran()).toEqual([])
   })
 
+  it("starts the two longest of the quick checks at once, and beside them the others, the short ones first (T-P6-645)", () => {
+    const { gate, ran, after } = world({ "quick/x": "1" })
+    after("plan", "start slow-quick", "start quick-of-4")
+    after("slow-quick", "end quick-of-3")
+    after("quick-of-4", "end quick-of-3")
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    expect(started(lines).slice(0, 3).sort()).toEqual(["plan", "quick-of-4", "slow-quick"])
+    expect(started(lines).slice(3, 5)).toEqual(["quick-of-2", "quick-of-3"])
+  })
+
   it("runs the checks that compile Lean one after the other, the longest first, and the others beside them (T-P6-499)", () => {
     const { gate, ran, after } = world({ "lean/Tests/x": "1" })
     after("compiles-3", "start asks-lean")
@@ -130,7 +141,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "quick-of-2", "quick-of-3", "quick-of-4", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")

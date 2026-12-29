@@ -2,19 +2,22 @@
  * Which single tests of a test file read the text, or the names, of the sources or the tests of this repository (T-P6-645).
  *
  * `sourceRows(file, text, parseAst)` follows the syntax: from each `it` or `test` through the constants and functions of the same file, to the calls that read
- * (`readFileSync`, `readdirSync`, `globSync`, `git ls-files`). The path of each is worked out as far as the text says it; `?` stands for the rest. A path that
+ * (`READERS`, `git ls-files`, `git grep`). The path of each is worked out as far as the text says it; `?` stands for the rest. A path that
  * begins in a folder made for the test, or with `?`, is none of the repository's.
  *
- * NOT SEEN: a read inside an imported helper, or inside a program that the test starts, and a path of which the text says nothing (`readFileSync(file)` alone).
+ * NOT SEEN: a read inside an imported helper, or inside a program that the test starts, `import(file)` among them; a path of which the text says nothing (`readFileSync(file)`
+ * alone); more than `MOST` values; `lstatSync`, `existsSync` and `accessSync`, which ask for no text; and planning files, fixtures and other data (`SOURCE`, `DATA`).
  * A test that lists the test files is also found by its record, whoever reads them for it (`listers` in scripts/check-gate-readers.mjs).
  */
 import path from "node:path"
 
-const READERS = new Set(["readFileSync", "readFile", "readdirSync", "readdir", "globSync", "glob", "opendirSync"])
+const READERS = new Set(["readFileSync", "readFile", "readdirSync", "readdir", "globSync", "glob", "opendirSync", "openSync", "createReadStream", "statSync"])
 /** What makes a folder for the test, or names the place where such folders are. */
 const SCRATCH = /^(?:mkdtempSync|mkdtemp|tmpdir)$/
 const MADE = "\0"
 const ANY = "?"
+/** What git lists when nobody says where. */
+const EVERYTHING = "packages"
 /** The names under which the helpers of the tests hand out the root of the repository. */
 const ROOT = /^(?:repositoryRoot|repo|root|repo_?root)$/i
 /** More values than this are not followed. */
@@ -27,6 +30,8 @@ export const isSource = (file) => !file.includes(MADE) && !file.startsWith(ANY) 
 
 const isNode = (value) => value !== null && typeof value === "object" && typeof value.type === "string"
 const children = (node) => Object.values(node).flat().filter(isNode)
+/** The table of `it.each(table)(name, body)` or `describe.each(table)(name, body)`. */
+const tableOf = (call) => (call?.callee.type === "CallExpression" && /^(?:each|for)$/.test(nameOf(call.callee.callee)) ? call.callee.arguments[0] : undefined)
 const isFunction = (node) => /^(?:ArrowFunctionExpression|FunctionExpression|FunctionDeclaration)$/.test(node?.type)
 const nameOf = (callee) => (callee?.type === "Identifier" ? callee.name : callee?.type === "MemberExpression" && !callee.computed ? callee.property.name : "")
 /** The name that a chain of calls and members begins with: `it` of `it.runIf(x).each(rows)`. */
@@ -38,7 +43,7 @@ function resolve(ast) {
   const scopes = new Map()
   const declare = (scope, pattern, what) => {
     if (pattern?.type === "Identifier") scope.names.set(pattern.name, [...(scope.names.get(pattern.name) ?? []), what])
-    else if (pattern?.type === "AssignmentPattern") declare(scope, pattern.left, what)
+    else if (pattern?.type === "AssignmentPattern") for (const one of [what, { value: pattern.right }]) declare(scope, pattern.left, one)
     else if (isNode(pattern)) for (const part of children(pattern)) declare(scope, part.type === "Property" ? part.value : part, { part: what })
   }
   const assigned = []
@@ -67,7 +72,8 @@ function resolve(ast) {
 function evaluator(file, bindings, nodes) {
   const calls = Map.groupBy(nodes.filter(({ type }) => type === "CallExpression"), (node) => (node.callee.type === "Identifier" ? (bindings(node.callee)?.[0]?.value ?? null) : null))
   /** The call that a function is handed to: `files.map((file) => …)`. */
-  const handedTo = new Map(nodes.filter(({ type }) => type === "CallExpression").flatMap((node) => node.arguments.filter(isFunction).map((argument) => [argument, node])))
+  const functionsOf = (argument) => (isFunction(argument) ? [argument] : argument.type === "Identifier" ? (bindings(argument) ?? []).map(({ value }) => value).filter(isFunction) : [])
+  const handedTo = Map.groupBy(nodes.filter(({ type }) => type === "CallExpression").flatMap((call) => call.arguments.flatMap(functionsOf).map((body) => ({ body, call }))), ({ body }) => body)
   const folder = path.posix.dirname(file)
   const open = new Set()
   const each = (parts, join) => parts.reduce((all, part) => all.flatMap((left) => part.map((right) => join(left, right))).slice(0, MOST), [""])
@@ -78,11 +84,41 @@ function evaluator(file, bindings, nodes) {
     if (elementOf !== undefined) return valuesOf(elementOf)
     if (part !== undefined) return ofBinding(part)
     if (parameter === undefined) return []
-    const sites = calls.get(of) ?? []
-    if (sites.length > 0) return some(sites.map((site) => (site.arguments[parameter] === undefined ? [ANY] : valuesOf(site.arguments[parameter]))))
-    const call = handedTo.get(of)
-    return parameter === 0 && call?.callee.type === "MemberExpression" ? valuesOf(call.callee.object) : [ANY]
+    const sites = (calls.get(of) ?? []).map((site) => (site.arguments[parameter] === undefined ? [ANY] : valuesOf(site.arguments[parameter])))
+    const handed = (handedTo.get(of) ?? []).map(({ call }) => {
+      const table = tableOf(call)
+      if (table !== undefined) return rowOf(table, parameter)
+      return parameter === 0 && call.callee.type === "MemberExpression" ? valuesOf(call.callee.object) : [ANY]
+    })
+    return sites.length + handed.length === 0 ? [ANY] : some([...sites, ...handed])
   }
+  /** What a table gives a parameter: the cells of its column, when it is written out as a list of lists. */
+  const rowOf = (table, parameter) => {
+    const lists = table.type === "ArrayExpression" && table.elements.every((row) => row?.type === "ArrayExpression")
+    return lists ? some(table.elements.map((row) => (row.elements[parameter] === undefined ? [ANY] : valuesOf(row.elements[parameter])))) : valuesOf(table)
+  }
+  /** A member by its name, of what an expression is as text: `undefined` when the text does not say it. */
+  const memberOf = (node, name) => {
+    if (open.has(node)) return undefined
+    open.add(node)
+    try {
+      if (node.type === "ObjectExpression") {
+        const own = node.properties.find((property) => property.type === "Property" && (property.key.name ?? property.key.value) === name)
+        return own === undefined ? undefined : isFunction(own.value) ? [ANY] : valuesOf(own.value)
+      }
+      if (/^(?:TSAsExpression|TSNonNullExpression|TSSatisfiesExpression|ParenthesizedExpression|ChainExpression)$/.test(node.type)) return memberOf(node.expression, name)
+      if (node.type === "AwaitExpression") return memberOf(node.argument, name)
+      const targets = node.type === "Identifier" ? (bindings(node) ?? []).map(({ value }) => value).filter((value) => isNode(value) && !isFunction(value)) : node.type === "CallExpression" ? resultsOf(node) : []
+      const known = targets.map((target) => memberOf(target, name)).filter((values) => values !== undefined)
+      return known.length === 0 ? undefined : some(known)
+    } finally {
+      open.delete(node)
+    }
+  }
+  /** What a function of this file can return, as expressions. */
+  const resultsOf = (node) =>
+    (node.callee.type === "Identifier" ? (bindings(node.callee) ?? []).map(({ value }) => value).filter(isFunction) : []).flatMap(({ body }) =>
+      body.type !== "BlockStatement" ? [body] : nodes.filter((inner) => inner.type === "ReturnStatement" && inner.argument !== null && inner.start >= body.start && inner.end <= body.end).map(({ argument }) => argument))
   const called = (node) => {
     const name = nameOf(node.callee)
     if (SCRATCH.test(name)) return [MADE]
@@ -93,11 +129,20 @@ function evaluator(file, bindings, nodes) {
     if (/^(?:fileURLToPath|pathToFileURL|decodeURIComponent|normalize|relative)$/.test(name)) return valuesOf(node.arguments.at(-1))
     if (name === "cwd") return ["."]
     if (name === "readdirSync" || name === "readdir") return [ANY]
-    if (name === "globSync" || name === "glob") return valuesOf(node.arguments[0])
-    if (node.callee.type === "MemberExpression" && /^(?:filter|sort|toSorted|map|flatMap|slice|concat|toString|trim|replace|replaceAll|flat|values|keys)$/.test(name)) return valuesOf(node.callee.object)
-    const own = node.callee.type === "Identifier" ? bindings(node.callee)?.map(({ value }) => value).filter(isFunction) : undefined
-    if (own === undefined || own.length === 0) return [own === undefined && ROOT.test(name) ? "." : ANY]
-    return some(own.map((body) => (body.body.type !== "BlockStatement" ? valuesOf(body.body) : some(nodes.filter((inner) => inner.type === "ReturnStatement" && inner.argument !== null && inner.start >= body.start && inner.end <= body.end).map(({ argument }) => valuesOf(argument))))))
+    if (/^(?:entries|keys|values)$/.test(name) && headOf(node.callee) === "Object") {
+      const [of] = node.arguments
+      return name === "keys" && of?.type === "ObjectExpression" ? keysOf(of) : some([valuesOf(of), ...(name === "values" || of?.type !== "Identifier" ? [] : (bindings(of) ?? []).map(({ value }) => (value?.type === "ObjectExpression" ? keysOf(value) : [])))])
+    }
+    if (name === "globSync" || name === "glob") return inFolder(node.arguments[1], valuesOf(node.arguments[0]))
+    if (node.callee.type === "MemberExpression" && /^(?:filter|sort|toSorted|map|flatMap|slice|concat|toString|trim|replace|replaceAll|flat|values|keys)$/.test(name)) return some([valuesOf(node.callee.object), ...(/ap$/.test(name) ? node.arguments.filter((body) => isFunction(body) && body.body.type !== "BlockStatement").map(({ body }) => valuesOf(body)) : [])])
+    const results = resultsOf(node)
+    return results.length > 0 ? some(results.map(valuesOf)) : [bindings(node.callee) === undefined && ROOT.test(name) ? "." : ANY]
+  }
+  const keysOf = (node) => node.properties.filter(({ type }) => type === "Property").map(({ key }) => String(key.name ?? key.value))
+  /** Paths below the `cwd` of the options, if they have one. */
+  const inFolder = (options, found) => {
+    const cwd = options === undefined ? undefined : memberOf(options, "cwd")
+    return cwd === undefined ? found : each([cwd, found], (left, right) => (left === "" ? right : `${left}/${right}`))
   }
   function valuesOf(node) {
     if (node === undefined || node === null || open.has(node)) return [ANY]
@@ -112,11 +157,13 @@ function evaluator(file, bindings, nodes) {
         case "LogicalExpression": return some([valuesOf(node.left), valuesOf(node.right)])
         case "TSAsExpression": case "TSNonNullExpression": case "TSSatisfiesExpression": case "ParenthesizedExpression": case "ChainExpression": case "AwaitExpression": return valuesOf(node.expression ?? node.argument)
         case "NewExpression":
+          if (/^(?:Set|Map)$/.test(nameOf(node.callee)) && node.arguments.length > 0) return valuesOf(node.arguments[0])
           if (nameOf(node.callee) !== "URL" || node.arguments.length !== 2) return [ANY]
           return each([valuesOf(node.arguments[1]).map((base) => (base.endsWith("/") ? base : path.posix.dirname(base))), valuesOf(node.arguments[0])], (base, value) => (value.startsWith(ANY) ? ANY : base === "" ? value : `${base}/${value}`))
         case "MemberExpression":
           if (node.object.type === "MetaProperty") return nameOf(node) === "dirname" ? [folder] : [file]
-          return /^(?:href|pathname)$/.test(nameOf(node)) || node.computed ? valuesOf(node.object) : [ANY]
+          return /^(?:href|pathname)$/.test(nameOf(node)) || node.computed ? valuesOf(node.object) : (memberOf(node.object, nameOf(node)) ?? [ANY])
+        case "ObjectExpression": return some(node.properties.map(({ value, argument }) => (argument !== undefined ? valuesOf(argument) : isFunction(value) ? [ANY] : valuesOf(value))))
         case "CallExpression": return called(node)
         case "Identifier": {
           const known = bindings(node)
@@ -128,24 +175,35 @@ function evaluator(file, bindings, nodes) {
       open.delete(node)
     }
   }
-  return valuesOf
+  /** What `git ls-files` or `git grep` looks at, `undefined` for another call. */
+  const listed = (call) => {
+    const words = call.arguments.flatMap((argument) => (argument.type === "ArrayExpression" ? argument.elements.filter((element) => element !== null) : [argument]))
+    const at = words.findIndex(({ value }) => value === "ls-files" || value === "grep")
+    if (at === -1 || !(words[at].value === "ls-files" || nameOf(call.callee) === "git" || words[0].value === "git")) return undefined
+    const dashes = words.findIndex(({ value }) => value === "--")
+    const rest = words.slice((dashes === -1 ? at : dashes) + 1).filter(({ type, value }) => type !== "ObjectExpression" && !(typeof value === "string" && /^-|^:!/.test(value)))
+    const places = words[at].value === "grep" && dashes === -1 ? [] : some(rest.map((word) => valuesOf(word.type === "SpreadElement" ? word.argument : word))).map((place) => place.replace(/^:\(glob\)/, ""))
+    const options = call.arguments.at(-1)
+    return inFolder(options.type === "ObjectExpression" ? options : undefined, places.length === 0 ? [EVERYTHING] : places.map((place) => (/^[*?]/.test(place) ? EVERYTHING : place)))
+  }
+  return { valuesOf, listed, inFolder }
 }
 
 /** Every test of a file with the sources and tests that it reads: `[{ name, reads }]`, the name as it is written, with `${…}` for what is not text. */
 export function rowsOf(file, text, parseAst) {
   const ast = parseAst(text, { lang: file.endsWith("x") ? "tsx" : "ts", sourceType: "module" })
   const { bindings, nodes } = resolve(ast)
-  const valuesOf = evaluator(file, bindings, nodes)
+  const { valuesOf, listed, inFolder } = evaluator(file, bindings, nodes)
   const read = new Map()
   const readsOf = (call) => {
     if (!read.has(call)) {
-      const listed = call.arguments.find((argument) => argument.type === "ArrayExpression" && argument.elements.some((element) => element?.value === "ls-files"))
-      const paths = listed !== undefined ? listed.elements.slice(1).flatMap((element) => valuesOf(element?.type === "SpreadElement" ? element.argument : element)) : READERS.has(nameOf(call.callee)) ? valuesOf(call.arguments[0]) : []
+      const name = nameOf(call.callee)
+      const paths = listed(call) ?? (!READERS.has(name) || call.arguments.length === 0 ? [] : name.startsWith("glob") ? inFolder(call.arguments[1], valuesOf(call.arguments[0])) : valuesOf(call.arguments[0]))
       read.set(call, paths.map((found) => path.posix.normalize(found)).filter(isSource))
     }
     return read.get(call)
   }
-  const rows = nodes.filter((node) => node.type === "CallExpression" && /^(?:it|test)$/.test(headOf(node.callee)) && node.arguments.some(isFunction))
+  const rows = nodes.filter((node) => node.type === "CallExpression" && /^(?:it|test)$/.test(headOf(node.callee)) && node.arguments.length > 1)
   return rows.map((row) => {
     const seen = new Set()
     const reads = new Set()
@@ -165,4 +223,4 @@ export function rowsOf(file, text, parseAst) {
 
 /** Those that read one. */
 export const sourceRows = (file, text, parseAst) =>
-  [...READERS, "ls-files"].some((word) => text.includes(word)) ? rowsOf(file, text, parseAst).filter(({ reads }) => reads.length > 0) : []
+  [...READERS, "ls-files", "grep"].some((word) => text.includes(word)) ? rowsOf(file, text, parseAst).filter(({ reads }) => reads.length > 0) : []

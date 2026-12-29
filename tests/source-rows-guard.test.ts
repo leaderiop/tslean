@@ -11,18 +11,22 @@ import { rowsOf, sourceRows } from "../scripts/lib/source-rows.mjs"
 type ParseAst = Parameters<typeof rowsOf>[2]
 const { parseAst } = (await import("vitest/node" as string)) as { readonly parseAst: ParseAst }
 
-/** The tests that read a source and that no first check runs, by a part of the name (`""`: every one of the file), each with its reason. */
+const KEYS = "it makes the keys of a repository whose files it changes, and judges no source"
+/** The tests that read a source and that no first check runs, by a part of the name, each with its reason: never a whole file, which would also excuse what is written there later. */
 const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
   "packages/cli/test/verify.test.ts": [["--check on the committed corpus exits 0", "it runs the whole pipeline"]],
-  "packages/drt/test/helper-ends.test.ts": [["a descendant of any depth is killed", "it starts the program whose text it reads"]],
+  "packages/drt/test/helper-ends.test.ts": [["a descendant of any depth is killed, found by", "it starts the program whose text it reads"]],
   "packages/front/test/front-hygiene.test.ts": [["a rule added to the script with no planted case fails", "it runs a changed copy of the script; step 70, which every gate runs first, holds the sources against the rules"]],
   "packages/front/test/panic-survivors.test.ts": [["the default path: a member union", "it extracts, and finds its line in the source"], ["a panic at the enum's initializer read", "it extracts, and finds its line in the source"]],
-  "packages/translate/test/effect-oracle.test.ts": [["answers an Effect function", "it starts Lean"]],
+  "packages/translate/test/effect-oracle.test.ts": [["answers an Effect function", "it translates the corpus"]],
   "packages/translate/test/lean-names.test.ts": [["the way the committed corpus does", "it reads the corpus through its source maps, which are data"]],
   "packages/translate/test/sourcemap.test.ts": [["map verifies against the committed Lean text", "it reads the corpus through its source maps; step 79, which every gate runs first, holds the two together"], ["are the committed maps, byte for byte", "it translates the corpus"]],
-  "tests/drt-mutation-key.test.ts": [["", "it makes the keys of changed copies of the repository"]],
+  "tests/drt-mutation-key.test.ts": [
+    ...["a corpus module: the mutants of it", "the oracle of a corpus module", "the source map beside a corpus module", "the line of one module in the linking root", "Shapes.lean: every mutant", "a module of the library that the oracles import", "the Lean version and the lake file", "%s: all"],
+    ...["the module that runs the synthetic program", "code that no result reads", "the TypeScript of a module", "the TSIR of a module", "the assumptions of a module", "the declarations of a module as the gate sees them", "the packages the harness loads"],
+  ].map((name) => [name, KEYS]),
   "tests/gate-main-moved.test.ts": [["the gate of the merged tree judges it", "it runs the gate in a repository of its own"]],
-  "tests/spec-gate.test.ts": [["", "it starts Lean"]],
+  "tests/spec-gate.test.ts": [["blocks an unwitnessed contract", "it starts Lean"], ["passes the same contract with a proven witness", "it starts Lean"]],
   "tests/test-reuse-commands.test.ts": [["other rules of the key end the records", "it runs tests in a repository of its own"], ["a file that is red alone and does not run again", "it runs tests in a repository of its own"]],
 }
 
@@ -70,6 +74,7 @@ describe("a test that only reads sources or tests", () => {
     }
     for (const [file, parts] of Object.entries(LATER)) for (const [part, why] of parts) {
       expect(why.length).toBeGreaterThan(10)
+      expect(rowsOf(file, textOf.get(file)!, parseAst).filter(({ name }) => name.includes(part)), `${file}: ${part}`).toHaveLength(1)
       expect(readsHere(file, textOf.get(file)!).filter(({ name, reads }) => name.includes(part) && !runsFirst(file, name, reads)), `${file}: ${part}`).not.toEqual([])
     }
   })
@@ -108,6 +113,27 @@ describe("what the finder follows", () => {
     ["what git lists", 'it("a", () => { run("git", ["ls-files", "-z", "packages/front/src"]) })', "packages/front/src"],
     ["one of two places", 'const at = process.env.X === "1" ? "docs/a.ts" : "scripts/a.mjs"\nit("a", () => { readFileSync(at) })', "scripts/a.mjs"],
     ["rows made of a table", 'it.each([1, 2])("a %s", () => { readFileSync("scripts/gate.mjs") })', "scripts/gate.mjs"],
+    ["the names of a table", 'it.each(["a", "b"])("%s", (name) => { readFileSync(join("scripts", `${name}.mjs`)) })', "scripts/b.mjs"],
+    ["whole paths of a table that has a name", 'const FILES = ["scripts/a.mjs"]\nit.each(FILES)("%s", (file) => { readFileSync(file) })', "scripts/a.mjs"],
+    ["the second column of a table", 'it.each([["one", "scripts/a.mjs"]])("%s", (_, file) => { readFileSync(file) })', "scripts/a.mjs"],
+    ["a table of a group", 'describe.each(["scripts/a.mjs"])("%s", (file) => { it("a", () => { readFileSync(file) }) })', "scripts/a.mjs"],
+    ["the keys of an object", 'const OF = { "scripts/a.mjs": 1 }\nit("a", () => { for (const file of Object.keys(OF)) readFileSync(file) })', "scripts/a.mjs"],
+    ["the values of an object", 'const OF = { one: "scripts/a.mjs" }\nit("a", () => { for (const file of Object.values(OF)) readFileSync(file) })', "scripts/a.mjs"],
+    ["the entries of an object", 'const OF = { "scripts/a.mjs": 1 }\nit("a", () => { for (const [file] of Object.entries(OF)) readFileSync(file) })', "scripts/a.mjs"],
+    ["a member of an object", 'const OF = { one: "scripts/a.mjs", two: "docs/b.md" }\nit("a", () => { readFileSync(OF.one) })', "scripts/a.mjs"],
+    ["a member of what a function gives", 'const load = async (name: string) => { const file = join("scripts", name); return { path: file } }\nit("a", async () => { const got = await load("a.mjs"); readFileSync(got.path) })', "scripts/a.mjs"],
+    ["a set", 'const FILES = new Set(["scripts/a.mjs"])\nit("a", () => { for (const file of FILES) readFileSync(file) })', "scripts/a.mjs"],
+    ["a glob in a folder", 'it("a", () => { globSync("*.ts", { cwd: join(repositoryRoot(), "packages/front/src") }) })', "packages/front/src/*.ts"],
+    ["a function that is handed over", 'const read = (file: string) => readFileSync(file)\nit("a", () => { ["scripts/a.mjs"].map(read) })', "scripts/a.mjs"],
+    ["a test whose body has a name", 'const body = () => { readFileSync("scripts/a.mjs") }\nit("a", body)', "scripts/a.mjs"],
+    ["what a parameter is when nothing is given", 'const read = (file = "scripts/a.mjs") => readFileSync(file)\nit("a", () => { read() })', "scripts/a.mjs"],
+    ["what a map makes of names", 'it("a", () => { ["a"].map((name) => join("scripts", `${name}.mjs`)).forEach((file) => readFileSync(file)) })', "scripts/a.mjs"],
+    ["a file that is opened", 'it("a", () => { openSync("scripts/a.mjs") })', "scripts/a.mjs"],
+    ["a file that is asked for its size", 'it("a", () => { statSync("scripts/a.mjs").size })', "scripts/a.mjs"],
+    ["git without a place", 'it("a", () => { run("git", ["ls-files", "-z"]) })', "packages"],
+    ["git with a pattern alone", 'it("a", () => { git(ROOT, "ls-files", "*.mjs") })', "packages"],
+    ["what git searches", 'it("a", () => { run("git", ["grep", "-l", "word"]) })', "packages"],
+    ["where git searches", 'it("a", () => { run("git", ["grep", "-l", "word", "--", "scripts/lib"]) })', "scripts/lib"],
     ["a test behind a condition", 'it.runIf(true)("a", () => { readFileSync("scripts/gate.mjs") })', "scripts/gate.mjs"],
   ])("%s", (_, text, expected) => {
     expect(found(text)).toContain(expected)
@@ -118,6 +144,10 @@ describe("what the finder follows", () => {
     ["a folder that the text does not name", 'it("a", () => { readFileSync(join(process.env.X!, "packages/front/src/a.ts")) })'],
     ["a fixture", 'it("a", () => { readFileSync(join(import.meta.dirname, "fixtures/x/input.ts")) })'],
     ["the corpus that the translator wrote", 'it("a", () => { readdirSync("lean/TsLeanCorpus/Apps") })'],
+    ["the other member of an object", 'const OF = { one: "scripts/a.mjs", two: "docs/b.md" }\nit("a", () => { readFileSync(OF.two) })'],
+    ["the other column of a table", 'it.each([["scripts/a.mjs", "docs/b.md"]])("%s", (_, file) => { readFileSync(file) })'],
+    ["a glob in a folder made for the test", 'it("a", () => { globSync("packages/**/*.ts", { cwd: mkdtempSync(join(tmpdir(), "x-")) }) })'],
+    ["a grep that is not git's", 'it("a", () => { run("grep", ["-l", "word", "scripts/a.mjs"]) })'],
     ["a data file", 'it("a", () => { readFileSync("tests/known-failures.json") })'],
     ["a read that is only written down", 'it("a", () => { write(\'readFileSync("scripts/gate.mjs")\') })'],
     ["a read of another test", 'it("a", () => {})\nconst text = () => readFileSync("scripts/gate.mjs")'],

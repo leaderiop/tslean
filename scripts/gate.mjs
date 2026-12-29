@@ -226,12 +226,13 @@ const waitsInQueue = ({ commands }) => commands.some((command) => command.includ
 /** What is short where the checks write: their TMPDIR is in the worktree. */
 const noRoomHere = () => noRoom({ folders: [root, "/tmp"] })
 
-/** Runs the jobs: the quick ones, the build of Lean, the others, the short ones first, and what judges their records (`last`). Those that compile Lean go one after the other, the
+/** Runs the jobs: the quick ones (their two longest at once: started last, they would run alone at the end, T-P6-645), the build of Lean, the others, the short ones first, and what judges their records (`last`). Those that compile Lean go one after the other, the
  * longest first, beside all the rest (T-P6-499). True when all are green. */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
-  const quick = byTime.filter(({ check }) => check.first)
+  const shortFirst = byTime.filter(({ check }) => check.first)
+  const quick = [...shortFirst.slice(-2).reverse(), ...shortFirst.slice(0, -2)]
   const last = byTime.filter(({ check }) => check.last)
   const stages = [quick, build, byTime.filter((job) => ![quick, build, last].some((stage) => stage.includes(job))), last]
   for (const stage of stages) {
