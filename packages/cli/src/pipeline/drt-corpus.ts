@@ -4,7 +4,7 @@
  * and not in `@ts-lean/drt`. */
 
 import { resolve } from "node:path"
-import { FORM_REFUSALS, programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
@@ -55,7 +55,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
     const key = e.made?.member ?? e.key
     const fn = byId.get(key)
-    const maker = e.made === undefined ? undefined : byId.get(`${key.slice(0, key.indexOf(".", key.indexOf("#")))}.constructor`)
+    const maker = e.made === undefined ? undefined : byId.get(`v:${e.module}#${idName(key).split(".")[0]}.constructor`)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
     const params = [...(maker?.params ?? []), ...(fn?.params.slice(e.made === undefined ? 0 : 1) ?? [])]
     return {

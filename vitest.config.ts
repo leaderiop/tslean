@@ -133,6 +133,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/endless-cases.test.ts",
   "packages/drt/test/left-threads.test.ts",
   "packages/drt/test/error-throws.test.ts",
+  "packages/drt/test/handed.test.ts",
   "packages/drt/test/helper-ends.test.ts",
   "packages/drt/test/instance-walk.test.ts",
   "packages/drt/test/mutation.test.ts",
