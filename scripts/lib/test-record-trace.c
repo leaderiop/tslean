@@ -586,8 +586,6 @@ static enum place opened(pid_t tid, const char *name, const char *path, char *to
   open_view(&view, tid);
   enum place place = outside(&view, &found, path, to, size);
   if (place != LOST) return place;
-  /* A file without a name: its last one was seen when it was made or removed. */
-  if (S_ISREG(found.stx_mode) && found.stx_nlink == 0) return NOWHERE;
   /* A `/proc` that is still open, and mounted nowhere any more. */
   if (is_proc(name)) return (size_t)snprintf(to, size, "%s%s", below(path, "/proc") == NULL ? "/proc" : "", path) < size ? FOUND : LOST;
   return LOST;
