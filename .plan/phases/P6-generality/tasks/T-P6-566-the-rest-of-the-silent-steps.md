@@ -3,7 +3,7 @@ id: T-P6-566
 title: "The last three steps that are green on nothing, a reason beside each untested script, and the scripts that go"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O2
 claimed_at: 2026-12-29T06:20Z
 size: S
@@ -58,10 +58,10 @@ No check-step is green when it looked at nothing, a new script without a test an
    - `g3-pack.mjs` stays until P7. That is noted where P7 lists what goes.
 
 ## Acceptance criteria
-- [ ] A row for each of steps 53, 81 and 82, red before
-- [ ] A new script with no test and no reason is named by a test (moved here from T-P6-557)
-- [ ] The test of the types is red on a name that the script does not export
-- [ ] The planted fault that makes step 77 red makes step 74 red, with both outputs in the handoff
+- [x] A row for each of steps 53, 81 and 82, red before
+- [x] A new script with no test and no reason is named by a test (moved here from T-P6-557)
+- [x] The test of the types is red on a name that the script does not export
+- [x] The planted fault that makes step 77 red makes step 74 red, with both outputs in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -79,3 +79,14 @@ No check-step is green when it looked at nothing, a new script without a test an
 - Deviations: PROTOCOL, KPI-GATES and the note for `g3-pack.mjs` (T-P7-03) are in 590acab1a on main; `check-plan.test.ts` 269 of 269 before and after. Nobody but `check-mutation-demo-copy.mjs`, which reads the copy it makes itself, and the two evidence documents names `mutation-demo.json`; it stays.
 - Open: the test of the types compares names, not types.
 - Next: review
+
+### 2026-12-29T09:58Z · obj-O7-rev-421 · review → done
+- Verdict: done at 96f19b01e. Tried on a merge with `main` f025a1e00, not on the branch alone.
+- **Step 77:** its script started the command of step 74 and nothing else. I planted four faults (an edited file, a missing source map, an orphan, an edited root): 74 and the old script are red with the same lines each time. Neither was kept by content, and the gate runs 74 wherever it ran 77.
+- **`pilot-evidence-pack.mjs`:** what it looked at is looked at elsewhere. Its 33 proofs: `run-check.mjs` checks each pair of fixture and proof, five by name and 28 that it finds itself (compared by name; all 33 are PROVEN today). The nine differential tests are in the suite, the mutation demonstration is step 87, the last leg is `pnpm check`.
+- **`qadi-e043-subcensus.mjs`** only counted refusals of the old front end by kind; it could not be red about the code. Both commits named in the reports hold the last version of their script.
+- **The empty steps:** step 53 is red on an emptied `EmittedLoops.lean`. The rows of 81 and 82 read, and both real checkers run: 81 with one scenario equal, 82 over 3,728 source files.
+- **The reasons and the types:** red for a new script, a reason too many, and an invented name in `check-assumptions.d.mts`.
+- **Known limits, no reason to wait:** (a) a test counts as naming a script when the base name stands anywhere in its code, so a new `scripts/run.mjs`, `check.mjs` or `main.mjs` asks for no reason; that is how `testsThatName` works, and no script of today is hidden by it. (b) The row reads `mjs`, `mts`, `ts`, `sh` and `py`, so no `.c`. (c) The test of the types sees no `enum`, no `abstract class`, no default export, and of `const a, b` only the first; no such line stands in the three files.
+- **Left over:** `scripts/check-plan.mjs` lines 61 and 62 still say "check-steps 74, 77", and `.tasks/TRACKER.md` prints it. The file is not in `touches`, and T-P6-584 holds it. It is a wrong pointer, no hole in a check.
+- **Run on the merge:** 8 test files, 371 of 371, and 16, 588 of 588 (some are in both); types of `packages/` clean; `check-registries`, `check-links`, `check-ccr` 0. Not run: the gate, all twelve scenarios, `pnpm check`.
