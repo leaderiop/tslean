@@ -1,8 +1,12 @@
+import { globSync, readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { answerOf, hiding, judge, lowered } from "../scripts/check-test-types.mjs"
 
 /** T-P6-606: what the compiler says about `tests/` is held against a list that only shrinks. */
 const root = "/r"
+const REPO = resolve(import.meta.dirname, "..")
 const error = (file: string, line: number, code = "TS2339"): string => `${file}(${line},1): error ${code}: something is wrong`
 const verdict = (lines: readonly string[], list: Readonly<Record<string, number>>, status: number | null = lines.length === 0 ? 0 : 2) =>
   judge({ output: lines.join("\n"), status, list, root })
@@ -72,5 +76,12 @@ describe("the types of the tests, against the list of open files", () => {
   it("--write lowers a number and takes a finished file out; it raises none and lets none in", () => {
     const { found } = verdict([error("tests/more.test.ts", 1), error("tests/more.test.ts", 2), error("tests/less.test.ts", 1), error("tests/new.test.ts", 1)], {})
     expect(lowered({ "tests/more.test.ts": 1, "tests/less.test.ts": 5, "tests/done.test.ts": 3 }, found!)).toEqual({ "tests/less.test.ts": 1, "tests/more.test.ts": 1 })
+  })
+
+  // The compiler believes a `.d.mts` and never looks at the script beside it.
+  it.each(globSync("scripts/**/*.d.mts", { cwd: REPO }).sort())("%s names what its script exports, and nothing else", async (file) => {
+    const declared = [...readFileSync(join(REPO, file), "utf8").matchAll(/^export (?:function|const) (\w+)/gm)].map(([, name]) => name)
+    const script: object = await import(pathToFileURL(join(REPO, file.replace(/\.d\.mts$/, ".mjs"))).href)
+    expect([...new Set(declared)].sort()).toEqual(Object.keys(script).sort())
   })
 })

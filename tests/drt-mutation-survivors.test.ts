@@ -88,7 +88,7 @@ describe("declarationReachers and the declaration-level uncompared judgement (T-
     functions, notRun, warnings: [], blindSpots: [], divergences: [], harness: [],
   })
   const M = ["apps/s.ts"]
-  const base = report([fr("v:apps/s.ts#run", 10), fr("v:apps/s.ts#outsideOnly", 0, { "none:external": 10 })], [{ key: "v:apps/s.ts#custom", reason: "no oracle: a value typed `unknown` has no codec" }])
+  const base = report([fr("v:apps/s.ts#run", 10), fr("v:apps/s.ts#outsideOnly", 0, { "none:external": 10 })], [{ key: "v:apps/s.ts#custom", exported: true, reason: "no oracle: a value typed `unknown` has no codec" }])
 
   it("no compared case among the reaching declarations (one not run, one all outside): uncompared, naming each with its reason", () => {
     expect(judgeCorpusRun(base, base, M, ["v:apps/s.ts#custom"])).toMatchObject({ status: "uncompared", detail: "no case of the declarations that can reach it is compared in the unmutated run (v:apps/s.ts#custom: no oracle)" })
