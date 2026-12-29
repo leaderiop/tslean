@@ -10,19 +10,20 @@
  * (`packages/translate/test/throw-free-programs-<n>.test.ts`): whole in the daily complete run of main and in the check `throw-free` of the gate, one
  * small program each everywhere else.
  *
- * `not-compared.json` beside the fixture lists each function of which Node answers no call (it does not end, does not load, or gives what has no
- * copy), and each that throws in Node where Lean has a library function without a body, so that nothing says whether the model fails first. The list
- * excuses that one reason and nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has
- * for another reason, is a fault. One that is compared by now is named, and so is one that no program has any more (seen without `--only`); `--write`
- * takes both out. A function whose type has no value that can be
- * written down is counted with the reason; it needs no list.
+ * `not-compared.json` beside the fixture lists each function with a call that Node does not answer (it does not load, or gives what has no copy; it
+ * does not end, when that is so for each call), each that throws in Node where Lean has a library function without a body, so that nothing says whether
+ * the model fails first, and each that ends at the greatest size of a list, or at each call at that of a text. The list excuses that one reason and
+ * nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has for another reason, is a
+ * fault. One that is compared by now is named, and so is one that no program has any more (seen without `--only`); `--write` takes both out. One whose
+ * reason changes with the load of the machine (no end, a greatest size) stays. A function whose type has no value that can be written down is counted
+ * with the reason; it needs no list.
  *
  * Exit 0: every other call that throws in Node fails in the model, and no value differs. 1: what is wrong is listed. 2: usage.
  */
 import { writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { recordedPrograms } from "../packages/translate/test/support/recorded-programs.ts"
-import { NOT_COMPARED, compareThrowFree, groupOf, judge, notCompared } from "../packages/translate/test/support/throw-free.ts"
+import { NOT_COMPARED, compareThrowFree, dependsOnTheLoad, groupOf, judge, notCompared } from "../packages/translate/test/support/throw-free.ts"
 
 const usage = (text) => {
   console.error(`throw-free: ${text}`)
@@ -67,7 +68,7 @@ const inGroup = (group) => count((row) => groupOf(row) === group)
 const sum = (of) => rows.reduce((n, row) => n + of(row), 0)
 const judged = rows.map((row) => ({ id: row.id, ...judge(row, listed[row.id]) }))
 const faults = judged.filter(({ wrong }) => wrong.length > 0).length
-const compared = judged.filter((row) => row.gone).map(({ id }) => id)
+const compared = judged.filter((row) => row.gone && !dependsOnTheLoad(listed[row.id])).map(({ id }) => id)
 const lost = values.only === "" ? Object.keys(listed).filter((id) => !done.has(id)) : []
 const gone = [...compared, ...lost]
 for (const id of compared) console.log(`COMPARED BY NOW  ${id}`)

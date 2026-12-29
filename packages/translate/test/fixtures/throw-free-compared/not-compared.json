@@ -119,6 +119,7 @@
  "v:packages/translate/test/fixtures/recursive-type-of-another-module/formula.ts#Holder.size": "Node: not-callable",
  "v:packages/translate/test/fixtures/text-cast-to-a-tag/input.ts#Data.constructor": "Node: not-callable",
  "v:packages/translate/test/fixtures/text-cast-to-a-tag/input.ts#Fixed.constructor": "Node: not-callable",
+ "v:packages/translate/test/fixtures/throw-free-compared/input.ts#grown": "Node: each call ends at the greatest size of a text",
  "v:packages/translate/test/fixtures/truthiness/input.ts#whileNum": "Node: does not end",
  "v:packages/translate/test/fixtures/unsound-programs/src/lib.ts#S.constructor": "Node: not-callable",
  "v:packages/translate/test/fixtures/unsound-programs/src/n01.ts#chainFind": "throws in Node, and Lean cannot be asked",
