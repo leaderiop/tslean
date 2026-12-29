@@ -3,7 +3,7 @@ id: T-P6-643
 title: "`analyze` can run another function than the one it judges: `export { g as f }` beside an own `f`"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:44Z
 size: M
@@ -95,3 +95,15 @@ The replay asks Node for the export `f` and runs `g`. It then prints a false "en
 
 ### 2026-12-29T18:00Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`: check-step 67 asks for the new file `export-names.ts` in `front-core` (review of a868d9042a7000864).
+
+### 2026-12-29T18:11Z · obj-O1-rev-430 · review → done (head 1248f8c01)
+- **Did:** read the whole change. It was sent back once, for `export-names.ts`, which was in no list of the mutation scope.
+- **Acceptance:** all boxes but `pnpm check` are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached.
+- **Probes:** a default under another name, two aliases of one function, swapped aliases, a string name, `export * as ns`, a re-export through a second file, class members through an alias, a default and swapped names, inherited members, generics, `__proto__` and `toString` as names, an anonymous default class, arrow constants. Each runs the function that is judged, told apart by its values, or is "not exported". With Lean: 21 rows agree, none disagrees, 7 not replayed.
+- **Mutants:** 4 of 4 found (names counted from a re-export, a type listed as a value, the alias taken for the local name, a member of a default class not marked).
+- **Commands:** `export-names`, `mutation-scope` pass; `analyze-lean-replay` passes on aa53593c5, which stands on this code. Static steps: 10 fails only because T-P6-628 is done and T-P6-610 is not; with that set aside only 86 fails, on 53 old DRT results, as it does on the base aa9356f13. Main has them measured again (31dddbec3).
+- **Not run by me:** `drt-blind-spots`, `program-config` and `version` (my runs met their time limit; the author's passed), `pnpm check`, macOS, Windows, `export =` (Node cannot run it from TypeScript text).
+- **Limits:** a module that exports the name `then` never loads through `import()`; each attempt says so after 60 s. As before this task.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move whose range-diff shows only "=". Static steps are to be run again when T-P6-610 is under it.
