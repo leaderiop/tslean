@@ -585,6 +585,23 @@ int main(int count, char **v) {
       }
     })
 
+    it("no key: a call that mounts on a place that nobody can name, since it tells whether something is there", () => {
+      put("a/deep/one.txt", "")
+      writeFileSync(path.join(dir, "only.c"), `#include <stdio.h>
+#include <sys/mount.h>
+int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : mount("/mnt/from", v[1], 0, MS_BIND, 0)) == 0 ? "there" : "none") < 0; }
+`)
+      expect(runCommand("cc", ["-o", path.join(dir, "only"), path.join(dir, "only.c")]).code).toBe(0)
+      const only = (args: string) => trace(`unshare -rm sh -c 'mount -t tmpfs none /mnt; mkdir /mnt/from /mnt/all; mount -t overlay -o lowerdir=${root}/a:${root}/b none /mnt/all; ${dir}/only ${args}'`)
+      for (const [args, said] of [["/mnt/all/deep", "there"], ["/mnt/all/none", "none"], ["/mnt/all/one.txt", "none"], ["/mnt/all/none -", "none"]] as const) {
+        const { stdout, none } = only(args)
+        expect(stdout, args).toBe(`${said}\n`)
+        expect(none, args).toContain("whose place here is not known")
+      }
+      // A mount is there because it is mounted.
+      expect(only("/mnt/all -")).toMatchObject({ stdout: "there\n", none: null })
+    })
+
     it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
       const script = `echo x > ${root}/a/one.txt; cat ${root}/a/one.txt; test -e ${root}/a/two.txt; ls ${root}/a ${root}/b > /dev/null`
       const { looks, lists, none, stdout } = behind(`--ro-bind ${root} ${root} --tmpfs ${root}/a`, script)

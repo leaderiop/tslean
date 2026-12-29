@@ -640,7 +640,8 @@ static int agrees(const struct view *view, const char *top, const char *path, in
  * its place in our view with the links in its folders followed; `end` where the whole of it leads, empty when that is the same place;
  * `real` that end in its own view, empty when nothing is there. Each other link on the way is written down. What does not exist has
  * the place of the last folder that does, and the rest as it is written. `top` is the root of the path, empty for that of the thread.
- * `end_lost`: LOST for the place of what the path leads to, or for a folder that nobody here may look into; each link up to there is written down.
+ * `end_lost`: LOST for the place of a mount of this view, which is there because it is mounted, or for a folder that nobody here may look into;
+ * each link up to there is written down.
  */
 static int end_lost;
 static enum place walk(pid_t tid, const char *top, const char *path, char *to, size_t size, char *end, char *real) {
@@ -719,7 +720,7 @@ static enum place walk(pid_t tid, const char *top, const char *path, char *to, s
   if (look_at(full, AT_SYMLINK_NOFOLLOW, &found) != 0) goto done;
   enum place here = outside(&view, &found, at[0] == 0 ? "/" : at, place, sizeof place);
   if (!agrees(&view, top, path, !over, &found)) goto done;
-  end_lost = here == LOST;
+  for (size_t i = 0; i < view.inner->table.count && here == LOST && !over; i++) end_lost |= strcmp(view.inner->table.rows[i].at, at[0] == 0 ? "/" : at) == 0;
   if (here == LOST) goto done;
   if (!over) snprintf(real, PATH_MAX, "%s", at[0] == 0 ? "/" : at);
   if (here == FOUND && (size_t)snprintf(is_link ? end : to, PATH_MAX, "%s%s", over && strcmp(place, "/") == 0 ? "" : place, over ? next : "") >= PATH_MAX) goto done;
@@ -884,7 +885,7 @@ static void enter_there(pid_t tid, struct thread *t, const uint64_t *args) {
     static const struct {
       int number;
       signed char dir, path;
-      /* Nothing of what lies there is shown by the call. */
+      /* The call shows that something is there, and nothing else of it. */
       char only_place;
     } PATHS[] = {
         {SYS_mount, -1, 0, 0},     {SYS_mount, -1, 1, 1},    {SYS_umount2, -1, 0, 1},       {SYS_move_mount, 0, 1, 0},  {SYS_move_mount, 2, 3, 1},
