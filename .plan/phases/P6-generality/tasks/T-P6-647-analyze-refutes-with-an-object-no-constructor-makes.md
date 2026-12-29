@@ -30,6 +30,13 @@ touches:
   - "vitest.config.ts"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-644.md"
+  - "packages/front/src/types/plain-types.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/test/plain-types.test.ts"
+  - "packages/cli/src/plain-objects.ts"
+  - "packages/cli/test/fixtures/analyze-derived-types/**"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -78,6 +85,9 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 ### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `analyze-lean-replay.test.ts` and its fixture `analyze-members`: three rows of T-P6-628 were REFUTED with an object of a class. Two take a record now, one is not confirmed.
 
+### 2026-12-29T19:54Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- The rule is turned round, on the coordinator's order after the review: an input is run only if each object in it is of a type that is seen to be plain. An interface that extends a class and a class expression were two ways past the first rule. `touches` += the module that decides it, its call in the mapper, its test, the second fixture and the lists that a new front module is in; `class-objects.ts` becomes `plain-objects.ts`.
+
 ### 2026-12-29T19:33Z · obj-O6 · claimed → review
 - Did: before an input is run, `classObjectIn` asks whether one of its values holds an object of a class. If so nothing runs, neither Node nor Lean, and the row is `unconfirmed`: "the parameter `y` holds an object of the class `V` by its fields, and whether its constructor makes one is not known". Further models are asked for, after an exact one too.
 - What counts is the value: `[]` for a list of the class and `null` for `C | null` are run. In a union, and in a map or a set that is not empty, the type decides.
@@ -94,3 +104,16 @@ Price, 2026-12-29: of the functions that are extracted, none takes a class: comp
 - Not ticked: `pnpm check`, deferred to the sentinel.
 - Open: a real fault is not confirmed either when its input holds an object of a class: T-P6-648. `drt` still passes a record of drawn fields for such a parameter (its instruction 6).
 - Next: review by the finder. It lands after T-P6-639.
+
+### 2026-12-29T20:26Z · obj-O6 · claimed → review (second time)
+- The review by a868d9042a7000864 found two ways past the first rule, for a class with a protected member: `interface I extends C` and `InstanceType<typeof E>` of a class expression. By the coordinator's order the rule is turned round: an input is run only if each object in it, at every depth, is of a type that the front end has seen to be plain.
+- What is plain (`packages/front/src/types/plain-types.ts`): the mapper notes each type of the checker with the declaration id that it is mapped to. When the program is built, and while its project is open, each noted type is judged: an interface whose bases are plain, an object type, a union or an intersection of such. A class, an interface with a class among its bases at any height, an intersection with a class, a base that the checker does not find and a query without an answer are not. A type parameter or a conditional type says nothing, since what it stands for is mapped by itself. An id is plain if a plain type was mapped to it and no other: an object type with the fields of a class can share the id of the class, and then neither is run.
+- It is asked after the lowering, so no answer of the checker can refuse a declaration; `record-tsir --check`: exit 0, 505 recordings, the program is the same. Without the option `schemaDomains` nothing is asked.
+- Red before (REFUTED on fffad12e2), `unconfirmed` now: `fromProt` and `exprP` of the reviewer's programs. In all 27 functions of his two programs none is REFUTED. New fixture `analyze-derived-types`: seven routes from a class are not confirmed, five plain types beside them are REFUTED. `plain-types.test.ts`: 13 routes, 13 plain types, the shared id in both orders, and the rule by itself.
+- Price: 0 functions, of the corpus (249), compare-versions, std-semver, tempo and zod (4, 13, 58, 4) have a parameter that holds a type which is not plain. luxon is not measured: `analyze` refuses it (TSL-E007, JavaScript). The `analyze` rows of the corpus are the same, 249.
+- The price that the numbers do not show: an object type which shares its id with a class is not run either, `readonlyOf` and `pickPriv` of the reviewer's programs for example.
+- Acceptance: `packages/smt/test`, `packages/cli/test/analyze*`, `replay*`, `drt-blind-spots`, `packages/front/test/{types,export-names,plain-types}*`, `import-layers*`, `mutation-scope`, `check-test-types`: exit 0, 879 passed. `tsc`, `check-test-types`, `check-extract-callers`: exit 0.
+- Mutants by hand: 19 of the changed lines. 13 killed in the first run; the other six (`option`, `elsewhere`, `noBases`, `noLiteral`, `any`, `panic`) after the rows of the rule by itself, all killed.
+- The message says "an object of the type" now, since it can be an interface.
+- Not ticked: `pnpm check`, deferred to the sentinel.
+- Next: review by a868d9042a7000864.

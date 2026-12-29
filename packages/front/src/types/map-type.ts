@@ -17,6 +17,7 @@ import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, fieldSignature, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
+import { noteMapped } from "./plain-types.ts"
 import { flatMembers } from "./substitution.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
@@ -29,6 +30,7 @@ export function mapType(
 ): TsirType | Diagnostic {
   const mapped = withOwnName(ctx, (depth === 0 ? mapAtPlace(ctx, type, at) : undefined) ?? mapKind(ctx, type, at, depth), at)
   if (isDiagnostic(mapped)) caches(ctx).refused += 1
+  else noteMapped(ctx.adapter, type, mapped)
   return mapped
 }
 

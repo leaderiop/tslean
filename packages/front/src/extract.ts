@@ -30,7 +30,8 @@ import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { callbackArguments } from "./callback-arguments.ts"
 import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
-import { classTypes, listedExports, type ListedExports } from "./export-names.ts"
+import { listedExports, type ListedExports } from "./export-names.ts"
+import { plainTypes } from "./types/plain-types.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
 import { keyedReadAssumptions } from "./keyed-reads.ts"
 import type { KeyedReads } from "./lower/module-init.ts"
@@ -139,7 +140,8 @@ export async function extractProgram(tsconfigPath: string, options: FrontExtract
   )
 }
 
-async function extract(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
+/** `onBuilt`: called with the project, still open, when the program is final. */
+async function extract(tsconfigPath: string, options: FrontExtractOptions, onBuilt?: (project: LoadedProject) => void): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
@@ -335,6 +337,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)
+      onBuilt?.(project)
     },
   })
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
@@ -439,7 +442,7 @@ export function assertTypeValid(project: LoadedProject): void {
  * (T-PIPE-07, C07.11). Type validity is the caller's job on `extractProgram`; every caller outside this package
  * extracts through here (the CLI wraps it in `pipeline/extract.ts#extractTypeValid`, and `check-extract-callers`
  * fails a new caller of the untyped door). Throws {@link ProjectErrors}; `options.onLoaded` still runs, after the
- * check. With `schemaDomains` the result also has the candidate schema input domains, the names in the module's export lists and the types that classes declare, read
+ * check. With `schemaDomains` the result also has the candidate schema input domains, the names in the module's export lists and the types whose objects are plain, read
  * from the same opened project. */
 export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains: true }): Promise<ExtractResult & WithSchemaDomains>
 export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult>
@@ -449,14 +452,14 @@ export async function extractTypeValid(tsconfigPath: string, options: FrontExtra
 
 interface WithSchemaDomains {
   readonly listedExports: ListedExports
-  readonly classTypes: ReadonlySet<string>
+  readonly plainTypes: ReadonlySet<string>
   readonly schemaDomains: readonly SchemaInputDomain[]
 }
 
 async function extractValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }, observe: (project: LoadedProject) => void): Promise<ExtractResult & Partial<WithSchemaDomains>> {
   let schemaDomains: readonly SchemaInputDomain[] = []
   let listed: ListedExports = new Map()
-  let classes: ReadonlySet<string> = new Set()
+  let plain: ReadonlySet<string> = new Set()
   const result = await extract(tsconfigPath, {
     ...options,
     onLoaded: (project) => {
@@ -465,18 +468,16 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
       // The recognizer reads syntax only.
       if (options.schemaDomains === true) {
         schemaDomains = schemaInputDomains(project.sourceFiles, options.repoRoot)
-        const pathOf = (file: LoadedProject["sourceFiles"][number]): string => relPathOf(options.repoRoot, file.fileName)
-        listed = listedExports(project.sourceFiles, pathOf)
-        classes = classTypes(project.sourceFiles, pathOf)
+        listed = listedExports(project.sourceFiles, (file) => relPathOf(options.repoRoot, file.fileName))
       }
       options.onLoaded?.(project)
     },
-  })
+  }, options.schemaDomains === true ? (project) => { plain = plainTypes(project.adapter) } : undefined)
   // A project the loader could not open (a source file or the tsconfig outside the root, TSL-E005; an unopened
   // project, TSL-E003) comes back as a program with no modules and the located refusal.
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
-  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, classTypes: classes } : result
+  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, plainTypes: plain } : result
 }
 
 /** The `any` walk of every module of the program (by module path). */

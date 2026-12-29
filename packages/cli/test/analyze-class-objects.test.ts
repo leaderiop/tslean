@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { typeTable } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
-import { classObjectIn } from "../src/class-objects.ts"
+import { unplainObjectIn } from "../src/plain-objects.ts"
 import { openReplayTarget } from "../src/replay-target.ts"
 import { removeScratch, runCli, tempDir } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
@@ -35,7 +35,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
     const row = (fn: string, query: string): Row => functions.find((r) => r.fn === fn && r.query === query)!
     const held = { param: ["y", "V"], atLeast: ["y", "V"], closed: ["y", "Closed"], fixed: ["y", "Fixed"], derived: ["y", "Derived"], inRecord: ["r", "V"], inList: ["r", "V"] }
     for (const [fn, [param, name]] of Object.entries(held)) {
-      const reason = `not replayed: the parameter \`${param}\` holds an object of the class \`${name}\` by its fields, and whether its constructor makes one is not known`
+      const reason = `not replayed: the parameter \`${param}\` holds an object of the type \`${name}\` by its fields, and whether the program can make one is not known`
       for (const query of ["spec", "no-fail"]) expect(row(fn, query), `${fn} ${query}`).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(reason), lean: { k: "skipped", reason: "disabled" } })
       expect(run.stdout).not.toContain(`${fn}  REFUTED`)
     }
@@ -45,13 +45,25 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
     for (const fn of ["empty", "either"]) expect(row(fn, "spec"), fn).toMatchObject({ verdict: "REFUTED", input: { r: { arr: [] } } })
   })
 
+  it("is not confirmed for what TypeScript derives from a class; an object type without one is REFUTED beside it", () => {
+    const out = join(tempDir("tsl-derived-types-"), "a.json")
+    const run = runCli(["analyze", "--project", join(import.meta.dirname, "fixtures/analyze-derived-types/tsconfig.json"), "--lean-replay", "off", "--out", out])
+    expect(run.code, `${run.stdout}${run.stderr}`).toBe(0)
+    const { functions } = JSON.parse(readFileSync(out, "utf8")) as { readonly functions: readonly Row[] }
+    const verdicts = (names: readonly string[]) => functions.filter((r) => names.includes(r.fn) && r.query === "spec").map((r) => [r.fn, r.verdict])
+    const derived = ["again", "alias", "deep", "expr", "from", "inter", "ofExpr"]
+    const plain = ["both", "gen", "literal", "picked", "sub"]
+    expect(verdicts(derived)).toEqual(derived.map((fn) => [fn, "unconfirmed"]))
+    expect(verdicts(plain)).toEqual(plain.map((fn) => [fn, "REFUTED"]))
+  })
+
   it("neither side runs, and the second parameter is looked at too", async () => {
     const { program } = await recorded(PROJECT, { root: dirname(PROJECT) })
     const module = program.modules.find((m) => m.path === "src/input.ts")!
     const fn = module.functions.find((f) => f.name === "param")!
-    const target = openReplayTarget({ timeoutMs: 5000, classTypes: new Set([`t:${module.path}#V`]), oracle: () => { throw new Error("asked") } })
+    const target = openReplayTarget({ timeoutMs: 5000, plainTypes: new Set([`t:${module.path}#Plain`]), oracle: () => { throw new Error("asked") } })
     try {
-      const reason = "the parameter `y` holds an object of the class `V` by its fields, and whether its constructor makes one is not known"
+      const reason = "the parameter `y` holds an object of the type `V` by its fields, and whether the program can make one is not known"
       expect(await target.replay({ module, fn, modulePath: join(dirname(PROJECT), "src/input.ts"), args: [1, { n: 0 }] }))
         .toEqual({ ts: { k: "unmade", reason }, lean: { k: "skipped", reason: `not replayed: ${reason}` }, request: null, faults: [] })
     } finally {
@@ -98,8 +110,9 @@ describe("whether a value holds an object of a class", () => {
     { k: "enum", id: id("Mode"), name: "Mode", members: ["on"] },
   ]
   const types = typeTable(decls)
-  const classes = new Set<string>([id("C"), id("Unknown")])
-  const held = (value: unknown, type: TsirType) => classObjectIn(value, type, types, classes)
+  // `C` is not there, and neither is an id that no declaration has.
+  const plain = new Set<string>(["Plain", "Holds", "Tree", "Deep", "Maybe", "Tagged", "Tame", "Mixed"].map(id))
+  const held = (value: unknown, type: TsirType) => unplainObjectIn(value, type, types, plain)
   const n = { n: 1 }
 
   it("is found in every place that a value has", () => {

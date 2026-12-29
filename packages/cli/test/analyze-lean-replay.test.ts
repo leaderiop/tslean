@@ -504,7 +504,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
     expect(rowOf(r.report, "ignored", "no-fail")).toMatchObject(skipped(handed))
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
-    const unmade = "not replayed: the parameter `low` holds an object of the class `Low` by its fields, and whether its constructor makes one is not known"
+    const unmade = "not replayed: the parameter `low` holds an object of the type `Low` by its fields, and whether the program can make one is not known"
     expect(rowOf(r.report, "Low.from", "no-fail")).toMatchObject({ ...skipped(unmade), reason: `${unmade} (3 further model(s) re-solved with the replayed inputs blocked, none confirmed)` })
     expect(r.stdout).toContain(`(src/members.ts Low.from): ${unmade}. To compare them, write it as an exported function that takes the fields as a record.\n`)
     // Static methods, and functions that take a record.

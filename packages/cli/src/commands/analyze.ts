@@ -885,7 +885,7 @@ export async function runAnalyze(
 }
 
 /** What the run asks of an extraction: the program, and what of it the front end refused. */
-type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "classTypes">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "plainTypes">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -915,7 +915,7 @@ async function analyzeRun(
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
-  const { program, outcomes = [], listedExports, classTypes } = await (async () => {
+  const { program, outcomes = [], listedExports, plainTypes } = await (async () => {
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
@@ -1013,7 +1013,7 @@ async function analyzeRun(
     codec: valueCodec(programTypeTable(program.modules)),
     leanReplay: args.leanReplay,
     ...(listedExports === undefined ? {} : { listedExports }),
-    ...(classTypes === undefined ? {} : { classTypes }),
+    ...(plainTypes === undefined ? {} : { plainTypes }),
     scope: (request) => (inProgram.has(request.module) ? "program" : "bench"),
     functions: (fnId, request) => {
       const found = (inProgram.has(request.module) ? tableOf() : benchTableOf()).get(fnId)

@@ -36,14 +36,6 @@ describe("the names that a module gives to its declarations (T-P6-643)", () => {
     })
   })
 
-  it("the types that a class at the top level declares are named, whatever becomes of the class (T-P6-647)", async () => {
-    const { classTypes } = await extracted({
-      "a.ts": "export class A { readonly n: number = 1 }\nclass Own extends A {}\nexport default class Main { #n = 1 }\nexport interface I { readonly n: number }\nexport function f(): void { class Inner {} }\n",
-      "b.ts": "export default class { readonly n: number = 1 }\nexport const E = class Named {}\n",
-    })
-    expect([...classTypes]).toEqual(["t:a.ts#A", "t:a.ts#Own", "t:a.ts#Main"])
-  })
-
   it("a member of a class that is the default export is marked like a function that is", async () => {
     const body = "{ readonly n: number; constructor(n: number) { this.n = n } m(): number { return this.n } get g(): number { return this.n } static s(n: number): number { return n } }"
     const { program } = await extracted({ "c.ts": `export default class C ${body}\nexport class D ${body}\nclass E ${body}\nexport { E as C }\n` })

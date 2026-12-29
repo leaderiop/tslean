@@ -428,16 +428,21 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   none of its methods, and it may be one that no constructor makes. A static
   method whose first parameter is named `self` and has the type of its class
   looks the same in the TSIR and is treated the same. Then nothing runs.
-- **An input that holds an object of a class (T-P6-647).** The model gives
-  the fields of such an object too, for a parameter of a class and for a class
-  inside a record, a list or a union. Whether its constructor makes an object
-  with these fields is not known (`if (n < 1) throw …`), so the input is not
-  run and confirms nothing: the row is `unconfirmed`, with the name of the
-  parameter and of the class. What counts is the value: `[]` for a list of the
-  class and `null` for `C | null` are run, and further models are asked for,
+- **An input that holds an object that is not plain (T-P6-647).** The model
+  gives the fields of an object, for a parameter and inside a record, a list or
+  a union. A caller can write such an object only if its type is plain: declared
+  by an interface or an object type, with no class in it or among its bases.
+  Whether a class makes an object with these fields is not known
+  (`if (n < 1) throw …`). So the input is run only if each object in it, at
+  every depth, is of a type that the front end has seen to be plain. A class,
+  a class expression, `InstanceType<typeof C>`, `C & { … }`, an interface that
+  extends one of them and any type of which nothing is known are not. Then
+  nothing runs and nothing is confirmed: the row is `unconfirmed`, with the name
+  of the parameter and of the type. What counts is the value: `[]` for a list of
+  a class and `null` for `C | null` are run, and further models are asked for,
   after an exact one too. In a union by a tag or by `typeof`, and in a map or a
-  set that is not empty, the type decides. Every class declared at the top level
-  of a module counts, a tagged data class of Effect among them. Limit: a real
+  set that is not empty, the type decides. A type of the TSIR that stands for a
+  class and for an object type with the same fields is not plain. Limit: a real
   fault is not confirmed either, also where the function does not read the
   object. T-P6-648 looks for the call of the constructor.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not

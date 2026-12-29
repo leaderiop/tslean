@@ -4,19 +4,6 @@ import { SyntaxKind, type Node, type SourceFile } from "./tsapi.ts"
  * with a name under which the module has it (T-P6-643). A declaration that says `export` itself is not here (`exportNameOf`). */
 export type ListedExports = ReadonlyMap<string, ReadonlyMap<string, string>>
 
-/** The ids of the types that the classes of the program declare (T-P6-647): a class at the top level of a module, the only one whose objects are
- * extracted. In the TSIR such a type is a record like any other. */
-export function classTypes(files: readonly SourceFile[], pathOf: (file: SourceFile) => string): ReadonlySet<string> {
-  const found = new Set<string>()
-  for (const file of files) {
-    ;(file as unknown as Node).forEachChild((statement) => {
-      const { name } = viewOf(statement)
-      if (statement.kind === SyntaxKind.ClassDeclaration && name !== undefined) found.add(`t:${pathOf(file)}#${textOf(name)}`)
-    })
-  }
-  return found
-}
-
 interface View {
   readonly moduleSpecifier?: Node
   readonly exportClause?: Node & { readonly elements?: readonly Node[] }

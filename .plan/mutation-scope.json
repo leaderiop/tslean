@@ -62,6 +62,7 @@
     "packages/front/src/type-predicates.ts",
     "packages/front/src/types/brand.ts",
     "packages/front/src/types/other-modules.ts",
+    "packages/front/src/types/plain-types.ts",
     "packages/front/src/types/substitution.ts",
     "packages/front/src/unknown-holders.ts",
     "packages/front/src/value-sources.ts"
