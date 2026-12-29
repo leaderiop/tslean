@@ -115,7 +115,7 @@ Cases:
 - T-P6-590 — The reader of imports misses no import that TypeScript sees (critical path)
 - T-P6-600 — An interrupted run answers when all that it was told to end has ended, not only its first process (critical path)
 - T-P6-601 — On GitHub a push that changes only task files runs the plan checks, not the whole check
-- T-P6-602 — The TypeScript process is ended by the end of its input, not by a signal too, so it no longer writes "context canceled" now and then
+- T-P6-602 — The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes "context canceled" now and then
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
 - T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once
