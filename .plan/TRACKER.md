@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 204 |
 | `claimed` | 31 |
-| `in-progress` | 5 |
+| `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 19 |
+| `review` | 20 |
 | `done` | 810 |
 | `dropped` | 27 |
 | **total** | **1111** |
@@ -1056,7 +1056,7 @@ Sizes: S = 508, M = 448, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-580](phases/P6-generality/tasks/T-P6-580-the-skipping-after-the-shadow-mode.md) | A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough | process | M |  | T-P6-520 |  | `todo` | — |
 | [T-P6-581](phases/P6-generality/tasks/T-P6-581-a-replaced-member-is-taken-back.md) | A test helper that replaces a member of a shared object takes it back whole | process | S | ★ | T-P6-464 |  | `done` | obj-O2 |
 | [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `claimed` | obj-O3-rev-409 |
-| [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `in-progress` | obj-O9 |
+| [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `review` | obj-O9 |
 | [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498, T-P6-560 |  | `todo` | — |
 | [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `review` | obj-O2 |
 | [T-P6-587](phases/P6-generality/tasks/T-P6-587-large-test-files-never-meet.md) | A test file starts only when its known memory fits beside those that run, so the large ones never meet | process | M |  | T-P6-479, T-P6-583 |  | `claimed` | obj-O2 |

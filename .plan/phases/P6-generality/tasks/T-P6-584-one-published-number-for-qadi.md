@@ -3,7 +3,7 @@ id: T-P6-584
 title: "The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-28T23:59Z
 size: M
@@ -66,3 +66,34 @@ T-P6-512 found that the census counts each file alone: 112 of 986, against 115 o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:40Z — obj-O9 — ready for review
+**Branch** `tsl/T-P6-584`, head b7dbd9fc2, worktree `/home/yopu/Project/Perso/tsl-T-P6-584`. It stands on T-P6-512 (31aa005a0), which waits for T-P6-498. It lands after both.
+
+**The number today** (qadi e0365e0d, before T-P6-498): of 995 declarations 115 functions and values are extracted, 115 translated, 115 accepted by Lean, 0 proven (qadi has no proof library here); 509 refused, 312 types (111 accepted by Lean), 59 re-exports. After T-P6-498 it will be lower; the rebase makes it again.
+
+**What there is**
+1. `node scripts/tsl-census.mjs --translate` makes `qadi-e2e.json` from the pinned commit and puts the sentence into `.github/README.md` and `.plan/KPI-GATES.md`, between marks. With QADI_SRC it writes to `.tmp/` and publishes nothing.
+2. Check-step `88-qadi-e2e-fresh` (merge-gate 57, CCR-EL-573) runs it with `--check`.
+3. `tests/qadi-figure-guard.test.ts`, in the check `guards` of every change, finds a typed number of qadi in a live document. Four files hold dated numbers, listed there by name. `check-plan` refuses one in `.plan/OBJECTIVES.md`, because a plan commit passes no gate.
+
+**The cost** (user + system, on a busy machine)
+| Run | Processor time |
+|---|---|
+| the old command, first and second run | 122 s, 188 s |
+| the step, when Lean must be asked | 212 s |
+| the step, when qadi extracts and translates as before | 19 s |
+| nothing under it changed | reused, no run |
+
+Steps 89 and 71 cannot give the answer: 89 opens std-semver and tempo only, 71 opens each file of qadi alone. The second run was no cheaper than the first because `verify` empties its workspace on purpose (T-P6-513). So the step keeps a record of its own for the part of Lean. Its key: the extraction, all that `translate()` returned, the source maps, the sources of cli, drt, smt and tsir, the library, the toolchain and the committed file. A change that moves qadi, the library or the verifier still costs the whole run.
+
+**Tempo, zod and the others:** their published numbers stand for the whole project. `tsl-census-generality.mjs` gives each library's own `tsconfig.ts-lean.json` to `extract` and `verify`. No follow-up. luxon is refused as a whole (TSL-E007), and compare-versions is extracted and not measured end to end.
+
+**Checks:** 542 of 542 in nine test files; source-readers, source-rows, static-steps, guards, check-gate-readers exit 0; affected-tests --run exit 0 (3 listed known failures); step 71 fresh; 11 of 11 hand mutants killed. `--touches-diff` names two files, both of the commits of T-P6-512 below.
+**Tried by hand, red each time:** a number changed in the README, one changed in the file, QADI_SRC with `--check`. Two runs gave the same bytes.
+
+**To look at**
+- No test runs `translateCensus` of `scripts/tsl-census.mjs` itself: the comparison and the rule that only a verdict `pass` is recorded were read and tried by hand.
+- `tests/test-tree-purity.test.ts` has a third named generator, `scripts/tsl-census.mjs`. The whole script is then out of that tripwire.
+- The lane `beside-tests` is taken from step 88-census-generality-fresh, which runs the same commands; I made no trace of the system calls.
+- Not run: `pnpm check` (the sentinel, §9.2).
