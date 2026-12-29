@@ -618,7 +618,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   // `parseConfig` (T-P6-553), of these two rows: the loader asks it for the files a tsconfig lists, only to refuse a file without an
   // ending before TypeScript stops on it. No declaration is read from the answer, so a panic there can change none: the project opens
   // as before the question was there. No fixture can list such a file, as it has no program; `project.test.ts` loses the answer for one.
-  "panic-classes": ["parseConfig", "symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable", "memberDeclarations", "baseTypes", "symbolsAt", "propertyNamed", "predicateOf"],
+  "panic-classes": ["parseConfig", "symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable", "memberDeclarations", "baseTypes", "symbolsAt", "propertyNamed", "predicateOf", "typesAt", "baseConstraint", "tupleElements"],
   "panic": ["parseConfig", "symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "libraryTypeName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType", "admitsUndefined", "symbolsAt", "propertyNamed", "predicateOf"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf", "shorthandValueSymbol"],
   "panic-packages": ["symbolAt", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
@@ -631,8 +631,8 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "aliasSymbol", "typeSymbol", "primaryDeclaration", "sourceFileOf", "typeArguments", "typesAt", "constructSignatures", "unionParts", "propertyNamed", "resolveAll", "canonicalSymbol", "tupleElements", "properties", "indexInfos", "get returnType [as returnType]"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
-  "module-statements": ["nodeText", "symbolAt", "resolveAll", "typeArguments"],
-  "panic-module-state": ["symbolAt", "canonicalSymbol", "typesAt", "resolveAll", "sourceFileOf", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
+  "module-statements": ["nodeText", "symbolAt", "resolveAll", "typeArguments", "unionParts", "baseConstraint", "tupleElements", "sourceFileOf"],
+  "panic-module-state": ["canonicalSymbol", "typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "typeAt", "nonNullable", "propertyNamed"],
   "panic-module-state-any-code": [],
   "panic-function-key": ["symbolAt", "resolveAll", "typeAt", "unionParts", "callSignatures", "constructSignatures"],
   "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf"],
@@ -656,7 +656,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "substitution-base": ["substitutionBase"],
   "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "unionParts", "typeSymbol", "primaryDeclaration", "get parameters [as parameters]", "parameterType", "isAssignable"],
   "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]", "symbolAt"],
-  "other-modules": ["symbolAt", "typeSymbol"],
+  "other-modules": ["symbolAt", "typeSymbol", "shorthandValueSymbol"],
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],

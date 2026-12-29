@@ -76,7 +76,7 @@ export class Changes {
   readonly #found = new Map<string, BuiltInChange>()
   readonly #handedOut = new Map<string, HandedOut>()
   readonly #queue: Place[] = []
-  readonly #seen = new Set<string>()
+  readonly #seen = new Map<string, Place>()
   /** The constructors that went where nobody follows them, and what they are to the checker. */
   readonly #escaped = new Map<string, { readonly type: TypeRef | undefined; readonly at: Node }[]>()
   /** Writes to a value that can be one of them. `takes`: what is written can take an object it is handed. */
@@ -322,10 +322,12 @@ export class Changes {
   }
 
   #go(place: Place): void {
-    const { node, part, handler, isReal } = place
-    const key = `${fileOf(node).fileName} ${node.pos} ${node.end} ${node.kind} ${part.owner} ${part.side} ${handler} ${isReal === always}`
-    if (this.#seen.has(key)) return
-    this.#seen.add(key)
+    const { node, part, handler } = place
+    const key = `${fileOf(node).fileName} ${node.pos} ${node.end} ${node.kind} ${part.owner} ${part.side} ${handler}`
+    // (A name of the program that a built-in object is put into can be written as the one of the library: `const Math = m`.)
+    const known = this.#seen.get(key)
+    if (known !== undefined && (known.isReal() || !place.isReal())) return
+    this.#seen.set(key, place)
     this.#queue.push(place)
   }
 

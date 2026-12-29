@@ -245,7 +245,7 @@ describe("code on a built-in object can be called on Function", () => {
     expect(runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", run]).stdout, "Node reads the changed state").toBe("2")
     const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
     expect(outcomes.filter((o) => o.decl === "v:a.ts#read" || o.decl === "v:a.ts#S").map((o) => o.status)).toEqual(["refused", "refused"])
-    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:puts code on a built-in object|it may build code at run time) \(a\.ts:/)
+    expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:(?:puts code on a built-in object|it may build code at run time) \(a\.ts:|it uses `defineProperty` \(a\.ts:\S+, which decides which members an object shows)/)
   })
   it("a program that also builds code is refused for that: a change of the built-in would not help it", async () => {
     const both = "(Object.prototype as any).valueOf = function (this: any) { return this }; new Function(code)()"
@@ -709,10 +709,13 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
       }, 60_000)
     })
   })
-  it("a script that declares the name again changes it, a module does not", async () => {
-    const refused = async (b: string) => (await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (s: string): number => parseInt(s, 10)\n", "b.ts": b }) })).outcomes.find((o) => o.decl === "v:a.ts#f")?.status
-    expect(await refused("// @ts-ignore\nfunction parseInt(s: string, radix?: number): number { return 7 }\n")).toBe("refused")
-    expect(await refused("function parseInt(s: string, radix?: number): number { return 7 }\nexport const g = parseInt\n")).toBe("extracted")
+  const declaresAgain = (b: string) => extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (s: string): number => parseInt(s, 10)\n", "b.ts": b }) })
+  it.each(["function parseInt(s: string, radix?: number): number { return 7 }", "namespace parseInt { export const a = 1 }"])("a script that declares the name again is no part of a project that is accepted (T-P6-563): %s", async (declaration) => {
+    await expect(declaresAgain(`// @ts-ignore\n${declaration}\n`)).rejects.toThrow(/TSL-E011 Name shared between files: "parseInt" is declared in b\.ts/)
+  })
+  it("a module that declares the name again changes nothing", async () => {
+    const { outcomes } = await declaresAgain("function parseInt(s: string, radix?: number): number { return 7 }\nexport const g = parseInt\n")
+    expect(outcomes.find((o) => o.decl === "v:a.ts#f")?.status).toBe("extracted")
   })
 })
 

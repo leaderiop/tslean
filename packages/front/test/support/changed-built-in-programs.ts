@@ -122,7 +122,6 @@ export const WAYS_TO_A_WRITE = programs([
   ["script: var list pattern", "", ...pi, S(`// @ts-ignore\nvar [parseInt] = [(s: string, r?: number): number => 7]`)],
   ["script: var in a block", "", ...pi, S(`// @ts-ignore\nif (1) { var parseInt: any = (s: string, r?: number): number => 7 }`)],
   ["script: var in for", "", ...pi, S(`// @ts-ignore\nfor (var parseInt: any = (s: string, r?: number): number => 7; false;) { }`)],
-  ["script: namespace", "", ...pi, S(`// @ts-ignore\nnamespace parseInt { export const a = 1 }`)],
   ["script: enum", "", ...pi, S(`// @ts-ignore\nenum parseInt { a = 1 }`)],
   ["sloppy call of undefined this", `(function (this: any) { (this ?? globalThis).Math = { abs: ${G} } })()`, ...abs],
   ["__proto__ destructured", `const { __proto__: p } = [] as any; p.includes = ${G}`, ...inc],

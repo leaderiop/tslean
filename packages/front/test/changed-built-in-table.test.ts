@@ -3,8 +3,10 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
-import { builtInWrites, usersOf, type BuiltInChange, type ChangeInputs } from "../src/lower/changed-built-in.ts"
+import { builtInAssumptions, builtInWrites, runsOneOf, usersOf, type BuiltInChange, type ChangeInputs } from "../src/lower/changed-built-in.ts"
 import { withProject } from "../src/project.ts"
+import { children } from "../src/lower/syntax-shape.ts"
+import { probeNativeReads, type Node } from "../src/tsapi.ts"
 
 /** T-P6-490 (EL-COMP-007 §10): exactly which members a piece of code writes to, and exactly who uses a member. `changed-built-in.test.ts`
  * compares the answers with Node; here a row that finds too much fails too. */
@@ -330,6 +332,10 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["const o = { }; Object.setPrototypeOf(o, Number); (o as any).prototype.toFixed = 1", "Number.prototype.toFixed"],
   ["const n = Number, a: { isInteger(n: unknown): boolean } = Number; holder.takes(n); holder.takes(a); const f = (c: { isInteger: any; MAX_VALUE: number }): void => { c.isInteger = 1 }", "Number.isInteger"],
   ["const a: any = b, b: any = a; any[a] = 1"],
+  // A name that is no built-in by itself, and holds the one of that name.
+  ["const m: any = globalThis.Math; { const Math: any = m; Math.max = 1 }", "Math.max"],
+  ["const m = Math; { const Math: any = m; Math.max = 1 }", "Math.max"],
+  ["{ const Math: any = { }; const m = Math; m.max = 1 }"],
   // `super` and `this` of a class.
   ["class A { }; class B extends A { static { (super.prototype as any).x = 1 } }"],
   ["class B extends any { static { (super.prototype as any).x = 1 } }", "*.prototype.x"],
@@ -554,4 +560,56 @@ describe("the declarations that use a member", () => {
     const answers = usersIn('import { run, type Machine } from "pkg"\nimport * as pkg from "pkg"\n', [...uses, ...not].map(declared), ["Math.abs"], PACKAGE)
     expect([...answers.get("Math.abs")!].toSorted()).toEqual(uses.map((_, i) => `f${i}`))
   })
+})
+
+describe("a checker that fails to answer one question", () => {
+  const LINES = ["(x: number) => Math.max(x, 1)", "() => N", "() => new Map<string, number>()", "(d: Date) => d.getTime()", "(x: number) => x"]
+  const text = `const N = Math.max(1, 2)\n${LINES.map(declared).join("")}export {}\n`
+  const PACKAGE = {
+    "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "types": "index.d.ts" }',
+    "node_modules/pkg/index.d.ts": "export declare function run(o: unknown): void\n",
+  }
+  /** What is said of each declaration when the question `lost` gets no answer, whether code gets every built-in, how many nodes run changed code, and the
+   * number of questions. */
+  const saidOf = (writes: string, lost: number) =>
+    asked({ "a.ts": text, "b.ts": `${writes}\nexport {}\n`, ...PACKAGE }, (inputs) => {
+      const functions = LINES.map((line, i) => {
+        const start = text.indexOf(declared(line, i))
+        return { id: `v:a.ts#f${i}`, name: `f${i}`, span: { file: "a.ts", start, end: text.indexOf("\n", start) } }
+      })
+      const tsir = { modules: [{ functions, constants: [] }] } as unknown as TsirProgram
+      const nodes = (node: Node): readonly Node[] => [node, ...children(node).flatMap(nodes)]
+      const all = nodes(inputs.sourceFiles.find((file) => file.fileName.endsWith("/a.ts"))!)
+      let questions = 0
+      probeNativeReads(() => {
+        if (questions++ === lost) throw new Error("injected checker panic")
+      })
+      try {
+        const written = builtInWrites(inputs)
+        const said = new Map<string, "refused" | "assumed">()
+        for (const { id } of builtInAssumptions(tsir, inputs, written, new Set())) said.set(id.split(".")[2]!, "assumed")
+        for (const { decl } of usersOf(tsir, inputs, written.changes)) said.set(decl.slice("v:a.ts#".length), "refused")
+        const runs = runsOneOf(inputs, written.changes)
+        return { said, gives: written.receiving.length > 0 || written.unshown.receiving.length > 0, runs: all.filter(runs).length, questions }
+      } finally {
+        probeNativeReads(undefined)
+      }
+    }, ["ES2015"])
+  it.each([
+    ["a name and a package", 'import { run } from "pkg"\nconst m: any = Math; m.max = () => 7\nrun(Map)', { f0: "refused", f1: "refused", f2: "assumed" }],
+    ["an object that is not shown", "export const put = (o: Date): void => { (o as any).getTime = () => 1 }", { f3: "assumed" }],
+    ["code on a prototype", "(Date.prototype as any).mine = function (this: any) { this.v = 2 }", {}],
+  ])("leaves out nothing that is said with it, whichever question it is: %s", (_, writes, expected) => {
+    const whole = saidOf(writes, -1)
+    expect(Object.fromEntries([...whole.said].toSorted())).toEqual(expected)
+    expect(whole.questions).toBeGreaterThan(20)
+    const left: string[] = []
+    for (let at = 0; at < whole.questions; at++) {
+      const { said, gives, runs } = saidOf(writes, at)
+      for (const [decl, how] of whole.said) if (said.get(decl) !== "refused" && said.get(decl) !== how) left.push(`${at}: ${decl} was ${how}, now ${said.get(decl)}`)
+      if (whole.gives && !gives) left.push(`${at}: the code that gets each built-in`)
+      if (runs < whole.runs) left.push(`${at}: ${runs} of ${whole.runs} nodes run changed code`)
+    }
+    expect(left).toEqual([])
+  }, 300_000)
 })
