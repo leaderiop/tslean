@@ -91,7 +91,7 @@ export function running(node: Node, isField: (member: Node) => boolean, canThrow
   switch (node.kind) {
     case SyntaxKind.Identifier:
     case SyntaxKind.ShorthandPropertyAssignment:
-      return canThrow && textOf(node) !== "undefined" ? [node] : []
+      return canThrow ? [node] : []
     case SyntaxKind.PropertyAssignment:
       return inside([key, initializer])
     // An object that is a key gives its text.
