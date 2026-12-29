@@ -38,6 +38,7 @@ It is known from real changes whether the noted extractions may stand for a test
 - A red file whose run does not say what its programs give is treated the same: a miss until the two runs say otherwise.
 - A check that is broken off writes down what it has seen. When it had no time for the two runs, the miss stands.
 - No line of the log is ever deleted.
+- **The collection begins when T-P6-634 is on `main`.** Only from then on does a check give each red file the two runs. Rows of a check that began before, and of a later check on a branch without T-P6-634, are kept and shown, and decide nothing.
 
 ## Instructions
 1. **Collect.** `node scripts/test-record.mjs extractions` reports what the checks and gates have written down. The share is computed once, at the first call at or after 50 different changes of the front end and 24 hours, over the lines up to that point. It is stored and never computed again. Nothing about savings is printed before.
@@ -80,3 +81,8 @@ From the review of T-P6-634 by a868d9042a7000864 and the coordinator's decision.
 - A red file is asked by the check itself with two runs alone, not by hand. A load flake does not end the task, and is counted and printed.
 - The share is computed once and stored. The entry above said "once", but the code of 3eee5a6f8 would have computed it at each call.
 - `extractions` as T-P6-520 landed it still prints a sum of seconds that is a part of the share. Do not choose anything by it; T-P6-634 takes it out.
+
+### 2026-12-29T16:33Z · obj-O2 · note, when the collection begins (the coordinator's decision), at 0 rows
+- The log of the shadow mode had 0 rows when this was written, read by the same command that made this commit, so the rule was not chosen after a result.
+- *The stop* has the sentence. It replaces what the entries above say of the rows of T-P6-520 ("count for misses only"): they decide nothing.
+- A check that is broken off between the red run and the end of the two runs leaves a miss, as before.
