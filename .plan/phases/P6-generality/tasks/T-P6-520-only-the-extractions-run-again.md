@@ -15,6 +15,8 @@ touches:
   - "packages/translate/test/support/recorded-program.ts"
   - "scripts/lib/test-record-trace.c"
   - "scripts/record-tsir.mjs"
+  - "scripts/lib/written-program.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/front/src/extract.ts"
   - "scripts/check-extract-callers.mjs"
