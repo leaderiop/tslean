@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
+          package-manager-cache: false # this job installs nothing, and has no pnpm
       - id: scope
         run: node scripts/ci-scope.mjs
 

@@ -1,5 +1,5 @@
 /** What a push runs on GitHub (T-P6-601), on real histories of git, and the workflow that asks. */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import yaml from "js-yaml"
@@ -229,6 +229,20 @@ describe("check.yml", () => {
     expect(jobs["plan-only"]).toMatchObject({ needs: "scope", if: "needs.scope.outputs.kind == 'plan'" })
     expect(jobs["plan-only"].steps.at(-1)!.run).toBe("node scripts/plan-checks.mjs")
     for (const job of Object.values(jobs)) expect(job.steps[0]!.with).toMatchObject({ "fetch-depth": 0 })
+  })
+
+  it("each job of a workflow that sets up Node has pnpm before it, or says that no packages are kept (T-P6-611)", () => {
+    // `setup-node` looks for pnpm by itself when package.json names it, and is red without it.
+    const workflows = path.join(REPO, ".github/workflows")
+    const wrong = readdirSync(workflows).flatMap((file) => {
+      const all = (yaml.load(readFileSync(path.join(workflows, file), "utf8")) as { jobs: Record<string, { steps?: { uses?: string; with?: Record<string, unknown> }[] }> }).jobs
+      return Object.entries(all).filter(([, { steps = [] }]) => {
+        const at = (name: string) => steps.findIndex(({ uses }) => uses?.startsWith(`${name}@`))
+        const [node, pnpm] = [at("actions/setup-node"), at("pnpm/action-setup")]
+        return node !== -1 && (pnpm === -1 || pnpm > node) && steps[node]!.with?.["package-manager-cache"] !== false
+      }).map(([name]) => `${file}: ${name}`)
+    })
+    expect(wrong).toEqual([])
   })
 
   it("asks at every push to main, and stops no run that is in progress", () => {
