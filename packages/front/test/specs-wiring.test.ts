@@ -159,6 +159,20 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     expect(program.diagnostics.filter((d) => d.code.startsWith("TSL-E26")).map((d) => [d.code, /`(.*)` on line (\d+)/.exec(d.message)?.slice(1)])).toEqual([["TSL-E261", ["weiß", "12"]], ["TSL-E261", ["twice", "16"]]])
   }, 60_000)
 
+  it("does not belong to a function that something else precedes in its line; a comment may (T-P6-654, review)", async () => {
+    const source = [
+      "//@ ensures __result === n", "class C {}; export function afterClass(n: number): number { return n }",
+      "//@ ensures __result === n", "export interface I { readonly a: number } export function afterInterface(n: number): number { return n }",
+      "export function outer(n: number): number {", "  return n", "//@ ensures __result === n", "} export function afterBody(n: number): number { return n }",
+      "export const table = {", "  a: 1,", "//@ ensures __result === n", "}; export const afterObject = (n: number): number => n",
+      "//@ ensures __result === n", "/* why */ export function afterComment(n: number): number { return n }", "",
+    ].join("\n")
+    const dir = project(source)
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(program.modules[0]!.functions.map((f) => [f.name, f.specs?.ensures.length])).toEqual([["C.constructor", undefined], ["afterBody", undefined], ["afterClass", undefined], ["afterComment", 1], ["afterInterface", undefined], ["afterObject", undefined], ["outer", undefined]])
+    expect(program.diagnostics.map((d) => [d.code, d.span?.line, d.message.includes("no declaration follows")])).toEqual([1, 3, 7, 11].map((line) => ["TSL-E261", line, true]))
+  }, 60_000)
+
   it("is deterministic: two extractions attach byte-identical specs", async () => {
     const dir = project("//@ requires a >= 0\n//@ ensures __result > 0\nexport function score(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
     const first = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })

@@ -267,6 +267,12 @@ interface Declared {
   readonly annotates: boolean
 }
 
+interface PlacedDeclaration extends Declared {
+  /** The end of what stands before it: blanks and comments are between the two. */
+  readonly after: number
+  readonly start: number
+}
+
 interface AnnotationBlock {
   readonly lines: readonly SpecAnnotationLine[]
   readonly exact: readonly ExactAnnotationLine[]
@@ -442,22 +448,23 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
 /** The annotation blocks of one file, each with the declaration below it (exported for tests). */
 export function annotationBlocks(path: string, source: SourceFile): readonly AnnotationBlock[] {
   const { lines } = commentsOf(source)
-  let declarations: readonly (Declared & { readonly start: number })[] | undefined
+  let declarations: readonly PlacedDeclaration[] | undefined
   return scanSpecAnnotations(path, source.text, (at) => lines.has(at), (from, to) => {
     declarations ??= declarationsOf(source)
-    return declarations.find(({ start }) => from <= start && start <= to)
+    // Only blanks and comments stand in the line before it: the block is not that of what follows another statement or a `}`.
+    return declarations.find(({ after, start }) => after <= from && from <= start && start <= to)
   })
 }
 
 /** The functions and the variable statements of a file, at any depth, with the place of their first word: `export`, `async` or `const`. The name
  * is the one that the program has, whatever its letters and however they are written (`\u0061`, T-P6-654). */
-function declarationsOf(source: SourceFile): readonly (Declared & { readonly start: number })[] {
-  const found: (Declared & { readonly start: number })[] = []
+function declarationsOf(source: SourceFile): readonly PlacedDeclaration[] {
+  const found: PlacedDeclaration[] = []
   const visit = (node: Node, top: boolean): void => {
     const { name, body, declarationList } = node as unknown as { readonly name?: Node; readonly body?: Node; readonly declarationList?: { readonly declarations: readonly { readonly name: Node }[] } }
     const isFunction = node.kind === SyntaxKind.FunctionDeclaration
     const named = isFunction ? name : node.kind === SyntaxKind.VariableStatement ? declarationList!.declarations[0]?.name : undefined
-    if (named?.kind === SyntaxKind.Identifier) found.push({ name: (named as unknown as { readonly text: string }).text, annotates: top && (!isFunction || body !== undefined), start: node.getStart(source) })
+    if (named?.kind === SyntaxKind.Identifier) found.push({ name: (named as unknown as { readonly text: string }).text, annotates: top && (!isFunction || body !== undefined), after: node.pos, start: node.getStart(source) })
     node.forEachChild((child) => visit(child, false))
   }
   source.forEachChild((statement) => visit(statement, true))
