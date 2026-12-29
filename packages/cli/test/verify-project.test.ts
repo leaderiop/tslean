@@ -34,7 +34,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const report = JSON.parse(text) as Report & { project: Record<string, unknown> }
     expect(validateReport(report)).toEqual([])
     expect(report.verdict).toBe("pass")
-    expect(report.project).toMatchObject({ tsconfig: "tsconfig.json", sourceRoot: ".", scope: ".", proofLibrary: null })
+    expect(report.project).toMatchObject({ tsconfig: "tsconfig.json", sourceRoot: ".", scope: ".", proofLibrary: null, auditProgram: "compiled" })
     expect(report.theorems).toEqual([])
     expect(report.declarations.map((d) => [d.id, d.extraction.status, d.translation.status, d.build])).toEqual([
       ["v:index.ts#double", "extracted", "translated", "built"],

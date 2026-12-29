@@ -64,6 +64,8 @@ const operationsOf = (translation: Translation): ReadonlyMap<string, readonly So
 
 export interface VerifyTarget {
   readonly layout: ProjectLayout
+  /** The repository, which provides TsLean and what the libraries are read with. */
+  readonly repository: string
   /** The Lake root introspected. */
   readonly workspace: string
   /** Whether translation consumes extraction's output (project) or committed goldens (corpus). */
@@ -146,6 +148,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
   const goldens = resolve(root, CORPUS.goldens)
   return {
     layout: CORPUS.layout,
+    repository: root,
     workspace,
     translateNeedsExtract: false,
     async extract() {
@@ -250,6 +253,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
   const read = proofs === null ? workspace : proofsWorkspace(workspace)
   return {
     layout,
+    repository: root,
     workspace: read,
     translateNeedsExtract: true,
     async extract() {

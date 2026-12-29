@@ -1,3 +1,5 @@
+import type { InspectProgram } from "./adapter.ts"
+
 /** How a program of ours reads libraries that are not ours (T-P6-465).
  *
  * What `verify` states about a library comes from two Lean programs, the audit
@@ -5,9 +7,10 @@
  * not take part in them:
  *
  * - The program is read with the syntax of the Lean toolchain alone. It names
- *   no module of a library in an `import`, and `LeanToolchain.inspect` starts
+ *   no module of a library in an `import` (only the compiled form of our own
+ *   text, a copy of this run: `judge-build.ts`), and `LeanToolchain.inspect` starts
  *   the toolchain's own `lean` by its full path, with a search path that holds
- *   the toolchain only: `lake env` puts the project's folders first, so a
+ *   that copy and the toolchain only: `lake env` puts the project's folders first, so a
  *   library with a module `Lean`, or an executable `lean`, would else take
  *   the place of the program or of what it imports.
  * - The libraries are loaded as data (`libraries`: `importModules` with
@@ -29,8 +32,14 @@
  * included, and it can stay behind, read the value of the run and replace the
  * report; nothing here holds against it. */
 
+/** The program with its library before it. */
+export const wholeText = ({ library, text }: InspectProgram): string => `${library?.text ?? ""}${text}`
+
 /** The environment variables that `LeanToolchain.inspect` sets for the program. */
 export const INSPECT_ENV = { searchPath: "TSL_INSPECT_PATH", report: "TSL_INSPECT_REPORT", key: "TSL_INSPECT_KEY" } as const
+
+/** The module that has our programs compiled (`judge-library.ts`). */
+export const JUDGE_MODULE = "TsLeanJudge"
 
 /** Shared Lean of the two programs. Needs `import Lean`. */
 export const INSPECT_LEAN = `
@@ -96,6 +105,10 @@ unsafe def structuresUnsafe (env : Environment) (entries : Array (Array EnvExten
 @[implemented_by structuresUnsafe]
 opaque structures (env : Environment) (entries : Array (Array EnvExtensionEntry)) : Array (Array EnvExtensionEntry)
 
+/-- Is \`m\` a module of Lean's? \`here\` is the environment of this program, which has our own module too when that is loaded and not
+read as text, and a library can have a module of that name. -/
+def ofLean (here : Environment) (m : Name) : Bool := m != \`${JUDGE_MODULE} && (here.getModuleIdx? m).isSome
+
 /-- \`f\` for every extension: its entries, by module, and its state. -/
 def withEntries (env : Environment) (f : Name → Array (Array EnvExtensionEntry) → Array (Array EnvExtensionEntry)) : IO Environment := do
   let mut env := env
@@ -129,7 +142,7 @@ for the level \`server\`, which this leaves alone. It is asked for three things
 that say nothing of what a declaration is: its place in the source (reported as
 a line), its documentation, and the notes of linters. -/
 def onlyBorneOut (here env : Environment) : IO Environment :=
-  let toolchain := env.header.moduleNames.map (here.getModuleIdx? · |>.isSome)
+  let toolchain := env.header.moduleNames.map (ofLean here)
   let ofToolchain (i : Nat) : Bool := toolchain[i]?.getD false
   withEntries env fun name entries =>
     if name == \`Lean.structureExt then structures env entries
@@ -175,7 +188,7 @@ def readable (here env : Environment) : CoreM Environment := do
   let mut found ← onlyBorneOut here env
   try
     for (i, m) in env.header.moduleNames.mapIdx (·, ·) do
-      if here.getModuleIdx? m |>.isSome then continue
+      if ofLean here m then continue
       for e in Meta.Match.Extension.extension.getModuleEntries env i do
         if env.getModuleIdxFor? e.name != some i then continue
         if let some info ← withOptions options <| (checkedMatcher e.name e.info).run' then

@@ -40,7 +40,7 @@
  * clean, 1 findings or an audit that did not complete, 2 usage. */
 
 import { LeanToolchainError, LeanToolchainMissing, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { auditLibrary, formatAuditFinding } from "../packages/cli/src/lean/judge.ts"
+import { auditLibrary, formatAuditFinding, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
 
 const fail = (message) => {
   console.error(`check-lean-axioms: ${message}`)
@@ -54,7 +54,7 @@ if (library === undefined || !/^[A-Z][A-Za-z0-9_.]*$/.test(library)) {
 }
 
 try {
-  const audit = auditLibrary(processToolchain(resolveLake()), process.cwd(), library)
+  const audit = auditLibrary(await withCompiledJudge(processToolchain(resolveLake()), process.cwd()), process.cwd(), library)
   for (const finding of audit.findings) fail(formatAuditFinding(finding))
   if (audit.clean) {
     const s = audit.summary

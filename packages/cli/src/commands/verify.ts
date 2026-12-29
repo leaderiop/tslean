@@ -438,6 +438,7 @@ export interface BuildContext {
   readonly proofBase: string
   /** How the proofs of others were built; `null` when none were. */
   readonly proofBuild: VerifyEvidence["proofBuild"]
+  readonly auditProgram?: VerifyEvidence["auditProgram"]
   /** The proof library, or `null` when a project is verified without one. */
   readonly proofs: string | null
   /** The verified project (default: the repository corpus). */
@@ -748,6 +749,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
           return "unknown"
         }
       })(),
+      ...(ctx.auditProgram === undefined || ctx.auditProgram === null ? {} : { auditProgram: ctx.auditProgram }),
       proofLibrary: ctx.proofs,
       modules: [...ctx.modules].map((m) => ({ path: m.path, tsirHash: moduleHash(m) })).sort((a, b) => byString(a.path, b.path)),
       claimLevels: CLAIM_LEVEL_DEFINITIONS,
@@ -870,7 +872,8 @@ export function validateReport(report: unknown): string[] {
   if (lost !== undefined && !(Array.isArray(lost) && lost.length > 0 && lost.every((key) => typeof key === "string"))) problems.push("report.unplacedDivergences: not a list of keys")
   if (report.format !== REPORT_FORMAT) problems.push(`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}`)
   oneOf("report.verdict", report.verdict, ["pass", "fail"])
-  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"])) {
+  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"], ["auditProgram"])) {
+    if (report.project.auditProgram !== undefined) oneOf("report.project.auditProgram", report.project.auditProgram, ["compiled", "text"])
     for (const k of ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain"]) str(`report.project.${k}`, report.project[k])
     // A project verified without a proof library states it (`null`).
     if (report.project.proofLibrary !== null) str("report.project.proofLibrary", report.project.proofLibrary)
@@ -1109,7 +1112,9 @@ export const exitCode = (report: Record<string, unknown>, gate: boolean): 0 | 1 
 export const DIGEST_FORMAT = "tsl-report-digest/0"
 
 /** The digest of a written `tsl-report/1` document (EL-COMP-013 §6): its
- * sha256 and size (so equal digests mean byte-identical reports), plus the
+ * sha256 and size without the line that says how Lean got our own program
+ * (which can differ from one machine to another; equal digests mean reports
+ * that are byte-identical otherwise), plus the
  * claim-level content in a reviewable form: the verdict, the step statuses,
  * the summary, every theorem's status and the assumption register's ids. */
 export function reportDigest(text: string): unknown {
@@ -1120,10 +1125,11 @@ export function reportDigest(text: string): unknown {
     readonly theorems: readonly { readonly name: string; readonly status: string }[]
     readonly assumptions: readonly { readonly id: string; readonly kind: string }[]
   }
-  const bytes = new TextEncoder().encode(text).length
+  const counted = text.replace(/^    "auditProgram": "[a-z]+",\n/m, "")
+  const bytes = new TextEncoder().encode(counted).length
   return {
     format: DIGEST_FORMAT,
-    report: { format: REPORT_FORMAT, sha256: createHash("sha256").update(text, "utf8").digest("hex"), bytes },
+    report: { format: REPORT_FORMAT, sha256: createHash("sha256").update(counted, "utf8").digest("hex"), bytes },
     verdict: report.verdict,
     steps: Object.fromEntries(report.steps.map((s) => [s.step, s.status])),
     summary: report.summary,
@@ -1137,7 +1143,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofBase: target.foreign?.base ?? target.workspace, proofBuild: evidence.proofBuild, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
+  return { root, lakeRoot: target.workspace, proofBase: target.foreign?.base ?? target.workspace, proofBuild: evidence.proofBuild, auditProgram: evidence.auditProgram, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** A JSON file's value, or `null` when it is missing or not JSON. */

@@ -392,7 +392,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   const tree = (files: Readonly<Record<string, string>>): string => {
     const root = temp()
     const doors = {
-      "index.ts": ["adapter", "diagnostics", "discovery", "helper-watch", "inspect", "kept-library", "lakefile", "toolchain", "version", "wall", "workspace"],
+      "index.ts": ["adapter", "diagnostics", "discovery", "helper-watch", "inspect", "judge-build", "kept-library", "lakefile", "toolchain", "version", "wall", "workspace"],
       "start.ts": ["adapter", "diagnostics", "discovery", "lakefile"],
     }
     const module = Object.entries(doors).flatMap(([door, loads]) => [

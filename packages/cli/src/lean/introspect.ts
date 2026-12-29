@@ -35,8 +35,8 @@
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
 import { ANSWERS_LEAN } from "./answers.ts"
-import { INSPECT_LEAN } from "./inspect.ts"
-import { AUDIT_LEAN, KERNEL_AUDIT_LEAN, parseAudits } from "./kernel-audit.ts"
+import { JUDGE } from "./judge-library.ts"
+import { parseAudits } from "./kernel-audit.ts"
 import type { AuditFinding } from "./kernel-audit.ts"
 import { SHOWN_LEAN } from "./shown.ts"
 import { visible } from "./visible.ts"
@@ -54,27 +54,33 @@ const anyText = (s: string): string => `"${s.replace(/\p{Surrogate}/gu, "\ufffd"
  * `imports` are the modules read: the whole library, or those of it that were
  * built (T-P6-317). `refused`: {@link IntrospectionRequest.refused}. */
 export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root], refused: readonly string[] = []): string {
-  return `import Lean
-${INSPECT_LEAN}
-${KERNEL_AUDIT_LEAN}
-${AUDIT_LEAN}
-${introspectionLean(proofLib, corpusNames, root, refused)}
-#eval TslInspect.reporting fun report => do
+  return `#eval TslInspect.reporting fun report => do
+  ${askedLean(proofLib, corpusNames, root, refused)}
   TslVerifyIntrospect.run (← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]) none report
 `
 }
 
-/** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it. */
-export function introspectionLean(proofLib: string | null, corpusNames: readonly string[], root: string, refused: readonly string[] = []): string {
-  return `${SHOWN_LEAN}
+/** What one run is asked, for `TslVerifyIntrospect.run`: a line of its `do`. */
+export const askedLean = (proofLib: string | null, corpusNames: readonly string[], root: string, refused: readonly string[] = []): string =>
+  `let _asked : TslVerifyIntrospect.Asked := { proofLib? := ${proofLib === null ? "none" : `some ${lit(proofLib)}.toName`}, corpusPrefix := ${lit(root)}.toName, corpusNames := #[${corpusNames.map(lit).join(", ")}], refused := [${refused.map(anyText).join(", ")}] }`
+
+/** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it (`judge-library.ts`). */
+export const INTROSPECT_LEAN = `${SHOWN_LEAN}
 ${ANSWERS_LEAN}
 open Lean Meta
 
 namespace TslVerifyIntrospect
 open TslKernelAudit (sortNames moduleOf)
 
-def proofLib? : Option Name := ${proofLib === null ? "none" : `some ${lit(proofLib)}.toName`}
-def corpusPrefix : Name := ${lit(root)}.toName
+/-- What one run is asked (\`askedLean\`). -/
+class Asked where
+  proofLib? : Option Name
+  corpusPrefix : Name
+  corpusNames : Array String
+  refused : List String
+export Asked (proofLib? corpusPrefix)
+variable [Asked]
+
 def libPrefix : Name := \`TsLean
 def modelError : Name := \`TsLean.ModelError
 def jsFault : Name := \`TsLean.JsFault
@@ -694,10 +700,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       -- No audit has compared the names of these libraries with each other.
       TslKernelAudit.lookalikes here env out report
       pure (trusted, out)
-  let corpusNames : Array String := #[${corpusNames.map(lit).join(", ")}]
+  let corpusNames := Asked.corpusNames
   let declared : NameSet := corpusNames.foldl (fun s n => s.insert n.toName) {}
   -- The audit does not know what was refused.
-  TslKernelAudit.lookalikesOfRefused out declared.contains [${refused.map(anyText).join(", ")}] report
+  TslKernelAudit.lookalikesOfRefused out declared.contains Asked.refused report
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
@@ -811,7 +817,6 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
 
 end TslVerifyIntrospect
 `
-}
 
 /** A hypothesis of the statement, or an assumption on an opaque constant that it holds elsewhere (T-P6-454). */
 export interface IntrospectedHypothesis {
@@ -943,7 +948,7 @@ export interface IntrospectionRequest {
  * its report is read (`inspect.ts`); a failing run, or one whose report is not
  * whole, is `{ failure }` (the last five output lines). */
 export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
-  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports, request.refused) })
+  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports, request.refused), library: JUDGE })
   if (run.exit === 0 && run.report !== null) return parseIntrospection(run.report)
   const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n").trim()
   return { failure: text === "" ? `the report is not whole (exit ${run.exit})` : text.split("\n").slice(-5).join(" | ") }

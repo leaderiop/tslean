@@ -15,6 +15,12 @@ srcDir = "lean"
 name = "TsLean.Examples"
 srcDir = "lean"
 
+# What `ts-lean verify` reads every library with: the text of `packages/cli/src/lean/judge-library.ts`, written by
+# `scripts/gen-judge.mjs`. No module imports it.
+[[lean_lib]]
+name = "TsLeanJudge"
+srcDir = "lean"
+
 [[lean_lib]]
 name = "TsLeanCorpus"
 srcDir = "lean"

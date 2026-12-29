@@ -7,14 +7,15 @@ import type { CallOptions, LeanToolchain, OtherProgram } from "./adapter.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
-import { INSPECT_ENV, readReport } from "./inspect.ts"
+import { INSPECT_ENV, readReport, wholeText } from "./inspect.ts"
+import { compiledLibrary } from "./judge-build.ts"
 import { isRelease, pinnedToolchain } from "./version.ts"
 import { openWall } from "./wall.ts"
 import type { Walled } from "./wall.ts"
 import { LAKE_ENV, TOOLCHAIN } from "./workspace.ts"
 
 export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
-export type { LeanDiagnostic, LeanInspection, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
+export type { InspectProgram, LeanDiagnostic, LeanInspection, LeanLibrary, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
 
 /** The production adapter: every call is on the list of the watchdog (T-P6-391), so lake and the `lean` processes it starts
  * end with this process at once, however it ends, or plainly where there is no watchdog. */
@@ -59,6 +60,7 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
         return run(args, tmpdir(), bwrap)
       },
     }),
+    compiled: (repository, library, { signal } = {}) => compiledLibrary(starter, repository, library, signal),
     async buildAsync(workspace, targets, callOptions = {}) {
       const { behind, signal } = callOptions
       if (behind === undefined) return starter.buildAsync!(workspace, targets, callOptions)
@@ -89,14 +91,23 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
         const file = join(dir, program.file)
         const report = join(dir, "report")
         const key = randomBytes(16).toString("hex")
-        writeFileSync(file, program.text, "utf8")
+        const { library } = program
+        const compiled = library === undefined ? null : options.compiled ?? null
+        // The copy is named to Lean, not searched for: Lean divides a list of folders at each colon, and `TMPDIR` can have one in it.
+        const loaded: readonly string[] = library === undefined || compiled === null ? [] : ["--setup", join(dir, "setup.json")]
+        if (library !== undefined && compiled !== null) {
+          const copy = join(dir, `${library.module}.olean`)
+          writeFileSync(copy, compiled)
+          writeFileSync(join(dir, "setup.json"), JSON.stringify({ name: "Program", isModule: false, plugins: [], options: {}, dynlibs: [], importArts: { [library.module]: [[copy]] } }), "utf8")
+        }
+        writeFileSync(file, compiled === null ? wholeText(program) : `import Lean\nimport ${library!.module}\n${program.text}`, "utf8")
         writeFileSync(report, "", "utf8")
         const asked = { [INSPECT_ENV.searchPath]: options.folders === undefined ? modulePath(workspace) : [...options.folders, join(path, "../../lib/lean")].join(":"), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key }
         const call = options.wall === undefined
-          ? { args: [file], program: { path, env: plainEnv(asked) } }
-          : walled(options.wall.start(path, [file], { cwd: dir, writes: [dir], reads: options.reads ?? [], env: asked }), ["lean", program.file])
+          ? { args: [...loaded, file], program: { path, env: plainEnv(asked) } }
+          : walled(options.wall.start(path, [...loaded, file], { cwd: dir, writes: [dir], reads: options.reads ?? [], env: asked }), ["lean", program.file])
         const r = run(call.args, dir, call.program)
-        return { exit: r.exit, ...parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace), report: readReport(readFileSync(report, "utf8"), key) }
+        return { exit: r.exit, ...parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace), report: readReport(readFileSync(report, "utf8"), key), ...(loaded.length === 0 ? {} : { loaded: true as const }) }
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

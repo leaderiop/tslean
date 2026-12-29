@@ -2,7 +2,8 @@ import { statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { REPO_TOKEN, SCENARIO_DIR, UnrecordedLeanCall, normalizeInspection, normalizeRun, sha256 } from "./scenario.ts"
 import type { LeanScenario, RecordedCall } from "./scenario.ts"
-import type { LeanProgram, LeanRun, LeanToolchain } from "./toolchain.ts"
+import { wholeText } from "./inspect.ts"
+import type { InspectProgram, LeanRun, LeanToolchain } from "./toolchain.ts"
 
 /** The second and third adapters of the `LeanToolchain` port (T-PIPE-03,
  * D-07 Decision 6):
@@ -27,7 +28,7 @@ function recordedWorkspace(workspace: string, dir: string, repo: string): string
   throw new Error(`a scenario records calls in its own directory (${dir}), a directory inside it, or the repository (${repo}) only, not in ${workspace}`)
 }
 
-const programKey = (p: LeanProgram): { readonly name: string; readonly file: string; readonly sha256: string } => ({ name: p.name, file: p.file, sha256: sha256(p.text) })
+const programKey = (p: InspectProgram): { readonly name: string; readonly file: string; readonly sha256: string } => ({ name: p.name, file: p.file, sha256: sha256(wholeText(p)) })
 
 /** The call as it is asked, without a result. */
 type Asked = { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[] } | { readonly op: "elaborate" | "inspect"; readonly workspace: string; readonly program: ReturnType<typeof programKey> } | { readonly op: "version"; readonly workspace: string }

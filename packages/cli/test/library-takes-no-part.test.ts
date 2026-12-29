@@ -52,6 +52,7 @@ function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): 
   const base = corpusTarget(dir, { lakeRoot: dir, proofs: "P" })
   return {
     ...base,
+    repository: REPO,
     layout: { ...base.layout, leanRoot: "G" },
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),

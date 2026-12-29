@@ -18,6 +18,20 @@ export interface LeanProgram {
   readonly text: string
 }
 
+/** A Lean module of ours that programs begin with. */
+export interface LeanLibrary {
+  readonly module: string
+  readonly text: string
+  /** The SHA-256 of a `text`, and that of the file which the toolchain `lean` made of it. */
+  readonly built: { readonly lean: string; readonly text: string; readonly olean: string }
+}
+
+/** A program about compiled libraries ({@link LeanToolchain.inspect}). */
+export interface InspectProgram extends LeanProgram {
+  /** What stands before `text`: loaded where {@link InspectOptions.compiled} has it, read as text otherwise. */
+  readonly library?: LeanLibrary
+}
+
 export interface LeanDiagnostic {
   /** Workspace-relative, `/`-separated, no `./` prefix; `<name>/<file>` for an elaborated program. */
   readonly file: string
@@ -40,6 +54,8 @@ export interface LeanRun {
 export interface LeanInspection extends LeanRun {
   /** The lines of its report; `null` when the report is not whole, and then nothing was reported. */
   readonly report: readonly string[] | null
+  /** The program's `library` was loaded from {@link InspectOptions.compiled}. Without this its text was read. */
+  readonly loaded?: true
 }
 
 /** What `start.ts` gives: Lean builds, runs a program and says its version. A library can change what such a program means, so
@@ -73,12 +89,14 @@ export interface InspectOptions {
   readonly reads?: readonly string[]
   /** Where the compiled modules are. Without it Lake is asked, which no one may do where code of others could write. */
   readonly folders?: readonly string[]
+  /** The compiled form of the program's `library` ({@link LeanToolchain.compiled}). */
+  readonly compiled?: Uint8Array | null
 }
 
 export interface LeanToolchain extends LeanStarter {
   /** Runs a program about the libraries of `workspace` in which none of them takes part (T-P6-465, `inspect.ts`): with the
    * toolchain's own `lean`, by its full path, whose search path holds the toolchain only. */
-  inspect(workspace: string, program: LeanProgram, options?: InspectOptions): LeanInspection
+  inspect(workspace: string, program: InspectProgram, options?: InspectOptions): LeanInspection
   /** A wall behind which a build and a program can run, with the toolchain of `workspace` to read (`wall.ts`), or why there
    * is none. The caller closes it. An adapter without it starts no process: a recorded one. */
   openWall?(workspace: string): Wall | NoWall
@@ -86,6 +104,9 @@ export interface LeanToolchain extends LeanStarter {
   releaseOf?(workspace: string): string | null
   /** The folders in which Lean looks for the compiled modules of the packages of `workspace`, as Lake itself says; not that of the toolchain. */
   moduleFolders?(workspace: string): readonly string[]
+  /** The compiled form of `library`, built in `repository`; `null` where it is not known to be that of its text (`judge-build.ts`).
+   * An adapter without it has none, and each program is read as text. */
+  compiled?(repository: string, library: LeanLibrary, options?: { readonly signal?: AbortSignal }): Promise<Uint8Array | null>
 }
 
 /** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or

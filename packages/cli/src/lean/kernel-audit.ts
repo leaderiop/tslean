@@ -1,4 +1,3 @@
-import { INSPECT_LEAN } from "./inspect.ts"
 import { LOOKALIKES_LEAN } from "./lookalikes.ts"
 import { visibleOnOneLine } from "./visible.ts"
 
@@ -325,10 +324,11 @@ def toolchainNames (full env : Environment) (out : Outside) (names : Array Name)
   let mut found := #[]
   for n in names do
     let some ci := out.consts[n]? | continue
-    let some j := full.getModuleIdxFor? n | continue
+    let some there := (full.getModuleIdxFor? n).map (full.header.moduleNames[·.toNat]!) | continue
+    unless TslInspect.ofLean full there do continue
     let some theirs := full.find? n | continue
     if sameTheorem ci theirs then continue
-    found := found.push (n, full.header.moduleNames[j.toNat]!, line n <|> line n.getPrefix)
+    found := found.push (n, there, line n <|> line n.getPrefix)
   return found
 
 /-- The parts of \`n\` that Lean's parser does not read back as they are printed. Lean puts a part that is no identifier in \`«»\`; one
@@ -518,11 +518,7 @@ end TslKernelAudit
 /** The audit metaprogram for one library (run with `LeanToolchain.inspect`; see
  * the module comment for what it reports). */
 export function kernelAuditProgram(library: string): string {
-  return `import Lean
-${INSPECT_LEAN}
-${KERNEL_AUDIT_LEAN}
-${AUDIT_LEAN}
-#eval TslInspect.reporting fun report => do
+  return `#eval TslInspect.reporting fun report => do
   let libs := #[${lit(library)}.toName]
   discard <| TslKernelAudit.audit (← TslInspect.libraries libs) libs false report
 `

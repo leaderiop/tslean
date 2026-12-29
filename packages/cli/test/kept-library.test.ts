@@ -224,6 +224,9 @@ describe("a compiled file of the library that the build of another project chang
     return root
   }
 
+  /** The form in which Lean got the program that audits, by the report of a run. */
+  const auditProgram = (dir: string): unknown => (JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as { readonly project: { readonly auditProgram?: string } }).project.auditProgram
+
   /** A `bwrap` that makes no wall, found before the one of the system. */
   const noWall = (): typeof ENV => {
     const dir = tempDir("tsl-kept-bwrap-")
@@ -258,6 +261,7 @@ describe("a compiled file of the library that the build of another project chang
         expect(run.stdout).toContain("(the code of the proofs ran behind a wall): ok")
         expect(run.stdout).toContain("P.t: PROVEN")
         expect([exists(done), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, true])
+        expect(auditProgram(changing)).toBe("compiled")
       } else if (way === "trusted") {
         const refused = runCli(["verify", ...command(changing)], REPO, noWall())
         expect(refused.code).toBe(1)
@@ -271,6 +275,8 @@ describe("a compiled file of the library that the build of another project chang
         expect(run.code, run.stdout + run.stderr).toBe(1)
         expect(run.stdout).toContain(`${NUM} was changed after the generated library was built`)
         expect(run.stdout).toContain("P.t: CONDITIONAL")
+        // No compiled file of the repository is believed in such a run, that of our own program neither (T-P6-614).
+        expect(auditProgram(changing)).toBe("text")
         expect(run.stdout).toContain("1 theorems in P, 0 PROVEN, 1 CONDITIONAL, 0 UNPROVEN")
         expect(run.stdout).toContain("verify: verdict fail UNDER THE ASSUMPTION a:proof-build: the build code of these packages is honest: P.")
         expect([exists(done), exists(join(root, ".lake/build"))]).toEqual([true, false])

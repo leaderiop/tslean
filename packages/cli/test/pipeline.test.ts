@@ -683,7 +683,7 @@ export function wide(n: number): number { return eval("n") as number }
     expect(by).toContainEqual(["v:src/a.ts#over", "translator", "TSL-E502"])
     expect(by).toContainEqual(["v:src/a.ts#first", "translator", "TSL-E500"])
     expect(asked.length).toBeGreaterThan(0)
-    for (const text of asked) expect(text).toContain(`lookalikesOfRefused out declared.contains [${["caller", "first", "over", "wide"].map((n) => `"TsLeanProject.Src.A.${n}"`).join(", ")}] report`)
+    for (const text of asked) expect(text).toContain(`refused := [${["caller", "first", "over", "wide"].map((n) => `"TsLeanProject.Src.A.${n}"`).join(", ")}] }`)
   })
 
   it.each([

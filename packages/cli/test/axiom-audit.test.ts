@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import { auditLibrary, formatAuditFinding } from "../src/lean/judge.ts"
+import { auditLibrary, formatAuditFinding, withCompiledJudge } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const REPO = resolve(import.meta.dirname, "../../..")
 const SCRIPT = join(REPO, "scripts/check-lean-axioms.mjs")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
-const TOOLCHAIN = processToolchain(resolveLake())
+const TOOLCHAIN = await withCompiledJudge(processToolchain(resolveLake()), REPO)
 
 /** `lake build <targets>` in `dir` through the port; a failing build fails the test with lake's output. */
 function build(dir: string, targets: readonly string[]): void {

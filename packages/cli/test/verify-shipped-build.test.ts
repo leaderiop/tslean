@@ -120,6 +120,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     const report = JSON.parse(text) as Report
     expect(validateReport(report)).toEqual([])
     expect(report.theorems.map((t) => [t.name, t.status])).toEqual([["MyP.t", "PROVEN"]])
+    expect(JSON.parse(text)).toMatchObject({ project: { auditProgram: "compiled" } })
     expect(first.stdout).toMatch(/^verify: build: pass — lake build TsLeanCorpus MyP \(the code of the proofs ran behind a wall\): ok$/m)
     // Neither names a folder of the machine, and the copies are gone.
     expect(text).not.toContain("tsl-lake-root-")

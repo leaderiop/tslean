@@ -1,5 +1,6 @@
 import { statSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { JUDGE } from "./judge-library.ts"
 import { kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
 import type { AuditFinding, AuditSummary } from "./kernel-audit.ts"
 import { auditPackages, readLakefile } from "./lakefile.ts"
@@ -121,7 +122,7 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
 
   const packages = auditPackages(workspace)
   const findings: LeanAuditFinding[] = [...packages.findings]
-  const run = tc.inspect(workspace, { name: "audit", file: "KernelAudit.lean", text: kernelAuditProgram(library) })
+  const run = tc.inspect(workspace, { name: "audit", file: "KernelAudit.lean", text: kernelAuditProgram(library), library: JUDGE })
   let summary: AuditSummary | null = null
   let kernelFindings: readonly AuditFinding[] = []
   let failure: string | null = null

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanInspection, LeanProgram, LeanToolchain } from "../src/lean/index.ts"
-import { auditAndIntrospect, verdictProgram, auditLibrary, introspect, workspaceMarks } from "../src/lean/judge.ts"
+import { JUDGE, auditAndIntrospect, verdictProgram, auditLibrary, introspect, introspectionProgram, kernelAuditProgram, withCompiledJudge, workspaceMarks } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import type { SourceMapEntry } from "@ts-lean/translate"
 import { step } from "../src/pipeline/steps.ts"
@@ -209,6 +209,9 @@ const SOURCES: Record<string, string> = {
   // Names like those that were refused (T-P6-567): of the generated library, of a namespace, of a theorem.
   GenOver: "def GenOver.«\u043ever» (n : Nat) : Nat := n\ndef GenOver.«L\u0456st».own : Nat := 1\ndef GenOver.List.own : Nat := 1\ndef GenOver.List.other : Nat := 1\ndef GenOver.plain : Nat := 1\ninductive GenOver.«Sm\u043ekey» where | a | b\n",
   PrfOver: "import GenOver\ntheorem GenOver.«sm\u0430ll» : GenOver.«\u043ever» 1 = 1 := rfl\ndef GenOver.twin (n : Nat) : Nat := n\ndef GenOver.space.own : Nat := 1\n",
+  // The name of a constant of our own program, and that of our own module (T-P6-614).
+  PrfOurs: proof("GenClean", "PrfOurs", "def TslInspect.plain : Nat := 1\ntheorem TslKernelAudit.audit : TslInspect.plain = 1 := rfl\n"),
+  TsLeanJudge: proof("GenClean", "TsLeanJudge", "def J.T : Type := Prop\ndef J.H : J.T := False\ntheorem J.assumed (h : J.H) : (0 : Nat) = 1 := False.elim h\nattribute [irreducible] J.T\ntheorem J.matched (n : Nat) : (match n with | 0 => True | _ => n ≠ 0) := by cases n <;> simp\n"),
   PrfSame: "def shared : Nat := 2\ntheorem PrfSame.t : shared = 2 := rfl\n",
 }
 for (const [what, [text, header]] of Object.entries(PLANTED)) {
@@ -219,13 +222,14 @@ for (const [what, [text, header]] of Object.entries(PLANTED)) {
 }
 
 describe("the one run in the real Lean", { timeout: 900000 }, () => {
-  const real = processToolchain(resolveLake())
+  /** With our programs as the repository compiles them; whether they say the same as text: `lean-judge-build.test.ts`. */
+  let real: LeanToolchain
   let dir = ""
   const answers = new Map<string, LeanInspection>()
   /** Several rows ask Lean the same of the same libraries. The same program is run once, as long as no file of the package
    * has changed: compiled, source or setting (T-P6-569). */
   const lean: LeanToolchain = {
-    ...real,
+    ...processToolchain(resolveLake()),
     inspect(workspace, program) {
       const key = JSON.stringify([workspace, program, [...workspaceMarks(workspace)]])
       const run = answers.get(key) ?? real.inspect(workspace, program)
@@ -233,7 +237,8 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
       return run
     },
   }
-  beforeAll(() => {
+  beforeAll(async () => {
+    real = await withCompiledJudge(processToolchain(resolveLake()), REPO)
     dir = lakePackage(SOURCES)
     const run = lean.build(dir, Object.keys(SOURCES))
     expect(run.exit, [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")).toBe(0)
@@ -279,7 +284,7 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     ["an axiom, found before the replay", "PrfBadAxiom", ["TSL_AUDIT"]],
     ["a declaration that the kernel refuses", "PrfBadKernel", ["TSL_AUDIT", "TSL_AUDIT_SUMMARY"]],
   ])("%s: the program ends there, and no theorem is read", (_, proofs, lines) => {
-    const run = lean.inspect(dir, { name: "verdict", file: "Verdict.lean", text: verdictProgram({ root: "GenClean", proofs, corpusNames: [] }) })
+    const run = lean.inspect(dir, { name: "verdict", file: "Verdict.lean", text: verdictProgram({ root: "GenClean", proofs, corpusNames: [] }), library: JUDGE })
     expect(run.exit).toBe(0)
     expect([...new Set(run.report!.map((line) => line.split(" ")[0]!))]).toEqual(lines)
   })
@@ -336,6 +341,35 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(asked.map(kindOf)).toEqual(["audit PrfBadAxiom", "verdict GenClean+PrfClean"])
     const timeless = (run: LeanInspection): LeanInspection => ({ ...run, report: run.report!.map((line) => line.replace(/"replayMs":\d+/, '"replayMs":0')) })
     for (const program of asked) expect(timeless(real.inspect(dir, program))).toEqual(timeless(lean.inspect(dir, program)))
+  })
+
+  const asked = (root: string, proofs: string): string => verdictProgram({ root, proofs, corpusNames: ["GenOver.plain"], refused: [`${root}.over`] })
+  const PAIRS = [["GenClean", "PrfClean"], ["GenPair", "PrfPair"], ["GenOver", "PrfOver"], ["GenSame", "PrfSame"], ["GenClean", "PrfOurs"], ["GenClean", "TsLeanJudge"], ["GenClean", "PrfBadAxiom"], ["GenClean", "PrfBadSorry"]] as const
+  // All in one program: to read the text takes Lean eight seconds. The library that lies to the kernel imports all of Lean, which takes gigabytes, so it is alone.
+  it.each([
+    ["of clean libraries and of those that cheat", [...PAIRS.map(([root, proofs]) => asked(root, proofs)), introspectionProgram("PrfOver", ["GenOver.plain"], "GenOver", undefined, ["GenOver.over"]), kernelAuditProgram("PrfPair")], ["TSL_THEOREM", '"axiom"', '"uses-axiom"', '"lookalike-name"', '"lookalike-refused"', "TSL_AUDIT_SUMMARY", "failed: ", "match n with"]],
+    ["of a library with a declaration that the kernel refuses", [asked("GenClean", "PrfBadKernel")], ['"replay"']],
+  ] as const)("our program says the same compiled and as text, %s (T-P6-614)", (_, asking, kinds) => {
+    // Each asks for a report of its own, and the report of a run is one: here they are written one after the other.
+    const text = `open Lean in
+def each (what : String) (report : String → IO Unit) (ask : (String → IO Unit) → CoreM Unit) : CoreM Unit := do
+  report s!"== {what}"
+  let own ← getEnv
+  try ask report catch e => report s!"failed: {← e.toMessageData.toString}"
+  setEnv own
+#eval TslInspect.reporting fun report => do
+${asking.map((program, i) => `  each "${i}" report ${/^#eval TslInspect\.reporting (fun report => do\n[\s\S]*)$/.exec(program)![1]!.trimEnd().replaceAll("\n", "\n  ")}`).join("\n")}
+`
+    const program = { name: "all", file: "All.lean", text, library: JUDGE }
+    const [compiled, read] = [real, processToolchain(resolveLake())].map((tc) => tc.inspect(dir, program))
+    expect(compiled).toMatchObject({ exit: 0, diagnostics: [], lines: [] })
+    const timeless = (run: LeanInspection): readonly string[] => run.report!.map((line) => line.replace(/"replayMs":\d+/, '"replayMs":0'))
+    expect(timeless(compiled!)).toEqual(timeless(read!))
+    const said = compiled!.report!.join("\n")
+    for (const kind of kinds) expect(said).toContain(kind)
+    expect(compiled!.report!.filter((line) => line.startsWith("== "))).toHaveLength(asking.length)
+    // A constant of a library with the name of one of ours is no name of Lean's.
+    expect(said).not.toContain('"toolchain-name"')
   })
 
   it("the same name in both libraries: each is audited alone and is clean, and the introspection cannot load them together", async () => {

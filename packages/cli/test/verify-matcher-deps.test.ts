@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import { introspect } from "../src/lean/judge.ts"
+import { introspect, withCompiledJudge } from "../src/lean/judge.ts"
 import type { IntrospectedDecl, Introspection } from "../src/lean/judge.ts"
 
 /* T-P2-157: the `ts-lean verify` dependency closure (`closure` in
@@ -17,7 +17,7 @@ import type { IntrospectedDecl, Introspection } from "../src/lean/judge.ts"
  * `Mc` plays the generated corpus root. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
-const TOOLCHAIN = processToolchain(resolveLake())
+const TOOLCHAIN = await withCompiledJudge(processToolchain(resolveLake()), REPO)
 
 const SOURCE = [
   "namespace Mc",

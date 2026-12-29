@@ -6,7 +6,7 @@ import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
-import { auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
@@ -47,6 +47,9 @@ export interface VerifyEvidence {
   readonly proofBuild: { readonly wall: boolean; readonly packages: readonly string[] } | null
   /** Why builds of this run do not stay for the next one, as a sentence, or `null` when all do or there is no store. */
   readonly unkept: string | null
+  /** How Lean got the program that audits: from the file that the repository has compiled, or from its text (`judge-build.ts`). `null`:
+   * nothing was read. One run of Lean from the text is enough for `text`. */
+  readonly auditProgram: "compiled" | "text" | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -127,6 +130,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   deps.onInterrupt?.(closeBuilds)
   /** Each removes compiled files that stay for the next run, once code of others is about to be built beside them without a wall. */
   const giveUp: (() => void)[] = []
+  let auditProgram: VerifyEvidence["auditProgram"] = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
@@ -196,6 +200,17 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           return step("build", "fail", "the proofs were not built: there is no wall for their code", [{ message: why, lean: null, theorem: null, ts: [] }])
         } else if (deps.store != null) nothingKept = `there is no wall: ${offered.reason}`
       }
+      // Taken before the code of any proof library runs. Where that has no wall, no compiled file of the repository is believed, this one neither.
+      const compiled = foreign === null || wall !== null ? await compiledJudge(toolchain, target.repository, signal === undefined ? {} : { signal }) : null
+      const judging = withJudge(toolchain, compiled)
+      tc = {
+        ...judging,
+        inspect(workspace, program, options) {
+          const run = judging.inspect(workspace, program, options)
+          auditProgram = run.loaded === true && auditProgram !== "text" ? "compiled" : "text"
+          return run
+        },
+      }
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
@@ -251,7 +266,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         proofBuild = { wall: wall !== null, packages: plan.builds.map((each) => each.package) }
         const readBehind = wall
         const { folders, reads } = plan
-        tc = { ...toolchain, inspect: (workspace, program) => toolchain.inspect(workspace, program, { folders, ...(readBehind === null ? {} : { wall: readBehind, reads }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
+        const reader = tc
+        tc = { ...reader, inspect: (workspace, program) => reader.inspect(workspace, program, { folders, ...(readBehind === null ? {} : { wall: readBehind, reads }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
         await oursBuilt(plan.ours)
         mark()
         if (wall === null) {
@@ -347,7 +363,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
-      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
+      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated. If nothing of yours changes it, starting it again is safe`, lean: null, theorem: null, ts: [] })
       return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
     },
     // 5. theorems.
@@ -397,6 +413,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     unkept: nothingKept !== null
       ? `nothing is kept for the next run: ${nothingKept}`
       : builds == null || builds.unkept.size === 0 ? null : `not kept for the next run: ${[...builds.unkept].map(([name, why]) => `${name} (${why})`).join(", ")}`,
+    auditProgram,
     refused: steps[0].value === null && translation === null,
   }
 }

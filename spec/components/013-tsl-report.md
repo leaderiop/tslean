@@ -422,7 +422,7 @@ serialized):
   "verdict": "pass",
   "project": { "tsconfig": "fixtures/tsconfig.json", "sourceRoot": "fixtures", "scope": "fixtures/apps",
                "tsirSchemaVersion": "tsir/0.4", "tsirProducedVersion": "tsir/0.4",
-               "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
+               "leanToolchain": "leanprover/lean4:4.34.0", "auditProgram": "compiled", "proofLibrary": "TsLeanProofs",
                "modules": [ { "path": "apps/simplify-policy.ts", "tsirHash": "<64 hex digits>" } ],
                "claimLevels": { "PROVEN": "…", "CONDITIONAL": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",
                                 "unconfirmed": "…", "unknown": "…", "untested": "…", "stale": "…" } },
@@ -618,7 +618,8 @@ neither is its author. Two programs of `verify` say what is in it: the kernel
 audit and the introspection of the theorems. No code of the library takes part
 in them:
 
-- They import the modules of the Lean toolchain only. They run with the
+- They import the modules of the Lean toolchain only, and the compiled form of
+  their own text (T-P6-614, below). They run with the
   toolchain's own `lean`, by its full path, in a folder that is not the
   project's, without `LEAN_PATH`, `LEAN_SRC_PATH` and `LEAN_SYSROOT`. The path
   is asked of the `lean` in the folder of `lake`, for the release that
@@ -651,6 +652,29 @@ in them:
 - Their report is a file of its own, which opens and closes with a value that
   only this run knows. A line that Lean prints is never part of it. A report
   that is not whole, or has a line that is not known, is a failure.
+
+**The programs themselves (T-P6-614).** What they have in common is one text
+(`packages/cli/src/lean/judge-library.ts`), about 2,000 lines, which Lean takes
+about eight seconds to read. The repository has it as the module
+`lean/TsLeanJudge.lean`, which nothing imports, and `verify` loads the compiled
+file in place of the text. Nobody checks the program that audits, so that file
+is believed for its SHA-256 alone, and never for its trace, which lies beside it:
+
+- The hash of the compiled file is committed (`judge-built.ts`), with that of
+  the text and the version of Lean that it was made of. `scripts/gen-judge.mjs`
+  writes them, and a test compiles the text in an empty folder and compares.
+- The bytes are read once, before the code of a proof library runs, and their
+  hash is compared. Each run of Lean loads its own copy of these bytes, by its
+  path: Lean does not search for the module.
+- With another hash, text or version of Lean, the text is read. The same holds
+  without a wall (`--trust-proof-build`), where no compiled file of the
+  repository is believed. On a machine where Lean makes other bytes of the same
+  text, `verify` is slower and says the same.
+- `project.auditProgram` says which of the two it was: `compiled` or `text`. The
+  key is missing when Lean read no library.
+
+What a report says does not depend on it. A library may have a module, or
+constants, with the names of ours: they are data like any other.
 
 The build of a library runs its code, and the generated library already lies
 there. So the generated library is built first and alone, and its compiled
@@ -1317,7 +1341,8 @@ than `tsl-report/1`: a `tsl-report/0` document is answered with `report.format:
 verify`, and nothing else of it is read. `verify` validates the report
 before writing it and fails without writing it otherwise.
 The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
-sha256 and byte size (equal digests mean byte-identical reports) and its
+sha256 and byte size, both without the line `project.auditProgram` (equal
+digests mean reports that are byte-identical but for it), and its
 claim-level content in reviewable form: the verdict, the step statuses, the
 summary, every theorem's status and the register's ids with their kinds.
 `packages/cli/test/verify.test.ts` compares the digest of the corpus report
