@@ -1335,13 +1335,30 @@ extracted, or whether anybody seems to call it.
 **A type is no evidence.** A value that was `any` in between can have any type, also in a program that the checker accepts
 (`const p: Date = new Map([["a", Number]]).get("a") as any`). So the type of a value is no reason to say that a write does not reach a built-in:
 a function that gets a prototype, a namespace object or the global object is one of the library only where the source names it, an argument is a primitive only where the source shows it, and a member that is
-written under its name counts as above. In three places the type is believed, because ordinary code has the same form: the type of a key
-(`Math[method](x)`), the type of a value that is written under a key that nobody knows or by a function that writes any member (`list[i] = x`), and that
-of a value whose method gets a constructor to call (`xs.filter(Boolean)`). There nothing is refused. Each declaration that such a write would reach if the type
-were false has one assumption, `a:realm.1.<name>.types`, which names the places, and the parameters that are a key and a number by their type alone; so has each that holds or reads module state
-which code put there could write. No type is needed where the source shows that a key is a number (a literal, arithmetic, `Number(x)`, or a
-variable that gets nothing else, as in `for (let i = 0; …; i++)`): that is no name of a prototype. A value that a package gives is assumed to be
-no built-in object already, so its type is not asked again.
+written under its name counts as above. What nobody sees to reach a built-in refuses nothing, and is an assumption:
+
+**A write whose target the source does not show.** A write is silent only where the source shows that the program has made its target: a literal,
+`new` of a class of the project whose base is one too, a new list or `Map`, followed through constants, and through locals that nothing else
+writes. One module answers that for every rule (`shown-value.ts`), and what it does not show counts: a parameter, a value of a package, what a
+library function or `super()` returned, a value out of a container under an unknown key, a cast, an exported variable. In `t[a][b] = v` the target is
+not shown. Such a write is
+
+- a store, an update, a `delete`, a pattern or the head of a loop that stores; a call of a library function that writes to what it gets
+  (`Object.assign`, `Reflect.set`, …) or to what it is called on (`push`, `sort`, `__defineGetter__`, …), directly, by `call` or `apply`, or by such
+  a member of a value that the source does not show;
+- such a function handed on, and any member taken out under a key that nobody knows and handed on, or called with arguments: it can be such a function;
+- what the language writes for the program: a field of a class whose base is not shown to give a new object; the results of `Array.from`, `Array.of`
+  and the methods of a list, which go into what a constructor gives, so a constructor that returns a value that is not shown, `Array.from` called on or
+  handed to another object, a `Proxy`, and `Symbol.species` or a static member under a key that nobody knows;
+- a store of anything but a primitive to a list or a class that the program has made, where the member is, or can be, `constructor` or `__proto__`: those
+  decide where the language writes;
+- code made out of a text: `Function`, `eval`, `import()` of a `data:` URL or of a name that nobody knows, and the `constructor` of a value that can be a function.
+
+Each declaration that uses, itself or through a constant, a member that would be changed if the target were one of the library has one
+assumption, `a:realm.1.<name>.unshown`; so has each that holds or reads module state which code put there could write. It names the
+places, those that reach most declarations first, with their number, and the keys that are a number by their type alone: `Number(i)` around such a key shows that it is
+the name of no prototype. A key that is shown to be a number changes an index, and only what reads one has the assumption. A function of a
+package that gets an object and writes to it is not followed: that packages leave the built-ins alone is the first assumption.
 
 **A constructor given to a package** (`expect(x).toBeInstanceOf(Date)`) is assumed not to be changed there. A package reaches `Date` without
 being given it, so this is no new power, but the project shows the place: each declaration that uses the constructor has an assumption
@@ -1351,19 +1368,8 @@ constructor has escaped too. A namespace object, a prototype or the global objec
 The code of a package is not read, also where its types are TypeScript source: that need not be the code that runs. So a function of a package is never
 followed, and what a `const` of a package holds is not known.
 
-**A built-in object that a package gives.** A package can hand out any built-in object under a type that does not show it. In a project that uses a
-value of a package, hands one on or loads one, each value that the project writes to and whose type does not say what it is could be one. It is
-assumed to be none: nobody follows the value back, and nothing is refused for it. What would follow if it were one is said at each declaration that
-it would reach, with the file and the line of the write:
-- `a:realm.1.<name>.<n>`, one for each place that writes, where the declaration uses, itself or through a constant, a member that would be changed. A
-  member that the type of the value has, under a cast, is taken for one of the project; an index signature and `any` name none. A function of the
-  library that writes (`Object.assign`) and is handed on can write any member;
-- `a:realm.1.<name>.state`, where the declaration holds or reads module state and the place puts code on the value. On a built-in object such code
-  could write that state.
-
 What stays with the first assumption: a write in the code of a package, which can also get the global object as the `this` of a function that it
-puts there; a built-in object that a package hands out under a type that does not show it, without an entry where the project itself gives the value
-a type that has the member (`const o: { abs: unknown } = own; o.abs = f`); code that is built at run time, so that a visible `Function("Math.abs = …")()` is not refused. A write in a file that no source file imports is no exception: such a file can be the entry of the program.
+puts there. A write in a file that no source file imports is no exception: such a file can be the entry of the program.
 A record field with the name of an `Object.prototype` member (ECMA-262 §20.1.3 and §B.2.2:
 `constructor`, `hasOwnProperty`, `toString`, `__proto__`, …) that is optional or admits
 `undefined` is refused with `TSL-E310` too (T-P6-144, T-P6-147). A value without its own field

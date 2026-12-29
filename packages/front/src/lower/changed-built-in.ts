@@ -5,11 +5,13 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
-import { GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, variablesOf, view } from "./built-in-source.ts"
+import { ANY_PROTOTYPE, GLOBAL, GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, variablesOf, view } from "./built-in-source.ts"
 import type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
-import { writesOf } from "./built-in-writes.ts"
-import type { HandedOut, WritesByType } from "./built-in-writes.ts"
+import { ANY_INDEX, unshownWrites } from "./built-in-unshown.ts"
+import type { UnshownWrite } from "./built-in-unshown.ts"
+import { Changes } from "./built-in-writes.ts"
+import type { HandedOut, Writes } from "./built-in-writes.ts"
 import { children, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 export type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
@@ -33,7 +35,7 @@ export const READ_UNNAMED: ReadonlySet<string> = new Set([
   ...["exec", "flags", "global", "ignoreCase", "multiline", "dotAll", "unicode", "unicodeSets", "sticky", "hasIndices", "lastIndex", "index", "input", "groups", "indices", "source", "raw"], // expressions
   ...["enumerable", "configurable", "writable"], // descriptors
 ])
-const isIndex = (member: string): boolean => /^\d+$/.test(member)
+const isIndex = (member: string): boolean => member === ANY_INDEX || /^\d+$/.test(member)
 const isReadUnnamed = ({ owner, member }: BuiltInChange): boolean => owner !== GLOBAL_OWNER && !NAMESPACES.has(owner) && (member === undefined || member.startsWith("@@") || READ_UNNAMED.has(member) || isIndex(member))
 
 /** What a function of a package that was read can run: the unnamed reads and the members of the library, and none of the project's own. A function on
@@ -70,7 +72,6 @@ interface Found {
   readonly what: string
 }
 const assumptionOf = ({ decl, what }: Found, name: string): Assumption => ({ id: `a:realm.1.${idName(decl.id as DeclId)}.${name}`, k: "realm", span: decl.span, note: `${decl.id} ${what} (spec 007 §10)` })
-const NO_BUILT_IN = "a package can have given, which is assumed to be no built-in object"
 /** What a node uses, said for the message, if it does. */
 type Judge = (node: Node, line: number) => string | undefined
 
@@ -100,26 +101,28 @@ class Users {
   runsChanged(node: Node): boolean {
     return answered(() => this.#changes.some((c) => (this.#isOfPackage(node) ? isOfLibrary(c) : this.#uses(node, c))), true)
   }
-  /** Those that use what a write changes, if its value is a built-in object: one for each place that writes. */
-  ofGiven(program: TsirProgram, given: readonly BuiltInChange[]): readonly Assumption[] {
-    const places = [...Map.groupBy(given, ({ at }) => `${at.file} ${at.start}`).values()]
-    return places.flatMap((changes, n) => this.#where(program, (node, line) => {
-      const change = this.#changeAt(node, changes)
-      return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}, and ${change.at.file}:${change.at.line} writes it to a value that ${NO_BUILT_IN}`
-    }).map((use) => assumptionOf(use, String(n + 1))))
-  }
-  /** Those that use what a write changes if a value there is not what its type says, one entry for each, and `stateful`. */
-  ofLying(program: TsirProgram, { changes, keys }: WritesByType["ifLying"], stateful: readonly Declaration[]): readonly Assumption[] {
-    if (changes.length === 0) return []
-    const found = new Map<Declaration, string>(stateful.map((decl) => [decl, "holds or reads module state"]))
-    const users = new Users(this.#source, changes)
-    for (const { decl, what } of this.#where(program, (node, line) => {
-      const change = users.#changeAt(node, users.#changes)
-      return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}`
-    })) found.set(decl, what)
-    const at = inFileOrder(keys.map((node) => ({ name: textOf(node) ?? "", at: spanOf(node, fileOf(node), this.#source.inputs.repoRoot) })))
-    const numbers = at.length === 0 ? "" : `. Only the type says that these parameters are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}`
-    return [...found].map(([decl, what]) => assumptionOf({ decl, what: `${what}, which the program could change at ${listOfPlaces(changes.map(({ at }) => placeInFile(at)))}, if a key or a value there were another one than its type says, by a cast for example: none is assumed to be${numbers}` }, "types"))
+  /** Those that use what a write changes if it reaches a built-in, one entry for each, and `stateful`. The places that reach most come first. */
+  ofUnshown(program: TsirProgram, { changes, runs, keys }: Unshown, stateful: readonly Declaration[]): readonly Assumption[] {
+    const { repoRoot } = this.#source.inputs
+    const found = new Map<Declaration, string>()
+    const reach = new Map<string, Set<Declaration>>()
+    // (Every use is one of a member that nobody knows: those of the others say more.)
+    for (const [member, of] of [...Map.groupBy(changes, (change) => change.member)].toSorted(([a], [b]) => Number(a === undefined) - Number(b === undefined))) {
+      const uses = this.#where(program, (node, line) => {
+        const change = this.#changeAt(node, [ANY_PROTOTYPE, GLOBAL].flatMap((part) => of.find(({ owner }) => owner === part.owner) ?? []))
+        return change === undefined ? undefined : `uses ${member === undefined ? "a built-in" : spelled(change)} in line ${line}`
+      })
+      for (const { decl, what } of uses) if (!found.has(decl)) found.set(decl, what)
+      for (const { at } of of) {
+        const reached = once(reach, placeInFile(at), () => new Set(runs.has(placeInFile(at)) ? stateful : []))
+        for (const { decl } of uses) reached.add(decl)
+      }
+    }
+    for (const decl of stateful) if (!found.has(decl)) found.set(decl, "holds or reads module state")
+    const where = listOfPlaces([...reach].filter(([, { size }]) => size > 0).toSorted(([, a], [, b]) => b.size - a.size).map(([place, { size }]) => `${place} (reaches ${size})`))
+    const at = inFileOrder(keys.map((node) => ({ name: textOf(node) ?? "", at: spanOf(node, fileOf(node), repoRoot) })))
+    const numbers = at.length === 0 ? "" : `. Only the type says that these keys are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}`
+    return [...found].map(([decl, what]) => assumptionOf({ decl, what: `${what}, which the program could change at ${where}: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`)${numbers}` }, "unshown"))
   }
   /** Those that name a constructor which a package was given, or a member of it. */
   ofHandedOut(program: TsirProgram, { owner, to, at }: HandedOut): readonly Assumption[] {
@@ -206,7 +209,8 @@ class Users {
 
   #isMember(node: Node, name: string, change: BuiltInChange): boolean {
     if (change.owner === GLOBAL_OWNER) return (change.member === undefined || change.member === name) && isAccess(node) && GLOBAL_OBJECTS.has(textOf(strip(view(node).expression!)) ?? "")
-    if (change.member !== undefined && change.member !== name) return false
+    if (change.member !== undefined && change.member !== name && !(change.member === ANY_INDEX && isIndex(name))) return false
+    if (this.#isOwnLength(node)) return false
     const ref = isAccess(node) ? this.#source.builtinOf(node) : undefined
     // Of a member that is no built-in for all anybody knows, the name decides: one of a type parameter, or of an interface that a text has too.
     if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || this.#mayBeMissing(node)
@@ -214,6 +218,12 @@ class Users {
     return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === builtinRef(`lib:es/${change.owner}#prototype.x`)?.family)
   }
 
+  /** A list and a text have a length of their own. */
+  #isOwnLength(node: Node): boolean {
+    if (!isAccess(node) || this.#source.memberOf(node) !== "length") return false
+    const parts = this.#source.prototypesOf(view(node).expression!)
+    return parts.length > 0 && parts.every(({ owner }) => owner === "Array" || owner === "String")
+  }
   /** The object need not have the member itself, and then its prototype is asked. */
   #mayBeMissing(node: Node): boolean {
     if (!isAccess(node)) return true
@@ -274,6 +284,7 @@ class Users {
         return !(node.parent !== undefined && isAccess(node.parent) && same(view(node.parent).expression, node)) && this.#isLibraryName(node) && !this.#getsPrimitives(node)
       case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression: {
+        if (this.#isOwnLength(node)) return false
         const ref = this.#source.builtinOf(node)
         return ref === undefined ? isCalled(node) && !this.#isMemberOfProgram(node) : ref.placement === "instance" || !this.#getsPrimitives(node)
       }
@@ -305,11 +316,31 @@ const CONVERTS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.AmpersandAmpersandEqualsToken, SyntaxKind.BarBarEqualsToken, SyntaxKind.QuestionQuestionEqualsToken,
 ])
 
-/** What the source of the project does to built-ins, in the order of its files. */
-export function builtInWrites(inputs: ChangeInputs): WritesByType {
-  const { changes, handedOut, ifGiven, ifLying, receiving } = writesOf(new Source(inputs))
-  return { changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), ifGiven: { ...ifGiven, changes: inFileOrder(ifGiven.changes) }, ifLying: { ...ifLying, changes: inFileOrder(ifLying.changes) }, receiving }
+/** The writes that are not shown to reach no built-in, as changes that are assumed not to be. */
+export interface Unshown extends Pick<Writes, "changes" | "receiving"> {
+  readonly keys: readonly Node[]
+  /** The places of `receiving`. */
+  readonly runs: ReadonlySet<string>
 }
+
+/** What the source of the project does to built-ins, in the order of its files. */
+export function builtInWrites(inputs: ChangeInputs): Writes & { readonly unshown: Unshown } {
+  const source = new Source(inputs)
+  const { changes, handedOut, receiving } = new Changes(source).all()
+  const placeOf = (at: SourceSpan): string => `${at.file} ${at.start}`
+  const spanAt = (node: Node): SourceSpan => spanOf(node, fileOf(node), inputs.repoRoot)
+  const seen = new Set(changes.map(({ at }) => placeOf(at)))
+  const unshown = unshownWrites(source, receiving.length > 0, (at) => seen.has(placeOf(spanAt(at))))
+  const running = unshown.filter(runsCode).map(({ at }) => at)
+  return {
+    changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), receiving,
+    unshown: { changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, runs: new Set(running.map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
+  }
+}
+/** It can be a member of any object, and a name of the global one. */
+const changesOf = ({ member }: UnshownWrite, at: SourceSpan): readonly BuiltInChange[] => [{ ...ANY_PROTOTYPE, member, at }, ...(member === undefined || GLOBAL_OBJECTS.has(member) || mayBeLibrary(member) ? [{ ...GLOBAL, member, at }] : [])]
+/** The language, or a call by the name, runs what is put there on an object that has it from the library. */
+const runsCode = ({ member, takesCode }: UnshownWrite): boolean => takesCode && (member === undefined || member.startsWith("@@") || NAMES_OF_LIBRARY.has(member))
 const inFileOrder = <T extends { readonly at: SourceSpan }>(places: readonly T[]): readonly T[] => places.toSorted((a, b) => (a.at.file < b.at.file ? -1 : a.at.file > b.at.file ? 1 : a.at.start - b.at.start))
 
 /** The declarations of the program whose code uses one of the built-ins that `changes` lists, and what each uses. */
@@ -321,14 +352,10 @@ export function runsOneOf(inputs: ChangeInputs, changes: readonly BuiltInChange[
   return (node) => users.runsChanged(node)
 }
 
-/** What the declarations of the program take for granted: of the constructors that the project hands to a package, and of the values that it can have
- * from one and writes to. `holdsState`: those that hold or read module state which code on a built-in object can write, and which it can write
- * beside if a value is not what its type says. */
-export function builtInAssumptions(program: TsirProgram, inputs: ChangeInputs, { handedOut, ifGiven, ifLying }: WritesByType, holdsState: ReadonlySet<string>, holdsStateIfLying: ReadonlySet<string>): readonly Assumption[] {
-  const users = new Users(new Source(inputs), [])
-  const [at] = ifGiven.receiving.map((node) => spanOf(node, fileOf(node), inputs.repoRoot))
-  const what = `holds or reads module state, and ${at?.file}:${at?.line} puts code on a value that ${NO_BUILT_IN}`
-  const decls = program.modules.flatMap((module) => [...module.functions, ...module.constants])
-  const stateful = decls.filter((decl) => holdsState.has(decl.id))
-  return [...handedOut.flatMap((one) => users.ofHandedOut(program, one)), ...users.ofGiven(program, ifGiven.changes), ...stateful.map((decl) => assumptionOf({ decl, what }, "state")), ...users.ofLying(program, ifLying, decls.filter((decl) => holdsStateIfLying.has(decl.id)))]
+/** What the declarations of the program take for granted: of the constructors that the project hands to a package, and of the writes whose target the
+ * source does not show. `holdsState`: those that hold or read module state which code on a built-in object could write. */
+export function builtInAssumptions(program: TsirProgram, inputs: ChangeInputs, { handedOut, unshown }: ReturnType<typeof builtInWrites>, holdsState: ReadonlySet<string>): readonly Assumption[] {
+  const users = new Users(new Source(inputs), unshown.changes)
+  const stateful = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter((decl) => holdsState.has(decl.id))
+  return [...handedOut.flatMap((one) => users.ofHandedOut(program, one)), ...users.ofUnshown(program, unshown, stateful)]
 }

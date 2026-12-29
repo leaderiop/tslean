@@ -12,6 +12,7 @@
     "packages/front/src/imported-files.ts",
     "packages/front/src/keyed-reads.ts",
     "packages/front/src/lower/built-in-source.ts",
+    "packages/front/src/lower/built-in-unshown.ts",
     "packages/front/src/lower/built-in-writes.ts",
     "packages/front/src/lower/call-flows.ts",
     "packages/front/src/lower/changed-built-in.ts",

@@ -34,27 +34,6 @@ export interface Writes {
   /** Where the project puts code on a built-in object, which any object can be handed to, the built-in Function too. */
   readonly receiving: readonly Node[]
   readonly handedOut: readonly HandedOut[]
-  /** What there is beside, if a package gave the project a built-in object under a type that does not say so. */
-  readonly ifGiven: Pick<Writes, "changes" | "receiving">
-}
-/** What the project does to built-ins, and what it could do beside, if a value were another one than its type says. */
-export interface WritesByType extends Writes {
-  readonly ifLying: Pick<Writes, "changes" | "receiving"> & {
-    /** The uses of a parameter that is a number by its type, as a key that decides such a change. */
-    readonly keys: readonly Node[]
-  }
-}
-
-/** The types of keys, and of values under a key that nobody knows, are believed in what is refused: `list[i] = x` has the form of a write to any
- * built-in. What a second reading finds, which believes none, is an assumption (§10). */
-export function writesOf(source: Source): WritesByType {
-  const said = new Changes(source, true).all()
-  const reading = new Changes(source, false)
-  const all = reading.all()
-  const keyOf = ({ owner, side, member, at }: BuiltInChange): string => `${owner} ${side} ${member} ${at.file} ${at.start}`
-  const known = new Set(said.changes.map(keyOf))
-  const changes = all.changes.filter((change) => !known.has(keyOf(change)))
-  return { ...said, ifLying: { changes, receiving: changes.length === 0 ? [] : all.receiving, keys: changes.length === 0 ? [] : [...reading.keys] } }
 }
 
 /** A place where a value is a built-in object, if the name it began with is the library's. `handler`: the value is this function of `Object`
@@ -66,27 +45,9 @@ interface Place {
   readonly of?: Node
   /** The name of a built-in object that the source writes here: it is another value only if the project puts one under that name. */
   readonly named?: string
-  /** The type of the value says that it is something else. */
-  readonly isDenied?: true
-  /** The parameter under which the value was read, if only its type says that it is a number. */
-  readonly key?: Node
-  /** `node` is not the value: it holds it. */
-  readonly isInside?: true
   readonly isReal: () => boolean
 }
 const always = (): boolean => true
-const TO_A_NUMBER: ReadonlySet<string> = new Set(["Number", "parseFloat", "parseInt"])
-/** (Or a big integer, whose text is one of digits too.) */
-const GIVES_A_NUMBER: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.BarToken, SyntaxKind.AmpersandToken,
-  SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
-])
-const NUMBER_ASSIGNMENTS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.AsteriskAsteriskEqualsToken, SyntaxKind.SlashEqualsToken, SyntaxKind.PercentEqualsToken, SyntaxKind.BarEqualsToken,
-  SyntaxKind.AmpersandEqualsToken, SyntaxKind.CaretEqualsToken, SyntaxKind.LessThanLessThanEqualsToken, SyntaxKind.GreaterThanGreaterThanEqualsToken, SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
-])
-/** What every function has and no assignment changes. */
-const FIXED: ReadonlySet<string> = new Set(["length", "name", "prototype"])
 /** What a member of the object gives is judged here, `valueOf` too. */
 const never = (): boolean => false
 
@@ -110,10 +71,8 @@ const CAPITAL = /^[A-Z]/
 const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportDeclaration, SyntaxKind.ImportEqualsDeclaration, SyntaxKind.ExportDeclaration, SyntaxKind.ExportAssignment])
 const STEPS: ReadonlySet<string | undefined> = new Set(["prototype", "constructor", "__proto__"])
 
-class Changes {
+export class Changes {
   readonly #source: Source
-  readonly #believesTypes: boolean
-  readonly keys = new Set<Node>()
   readonly #found = new Map<string, BuiltInChange>()
   readonly #handedOut = new Map<string, HandedOut>()
   readonly #queue: Place[] = []
@@ -125,14 +84,11 @@ class Changes {
   readonly #receiving: Node[] = []
   /** What to follow only where a built-in object holds code of the project, which can get and give any object. */
   readonly #ifReceiving: (() => void)[] = []
-  /** Is each value whose type does not say what it is taken for a built-in object? */
-  #takesAnyForBuiltIn = false
   #names: Map<string, Node[]> | undefined
   #handsModulesOn: boolean | undefined
 
-  constructor(source: Source, believesTypes: boolean) {
+  constructor(source: Source) {
     this.#source = source
-    this.#believesTypes = believesTypes
   }
 
   all(): Writes {
@@ -142,42 +98,25 @@ class Changes {
     }
     this.#followAll()
     this.#settle()
-    const changes = new Map(this.#found)
-    const receiving = [...this.#receiving]
-    // (What a package gives is assumed to be none already, so no type of it is asked a second time.)
-    if (this.#believesTypes && this.#usesPackages()) {
-      this.#takesAnyForBuiltIn = true
-      this.#settle()
-    }
-    return {
-      changes: [...changes.values()], handedOut: [...this.#handedOut.values()], receiving,
-      ifGiven: { changes: [...this.#found].filter(([key]) => !changes.has(key)).map(([, change]) => change), receiving: receiving.length > 0 ? [] : this.#receiving },
-    }
+    return { changes: [...this.#found.values()], handedOut: [...this.#handedOut.values()], receiving: this.#receiving }
   }
   /** What follows from the writes to values that can be one built-in object or another. */
   #settle(): void {
     for (const { place, member, at, takes } of this.#open) if (takes) this.#read(at, () => {
-      if ((this.#givenAs(place, member, at).length > 0 || this.#escapedAs(place, member, at).some(([owner]) => isMemberOf(owner, place.part.side, member)))) this.#getsAny(at)
+      if (this.#escapedAs(place).some(([owner]) => isMemberOf(owner, place.part.side, member))) this.#getsAny(at)
     })
-    if (this.#receiving.length > 0) {
+    // (What is followed can bring more to follow.)
+    while (this.#receiving.length > 0 && this.#ifReceiving.length > 0) {
       for (const follow of this.#ifReceiving.splice(0)) follow()
       this.#followAll()
     }
     // (What is said of the global object comes first: it says which names still mean what they say.)
     if (this.#receiving.length > 0) for (const { place, member, at } of this.#open) if (place.part.side === "static" && (member === undefined || isGlobalName(member)) && this.#isOpen(place)) this.#record(GLOBAL, member, at)
     for (const { place, member, at } of this.#open) this.#read(at, () => {
-      for (const name of this.#givenAs(place, member, at)) {
-        this.#record(ANY_PROTOTYPE, name, at)
-        if (place.part.side === "static" && (name === undefined || isGlobalName(name))) this.#record(GLOBAL, name, at)
-      }
       if (!this.#isOpen(place)) return
-      for (const [owner, from] of this.#escapedAs(place, member, at)) {
-        this.#addEscaped(owner, place.part.side, member, at, from)
-        const key = member === undefined && at.kind === SyntaxKind.ElementAccessExpression ? this.#numberOfType(view(at).argumentExpression!) : undefined
-        if (key !== undefined) this.keys.add(key)
-      }
+      for (const [owner, from] of this.#escapedAs(place)) this.#addEscaped(owner, place.part.side, member, at, from)
       // (What code on a built-in object gets can be a prototype too.)
-      if (this.#receiving.length > 0 && place.part.side === "static" && (member === undefined || INSTANCE_NAMES.has(member))) this.#record(ANY_PROTOTYPE, member, at)
+      if (this.#receiving.length > 0 && member !== undefined && INSTANCE_NAMES.has(member)) this.#record(ANY_PROTOTYPE, member, at)
     })
   }
 
@@ -206,12 +145,9 @@ class Changes {
 
   #add(place: Place, member: string | undefined, at: Node, takes = false): void {
     if (!place.isReal()) return
-    if (place.key !== undefined) this.keys.add(place.key)
     if (place.part.owner === ESCAPED) {
-      // (A dictionary holds data under a key that nobody knows, and no constructor has a member under a number.)
-      const isIndex = !this.#believesTypes && place.part.side === "static" && at.kind === SyntaxKind.ElementAccessExpression && this.#namesAt(at).length === 0
-      const isData = this.#believesTypes && place.of !== undefined && this.#source.isDictionary(place.of)
-      if (member !== undefined || !(isIndex || isData)) this.#open.push({ place, member, at, takes })
+      // (A dictionary holds data under a key that nobody knows.)
+      if (member !== undefined || place.of === undefined || !this.#source.isDictionary(place.of)) this.#open.push({ place, member, at, takes })
     } else this.#record(place.part.owner === SOME ? ANY_PROTOTYPE : place.part, member, at)
   }
   #record(part: Part, member: string | undefined, at: Node, from?: Node): void {
@@ -228,110 +164,9 @@ class Changes {
     const known = once(this.#escaped, owner, () => [])
     if (!known.some((one) => one.type === type)) known.push({ type, at })
   }
-  /** The constructors that went out of sight and that the value of the place can be, and where each went. A type can say what is not so (of a value
-   * that was `any` in between), so it is not asked where a constructor has the member that is written. (An assignment changes none of {@link FIXED}.) */
-  #escapedAs({ of, part: { side } }: Place, member: string | undefined, at: Node): readonly (readonly [owner: string, from: Node])[] {
-    const isNamed = member !== undefined && !(side === "static" && isAccess(at) && FIXED.has(member))
-    return [...this.#escaped].flatMap(([owner, known]) => known.filter(({ type }) => (isNamed && isMemberOf(owner, side, member)) || this.#canBe(type, of)).slice(0, 1).map(({ at: from }) => [owner, from] as const))
-  }
-  /** The members of each built-in that a write to a value changes if a package gave the value and it is a built-in object: none that its type has.
-   * Nobody asks where the value comes from, or, of a function that writes and is handed on, on what it is called. */
-  #givenAs({ of, named, isDenied }: Place, member: string | undefined, at: Node): readonly (string | undefined)[] {
-    if (!this.#takesAnyForBuiltIn || named !== undefined || isDenied) return []
-    // (A type can list the keys that are possible.)
-    const names = member === undefined && isAccess(at) ? this.#source.namesAt(at) : [member]
-    return names.filter((name) => (name === undefined || isGlobalName(name) || STATIC_NAMES.has(name) || isOfLanguage(name)) && (of === undefined || !this.#source.declares(of, name)))
-  }
-  /** The members that a key can name by its type, `undefined` among them for any. */
-  #namesOfKey(key: Node | undefined): readonly (string | undefined)[] {
-    if (this.#believesTypes) return this.#source.namesOfKey(key)
-    const name = this.#source.valueOf(key)
-    return name === undefined && this.#showsNumber(key) ? [] : [name]
-  }
-  #namesAt(access: Node): readonly (string | undefined)[] {
-    return this.#believesTypes ? this.#source.namesAt(access) : access.kind === SyntaxKind.PropertyAccessExpression ? [this.#source.memberOf(access)] : this.#namesOfKey(view(access).argumentExpression)
-  }
-  /** The key, if it is a parameter and nothing but its type says that it is a number. */
-  #numberOfType(key: Node): Node | undefined {
-    const at = strip(key)
-    return !this.#believesTypes && at.kind === SyntaxKind.Identifier && this.#source.declarationsOf(at).some((d) => d.kind === SyntaxKind.Parameter) && this.#source.namesOfKey(at).length === 0 ? at : undefined
-  }
-  /** The source shows that the value is a number: a literal, arithmetic, `Number(x)`, or a variable that gets nothing else (`let i = 0; … i++`). */
-  #showsNumber(value: Node | undefined): boolean {
-    if (value === undefined) return false
-    const all = new Set([strip(value)])
-    for (const at of all) {
-      const { expression, left, right, operatorToken, whenTrue, whenFalse } = view(at)
-      switch (at.kind) {
-        case SyntaxKind.NumericLiteral:
-        case SyntaxKind.PostfixUnaryExpression:
-          break
-        case SyntaxKind.PrefixUnaryExpression:
-          if ((at as unknown as { readonly operator: SyntaxKind }).operator === SyntaxKind.ExclamationToken) return false
-          break
-        case SyntaxKind.ConditionalExpression:
-          all.add(strip(whenTrue!)).add(strip(whenFalse!))
-          break
-        case SyntaxKind.BinaryExpression:
-          if (operatorToken!.kind === SyntaxKind.PlusToken) all.add(strip(left!)).add(strip(right!))
-          else if (!GIVES_A_NUMBER.has(operatorToken!.kind)) return false
-          break
-        case SyntaxKind.CallExpression: {
-          const callee = strip(expression!)
-          if (callee.kind !== SyntaxKind.Identifier || !TO_A_NUMBER.has(textOf(callee) ?? "") || !this.#source.isLibrary(callee)) return false
-          break
-        }
-        case SyntaxKind.Identifier: {
-          const given = this.#givenTo(at)
-          if (given === undefined) return false
-          for (const one of given) all.add(strip(one))
-          break
-        }
-        default:
-          return false
-      }
-    }
-    return true
-  }
-  /** Everything that a variable gets, where the source shows it; `++` and arithmetic give a number, whatever it was. */
-  #givenTo(name: Node): readonly Node[] | undefined {
-    const symbol = this.#source.symbolOf(name)
-    const [declared, ...others] = this.#source.declarationsOf(name)
-    if (symbol === undefined || declared?.kind !== SyntaxKind.VariableDeclaration || others.length > 0 || isScript(fileOf(declared))) return undefined
-    const { initializer, name: own } = view(declared)
-    if (initializer === undefined || own?.kind !== SyntaxKind.Identifier) return undefined
-    const given: Node[] = [initializer]
-    for (const use of this.#usesOf(name, symbol)) {
-      if (!isWritten(use)) continue
-      const by = outermost(use).parent as Node
-      const op = view(by).operatorToken?.kind
-      if (by.kind === SyntaxKind.PostfixUnaryExpression || by.kind === SyntaxKind.PrefixUnaryExpression || (op !== undefined && NUMBER_ASSIGNMENTS.has(op))) continue
-      if (by.kind !== SyntaxKind.BinaryExpression || (op !== SyntaxKind.EqualsToken && op !== SyntaxKind.PlusEqualsToken)) return undefined
-      given.push(view(by).right!)
-    }
-    return given
-  }
-  /** A file of the project uses a value of a package, hands one on, or loads one. */
-  #usesPackages(): boolean {
-    return answered(() => this.#source.inputs.sourceFiles.some((file) => this.#source.nodesOf(file).some((node) => {
-      switch (node.kind) {
-        case SyntaxKind.Identifier:
-          // (The declaration of an import can stand in a file of the project that has no code.)
-          return (!isDeclaredName(node) || node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment) && (this.#packageOf(node) !== undefined || (isOfAnotherFile(this.#source.importOf(node)) && !this.#isDeclaredHere(node)) || (textOf(node) === "require" && !this.#isDeclaredHere(node)))
-        case SyntaxKind.ImportKeyword:
-          return node.parent?.kind === SyntaxKind.CallExpression && !/^[./#]/.test(this.#source.valueOf(view(node.parent).arguments![0]) ?? "")
-        case SyntaxKind.ExportDeclaration: {
-          const { moduleSpecifier, isTypeOnly } = node as unknown as { readonly moduleSpecifier?: Node; readonly isTypeOnly: boolean }
-          const from = textOf(moduleSpecifier)
-          return !isTypeOnly && from !== undefined && !/^[./#]/.test(from)
-        }
-        default:
-          return false
-      }
-    })), true)
-  }
-  #isDeclaredHere(name: Node): boolean {
-    return this.#source.declarationsOf(name).some((d) => this.#source.isOfProject(d) && !isAmbient(d))
+  /** The constructors that went out of sight and that the value of the place can be, and where each went. */
+  #escapedAs({ of }: Place): readonly (readonly [owner: string, from: Node])[] {
+    return [...this.#escaped].flatMap(([owner, known]) => known.filter(({ type }) => this.#canBe(type, of)).slice(0, 1).map(({ at }) => [owner, at] as const))
   }
   /** Any member of the object, and of its prototype, which is one step further. */
   #addWhole(place: Place, at: Node): void {
@@ -344,7 +179,6 @@ class Changes {
     if (isMemberOf(owner, side, member)) this.#record(owner === SOME ? ANY_PROTOTYPE : { owner, side }, member, at, from)
   }
   #canBe(constructor: TypeRef | undefined, of: Node | undefined): boolean {
-    if (!this.#believesTypes) return true
     const { adapter } = this.#source
     // (`Reflect.construct` gives `new.target` as it likes.)
     const type = of === undefined || strip(of).kind === SyntaxKind.MetaProperty ? undefined : this.#source.typeAt(strip(of))
@@ -412,17 +246,16 @@ class Changes {
       this.#byType(of, (place) => this.#member(place, node))
       // `o[k].includes = …`, where `k` can be `__proto__`.
       const under = strip(of)
-      if (name !== undefined && INSTANCE_NAMES.has(name) && under.kind === SyntaxKind.ElementAccessExpression && this.#source.isUntyped(of) && this.#namesAt(under).includes(undefined)) this.#record(ANY_PROTOTYPE, name, node)
+      if (name !== undefined && INSTANCE_NAMES.has(name) && under.kind === SyntaxKind.ElementAccessExpression && this.#source.isUntyped(of) && this.#source.namesAt(under).includes(undefined)) this.#record(ANY_PROTOTYPE, name, node)
       return
     }
     if ((this.#source.memberOf(node) === "__lookupGetter__" || this.#source.memberOf(node) === "__lookupSetter__") && (isCalled(node) || isTagOrDecorator(node))) {
       const call = outermost(node).parent as Node
-      if (!isCalled(node) || this.#namesOfKey(view(call).arguments![0]).some(mayBeProto)) this.#givesPrototypes(call)
+      if (!isCalled(node) || this.#source.namesOfKey(view(call).arguments![0]).some(mayBeProto)) this.#givesPrototypes(call)
     }
     if (definesAccessor(this.#source.memberOf(node))) this.#byType(of, (place) => this.#defines(place, node))
-    const names = this.#namesAt(node)
-    const key = node.kind === SyntaxKind.ElementAccessExpression ? this.#numberOfType(view(node).argumentExpression!) : undefined
-    for (const name of names) for (const part of this.#stepsOf(of, name)) this.#go({ node, part, of, ...(key === undefined ? {} : { key }), isReal: always })
+    const names = this.#source.namesAt(node)
+    for (const name of names) for (const part of this.#stepsOf(of, name)) this.#go({ node, part, of, isReal: always })
     this.#readOut(node, of, names, (place) => this.#go({ ...place, node }))
     for (const name of names) if (name !== undefined && HANDLERS.has(name)) {
       const ref = this.#source.builtinOf(node)
@@ -431,7 +264,7 @@ class Changes {
   }
   /** A value that nobody knows can be the global object: what its names hold then. */
   #readOut(at: Node, of: Node | undefined, names: readonly (string | undefined)[], each: (place: Omit<Place, "node">) => void): void {
-    if (!names.some((name) => name !== undefined && (isGlobalName(name) || GLOBAL_OBJECTS.has(name))) || (of !== undefined && this.#source.isMade(of))) return
+    if (!names.some((name) => name !== undefined && (isGlobalName(name) || GLOBAL_OBJECTS.has(name))) || (of !== undefined && !this.#source.valueAt(of).isOpen)) return
     for (const name of names) for (const part of within(GLOBAL, name)) this.#ifReceiving.push(() => this.#read(at, () => each({ part, ...(of === undefined ? {} : { of }), isReal: always })))
   }
   /** `const { __proto__: p } = o` and `({ constructor: C } = o)`. */
@@ -473,14 +306,12 @@ class Changes {
   #byType(node: Node, write: (place: Place) => void): void {
     const { objects, isOpen } = this.#source.valueAt(node)
     for (const part of objects) write({ node, part, isReal: always })
-    // (`this` of a static member is what the member is called on, which can be anything: `C.m.call(Number)`.)
-    if (this.#source.classOf(node) !== undefined && strip(node).kind !== SyntaxKind.ThisKeyword) return
+    if (this.#source.classOf(node) !== undefined) return
     const named = this.#namedAs(node)
     const any: Place = { node, part: { owner: ESCAPED, side: "static" }, of: node, ...(named === undefined ? {} : { named }), isReal: always }
-    if (isOpen && named === undefined) return write(any)
-    if (named === undefined && !this.#source.isMade(node)) write({ ...any, isDenied: true })
+    if (isOpen && named === undefined) write(any)
     // Where a built-in holds code of the project, the type of its result is a promise that nobody checks: `Math.max = Object.prototype.valueOf`.
-    this.#ifReceiving.push(() => this.#read(node, () => write(any)))
+    else this.#ifReceiving.push(() => this.#read(node, () => write(any)))
   }
 
   /** `Math` and `Array.prototype`: no type has to say what this is, and it is followed from its name. */
@@ -521,7 +352,7 @@ class Changes {
         if (isStore) this.#into(place, strip(up.left!))
         if (isStore || op === SyntaxKind.BarBarToken || op === SyntaxKind.AmpersandAmpersandToken || op === SyntaxKind.QuestionQuestionToken || (op === SyntaxKind.CommaToken && same(up.right, at))) return this.#go({ ...place, node: parent })
         // The class can say what it does with the value (`Symbol.hasInstance`).
-        if (op === SyntaxKind.InstanceOfKeyword && (same(up.right, at) || this.#namedAs(up.right!) !== undefined)) return
+        if (op === SyntaxKind.InstanceOfKeyword && (same(up.right, at) || this.#source.valueAt(up.right!).objects.length > 0)) return
         return handedOn(at, never) ? this.#lost(place, at) : undefined
       }
       // `import M = globalThis.Math`
@@ -565,8 +396,7 @@ class Changes {
     if (!isConstructor(part)) return this.#addWhole(place, at)
     // (A function of the global object has no member that the model reads.)
     if (part.owner === ESCAPED || !place.isReal() || (part.owner !== SOME && !CAPITAL.test(part.owner))) return
-    if (place.key !== undefined) this.keys.add(place.key)
-    this.#escape(part.owner, place.isInside ? undefined : this.#source.typeAt(place.node), at)
+    this.#escape(part.owner, this.#source.typeAt(place.node), at)
   }
 
   #member(place: Place, access: Node): void {
@@ -580,7 +410,7 @@ class Changes {
       const shown = up.kind === SyntaxKind.BinaryExpression && !isAssignmentTarget(outermost(access).parent as Node) ? up.right : undefined
       return this.#write(place, name, shown, access)
     }
-    const names = this.#namesAt(access)
+    const names = this.#source.namesAt(access)
     for (const one of names) this.#toMember({ ...place, node: access }, one, (inner) => this.#go(inner))
     const call = outermost(access).parent as Node
     if (!isCalled(access)) {
@@ -641,13 +471,13 @@ class Changes {
     return object.kind === SyntaxKind.Identifier && textOf(object) === owner && this.#source.isLibrary(object)
   }
   /** The source shows what it is, and calling it does nothing to its `this`: a primitive, a list or an object, which cannot be called, or a
-   * function without `this`, `super` and `eval`. */
+   * function without `this` and `eval`. */
   #isFreeOfThis(value: Node | undefined): boolean {
     if (value === undefined) return false
     const at = this.#shown(value)
     if (at.kind === SyntaxKind.ObjectLiteralExpression || at.kind === SyntaxKind.ArrayLiteralExpression || this.#showsPrimitive(at)) return true
     const fn = this.#functionOf(at)
-    return fn !== undefined && running(fn).every((node) => node.kind !== SyntaxKind.ThisKeyword && node.kind !== SyntaxKind.SuperKeyword && textOf(node) !== "eval")
+    return fn !== undefined && running(fn).every((node) => node.kind !== SyntaxKind.ThisKeyword && textOf(node) !== "eval")
   }
   /** The source shows that the value is a primitive. (A type can say so of a function.) */
   #showsPrimitive(value: Node | undefined): boolean {
@@ -694,7 +524,7 @@ class Changes {
     if (handler === "getPrototypeOf") {
       this.#go({ node: call, part: ANY_PROTOTYPE, isReal: always })
     } else if (handler === "get") {
-      if (!isSpread) for (const name of this.#namesOfKey(key)) for (const part of this.#stepsOf(of, name)) this.#go({ node: call, part, of, isReal: always })
+      if (!isSpread) for (const name of this.#source.namesOfKey(key)) for (const part of this.#stepsOf(of, name)) this.#go({ node: call, part, of, isReal: always })
     } else if (isSpread) this.#addWhole({ node: call, part: { owner: ESCAPED, side: "static" }, isReal: always }, call)
     else for (const target of handler === "set" ? [of, ...args.slice(3)] : [of]) this.#byType(target, (place) => this.#writtenBy(place, handler, call, args))
   }
@@ -704,8 +534,7 @@ class Changes {
     const args = view(call).arguments!
     const index = args.findIndex((arg) => same(arg, at))
     if (args.slice(0, index).some((arg) => arg.kind === SyntaxKind.SpreadElement)) return this.#lost(place, call)
-    // (`xs.filter(Boolean)`: a constructor is handed on to be called, so there the type of `xs` is believed too.)
-    const ref = this.#source.isLibraryCode(callee) || (this.#believesTypes && isConstructor(place.part)) ? this.#source.builtinOf(callee) : undefined
+    const ref = this.#source.builtinOf(callee)
     if (ref?.owner === "Function" && ref.placement !== "constructor" && isAccess(callee)) {
       // What `Object.defineProperty.bind(null, Number)` gives is there to change it.
       if (ref.member === "bind" && HANDLERS.has(this.#source.memberOf(strip(view(callee).expression!)) ?? "")) return this.#addWhole(place, call)
@@ -728,7 +557,7 @@ class Changes {
     // What is left is a list of arguments, and a built-in object is read as one.
     if (index >= args.length) return
     const ref = this.#source.builtinOf(called)
-    if (ref === undefined || index < 0 || ref.owner === "Function") return this.#lost(place, call)
+    if (ref === undefined || index < 0) return this.#lost(place, call)
     if (index > 0) return this.#native(place, call, ref, args.slice(1), index - 1, args[0])
     // (Those of `Math` and `Object` have no use for a `this`. `Array.prototype.push` is a static one to the catalogue.)
     if (isAccess(called) && this.#source.valueAt(view(called).expression!).objects.length > 0) return ref.owner === "Array" ? this.#lost(place, call) : undefined
@@ -752,12 +581,12 @@ class Changes {
           for (const part of prototypesOfPart(place.part)) this.#go({ ...place, node: call, part })
           return
         case "get":
-          for (const name of this.#namesOfKey(args[1])) this.#toMember({ ...place, node: call }, name, (inner) => this.#go(inner))
+          for (const name of this.#source.namesOfKey(args[1])) this.#toMember({ ...place, node: call }, name, (inner) => this.#go(inner))
           return
         case "getOwnPropertyDescriptor":
         case "getOwnPropertyDescriptors":
-          for (const name of ref.member === "getOwnPropertyDescriptor" ? this.#namesOfKey(args[1]) : [undefined]) if (mayBeProto(name) && place.part.side === "instance" && (place.part.owner === "Object" || place.part.owner === SOME)) this.#givesPrototypes(call)
-          else this.#toMember({ ...place, node: call }, name, (inner) => this.#lost({ ...inner, isInside: true }, call))
+          for (const name of ref.member === "getOwnPropertyDescriptor" ? this.#source.namesOfKey(args[1]) : [undefined]) if (mayBeProto(name) && place.part.side === "instance" && (place.part.owner === "Object" || place.part.owner === SOME)) this.#givesPrototypes(call)
+          else this.#toMember({ ...place, node: call }, name, (inner) => this.#lost(inner, call))
           return
       }
       return this.#lost(place, call)
@@ -767,10 +596,11 @@ class Changes {
     if (facts.writes === null && this.#source.isPrimitive(call) && others.every((other) => this.#isPlain(other))) return
     this.#lost(place, call)
   }
-  /** The source shows a primitive, or a list of them: nothing that code could hang on. (A list with a name can have been given a member.) */
+  /** A primitive, or a list of them: nothing that code could hang on. */
   #isPlain(node: Node): boolean {
-    const at = strip(node.kind === SyntaxKind.SpreadElement ? view(node).expression! : node)
-    return at.kind === SyntaxKind.ArrayLiteralExpression ? view(at).elements!.every((element) => this.#isPlain(element)) : this.#showsPrimitive(at)
+    if (node.kind === SyntaxKind.SpreadElement) return this.#isPlain(view(node).expression!)
+    const elements = this.#source.elementsOf(node)
+    return this.#source.isPrimitive(node) || (elements !== undefined && elements.every((element) => this.#source.isPrimitiveType(element)))
   }
 
   /** `Object.assign`, `Object.defineProperty` and their likes, by the names they write. */
@@ -803,8 +633,8 @@ class Changes {
     return view(literal).properties!.map((property) => {
       if (property.kind === SyntaxKind.SpreadAssignment) return [undefined, undefined]
       const { name, initializer } = view(property)
-      const isAccessor = property.kind === SyntaxKind.GetAccessor || property.kind === SyntaxKind.SetAccessor
-      return [this.#source.nameOf(name), isAccessor ? undefined : property.kind === SyntaxKind.ShorthandPropertyAssignment ? name : (initializer ?? property)]
+      // (An accessor is the value itself then, and shows no more than a function does.)
+      return [this.#source.nameOf(name), property.kind === SyntaxKind.ShorthandPropertyAssignment ? name : (initializer ?? property)]
     })
   }
   /** The member `name` gets a property descriptor. An accessor counts as code that nobody knows: its result can be a function too. */
@@ -825,7 +655,7 @@ class Changes {
     if (this.#wantsFunction(call, index)) return
     once(this.#handedOut, `${owner} ${to}`, () => ({ owner, to, at: this.#spanOf(call) }))
     // The project can have it back, from the result or in a function of its own.
-    const isDropped = outermost(call).parent?.kind === SyntaxKind.ExpressionStatement
+    const isDropped = outermost(call).parent?.kind === SyntaxKind.ExpressionStatement || this.#source.isPrimitive(call)
     if (!isDropped || !args.every((arg, i) => i === index || this.#isPlain(arg))) this.#lost(place, call)
   }
   /** The package that a callee is of: by its declaration, or, where the checker does not know the package, by the import that it starts at. */
@@ -889,7 +719,7 @@ class Changes {
   }
   /** A pattern takes the member `key` out of the object, into `into`. */
   #taken(place: Place, key: Node, into: Node): void {
-    const names = key.kind !== SyntaxKind.ComputedPropertyName ? [this.#source.nameOf(key)] : this.#namesOfKey(view(key).expression)
+    const names = key.kind !== SyntaxKind.ComputedPropertyName ? [this.#source.nameOf(key)] : this.#source.namesOfKey(view(key).expression)
     for (const name of names) this.#toMember(place, name, (inner) => this.#into(inner, into))
   }
 
@@ -1009,9 +839,6 @@ function sharedNames(node: Node): readonly Node[] {
 const namesIn = (name: Node): readonly Node[] => (name.kind === SyntaxKind.Identifier ? [name] : (view(name).elements ?? []).flatMap((element) => (view(element).name === undefined ? [] : namesIn(view(element).name!))))
 
 const definesAccessor = (member: string | undefined): boolean => member === "__defineGetter__" || member === "__defineSetter__"
-/** `import M = globalThis.Math` names something of the same file. */
-const isOfAnotherFile = (importing: Node | undefined): boolean =>
-  importing !== undefined && (importing.kind !== SyntaxKind.ImportEqualsDeclaration || children(importing).some((child) => child.kind === SyntaxKind.ExternalModuleReference))
 /** It says of something what it is, and stands for no code. */
 function isAmbient(declaration: Node): boolean {
   let at: Node | undefined = declaration

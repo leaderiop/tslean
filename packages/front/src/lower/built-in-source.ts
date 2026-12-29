@@ -125,10 +125,6 @@ export const ANY_PROTOTYPE: Part = { owner: SOME, side: "instance" }
 const ANYTHING: Value = { objects: [], prototypes: [ANY_PROTOTYPE], isOpen: true }
 const OBJECT: Value = { objects: [], prototypes: [ANY_PROTOTYPE], isOpen: false }
 const NOTHING: Value = { objects: [], prototypes: [], isOpen: false }
-/** What has the members of the library, and none of the project. */
-const LITERALS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.ArrayLiteralExpression, SyntaxKind.RegularExpressionLiteral, SyntaxKind.StringLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression,
-])
 const NO_OBJECT = ["undefined", "null", "void", "never"] as const
 const withPrototype = (owner: string): Value => ({ objects: [], prototypes: [{ owner, side: "instance" }], isOpen: false })
 const isDefinite = (value: Value): boolean => value.objects.length > 0 || value.prototypes.some((part) => part.owner !== SOME)
@@ -213,10 +209,10 @@ export class Source {
   /** What the `const` that `name` stands for is made with, or the name itself. What a package holds is not read, its TypeScript source neither: it
    * can run other code than it shows (`project-code.ts`). */
   constantOf(name: Node): Node {
-    const [declaration, more] = this.declarationsOf(name)
-    if (declaration?.kind !== SyntaxKind.VariableDeclaration || more !== undefined || declaration.parent === undefined || bindingKind(declaration.parent) !== "const" || !this.isOfProject(declaration)) return name
-    const { initializer, name: whole } = view(declaration)
-    return initializer === undefined || whole!.kind !== SyntaxKind.Identifier ? name : strip(initializer)
+    const [declaration] = this.declarationsOf(name)
+    if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || bindingKind(declaration.parent) !== "const" || !this.isOfProject(declaration)) return name
+    const { initializer } = view(declaration)
+    return initializer === undefined ? name : strip(initializer)
   }
 
   isDeclaredByLibrary(name: Node): boolean {
@@ -282,26 +278,9 @@ export class Source {
       return isDefinite(own) ? joined([own, said]) : said
     })
   }
-  /** The source names a function of the library, or reads one from a value that it makes or from an object of the library. (A type can say so of any.) */
-  isLibraryCode(callee: Node): boolean {
-    const at = strip(callee)
-    if (at.kind === SyntaxKind.Identifier) {
-      const value = this.constantOf(at)
-      // (A list with a name can have been given a member.)
-      return same(value, at) ? this.isLibrary(at) : value.kind !== SyntaxKind.ArrayLiteralExpression && value.kind !== SyntaxKind.RegularExpressionLiteral && this.isLibraryCode(value)
-    }
-    if (at.kind === SyntaxKind.NewExpression || at.kind === SyntaxKind.CallExpression || isAccess(at)) return this.isLibraryCode(view(at).expression!)
-    return LITERALS.has(at.kind)
-  }
-  /** The source shows where the value is made: a literal, or a `const` that holds one. */
-  isMade(node: Node): boolean {
-    const at = strip(node)
-    const value = at.kind === SyntaxKind.Identifier ? this.constantOf(at) : at
-    return value.kind === SyntaxKind.ObjectLiteralExpression || LITERALS.has(value.kind) || isFunctionLike(value) || isClass(value)
-  }
-  /** `const o: any = { … }` is that object. */
+  /** `const o = { … }` is that object, whatever type it has. */
   #madeAs(node: Node): Node {
-    const value = node.kind === SyntaxKind.Identifier && this.isUntyped(node) ? this.constantOf(node) : node
+    const value = node.kind === SyntaxKind.Identifier ? this.constantOf(node) : node
     return value.kind === SyntaxKind.ObjectLiteralExpression ? value : node
   }
   #valueOfType(type: TypeRef | undefined): Value {
@@ -430,6 +409,15 @@ export class Source {
       return PRIMITIVE.some((fact) => facts.has(fact))
     })
   }
+  /** The types of what a list holds. */
+  elementsOf(node: Node): readonly TypeRef[] | undefined {
+    const type = this.typeAt(strip(node))
+    if (type === undefined) return undefined
+    const tuple = certain(() => this.adapter.tupleElements(type))
+    if (tuple !== undefined) return tuple.map((element) => element.type)
+    const name = certain(() => this.adapter.libraryTypeName(type))
+    return name === "Array" || name === "ReadonlyArray" ? certain(() => this.adapter.typeArguments(type)) : undefined
+  }
   /** Its type has a member under any name. */
   isDictionary(node: Node): boolean {
     const type = this.typeAt(strip(node))
@@ -439,22 +427,6 @@ export class Source {
   isUntyped(node: Node): boolean {
     const type = this.typeAt(node)
     return type === undefined || this.adapter.typeFacts(type).has("any")
-  }
-
-  /** The type of the value, under a cast, has a member `name` of its own. (An index signature names none, and `any` neither.) */
-  declares(node: Node, name: string | undefined): boolean {
-    return name !== undefined && this.#hasMember(this.typeAt(strip(node)), name)
-  }
-  #hasMember(type: TypeRef | undefined, name: string): boolean {
-    if (type === undefined) return false
-    const { adapter } = this
-    const facts = adapter.typeFacts(type)
-    if (facts.has("union")) return certain(() => adapter.unionParts(type)).every((part) => NO_OBJECT.some((fact) => adapter.typeFacts(part).has(fact)) || this.#hasMember(part, name))
-    if (facts.has("typeParameter")) {
-      const constraint = certain(() => adapter.baseConstraint(type))
-      return constraint !== type && this.#hasMember(constraint, name)
-    }
-    return certain(() => adapter.properties(type)).some((property) => adapter.symbolName(property) === name)
   }
 
   isCallable(type: TypeRef): boolean {

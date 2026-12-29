@@ -14,7 +14,6 @@ import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type DeclarationOutcome as LoweredOutcome, writersNotVerified, type LateRefusal } from "./lower/module.ts"
 import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/changed-built-in.ts"
-import type { Writes } from "./lower/built-in-writes.ts"
 import type { BuiltInChange } from "./lower/changed-built-in.ts"
 import type { CodeOnBuiltIn } from "./lower/module-init.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
@@ -309,11 +308,10 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed)
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
-      // Every use of a constructor that a package of the project was given, and of what a write changes if a package gave its value (T-P6-490).
-      // (Where such a value is the only one that gets code, no other change puts code anywhere.)
-      const statefulIf = ({ receiving, changes }: Pick<Writes, "changes" | "receiving">): ReadonlySet<string> =>
-        new Set(receiving.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, foreignCode(receiving, changes)).map(({ decl }) => decl))
-      const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, statefulIf(builtIns.ifGiven), statefulIf(builtIns.ifLying))
+      // Every use of a constructor that a package of the project was given, and of what a write changes whose target the source does not show (T-P6-490).
+      const { unshown } = builtIns
+      const stateful = unshown.receiving.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, foreignCode(unshown.receiving, unshown.changes))
+      const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, new Set(stateful.map(({ decl }) => decl)))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
