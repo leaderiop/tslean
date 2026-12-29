@@ -269,8 +269,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   }
   // In the order of the file: what stands above the alias that it copies finds no name, and is a copy of what the file declares further below.
   for (const { by, from: [first, member, ...more], alias } of copies) {
-    if (first === undefined) continue
-    const from = names.get(first)
+    const from = names.get(first ?? "")
     // The way of a member of what has a name itself is not followed: it can be any.
     const way = member === undefined ? {} : more.length > 0 || from?.name !== undefined ? { path: ANY } : { name: member }
     // What the file declares itself has no further way.

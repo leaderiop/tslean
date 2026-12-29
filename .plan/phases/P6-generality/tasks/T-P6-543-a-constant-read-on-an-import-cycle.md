@@ -123,3 +123,14 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - Mutants by hand on d44ef3b89: 45 of 47 killed. The two others showed conditions that another line covers; they are taken out.
 - Price: nothing. No TSL-E249 in 729 programs nor in our own packages (21723 declarations).
 - Open: the recordings, the report and its digest, and the whole front suite, once on the head that lands.
+
+### 2026-12-29 obj-O1: the third finding of a868d9042a7000864 (three shapes); ready for review
+
+- **A default of a constant of its own file**, read above the statement: it is a copy like one of an imported name. `copies` kept only imported names.
+- **Aliases in the wrong order** (`import y = B.x` above `import B = A`): an alias that finds no name yet is a copy of what its file declares below, and is refused as such. No repeated pass is needed: one that follows the aliases in any order changed no answer.
+- **Exports written by way of `this` or of a `var`**: `this` outside of functions (an arrow function, the computed name of a method of an object and a decorator have it too) and a `var module` or `var exports` outside of functions count like the names themselves. A `let` in a block, a `var` in a function or a static block, and `this` in a class do not. Both are false without a cycle too: in the table of T-P6-609.
+- Rows: 326. Of the new ones, two aliases of a whole namespace are refused by TSL-E213 first, in the right order as well; the rows ask this rule by itself.
+- Generated programs on this code: 660 with each kind of modules, none of the 527 wrong ones accepted, 454 of the 793 others extracted, as before.
+- Mutants by hand of the new lines: three showed code that nothing needs (following the aliases, the check for types, the check for a value without a name); it is taken out. One is alive: `at: by.pos` in place of `Math.max(from.at, by.pos)`. The two differ only for a copy above its own import; I found no program that shows it, since CommonJS throws there while it loads. The stricter place stays.
+- Price: nothing, as before (729 programs, 21724 declarations of our own).
+- Open: the recordings, the report and its digest, once on the head that lands.

@@ -535,11 +535,12 @@ imported file has run.
 
 *A name goes from file to file.* `export { x } from`, an import that is exported again and `export *` hand a name on, and under CommonJS only once that line has run. So the front end asks each file
 between the reader and the declaration, not only the last one: one that may not have come to its line is refused, though the value is there. ES modules know all names before any code runs.
-But `export default x` and `import x = A.x` are statements that take a value and keep it, in both kinds of modules. Before they run there is none, and one that they took too early stays: every later
+But `export default x` and `import x = A.x` are statements that take a value and keep it, in both kinds of modules. So is `export default k` of a constant of the same file. Before they run there is none, and one that they took too early stays: every later
 read by that way is refused as well, in functions too.
 
 *What CommonJS copies.* `export *` copies the names that the other file has at that moment, and `export = v` puts another object in the place of the one that the files of
-the cycle may hold already. No later read is right then, so with a file of a cycle that has one of the two, every declaration that names a value by way of it is refused, whenever it runs.
+the cycle may hold already. No later read is right then, so with a file of a cycle that has one of the two, every declaration that names a value by way of it is refused, whenever it runs. A file that names
+the variables `module` or `exports` of CommonJS, a `var` of its own with such a name, or `this` outside of functions, can write its exports itself and is taken the same way.
 
 An `import()` is no load, for the module that it asks for runs later. Known limit: a cycle through a package, whose code nobody reads.
 
