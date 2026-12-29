@@ -3,9 +3,9 @@ id: T-P6-628
 title: "`ts-lean analyze` calls a counterexample of a method a fault of ts-lean"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T15:44Z
 size: S
 priority: normal
 depends_on: [T-P6-610]
@@ -69,3 +69,6 @@ Objects from the solver that a constructor makes.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T15:44Z · obj-O6 · todo → claimed
+- Claimed before T-P6-610 is done, on the coordinator's word. Branch `tsl/T-P6-628`, on 95476574d of `tsl/T-P6-610`; it lands after it.

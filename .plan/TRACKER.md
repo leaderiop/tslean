@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 200 |
-| `claimed` | 32 |
+| `todo` | 199 |
+| `claimed` | 33 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1099,7 +1099,7 @@ Sizes: S = 534, M = 465, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-625](phases/P6-generality/tasks/T-P6-625-a-server-that-ended-stops-the-generality-census.md) | the generality census stops when the TypeScript server of a library was ended, and writes no row for it | evidence | S |  | T-P6-602 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-626](phases/P6-generality/tasks/T-P6-626-the-report-names-files-of-another-module-form.md) | The DRT report names the files that Node runs as ES modules though the project says CommonJS | drt | S | ★ | T-P6-609 |  | `todo` | — |
 | [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `todo` | — |
-| [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `todo` | — |
+| [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `claimed` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last twelve test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624 |  | `todo` | — |
 | [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `todo` | — |
