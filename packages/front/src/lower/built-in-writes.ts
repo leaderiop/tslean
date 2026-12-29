@@ -731,8 +731,8 @@ export class Changes {
   #functionOf(callee: Node): Node | undefined {
     if (isFunctionLike(callee)) return callee
     if (callee.kind !== SyntaxKind.Identifier) return undefined
-    const [declaration, more] = this.#source.declarationsOf(callee).filter((d) => d.kind !== SyntaxKind.FunctionDeclaration || view(d).body !== undefined)
-    if (declaration?.kind === SyntaxKind.FunctionDeclaration) return more === undefined && this.#source.isOfProject(declaration) ? declaration : undefined
+    const [declaration] = this.#source.declarationsOf(callee).filter((d) => d.kind !== SyntaxKind.FunctionDeclaration || view(d).body !== undefined)
+    if (declaration?.kind === SyntaxKind.FunctionDeclaration) return this.#source.isOfProject(declaration) ? declaration : undefined
     const value = this.#source.constantOf(callee)
     return isFunctionLike(value) ? value : undefined
   }

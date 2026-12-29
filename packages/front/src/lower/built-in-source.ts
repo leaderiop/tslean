@@ -352,13 +352,6 @@ export class Source {
     const of = this.classOf(at)
     if (of !== undefined) return this.baseOf(of, "static")
     switch (at.kind) {
-      // An object of the class itself, whose prototype is the project's.
-      case SyntaxKind.ThisKeyword:
-        if (this.thisOf(at) !== undefined) return []
-        break
-      case SyntaxKind.NewExpression:
-        if (this.classOf(view(at).expression!) !== undefined) return []
-        break
       case SyntaxKind.SuperKeyword:
         return [ANY_PROTOTYPE]
       case SyntaxKind.ObjectLiteralExpression:
