@@ -2304,7 +2304,7 @@ function beyondTheFields(ctx: LowerContext, typeId: `t:${string}#${string}`, sha
 
 /** The function `Class.constructor` of a class that extends a program class and writes no constructor (T-P6-657), which is
  * then `constructor(...args) { super(...args) }` (ECMA-262 §15.7.14): it calls the constructor function of the base with
- * its own parameters, which are the base's, and then runs the initialisers of its own fields in declaration order. An
+ * its own parameters, which are the base's (a default or a pattern among them refuses both), and then runs the initialisers of its own fields in declaration order. An
  * initialiser may read a field of the base as `this.<field>`, which the object has by then. `this` in any other place is refused:
  * a method or an accessor of the base may be overridden, and an object that is not finished must not escape. A base
  * whose constructor is refused refuses this one (`closeOverRefusedDependencies`, TSL-E217). */
@@ -2337,8 +2337,6 @@ function lowerDerivedConstructor(
     const self: TsirExpr = { k: "var", ref: SELF_ID, type: baseType, span: at }
     const out: TsirStmt[] = []
     reserveLocalId(ctx, SELF_ID)
-    const rest = params.find((p) => p.rest === true)
-    if (rest !== undefined && restListOf(ctx.types, rest.type).k !== "list") return refused(statement, `takes the parameters of the constructor of ${baseName}, whose rest parameter is no list`)
     // `...others` is handed on as `...others`: the list for a rest parameter has it as its spread item, as in every call (`lowerRestArguments`).
     const args = params.map((p): TsirExpr => {
       const value: TsirExpr = { k: "var", ref: p.id, type: p.type, span: at }

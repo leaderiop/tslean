@@ -78,7 +78,7 @@ export function unbuiltFields(shape: { readonly fields: readonly { readonly key:
 
 /** `new C(…)` of an admitted record class of the program (T-P6-09): the call of its constructor function
  * `C.constructor`, which returns the record (`lowerClass`). Refused TSL-E205, located, when the class has no constructor
- * function: a derived class (its construction runs the base's through `super`), or a class without a constructor whose
+ * function: a derived class (also where it has that function, T-P6-657), or a class without a constructor whose
  * fields are not all initialised. A constructor the lowering refused refuses its callers (TSL-E217). `undefined` for any
  * other `new`. */
 export function lowerClassConstruction(ctx: LowerContext, node: Node, callee: Node, args: readonly TsirExpr[]): Lowered | undefined {

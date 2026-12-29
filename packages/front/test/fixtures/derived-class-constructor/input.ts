@@ -79,6 +79,25 @@ export class Later extends Range {
 }
 /** No constructor function: nothing gives `x` a value. */
 export class Open extends Range { readonly x!: number }
+/** Nor does anything give `y` a value, and the class below cannot do it. */
+export class Bare { readonly y!: number }
+export class Below extends Bare { readonly z = 1 }
+/** Refused with the base: the constructor of the base takes a default, a pattern, a tuple as its rest. */
+export class Default {
+  readonly n: number
+  constructor(from: number = 3) { this.n = from }
+}
+export class OfDefault extends Default { get(): number { return this.n } }
+export class Pattern {
+  readonly n: number
+  constructor({ n }: { readonly n: number }) { this.n = n }
+}
+export class OfPattern extends Pattern { get(): number { return this.n } }
+export class Pair {
+  readonly n: number
+  constructor(...both: readonly [number, number]) { this.n = both[0] }
+}
+export class OfPair extends Pair { get(): number { return this.n } }
 /** `new` of such a class stays refused. */
 export const made = (): number => new Named(1, 2).size
 /** Refused as a class: its base is no class of the program. */
