@@ -124,3 +124,7 @@ T-P6-515 did most of it: `verify` writes every lakefile and manifest itself, fet
 - **Valid for:** one move, if `git range-diff` shows only "=".
 - **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none seen.
 - **Next:** the gate, together with T-P6-588.
+
+### 2026-12-29T01:11Z · obj-O1 · after the approval: the wide run and the mutants
+- **Wide run on 92a92f838:** 1351 of 1352 in 19 files. Red: `tests/drt-mutation-key.test.ts`, the list of files in the harness of the differential tests that name their own place (`import.meta`), where a module could be loaded unseen by the key. `oracle-build.ts` is new there. It loads no module: it looks for the lakefile above itself. It stands in the list now, with that reason. No program file changed.
+- **Mutants:** 4 of 4 killed (one for each command, one for the rule), on 92a92f838.

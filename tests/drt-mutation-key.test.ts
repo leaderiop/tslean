@@ -300,9 +300,10 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     expect(files.filter((f) => /^packages\/(translate|front|smt)\//.test(f))).toEqual([])
     expect([...new Set(packages.map(([, name]) => name))].sort()).toEqual(["effect", "fast-check"])
     // Each loads the module under test (its TypeScript is in the key), `effect` as that module resolves it, the command
-    // (an entry of the closure) or this file's own neighbour. A new one here must be followed or be in the key.
+    // (an entry of the closure) or this file's own neighbour. `oracle-build.ts` loads none: it looks for the lakefile of the
+    // repository above itself. A new one here must be followed or be in the key.
     expect(files.filter((f) => /\bimport\((?!\s*["'])|createRequire|import\.meta/.test(read.text(f)!))).toEqual([
-      "packages/cli/src/commands/drt.ts", "packages/cli/src/main.ts",
+      "packages/cli/src/commands/drt.ts", "packages/cli/src/main.ts", "packages/cli/src/pipeline/oracle-build.ts",
       "packages/drt/src/effect.ts", "packages/drt/src/schema.ts", "packages/drt/src/tsrunner.ts", "packages/drt/src/zones.ts",
     ])
   })
