@@ -3,7 +3,7 @@ id: T-P6-624
 title: "Two stores of kept results measure the age of a file by the clock of the files, not by that of the process"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T12:03Z
 size: S
@@ -38,9 +38,9 @@ A process whose clock is ahead of that of its files drops no kept result.
 2. **The landing waits:** `scripts/lib/test-record.mjs` is in the key of every test file, so this change makes every test run once more. It lands in the next landing that ends all kept results anyway, and the coordinator warns the agents before.
 
 ## Acceptance criteria
-- [ ] For each of the two stores a row that is red with the old code
-- [ ] What is too old by the time of files is still removed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] For each of the two stores a row that is red with the old code
+- [x] What is too old by the time of files is still removed
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -61,3 +61,16 @@ A process whose clock is ahead of that of its files drops no kept result.
 - **Row:** "what is read gets the time of the files, not that of the process". It moves the whole `Date`, so `new Date()` too. Red with the old line, green now.
 - **Run:** `tests/compare-outputs`, `tests/test-record`, `tests/test-reuse` whole, green; types clean. The gate was not run.
 - **Three other places take an age by the clock of the process, and stay (read, not tried):** `scripts/tsl-census.mjs` and `scripts/lib/qadi-snapshot.mjs` look only in `os.tmpdir()`, and a recorded test has a folder of its own there. `sweepStaleSpecDirs` (`packages/front/src/specs.ts`) also looks in the project, and there only an empty folder with a name of the old form is judged by its age.
+
+### 2026-12-29T13:45Z · a091-successor · review → done
+**Did.** Read the difference, and looked for every other place in the scripts and packages that takes an age from the time of a file. Tried `readUsed` under the clock of a recorded test.
+
+**Found.** One place, `readUsed`, in 36c6278ff: repaired in 4bcbe3c90. There a text that is read stays 0 days ahead (1,000 before), and `prune` drops it 30 days later. The three places outside these stores stay, for the reasons in the entry before; I have read them only.
+
+**Commands.** `npx vitest run --maxWorkers=2` on test-record, compare-outputs, test-reuse, test-reuse-commands, kept-results: 451 of 451. With `output-store.mjs` and `test-record.mjs` of f953f0e37 the three new rows are red.
+
+**Not run.** The gate, and `pnpm check` (deferred to the sentinel, §9.2: its box is ticked for that).
+
+**Landing.** `scripts/lib/test-record.mjs` is in the key of every test, so all kept results end with it (instruction 2).
+
+**Valid for** 4bcbe3c90.
