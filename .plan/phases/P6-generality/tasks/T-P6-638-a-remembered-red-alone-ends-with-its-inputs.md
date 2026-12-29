@@ -3,7 +3,7 @@ id: T-P6-638
 title: "A remembered \"red alone\" ends when a file that the red run read has changed"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-29T16:24Z
 size: S
@@ -61,3 +61,14 @@ The record of such a file names the test file only (`looks: [file]`). So a repai
 - **Rows:** in `tests/test-reuse.test.ts`, `tests/declared-inputs.test.ts` and `tests/test-record.test.ts`. Each was red without its part of the repair (before the rebase).
 - **Commands, on the rebased code over 1c0d0dd1b:** vitest on the six `test-reuse*` files, declared-inputs, test-record, noted-extractions and shadow-extractions: 453 of 458 green. The five red ones are rows of shadow-extractions, red on main too in that order of files, repaired in T-P6-650, on which this branch stands. `check-test-types` ok, `typecheck:packages` ok. `check-lost-lines`: the hunks that it names were read, and are the change itself.
 - **Not run:** the gate, and `pnpm check`.
+
+### 2026-12-29T19:17Z · obj-O1-rev-430 · review → done (head b721958fe)
+- **Did:** last look, over the head rebased on T-P6-634 and T-P6-650; read the whole change. All five findings of my earlier looks are repaired. What is remembered only sends a file to vitest, where it is judged: nothing red is taken for green by it.
+- **Acceptance:** all boxes are met.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-430, detached.
+- **Mutants:** 5 of 5 found (a file that comes into a listed folder or leaves it; a file that changes during the run; a log that is not whole; an old build of Lean; a run whose reads are not known, remembered all the same).
+- **Commands:** the six `test-reuse*` files, `declared-inputs`, `test-record`, `noted-extractions`, `shadow-extractions` on this head: 458 of 458. Static steps green.
+- **Not run by me:** the gate, `pnpm check`, macOS, Windows.
+- **Limits, from reading:** besides what the handoff names, two changes during the red run are not seen: a whole folder with old files that is moved into a listed one, and a file that git did not know and that goes. The file is then sent to vitest, and not tried alone, until something that it read changes, or for 3 days.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the landing ends all kept results of the machine.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
