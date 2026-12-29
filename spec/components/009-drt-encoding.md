@@ -1556,7 +1556,8 @@ fixed seed, 200 cases for each declaration with parameters, and `TZ=UTC`. Node
 runs a private copy of the project, emitted as CommonJS. The copy also exports
 each module-level name that its module does not export, under the name
 `tsl:inner:<module>:<name>`, which no source has. So a declaration is compared whether or
-not its module exports it; a class member is not (§8.6).
+not its module exports it. The copy exports a class so too, for its members (§8.6);
+a member of a class whose constructor the model does not have (a derived class) stays `not-run`, with that reason.
 
 Each end-to-end value has one verdict:
 

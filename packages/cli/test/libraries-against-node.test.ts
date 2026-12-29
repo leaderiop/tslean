@@ -97,6 +97,14 @@ describe("a scored library against Node", () => {
     expect(r.declarations.map((d) => [d.id, d.verdict])).toEqual(["a.ts#hidden", "a.ts#useA", "b.ts#hidden", "b.ts#useB", "b.ts#whole"].map((id) => [`v:src/${id}`, "equal"]))
   })
 
+  it("the members of a class are compared, of one that is a default export and of one that its module keeps to itself", { timeout: 300000 }, async () => {
+    const r = await compare(projectIn(fresh(), {
+      "a.ts": "export default class C { readonly n: number; constructor(n: number) { this.n = n } get(): number { return this.n } }\nclass D { readonly n: number; constructor(n: number) { this.n = n } above(k: number): boolean { return this.n > k } }\nexport const useD = (n: number): boolean => new D(n).above(1)\n",
+    }))
+    expect(r.trouble).toEqual([])
+    for (const name of ["C.constructor", "C.get", "D.constructor", "D.above"]) expect(of(r, name), name).toMatchObject({ verdict: "equal" })
+  })
+
   it("a project that is refused, and an oracle that is not there, give no verdict", { timeout: 120000 }, async () => {
     const dir = fresh()
     await expect(compare(projectIn(dir, { "a.ts": "export const f = (x: number): string => x\n" }))).rejects.toThrow(/refused/)
@@ -115,11 +123,11 @@ describe("the private copy", () => {
     const file = join(dir, "a.js")
     writeFileSync(join(dir, "package.json"), '{"type":"commonjs"}')
     // `export { other as f }` beside a function `f` that is not exported.
-    writeFileSync(file, 'const f = () => "inner"\nconst other = () => "other"\nexports.f = other\n')
+    writeFileSync(file, 'const f = () => "inner"\nconst other = () => "other"\nexports.f = other\nclass C { m() { return "member" } }\n')
     const [inner, shown, member] = exportInner([
       fn({ modulePath: join(dir, "a.ts") }),
       fn({ key: "v:a.ts#g", name: "g", exported: true, modulePath: join(dir, "a.ts") }),
-      fn({ key: "v:a.ts#C.m", name: "C.m", modulePath: join(dir, "a.ts") }),
+      fn({ key: "v:a.ts#C.m", name: "C.m", exported: true, modulePath: join(dir, "a.ts") }),
     ]) as [DrtFunction, DrtFunction, DrtFunction]
     const loaded = ((await import(file)) as { default: Record<string, () => string> }).default
     expect(inner).toMatchObject({ exported: true, exportName: innerName("a.ts", "f"), modulePath: file })
@@ -127,8 +135,10 @@ describe("the private copy", () => {
     expect(loaded.f!()).toBe("other")
     expect(shown).toMatchObject({ exported: true, modulePath: file })
     expect(shown.exportName).toBeUndefined()
-    // Node cannot call a member as an export: it stays out, and the run gives the reason.
-    expect(member).toMatchObject({ exported: false, name: "C.m" })
+    // The run finds a member by the export that is its class: the copy gives the class a name, whatever the module exports it as.
+    expect(member).toMatchObject({ exported: true, name: "C.m", exportName: `${innerName("a.ts", "C")}.m` })
+    const C = (loaded as unknown as Record<string, new () => { m(): string }>)[innerName("a.ts", "C")]!
+    expect(new C().m()).toBe("member")
   })
 })
 

@@ -84,13 +84,21 @@ async function emitJavaScript(options: AgainstNodeOptions, sources: string, out:
  * too: Node gives `default` of a CommonJS file another meaning. A class member stays as it is (Node cannot call it as an export). */
 export function exportInner(functions: readonly DrtFunction[]): DrtFunction[] {
   const added = new Map<string, Map<string, string>>()
+  const add = (file: string, name: string, value: string): void => { added.set(file, (added.get(file) ?? new Map<string, string>()).set(name, value)) }
   const open = functions.map((f): DrtFunction => {
     const modulePath = f.modulePath.replace(/\.ts$/, ".js")
     const local = f.exportName ?? f.name
     const isDefault = f.exported && local === "default"
+    // A member runs on its class (T-P6-610): the copy exports the class under an inner name, also one that is a default export or stays in its module.
+    const [, owner, member] = /^([^.]+)\.(.+)$/.exec(f.name) ?? []
+    if (owner !== undefined && IDENTIFIER.test(owner)) {
+      const exportName = innerName(f.module, owner)
+      add(modulePath, exportName, owner)
+      return { ...f, modulePath, exported: true, exportName: `${exportName}.${member}` }
+    }
     if ((f.exported && !isDefault) || !IDENTIFIER.test(local)) return { ...f, modulePath }
     const exportName = innerName(f.module, local)
-    added.set(modulePath, (added.get(modulePath) ?? new Map<string, string>()).set(exportName, isDefault ? "exports.default" : local))
+    add(modulePath, exportName, isDefault ? "exports.default" : local)
     return { ...f, modulePath, exported: true, exportName }
   })
   for (const [file, names] of added) {
