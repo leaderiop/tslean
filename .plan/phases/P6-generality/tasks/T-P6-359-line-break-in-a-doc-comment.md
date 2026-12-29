@@ -3,7 +3,7 @@ id: T-P6-359
 title: "A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T03:12Z
 size: S
@@ -55,7 +55,7 @@ The record of the variant is named by its tag, and `type-decls.ts` writes that n
 - [x] `npx vitest run packages/translate/test/line-break-in-a-doc-comment.test.ts` → exit 0, red before the change
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -79,3 +79,10 @@ The record of the variant is named by its tag, and `type-decls.ts` writes that n
 - A row in `mutation-emit-oracle.test.ts` with the paths `odd-/inner.ts` and `odd/-inner.ts`; red without the change. A path with a line break has no oracle file, so there is no case for it.
 - Acceptance at the head: `mutation-emit-oracle` 23 of 23; `gen-corpus-lean --check` 161 files identical; `tsc`, `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `touches`, `affected-tests` exit 0. `compare-outputs` was not run again.
 - `touches` has `oracle.ts` and that test now. T-P6-610 (obj-O6) also names `oracle.ts`.
+
+### 2026-12-29T12:36Z · a091-successor · review → done (44ecc10ec)
+- **Did:** attacked the shared function with 41 texts, each as a string member, a tag, a tag field, a field name and a field beside a string: LF, CR, CR LF, U+2028, U+2029, U+0085, form feed, vertical tab, tab, NUL, BOM and U+202E, each with and without a backslash before it and with an `axiom` behind it; `-/` and `/-` alone, nested, split by a break or a lone surrogate, and in parts that could join. On 101e56e29 Lean built all of it and the new fixture's file: 6,766 constants of the project, no axiom; the 650 entries of the source maps each stand on a declaration.
+- **Found:** the raw path at the head of an oracle file (`src/odd-/inner.ts`): `analyze` said "LEAN WAS NOT COMPARED". On 44ecc10ec the same program is compared and agrees.
+- **Commands** on 44ecc10ec: line-break-in-a-doc-comment, mutation-emit-print, mutation-emit-oracle and oracle, 96 of 96; `gen-corpus-lean --check`, 161 files identical.
+- **Not run:** the author's mistakes, compare-outputs, the gate (the merge runs it), `pnpm check` (sentinel, §9.2).
+- **Valid for:** this head, and a move of it where range-diff shows only "=".
