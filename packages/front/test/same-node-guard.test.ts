@@ -49,8 +49,12 @@ interface Hit {
 const hitsOf = (file: string, source: string): readonly Hit[] => (file === OWNER ? [] : source.split("\n").filter((line) => COMPARED.test(line)).map((text) => ({ file, text: text.trim() })))
 const isListed = ({ file, text }: Hit): boolean => LISTED.some((entry) => entry.file === file && text.includes(entry.text))
 
+/** The files below `folder`, by their path in it. */
+const filesOf = (folder = ""): readonly string[] =>
+  readdirSync(join(SRC, folder), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesOf(`${folder}${entry.name}/`) : [`${folder}${entry.name}`]))
+
 describe("the place of a node is compared in one helper", () => {
-  const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts")).sort()
+  const files = filesOf().filter((file) => file.endsWith(".ts"))
   const hits = files.flatMap((file) => hitsOf(file, readFileSync(join(SRC, file), "utf8")))
   it("by no other code of the front end", () => {
     expect(hits.filter((hit) => !isListed(hit)).map(({ file, text }) => `${file}: ${text}`)).toEqual([])
