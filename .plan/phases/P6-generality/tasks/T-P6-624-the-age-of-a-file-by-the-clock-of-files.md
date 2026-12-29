@@ -3,7 +3,7 @@ id: T-P6-624
 title: "Two stores of kept results measure the age of a file by the clock of the files, not by that of the process"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-29T12:03Z
 size: S
@@ -47,3 +47,10 @@ A process whose clock is ahead of that of its files drops no kept result.
 
 ### 2026-12-29T12:03Z · obj-O3-375 · filed and claimed
 - Branch `tsl/T-P6-624`.
+
+### 2026-12-29T12:21Z · obj-O3-375 · claimed → review
+- **Done:** `timeOfFiles` (`scripts/lib/file-time.mjs`) writes an empty file into the folder, reads its time and removes it. `pruneRecords` and `prune` measure with it. `startReuse` no longer hands its own clock to `pruneRecords`.
+- **Rows:** one for each store, "nothing is too old / is dropped because the clock of the process is not that of the files". Both are red with the old two files; the rows for what is too old stay as they were.
+- **Run:** `tests/test-record`, `tests/compare-outputs`, `tests/test-reuse`: 397 rows green. Types clean. The gate was not run.
+- **Not changed:** `readUsed` (`scripts/lib/output-store.mjs`) still stamps a used file with the clock of the process. A clock that is ahead keeps that file longer, and drops nothing. The sweeps of old folders in `packages/front/src/specs.ts`, `scripts/lib/qadi-snapshot.mjs` and `scripts/tsl-census.mjs` leave a folder alone while its owner lives.
+- **Landing:** only with the next landing that ends all kept results anyway (instruction 2).
