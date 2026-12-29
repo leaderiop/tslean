@@ -3,7 +3,7 @@ id: T-P6-589
 title: "A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T00:49Z
 size: M
@@ -95,3 +95,34 @@ This replaces "hold in memory" (1, 2) and "takes its place" (4). A mark on disk 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T04:35Z · obj-O3-rev-409 · ready for the last look
+(The amendment above names the reviewer wrongly: he is obj-O7-rev-421, ab8aa09ce4c03d8c2.)
+- **The rule** (`scripts/lib/marks.mjs`): before work is done again, an empty file `<hash of the result>.<time>.<run>` is placed beside the store. A kept result counts only when its run began after every mark on it, not in the same millisecond either. A run takes its own mark away, at a green end that gave what is kept. No list of the ways a run can end is needed.
+- **The unit:** a test file when it is queued, before its first line runs (`run-marks.mjs`, `live-reporter.mjs`); a step; a suite; a program in `compare-outputs`; a question to Lean. The text of `marks.mjs` is in the keys of every store, so all kept results end once with this landing.
+- **Marks and age:** they are dropped after 14 days. Answers of Lean and compared outputs are kept as long as they are used, so a marked one would have counted again. One mark on everything up to that time takes the place of the dropped ones.
+- **Lean:** a forced run sets `TSL_LEAN_PROBE_CACHE=again`: Lean runs, and its answer is compared. Another answer is red and named, and the reuse is off until `on`. An equal one is kept anew.
+- **Forced is decided once** in `run-check.mjs`; the steps beside the tests still see it. The end of a forced check says how many steps, suites and files were taken from records, and is red when that is not 0. It counts its own process only. `90-report-claims` runs `--twice` in the daily check now, as it was meant to.
+
+**Red before.** The rows on 525311b3f: kept-results 18 of 18 (three commands, six ends), step-record 6, suite-record 2, check-order 1, compare-outputs 5. After an ended run the reason was "heavy: REUSED". Not run on the old code: the rows of Lean, which has no mode there that compares, and the rows added after this run.
+
+**Mistakes by hand:** 64, one at a time, none in code that ends processes.
+- 60 are caught, 17 of them only by rows that they asked for.
+- One is caught only together with a second mistake: the red end of a forced check that took a record. It is a net under the rule, and nothing reaches it while the rule holds. With both, the check says "it took 3 steps … THAT IS NOT NOTHING" and is red.
+- One is harmless: the mark on everything is written again though nothing has changed.
+- One showed a line without effect in `test-reuse.mjs`, which is gone.
+- One is caught by no row: the key of `compare-outputs` without the text of `marks.mjs`.
+
+**What it costs**
+- A green forced check: about 130 ms of processor time for each question to Lean, for its key twice; a mark 0.1 ms. By calculation about 700 questions in a check, so near 90 s of about 10,000 s. A whole check before and after was not measured.
+- An ended daily check: only what was running. By the times in the records typically 4 to 8 files, 60 to 120 s; the worst case, the 8 longest at once, about 3,050 s; and the steps that ran, and suites that are put together again.
+
+**Does Lean answer the same each time?** 76 of the 302 files that ask it, twice with `again` on a store of their own: 175 answers compared at a load of 45 to 66, none different; 664 of 664 tests green both times.
+
+**Limits**
+- A run of a file whose list of inputs nobody knows yet has no place for a mark. A second run of it at the same time is not covered; its record is marked at a red end.
+- A vitest that lives on after a SIGKILL of its queue and ends a file green takes the mark of that file away. The file was green and compared; the mark on the suite stays.
+
+**Runs on c79f1f5e7:** the changed test files with blocking-calls-guard, vitest-projects, declared-inputs, gate-readers and memory-scope: 15 files, 920 of 920 green; the typecheck is green. Not run: the whole suites, `pnpm check`.
+
+**Lands** with T-P6-590 and T-P6-591 in gate B, so that the kept results end once.
