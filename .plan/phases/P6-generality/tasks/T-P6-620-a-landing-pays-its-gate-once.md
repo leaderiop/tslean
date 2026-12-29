@@ -73,3 +73,9 @@ From the records of single test files, 29 December 01:23 to about 12:30, 16 work
 - **PROTOCOL §5:** a task is claimed when the work on it starts, not in advance.
 - The scripts are drafts in `~/.local/state/tslean-drafts/T-P6-620/`.
 - Criteria 2 and 3 fall away with the repair: nothing of the gate has changed.
+
+### 2026-12-29T11:39Z · obj-O3-375 · the corrections of the review
+- **"92 % had to run by that rule" is too strong.** The rule asked for it, but for about 5 to 6 % of the repeats by too wide a list. The ten test files with `reads: TOOLS` in `scripts/lib/declared-inputs.mjs` count all of `scripts/`. They ran again for 4,108 s; in 3,359 s of that nothing had changed that their imports or the commands they start can reach (the reviewer's reading of imports, not a run). `drt-mutation-key.test.ts` copies all of `scripts/lib` and adds a few hundred seconds. A narrower list is a small change, and the spoiled view of T-P6-409 turns red when it leaves something out. The coordinator decides where it goes.
+- **The red repeats by seconds:** 64 of 1,163 runs are 5.5 %, but 10 % of the time (31,919 of 320,528 s), since most of these runs are cheap checks. After a red run 31 % of the repeats were red again.
+- **"For the same landing" is not shown.** 57 % is for the same agent and check. For the same worktree and check it is 35 %.
+- **About 12 % of the repeated seconds of the gates** are checks that are no test files. Nobody has looked at them.
