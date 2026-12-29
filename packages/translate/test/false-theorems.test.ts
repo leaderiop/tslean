@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
+import { onDemand } from "../../../tests/support/asked-rows.ts"
 import { THEOREMS } from "./fixtures/false-theorems/theorems.ts"
 import type { Theorem } from "./fixtures/false-theorems/theorems.ts"
 import { prove, theoremFault, wrongTheorems } from "./support/false-theorems.ts"
@@ -23,10 +24,6 @@ const STUDY = [
   "toFixed", "toString", "join", "json_fraction", "locale_zero", "json_order", "json_indent_order", "keys_order", "function_text", "frozen",
 ]
 
-let extracted: Extracted
-let rows: readonly TheoremRow[]
-let probes: readonly TheoremRow[]
-
 /** Statements about a function that answers 0, tried beside the others: what the prover says of a proof that does not hold. */
 const PROBES: readonly Case[] = [
   { id: "true_in_node", says: 0, proof: "rfl", name: "readZero" },
@@ -48,7 +45,7 @@ const PROBES: readonly Case[] = [
 type Functions = Readonly<Record<string, (...given: readonly unknown[]) => unknown>>
 
 /** The program of a theorem, run by Node. */
-async function runOf(key: string, calls: readonly OutsideCall[]): Promise<{ readonly run: Run; readonly excused: boolean }> {
+async function runOf(extracted: Extracted, key: string, calls: readonly OutsideCall[]): Promise<{ readonly run: Run; readonly excused: boolean }> {
   const [, file, name, called] = /^(.+)#(\w+)( called)?$/.exec(key)!
   const call = called === undefined ? undefined : calls.find((c) => c.file === file && c.name === name)
   if (called !== undefined && call === undefined) throw new Error(`outside/callers.ts has no call of ${key}`)
@@ -67,32 +64,37 @@ const caseOf = async (theorem: Theorem, { run, excused }: Awaited<ReturnType<typ
   control: await inNode<Functions>(`${DIR}/src/controls.ts`, (controls) => controls[theorem.control.name]!(...(theorem.control.given ?? []))),
 })
 
-beforeAll(async () => {
-  extracted = await translated(join(DIR, "tsconfig.json"), REPO)
+/** The first row that asks waits for Node and for Lean. */
+const LONG = 900_000
+
+const proved = onDemand(async (): Promise<{ readonly rows: readonly TheoremRow[]; readonly probes: readonly TheoremRow[] }> => {
+  const extracted = await translated(join(DIR, "tsconfig.json"), REPO)
   const calls = await callsOf(`${UNSOUND}/outside/callers.ts`)
-  const runs = await Promise.all(THEOREMS.map((t) => runOf(t.program, calls)))
+  const runs = await Promise.all(THEOREMS.map((t) => runOf(extracted, t.program, calls)))
   const lean = await evaluate(extracted, runs.map((r) => r.run), "FalseTheoremPrograms")
   const all = await prove(extracted, [...(await Promise.all(THEOREMS.map((t, i) => caseOf(t, runs[i]!, lean.get(t.program)!)))), ...PROBES])
-  rows = all.slice(0, THEOREMS.length)
-  probes = all.slice(THEOREMS.length)
-}, 900_000)
+  return { rows: all.slice(0, THEOREMS.length), probes: all.slice(THEOREMS.length) }
+})
 
 describe("the false statements that Lean proved", () => {
-  it("no proof holds any more, or the open task of its program is listed", () => {
+  it("no proof holds any more, or the open task of its program is listed", async () => {
+    const { rows } = await proved()
     const { unlisted } = wrongTheorems(rows, EXPECTED)
     expect(unlisted).toEqual([])
-  })
+  }, LONG)
 
-  it("a listed program has its false theorem still", () => {
+  it("a listed program has its false theorem still", async () => {
+    const { rows } = await proved()
     const { passing } = wrongTheorems(rows, EXPECTED)
     expect(passing, `remove these from ${UNSOUND}/expected-failures.json`).toEqual([])
-  })
+  }, LONG)
 
-  it("without the list, each program that is wrong today fails with its theorem", () => {
+  it("without the list, each program that is wrong today fails with its theorem", async () => {
+    const { rows } = await proved()
     const listed = new Set(Object.values(EXPECTED).flat())
     const wrong = THEOREMS.filter((t) => listed.has(t.program)).map((t) => `${t.id} (${t.program}): the false theorem is proved`)
     expect(wrongTheorems(rows, {}).unlisted.map((r) => r.slice(0, r.indexOf(". Node:")))).toEqual(wrong)
-  })
+  }, LONG)
 
   it("each statement has a name of its own, and all 26 of the study are here", () => {
     expect(new Set(THEOREMS.map((t) => t.id)).size).toBe(THEOREMS.length)
@@ -102,7 +104,8 @@ describe("the false statements that Lean proved", () => {
 })
 
 describe("the prover", () => {
-  it("a proof that holds, one that does not, one that is left out, one that is no Lean, and a function that is not there", () => {
+  it("a proof that holds, one that does not, one that is left out, one that is no Lean, and a function that is not there", async () => {
+    const { probes } = await proved()
     expect(probes.map((p) => [p.program.key, p.theorem, p.control, p.claimIsFalse, p.controlIsTrue])).toEqual([
       ["true_in_node", "proved", "proved", false, true],
       ["wrong_proof", "not proved", "not proved", true, false],
@@ -110,7 +113,7 @@ describe("the prover", () => {
       ["no_lean", "not proved", "not proved", false, true],
       ["no_function", "refused", "proved", false, true],
     ])
-  })
+  }, LONG)
 
   it("a proof counts when it needs the standard axioms at most", () => {
     const output = ["p.lean:1:0: info: 'a' does not depend on any axioms", "'b' depends on axioms: [propext,", " Classical.choice,", " Quot.sound]", "'c' depends on axioms: [propext, sorryAx]", "'d' depends on axioms: [c._native.native_decide.ax_1]", "error: unknown constant 'e'"].join("\n")

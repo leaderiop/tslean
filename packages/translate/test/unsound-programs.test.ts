@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
+import { onDemand } from "../../../tests/support/asked-rows.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
 import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
@@ -80,17 +81,12 @@ async function judged(suite: Suite, extracted: Extracted, closed: readonly Progr
   }))
 }
 
-/** What the rows below read is made for the first of them that asks and kept for the others: a row that reads none of it does not wait (T-P6-621). */
-const once = <T>(make: () => Promise<T>): (() => Promise<T>) => {
-  let made: Promise<T> | undefined
-  return () => (made ??= make())
-}
 /** The first row that asks waits for Node and for Lean. */
 const LONG = 900_000
 
-const extractedOnce = once(() => translated(join(DIR, "tsconfig.json"), REPO))
+const extractedOnce = onDemand(() => translated(join(DIR, "tsconfig.json"), REPO))
 
-const judgedOnce = once(async () => {
+const judgedOnce = onDemand(async () => {
   const closed = await closedPrograms(suite)
   const called = await callsOf(`${DIR}/outside/callers.ts`)
   const closedApart = await Promise.all(apart.map(([suite]) => closedPrograms(suite)))

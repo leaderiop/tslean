@@ -17,3 +17,11 @@ export function askedRows<T>(items: readonly T[], title: (item: T, at: number) =
   }
   return items.filter((_, at) => asked.has(titles[at]!))
 }
+
+/** What several rows of a file read: made for the first of them that asks and kept for the others, so a run of a row that reads none of it does not
+ * wait (T-P6-621). A preparation that fails is not tried again: each row that asks is red with its error, as after a `beforeAll`. Each row that asks
+ * needs the time limit of the preparation, because each can be the first. */
+export function onDemand<T>(make: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | undefined
+  return () => (made ??= make())
+}

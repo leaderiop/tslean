@@ -10,6 +10,7 @@ import type { OracleEntry, OraclePortOp } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, EFFECT_NO_CODEC, NEVER_MODEL } from "../src/types.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
+import { onDemand } from "../../../tests/support/asked-rows.ts"
 import { leanBuild } from "./support/lean-probe.ts"
 import { startOracle } from "./support/oracle-process.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
@@ -361,7 +362,7 @@ describe("Effect oracle (T-P5-14): the native oracle agrees with Node's runEffec
     expect(await agree("v:apps/workflow-effect-rows.ts#allRow", [3, "x"])).toEqual({ success: { arr: [{ int: "3" }, "x"] } })
   }, 120000)
 
-  it("typed failure: the program's own `Effect.fail`, a stub's `fail` reply, a tagged union at `E`", async () => {
+  const failures = onDemand(async () => {
     expect(await agree("v:apps/service-port.ts#activate", ["u2"], [db(ok(user(false))), audit(ok(true))])).toEqual({ failure: "InactiveUser" })
     expect(await agree("v:apps/service-port.ts#activate", ["u3"], [db(ok(user(true))), audit(ok(false))])).toEqual({ failure: "InactiveUser" })
     expect(await agree("v:apps/class-service-port.ts#lookupName", ["b"], [{ key: "qadi/Directory", ops: { findUser: [{ k: "fail", error: "no such user" }] } }])).toEqual({ failure: "no such user" })
@@ -371,22 +372,26 @@ describe("Effect oracle (T-P5-14): the native oracle agrees with Node's runEffec
     }
     // `catchTag` handles `NotFound` (a success), and lets `TooLarge` through (a failure).
     expect(await agree("v:apps/workflow-effect-rows.ts#catchTagRow", [0])).toEqual({ success: { int: "0" } })
-  }, 120000)
+  })
+  it("typed failure: the program's own `Effect.fail`, a stub's `fail` reply, a tagged union at `E`", failures, 120000)
 
-  it("defect: a stub's `die` reply is a defect on both sides, never a typed failure, and stops the run", async () => {
+  const defects = onDemand(async () => {
     expect(await agree("v:apps/service-port.ts#activate", ["u1"], [db(ok(user(true))), audit({ k: "die", defect: "boom" })])).toEqual({ defect: "boom" })
     expect(await agree("v:apps/service-port.ts#activate", ["u1"], [db({ k: "die", defect: { code: 7 } }), audit(ok(true))])).toEqual({ defect: { rec: [["code", { int: "7" }]] } })
     expect(await agree("v:apps/payment-port.ts#checkout", ["p1", { charges: [], payments: [] }, 12], [{ key: "Gateway", ops: { charge: [{ k: "die", defect: "gateway down" }] } }])).toEqual({ defect: "gateway down" })
-  }, 120000)
+  })
+  it("defect: a stub's `die` reply is a defect on both sides, never a typed failure, and stops the run", defects, 120000)
 
-  it("a swap of the failure and defect channels in the oracle answer is a disagreement on every failure and defect case", () => {
+  it("a swap of the failure and defect channels in the oracle answer is a disagreement on every failure and defect case", async () => {
+    await failures()
+    await defects()
     const channelled = compared.filter((c) => { const k = Object.keys(c.lean as object)[0]; return k === "failure" || k === "defect" })
     expect(channelled.length).toBeGreaterThanOrEqual(10)
     for (const c of channelled) {
       expect(c.lean).toEqual(c.node)
       expect(swapChannels(c.lean)).not.toEqual(c.node)
     }
-  })
+  }, 120000)
 
   it("scripted rows: the calls Node made answer as the default did; a call with another argument list is named, never answered", async () => {
     const key = "v:apps/service-port.ts#activate"

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFile
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { onDemand } from "./support/asked-rows.ts"
 import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-621: what `askedRows` gives a shared preparation, in a run of vitest of its own over a small file. */
@@ -56,5 +57,21 @@ describe("a shared preparation makes what the rows of a run ask for", () => {
     ["a row elsewhere: nothing is prepared", ["-t", "reads nothing"], "", 1],
   ] as const)("%s", { timeout: 60_000 }, (_, args, made, passed) => {
     expect(run(...args)).toEqual([made, passed])
+  })
+})
+
+describe("what several rows read is made on demand", () => {
+  it("not before a row asks, and once for all of them", async () => {
+    let made = 0
+    const value = onDemand(async () => ({ at: ++made }))
+    expect(made).toBe(0)
+    const [first, second] = await Promise.all([value(), value()])
+    expect([made, second === first, (await value()) === first]).toEqual([1, true, true])
+  })
+  it("a preparation that fails is red for each row that asks, and is not tried again", async () => {
+    let tried = 0
+    const value = onDemand(async () => { throw new Error(`try ${++tried}`) })
+    for (const _ of [1, 2]) await expect(value()).rejects.toThrow("try 1")
+    expect(tried).toBe(1)
   })
 })
