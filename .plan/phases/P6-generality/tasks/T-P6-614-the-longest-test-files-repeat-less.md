@@ -51,6 +51,7 @@ touches:
   - "tests/translate-front-free-guard.test.ts"
   - "vitest.config.ts"
   - "tests/source-rows-guard.test.ts"
+  - ".reports/tsl/verify/report.json"
 kpis: []
 adrs: []
 evidence: []
