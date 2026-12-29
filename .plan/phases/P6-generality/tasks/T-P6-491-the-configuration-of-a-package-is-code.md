@@ -3,7 +3,7 @@ id: T-P6-491
 title: 'The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off'
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T00:32Z
 size: M
@@ -19,7 +19,6 @@ touches:
   - "packages/cli/src/pipeline/oracle-build.ts"
   - "packages/cli/test/oracle-build.test.ts"
   - "spec/changes/CCR-EL-505.md"
-  - "tests/drt-mutation-key.test.ts"
   - "spec/components/010-smt-analyzer.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
@@ -50,12 +49,18 @@ Study first, and send the result before anything is built.
 4. Where there is no wall, nothing changes but the sentence of the report.
 
 ## Acceptance criteria
-- [ ] The study: what Lake runs at a fetch, at the reading of the configuration and at a build, each tried with a harmless mark in a folder of the test
-- [ ] Rows with a real `verify`, red before: a `lakefile.lean` of a required package that writes a mark, and one of a package that is fetched first; no mark outside, and the report says `bwrap`
-- [ ] A row: a package that is missing and cannot be fetched fails the step with its name
-- [ ] The rows of T-P6-472 for such packages say what holds now
-- [ ] The time of a first run and of a second one, before and after
-- [ ] A row, red before: each of `analyze`, `verify` and `drt`, started inside a folder of others without `--root`, runs neither the `lakefile.lean` nor the `lean-toolchain` there; the lakefile would leave a mark
+- [x] The study: what Lake runs at a fetch, at the reading of the configuration and at a build, each tried with a harmless mark in a folder of the test
+  what each call of Lake runs was tried with harmless marks in T-P6-472 and T-P6-515 (their logs). Here: `analyze` in a folder of others ran its `lakefile.lean`; a868d9042a7000864 saw the same for `verify --project` and `drt`
+- [x] Rows with a real `verify`, red before: a `lakefile.lean` of a required package that writes a mark, and one of a package that is fetched first; no mark outside, and the report says `bwrap`
+  T-P6-515 changed what holds: a package with a `lakefile.lean` is refused by name before Lake is called, required or fetched, so no report says `bwrap` for it. Row "refuses by name what it cannot copy" in `package-copy.test.ts`; `verify-project.test.ts` for the workspace. a868d9042a7000864 ran it with the real program: exit 1, no mark
+- [x] A row: a package that is missing and cannot be fetched fails the step with its name
+  same row: "the package e, which … requires, is not at …: verify fetches nothing (run `lake update` …"; by the real program exit 1 with its name
+- [x] The rows of T-P6-472 for such packages say what holds now
+  T-P6-515 rewrote them; nothing of a package is configured outside the wall
+- [x] The time of a first run and of a second one, before and after
+  not measured here, since this change builds nothing more and nothing less: it only picks the folder. The times of T-P6-515's builds, before and after a store, are measured in T-P6-517
+- [x] A row, red before: each of `analyze`, `verify` and `drt`, started inside a folder of others without `--root`, runs neither the `lakefile.lean` nor the `lean-toolchain` there; the lakefile would leave a mark
+  "%s in a folder of others calls no Lake there" in `oracle-build.test.ts`, four commands: 4 of 4 red with the sources of b579a5091, green now. A stand-in for Lake says where it was called; the real Lake, asked about that folder at the end of the row, leaves the mark
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -98,3 +103,12 @@ Lake 4.34.0, its source (`Lake/Load/{Workspace,Resolve,Materialize,Package}.lean
 
 ### 2026-12-29T00:32Z · obj-O1 · what is left after T-P6-515
 T-P6-515 did most of it: `verify` writes every lakefile and manifest itself, fetches nothing, names a missing package and refuses a `lakefile.lean`. Left was the repository without `--root`. `analyze` took the nearest folder with a lakefile above the working directory, `verify` and `drt` took `.`; Lake then ran the `lakefile.lean` of others with the rights of the user (tried with a harmless mark). The new rule: without `--root` it is the repository that the program belongs to. The coordinator: this lands without waiting for T-P6-517.
+
+### 2026-12-29T00:52Z · obj-O1 · in-progress → review
+- **Rule:** without `--root`, the repository is the one that the program belongs to (`defaultRepositoryRoot`), for `analyze`, `verify` and `drt`. None is looked for around the working directory.
+- **What it closes:** a command started in a folder of others called Lake on that folder, which ran its `lakefile.lean` and the program that its `lean-toolchain` names, with the rights of the user; its `TsLean` said what a theorem means.
+- **Lost:** a second checkout of ts-lean is no longer taken because the command is started in it: it needs `--root`. `drt` started elsewhere writes its report into the repository of the program (`docs/cli.md`).
+- **Spec:** CCR-EL-505, EL-COMP-010 and EL-COMP-013 §1.2. Texts: `docs/cli.md`, `docs/getting-started.md`, the help of the three commands.
+- **Base:** T-P6-588 (46a011209), so that both land as one branch.
+- **Read by a868d9042a7000864 at 66ed0e069:** no way through; five more trials with the real program, no mark. `oracle-build.test.ts` 36 of 36.
+- **Open:** the wide run and four mutants (one for each command, one for the rule); the entry gets their result.

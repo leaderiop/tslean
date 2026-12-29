@@ -24,9 +24,10 @@ pnpm ts-lean --help
 ```
 
 Run every command below from the repository root. The repository that provides the
-TsLean library is the one that this `ts-lean` belongs to, wherever you start it.
-`--root` names another one: only one that you trust, since its `lakefile` and its
-`lean-toolchain` are run with your rights.
+TsLean library is the one that this `ts-lean` belongs to, wherever you start it: a
+Lake project in the folder of somebody else is never taken for it, because Lake runs
+its `lakefile.lean` with your rights as soon as it reads the project. `--root` names
+another repository; name only one that you trust.
 
 ## 1. Write a TypeScript project
 
