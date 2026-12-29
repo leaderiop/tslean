@@ -2660,7 +2660,7 @@ class ModuleInitAnalysis {
 
   /** The places where the program makes the name under which a read gives Function, and those of which the source does not show that they do not. */
   private textPlaces(): TextPlaces {
-    return new TextMakers([...this.files.values()], {
+    return TextMakers.find([...this.files.values()], {
       constantAt: (name) => this.constValues(name),
       stringKeys: (key) => this.stringKeys(key),
       isGlobal: (name) => {
@@ -2677,8 +2677,14 @@ class ModuleInitAnalysis {
         const type = certain(() => this.adapter.typeAt(node))
         return type !== undefined && certain(() => this.adapter.unionParts(type)).some((part) => certain(() => this.adapter.callSignatures(part).length + this.adapter.constructSignatures(part).length > 0))
       },
+      isOfCode: (name) => {
+        const symbol = certain(() => this.adapter.symbolAt(name))
+        const declared = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol))
+        const files = declared.map((declaration) => certain(() => this.adapter.sourceFileOf(declaration))?.fileName ?? "")
+        return files.length > 0 && files.every((file) => (this.files.has(file.toLowerCase()) && !/\.json$/i.test(file)) || declarationPackage(this.adapter, file) !== undefined)
+      },
       movedToAConstructor: movedToAConstructor(this.program),
-    }).find()
+    })
   }
 
   /** Every declaration of the member `name` of the value `owner` is one that `counts`, and there is one. */

@@ -337,10 +337,11 @@ where that text can come from, asked of every place in the code of the project (
 - *Everything else is open: the entry names the place, and the claims rest on it.* A form, a member or a global that is in no list is open, one that a new version brings too. So
   are: a member under a key that the source does not show, for it can be `join`; a function or a class whose source has the word, and
   each class into which the compiler can write a constructor: one with a field where the target is below ES2022 or `useDefineForClassFields` is off, with a private member below ES2022,
-  with a decorated member below ESNext; `JSON.parse` of a text that is not shown; `import.meta`; an import of a module of Node, of data, with attributes, of a computed name, or of a name that
-  begins with `#`, which `package.json` gives to any file. And wherever a function of the program can get a message of the engine, which can have the word: a `catch` with a variable, `.catch`,
+  with a decorated member below ESNext or with that option off; `JSON.parse` of a text that is not shown; `import.meta`; an import of a module of Node, of data, with attributes, of a computed name, of a name that
+  begins with `#`, which `package.json` gives to any file, or of a name for which the project has only a declaration (`d.d.ts`, `declare module`), which can stand beside data. And wherever a function of the program can get a message of the engine, which can have the word: a `catch` with a variable, `.catch`,
   the second function of `.then`, `allSettled`; `Promise` or `x.constructor` as a value, and `all`, `any`, `race` or `try` that is read and not called, for they hand what was
-  thrown to the class that they are called on (`new Promise(…)`, `Promise.all(…)`, a comparison and `x.constructor.name` are harmless); the name `prepareStackTrace`; and `Symbol.for` of a
+  thrown to the class that they are called on (`new Promise(…)`, `Promise.all(…)`, a comparison and `x.constructor.name` are harmless); each place that makes the name `prepareStackTrace` or is not shown not to, which is
+  asked as for the word, for V8 gives each error to a function that `Error` has under it; and `Symbol.for` of a
   text that has "inspect" in it or is not shown, for `console` calls a method under such a symbol with the `inspect` of Node.
 
 Where no place makes the word, the entry reads: "The read at … gives no member that its object has only from its prototype, such as `constructor`, and nothing of

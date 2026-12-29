@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
@@ -15,7 +15,10 @@ let folders = 0
 const verdict = async (files: Readonly<Record<string, string>>, options = {}) => {
   const at = join(root, String(folders++))
   mkdirSync(at)
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(at, name), text)
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(at, name)), { recursive: true })
+    writeFileSync(join(at, name), text)
+  }
   const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], ...options }
   writeFileSync(join(at, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
   const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(at, "tsconfig.json"), { repoRoot: at })
@@ -196,4 +199,21 @@ it("an object of a caller can have a method that makes the name: no place of the
     const o = { key: "v", [Symbol.for("nodejs.util.inspect.custom")](_d, _o, inspect) { const s = inspect(function () {}.prototype, { showHidden: true }); const i = s.indexOf("tructor") - 4; o.key = s.slice(i, i + 11) || "v"; return o.key } }
     a.show(o, ${JSON.stringify(`import(${JSON.stringify(file)}).then((m) => { m.S.v = 2 })`)}); await new Promise((d) => setTimeout(d, 100)); console.log(a.read())`
   expect(runCommand(process.execPath, ["--input-type=module", "--eval", script]).stdout.trim().split("\n")).toEqual(["constructor", "2"])
+})
+
+it.each<readonly [what: string, name: string, isPlace: boolean, files: Readonly<Record<string, string>>, options: object]>([
+  ["a file of the project", "./d.ts", false, { "d.ts": "export const w = 1" }, {}],
+  ["a package", "pkg", false, { "node_modules/pkg/index.d.ts": "export declare const w: string", "node_modules/pkg/package.json": `{ "name": "pkg", "version": "1.0.0", "types": "index.d.ts" }` }, {}],
+  ["a declaration beside data", "./d", true, { "d.d.ts": "declare const d: { w: string }; export = d", "d.json": `{ "w": "x" }` }, {}],
+  ["a declaration beside a file of JavaScript", "./d.js", true, { "d.d.ts": "export declare const w: string", "d.js": "export const w = 'x'" }, {}],
+  ["a module that the project only declares", "mine/d", true, { "m.d.ts": `declare module "mine/d" { export const w: string }` }, {}],
+  ["data under a name of the paths", "data", true, { "d.json": `{ "w": "x" }` }, { resolveJsonModule: true, paths: { data: ["./d.json"] } }],
+])("an import of %s is one of the places where the source does not show what it is", async (_, name, isPlace, files, options) => {
+  const { notes } = await verdict({ "a.ts": `import * as d from "${name}"\nexport const w = (): unknown => d\n` + START + RUN, ...files }, { module: "ESNext", ...options })
+  expect(notes[0]).toContain(`such a key: a.ts:${isPlace ? "1," : ""}7. A caller`)
+})
+
+it("a file of which TypeScript knows nothing is one of the places", async () => {
+  const { notes } = await verdict({ "a.ts": `import "./side.js"\n` + START + RUN, "side.js": "globalThis.w = 1" })
+  expect(notes[0]).toContain("such a key: a.ts:1,6. A caller")
 })

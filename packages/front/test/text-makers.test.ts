@@ -228,6 +228,11 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a method that console calls, by a name in parts": [`let out = ""; class C {}; const key = ["nodejs", "util", "inspect", "custom"].join("."); const log = process.stdout.write; process.stdout.write = () => true; console.log({ [Symbol.for(key)]: (_d: number, _o: unknown, inspect: any) => { out = inspect(C.prototype, { showHidden: true }); return "" } }); process.stdout.write = log; const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", `for`],
   "a method that console calls, by a pattern": [`let out = ""; class C {}; const { for: f } = Symbol; const log = process.stdout.write; process.stdout.write = () => true; console.log({ [f("nodejs.util.inspect.custom")]: (_d: number, _o: unknown, inspect: any) => { out = inspect(C.prototype, { showHidden: true }); return "" } }); process.stdout.write = log; const i = out.indexOf("tructor") - 4; all.push(out.slice(i, i + 11))`, true, "open", `for: f`],
   "a symbol of the program": [`all.push(String(Symbol.for("a/b").description))`, false, "cannot"],
+  "a function that gets each error, under a name in parts": [`let out = ""; (Error as any)["prepare" + "StackTrace"] = (e: Error) => { out ||= e.message; return "" }; const p: any = new Promise(() => new (1 as any)()); p.then(() => 1, () => 1); void new Error("x").stack; delete (Error as any)["prepare" + "StackTrace"]; all.push(out)`, false, "open", `"prepare" + "StackTrace"`],
+  "a function that gets each error, under a name that a function completes": [`const hook = (s: string): string => s + "StackTrace"; (Object.getPrototypeOf(TypeError) as any)[hook("prepare")] = (e: Error) => { all.push(e.message); return "" }; void new Error("x").stack; delete (Error as any)[hook("prepare")]`, false, "open", `s + "StackTrace"`],
+  "a function that gets each error, under a name that no place shows": [`const o: any = {}; const full = (c: string): string => c + "epareStackTrace"; o[full(String.fromCharCode(112, 114))] = 1; all.push(Object.keys(o)[0]!)`, false, "open", `c + "epareStackTrace"`],
+  "a first letter that no place shows": [`const full = (c: string): string => c + "onstructor"; all.push(full(String.fromCharCode(99)))`, true, "open", `c + "onstructor"`],
+  "one letter for two in a comment of a function": [`const f = (): number => /* con\ufb06ructor */ 1; const s = String(f).toUpperCase().toLowerCase(); const i = s.indexOf("tructor") - 4; all.push(s.slice(i, i + 11))`, true, "made", "String(f)"],
   "a text of each error": [`let out = ""; (Error as any).prepareStackTrace = (e: Error) => { out ||= e.message; return "" }; const p = Promise.reject(new Error("a")); p.then(() => 1, () => 1); void new Error("x").stack; all.push(out)`, false, "open", `prepareStackTrace`],
   "the address of a module": [String.raw`all.push((import.meta as any).resolve("./con\tstructor").split("/").at(-1))`, true, "open", `import.meta`],
   "a global under a text": [String.raw`all.push(new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!)`, true, "open", `globalThis`],
@@ -280,7 +285,9 @@ async function find(programs: Readonly<Record<string, string>>, folder: string, 
       const type = adapter.typeAt(node)
       return type !== undefined && adapter.callSignatures(type).length + adapter.constructSignatures(type).length > 0
     }
-    const { made, open } = new TextMakers([file], { constantAt, stringKeys, isGlobal, isOfLibrary, isFunction, movedToAConstructor: new Set(moved) }).find()
+    // The rows load data and modules of Node only. (Which file a name comes to is asked in `keys-that-a-caller-decides.test.ts`.)
+    const isOfCode = (): boolean => true
+    const { made, open } = TextMakers.find([file], { isOfCode, constantAt, stringKeys, isGlobal, isOfLibrary, isFunction, movedToAConstructor: new Set(moved) })
     const text = (node: Node): string => file.text.slice(node.pos, node.end).trim()
     return [name, { made: made.map(text), open: open.map(text) }]
   })))
@@ -342,6 +349,7 @@ it("the target and the options say for what the compiler writes a constructor", 
   expect(moved({ target: 9 })).toEqual(["decorator"])
   expect(moved({ target: 9, useDefineForClassFields: false })).toEqual(["field", "decorator"])
   expect(moved({ target: 99 })).toEqual([])
+  expect(moved({ target: 99, useDefineForClassFields: false })).toEqual(["field", "decorator"])
 })
 
 it("a form that nobody has looked at is open", () => {

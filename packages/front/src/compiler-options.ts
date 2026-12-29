@@ -105,7 +105,7 @@ export function movedToAConstructor(program: { getCompilerOptions(): object }): 
     // ScriptTarget.ES2022 is 9, ESNext is 99.
     ...(target < 9 || fieldsDefined(options) !== true ? ["field" as const] : []),
     ...(target < 9 ? ["private" as const] : []),
-    ...(target < 99 ? ["decorator" as const] : []),
+    ...(target < 99 || fieldsDefined(options) !== true ? ["decorator" as const] : []),
   ])
 }
 

@@ -22,16 +22,18 @@ import { children, isAssignmentTarget, isFunctionLike, outermost, same, storedIn
  * No answer "it cannot" rests on a type, for a cast can claim any.
  */
 const WORD = "constructor"
+/** The engine calls a function that `Error` has under this name with each error, and so with a message that it wrote, which can have the word. Where a program can get this name
+ * from is the same question, so it is asked in the same way; the answer is never more than "open". */
+const NAME_OF_A_HOOK = "prepareStackTrace"
 const fold = (text: string): string => text.toUpperCase().toLowerCase()
-/** The word in the text of a file, in any letters that {@link fold} makes into it. */
-const IN_A_SOURCE = /con(?:st|[\ufb05\ufb06])ructor/giu
+/** A word in the text of a file, in any letters that {@link fold} makes into it. */
+const inASource = (word: string): RegExp => new RegExp(word.replace("st", "(?:st|[\ufb05\ufb06])"), "giu")
 
 /** How far into the word a text can have come at its end, one bit for each number of letters. */
 type State = number
 const START: State = 0
-const DONE: State = 1 << WORD.length
-/** After any text that does not have the word. */
-const ANYWHERE: State = DONE - 2
+/** The whole word was there: a bit that the length of no word asked for here comes to. */
+const DONE: State = 1 << 30
 const isDone = (state: State): boolean => (state & DONE) !== 0
 
 /** What stands for a text that the source does not show: any text without the word, or one of the texts that the program writes. With the
@@ -75,6 +77,8 @@ export interface MakerFacts {
   readonly isOfLibrary: (name: Node) => boolean
   /** The type of the node says that it is a function. Only for the answer that a place makes the word. */
   readonly isFunction: (node: Node) => boolean
+  /** What the text of an import names is a file of code: one of the program, or one of a package. A file of the project that only declares can stand beside data. */
+  readonly isOfCode: (name: Node) => boolean
   /** For what the compiler may write a constructor into a class. */
   readonly movedToAConstructor: ReadonlySet<MovedToAConstructor>
 }
@@ -107,15 +111,28 @@ export class TextMakers {
   readonly #afterWritten = new Map<State, State>()
   readonly #shown = new Map<Node, Shown | undefined>()
 
-  constructor(files: readonly SourceFile[], facts: MakerFacts) {
+  /** In small letters. */
+  readonly #word: string
+  /** After any text that does not have the word. */
+  readonly #anywhere: State
+
+  private constructor(files: readonly SourceFile[], facts: MakerFacts, word: string) {
     this.#files = files
     this.#facts = facts
+    this.#word = fold(word)
+    this.#anywhere = (1 << word.length) - 2
   }
 
-  find(): TextPlaces {
+  static find(files: readonly SourceFile[], facts: MakerFacts): TextPlaces {
+    const { made, open } = new TextMakers(files, facts, WORD).#find()
+    const hook = new TextMakers(files, facts, NAME_OF_A_HOOK).#find()
+    return { made, open: [...new Set([...open, ...hook.made, ...hook.open])] }
+  }
+
+  #find(): TextPlaces {
     const nodes: Node[] = []
     const made: Node[] = []
-    const open: Node[] = this.#files.flatMap(functionsWithTheWord)
+    const open: Node[] = this.#files.flatMap((file) => functionsWith(file, inASource(this.#word)))
     this.#hasSource = open.length > 0
     for (const file of this.#files) {
       const queue = children(file)
@@ -146,12 +163,11 @@ export class TextMakers {
   /** Every form of code has a line here or in {@link hasNoNewText}; one that has none is open. */
   #judge(at: Node): Answer {
     const text = textIn(at)
-    if (text !== undefined && hasWord(text)) return !isOnlyRead(at) ? "made" : isAccessed(at) && !isNoMoreThanAsked(outermost(at.parent!)) ? "open" : "harmless"
-    if (text !== undefined && ENGINE_CALLS.test(text)) return "open"
-    if (text !== undefined && isLoaded(at)) return isOfNode(text) || LOADS_DATA.test(text) ? "open" : "harmless"
+    if (text !== undefined && hasWord(text, this.#word)) return !isOnlyRead(at) ? "made" : isAccessed(at) && !isNoMoreThanAsked(outermost(at.parent!)) ? "open" : "harmless"
+    if (text !== undefined && isLoaded(at)) return isOfNode(text) || LOADS_DATA.test(text) || !this.#facts.isOfCode(at) ? "open" : "harmless"
     if (this.#hasSource && turnedIntoText(at).some((from) => this.#facts.isFunction(from))) return "made"
     const shown = COMPUTES.has(at.kind) ? this.#computes(at) : undefined
-    if (shown !== undefined && hasWord(shown.is)) return "made"
+    if (shown !== undefined && hasWord(shown.is, this.#word)) return "made"
     if (shown?.isSure === true && typeof shown.is !== "object") return "harmless"
     switch (at.kind) {
       case SyntaxKind.Identifier:
@@ -275,7 +291,7 @@ export class TextMakers {
   /** The call is one of the places itself, and is named once. */
   #isMadeBy(call: Node | undefined): boolean {
     const shown = call === undefined ? undefined : this.#computes(call)
-    return shown !== undefined && hasWord(shown.is)
+    return shown !== undefined && hasWord(shown.is, this.#word)
   }
 
   #seam(after: (unknown: Unknown) => State): Answer {
@@ -283,7 +299,7 @@ export class TextMakers {
     return isDone(after("written")) ? "made" : "open"
   }
   #joined(by: Node): Answer {
-    if (!isDone(this.#throughUnknown(this.#after(ANYWHERE, by, "any"), "any"))) return "harmless"
+    if (!isDone(this.#throughUnknown(this.#after(this.#anywhere, by, "any"), "any"))) return "harmless"
     return isDone(this.#listed((state) => this.#after(state, by, "written"))) ? "made" : "open"
   }
   /** The state after a list of texts that the program writes, in any order and number, with something `between` two of them. */
@@ -314,10 +330,10 @@ export class TextMakers {
 
   #throughUnknown(state: State, unknown: Unknown): State {
     // It can end a word that has begun.
-    if (unknown === "any") return ANYWHERE | (state === START ? START : DONE)
+    if (unknown === "any") return this.#anywhere | (state === START ? START : DONE)
     let after = this.#afterWritten.get(state)
     if (after === undefined) {
-      after = [...this.#written].reduce((all, text) => all | through(state, text), START)
+      after = [...this.#written].reduce((all, text) => all | through(this.#word, state, text), START)
       this.#afterWritten.set(state, after)
     }
     return after
@@ -336,11 +352,11 @@ export class TextMakers {
   }
   #follow(state: State, at: Node, unknown: Unknown): State {
     const shown = this.#shows(at, "any")
-    if (shown !== undefined) return through(state, String(shown.is))
+    if (shown !== undefined) return through(this.#word, state, String(shown.is))
     const { whenTrue, whenFalse, head, templateSpans, expression } = view(at)
     switch (at.kind) {
       case SyntaxKind.TemplateExpression:
-        return templateSpans!.reduce((before, span) => through(this.#after(before, view(span).expression!, unknown), textOf(view(span).literal) ?? ""), through(state, textOf(head) ?? ""))
+        return templateSpans!.reduce((before, span) => through(this.#word, this.#after(before, view(span).expression!, unknown), textOf(view(span).literal) ?? ""), through(this.#word, state, textOf(head) ?? ""))
       case SyntaxKind.ConditionalExpression:
         return this.#after(state, whenTrue!, unknown) | this.#after(state, whenFalse!, unknown)
       case SyntaxKind.BinaryExpression:
@@ -483,19 +499,19 @@ function isShort(owner: unknown, args: readonly unknown[]): boolean {
   return args.every((arg) => typeof arg !== "number" || arg * length <= LONGEST)
 }
 
-function hasWord(value: unknown): boolean {
-  if (typeof value === "string") return fold(value).includes(WORD)
-  return typeof value === "object" && value !== null && Object.entries(value).some(([name, member]) => hasWord(name) || hasWord(member))
+function hasWord(value: unknown, word: string): boolean {
+  if (typeof value === "string") return fold(value).includes(word)
+  return typeof value === "object" && value !== null && Object.entries(value).some(([name, member]) => hasWord(name, word) || hasWord(member, word))
 }
 
-function through(state: State, text: string): State {
+function through(word: string, state: State, text: string): State {
   let at = state & ~DONE
   let done = state & DONE
   for (const letter of fold(text)) {
     let next = 0
-    for (let n = 0; n < WORD.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && WORD[n] === letter) next |= 1 << (n + 1)
-    done |= next & DONE
-    at = next & ~DONE
+    for (let n = 0; n < word.length; n++) if ((n === 0 || (at & (1 << n)) !== 0) && word[n] === letter) next |= 1 << (n + 1)
+    if ((next & (1 << word.length)) !== 0) done = DONE
+    at = next
   }
   return at | done
 }
@@ -532,9 +548,9 @@ function isCalledByCall(access: Node): boolean {
 }
 
 /** The innermost functions and classes of the file whose source has the word: a program can turn each into a text. */
-function functionsWithTheWord(file: SourceFile): readonly Node[] {
+function functionsWith(file: SourceFile, word: RegExp): readonly Node[] {
   const found = new Set<Node>()
-  for (const { index } of file.text.matchAll(IN_A_SOURCE)) {
+  for (const { index } of file.text.matchAll(word)) {
     let holder: Node | undefined
     // (A comment that stands before a function is no part of its source.)
     for (let at: Node | undefined = file; at !== undefined; at = children(at).find(({ pos, end }) => pos <= index && index < end)) {
@@ -581,8 +597,6 @@ function isMemberOfAClass(name: Node): boolean {
   return text !== undefined && CLASS_MEMBERS.has(text)
 }
 const CLASS_MEMBERS: ReadonlySet<string> = new Set(["all", "allSettled", "any", "length", "name", "prototype", "race", "reject", "resolve", "try", "withResolvers"])
-/** The engine calls a function under this name with an error, and so with a message that it wrote. */
-const ENGINE_CALLS = /^prepareStackTrace$/
 /** A file of data; a name that `package.json` gives to any file or to a library of Node. */
 const LOADS_DATA = /\.(?:json|wasm|node)$|^data:|^#/i
 
