@@ -29,6 +29,7 @@ const LISTED: readonly { readonly file: string; readonly text: string; readonly 
   { file: "lower/expr/present.ts", text: "earlier.pos >= child.pos", why: "the statements of one block" },
   { file: "lower/load-order.ts", text: "file === this.home ? wasAway && target.node.pos >= this.unit.node.pos", why: "the file is compared before" },
   { file: "lower/module.ts", text: "a.file === b.file", why: "the file is compared too" },
+  { file: "lower/typeof-test.ts", text: "guard.pos < at.pos", why: "the statements of one block" },
   { file: "no-prototype.ts", text: "one.span.start === span.start", why: "spans in the body of one declaration" },
   { file: "ownership/callers.ts", text: "of.getStart(file) === start && of.end === end", why: "the declarations and the classes of one file" },
   { file: "ownership/captures.ts", text: "target.pos >= lambda.end", why: "a write and a closure in one function" },
