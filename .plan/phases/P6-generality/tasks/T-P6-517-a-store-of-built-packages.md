@@ -3,23 +3,37 @@ id: T-P6-517
 title: 'What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O1
+claimed_at: 2026-12-29T00:02Z
 size: M
 priority: critical-path
 depends_on: [T-P6-472, T-P6-515]
 human_gate: null
 touches:
-  - "packages/cli/src/lean/**"
-  - "packages/cli/src/pipeline/verify.ts"
-  - "packages/cli/src/commands/verify.ts"
-  - "packages/cli/test/**"
   - "docs/cli.md"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/build-store.ts"
+  - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
+  - "packages/cli/src/lean/proof-build.ts"
+  - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/lean/version.ts"
+  - "packages/cli/src/lean/wall.ts"
+  - "packages/cli/src/lean/walled-build.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/pipeline/verify.ts"
+  - "packages/cli/test/build-store.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
+  - "packages/cli/test/lean-wall.test.ts"
+  - "packages/cli/test/support/verify-run.ts"
+  - "packages/cli/test/verify-interrupt.test.ts"
+  - "packages/cli/test/walled-build.test.ts"
   - "scripts/check-lean-seam.mjs"
-  - "vitest.config.ts"
   - "spec/changes/CCR-EL-512.md"
   - "spec/components/013-tsl-report.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
