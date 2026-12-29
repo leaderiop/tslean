@@ -14,6 +14,9 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/ended-checker.test.ts"
   - "packages/front/test/support/ended-checker.ts"
+  - "scripts/lib/worker-result.mjs"
+  - "scripts/tsl-census.mjs"
+  - "tests/worker-result.test.ts"
 kpis: []
 adrs: []
 evidence: []
