@@ -32,6 +32,8 @@ touches:
   - ".reports/tsl/verify/report.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".plan/mutation-scope.json"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

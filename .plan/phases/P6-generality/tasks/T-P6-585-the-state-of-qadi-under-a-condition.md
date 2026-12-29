@@ -38,6 +38,7 @@ touches:
   - "packages/translate/test/literal-at-a-record.test.ts"
   - "packages/translate/test/fixtures/literal-at-a-record/**"
   - "tests/builtin-facts-guard.test.ts"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
