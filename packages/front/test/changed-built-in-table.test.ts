@@ -604,7 +604,8 @@ describe("a checker that fails to answer one question", () => {
       try {
         const written = builtInWrites(inputs)
         const said = new Map<string, "refused" | "assumed">()
-        for (const { id } of builtInAssumptions(tsir, inputs, written, new Set())) said.set(id.split(".")[2]!, "assumed")
+        // (The entry of the whole program is there for the refused functions too, which no real program holds.)
+        for (const { id } of builtInAssumptions(tsir, inputs, written, new Set())) if (id !== "a:realm.1.unshown") said.set(id.split(".")[2]!, "assumed")
         for (const { decl } of usersOf(tsir, inputs, written.changes)) said.set(decl.slice("v:a.ts#".length), "refused")
         const runs = runsOneOf(inputs, written.changes)
         return { said, gives: written.receiving.length > 0 || written.unshown.receiving.length > 0, runs: all.filter(runs).length, questions }

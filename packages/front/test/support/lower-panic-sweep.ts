@@ -642,7 +642,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText", "canonicalSymbol"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
-  "flag-dependent-types": ["typeAt", "isAssignable", "unionParts"],
+  "flag-dependent-types": ["typeAt", "isAssignable", "resolveAll", "unionParts"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf", "symbolAt"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType", "symbolAt", "typeOfSymbol", "literalValue", "isAssignable", "primitiveType", "typeText", "properties", "propertyNamed"],
