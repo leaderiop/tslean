@@ -3,9 +3,9 @@ id: T-P6-357
 title: "Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-29T13:36Z
 size: S
 priority: normal
 depends_on: [T-P6-326]
@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/specs.ts"
   - "packages/front/src/trust.ts"
+  - "packages/front/src/comments.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/test/specification-text.test.ts"
   - "packages/front/test/fixtures/specification-text/**"
   - "fixtures/README.md"
