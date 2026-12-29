@@ -19,7 +19,7 @@ afterAll(() => {
   for (const d of scratch) rmSync(d, { recursive: true, force: true })
 })
 
-function project(lines: readonly string[], extract: typeof extractTypeValid = extractTypeValid): Promise<Extraction> {
+function project(lines: readonly string[], extract: typeof extractProgram = extractTypeValid): Promise<Extraction> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-overload-fn-types-"))
   scratch.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))

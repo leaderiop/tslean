@@ -45,6 +45,7 @@ import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, ref
 import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { processStart } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
+import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
@@ -482,6 +483,7 @@ async function waitForStress() {
 const values = options()
 try {
   if (values.help) console.log(readFileSync(import.meta.filename, "utf8").split("*/")[0].replace(/^\/\*\*\n|^ \* ?/gm, "").trimEnd())
+  else if (withoutTools() !== null) refuse(withoutTools())
   else if (values.merge) await merge(values)
   else if (values.wait) await waitForStress()
   else if (values.stress) await runStress()

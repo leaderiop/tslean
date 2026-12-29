@@ -23,7 +23,7 @@ import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal }
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
-import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
+import { EFFECT_APPLICATIONS, effectAssumptions, schemaInputDomains, type SchemaInputDomain } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { callbackArguments } from "./callback-arguments.ts"
@@ -114,10 +114,29 @@ export interface FrontExtractOptions {
   readonly reportOwnershipOnly?: boolean
 }
 
-export async function extractProgram(
-  tsconfigPath: string,
-  options: FrontExtractOptions,
-): Promise<ExtractResult> {
+/** The two doors of this file. */
+type Door = "extractProgram" | "extractTypeValid"
+/** Sees one extraction: runs it, with an observer of the opened project that is called before anything can refuse it. */
+type Noting = <T>(door: Door, tsconfigPath: string, options: FrontExtractOptions, run: (observe: (project: LoadedProject) => void) => Promise<T>) => Promise<T>
+
+/** Who measures what a test reads can note each extraction here (T-P6-520, `scripts/lib/noted-extractions.mjs`): it puts a function in this place
+ * before the module is loaded, and is told by the call that it is. Nobody else has one, and then the doors only extract. */
+const noting = (globalThis as { readonly [key: symbol]: (() => Noting) | undefined })[Symbol.for("ts-lean.noted-extractions")]?.()
+const noted: Noting = (door, tsconfigPath, options, run) => (noting === undefined ? run(() => {}) : noting(door, tsconfigPath, options, run))
+
+export async function extractProgram(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
+  return noted("extractProgram", tsconfigPath, options, (observe) =>
+    extract(tsconfigPath, {
+      ...options,
+      onLoaded: (project) => {
+        observe(project)
+        options.onLoaded?.(project)
+      },
+    }),
+  )
+}
+
+async function extract(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
@@ -402,12 +421,26 @@ export function assertTypeValid(project: LoadedProject): void {
  * (T-PIPE-07, C07.11). Type validity is the caller's job on `extractProgram`; every caller outside this package
  * extracts through here (the CLI wraps it in `pipeline/extract.ts#extractTypeValid`, and `check-extract-callers`
  * fails a new caller of the untyped door). Throws {@link ProjectErrors}; `options.onLoaded` still runs, after the
- * check. */
-export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
-  const result = await extractProgram(tsconfigPath, {
+ * check. With `schemaDomains` the result also has the candidate schema input domains, read from the same opened project. */
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains: true }): Promise<ExtractResult & WithSchemaDomains>
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult>
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }): Promise<ExtractResult & Partial<WithSchemaDomains>> {
+  return noted("extractTypeValid", tsconfigPath, options, (observe) => extractValid(tsconfigPath, options, observe))
+}
+
+interface WithSchemaDomains {
+  readonly schemaDomains: readonly SchemaInputDomain[]
+}
+
+async function extractValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }, observe: (project: LoadedProject) => void): Promise<ExtractResult & Partial<WithSchemaDomains>> {
+  let schemaDomains: readonly SchemaInputDomain[] = []
+  const result = await extract(tsconfigPath, {
     ...options,
     onLoaded: (project) => {
+      observe(project)
       assertTypeValid(project)
+      // The recognizer reads syntax only.
+      if (options.schemaDomains === true) schemaDomains = schemaInputDomains(project.sourceFiles, options.repoRoot)
       options.onLoaded?.(project)
     },
   })
@@ -415,7 +448,7 @@ export async function extractTypeValid(tsconfigPath: string, options: FrontExtra
   // project, TSL-E003) comes back as a program with no modules and the located refusal.
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
-  return result
+  return options.schemaDomains === true ? { ...result, schemaDomains } : result
 }
 
 /** The `any` walk of every module of the program (by module path). */

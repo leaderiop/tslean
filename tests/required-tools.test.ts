@@ -1,0 +1,54 @@
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { missingTools, withoutTools } from "../scripts/lib/required-tools.mjs"
+import { runCommand } from "./support/run-command.mjs"
+
+/** T-P6-520: a command that asks the records says which tool it does not find; without this every file counted as changed, with exit 0. */
+describe("the tools that the records count", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "required-tools-"))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const folder = (name: string, ...programs: readonly string[]): string => {
+    mkdirSync(path.join(dir, name))
+    for (const program of programs) {
+      writeFileSync(path.join(dir, name, program), "#!/bin/sh\nexit 1\n")
+      chmodSync(path.join(dir, name, program), 0o755)
+    }
+    return path.join(dir, name)
+  }
+  const [lake, z3, empty] = [folder("with-lake", "lake"), folder("with-z3", "z3"), folder("empty")]
+  mkdirSync(path.join(dir, "no-programs"))
+  mkdirSync(path.join(dir, "no-programs", "lake"))
+  writeFileSync(path.join(dir, "no-programs", "z3"), "")
+
+  it("names each one that is in no folder of the PATH; a folder, and a file that nobody can start, are none", () => {
+    expect(missingTools({ PATH: `${empty}:${lake}:${z3}` })).toEqual([])
+    expect(missingTools({ PATH: `${empty}:${z3}` })).toEqual(["lake"])
+    expect(missingTools({ PATH: lake })).toEqual(["z3"])
+    expect(missingTools({ PATH: path.join(dir, "no-programs") })).toEqual(["lake", "z3"])
+    expect(missingTools({})).toEqual(["lake", "z3"])
+  })
+
+  it("TSL_LAKE stands for lake, and GitHub CI, which has no records, is not asked", () => {
+    expect(missingTools({ PATH: z3, TSL_LAKE: "/x/lake" })).toEqual([])
+    expect(missingTools({ PATH: empty, GITHUB_ACTIONS: "true" })).toEqual([])
+  })
+
+  it("the message names the tools and where lake is", () => {
+    expect(withoutTools({ PATH: `${lake}:${z3}` })).toBeNull()
+    expect(withoutTools({ PATH: z3 })).toMatch(/^lake is not in the PATH, .*; elan keeps lake in the folder bin of its home/)
+    expect(withoutTools({ PATH: empty })).toMatch(/^lake and z3 are not in the PATH/)
+  })
+
+  it.each([
+    ["test-record.mjs keys", ["scripts/test-record.mjs", "keys"], 2],
+    ["the check", ["scripts/run-check.mjs", "--step", "11-dod-table"], 2],
+    ["the gate", ["scripts/gate.mjs", "--list", "--task", "T-P6-520"], 3],
+  ] as const)("%s ends red before it does anything, and names the tool", (_, args, code) => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:TSL_\w+|GITHUB_ACTIONS)$/.test(name)))
+    const { code: status, stdout, stderr } = runCommand(process.execPath, args, { env: { ...env, PATH: `${z3}:/usr/bin:/bin` } })
+    expect({ status, stderr }, stdout).toEqual({ status: code, stderr: expect.stringMatching(/lake is not in the PATH/) })
+    expect(stdout).not.toMatch(/changed|reused|green/)
+  })
+})

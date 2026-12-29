@@ -17,8 +17,10 @@
  * one. Comments are blanked first by a scanner that skips strings, templates and regular-expression literals, so a comment
  * that mentions the name or a path is not an import and a `"/*"` string hides nothing. Also counted: `export * from` the
  * front (it re-exports the name unspelled), `require("…")`, a directory import of `packages/front/src`, and an `import(expr)`
- * with a computed argument in a file that spells both the name and a front extraction path. Not seen: a `createRequire`
- * handle called as a bare function, and a path built from pieces (no literal to match).
+ * with a computed argument in a file that spells both the name and a front extraction path. An export taken by a name that
+ * the scan cannot read counts too, since it can be this one (T-P6-520): `front[name]`, `const { [name]: f }` or `{ ...all }` of
+ * the front, `Object.values(front)`. Not seen: a `createRequire` handle called as a bare function, a path built from pieces
+ * (no literal to match), and the module object given to another function, which takes the export there.
  *
  * A test that reads a recording (T-P6-363, `packages/translate/test/support/recorded-tsir.ts`) and asks for an ill-typed
  * program, the option `illTyped`, goes through the same door: `scripts/record-tsir.mjs` opened it for the test. It counts
@@ -63,6 +65,15 @@ export const ALLOWLIST = Object.freeze([
       "T-P6-363: the faults planted for that writer: it asks for a program that TypeScript accepts as ill-typed, to see the writer refuse it",
   },
   {
+    file: "scripts/lib/noted-extractions.mjs",
+    reason:
+      "T-P6-520: it makes a request again that a test made, through the door that the test used; a listed file above or a test of the front end may have used the untyped one. The answer is hashed for the comparison and given to nobody else; a use of it for anything more ends this entry",
+  },
+  {
+    file: "tests/noted-extractions.test.ts",
+    reason: "T-P6-520: the rows of that module: a request through each of the two doors makes a note, with the options that only the untyped one takes",
+  },
+  {
     file: "scripts/check-determinism.mjs",
     reason:
       "owner decision (2): the TSIR determinism child extracts the front's `types` fixture (packages/front/test/fixtures/types), which holds an unresolved import on purpose (TS2307 `Cannot find module './gone-module.ts'` at input.ts:2:27, the front's unresolved-module case): the type-valid door refuses the project, and the gate compares the serializer's bytes over exactly that lowering, through the lowering's own door as before",
@@ -98,6 +109,9 @@ export const ALLOWLIST = Object.freeze([
 const isSelf = (file) => file === "scripts/check-extract-callers.mjs" || file === "tests/check-extract-callers.test.ts"
 /** The front exercises `extractProgram` itself (its refusals, `onlyModule`/`onLoaded` pass-through, specs wiring). */
 const inFront = (file) => file.startsWith("packages/front/")
+
+/** A path of the front's extraction in quotes. */
+const FRONT_PATH = /["'`][^"'`\n]*packages\/front\/src\/(?:extract|index|lower\/module)(?:\.[mc]?[jt]s)?["'`]/
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length
 const blank = (m) => m.replace(/[^\n]/g, " ")
@@ -175,6 +189,35 @@ const boundNames = (clause) => {
   return names
 }
 
+/** The part of a pattern in braces that names no export in words: a computed key, or all the rest. */
+const UNREADABLE = /(?:^|,)\s*(?:\[|\.\.\.)/
+/** The first character after `[` of a name in quotes, which is spelled and so seen by the other rules. */
+const COMPUTED = String.raw`\s*(?:\?\.\s*)?\[\s*(?!["'][^"'\n]*["']\s*\])`
+
+/** Where `code` takes an export of the front's extraction by a name that nobody can read in it. */
+function unreadableNames(code, file) {
+  // The path after `from` is that import's own; any other can be what `expr` holds.
+  const nearFront = FRONT_PATH.test(code.replace(/\bfrom\s*(["'])[^"'\n]*\1/g, "from"))
+  /** `import("x")` of the front, or `import(expr)` in a file that names a path of the front's extraction elsewhere than in an `import … from`. */
+  const isFront = (spec) => (spec === undefined ? nearFront : reachesFrontExtraction(spec, file))
+  const places = []
+  const objects = new Set()
+  for (const m of code.matchAll(/\bimport\s+(?:type\s+)?\*\s*as\s+([\w$]+)\s+from\s*(["'`])((?:(?!\2)[^\n])*)\2/g)) if (reachesFrontExtraction(m[3], file)) objects.add(m[1])
+  for (const m of code.matchAll(/(?:(?:\{([^{}]*)\}|\b([\w$]+))\s*=\s*)?(\(\s*)?(?:await\s+)?\b(?:import|require)\s*\((?:\s*(["'`])((?:(?!\4)[^\n])*)\4\s*\))?/g)) {
+    if (!isFront(m[5])) continue
+    if (m[1] !== undefined && UNREADABLE.test(m[1])) places.push(m.index)
+    if (m[2] !== undefined) objects.add(m[2])
+    if (m[5] !== undefined && new RegExp(`^${m[3] === undefined ? "" : String.raw`\s*\)`}${COMPUTED}`).test(code.slice(m.index + m[0].length))) places.push(m.index)
+  }
+  for (const object of objects) {
+    const name = `(?<![\\w$.])${object.replaceAll("$", "\\$")}`
+    for (const m of code.matchAll(new RegExp(`${name}${COMPUTED}`, "g"))) places.push(m.index)
+    for (const m of code.matchAll(new RegExp(String.raw`\b(?:Object\.(?:values|entries)|Reflect\.get)\s*\(\s*${name}\b`, "g"))) places.push(m.index)
+    for (const m of code.matchAll(new RegExp(String.raw`\{([^{}]*)\}\s*=\s*${name}\b`, "g"))) if (UNREADABLE.test(m[1])) places.push(m.index)
+  }
+  return places
+}
+
 /** `file:line: reason` for the untyped-door imports in one file's text (the allowlist is `findViolations`' business). */
 export function violationsIn(file, text) {
   if (!SOURCE.test(file) || isSelf(file) || inFront(file)) return []
@@ -204,12 +247,14 @@ export function violationsIn(file, text) {
   }
   // import(expr) / require(expr) whose argument is not one literal, in a file that spells both the name and a path of
   // the front's extraction (`import(pathToFileURL(join(root, "packages/front/src/extract.ts")).href)`)
-  const frontPath = /["'`][^"'`\n]*packages\/front\/src\/(?:extract|index|lower\/module)(?:\.[mc]?[jt]s)?["'`]/
-  if (spellsName && frontPath.test(code)) {
+  if (spellsName && FRONT_PATH.test(code)) {
     for (const m of code.matchAll(/\b(?:import|require)\s*\(\s*(?!["'`][^"'`\n]*["'`]\s*\))/g)) {
       const line = lineOf(code, m.index)
       if (!found.some((f) => f.line === line)) found.push({ line, spec: "a computed path next to a front extraction path" })
     }
+  }
+  for (const line of new Set(unreadableNames(code, file).map((index) => lineOf(code, index)))) {
+    if (!found.some((f) => f.line === line)) found.push({ line, why: `takes an export of the front by a name that this check cannot read, which can be ${NAME}; write the name out` })
   }
   // a recording of a program TypeScript rejects: the untyped door, opened by scripts/record-tsir.mjs for this file
   const illTyped = /["'`][^"'`\n]*\/recorded-tsir(?:\.ts)?["'`]/.test(code) ? /\billTyped\b/.exec(code) : null

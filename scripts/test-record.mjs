@@ -17,6 +17,9 @@
  *       The shadow report of one check: what a check of commit <to> after a green one of <from> could have skipped, and
  *       whether each of those files was green in the log of the check. One that was not runs again alone when the worktree is at
  *       <to>, and the report names it with that result. Exit code 1 when a file is red again, or did not run again.
+ *   node scripts/test-record.mjs extractions
+ *       The shadow mode of T-P6-520: after how many changes of the front end the noted extractions would have stood for a test file, for which files,
+ *       and whether one of them was red or had other counts. Exit code 1 when one was. Each check and gate adds its files; nothing is skipped by it.
  *   node scripts/test-record.mjs replay <from>..<to> [--log <file>] [--logs <folder>]
  *       The same for each merge of main in the range ("<id>: regenerate both trackers (done)"), with the times of the log. A
  *       folder holds the logs of the sentinel, `<9 digits of the commit>.log`, and its `history`: every red check in it is judged too.
@@ -42,7 +45,9 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
+import { judgeShadow, readShadow } from "./lib/shadow-extractions.mjs"
 import { freshReason } from "./lib/step-record.mjs"
+import { withoutTools } from "./lib/required-tools.mjs"
 import { buildTracer, committed, dropRecord, git, judge, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
 import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInputs } from "./lib/test-reuse.mjs"
 
@@ -56,6 +61,11 @@ const directory = values.records ?? recordDirectory()
 if (directory === null && command !== "run") {
   console.log("test-record: no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
   process.exit(0)
+}
+const noTools = directory === null ? null : withoutTools()
+if (noTools !== null) {
+  console.error(`test-record: ${noTools}`)
+  process.exit(2)
 }
 const jobs = Number(values.jobs ?? process.env.TSL_VITEST_WORKERS ?? 4)
 if (!Number.isInteger(jobs) || jobs < 1) throw new Error("--jobs must be an integer from 1")
@@ -339,9 +349,20 @@ function on() {
   console.log("test-record: the reuse is on again, without any record")
 }
 
-const commands = { run, on, measure: measureAll, keys, shadow, replay, prove, edits }
+function extractions() {
+  const rows = readShadow(directory)
+  const result = Object.fromEntries(["loose", "strict"].map((rule) => [rule, judgeShadow(rows, rule)]))
+  console.log(`test-record: ${rows.length} runs of a test file after a change of the front end alone`)
+  for (const [rule, { changes, asked, counts, misses, open, ms }] of Object.entries(result)) {
+    console.log(`  ${rule}: ${changes} changes; the extractions could be asked for ${asked} runs and would have stood for ${counts}, ${seconds(ms)} of runs without their extractions; ${misses.length} wrongly, ${open.length} open`)
+  }
+  for (const row of [...result.loose.misses, ...result.loose.open]) console.log(`  ${row.file}: ${row.red ? "red" : "other counts"}, ${row.same ? "with the same extractions" : `open: ${row.unknown}`}; ${row.from} → ${row.to}`)
+  finish(result, result.loose.misses.length + result.loose.open.length === 0 ? 0 : 1)
+}
+
+const commands = { run, on, extractions, measure: measureAll, keys, shadow, replay, prove, edits }
 if (!Object.hasOwn(commands, command)) {
-  console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|replay|prove|edits … (see the head of the file)")
+  console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|extractions|replay|prove|edits … (see the head of the file)")
   process.exit(2)
 }
 await commands[command]()

@@ -31,7 +31,7 @@ import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, p
 const SELF = fileURLToPath(import.meta.url)
 
 /** The files TypeScript loaded for a program, without those of its own library. */
-const loadedFiles = ({ program }) => program.getSourceFileNames().filter((name) => program.getSourceFileMetadata(name)?.isDefaultLibrary !== true)
+export const loadedFiles = ({ program }) => program.getSourceFileNames().filter((name) => program.getSourceFileMetadata(name)?.isDefaultLibrary !== true)
 
 /** The name of a recording holds what `programInputs` found without TypeScript. A program that read more would keep its
  * name when that is edited, and its recording would answer for a program it was not made from. So each file TypeScript
@@ -57,7 +57,7 @@ export function emptyPlace(...candidates) {
 }
 
 /** Writes a program that is not in the repository to `root`, with its links to the installed packages. */
-function writeProgram({ tsconfig, files, installed }, root) {
+export function writeProgram({ tsconfig, files, installed }, root) {
   mkdirSync(root)
   const place = (file) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })

@@ -163,7 +163,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }

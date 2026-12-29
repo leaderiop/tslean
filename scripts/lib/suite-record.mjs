@@ -32,12 +32,12 @@ export { MAX_AGE_MS }
 /** Where records are kept, or null when none may be read or written. */
 export const recordDirectory = (env = process.env) => recordDirectoryOf("suite-record", env)
 
-/** Is this command a whole package suite, or one part of the front suite, and nothing else? Every other command always runs, without a record. */
+/** Is this command a whole package suite, `features/`, or one part of the front suite, and nothing else? Every other command always runs, without a record. */
 export function isPackageSuite(command) {
   const [npx, vitest, run, ...rest] = command
   if (npx !== "npx" || vitest !== "vitest" || run !== "run") return false
   if (PARTS.some((part) => rest.at(-1) === partArgument(part))) return rest.length === 2 && rest[0].replace(/\/$/, "") === SPLIT_PACKAGE
-  return rest.length > 0 && rest.every((filter) => /^packages\/[a-z][a-z0-9-]*\/?$/.test(filter))
+  return rest.length > 0 && rest.every((filter) => /^(?:packages\/[a-z][a-z0-9-]*|features)\/?$/.test(filter))
 }
 
 /** The documents of the plan. A program there would count: the seam gate, a test of packages/cli, scans every one of the repository. */

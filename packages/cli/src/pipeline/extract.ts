@@ -29,12 +29,9 @@ export type CliExtractResult = ExtractResult & { readonly schemaDomains: readonl
  * The front end is loaded by the first extraction, not with this module (T-P6-370): the report, the levels and the DRT
  * commands import it through the pipeline and extract nothing, so a change of the front end is no change of theirs. */
 export async function extractTypeValid(tsconfig: string, projectDir: string): Promise<CliExtractResult> {
-  const { CheckerEndedError, extractTypeValid: extractTypeValidFront, ProjectErrors, schemaInputDomains } = await import("@ts-lean/front")
-  let schemaDomains: readonly SchemaInputDomain[] = []
+  const { CheckerEndedError, extractTypeValid: extractTypeValidFront, ProjectErrors } = await import("@ts-lean/front")
   try {
-    // The recognizer reads syntax only: it runs on the project the extraction opened, once it is type-valid.
-    const result = await extractTypeValidFront(tsconfig, { repoRoot: projectDir, onLoaded: (project) => void (schemaDomains = schemaInputDomains(project.sourceFiles, projectDir)) })
-    return { ...result, schemaDomains }
+    return await extractTypeValidFront(tsconfig, { repoRoot: projectDir, schemaDomains: true })
   } catch (error) {
     if (error instanceof ProjectErrors) throw new ProjectRefused("project refused", error.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
     if (error instanceof CheckerEndedError) {

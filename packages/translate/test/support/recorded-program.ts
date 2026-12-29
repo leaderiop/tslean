@@ -333,7 +333,7 @@ export interface Places {
 }
 
 /** Finds `place` as a whole path, not the start of a longer name beside it. */
-const naming = (place: string): RegExp => new RegExp(`${place.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w-]|\\.\\w)`, "g")
+export const naming = (place: string): RegExp => new RegExp(`${place.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w-]|\\.\\w)`, "g")
 
 /** `recording` with `change` made in each text in which the front end names a place by its absolute path: the
  * messages. The content hash is over those of the program too, so it is made again. */
@@ -346,11 +346,12 @@ function inTexts(recording: Recording, change: (text: string) => string): Record
   return { result: { ...recording.result, program: isDeepStrictEqual(changed, old) ? program : withContentHash(changed), exactnessFindings: inMessages(exactnessFindings) } }
 }
 
-/** TypeScript cuts a long type in a message. Where it cuts depends on the length of the paths before. */
+/** TypeScript cuts a long type in a message. Where it cuts depends on the length of the paths before: is `text` cut, and does it name `place` or the start of it? */
+export const isCutAtPath = (text: string, place: string): boolean =>
+  text.includes("...") && (naming(place).test(text) || Array.from(place, (_, i) => `"${place.slice(0, i + 1)}...`).some((start) => text.includes(start)))
 function cutAtPath(recording: Recording, place: string): string | undefined {
   const messages = "refused" in recording ? recording.refused : [...recording.result.program.diagnostics, ...recording.result.exactnessFindings]
-  const cut = (text: string): boolean => text.includes("...") && (naming(place).test(text) || Array.from(place, (_, i) => `"${place.slice(0, i + 1)}...`).some((start) => text.includes(start)))
-  return messages.find(({ message }) => cut(message))?.message
+  return messages.find(({ message }) => isCutAtPath(message, place))?.message
 }
 
 /** `recording` as it is written: a type that several paths lead to has a declaration (T-P6-382), where the front end has one object. */

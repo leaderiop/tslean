@@ -1350,6 +1350,26 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(idle).not.toContain("src/deep.mjs")
   })
 
+  it("says which process opened the front end, and the record whether each of them made notes of its extractions (T-P6-520)", async () => {
+    const FRONT = "packages/front/src/extract.ts"
+    put(FRONT, 'export const noted = (globalThis as any)[Symbol.for("ts-lean.noted-extractions")]?.() !== undefined\n')
+    put("src/start.mjs", 'const { noted } = await import("../packages/front/src/extract.ts")\nconsole.log(noted)\n')
+    const none = { asked: { none: "a process opened the front end and made no notes" } }
+    const started = (env: string) => `  expect(execFileSync(process.execPath, ["src/start.mjs"], { encoding: "utf8"${env} })).toBe`
+    test("front", "  expect(noted).toBe(true)", 'import { noted } from "../packages/front/src/extract.ts"')
+    test("front-child", `${started("")}("true\\n")`)
+    test("front-lost", `${started(', env: { PATH: process.env.PATH }')}("false\\n")`)
+    test("front-both", `  expect(noted).toBe(true)\n${started(', env: { PATH: process.env.PATH }')}("false\\n")`, 'import { noted } from "../packages/front/src/extract.ts"')
+    test("front-text", `  expect(fs.readFileSync("${FRONT}", "utf8")).toContain("noted")`)
+    test("front-not", "  expect(1).toBe(1)")
+    git("add", "-A")
+    git("commit", "-qm", "front")
+    for (const name of ["front", "front-child"]) expect(await measured(`tests/${name}.test.ts`), name).toMatchObject({ none: null, asked: { ms: 0, requests: [] } })
+    // One that has an environment of its own loses the notes, also when another process made some. One that only reads the text cannot be told from it.
+    for (const name of ["front-lost", "front-both", "front-text"]) expect(await measured(`tests/${name}.test.ts`), name).toMatchObject({ none: null, ...none })
+    expect(await measured("tests/front-not.test.ts")).not.toHaveProperty("asked")
+  })
+
   it("a red test file, one without a test, and one that fails outside a test have no record", async () => {
     test("red", "  expect(1).toBe(2)")
     put("tests/empty.test.ts", 'import { it } from "vitest"\nit.skip("s", () => {})\n')

@@ -52,6 +52,32 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
     }
   })
 
+  it.each([
+    ["an export of the module object by a variable", `const front = await import("../packages/front/src/extract.ts")\nfront[door]("t", {})\n`, 2],
+    ["the same through a namespace, only if it is there", `import * as front from "@ts-lean/front"\nfront?.[door]("t", {})\n`, 2],
+    ["the same through `require`", `const front = require("@ts-lean/front")\nfront[door]("t", {})\n`, 2],
+    ["the same by a name put together", `const front = await import("@ts-lean/front")\nfront["extract" + "Program"]("t", {})\n`, 2],
+    ["the same by a template", "const front = await import('@ts-lean/front')\nfront[`extract${rest}`]('t', {})\n", 2],
+    ["an export of the import itself", `const run = (await import("@ts-lean/front"))[door]\n`, 1],
+    ["an export of `require` itself", `const run = require("@ts-lean/front")[door]\n`, 1],
+    ["a computed key in a pattern", `const { [door]: run } = await import("@ts-lean/front")\n`, 1],
+    ["all the rest in a pattern", `const { extractTypeValid, ...others } = await import("@ts-lean/front")\n`, 1],
+    ["such a pattern on the module object", `const front = await import("@ts-lean/front")\nconst { [door]: run } = front\n`, 2],
+    ["the values of the module object", `const front = await import("@ts-lean/front")\nfor (const run of Object.values(front)) run("t", {})\n`, 2],
+    ["the module at a computed path beside a path of the front", `const at = join(root, "packages/front/src/extract.ts")\nconst front = await import(pathToFileURL(at).href)\nfront[door]("t", {})\n`, 3],
+  ])("finds what takes an export by a name that nobody can read: %s (T-P6-520)", (_, text, line) => {
+    expect(violationsIn("scripts/x.mjs", text)).toEqual([expect.stringMatching(new RegExp(`^scripts/x\\.mjs:${line}: takes an export of the front by a name`))])
+  })
+
+  it.each([
+    ["an export by its name, also in quotes", `const front = await import("@ts-lean/front")\nfront.extractTypeValid("t", {})\nfront["extractTypeValid"]("t", {})\n`],
+    ["a computed name of another module", `const other = await import("./other.ts")\nother[name]()\nconst { [name]: run } = other\n`],
+    ["a list whose name ends like the module object", `const front = await import("@ts-lean/front")\nconst fronts = []\nfronts[0] = front.extractTypeValid\nall.front[0] = 1\n`],
+    ["a program under test beside an import of the type-valid door", `${imp("../packages/front/src/extract.ts", "extractTypeValid")}const program = await import(pathToFileURL(file).href)\nprogram[row.fn](...row.args)\n`],
+  ])("but not %s", (_, text) => {
+    expect(violationsIn("scripts/x.mjs", text)).toEqual([])
+  })
+
   it("names the line of the import", () => {
     expect(violationsIn("scripts/x.mjs", `// one\n// two\n${imp("../packages/front/src/extract.ts")}`)).toEqual([expect.stringContaining("scripts/x.mjs:3:")])
     expect(violationsIn("packages/smt/src/x.ts", `import {\n  a,\n  ${NAME},\n} from "@ts-lean/front"\n`)).toEqual([expect.stringContaining("packages/smt/src/x.ts:1:")])

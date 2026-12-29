@@ -11,6 +11,7 @@
  *                                       it is another reason: `lost`, a program behind mounts looked at this path, and nobody can say which
  *                                       file that is; `format`, the kernel started this file by a program that it does not name
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
+ *   p  a process has opened the front end (path: `packages/front/src/extract.ts`, second path: the number of the process)
  *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
  *                                       one (path: `unix:` and its address), or memory, a semaphore or a queue that is found by a
  *                                       key or a name and has no path (`shared:`)
@@ -1037,6 +1038,24 @@ static int asks_only_the_kind(pid_t tid) {
   return 0;
 }
 
+/* Who opens the front end has to say what it asked of it (scripts/lib/noted-extractions.mjs): a line for each process, not only for the first one. */
+static void loads(pid_t tid, const char *real) {
+  static const char END[] = "/packages/front/src/extract.ts";
+  size_t length = strlen(real);
+  if (length < sizeof END - 1 || strcmp(real + length - (sizeof END - 1), END) != 0) return;
+  char name[64], line[256], number[32] = "";
+  snprintf(name, sizeof name, "/proc/%d/status", tid);
+  FILE *status = fopen(name, "re");
+  if (status != NULL) {
+    /* The number of the process: that of its first thread, as Node gives it. */
+    while (fgets(line, sizeof line, status) != NULL)
+      if (sscanf(line, "Tgid: %31s", number) == 1) break;
+    fclose(status);
+  }
+  /* Without a number nobody can have said it. */
+  put('p', 0, real, number);
+}
+
 /* The kind of a successful open. */
 static char kind_of(uint64_t flags) { return (flags & O_CREAT && flags & O_EXCL) || flags & O_TRUNC || (flags & O_TMPFILE) == O_TMPFILE ? 'w' : 'r'; }
 
@@ -1093,6 +1112,7 @@ static void leave_there(pid_t tid, struct thread *t, const struct user_regs_stru
       }
     }
   }
+  if (t->call->kind == 'O' && error == 0) loads(tid, t->second[0] != 0 ? t->second : t->path);
   if (counted && strcmp(t->path, PROCESSORS) == 0) {
     t->call = NULL;
     return;
@@ -1131,6 +1151,7 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
         lost(tid, t->path);
         real[0] = 0;
       }
+      loads(tid, real);
       if (real[0] == '/') snprintf(t->second, sizeof t->second, "%s", strcmp(real, t->path) == 0 ? "" : real);
     }
   }

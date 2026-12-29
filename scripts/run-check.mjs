@@ -93,6 +93,7 @@ import { takenResults } from "./lib/marks.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
+import { withoutTools } from "./lib/required-tools.mjs"
 import { dailyReason, isOfMain, listedFiles, resultsOf, startReuse } from "./lib/test-reuse.mjs"
 import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
@@ -835,6 +836,8 @@ let profile
 try {
   profile = checkProfile()
   fresh = freshReason()
+  const noTools = withoutTools()
+  if (noTools !== null) throw new Error(noTools)
 } catch (error) {
   console.error(`run-check: ${error.message}`)
   finish(2)

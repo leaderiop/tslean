@@ -600,6 +600,10 @@ describe("the key", () => {
 })
 
 describe("what counts as a package suite", () => {
+  it("features/, whose files leave a record each when they run by hand or in a gate (T-P6-520)", () => {
+    for (const args of ["features", "features/", "features/ packages/cli"]) expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(true)
+    for (const args of ["features/authorization.steps.test.ts", "features/ -t x", "features2", "features/x"]) expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(false)
+  })
   it("the whole of one or more packages, and nothing that selects, updates or configures", () => {
     for (const args of ["packages/cli", "packages/cli/", "packages/cli packages/tsir"]) expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(true)
     for (const args of ["", "tests", "packages", "packages/", "packages/cli/test/a.test.ts", "packages/cli -t x", "packages/cli -u", "packages/../tests", "packages/cli tests"]) {

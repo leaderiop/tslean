@@ -38,6 +38,8 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { counts as isCurrent } from "./marks.mjs"
 import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
+import { besidesFront } from "./front-doors.mjs"
+import { askedOf, noteInto, readNotes } from "./noted-extractions.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
@@ -260,7 +262,7 @@ export function staticImports(tree, file, known = new Map(), opened = null) {
 /** In the order of Vite (`resolve.extensions`, which no settings here change): of two files with one name it loads the first. */
 const ENDINGS = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".json"]
 
-function resolveImport(tree, from, specifier) {
+export function resolveImport(tree, from, specifier) {
   const isFile = (file) => /(?:^| )[0-9a-f]{40}x?$/.test(tree.state(file))
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)
@@ -344,7 +346,7 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
  * whose names count, relative to `root` or absolute; `none` is why there can be no key, or null. `own` are folders that were
  * empty before the run. For the check that nothing changed meanwhile: `installed` are the paths of installed packages, and `seen`
  * says of a path in `root` whether it was found (true), missing (false), or both. `opened` are the files in `root` that were opened or
- * started, not only asked about.
+ * started, not only asked about, and `loading` the numbers of the processes that opened the front end.
  */
 export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const fields = log.toString("utf8").split("\0")
@@ -355,6 +357,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const installed = new Set()
   const seen = new Map()
   const opened = new Set()
+  const loading = new Set()
   const isOwn = (file) => {
     for (let dir = file; ; dir = path.dirname(dir)) {
       if (written.has(dir)) return true
@@ -392,9 +395,13 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     if (known || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
-  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map(), opened: null }
+  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map(), opened: null, loading: null }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
+    if (operation === "p") {
+      if (under(first, root)) loading.add(second)
+      continue
+    }
     if (operation === "n") {
       if (first === "shared:") reasons.add("uses memory, a semaphore or a queue that other processes can find")
       else if (first.startsWith("family:") || !isOwn(first.slice("unix:".length))) reasons.add(`connects (${first})`)
@@ -433,7 +440,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (end !== null) look(end)
     }
   }
-  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen, opened }
+  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen, opened, loading }
 }
 
 // --- keys -------------------------------------------------------------------
@@ -467,7 +474,7 @@ function sharedSettings(tree) {
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
   return partsText({
-    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
+    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c", "noted-extractions.mjs"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
     packages: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
     tools: [process.versions, toolVersions(root, runEnvironment(env))],
@@ -763,6 +770,9 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
     else signal?.addEventListener("abort", end, { once: true })
   })
 
+/** The front end's own tests look into it; what the others see of it are its answers (T-P6-520). */
+const notesOf = (tracer, file) => tracer !== null && !file.startsWith("packages/front/")
+
 /**
  * Runs `file` once alone in `root` and returns `{ green, counts, retried, ms, memory, log, own, output }`, `memory` the peak in MiB, undefined when it was never read. The run gets a folder of its own for
  * temporary files and caches, empty: an answer from a cache would hide what it was made from. Only the recorded answers of
@@ -776,14 +786,17 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "tmp")
     const cache = path.join(own, "cache")
+    const notes = path.join(own, "notes")
     mkdirSync(temporary)
+    mkdirSync(notes)
     mkdirSync(path.join(cache, "tslean"), { recursive: true })
     const probes = leanAnswers(env)
     if (probes !== null) {
       mkdirSync(probes, { recursive: true })
       symlinkSync(probes, path.join(cache, "tslean", "lean-probe"))
     }
-    const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
+    const first = [...(clock ? [`--import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`] : []), ...(notesOf(tracer, file) ? [noteInto(notes)] : [])]
+    const options = first.length === 0 ? {} : { NODE_OPTIONS: [env.NODE_OPTIONS ?? "", ...first].join(" ").trim() }
     const startedAt = Date.now()
     const command = [...wrap, ...(tracer === null ? [] : [tracer, log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
@@ -796,7 +809,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     } catch {
       // The run ended before its last line: it is red.
     }
-    return { green: status === 0 && counts !== null, ended: status, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), own, output }
+    return { green: status === 0 && counts !== null, ended: status, counts, retried, startedAt, ms: Date.now() - startedAt, memory: memory === 0 ? undefined : Math.round(memory * 1024), log: tracer === null ? null : readFileSync(log), notes: notesOf(tracer, file) ? readNotes(notes) : null, own, output }
   } finally {
     rmSync(own, { recursive: true, force: true })
   }
@@ -913,12 +926,13 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, modules: folder })
   }
   const log = readLog(run.log, { root, own: [run.own, ...(folder === null ? [] : [folder])], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
+  const asked = run.notes === null || log.loading === null ? null : askedOf(run.notes, log.loading, run.ms)
   const tree = worktree(root)
   const took = modules !== null && log.looks.some((name) => modules.files.has(name))
   // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
   // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
   if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills })
-  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
+  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms, counts: run.counts, ...(asked === null ? {} : { asked }) }
   // What the translation of the shared modules looked at, in place of this run. Which of them the run loaded, only its own log tells: it opens the text of each to
   // find the translation.
   const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)
@@ -936,7 +950,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
     built ? null : STALE_BUILD,
   ].filter((reason) => reason !== null)
-  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }) }
+  const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }), ...(asked === null ? {} : { asked, rest: keyOf(besidesFront({ file, looks, lists })) }) }
   const harmed = harm() // the last question: every run is over
   return { ...record, key: record.none === null ? key : null, ...(harmed === null ? {} : { harmed }) }
 }
