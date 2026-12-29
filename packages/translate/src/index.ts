@@ -11,6 +11,8 @@ export type { Defect } from "./defects.ts"
 export { declarationsAt } from "./gave-up.ts"
 export type { DeclarationOutcome, ModuleOutcome, OracleEntry, ProjectRefusal, TranslateOptions, TranslatorCode, Translation } from "./translation.ts"
 export { DEFAULT_LEAN_ROOT, leanRootProblem } from "./lean-names.ts"
+// The words that Lean keeps for itself; as the name of a declaration they are written between marks.
+export { LEAN_IDENT_TOKENS } from "./lean-tokens.ts"
 export { servicesOf } from "./types.ts"
 export type { SourceOperation } from "./operations.ts"
 export { buildSourceMap, leanToTs, renderSourceMap, summarize, tsToLean, verifySourceMap } from "./sourcemap.ts"

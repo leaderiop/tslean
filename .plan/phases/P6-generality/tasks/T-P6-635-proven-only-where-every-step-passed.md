@@ -107,3 +107,15 @@ What can fail, each with a row:
 - **Two more are still running** when this is written: the check of a recorded report without the rule, and that of a combined report. Their result follows as an entry.
 - **Not run:** `analyze.test`, `lean-wall*.test`, `verify-interrupt.test` on this head, `pnpm check`, macOS and Windows.
 - **Next:** review by a868d9042a7000864. T-P6-636 stands on this branch.
+
+### 2026-12-29T19:15Z · obj-O7 · the finding of the review is repaired, on place 2 with T-P6-614 and 615 (43550c30d)
+- **The fault:** a theorem about a function that is named like a word of Lean (`end`) kept PROVEN when the annotation of that function was not read. The cause is older than this task and on main: the source map writes `«end»`, Lean prints `end`, and the lookup compared the two as text. So the theorem had an empty `about`, no assumption and no boundary.
+- **Repaired at the lookup** (`locate.ts`): a name is compared by its parts, without the marks. The same in `model-stops.ts`, for two functions that call each other.
+- **Closed for the next spelling:** a theorem that is about a name of the program which no declaration has, or whose function rests on one, is UNPROVEN: "nothing is established: it rests on X, and no declaration of the program has that name in Lean". The step theorems fails for it. The report has the names under `unknown`. Known beside the declarations are only what the translator writes there itself: `Shapes`, `External` and the `Codec` of a module.
+- **In our corpus:** `exists` of `matcher-union.ts` gets its three theorems, so 254 declarations have a proven theorem and not 253. No other word changes.
+- **Rows:** with real Lean, each of the words that the translator quotes, from its own list, as a function where TypeScript allows the name, and `Zone.end` and `Zone.from` as members of a class; `end` with its caller, for the annotation, the dependencies and the stops; a source map without the function, where the run does not pass.
+- **Commands:** on the rebased head 15 test files, 1,079 of 1,081. The two red ones were rows of `lean-compiled-files.test.ts` whose made-up target had a function and no source map, which the new rule refuses; the target has its map now, and the 4 rows concerned are green. Corpus verify exit 0. Type check and `check-test-types` clean.
+- **Mistakes planted, 9:** 5 were found at once. Three that lived have a row now: the unknown names of the statement, those below it, and the step that does not fail for them. One showed that a change in `introspect.ts` did nothing any more, so it is gone. That of the stops had an effect only for functions that call each other; it is repaired in another place, with a row. These four were planted again with the new rows, and are found.
+- **The two that were still running** in the entry before: both found, 45 and 41 rows red.
+- **Not run:** `analyze.test`, `lean-wall*.test`, `verify-interrupt.test`, `pnpm check`, macOS and Windows.
+- **Next:** review by a868d9042a7000864, with T-P6-636 on it.

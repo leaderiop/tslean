@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { LEAN_IDENT_TOKENS } from "../../translate/src/lean-tokens.ts"
+import { LEAN_IDENT_TOKENS } from "@ts-lean/translate"
 import { validateReport } from "../src/commands/verify.ts"
 import { removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"

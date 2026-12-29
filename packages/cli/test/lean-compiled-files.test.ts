@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, wri
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import type { ModuleSourceMap } from "@ts-lean/translate"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { alteredModules } from "../src/lean/judge.ts"
@@ -43,14 +44,21 @@ function write(dir: string, files: Readonly<Record<string, string>>, more = ""):
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   return dir
 }
+/** The source map of the generated library: the theorem is about `g`. */
+const MAP: ModuleSourceMap = {
+  version: "tsl-map/1",
+  module: "g.ts",
+  entries: [{ tsirId: "v:g.ts#g", lean: `${GEN}.g`, kind: "constant", leanLine: 2, ts: null, spanSource: null }],
+  refused: [],
+}
 /** The Lean steps on the package at `dir`, or on that and the package of the proofs at `lakeRoot`. */
-function targetOf(dir: string, lakeRoot = dir): VerifyTarget {
+function targetOf(dir: string, lakeRoot = dir, maps: readonly ModuleSourceMap[] = [MAP]): VerifyTarget {
   const base = corpusTarget(dir, { lakeRoot, proofs: lakeRoot === dir ? "Prf" : "Away", copies: lakeRoot === dir ? null : temp() })
   return {
     ...base,
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
-    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps, leanModules: new Map([[MAP.module, GEN]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
   }
 }
 const said = (evidence: Awaited<ReturnType<typeof runVerifyPipeline>>): readonly string[] => evidence.steps.flatMap((s) => s.failures.map((f) => f.message))
@@ -90,6 +98,12 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
     expect(said(evidence)).toEqual([])
     expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
     expect(alteredModules(dir, ["Ours", GEN, "Prf", "NoSuchModule"])).toEqual([])
+  })
+
+  it("a theorem about a name that the source map does not have: the step fails for it, so the run does not pass (T-P6-635)", async () => {
+    const evidence = await runVerifyPipeline(targetOf(copy(7), undefined, [{ ...MAP, entries: [] }]), { toolchain: lean })
+    expect(said(evidence)).toEqual([`UNPROVEN: nothing is established: it rests on ${GEN}.g, and no declaration of the program has that name in Lean`])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "fail"])
   })
 
   it.each<readonly [string, readonly string[]]>([["only a part beside the file", [".server"]], ["nothing", []]])("a trace that names %s: the file itself was compared with nothing, so it is refused", (_, parts) => {
