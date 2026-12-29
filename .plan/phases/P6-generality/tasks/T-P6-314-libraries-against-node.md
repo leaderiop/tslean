@@ -3,9 +3,9 @@ id: T-P6-314
 title: "The three scored libraries are compared with Node, and the report says how many declarations were"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T15:22Z
 size: L
 priority: critical-path
 depends_on: [T-P6-313, T-P6-315]
