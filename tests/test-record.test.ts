@@ -3,7 +3,6 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
-import { runCommand } from "./support/run-command.mjs"
 import {
   buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
@@ -1496,7 +1495,8 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const file = "tests/leaves.test.ts"
     const run = traced ? await measured(file) : await runAlone({ root, file, settings })
     expect(run).toMatchObject({ spent: expect.stringMatching(/^tests\/leaves\.test\.ts LEFT ALIVE 1 process, ended now/) })
-    expect("red" in run ? run.red : run.output).toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
+    const said = run as { red?: string; output?: string }
+    expect(said.red ?? said.output).toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
     expect(run).not.toHaveProperty("key")
     await isGone(pidIn("pid"))
   })
