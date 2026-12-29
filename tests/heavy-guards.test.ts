@@ -128,6 +128,7 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     expect(next(others(4), low("low", waited - 0.01), landing)).toEqual([])
     expect(next(others(4), low("stress", waited, { stress: true }), landing), "a stress part too").toEqual(["stress"])
     expect(next([...others(4), ...lows(1)], low("low", waited), landing), "one at a time").toEqual([])
+    expect(next(others(4), low("low", waited + 1), low("later", waited), landing), "of two that have waited so long, the first").toEqual(["low"])
   })
   it("the slots say it: four live suites that stand back, then a landing at once, with or without a kind", async () => {
     const live = []
@@ -305,7 +306,7 @@ describe("the idle guard (T-P6-136)", () => {
     slot.release()
   })
   it("one suite that stands back starts on a busy processor, a second one waits until the first has ended (T-P6-447)", async () => {
-    const busy = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: true, settleMs: 0 })
+    const busy = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: true, settleMs: 0, timeoutMs: 8000 })
     const first = await busy()
     await heldBackBy(/^0\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, busy)
     first.release()
@@ -315,7 +316,7 @@ describe("the idle guard (T-P6-136)", () => {
     landing.release()
   })
   it("the first landing starts on a processor that others fill, the next one waits for room", async () => {
-    const landing = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: false, settleMs: 0 })
+    const landing = (stoppable = (read: () => { idle: number; total: number } | null) => read) => guarded(stoppable(processor(0).read), 60, { low: false, settleMs: 0, timeoutMs: 8000 })
     const low = await guarded(processor(1).read, 1, { low: true })
     const first = await landing()
     await heldBackBy(/^0\.0 % of the processor was idle/, landing)
