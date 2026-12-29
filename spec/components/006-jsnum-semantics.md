@@ -312,15 +312,16 @@ and `~` with `TSL-E214` (T-P6-329).
 ## 7. Explicitly refused operations
 
 The following operations are outside v0 and MUST NOT be silently approximated. The
-front end refuses them, unless a row says that the call is an opaque external: it
-then has a type and no known result (EL-COMP-016, column *Opaque*):
+front end refuses them, unless a row says that the call is an opaque external, which
+has a type and no known result (EL-COMP-016, column *Opaque*), or that the model fails: the
+operation is then accepted, and its result is a failure and no number:
 
 - `Object.is` on numbers, because it distinguishes `-0` from `+0` and equates
   NaN with itself;
 - `Math.atan2` (an opaque external), reciprocal, or division where correctness depends on a folded
-  zero's sign; the generic division model returns `signOfZero` when this is not
-  statically refused;
-- a `Math.sign` result flowing into an operation that observes zero's sign;
+  zero's sign: the division is accepted, and fails with `signOfZero` where a number other than zero is divided by zero;
+- a `Math.sign` result flowing into an operation that observes zero's sign
+  (`1 / Math.sign(n)` is accepted, and fails with `signOfZero` for zero);
 - implicit numeric coercion from objects, `null`, or `undefined`, and from strings
   and booleans other than by unary `+` and `-` (`+s` is the `Number(s)` of §5, and
   `-b` its negation), including mixed numeric/string operators not already lowered as

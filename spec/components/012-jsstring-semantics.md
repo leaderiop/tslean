@@ -379,10 +379,10 @@ front-end and have no row here.
 unchanged. Any unit `≥ 0x80` fails `unsupported`: full Unicode case mapping
 needs locale- and context-dependent tables and can change string length
 (`"ß".toUpperCase()` is `"SS"`, `"İ".toLowerCase()` produces two units), which
-v0 deliberately does not approximate. `Intl`-based case operations are refused (§14).
+v0 deliberately does not approximate. The members of `Intl` are refused (§14).
 
 This is the rule of the library function. The translator does not call it yet: it
-emits both methods as opaque externals, so a proof knows that the result is a string
+emits both methods, and `toLocaleUpperCase` and `toLocaleLowerCase`, as opaque externals, so a proof knows that the result is a string
 and nothing else, for ASCII text too (T-P6-329).
 
 ## 14. Refused operations
@@ -398,7 +398,7 @@ type and no known result (EL-COMP-016, column *Opaque*):
   by `unsupported`, not silently narrowed);
 - `String.fromCharCode`/`fromCodePoint` constructors beyond the literal
   lowering of §1 (v0 lowers literals; the calls are opaque externals);
-- `String.raw` and template tags (`TSL-E206`), `valueOf` (an opaque external), and `locale`-sensitive methods;
+- `String.raw` and template tags (`TSL-E206`), and `valueOf`, `toLocaleUpperCase` and `toLocaleLowerCase` (opaque externals);
 - string indexing with a non-number key (the front-end refuses the construct;
   `get` itself only admits `JsNum` indices).
 

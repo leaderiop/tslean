@@ -106,6 +106,10 @@ export function voids(n: number): undefined { return void n }
 export async function helper(n: number): Promise<number> { return n + 1 }
 // AwaitExpression: modelled
 export async function awaits(n: number): Promise<number> { return (await helper(n)) + 1 }
+// AwaitExpression: refused TSL-E406
+export async function awaitsHeld(n: number): Promise<number> { const p = helper(n); return await p }
+// AwaitExpression: refused TSL-E407
+export async function awaitsResolved(n: number): Promise<number> { return await Promise.resolve(n) }
 // AwaitExpression: refused TSL-E100
 export async function awaitsForeign(p: Promise<number>): Promise<number> { return await p }
 // CallExpression: refused TSL-E407
@@ -114,6 +118,10 @@ export function promiseStatic(): Promise<number> { return Promise.race([helper(1
 export function negates(n: number, b: boolean): number { return !b ? -n : n }
 // PrefixUnaryExpression: modelled
 export function unaryPlus(s: string): number { return +s }
+// PrefixUnaryExpression: modelled
+export function minusText(s: string): number { return -s }
+// PrefixUnaryExpression: modelled
+export function plusNumber(n: number): number { return +n }
 // PrefixUnaryExpression: refused TSL-E214
 export function bitwiseNot(n: number): number { return ~n }
 // PrefixUnaryExpression: modelled

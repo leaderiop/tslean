@@ -11,7 +11,7 @@ CCR-EL-628 — T-P6-329: the statuses are measured, `partial` is one of them and
 
 ## spec/components/006-jsnum-semantics.md
 
-CCR-EL-628 — T-P6-329: §3.1: `Math.floor(a / b)` is not recognised as one operation, and a quotient that is no integer fails; §6: the front end refuses every bitwise operator; §7: unary `+` and `-` of a string and a boolean are modelled, and which functions are opaque externals and not refused.
+CCR-EL-628 — T-P6-329: §3.1: `Math.floor(a / b)` is not recognised as one operation, and a quotient that is no integer fails; §6: the front end refuses every bitwise operator; §7: unary `+` and `-` of a string and a boolean are modelled, which functions are opaque externals and not refused, and which operations are accepted and fail in the model.
 
 ## spec/components/007-ownership-tier1.md
 
@@ -19,7 +19,7 @@ CCR-EL-628 — T-P6-329: §4: the front end refuses a write through a parameter 
 
 ## spec/components/012-jsstring-semantics.md
 
-CCR-EL-628 — T-P6-329: §13: the translator emits both case conversions as opaque externals; §14: which calls are opaque externals and not refused.
+CCR-EL-628 — T-P6-329: §13: the translator emits the four case conversions as opaque externals; §14: which calls are opaque externals and not refused.
 
 ## spec/decisions/010-loop-lowering.md
 

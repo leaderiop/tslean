@@ -7,6 +7,12 @@ export function classUsed(n: number): number { return new Fields(n).doubled() }
 // ClassDeclaration: modelled
 // ClassDeclaration @Methods.twice: modelled
 export class Methods { readonly a: number = 1; twice(): number { return this.a * 2 } }
+// NewExpression: modelled
+export function builds(n: number): Fields { return new Fields(n) }
+// ClassDeclaration: modelled
+// ClassDeclaration @Calls.twice: modelled
+// ClassDeclaration @Calls.four: refused TSL-E213
+export class Calls { readonly a: number = 1; twice(): number { return this.a * 2 } four(): number { return this.twice() + 2 } }
 // ClassDeclaration: modelled
 // SuperKeyword @Heritage.twice: refused TSL-E213
 export class Heritage extends Methods { override twice(): number { return super.twice() } }

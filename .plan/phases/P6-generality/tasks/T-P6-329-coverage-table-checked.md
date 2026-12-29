@@ -113,3 +113,9 @@ Rows 1 to 22, 24, 32 to 34 and 50 of appendix H. TScert's best public asset is a
 **Ran, green, on 7e58e9462.** The gate parts static-steps, source-readers, test-lists and guards. By file: the test itself, the unsound programs, the false theorems and the front-end, translator and TSIR tests of spec-readers (268 rows in 10 files); gates-on-the-repository, gate-table and step-lanes (69). The part source-rows was green one commit earlier.
 **Not run.** The part spec-readers as such, which waited behind the landings: of it the two filtered files of `packages/cli/test` are missing. The full check (§9.2). No file under `packages/*/src` changed, so nothing is accepted or refused that was not before.
 **For the landing.** The gate row in definitions-of-done has number 59, since two open branches (T-P6-584 and T-P6-606) both have 57.
+
+### 2026-12-29T15:17Z · obj-O7-rev-421 · the review of 86669702d, all eight points and the optional one
+- `TSL-E300` and `TSL-E306` have programs, those of the reviewer: a field of a `let` that the function owns may be written, so both codes are given. 15 codes are left without a program.
+- EL-COMP-016: unary `+` and `-`, `new C(…)` of a class of the program, a method that calls a method (`TSL-E213`, in the status now), the type alias, and `await` of a promise that was held (`TSL-E406`) or of `Promise.resolve` (`TSL-E407`). Each has a sample.
+- EL-COMP-012 §13 and §14: `toLocaleUpperCase` and `toLocaleLowerCase` are opaque externals. EL-COMP-006 §7: a division by zero and `1 / Math.sign(n)` are accepted and fail in the model.
+- **Ran**: construct-coverage 9 of 9, the registries, links and CCR checks. No gate part was run again.

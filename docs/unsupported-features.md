@@ -449,6 +449,7 @@ export function mathComputed(k: string, a: number): number { return (Math as unk
 export function catchUses(n: number): string { try { return `${throws(n)}` } catch (e) { return e instanceof Error ? e.message : "" } }
 export function callsMethod(x: Plain): number { return x.half() }
 export function classUsed(n: number): number { return new Fields(n).doubled() }
+export class Calls { readonly a: number = 1; twice(): number { return this.a * 2 } four(): number { return this.twice() + 2 } }
 export class Heritage extends Methods { override twice(): number { return super.twice() } }
 ```
 
@@ -749,6 +750,14 @@ export function e263(__result: number): number { return __result }
 
 ## Shared and changing values
 
+### TSL-E300: A place is mutated after its root escaped (or after a move)
+
+Instead: Mutate before the value escapes, or allocate a fresh copy after the escape.
+
+```ts
+export function handedOut(): { n: number } { let o = { n: 1 }; try { return o } finally { o.n = 9 } }
+```
+
 ### TSL-E302: A closure mutates a captured local, or the capture is observed through another path
 
 Instead: Return the accumulated value from the callback instead of mutating the capture.
@@ -783,6 +792,14 @@ Instead: Narrow to an exact record (validate at the boundary) before reflecting.
 export function spreadLast(p: P): P { return { b: 1, ...p } }
 export function keysOfRecord(p: P): number { return Object.keys(p).length }
 export function jsonStringify(p: P): string { return JSON.stringify(p) }
+```
+
+### TSL-E306: The iterated array is mutated inside its own loop
+
+Instead: Iterate a copy, or collect the mutations and apply them after the loop.
+
+```ts
+export function writtenInItsLoop(): number { let o = { xs: [1, 2], n: 0 }; for (const x of o.xs) { o.n = x } return o.n }
 ```
 
 ### TSL-E308: Shared mutable state is live across an `await` boundary
@@ -877,6 +894,7 @@ export const e405 = (ea: Effect.Effect<number, Solo>): Effect.Effect<number> => 
 Instead: Await every call of an async function where it is created (`const x = await f(a)`, `return await f(a)`), and run independent calls with `await Promise.all([f(a), g(b)])` over async functions that do not await; declare async functions at module level, not as lambdas or methods.
 
 ```ts
+export async function awaitsHeld(n: number): Promise<number> { const p = helper(n); return await p }
 export async function ofAwait(xs: readonly number[]): Promise<number> { let s = 0; for await (const x of xs) s += x; return s }
 ```
 
@@ -885,6 +903,7 @@ export async function ofAwait(xs: readonly number[]): Promise<number> { let s = 
 Instead: Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled.
 
 ```ts
+export async function awaitsResolved(n: number): Promise<number> { return await Promise.resolve(n) }
 export function promiseStatic(): Promise<number> { return Promise.race([helper(1)]) }
 ```
 

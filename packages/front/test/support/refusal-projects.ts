@@ -44,8 +44,9 @@ export const WITHOUT_A_PROGRAM: Readonly<Record<string, string>> = {
   "TSL-E112": "a guard for an answer of the checker (an array, a map or a set without its type arguments) that no program is known to cause",
   "TSL-E241": "a failure of ts-lean itself in the front end",
   "TSL-E599": "a failure of ts-lean itself in the translator",
-  // `lower/receiver-mutation.ts` refuses the write before the ownership passes see it. Their own tests keep it, and `fixtures/ownership/` has the programs.
-  ...Object.fromEntries(["TSL-E300", "TSL-E301", "TSL-E306", "TSL-E307"].map((code) => [code, "TSL-E313 or TSL-E314 refuses the write first"])),
+  // These two are about a write through a parameter, which `lower/receiver-mutation.ts` refuses before the ownership passes see it. Their own tests
+  // keep them, and `fixtures/ownership/` has the programs. A field of a `let` that the function owns may be written, so `TSL-E300` and `TSL-E306` are given.
+  ...Object.fromEntries(["TSL-E301", "TSL-E307"].map((code) => [code, "TSL-E313 or TSL-E314 refuses the write first"])),
   "TSL-E501": "only for a TSIR that the front end does not make",
   "TSL-E503": "only for a TSIR that the front end does not make",
   "TSL-E505": "only for a TSIR that the front end does not make",
