@@ -35,6 +35,7 @@ touches:
   - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/proven-needs-every-step.test.ts"
   - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/statement-assumptions.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/verify-project.test.ts"
   - "packages/cli/test/verify.test.ts"
