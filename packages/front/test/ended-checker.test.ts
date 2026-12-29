@@ -8,9 +8,9 @@ import type { CheckerProcess } from "../src/tsapi.ts"
 import { channelOf, lastThatMatters, nap, questionsOf, withCheckerEnded } from "./support/ended-checker.ts"
 import type { Signal } from "./support/ended-checker.ts"
 import { closeKeptChecker, counts, keptProcess, onKeptChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 
 // T-P6-578: a TypeScript process that was ended from outside gives no result.
-
 
 let dir: string
 let config: string
@@ -30,7 +30,7 @@ const thrown = async (run: () => unknown): Promise<unknown> => {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "tsl-ended-"))
   config = join(dir, "tsconfig.json")
-  writeFileSync(config, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
+  writeFileSync(config, programConfig({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const total = (xs: readonly number[]): number => xs.length\n")
   last = lastThatMatters((await withCheckerEnded(extract))[0]!)
 })

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { ProjectRefusal, STRICT_FAMILY_FLAGS, partitionDiagnostics, withProject } from "../src/project.ts"
 import { API } from "typescript/unstable/sync"
 import {
+  CheckerEndedError,
   DiagnosticCategory,
   SyntaxKind,
   probeNativeReads,
@@ -146,8 +147,8 @@ describe("TypeScript project loader", () => {
           expect(reads).toBeGreaterThan(0)
         }
       }
-      // TypeScript is then asked to open it, and its process ends (microsoft/typescript-go#4609): no program comes back.
-      expect(() => lost({ b: SOURCE })).toThrow(/child process/)
+      // TypeScript is then asked to open it, and its process ends (microsoft/typescript-go#4609): no program comes back (T-P6-578).
+      expect(() => lost({ b: SOURCE })).toThrow(CheckerEndedError)
       expect(lost({ "b.ts": SOURCE })).toEqual({ files: ["b.ts", "src/input.ts"], errors: [] })
       expect(lost({ b: SOURCE }, { files: ["src/input.ts"] })).toEqual({ files: ["src/input.ts"], errors: [] })
     })
