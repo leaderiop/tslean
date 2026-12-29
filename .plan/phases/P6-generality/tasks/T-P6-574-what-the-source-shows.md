@@ -50,6 +50,8 @@ evidence: []
 
 > **Amended 2026-12-29** by the coordinator, for obj-O5: the assumption is one statement of the program, told once. Each declaration and theorem that rests on it still names it by its id, on the screen and in the JSON, and `verify` and `report` count the declarations as before. The target "fewer than 10 entries in tempo" is struck and is not counted as reached by the new way of counting: one entry is said once, however many declarations rest on it, so its number says nothing. What counts is how many places could write any member, 22 in tempo when this began.
 
+> **Amended 2026-12-29** by the coordinator, for obj-O5: the table per function of the library (refusal 1) is struck. Following the object that is written to gives zod all 29 of its 29 declarations without it, and a table is one more list that can be wrong. Where the written object and key are not shown, the write is an entry and no refusal; each program that goes from refused to assumed by this stands by name in the handoff, and the reviewer judges it.
+
 ## Target
 The places of tempo that could write any member: fewer than the 22 of today. The handoff names each one that stays and why.
 
@@ -60,7 +62,7 @@ First, before the three lines below, since these places cause most entries (each
 The places of tempo that reach every built-in today: `ap.ts:10`, `ap.ts:25`, `common.ts:184`, `:214`, `:282`, `:324`, `:445`, `formatDuration.ts:74`, `:91`, `:94`, `:127`, `parse.ts:236`, `parts.ts:64`, `:144`, `:252`, `:269`, `:274`, `:283`, `relative.ts:121`. Three of them write under or from an unknown key and are likely to stay: `ap.ts:25`, `common.ts:282` and `parts.ts:252` (`Object.assign`).
 
 ## Two refusals that go too far (T-P6-490)
-1. **A function of the library is touched by any change of a built-in.** zod with its own `tsconfig.json` goes from 29 extracted declarations to 14. `ZodError.ts:210` and `:212` change a prototype (reached from `object-in-es5-env.test.ts:28` and `pipeline.test.ts:7`), and 12 of the 15 that fall are regular expressions of `src/benchmarks` (`datetime.ts`, `ipv4.ts`): `re.test(x)` is taken to hand `re` to the changed code. But `test` runs `RegExp.prototype.exec` and ToString of `x`, nothing else. So write, per function of the library, which prototypes its algorithm reads, as facts of the catalogue. A function that is not in the table reads all of them.
+1. **A function of the library is touched by any change of a built-in.** zod with its own `tsconfig.json` goes from 29 extracted declarations to 14. `ZodError.ts:210` and `:212` change a prototype (reached from `object-in-es5-env.test.ts:28` and `pipeline.test.ts:7`), and 12 of the 15 that fall are regular expressions of `src/benchmarks` (`datetime.ts`, `ipv4.ts`): `re.test(x)` is taken to hand `re` to the changed code. But `test` runs `RegExp.prototype.exec` and ToString of `x`, nothing else. (The table per function that stood here is struck, see above.)
 2. **A write through a prototype that nobody knows** (`Object.getPrototypeOf(x)`, `x.constructor`) refuses every reader of any built-in, also where the source shows that `x` is of a class of the program. Refuse only the declarations that can stand on that prototype; where it is shown to be that of a class of the program, only that class. Not urgent: seen in a fixture only (`unsound-programs/outside/callers.ts:30`, 117 declarations), in no real project.
 
 ## Goal
@@ -80,7 +82,7 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 - [ ] The assumption stands once in the report. The set of (declaration, entry) is equal before and after the new way of saying it, over the corpus, tempo and zod. A place inside a declaration that rests on it is listed with the name of that one. The id does not change when a place moves by a line.
 - [ ] tempo has fewer than 22 places that could write any member, and each one that stays is named with its reason. The numbers of declarations with an entry, before and after, for luxon, zod, std-semver, compare-versions and qadi.
 - [ ] No program of the reviews of T-P6-490 that changes a built-in in Node becomes silent.
-- [ ] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. Each line of the table has a row that runs in Node: the function with a change of what it reads, refused, and with a change of something else, kept. A program that changes what is reached is never silent.
+- [ ] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. A program that changes what a function of the library reads is never silent. The programs that go from refused to assumed are named one by one.
 - [ ] A write through `Object.getPrototypeOf(x)` or `x.constructor`, with `x` shown to be of a class of the program, refuses that class and its users only; with `x` not shown, whatever can stand on it. (Not urgent: seen in a fixture only.)
 - [ ] Each of the three lines has rows that run in Node, with the form next to it that keeps its entry (`x` written between, one source of `o` that is a function, a second step).
 - [ ] The entry on `iso8601Match` is gone, or the handoff names each place that still keeps it and why.

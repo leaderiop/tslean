@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/gate-rules.mjs"
+  - "packages/translate/test/fixtures/unsound-programs-any-key/src/t468.ts"
   - "packages/front/src/lower/changed-built-in.ts"
   - "packages/front/src/lower/built-in-source.ts"
   - "packages/front/src/lower/built-in-writes.ts"
