@@ -43,6 +43,7 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       firstOf: "value",
       claimedTexts: "value",
       point: "throw alone: it reaches a library function without a body",
+      slow: "throw alone: it reaches a library function without a body",
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
     expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
@@ -52,6 +53,12 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
     expect(rows.get("boxed")).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases })
+  })
+
+  it("gets a longer limit once when it runs out of time at every call, if that is asked for", async () => {
+    const of = async (patient: boolean) => named(await compareThrowFree(await modules(), { ...OPTIONS, cases: 2, patient: (id) => patient && id.endsWith("#slow"), limits: [30, 20_000] })).get("slow")
+    expect(await of(false)).toMatchObject({ how: { k: "not compared", why: "Node: does not end" }, ran: 0 })
+    expect(await of(true)).toMatchObject({ how: { k: "throw alone" }, ran: 2 })
   })
 
   it("is found when it throws", async () => {
@@ -132,6 +139,7 @@ describe("T-P6-573: the list of the functions that are not compared", () => {
     expect(groupOf(row({ ...alone, ran: 5 }))).toBe("throw alone")
     expect(groupOf(row({ ...alone, quiet: 1, stopped: 4 }))).toBe("throw alone")
     expect(groupOf(row({ ...alone, stopped: 5 }))).toBe("never a value")
+    expect(groupOf(row({ how: { k: "not compared", why: "each call ends at the greatest size of a list or a text" }, same: 0, tooLarge: 5 }))).toBe("not compared")
     expect(groupOf(row({ ...alone, unasked: ["f(1)"] }))).toBe("throw alone")
   })
 })

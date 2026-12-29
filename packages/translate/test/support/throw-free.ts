@@ -24,6 +24,8 @@ export interface Options {
   readonly cases: number
   /** Whether a function that runs out of time at every call is run once more with a longer limit: on a loaded machine the first says nothing. */
   readonly patient?: (id: string) => boolean
+  /** The first limit of a call in Node and the longer one, in milliseconds. */
+  readonly limits?: readonly [first: number, longer: number]
 }
 
 /** How a function was compared, or why not. */
@@ -222,16 +224,15 @@ interface Call {
   readonly args: readonly unknown[]
 }
 
-const LIMIT_MS = 1000
-const LONGER_LIMIT_MS = 10_000
+const LIMITS_MS = [1000, 10_000] as const
 
 /** What Node says of a call. `noCopy`: it returned a value that cannot be copied out of the module, so only that is known. */
 type Ran = TsOutcome & { readonly noCopy?: true }
 
 const hasNoCopy = (o: TsOutcome): boolean => o.k === "runner" && o.cause === "uncloneable"
 
-async function runNode(path: string, calls: readonly Call[], patient: (id: string) => boolean): Promise<readonly Ran[]> {
-  const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = LIMIT_MS): Promise<readonly TsOutcome[]> => {
+async function runNode(path: string, calls: readonly Call[], patient: (id: string) => boolean, [first, longer]: readonly [number, number]): Promise<readonly Ran[]> {
+  const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = first): Promise<readonly TsOutcome[]> => {
     const runner = openTsRunner(file, { timeoutMs, isolation: "per-module", settleMs: 5 })
     try {
       return await runner.run(some.map(({ fn, args }) => ({ exportName: fn.name, kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
@@ -245,7 +246,7 @@ async function runNode(path: string, calls: readonly Call[], patient: (id: strin
     for (const [id, own] of Map.groupBy(calls.keys(), (i) => calls[i]!.fn.id)) {
       if (!patient(id) || own.some((i) => outcomes[i]!.k === "returned" || outcomes[i]!.k === "threw")) continue
       for (const i of own.filter((i) => outcomes[i]!.k === "timeout")) {
-        const [again] = await start(file, [calls[i]!], false, LONGER_LIMIT_MS)
+        const [again] = await start(file, [calls[i]!], false, longer)
         if (again!.k === "timeout") break
         outcomes[i] = again!
       }
@@ -264,8 +265,8 @@ async function runNode(path: string, calls: readonly Call[], patient: (id: strin
     })
   }
   const outcomes = await run(path)
-  const first = outcomes[0]
-  if (first?.k !== "runner" || first.cause !== "load" || !STRIPPED_ONLY.test(first.message)) return outcomes
+  const loaded = outcomes[0]
+  if (loaded?.k !== "runner" || loaded.cause !== "load" || !STRIPPED_ONLY.test(loaded.message)) return outcomes
   const copy = await plainCopy(path)
   try {
     return await run(copy.path)
@@ -307,6 +308,7 @@ function howOf(row: Row): How {
   const answered = row.same + row.stopped + row.quiet + row.ran + row.tooLarge + row.faults.length + row.unasked.length
   const [most] = [...row.unanswered].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
   if (answered === 0 && most !== undefined) return { k: "not compared", why: most[0] }
+  if (row.tooLarge > 0 && answered === row.tooLarge) return { k: "not compared", why: "each call ends at the greatest size of a list or a text" }
   return row.alone === undefined ? { k: "value" } : { k: "throw alone", why: row.alone }
 }
 
@@ -331,7 +333,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
     return { id, how: howOf(row), same, stopped, quiet, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
   })
 
-  async function round({ seed, cases, patient = () => false }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
+  async function round({ seed, cases, patient = () => false, limits = LIMITS_MS }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
     const prints: string[] = []
     const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
 
@@ -350,7 +352,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         }
       }
       if (calls.length === 0) continue
-      const outcomes = await runNode(join(REPO, m.path), calls, patient)
+      const outcomes = await runNode(join(REPO, m.path), calls, patient, limits)
       outcomes.forEach((o, i) => {
         const { fn, args } = calls[i]!
         const row = rows.get(fn.id)!

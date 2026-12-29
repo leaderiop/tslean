@@ -28,5 +28,11 @@ export function claimedTexts(xs: readonly string[]): readonly "a"[] { return xs.
 export function point(n: number): number | undefined { return "abc".codePointAt(n) }
 /** An argument that nothing can write down. */
 export function applied(f: (n: number) => number): number { return f(1) }
+/** It takes some tenths of a second in Node. Lean is not asked, since the order of texts has no body there. */
+export function slow(s: string): number {
+  let n = 0
+  for (let i = 0; i < 300000000; i++) n = (n + i) % 7
+  return n + s.localeCompare("a")
+}
 /** The one that throws, and says so. The test takes the word away. */
 export function checked(n: number): number { if (n > 0) throw new Error("large"); return n }
