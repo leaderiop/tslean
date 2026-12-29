@@ -191,7 +191,7 @@ A union that is refused has no variants: its members are at the records they hav
 does not declare it (next section), or are
 variants of the next declared union that has them. A later use of it is refused with the same cause.
 
-## The order of fields and variants (revision 1.20, T-P6-504)
+## The order of fields and variants (revision 1.21, T-P6-504)
 
 The order is as the source writes it; where the source writes none, it goes by name. The TypeScript checker has
 an order of its own, which changes with its version, with the order of the imports and with the names of the
@@ -216,7 +216,7 @@ The name of a union that nobody declares begins with its variants in this order:
 The fields of a type are mapped in this order. A type with a field keyed by a symbol is refused in any case: that of
 `Symbol.iterator` is read first in an iterator (a type with `next`), because it says what the value is, any other last, because
 a fault of another field says more. The members of a union are read in the order of their text, `undefined` and `null`
-last, or as an alias writes them that writes each one (revision 1.21, T-P6-529). So the sequence of the types in a module,
+last, or as an alias writes them that writes each one (revision 1.22, T-P6-529). So the sequence of the types in a module,
 and which of several faults a refusal names first, follow from the source too. Two types with no name that have the same
 fields in two orders (`{ a; b }` and `{ b; a }`) are one record, in the order of the one that is met first.
 
