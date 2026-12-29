@@ -538,7 +538,7 @@
       "examples": {
         "zod@ca42965": {
           "decl": "t:src/helpers/parseUtil.ts#ObjectPair",
-          "message": "union UnionDirtyAbortedValid is refused, member dirty, field value: A value typed `any` cannot be verified: explicit `any`"
+          "message": "union UnionAbortedDirtyValid is refused, member dirty, field value: A value typed `any` cannot be verified: explicit `any`"
         }
       },
       "rank": 3

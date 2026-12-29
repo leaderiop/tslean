@@ -591,7 +591,7 @@
         {
           "decl": "v:packages/core/src/DecisionLog.ts#presented",
           "codes": [
-            "TSL-E102"
+            "TSL-E116"
           ]
         },
         {
@@ -3913,10 +3913,14 @@
       },
       {
         "code": "TSL-E102",
-        "count": 3
+        "count": 2
       },
       {
         "code": "TSL-E103",
+        "count": 2
+      },
+      {
+        "code": "TSL-E116",
         "count": 2
       },
       {
@@ -3925,10 +3929,6 @@
       },
       {
         "code": "TSL-E100",
-        "count": 1
-      },
-      {
-        "code": "TSL-E116",
         "count": 1
       },
       {
@@ -4064,7 +4064,7 @@
         "newExtracted": 3,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E102",
+          "TSL-E116",
           "TSL-E401",
           "TSL-E403"
         ]
