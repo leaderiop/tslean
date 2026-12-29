@@ -9,7 +9,7 @@ import { findProgram, onLinux } from "./adapter.ts"
  * What is behind it sees the programs of the system and the folders it is given, and no other file. It can write only into
  * the folders that a call names, and into a `/tmp` that is gone afterwards. It has no network, no `/run` with the services
  * of the system and of the user, no keyring of the kernel, and no environment but the one it is given. No process of it is
- * left when the call returns: the system ends them all with the first one of their namespace.
+ * left when the call returns: it is the first one of its namespace itself, and the system tells its end once all the others are gone.
  *
  * `bwrap` makes the wall. Whether a system allows all this is tried, never guessed: {@link openWall} runs a probe behind
  * the very wall it gives. */
@@ -55,7 +55,7 @@ const SYSTEM = ["/usr", "/bin", "/lib", "/lib32", "/lib64", "/nix/store", "/etc/
 /** What the wall itself puts there. */
 const MADE = ["proc", "dev", "tmp", "home"]
 const HOME = "/home/build"
-/** The environment of the program that builds the wall. The program behind it reads it too, from `/proc/1/environ`. */
+/** The environment of the program that builds the wall. */
 const OUTSIDE = { PATH: "/usr/bin:/bin" }
 const NAMESPACES = ["user", "mnt", "pid", "net", "ipc", "uts"]
 
@@ -95,11 +95,12 @@ function filterBytes(): Uint8Array {
 const WITH_FILTER = 'exec 9<"$1" 3>&- 4>&-; shift; exec "$@"'
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
- * one that it may write, every name it sees in the folders above its own, its namespaces, and whether calls are filtered. */
+ * one that it may write, every name it sees in the folders above its own, its number and namespaces, and whether calls are filtered. */
 const PROBE = `name=$1; mine=$2; reads=$3; shift 3
 i=0; while [ "$i" -lt "$reads" ]; do (: > "$1/$name") 2>/dev/null && echo "wrote $1"; shift; i=$((i + 1)); done
 (: > "$mine/$name") 2>/dev/null && echo "mine"
 for dir in "$@"; do for each in "$dir"/* "$dir"/.[!.]*; do { [ -e "$each" ] || [ -L "$each" ]; } && echo "sees $each"; done; done
+echo "process $$"
 for ns in ${NAMESPACES.join(" ")}; do echo "ns $ns $(readlink "/proc/self/ns/$ns")"; done
 while read -r key value; do case "$key" in Seccomp*) echo "filter $key $value";; esac; done < /proc/self/status
 echo whole`
@@ -143,7 +144,9 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
         path: sh,
         args: [
           "-c", WITH_FILTER, "tsl-wall", filter,
-          bwrap, "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--seccomp", "9",
+          // Without `--as-pid-1` a process of bwrap is the first one behind the wall. It shows its own environment, with the folder where it
+          // was started, and bwrap tells the end of the program while others still write.
+          bwrap, "--unshare-all", "--as-pid-1", "--die-with-parent", "--new-session", "--clearenv", "--seccomp", "9",
           ...Object.entries(given).flatMap(([name, value]) => ["--setenv", name, value]),
           ...SYSTEM.flatMap((path) => ["--ro-bind-try", path, path]),
           // The names of the keys that the kernel holds for the user are in /proc/keys.
@@ -210,6 +213,7 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
     const theirs = lines.find((line) => line.startsWith(`ns ${ns} `))?.slice(`ns ${ns} `.length) ?? ""
     if (!/^\w+:\[\d+\]$/.test(theirs) || theirs === readlinkSync(`/proc/self/ns/${ns}`)) return `the program behind it is not in a namespace of its own (${ns})`
   }
+  if (!lines.includes("process 1")) return "the program behind it is not the first process there, so others could go on after its end"
   const status = lines.join("\n").replaceAll(/^filter /gm, "")
   return moreFilters(readFileSync("/proc/self/status", "utf8"), status) ? null : "the calls to the keyrings of the kernel are not refused behind it"
 }

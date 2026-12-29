@@ -107,6 +107,18 @@ describe("the wall", () => {
     expect(size()).toBe(before)
   })
 
+  it("the program is the first process of its own, with no environment but the given one, and nothing writes once its end is told", () => {
+    const dir = folder()
+    expect(behind("tr '\\0' '\\n' < /proc/1/environ | grep -v '^PWD=/' | cut -d= -f1 | sort | tr '\\n' ' '; tr '\\0' ' ' < /proc/1/cmdline | cut -d' ' -f1; grep '^PWD=' /proc/1/environ -c", { writes: [dir] }).split("\n")[0]).toBe("HOME LANG PATH TMPDIR /bin/sh")
+    const size = (): number => readdirSync(dir).reduce((sum, name) => sum + readFileSync(join(dir, name), "utf8").length, 0)
+    for (let i = 0; i < 10; i += 1) {
+      behind("for k in 1 2 3 4 5 6 7 8; do setsid sh -c 'while :; do echo x; done' > w$k 2>/dev/null & done; sleep 0.1; echo end", { writes: [dir] })
+      const before = size()
+      runCommand("sleep", ["0.05"])
+      expect(size()).toBe(before)
+    }
+  })
+
   it("ends with the one who called it, also when that one is killed", async () => {
     const dir = folder()
     const wall = open()
@@ -140,7 +152,9 @@ describe("the wall", () => {
       // It starts the program with no wall at all.
       ['while [ "$1" != -- ]; do shift; done; shift; exec "$@"', "a folder that is only read could be written behind it"],
       [`for a; do shift; case "$a" in --ro-bind) set -- "$@" --bind;; *) set -- "$@" "$a";; esac; done; exec ${real} "$@"`, "a folder that is only read could be written behind it"],
-      [drop("--unshare-all"), "the program behind it is not in a namespace of its own (pid)"],
+      [drop("--unshare-all"), "--as-pid-1 requires --unshare-pid"],
+      [drop("--unshare-all|--as-pid-1"), "the program behind it is not in a namespace of its own (pid)"],
+      [drop("--as-pid-1"), "the program behind it is not the first process there"],
       [`exec ${real} --share-net "$@"`, "is not in a namespace of its own"],
       [drop("--seccomp|9"), "the calls to the keyrings of the kernel are not refused behind it"],
     ]
