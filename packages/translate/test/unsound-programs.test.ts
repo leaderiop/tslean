@@ -217,9 +217,11 @@ describe("the judge", () => {
     const extracted = await extractedOnce()
     const row = (name: string, node: NodeOutcome) => ({ key: `h27.ts#${name} ${JSON.stringify(node)}`, file: "h27.ts", name, node })
     const bool = (value: boolean): NodeOutcome => ({ k: "ok", value: { k: "bool", value } })
-    const said = [[row("h27a2", int(2)), undefined], [row("h27a2", { k: "ok", value: { k: "str", value: "2" } }), "false statement"], [row("h27same", bool(true)), undefined], [row("h27same", bool(false)), "false statement"]] as const
+    const said = [[row("h27a2", int(2)), undefined], [row("h27a2", { k: "ok", value: { k: "str", value: "2" } }), "false statement"], [row("h27same", bool(true)), undefined], [row("h27same", bool(false)), "false statement"], [row("h27own", int(34)), undefined]] as const
     const outcomes = await evaluate(extracted, said.map(([run]) => run), "UnsoundRecords")
     expect(said.map(([{ key, node }]) => [key, judge(node, outcomes.get(key)!)])).toEqual(said.map(([{ key }, verdict]) => [key, verdict]))
+    // `h27own` needs two fields with two values: only the record that the external was given has them, so that one is an answer too. It can throw, which
+    // takes the one choice that raises out of the question.
     // The judge had an answer to look at, not a fault of the model alone.
     expect(outcomes.get(said[3][0].key)).toMatchObject({ k: "open", answers: expect.arrayContaining([bool(true)]) })
   }, LONG)

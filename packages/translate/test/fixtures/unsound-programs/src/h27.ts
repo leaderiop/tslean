@@ -13,3 +13,4 @@ export function h27gD(): string { const r = h27g({ v: 1 }, { v: "s" }); const n:
 export async function h27w(): Promise<string> { const o = Object.assign({ v: 1 }, { v: "s" }); await tick(); const n: number = o.v; return typeof n }
 export function h27a2(): number { const o = Object.assign({ v: 1 }, { v: 2 }); return o.v }
 export function h27same(): boolean { const o = Object.assign({ v: 1 }, { v: 2 }); const p = Object.assign({ v: 1 }, { v: 2 }); return o.v === p.v }
+export function h27own(): number { const o: { readonly v: number; readonly w: number } = Object.freeze({ v: 3, w: 4 }); if (o.v < 0) throw "low"; return o.v * 10 + o.w }
