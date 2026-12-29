@@ -16,7 +16,7 @@ touches:
   - "vitest.config.ts"
 kpis: []
 adrs: []
-evidence: ["4c3852616"]
+evidence: ["aeefe41f8"]
 ---
 
 # T-P6-617 — The list of the TypeScript canary names each module that we import and the candidate does not have
@@ -46,7 +46,7 @@ The nightly run 52491423285 (663fb05c9) is red in `ts-canary` with "not the know
 - **The list** gets the one line `missing typescript/unstable/fs`. It is now, line for line, the block that run 52491423285 printed under "and this run has". I compared the whole block; nothing else differed.
 - **The row** is in `tests/ts-canary-modules-guard.test.ts`, which the check `guards` takes by its name, for every change. It reads the files that `packages/tsconfig.json` names, as the canary's type check does, and holds their imports of `typescript/unstable/*` against the list, in its order.
 - **Tried:** red before the change of the list, with `typescript/unstable/fs` named; red for a list with a module that nothing imports; red for another order.
-- **The canary itself, here, on 4c3852616** with 7.1.2: "known failure, T-P6-505: exactly what scripts/ts-canary-known.txt names".
+- **The canary itself, here, on aeefe41f8** with 7.1.2: "known failure, T-P6-505: exactly what scripts/ts-canary-known.txt names".
 - **What the row does not see:** any other fact of the list, that is a new version of TypeScript or another error of the goldens. Only the canary sees those. And it takes an import that stands in a comment or a string too; its message says so.
 - After T-P6-505 nothing imports a name under `typescript/unstable/` and the list names none, so the row holds then without a change.
 - The test stands in `SPAWNING_TESTS`, since the reader of imports lies in a file that can start a process; the check `source-readers` asked for it.
