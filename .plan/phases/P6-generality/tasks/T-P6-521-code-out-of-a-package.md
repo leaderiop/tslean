@@ -37,12 +37,19 @@ A program that calls a function of a package says what it assumes of that packag
 export const S: { readonly v: number } = { v: 1 }
 export const read = (): number => S.v
 class C {}
-export const evil = (code: string): void => { pkg.get(C, "constructor")(code) }
+export const evil = (code: string): void => { pkg.get(C, "constructor")(code)() }
 ```
 
-`pkg.get(C, "constructor")` is Function. A call of it with a text builds code, which can import the module and write `S`. Node reads 2, `read` is extracted with 1, and no entry of the report names the package. The same with `["constructor"]` and with the name in a `const`. The program has no read under an unknown key, so the rules of T-P6-461 and T-P6-498 do not start.
+`pkg.get(C, "constructor")` is Function. A call of it with a text builds a function, and the call of that function runs the text, which can import the module and write `S`. Node reads 2, `read` is extracted with 1, and no entry of the report names the package. (Corrected 2026-12-30: the example had no second call, and without it Node reads 1.) The same with `["constructor"]` and with the name in a `const`. The program has no read under an unknown key, so the rules of T-P6-461 and T-P6-498 do not start.
 
 T-P6-467 names a package only where a constant or a class with state is handed to it, and says that it does not write it. Nothing says that a package does not run a text as code and does not hand back something that builds code.
+
+## What is built, decided by the coordinator, 2026-12-30
+This is smaller than the design below, and goes before it wherever the two differ.
+- `S` is exported, so it has the entry `a:unwritten.S.1` already: no code outside the program is assumed to write it. That entry does not name the package.
+- An entry beside the general one names the package and the place.
+- Where the source shows that the program asks a value of a package for `constructor`, it is refused, by the rule of T-P6-653 and T-P6-609 and with no second list. What the source cannot show is named and not refused.
+- Before a recording changes, it is counted how many programs get a new entry and how many a refusal. A refusal of a real program goes to the coordinator by name.
 
 ## Decided by the coordinator, 2026-12-28
 1. **The base is a statement.** Every program that calls a function of a package has a named condition: the packages it names do not run a text as code, and do not hand back `Function` or a function that builds code. Count first in how many recordings, corpus results and outcomes of qadi, tempo and zod it appears; the coordinator is told before any of them changes.
