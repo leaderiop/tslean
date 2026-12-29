@@ -415,11 +415,13 @@ int main(int count, char **names) {
   it("the interpreter of a script, that of an interpreter, and the loader of a program are inputs: the kernel opens them itself", () => {
     copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
     chmodSync(path.join(root, "a/shell"), 0o755)
-    put("a/first", "#! a/shell\n", 0o755)
+    put("a/first", `#! ${root}/a/shell\n`, 0o755)
+    put("a/near", "#!a/shell\n", 0o755)
     put("b/second", `#!${root}/a/first -x\n`, 0o755)
     const { looks, none, status } = trace("b/second")
     expect(status).toBe(0)
     expect(looks).toEqual(expect.arrayContaining(["a/first", "a/shell", "b/second"]))
+    expect(trace("a/near").looks, "from the current folder").toContain("a/shell")
     expect(looks.some((name: string) => /\/ld[-.\w]*\.so\.\d+$/.test(name)), "the loader").toBe(true)
     expect(none).toBeNull()
   })
@@ -506,7 +508,7 @@ int main(void) {
 }
 `)
       expect(spawnSync("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).status).toBe(0)
-      expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
+      expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a"]), none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
     })
 
     it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
@@ -568,11 +570,25 @@ int main(void) {
       const log = path.join(dir, "log")
       // The tracer has mounts of its own here: `a` is at /mnt, and at its path is `b`. The tree is `/mnt/a` and more for the program.
       const run = spawnSync("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/mnt", "--bind", path.join(root, "a"), "/mnt/x", "--bind", path.join(root, "b"), path.join(root, "a"),
-        tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", "/mnt/x", "/tmp", "cat", "/tmp/twin"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
-      expect(run.stdout).toBe("1\n")
+        tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", "/mnt/x", "/tmp", "cat", "/tmp/twin", "/tmp/one.txt"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
+      expect(run.stdout).toBe("1\n1\n")
       const { looks } = readLog(readFileSync(log), { root })
-      expect(looks).toContain("/mnt/x/twin")
-      expect(looks).not.toContain("a/twin")
+      expect(looks).toEqual(expect.arrayContaining(["/mnt/x/twin", "/mnt/x/one.txt"]))
+      expect(inTree(looks)).toEqual([])
+    })
+
+    it("of several places of one file, the one in the worktree", () => {
+      const log = path.join(dir, "log")
+      const run = spawnSync("bwrap", ["--dev-bind", "/", "/", "--tmpfs", "/dev/shm", "--bind", root, "/dev/shm/x", tracer, log, "bwrap", "--dev-bind", "/", "/", "--ro-bind", path.join(root, "a"), "/tmp", "cat", "/tmp/one.txt"], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin" } })
+      expect(run.stdout).toBe("1\n")
+      expect(readLog(readFileSync(log), { root }).looks).toContain("a/one.txt")
+    })
+
+    it("a folder on the path where a tmpfs was before", () => {
+      const { looks, stdout, none } = trace(`unshare -rm sh -c 'for i in 1 2 3 4 5; do mount -t tmpfs none /mnt; ls /mnt; umount /mnt; mount --bind a /mnt; cat /mnt/one.txt; umount /mnt; done'`)
+      expect(stdout).toBe("1\n".repeat(5))
+      expect(looks).toContain("a/one.txt")
+      expect(none ?? "").not.toContain("place here")
     })
 
     it("how full a file system of the run is, and a program under the name of `rm` that asks for it", () => {
