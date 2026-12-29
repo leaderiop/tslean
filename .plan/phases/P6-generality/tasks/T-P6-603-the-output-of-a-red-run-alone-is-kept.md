@@ -3,9 +3,9 @@ id: T-P6-603
 title: "The output of a test file that was red alone is kept, and the next round does not delete it"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T18:23Z
 size: S
 priority: normal
 depends_on: []

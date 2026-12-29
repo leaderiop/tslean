@@ -3,9 +3,9 @@ id: T-P6-595
 title: "The gate asks for the readers of data files after each suite, not only at its end"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T18:23Z
 size: S
 priority: normal
 depends_on: []
@@ -17,6 +17,7 @@ touches:
   - "tests/gate.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []

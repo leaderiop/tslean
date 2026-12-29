@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 195 |
-| `claimed` | 46 |
+| `todo` | 193 |
+| `claimed` | 48 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1067,7 +1067,7 @@ Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-592](phases/P6-generality/tasks/T-P6-592-a-wrong-type-predicate-is-named.md) | A type predicate that is wrong is named by no assumption of the report | front | S | ★ | T-P6-560 |  | `done` | obj-O1 |
 | [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `done` | obj-O1 |
-| [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `todo` | — |
+| [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `todo` | — |
 | [T-P6-597](phases/P6-generality/tasks/T-P6-597-results-that-are-records-compared.md) | A function whose result is a record is compared with Node by its value, not only for whether it throws | drt | S |  | T-P6-573 |  | `todo` | — |
 | [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `done` | obj-O2 |
@@ -1075,7 +1075,7 @@ Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-600](phases/P6-generality/tasks/T-P6-600-the-answer-waits-for-the-whole-tree.md) | An interrupted run answers when all that it was told to end has ended, not only its first process | process | S | ★ | T-P6-589 |  | `done` | obj-O3-rev-409 |
 | [T-P6-601](phases/P6-generality/tasks/T-P6-601-a-plan-push-runs-the-plan-checks.md) | On GitHub a push that changes only task files runs the plan checks, not the whole check | process | S |  | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-602](phases/P6-generality/tasks/T-P6-602-the-checker-ends-without-a-signal.md) | The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then | process | S |  | T-P6-578 |  | `done` | obj-O3-rev-409 |
-| [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `todo` | — |
+| [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged | drt | M | ★ | T-P6-598 |  | `done` | obj-O2 |
 | [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `done` | obj-O9 |
 | [T-P6-606](phases/P6-generality/tasks/T-P6-606-the-tests-are-type-checked.md) | The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer | process | M |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
