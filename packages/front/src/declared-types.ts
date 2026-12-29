@@ -4,7 +4,7 @@ import type { DeclarationOutcome } from "./lower/module.ts"
 import type { LoadedProject } from "./project.ts"
 import { declarationPackage, isEsLibraryPath } from "./origin.ts"
 import { relativeToRoot } from "./span.ts"
-import { isModule, textOf } from "./lower/syntax-shape.ts"
+import { isModule, spanWithin, textOf, within } from "./lower/syntax-shape.ts"
 import { CheckerPanicError, SyntaxKind, certain, type Node, type SourceFile } from "./tsapi.ts"
 
 /**
@@ -55,11 +55,11 @@ function namesIn({ node: statement }: Statement, isFollowed: (kind: SyntaxKind) 
 
 /** The statements of `file` that a result can be about, apart from an import and an `export { … }`: none that is refused as a whole. All of a
  * script counts, refused or not, for nothing has to name it (`(typeof globalThis)["x"]`). A `declare global` is never refused. */
-function keptIn(file: SourceFile, outcomes: readonly DeclarationOutcome[]): readonly Statement[] {
+function keptIn(path: string, file: SourceFile, outcomes: readonly DeclarationOutcome[]): readonly Statement[] {
   const kept = outcomes.filter(({ status }) => status !== "refused")
   const isRefused = (node: Node): boolean => {
-    const start = node.getStart(file)
-    return outcomes.some(({ status, span }) => status === "refused" && span?.start === start && span.end === node.end) && !kept.some(({ span }) => span !== undefined && start <= span.start && span.end <= node.end)
+    const place = { file: path, start: node.getStart(file), end: node.end }
+    return outcomes.some(({ status, span }) => status === "refused" && span !== undefined && spanWithin(span, place) && spanWithin(place, span)) && !kept.some(({ span }) => span !== undefined && spanWithin(span, place))
   }
   const isGlobal = !isModule(file)
   return file.statements.filter((node) => node.kind !== SyntaxKind.ImportDeclaration && node.kind !== SyntaxKind.ExportDeclaration && (isGlobal || !isRefused(node))).map((node) => ({ node, file }))
@@ -88,7 +88,7 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
     seen.add(key)
     open.push(statement)
   }
-  for (const [path, file] of files) if (own.has(file.fileName)) for (const statement of keptIn(file, outcomes.filter(({ span }) => span?.file === path))) reach(statement)
+  for (const [path, file] of files) if (own.has(file.fileName)) for (const statement of keptIn(path, file, outcomes.filter(({ span }) => span?.file === path))) reach(statement)
   if (open.length === 0) return new Set()
   const read = new Set(statedFiles(program).filter((path) => addsElsewhere(program.getSourceFile(path)!)))
   for (let next = open.pop(); next !== undefined; next = open.pop()) {
@@ -103,7 +103,7 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
       for (const declaration of certain(() => adapter.declarationsOf(named, (path) => own.has(path)))) {
         const file = own.get((declaration.getSourceFile() as SourceFile).fileName)!
         const isWhole = declaration.kind === SyntaxKind.SourceFile
-        for (const node of file.statements) if (isWhole || (node.pos <= declaration.pos && declaration.end <= node.end)) reach({ node, file })
+        for (const node of file.statements) if (isWhole || within(declaration, node)) reach({ node, file })
       }
     }
   }
