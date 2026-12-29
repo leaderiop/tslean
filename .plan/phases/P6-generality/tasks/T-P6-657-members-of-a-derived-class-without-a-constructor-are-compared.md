@@ -27,7 +27,7 @@ touches:
   - "packages/front/test/fixtures/derived-class-constructor/**"
   - "packages/front/test/class-heritage.test.ts"
   - "packages/front/test/class-member-kinds.test.ts"
-  - "packages/front/test/fixtures/class-member-kinds/**"
+  - "packages/front/test/fixtures/panic-module-state/**"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/*/test/recorded/**"
