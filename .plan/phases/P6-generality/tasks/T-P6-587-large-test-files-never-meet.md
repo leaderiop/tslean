@@ -69,3 +69,14 @@ Computed from the times and peaks in the logs of real gates, the longest file fi
 - A small file may pass a large one that does not fit, but not without end: the large one would then run last and make the suite longer. After a few times it goes next. This gets a row of its own.
 - The sum of the peaks does not see what the runner itself and a step beside it hold. The reserve has to cover that.
 - T-P6-587 lands first, by the coordinator's decision: it keeps runs from being ended for memory, T-P6-526 saves time.
+
+## Note 2026-12-29 (obj-O2): the cli suite with 3 workers, measured by a16a6959638695214
+
+| workers | counted, at most | held, at most | time |
+| --- | --- | --- | --- |
+| 4 | 15.5 GiB | 14.6 GiB | 1669 s |
+| 3 | 12.7 GiB | 11.3 GiB | 2199 s |
+
+- The two times are no clean comparison: the load differed, and the run with 4 reused 7 files. Processor time was about equal (4797 s and 4826 s).
+- With 3 workers the memory is that of the processes (anon 11.0 of 12.3 GiB at the highest of 664 samples, shmem about zero). The peak is short: median 2.2 GiB, 90 % of the samples at 6.0 or less, fewer than 1 in 200 over 10. So a fixed number of 3 gives away room nearly all the time, and the rule by known peaks has something to win.
+- The largest files alone: lean-wall 4829 MiB (new, T-P6-472), library-takes-no-part 4614, verdict 4562, axiom-audit 4308. Three add up to at most 13.7 GiB, all four to 17.9, over the limit of 16. With a sum of 12 GiB two of them run together, and never three.
