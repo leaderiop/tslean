@@ -212,3 +212,22 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - Deviations: none
 - Open: an import only for its effect of a file without exports (`import "./side.ts"`) is named as a place, since TypeScript has no module for it. It refuses nothing.
 - Next: a868d9042a7000864 reads 62fa78f43..2396914a7. Then the branch goes onto T-P6-498 (f0772791c), its recordings and reports are made again there, and the whole front suite runs once.
+
+### 2026-12-29T07:25Z · obj-O6 · review → review (on the head of T-P6-498)
+- Did: `tsl/T-P6-585` is rebased onto f0772791c (`tsl/O5-joint-498-on-B`), head 7c54b8689. `git range-diff 14cce209a..2396914a7 f0772791c..7c54b8689`: 15 of the 17 commits are equal, commits 3 and 10 differ only in the comment of FRONT_CORE in `tests/mutation-scope.test.ts`. Two commits are new:
+  1. 65b472d95, a change of code after the approval: the members of the engine in `text-harmless.ts` were a memo at module level, which `src-memo-order.test.ts` forbids. `membersOfTheRealm()` is now the constant `MEMBERS_OF_THE_REALM`, made when the module loads (4.4 ms); one use in `text-makers.ts`, three in its test. The set is the same.
+  2. 7c54b8689: both census files.
+- Acceptance:
+  - Whole front suite once, on 4adfc5860 (the head before the two new commits): 17263 passed, 2 failed. `src-memo-order.test.ts` is repaired by 65b472d95. `program-config.test.ts` is red from the base: it names `type-order.test.ts` (T-P6-529) and `writes-that-outlive-a-call.test.ts` (T-P6-565), which this branch does not touch; `tsl/O2-G6` has both on `programConfig` (9c71e79df, c52cc8b70). So this test stays red here until the branch has those commits.
+  - After 65b472d95: `tsc` 0, front hygiene 0, the five test files of the task and of the guard 1458 passed, 0 failed; eight guard files outside the front end 166 passed, 0 failed. The whole suite was not run a second time.
+  - On 7c54b8689: `record-tsir --check` 0 (500), generality census `--check` 0. On 4adfc5860: `gen-tsir-goldens --check` 0, spec registries, links, ccr 0, gate readers and lean seam 0.
+  - qadi at e0365e0d, run on 4adfc5860: 112 of 986 extracted, 503 refused, all ten back. A run of f0772791c alone gives 102.
+- Tree: ae6d4c44a242995d367eb2f327f0254845caf2e6; base f0772791c
+- Baseline-only: no; no full `pnpm check`
+- Probes: none new
+- Regenerated artifacts: `.reports/tsl/census/qadi.json` (102 to 112) and one message in `.reports/tsl/census/generality/census.json` (the name of a union, `UnionDirtyAbortedValid` to `UnionAbortedDirtyValid`). The two recordings that the branch changes against its base are the ones that were approved.
+- Flakes: none
+- Evidence: commits 4adfc5860..7c54b8689
+- Deviations: none
+- Open: the two census files that are tracked on f0772791c are stale there, without this branch. A run of f0772791c alone gives `v:packages/core/src/DecisionLog.ts#presented` TSL-E116 (tracked: TSL-E102) and the same generality census as 7c54b8689. The files of this branch repair both; ae7abec53ee039d37 is told, for his gate.
+- Next: a868d9042a7000864 reads the range-diff, 65b472d95 and the census files, and writes his entry.
