@@ -101,7 +101,7 @@ class Hidden {
 }
 export const hidden = (on: boolean): boolean => new Hidden(on).off
 
-/** The model has no constructor of a derived class. */
+/** It writes no constructor, so it takes that of `Span`. */
 export class Longer extends Span {
   get twice(): number {
     return this.labels.length * 2

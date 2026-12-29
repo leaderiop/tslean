@@ -13,7 +13,7 @@
  * `not-compared.json` beside the fixture lists each function with a call that Node does not answer (it does not load, or gives what has no copy; it
  * does not end, when that is so for each call), each that throws in Node where Lean has a library function without a body, so that nothing says whether
  * the model fails first, each that ends at the greatest size of a list, or at each call at that of a text, and each member of a class whose
- * constructor Lean does not have. The list excuses that one reason and
+ * constructor or initialiser is refused, or that the source does not show. The list excuses that one reason and
  * nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has for another reason, is a
  * fault. One that is compared by now is named, and so is one that no program has any more (seen without `--only`); `--write` takes both out. One whose
  * reason changes with the load of the machine (no end, a greatest size) stays. A function whose type has no value that can be written down is counted
@@ -78,6 +78,7 @@ for (const row of rows) if (groupOf(row) === "never a value") console.log(`NEVER
 if (values.write && gone.length > 0) writeFileSync(new URL(`../${NOT_COMPARED}`, import.meta.url), `${JSON.stringify(Object.fromEntries(Object.entries(listed).filter(([id]) => !gone.includes(id))), null, 1)}\n`)
 console.log(`throw-free: seed ${seed}, ${cases} cases, ${rows.length} functions that say they throw nothing`)
 console.log(`  ${inGroup("value")} compared by value`)
+console.log(`  ${inGroup("fields filled")} compared on an object whose fields are filled: its class has no code that gives them a value`)
 console.log(`  ${inGroup("never a value")} compared, and the model fails at every call`)
 console.log([`  ${inGroup("throw alone")} compared for the throw alone`, ...reasons("throw alone")].join("\n"))
 console.log([`  ${inGroup("not compared")} not compared`, ...reasons("not compared")].join("\n"))

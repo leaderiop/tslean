@@ -45,8 +45,8 @@ export interface RecordClassField {
  * T-P6-09: its `get` accessors are functions `Class.key` over `self` too (own, then every base accessor it does not
  * override); its `static` methods are module functions `Class.key` without `self` (own only: an inherited static is the
  * base's declaration, which the checker resolves a call to); `ctor` is its own constructor's implementation (the function
- * `Class.constructor` returning the record), `undefined` when the class declares none; `derived` says it extends a program
- * class, whose construction (`super(...)`) is not modelled; `merged` says an interface of its own file merges with it, so
+ * `Class.constructor` returning the record), `undefined` when the class declares none; `base` is the program class it
+ * extends; `merged` says an interface of its own file merges with it, so
  * the type of an instance of a class that extends it may have members that no class body declares (T-P6-142); `chain` is
  * the declaration of the class and those of the classes it extends, whose bodies declare every member the shape holds. */
 export interface RecordClassShape {
@@ -55,9 +55,16 @@ export interface RecordClassShape {
   readonly getters: readonly RecordClassMethod[]
   readonly statics: readonly RecordClassMethod[]
   readonly ctor: Node | undefined
-  readonly derived: boolean
+  readonly base: RecordClassBase | undefined
   readonly merged: boolean
   readonly chain: readonly Node[]
+}
+
+/** The program class that a record class extends. */
+export interface RecordClassBase {
+  readonly shape: RecordClassShape
+  readonly declaration: Node
+  readonly file: SourceFile
 }
 
 /** T-P6-06: a class whose heritage reaches the built-in `Error` or a NativeError (`class E extends Error {}`, through any
@@ -96,12 +103,13 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
   // Heritage is judged before genericity (the order of the refusals before T-P6-06): a generic class with an `extends`
   // outside the admitted shapes keeps its heritage refusal.
-  const base = extendsBase(statement, env)
-  if (base !== undefined && "code" in base) return base
+  const extended = extendsBase(statement, env)
+  if (extended !== undefined && "code" in extended) return extended
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
     return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
   }
-  if (base !== undefined && "error" in base) return errorClassShape(statement, base, env.adapter)
+  if (extended !== undefined && "error" in extended) return errorClassShape(statement, extended, env.adapter)
+  const base = extended?.shape
   const fields: RecordClassField[] = []
   const methods: RecordClassMethod[] = []
   const getters: RecordClassMethod[] = []
@@ -178,11 +186,11 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   if (added !== undefined) {
     return { code: "TSL-E121", node: statement, detail: `has ${added} that its class body does not define: an interface of its name adds it (a module augmentation, another file, or one merged with a base), and the record of an instance does not hold it` }
   }
-  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false, merged: ownMerged, chain }
+  if (base === undefined) return { fields, methods, getters, statics, ctor, base: undefined, merged: ownMerged, chain }
   const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
-  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged, chain }
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, base: extended, merged: ownMerged, chain }
 }
 
 /** Whether an interface at the top level of the class's file merges with it: one of its name, or the default export beside a
@@ -264,7 +272,7 @@ function memberKindPhrase(member: Node, isStatic: boolean): string {
 
 /** The shape a class's `extends` clause contributes: `undefined` without one, the base's record shape or error shape, or the
  * refusal of a base outside both (located at the clause). `implements` clauses are skipped: they only check the class. */
-function extendsBase(statement: Node, env: ClassShapeEnv): RecordClassShape | ErrorClassShape | RecordClassRefusal | undefined {
+function extendsBase(statement: Node, env: ClassShapeEnv): RecordClassBase | ErrorClassShape | RecordClassRefusal | undefined {
   const clauses = (statement as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []
   const clause = clauses.find((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
   if (clause === undefined) return undefined
@@ -290,7 +298,7 @@ function extendsBase(statement: Node, env: ClassShapeEnv): RecordClassShape | Er
   // recursion ends at a class without `extends`.
   const shape = recordClassShape(file, declaration, env)
   if (isRecordClassRefusal(shape)) return refused(`its base ${name} is outside the record+methods shape (${shape.code}: class ${name} ${shape.detail})`)
-  return shape
+  return isErrorClassShape(shape) ? shape : { shape, declaration, file }
 }
 
 /** The class declaration a (canonical) symbol names when it is a class of the program: declared by a class statement with

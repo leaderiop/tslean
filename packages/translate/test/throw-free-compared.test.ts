@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
-import { type Compared, LIST_LIMIT, NO_OBJECT, TEXT_LIMIT, UNASKED, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
+import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -31,7 +31,7 @@ const changed = (program: readonly TsirModule[], name: string, change: (fn: Tsir
   return program.map((m) => ({ ...m, functions: m.functions.map((fn) => (fn.name === name ? change(fn, m.functions) : fn)) }))
 }
 
-describe("T-P6-573: a function that says it throws nothing", () => {
+describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }, () => {
   it("has the value of Node in Lean, or fails there in the model", async () => {
     const rows = named(await compareThrowFree(await modules(), OPTIONS))
     const how = Object.fromEntries([...rows].map(([name, row]) => [name, row.how.k === "value" ? "value" : `${row.how.k}: ${row.how.why}`]))
@@ -53,18 +53,27 @@ describe("T-P6-573: a function that says it throws nothing", () => {
       "Range.inOrder": "value",
       "Range.counts": "value",
       "Above.next": "value",
-      "Wider.inOrder": `not compared: ${NO_OBJECT}`,
-      "Wider.counts": `not compared: ${NO_OBJECT}`,
-      "Wider.above": `not compared: ${NO_OBJECT}`,
+      "Wider.inOrder": "value",
+      "Wider.counts": "value",
+      "Wider.above": "value",
       "Ordered.constructor": "throw alone: it reaches a library function without a body",
       "Ordered.isAfter": "throw alone: it reaches a library function without a body",
       "LateOrdered.isAfter": "throw alone: it reaches a library function without a body",
       "Stamped.constructor": "throw alone: it reads the clock",
       "Stamped.isFinite": "throw alone: it reads the clock",
       "Coded.next": "value",
-      "Tupled.hasIt": `not compared: ${NO_OBJECT}`,
+      "Tupled.hasIt": `not compared: ${REFUSED_MAKER}`,
       "Named.constructor": "throw alone: its result has no term that Lean compares",
       "Named.next": "value",
+      "Wider.constructor": "throw alone: its result has no term that Lean compares",
+      "Spread.constructor": "throw alone: its result has no term that Lean compares",
+      "Spread.inOrder": "value",
+      "Spread.counts": "value",
+      "Spread.isWide": "value",
+      "Bare.gap": "value",
+      "BareToo.gap": "value",
+      "BareToo.size": "value",
+      "Merged.next": `not compared: ${UNREAD_CLASS}`,
       applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
     })
     // Its constructor throws at some calls, and Lean cannot be asked whether the model fails there first.
@@ -77,6 +86,9 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
     for (const name of ["boxed", "adder"]) expect(rows.get(name), name).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases, unanswered: {} })
+    // The objects of these are filled, and of no other.
+    expect([...rows].filter(([, row]) => row.filled === true).map(([name]) => name).sort()).toEqual(["Bare.gap", "BareToo.gap", "BareToo.size"])
+    for (const name of ["Bare.gap", "BareToo.gap", "BareToo.size"]) expect(groupOf(rows.get(name)!), name).toBe("fields filled")
     expect(rows.get("grown")).toMatchObject({ same: 0, stopped: 0, tooLarge: OPTIONS.cases })
   })
 
@@ -99,6 +111,24 @@ describe("T-P6-573: a function that says it throws nothing", () => {
     // And with one that throws at every call.
     const always = changed(await modules(), "Above.constructor", (fn) => ({ ...fn, body: (fn.body[0] as unknown as { readonly then: TsirFunction["body"] }).then }))
     expect(named(await compareThrowFree(always, OPTIONS)).get("Above.next")!.faults.join("\n")).toMatch(/#Above\.next\(.*Lean no object/)
+  })
+
+  it("is found in a class that writes no constructor: in a member, in its initialiser, in the constructor of its base, and in a member of a filled object", async () => {
+    const number = (fn: TsirFunction, value = 0) => ({ k: "lit", value, type: { k: "num" }, span: fn.span })
+    // Most drawn numbers are outside of what the model computes with, so 8 calls leave two or three values to compare. Only these functions are asked.
+    const asked = ["Spread.isWide", "Wider.above", "Bare.gap"]
+    const faulty = async (name: string, change: (fn: TsirFunction) => unknown): Promise<ReadonlyMap<string, Compared>> => {
+      const program = changed(await modules(), name, (fn) => ({ ...fn, body: change(fn) as TsirFunction["body"] }))
+      return named(await compareThrowFree(program.map((m) => ({ ...m, functions: m.functions.map((fn) => (asked.includes(fn.name) ? fn : { ...fn, exported: false })) })), { ...OPTIONS, cases: 40 }))
+    }
+    const faultsOf = (rows: ReadonlyMap<string, Compared>, name: string): string => rows.get(name)!.faults.join("\n")
+    const without = (fn: TsirFunction): unknown => [{ k: "return", value: { ...number(fn), value: false, type: fn.result }, span: fn.span }]
+    expect(faultsOf(await faulty("Spread.isWide", without), "Spread.isWide")).toMatch(/#Spread\.isWide\(.*Node true, Lean another value/)
+    const initialised = await faulty("Spread.constructor", (fn) => fn.body.map((s) => (s.k === "let" && s.name === "by" ? { ...s, init: number(fn, -1e9) } : s)))
+    expect(faultsOf(initialised, "Spread.isWide")).toMatch(/#Spread\.isWide\(.*another value/)
+    const base = await faulty("Range.constructor", (fn) => fn.body.map((s) => (s.k === "let" && s.name === "high" ? { ...s, init: number(fn) } : s)))
+    expect(faultsOf(base, "Wider.above")).toMatch(/#Wider\.above\(.*another value/)
+    expect(faultsOf(await faulty("Bare.gap", (fn) => [{ k: "return", value: number(fn), span: fn.span }]), "Bare.gap")).toMatch(/#Bare\.gap\(.*another value/)
   })
 
   it("is found when it throws", async () => {

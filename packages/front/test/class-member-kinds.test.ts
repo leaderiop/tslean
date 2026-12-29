@@ -241,17 +241,17 @@ describe("where class fields are not defined, the fields' definitions must follo
 })
 
 describe("the remaining guards of the shape, the constructor, `new`, static calls and accessor reads (T-P6-09)", () => {
-  it("a derived class's constructor refuses the class TSL-E121 (`super` is not modelled); a derived class without one has no constructor function", { timeout: 60000 }, async () => {
+  it("a derived class's constructor refuses the class TSL-E121 (`super` is not modelled); a derived class without one has the constructor function of its base and its own initialisers (T-P6-657)", { timeout: 60000 }, async () => {
     const { outcome, at } = await fixture()
     expect(outcome(REFUSALS, "Base0.constructor")?.status).toBe("extracted")
     expect(outcome(REFUSALS, "Derived0")).toMatchObject({ status: "refused", codes: ["TSL-E121"] })
     expect(at("TSL-E121", REFUSALS, lineAfter(REFUSALS, "export class Derived0", "constructor("))[0]?.message).toContain("class Derived0 member is a constructor of a derived class")
     expect(outcome(REFUSALS, "Derived1")?.status).toBe("extracted")
-    expect(outcome(REFUSALS, "Derived1.constructor")).toBeUndefined()
-    // Even with every field initialised: its construction runs its base's through the implicit `super`.
+    expect(outcome(REFUSALS, "Derived1.constructor")?.status).toBe("extracted")
     expect(outcome(REFUSALS, "InitBase.constructor")?.status).toBe("extracted")
     expect(outcome(REFUSALS, "InitDerived")?.status).toBe("extracted")
-    expect(outcome(REFUSALS, "InitDerived.constructor")).toBeUndefined()
+    expect(outcome(REFUSALS, "InitDerived.constructor")?.status).toBe("extracted")
+    // `new` of it is not lowered.
     expect(outcome(REFUSALS, "newDerived")).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
     expect(at("TSL-E205", REFUSALS, lineOf(REFUSALS, "return new Derived1(a).b"))[0]?.message).toContain("Derived1 extends a program class")
   })

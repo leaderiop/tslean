@@ -105,8 +105,8 @@ describe("a merged class whose record was refused is refused with its members (T
       "base.ts": ["", "", "export class B { readonly n: number = 1", "  get(): number { return this.n } }"],
       "a.ts": ["import { B } from \"./base.ts\"", "export class C extends B {}", REFUSED_INTERFACE, OK],
     })
-    expect(rows(e)).toEqual(["a.ts#C refused TSL-E102", "a.ts#C.get refused TSL-E217", "a.ts#ok extracted", "base.ts#B extracted", "base.ts#B.constructor extracted", "base.ts#B.get extracted"])
-    expect(membersRefused(e, "TSL-E102")).toEqual(["src/base.ts:4 C.get"])
+    expect(rows(e)).toEqual(["a.ts#C refused TSL-E102", "a.ts#C.constructor refused TSL-E217", "a.ts#C.get refused TSL-E217", "a.ts#ok extracted", "base.ts#B extracted", "base.ts#B.constructor extracted", "base.ts#B.get extracted"])
+    expect(membersRefused(e, "TSL-E102")).toEqual(["src/base.ts:4 C.get", "src/a.ts:2 C.constructor"])
   })
 })
 

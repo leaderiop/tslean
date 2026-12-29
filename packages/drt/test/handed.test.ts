@@ -181,6 +181,26 @@ describe("in the worker", () => {
     }
   })
 
+  it("an object whose fields are filled has the prototype of its class and these keys in this order, and no code of the class has run (T-P6-657)", async () => {
+    const file = join(dir, "filled.ts")
+    writeFileSync(file, `let ran = 0
+class Base { b = ++ran; keys() { return [...Object.keys(this), ran, this instanceof Point] } }
+export class Point extends Base { x = ++ran; y = 1; constructor() { super(); ran += 10 }
+  gap(k) { return this.x - this.y + k } }
+`)
+    const filled = openTsRunner(file, { timeoutMs: 20000, isolation: "per-module" })
+    try {
+      const at = (member: string, keys: readonly string[], ...rest: readonly unknown[]) => ({ exportName: `Point.${member}`, kind: "function" as const, async: false, args: [{ y: 2, x: 7, b: 1 }, ...rest], made: { args: 1, filled: keys } })
+      expect(await filled.run([at("keys", ["b", "x", "y", "z"]), at("gap", ["b", "x", "y"], 10), at("gap", ["b", "x"], 10)])).toMatchObject([
+        { k: "returned", value: ["b", "x", "y", 0, true] }, { k: "returned", value: 15 },
+        // Without one field the member gives another value.
+        { k: "returned", value: NaN },
+      ])
+    } finally {
+      filled.close()
+    }
+  })
+
   it("a fault that a constructor leaves behind comes from the call that made the object", async () => {
     const file = join(dir, "leaves.ts")
     writeFileSync(file, "export const one = () => 1\nexport class Late { constructor() { setTimeout(() => { throw new Error(\"late\") }, 20) }\n  get() { return 1 } }\n")

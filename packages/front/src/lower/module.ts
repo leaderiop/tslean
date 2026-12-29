@@ -31,7 +31,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassBase, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, functionInitializer, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -1622,7 +1622,9 @@ function lowerFunctionLike(
  * into the field values and the record they build) and its result (the record). Its `node` is the constructor, or the
  * class itself for an implicit constructor (no parameters). */
 interface FunctionHooks {
-  readonly body: () => LoweredStatements
+  readonly body: (params: TsirFunction["params"]) => LoweredStatements
+  /** The parameters, where they are not those of the node: a derived class that writes no constructor takes its base's. */
+  readonly parameters?: readonly Node[]
   readonly result: TsirType
 }
 
@@ -1650,7 +1652,7 @@ function lowerFunctionLikeBound(
     params.push({ id: self.selfId, name: "self", type: self.selfType })
     paramIds.push(self.selfId)
   }
-  for (const parameter of view.parameters ?? []) {
+  for (const parameter of (hooks?.parameters as typeof view.parameters | undefined) ?? view.parameters ?? []) {
     const parameterName = identifierText(parameter.name)
     // A `this` parameter (`function f(this: void, x) {..}`, a method's `m(this: C, k)`; `this` is a reserved word, so a
     // parameter of that name is always this one) is a type annotation, not an argument: JS never passes it, and the
@@ -1712,7 +1714,7 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const body = view.body
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
-  const loweredBody = hooks !== undefined ? hooks.body() : withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body!))
+  const loweredBody = hooks !== undefined ? hooks.body(params) : withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body!))
   if (isDiagnostic(loweredBody)) return loweredBody
   // A function literal at an annotated position (`const f: (w: W) => Pt = (p: Pt) => p`) is judged as a lambda is, after
   // its body (T-P6-103). A declaration has no contextual type.
@@ -2181,11 +2183,15 @@ function refuseClassWithItsRecord(
   return rows
 }
 
-/** Whether an admitted class has the function `Class.constructor`: not a derived class (construction through `super` is not
- * modelled), nor a class with neither a constructor nor an initialiser for every field. */
+/** Whether an admitted class has the function `Class.constructor`: not a class with neither a constructor nor an initialiser
+ * for every field, and not one that extends such a class. */
 function hasConstructorFunction(shape: RecordClassShape): boolean {
-  return !shape.derived && (shape.ctor !== undefined || unbuiltFields(shape).length === 0)
+  if (shape.base === undefined) return shape.ctor !== undefined || unbuiltFields(shape).length === 0
+  return hasConstructorFunction(shape.base.shape) && unbuiltFields({ fields: ownFields(shape) }).length === 0
 }
+
+/** The fields that the class body itself declares: those of the base stand before them. */
+const ownFields = (shape: RecordClassShape): RecordClassShape["fields"] => shape.fields.slice(shape.base?.shape.fields.length ?? 0)
 
 /** The constructor function `Class.constructor` of an admitted record class (T-P6-09): its parameters are the
  * constructor's, its result the record `typeId`. It runs what `new` runs: each field initialiser in declaration order
@@ -2208,15 +2214,16 @@ function lowerClassConstructor(
   exported: boolean,
 ): LoweredFunction | Diagnostic | undefined {
   if (!hasConstructorFunction(shape)) return undefined
-  const node = shape.ctor ?? statement
   const refused = (at: Node, detail: string): Diagnostic => refuseExpr(ctx, "TSL-E121", at, `class ${name} constructor ${detail}`)
-  for (const field of shape.fields) {
+  const node = shape.ctor ?? statement
+  for (const field of ownFields(shape)) {
     if (field.optional) return refused(field.name, `cannot build the optional field ${field.key}: every construction defines it (with \`undefined\` when unassigned), which an absent optional field is not`)
     const declaration = certain(() => ctx.adapter.parentOf(field.name))
     if (((declaration as unknown as { readonly modifiers?: readonly Node[] } | undefined)?.modifiers ?? []).some((m) => m.kind === SyntaxKind.DeclareKeyword)) {
       return refused(field.name, `cannot build the \`declare\` field ${field.key}: it has no definition of its own, so its key's place depends on \`useDefineForClassFields\``)
     }
   }
+  if (shape.base !== undefined) return lowerDerivedConstructor(ctx, statement, shape, shape.base, name, typeId, rel, exported, refused)
   const body = (): LoweredStatements => {
     const out: TsirStmt[] = []
     const values = new Map<string, { readonly id: LocalId; readonly type: TsirType }>()
@@ -2264,14 +2271,8 @@ function lowerClassConstructor(
     }
     const missing = shape.fields.find((f) => !values.has(f.key))
     if (missing !== undefined) return refused(node, `does not assign the field ${missing.key}: the instance would not hold the key its record declares`)
-    // The record of a class merged with an interface is that of the whole instance type (T-P6-120), and `new` gives the
-    // instance the fields of the class body only: a field of the interface is absent at run time, and a method (a field of
-    // that record too) is on the prototype. The record may leave out an optional field of the interface, which the instance
-    // has not either; not an optional method of the class body, which a read finds on the prototype.
-    const record = declarations(ctx.types).get(typeId)
-    const isMethod = (key: string): boolean => shape.methods.some((m) => m.key === key)
-    const unbuilt = record?.k === "record" ? record.fields.find((f) => !values.has(f.name) && (!f.optional || isMethod(f.name))) : undefined
-    if (unbuilt !== undefined) return refused(node, `does not build ${unbuilt.name}, a field of the record ${typeId} (the class is merged with an interface): \`new\` gives the instance the fields of the class body only`)
+    const beyond = beyondTheFields(ctx, typeId, shape)
+    if (beyond !== undefined) return refused(node, beyond)
     // Where class fields are defined (`useDefineForClassFields`, the default from ES2022 on), every field is defined in
     // declaration order before the body runs, so the instance's keys are in the record's order. Otherwise a field is
     // created by its initialiser or its assignment, in the order `order` records; where the options do not say which, the
@@ -2288,6 +2289,101 @@ function lowerClassConstructor(
     return out
   }
   return lowerFunctionLike(ctx, node, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId } })
+}
+
+/** Why `new` does not give an instance all that the record of its class holds. The record of a class merged with an interface is that of the whole
+ * instance type (T-P6-120), and `new` gives the instance the fields of the class bodies only: a field of the interface is absent at run time, and a method
+ * (a field of that record too) is on the prototype. The record may leave out an optional field of the interface, which the instance has not either;
+ * not an optional method of a class body, which a read finds on the prototype. */
+function beyondTheFields(ctx: LowerContext, typeId: `t:${string}#${string}`, shape: RecordClassShape): string | undefined {
+  const record = declarations(ctx.types).get(typeId)
+  if (record?.k !== "record") return undefined
+  const unbuilt = record.fields.find((f) => !shape.fields.some((own) => own.key === f.name) && (!f.optional || shape.methods.some((m) => m.key === f.name)))
+  return unbuilt === undefined ? undefined : `does not build ${unbuilt.name}, a field of the record ${typeId} (the class is merged with an interface): \`new\` gives the instance the fields of the class body only`
+}
+
+/** The function `Class.constructor` of a class that extends a program class and writes no constructor (T-P6-657), which is
+ * then `constructor(...args) { super(...args) }` (ECMA-262 §15.7.14): it calls the constructor function of the base with
+ * its own parameters, which are the base's, and then runs the initialisers of its own fields in declaration order. An
+ * initialiser may read a field of the base as `this.<field>`, which the object has by then. `this` in any other place is refused:
+ * a method or an accessor of the base may be overridden, and an object that is not finished must not escape. A base
+ * whose constructor is refused refuses this one (`closeOverRefusedDependencies`, TSL-E217). */
+function lowerDerivedConstructor(
+  ctx: LowerContext,
+  statement: Node,
+  shape: RecordClassShape,
+  base: RecordClassBase,
+  name: string,
+  typeId: `t:${string}#${string}`,
+  rel: string,
+  exported: boolean,
+  refused: (at: Node, detail: string) => Diagnostic,
+): LoweredFunction | Diagnostic {
+  const nameNode = (base.declaration as unknown as { readonly name?: Node }).name
+  const baseName = nameNode === undefined ? undefined : identifierText(nameNode)
+  if (nameNode === undefined || baseName === undefined) return refused(statement, "calls that of its base, which has no name")
+  const baseType = typeAt(ctx, nameNode)
+  if ("code" in baseType) return baseType
+  if (baseType.k !== "ref") return refused(statement, `calls that of ${baseName}, whose instance has no record here`)
+  const inherited = new Set(base.shape.fields.map((f) => f.key))
+  let first: RecordClassShape = base.shape
+  while (first.base !== undefined) first = first.base.shape
+  const parameters = (first.ctor as unknown as { readonly parameters: readonly Node[] } | undefined)?.parameters ?? []
+  for (const parameter of parameters as unknown as readonly { readonly name: Node; readonly initializer?: Node }[]) {
+    if (parameter.initializer !== undefined || identifierText(parameter.name) === undefined) return refused(statement, `takes the parameters of the constructor of ${baseName}, and one of them has a default or is a pattern`)
+  }
+  const at = span(ctx, statement)
+  const body = (params: TsirFunction["params"]): LoweredStatements => {
+    const self: TsirExpr = { k: "var", ref: SELF_ID, type: baseType, span: at }
+    const out: TsirStmt[] = []
+    reserveLocalId(ctx, SELF_ID)
+    const rest = params.find((p) => p.rest === true)
+    if (rest !== undefined && restListOf(ctx.types, rest.type).k !== "list") return refused(statement, `takes the parameters of the constructor of ${baseName}, whose rest parameter is no list`)
+    // `...others` is handed on as `...others`: the list for a rest parameter has it as its spread item, as in every call (`lowerRestArguments`).
+    const args = params.map((p): TsirExpr => {
+      const value: TsirExpr = { k: "var", ref: p.id, type: p.type, span: at }
+      return p.rest === true ? { k: "array", items: [{ k: "spread", value }], type: p.type, span: at } : value
+    })
+    out.push({ k: "let", id: SELF_ID, name: "self", type: baseType, mutable: false, init: { k: "call", callee: valueDeclId(ctx.repoRoot, base.file.fileName, `${baseName}.constructor`), args, type: baseType, span: at } })
+    const fields = base.shape.fields.map((f): { name: string; value: TsirExpr } | Diagnostic => {
+      const type = typeAt(ctx, f.name)
+      return "code" in type ? type : { name: f.key, value: { k: "field", obj: self, name: f.key, optionalChain: false, type, span: at } }
+    })
+    const failed = fields.find((f) => "code" in f)
+    if (failed !== undefined && "code" in failed) return failed
+    for (const field of ownFields(shape)) {
+      const use = thisBeyondFields(field.initializer!, inherited)
+      if (use !== undefined) return refused(use, `reads \`this\` in the initialiser of ${field.key} in another way than as a field of ${baseName}: the instance is not built until every field has its value`)
+      const type = typeAt(ctx, field.name)
+      if ("code" in type) return type
+      const node = certain(() => ctx.adapter.parentOf(field.name))!
+      const value = withClassReceiver(ctx, { k: "instance", node, selfType: baseType }, () => lowerExpr(ctx, field.initializer!))
+      if ("code" in value) return value
+      const id = freshSynthesizedLocal(ctx, /^[A-Za-z_$][\w$]*$/.test(field.key) ? field.key : "field")
+      out.push({ k: "let", id, name: field.key, type, mutable: false, init: value })
+      fields.push({ name: field.key, value: { k: "var", ref: id, type, span: at } })
+    }
+    const beyond = beyondTheFields(ctx, typeId, shape)
+    if (beyond !== undefined) return refused(statement, beyond)
+    out.push({ k: "return", value: { k: "object", decl: typeId, fields: fields as { name: string; value: TsirExpr }[], type: { k: "ref", decl: typeId }, span: at } })
+    return out
+  }
+  return lowerFunctionLike(ctx, statement, `${name}.constructor`, rel, undefined, exported, undefined, { body, result: { k: "ref", decl: typeId }, parameters })
+}
+
+/** The first use of `this` or `super` in `node` that is not a read `this.<field>` of one of `fields`. */
+function thisBeyondFields(node: Node, fields: ReadonlySet<string>): Node | undefined {
+  if (node.kind === SyntaxKind.ThisKeyword || node.kind === SyntaxKind.SuperKeyword) return node
+  if (node.kind === SyntaxKind.PropertyAccessExpression) {
+    const access = node as unknown as { readonly expression: Node; readonly name: Node; readonly questionDotToken?: unknown }
+    const key = identifierText(access.name)
+    if (access.expression.kind === SyntaxKind.ThisKeyword && access.questionDotToken === undefined && key !== undefined && fields.has(key)) return undefined
+  }
+  let found: Node | undefined
+  node.forEachChild((child) => {
+    if (found === undefined) found = thisBeyondFields(child, fields)
+  })
+  return found
 }
 
 /** `this.<name> = <value>;` as a statement of its own (no compound operator, no element key, no parentheses): the

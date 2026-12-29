@@ -30,9 +30,6 @@ const NOT_RUN: Readonly<Record<string, readonly unknown[]>> = { callbacks: [
 ], members: [
   { key: `v:${DIR}/members.ts#Hidden.constructor`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
   { key: `v:${DIR}/members.ts#Hidden.off`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
-  ...["has", "isBelow", "isEmpty", "isOrdered", "twice"].map((member) => ({
-    key: `v:${DIR}/members.ts#Longer.${member}`, exported: true, reason: "no oracle: the model has no constructor of Longer, so no object to call the member on",
-  })),
   ...["constructor", "fail", "isOne"].map((member) => ({
     key: `v:${DIR}/members.ts#Other.${member}`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it",
   })),
@@ -107,12 +104,12 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
   it("a member of a class that no function of the module uses", { timeout: 900000 }, async () => {
     const seen = await found("members")
     const WRITERS = ["Tally.peek", "Tally.seen", "Tally.of", "Bags.size", "Bags.ownSize"]
-    for (const name of ["Span.isEmpty", "Span.isBelow", "Span.isLess", "Pair.constructor", "Sizes.isLonger", ...WRITERS]) {
+    for (const name of ["Span.isEmpty", "Span.isBelow", "Span.isLess", "Longer.isEmpty", "Longer.isBelow", "Pair.constructor", "Sizes.isLonger", ...WRITERS]) {
       expect(seen[name]!.divergences, name).toBeGreaterThan(0)
       expect(seen[name]!.status, name).toEqual(["confirmed"])
       expect(seen[name]!.called, name).toContain(CALL_SITUATIONS["class-member"])
     }
-    for (const name of ["Span.constructor", "Span.isOrdered", "Span.has", "Span.between", "Span.lowOf", "Sizes.constructor", "Sizes.isAsLong", "Positive.constructor", "Positive.isOne", "Positive.fail", "hidden", "Tally.constructor", "Bags.constructor"]) expect(seen[name], name).toEqual(none)
+    for (const name of ["Span.constructor", "Span.isOrdered", "Span.has", "Longer.constructor", "Longer.isOrdered", "Longer.has", "Longer.twice", "Span.between", "Span.lowOf", "Sizes.constructor", "Sizes.isAsLong", "Positive.constructor", "Positive.isOne", "Positive.fail", "hidden", "Tally.constructor", "Bags.constructor"]) expect(seen[name], name).toEqual(none)
   })
 
   it("a function that a caller hands in", { timeout: 900000 }, async () => {

@@ -67,7 +67,7 @@ export class Above {
   }
   get next(): number { return this.n + 1 }
 }
-/** It has no constructor of its own. */
+/** It writes no constructor, and has no field of its own. */
 export class Wider extends Range {
   get above(): boolean { return this.low < this.high }
 }
@@ -122,3 +122,21 @@ class Other {
   get next(): number { return this.n + 2 }
 }
 export { Other as Named }
+/** No constructor of its own: it takes that of `Range`, and its initialiser reads a field of the base. */
+export class Spread extends Range {
+  readonly by = this.high - this.low
+  isWide(n: number): boolean { return this.by > n }
+}
+/** Nothing gives the fields a value: the object is made by filling them. */
+export class Bare {
+  readonly left!: number
+  readonly right!: number
+  gap(k: number): number { return this.left - this.right + k }
+}
+export class BareToo extends Bare {
+  readonly name!: string
+  get size(): number { return this.name.length + this.left }
+}
+/** An interface merges with it, so its source alone does not say what its objects hold. */
+export class Merged { readonly n!: number; next(): number { return this.n + 1 } }
+export interface Merged { readonly n: number }

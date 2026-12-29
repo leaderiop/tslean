@@ -9,6 +9,7 @@ import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { type Translation, translate } from "../../src/translation.ts"
+import { type ClassFields, classReader } from "./throw-free-classes.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { NotOfItsType, valuePrinter } from "./value-printer.ts"
@@ -42,6 +43,8 @@ export type How =
 export interface Compared {
   readonly id: string
   readonly how: How
+  /** The object of the member was made by filling its fields, and not by `new`. */
+  readonly filled?: true
   /** Calls after which Lean had the value of Node; calls for which Lean failed in the model. */
   readonly same: number
   readonly stopped: number
@@ -59,11 +62,12 @@ export interface Compared {
   readonly unasked: readonly string[]
 }
 
-/** The groups of the count. A function for which the model fails at every call is compared, but nothing was seen of it: neither a value nor a call
+/** The groups of the count. "fields filled": a member of a class without code that gives its fields a value ({@link makers}), by value or for the
+ * throw alone; no `new` made its object. A function for which the model fails at every call is compared, but nothing was seen of it: neither a value nor a call
  * that ends without a throw. */
-export type Group = "value" | "never a value" | "throw alone" | "not compared"
+export type Group = "value" | "fields filled" | "never a value" | "throw alone" | "not compared"
 const sawNothing = (row: Pick<Compared, "same" | "quiet" | "ran" | "unasked">): boolean => row.same + row.quiet + row.ran + row.unasked.length === 0
-export const groupOf = (row: Compared): Group => (row.how.k !== "not compared" && sawNothing(row) ? "never a value" : row.how.k)
+export const groupOf = (row: Compared): Group => (row.how.k === "not compared" ? row.how.k : sawNothing(row) ? "never a value" : row.filled === true ? "fields filled" : row.how.k)
 
 export const UNASKED = "throws in Node, and Lean cannot be asked"
 /** A call that ends the stack on one machine can end by the clock on a slower one. */
@@ -126,7 +130,7 @@ export const throwFree = (m: TsirModule, translation: Translation): readonly Tsi
   m.functions.filter((fn) => fn.throws === null && fn.exported && !fn.name.includes("__") && translation.declarations.get(fn.id)?.status === "emitted")
 
 /** The parameters that the arguments of a call are for. */
-const paramsOf = (fn: TsirFunction, made: MadeBy | undefined): TsirFunction["params"] => (made === undefined ? fn.params : [...made.maker.params, ...fn.params.slice(1)])
+const paramsOf = (fn: TsirFunction, made: MadeBy | undefined): TsirFunction["params"] => (made?.maker === undefined ? fn.params : [...made.maker.params, ...fn.params.slice(1)])
 
 const hasTerm = (t: TsirType): boolean => ["num", "str", "bool", "lit", "undef", "null"].includes(t.k) || (t.k === "option" && hasTerm(t.some)) || (t.k === "array" && hasTerm(t.elem))
 
@@ -224,26 +228,37 @@ interface Call {
   readonly made?: MadeBy
 }
 
-/** The constructor of the object that a method or a get accessor is called on. The first arguments of the call are those of the constructor. */
-interface MadeBy {
-  readonly maker: TsirFunction
-  readonly args: number
-  readonly rest?: true
-}
+/** How the object that a method or a get accessor is called on is made. By its constructor: the first arguments of the call are those of the
+ * constructor. Or by its fields, in this order: the first argument is a record of them, and no code of the class runs. */
+type MadeBy =
+  | { readonly maker: TsirFunction; readonly args: number; readonly rest?: true; readonly filled?: undefined }
+  | { readonly maker?: undefined; readonly args: 1; readonly filled: readonly string[] }
 
-/** No call is made: a class that inherits its constructor has none of its own in the TSIR, and one that the translator refuses is not in Lean. */
-export const NO_OBJECT = "no object: Lean has no constructor of its class"
+/** No call is made. Code of the class or of its bases gives its fields a value, and the front end or the translator refused it. */
+export const REFUSED_MAKER = "no object: the constructor of its class, or an initialiser, is refused"
+/** No call is made. The source does not show whether such code is there. */
+export const UNREAD_CLASS = "no object: its class is not read from the source"
 
 /** Node takes an object of the class for such a member and no record of its fields, so the constructor makes one on both sides, as in `drt`
- * (T-P6-610). `undefined`: `fn` is no such member. */
-function makers(modules: readonly TsirModule[], translation: Translation): (fn: TsirFunction) => MadeBy | typeof NO_OBJECT | undefined {
+ * (T-P6-610). Where no code gives the fields a value, every object of the type is as good as another, so the object is its fields filled with
+ * drawn values (T-P6-657). A string: why there is no object. `undefined`: `fn` is no such member. */
+function makers(modules: readonly TsirModule[], translation: Translation, fieldsOf: (path: string, name: string) => ClassFields): (fn: TsirFunction) => MadeBy | string | undefined {
+  const table = programTypeTable(modules)
   const functions = new Map(modules.flatMap((m) => m.functions).map((fn) => [String(fn.id), fn] as const))
   const made = new Map(translation.oracle.flatMap((entry) => (entry.made === undefined ? [] : [[entry.made.member, entry.made] as const])))
   return (fn) => {
     const by = made.get(fn.id)
     if (by === undefined) return undefined
     const maker = functions.get(fn.id.replace(/[^.]*$/, "constructor"))
-    if (maker === undefined || translation.declarations.get(maker.id)?.status !== "emitted") return NO_OBJECT
+    if (maker === undefined) {
+      const [path, member] = fn.id.slice("v:".length).split("#") as [string, string]
+      const read = fieldsOf(path, member.slice(0, member.lastIndexOf(".")))
+      if (read.k === "code") return REFUSED_MAKER
+      const held = table.resolve(fn.params[0]!.type)
+      const same = read.k === "bare" && held.k === "decl" && held.decl.k === "record" && held.decl.fields.length === read.fields.length && held.decl.fields.every((field, i) => field.name === read.fields[i])
+      return same ? { args: 1, filled: read.fields } : UNREAD_CLASS
+    }
+    if (translation.declarations.get(maker.id)?.status !== "emitted") return REFUSED_MAKER
     return { maker, args: by.args, ...(by.rest === true ? { rest: true } : {}) }
   }
 }
@@ -259,7 +274,7 @@ async function runNode(path: string, calls: readonly Call[], patient: (id: strin
   const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = first): Promise<readonly TsOutcome[]> => {
     const runner = openTsRunner(file, { timeoutMs, isolation: "per-module", settleMs: 5 })
     try {
-      return await runner.run(some.map(({ fn, args, made }) => ({ exportName: exportNameOf(fn), kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(made === undefined ? {} : { made: { args: made.args, ...(made.rest === true ? { rest: true } : {}) } }), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
+      return await runner.run(some.map(({ fn, args, made }) => ({ exportName: exportNameOf(fn), kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(made === undefined ? {} : { made: made.filled === undefined ? { args: made.args, ...(made.rest === true ? { rest: true } : {}) } : { args: made.args, filled: made.filled } }), ...(drops || fn.result.k === "void" ? { drops: true } : {}) })))
     } finally {
       runner.close()
     }
@@ -316,6 +331,7 @@ interface Row {
   /** Why only the throw is compared, or why there is no value to call it with. */
   alone?: string
   noValue?: string
+  filled?: true
   same: number
   stopped: number
   quiet: number
@@ -346,7 +362,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules)
   const emitted = emittedText(translation, modules)
-  const madeBy = makers(modules, translation)
+  const madeBy = makers(modules, translation, await classReader())
   const rows = new Map<string, Row>()
   const before = new Set(done)
   await round(options, (fn) => !before.has(fn.id))
@@ -354,11 +370,11 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const never = new Set([...rows].filter(([, row]) => row.stopped > 0 && sawNothing(row)).map(([id]) => id))
   if (never.size > 0) await round({ ...options, seed: options.seed + 1, cases: Math.max(MORE_CASES, options.cases) }, (fn) => {
     const made = madeBy(fn)
-    return never.has(fn.id) && made !== NO_OBJECT && paramsOf(fn, made).length > 0
+    return never.has(fn.id) && typeof made !== "string" && paramsOf(fn, made).length > 0
   })
   return [...rows].map(([id, row]) => {
     const { same, stopped, quiet, ran, tooLarge, faults, unasked } = row
-    return { id, how: howOf(row), same, stopped, quiet, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
+    return { id, how: howOf(row), ...(row.filled === true ? { filled: true as const } : {}), same, stopped, quiet, ran, tooLarge, unanswered: Object.fromEntries(row.unanswered), faults, unasked }
   })
 
   async function round({ seed, cases, patient = () => false, limits = LIMITS_MS }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
@@ -373,10 +389,11 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const row: Row = rows.get(fn.id) ?? { same: 0, stopped: 0, quiet: 0, ran: 0, tooLarge: 0, unanswered: new Map(), faults: [], unasked: [] }
         rows.set(fn.id, row)
         const made = madeBy(fn)
-        if (made === NO_OBJECT) {
-          row.unanswered.set(NO_OBJECT, 1)
+        if (typeof made === "string") {
+          row.unanswered.set(made, 1)
           continue
         }
+        if (made?.filled !== undefined) row.filled = true
         const params = paramsOf(fn, made)
         try {
           const sets = params.length === 0 ? [[]] : fc.sample(fc.tuple(...params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3 }))), { seed, numRuns: cases })
@@ -407,7 +424,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           else row.ran++
         }
         if (fn.effects.async) return alone("it is async")
-        const maker = made === undefined ? undefined : translation.declarations.get(made.maker.id)
+        const maker = made?.maker === undefined ? undefined : translation.declarations.get(made.maker.id)
         const names = [entry.lean, ...(maker?.status === "emitted" ? [maker.lean] : [])]
         if (names.some(emitted.readsClock)) return alone("it reads the clock")
         if (names.some(emitted.reachesOpaque)) return alone("it reaches a library function without a body")
@@ -437,7 +454,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const run = (call: string, error: string, ok: string, thrown: string): string =>
           `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | ${ANY_STOP} => "model" | some (.error (.thrown _)) => "${thrown}" | none => "no end")`
         const call = (some: readonly string[]): string => run(`${entry.lean}${some.join("")}`, "TsLean.TslValue", `v) => ${answer}`, "throws")
-        const asks = made === undefined ? call(terms)
+        const asks = made?.maker === undefined ? call(terms)
           : run(`${names[1]}${terms.slice(0, made.args).join("")}`, made.maker.throws === null ? "TsLean.TslValue" : "_", `self) => ${call([" self", ...terms.slice(made.args)])}`, "no object")
         prints.push(`"@${prints.length} " ++ ${asks}`)
         asked.push({ id: fn.id, text, threw: o.k === "threw", node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })

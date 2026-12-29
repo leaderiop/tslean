@@ -86,7 +86,7 @@ describe("oracle entries of class members (T-P6-49)", () => {
       fn("Rect.of", true, [selfOf("Bare")]),
     ])], { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.made !== undefined)
     expect(table.map((e) => [e.name, e.exported, e.refused, e.throws])).toEqual([
-      ["Bare.area", true, "the model has no constructor of Bare, so no object to call the member on", null],
+      ["Bare.area", true, "the model has no constructor of Bare (no code gives a field its value, or that code is refused; T-P6-659), so no object to call the member on", null],
       ["Fail.area", true, "the constructor and the member throw values of two types, and an answer has one", selfOf("Low").type],
       ["Fail.low", true, null, selfOf("Low").type],
       ["Low.area", true, "the constructor or the member writes an object that it is given, and the answer has no post-state for that", null],

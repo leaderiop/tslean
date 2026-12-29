@@ -68,10 +68,12 @@ const self = process as unknown as { readonly execArgv: readonly string[]; reado
 export const originFlags = (known: ReadonlySet<string> = self.allowedNodeEnvironmentFlags): readonly string[] => (known.has(FRAME) ? [FRAME] : [])
 
 /** The object that a member of a class is called on (T-P6-610): `new C(…)` with the first `args` arguments of the call; `rest`: the last of
- * them is the list of a rest parameter of the constructor. */
+ * them is the list of a rest parameter of the constructor. With `filled` no code of the class runs: the first argument is a record, and the
+ * object has the prototype of the class and these keys of the record, in this order (T-P6-657). */
 export interface MadeObject {
   readonly args: number
   readonly rest?: true
+  readonly filled?: readonly string[]
 }
 
 /** A parameter that is a function (T-P6-610): the argument is the answers that the oracle reads too (`OracleCallback` of `@ts-lean/translate`), and
@@ -602,6 +604,12 @@ const argumentsOf = (call, got, misfits) => {
   return args
 }
 const spreadLast = (args) => { const last = args[args.length - 1]; return Array.isArray(last) ? [...args.slice(0, -1), ...last] : args }
+// An object of the class with the fields of the record. A key that the record does not have is left out.
+const filledOf = (C, keys, record) => {
+  const object = Object.create(C.prototype)
+  for (const key of keys) if (hasOwn(record, key)) Object.defineProperty(object, key, { value: record[key], writable: true, enumerable: true, configurable: true })
+  return object
+}
 // What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
 // \`watch\` is given the object of a member before the member runs.
 function exportOf(mod, call, watch) {
@@ -617,7 +625,7 @@ function exportOf(mod, call, watch) {
   const ofObject = home !== null && home !== noObject
   const { made } = call
   if (made === undefined) return typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
-  const make = (args) => watch(new C(...(made.rest === true ? spreadLast(args) : args)))
+  const make = (args) => watch(made.filled !== undefined ? filledOf(C, made.filled, args[0]) : new C(...(made.rest === true ? spreadLast(args) : args)))
   // A static method whose first parameter is an object of its class.
   if (!ofObject) return typeof C[key] !== "function" ? undefined : (...args) => C[key](make(args.slice(0, made.args)), ...args.slice(made.args))
   const reads = describeOwn(home, key).get !== undefined

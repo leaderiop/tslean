@@ -85,7 +85,7 @@ export function lowerClassConstruction(ctx: LowerContext, node: Node, callee: No
   const target = constructedRecordClass(ctx, callee)
   if (target === undefined) return undefined
   const { shape, name } = target
-  if (shape.derived) return refuseExpr(ctx, "TSL-E205", node, `new ${name}: ${name} extends a program class, and the construction of its base's part (\`super\`) is not modelled`)
+  if (shape.base !== undefined) return refuseExpr(ctx, "TSL-E205", node, `new ${name}: ${name} extends a program class, and the construction of its base's part (\`super\`) is not modelled`)
   if (shape.ctor === undefined && unbuiltFields(shape).length > 0) {
     return refuseExpr(ctx, "TSL-E205", node, `new ${name}: class ${name} has no constructor and its field ${unbuiltFields(shape)[0]} has no initialiser, so the instance would not hold the field its record declares`)
   }

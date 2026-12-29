@@ -631,11 +631,12 @@ constructor makes, so a case holds the arguments of the constructor followed by
 those of the member, and both sides make the object from them. For that a method and
 an accessor have a second oracle entry, under the key `<declaration id> on a new
 object`, which runs the constructor and then the member; what stops the constructor
-is the outcome of the call. The first entry, over a given `self`, stays for `analyze`,
+is the outcome of the call. A class that writes no constructor and extends one of the program takes the arguments of
+its base's: `Class.constructor` calls that one and then runs the initialisers of the class in order (T-P6-657). The first entry, over a given `self`, stays for `analyze`,
 whose counterexample is a record. The second entry is refused, and the member is listed
-as not run with the reason, where the model has no constructor (a derived class, or
-one whose constructor is refused), where the constructor or the member writes an
-object that it is given, where the member gives an Effect, and where the two throw
+as not run with the reason, where the model has no constructor (a class of which no code
+gives a field its value, `readonly x!: number`, T-P6-659, or whose constructor or
+initialiser is refused), where the constructor or the member writes an object that it is given, where the member gives an Effect, and where the two throw
 values of two types.
 Node compares what the object holds before and after the member, to its end: the own keys and their values, and the
 entries of the maps and sets. A change is a `shape` divergence, since the model has no such write. A private
