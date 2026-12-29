@@ -3,9 +3,9 @@ id: T-P6-252
 title: "A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T14:26Z
 size: S
 priority: normal
 depends_on: [T-P6-360]
