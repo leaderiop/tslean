@@ -15,6 +15,7 @@ touches:
   - "packages/translate/src/builders.ts"
   - "packages/translate/src/effect.ts"
   - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/ext-call.ts"
   - "packages/translate/src/expr/lib-call.ts"
   - "packages/translate/src/expr/rebinding.ts"
   - "packages/translate/src/facade.ts"
@@ -96,3 +97,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `builders.ts`, `effect.ts`, `facade.ts`, `expr/lib-call.ts`, `expr/rebinding.ts` and `splice-rebinding.test.ts`: the review found that the arguments of `push`, `unshift` and `splice` are a list too, and by the same look those of `Math.max`, `Math.min` and of a port operation with a rest parameter.
+
+### 2026-12-29T23:35Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/translate/src/expr/ext-call.ts`: the arguments of a call to a library function count in the limit too, and that module writes them.
