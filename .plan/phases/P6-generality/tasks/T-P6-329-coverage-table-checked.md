@@ -56,7 +56,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-628
 ---
 
 # T-P6-329 — The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test
