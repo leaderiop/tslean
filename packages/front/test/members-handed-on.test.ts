@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
-import { extracted, FORMS } from "./support/members-handed-on.ts"
+import { extracted, FORMS, readerOf } from "./support/members-handed-on.ts"
 
 /** T-P6-449: a member of a built-in that writes counts as handed on wherever it is not called at once on an object the code made. A
  * pattern in an assignment took one unseen, `({ assign: p } = Object); p(K, { x: 2 })`, and the read of `K` stayed proven. */
@@ -138,7 +138,7 @@ describe("a member that writes and is handed on (T-P6-449)", () => {
   // A program for each: one writer that is any code would hide what the scan makes of the others.
   it.each(readFileSync(`${ROOT}/${DIR}/writes.ts`, "utf8").split(/^(?=const [KL]_)/m).slice(1).map((block) => [/read_\w+/.exec(block)![0], block]))("%s: a member that writes, handed on, writes the constant", async (read, block) => {
     const { verdict, ran } = await extracted<Record<string, () => number>>(block!)
-    expect([verdict(/[KL]_\w+/.exec(block!)![0]), verdict(read!), ran[read!]!()]).toEqual(["TSL-E244", "TSL-E217", 2])
+    expect([verdict(/[KL]_\w+/.exec(block!)![0]), verdict(read!), ran[read!]!()]).toEqual(["TSL-E244", readerOf(read!), 2])
   })
 
   it("all 39 writers are read", () => {
@@ -183,13 +183,13 @@ export const read = (): number => K.x
     expect([verdict("w")?.startsWith("TSL-"), verdict("K"), verdict("read")]).toEqual([true, "extracted", "extracted"])
   })
 
-  it.each(Object.entries(ANY_CODE))("no constant is left beside %s, also one the code does not name", async (_what, code) => {
+  it.each(Object.entries(ANY_CODE))("no constant is left beside %s, also one the code does not name", async (what, code) => {
     const { verdict } = await extracted(`export const K = { x: 1 }\nexport const read = (): number => K.x\nexport const w = ${code}\n`)
-    expect([verdict("K"), verdict("read")]).toEqual(["TSL-E244", "TSL-E217"])
+    expect([verdict("K"), verdict("read")]).toEqual(["TSL-E244", readerOf(what)])
   })
 
   // The write needs no load of the module: an exported function that a client calls later writes the constant too.
-  it.each(Object.entries(FORMS))("%s: while the module loads, in an exported function, and through a refused one that it calls", async (_name, body) => {
+  it.each(Object.entries(FORMS))("%s: while the module loads, in an exported function, and through a refused one that it calls", async (name, body) => {
     const { verdict, ran } = await extracted<Record<"read1" | "read2" | "read3", () => number> & Record<"late2" | "late3", () => void>>(`
 const K1 = { x: 1 }
 export const read1 = (): number => K1.x
@@ -207,7 +207,7 @@ export function late3(): void { W3(K3) }
     ran.late2()
     ran.late3()
     expect([before, [ran.read2(), ran.read3()]]).toEqual([[2, 1, 1], [2, 2]])
-    expect(["K1", "read1", "K2", "read2", "K3", "read3"].map(verdict)).toEqual(["TSL-E244", "TSL-E217", "TSL-E244", "TSL-E217", "TSL-E244", "TSL-E217"])
+    expect(["K1", "read1", "K2", "read2", "K3", "read3"].map(verdict)).toEqual(["TSL-E244", readerOf(name), "TSL-E244", readerOf(name), "TSL-E244", readerOf(name)])
   })
 
   it.each(Object.entries(ANY_STRING))("a member read under any string and called with another `this`: %s", async (_what, code) => {

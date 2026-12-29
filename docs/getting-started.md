@@ -105,9 +105,12 @@ The `assumptions` of a declaration are its own. A theorem also rests on those of
 every declaration it reaches, so each theorem has a row with all of them, the
 same as in the JSON report. For example,
 `a:realm.1` to `a:realm.7` say that the code runs in an ordinary JavaScript
-realm: built-ins are unmodified, there are no Proxies, recursion depth is
+realm: built-ins are unmodified (where a file of your project writes to one, what
+uses it is refused instead), there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends
-on.
+on. `a:realm.1.age.Date.vitest` means: `age` uses `Date`, and another file of
+your project hands `Date` to the package `vitest`, as
+`expect(x).toBeInstanceOf(Date)` does. The package is assumed not to change it.
 
 Read the end of the row too. The model stops at what it does not hold, such as
 `xs[0]!` of an empty list, where Node throws and may go on in a `catch`. So a

@@ -30,6 +30,15 @@ export const FORMS: Readonly<Record<string, string>> = {
 
 const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2024", types: [] }
 
+/** What the reader of a refused constant is refused for. These writers reach the prototype of `Object` or of every function too, so the reader
+ * is refused itself: the member it reads can stand there (T-P6-490). Behind the others it is refused with its constant. */
+const REACHES_A_PROTOTYPE: ReadonlySet<string> = new Set([
+  "descrs", "valuesD", "protoSet", "read_assignedDefault", "read_bound", "read_listEveryDescriptor",
+  "a reader of prototypes as an argument", "the prototype of Object, read by its name", "getOwnPropertyDescriptor by an element access, with such a key",
+  "every descriptor of a function",
+])
+export const readerOf = (writer: string): string => (REACHES_A_PROTOTYPE.has(writer) ? "TSL-E244" : "TSL-E217")
+
 export interface Extracted<M> {
   /** `extracted`, or the codes a declaration is refused with. */
   readonly verdict: (name: string) => string | undefined

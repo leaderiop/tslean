@@ -1,0 +1,334 @@
+import { idName } from "@ts-lean/tsir"
+import type { Assumption, DeclId, SourceSpan, TsirConst, TsirFunction, TsirProgram } from "@ts-lean/tsir"
+import { GLOBAL_OWNER, builtinRef } from "@ts-lean/tsir/builtins"
+import { resolveOrigin } from "../origin.ts"
+import { spanOf } from "../span.ts"
+import { SyntaxKind, certain } from "../tsapi.ts"
+import type { Node, SourceFile } from "../tsapi.ts"
+import { GLOBAL_OBJECTS, MEMBERS, NAMESPACES, SOME, Source, answered, fileOf, isAccess, isClass, mayBeLibrary, once, variablesOf, view } from "./built-in-source.ts"
+import type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
+import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
+import { writesOf } from "./built-in-writes.ts"
+import type { HandedOut, WritesByType } from "./built-in-writes.ts"
+import { children, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
+
+export type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
+
+/** Built-ins that the project itself changes (T-P6-490, EL-COMP-007 §10).
+ *
+ * `Math.abs = f` in any file of the project, in code that runs or in code that nobody seems to call, and every declaration that uses
+ * `Math.abs` is refused: a theorem about it would be about the original. The first realm assumption, "builtins unmodified", is left for
+ * what the source does not show.
+ *
+ * `built-in-writes.ts` gives the one fact of the whole project, which members can be changed. {@link usersOf} finds who uses one: by
+ * its name, by a key nobody knows, or by syntax and other built-ins, which read some members without naming them ({@link READ_UNNAMED}). */
+
+/** The members that the language, or a built-in that is called, reads without a name in the source: `for (const x of xs)` reads
+ * `Array.prototype[Symbol.iterator]`, `String(xs)` the `join` of a list, `s.replace(r, t)` the `exec` of an expression. Every symbol and
+ * every index is one too. `changed-built-in.test.ts` watches Node read them. */
+export const READ_UNNAMED: ReadonlySet<string> = new Set([
+  ...["next", "return", "throw", "done", "value"], // iteration
+  ...["toString", "valueOf", "toLocaleString", "toJSON", "toISOString", "join"], // conversion
+  ...["constructor", "prototype", "name", "message", "cause", "length", "then", "resolve", "get", "set", "has", "add", "keys", "size"],
+  ...["exec", "flags", "global", "ignoreCase", "multiline", "dotAll", "unicode", "unicodeSets", "sticky", "hasIndices", "lastIndex", "index", "input", "groups", "indices", "source", "raw"], // expressions
+  ...["enumerable", "configurable", "writable"], // descriptors
+])
+const isIndex = (member: string): boolean => /^\d+$/.test(member)
+const isReadUnnamed = ({ owner, member }: BuiltInChange): boolean => owner !== GLOBAL_OWNER && !NAMESPACES.has(owner) && (member === undefined || member.startsWith("@@") || READ_UNNAMED.has(member) || isIndex(member))
+
+/** What a function of a package that was read can run: the unnamed reads and the members of the library, and none of the project's own. A function on
+ * the list of `adapters/effect.ts` that reads another member by its name would make this wrong; `Record.keys` and `Record.size` of effect do not. */
+const NAMES_OF_LIBRARY: ReadonlySet<string> = new Set([...MEMBERS].map((member) => member.split(" ")[2]!))
+const isOfLibrary = (change: BuiltInChange): boolean => change.member === undefined || isReadUnnamed(change) || NAMES_OF_LIBRARY.has(change.member)
+
+/** What every object has, or every function: a member put there is found on the others. */
+const isShared = (owner: string): boolean => owner === "Object" || owner === "Function" || owner === SOME
+
+function spelled({ owner, side, member }: BuiltInChange): string {
+  const object = owner === SOME ? "some built-in object" : side === "instance" ? `${owner}.prototype` : owner
+  if (member === undefined) return `any member of \`${object}\``
+  if (owner === GLOBAL_OWNER) return `\`${member}\``
+  if (member.startsWith("@@")) return `\`${object}[Symbol.${member.slice(2)}]\``
+  return owner === SOME ? `\`${member}\` of some built-in object` : `\`${object}.${member}\``
+}
+
+/** A place that uses a built-in, and how the message says it. */
+interface Use {
+  readonly at: number
+  readonly what: string
+}
+export interface ChangedUse {
+  readonly decl: string
+  readonly message: string
+}
+
+type Declaration = TsirFunction | TsirConst
+/** Of a name that the checker failed on: it can stand for anything. */
+const ANY = "any"
+interface Found {
+  readonly decl: Declaration
+  readonly what: string
+}
+const assumptionOf = ({ decl, what }: Found, name: string): Assumption => ({ id: `a:realm.1.${idName(decl.id as DeclId)}.${name}`, k: "realm", span: decl.span, note: `${decl.id} ${what} (spec 007 §10)` })
+const NO_BUILT_IN = "a package can have given, which is assumed to be no built-in object"
+/** What a node uses, said for the message, if it does. */
+type Judge = (node: Node, line: number) => string | undefined
+
+class Users {
+  readonly #source: Source
+  readonly #changes: readonly BuiltInChange[]
+  readonly #unnamed = new Map<Node, boolean>()
+
+  constructor(source: Source, changes: readonly BuiltInChange[]) {
+    this.#source = source
+    // The first write of a member stands for all.
+    this.#changes = [...new Map(changes.toReversed().map((c) => [`${c.owner} ${c.side} ${c.member}`, c])).values()].reverse()
+  }
+
+  /** The declarations of the program that use a changed member. */
+  of(program: TsirProgram): readonly ChangedUse[] {
+    return this.#where(program, (node, line) => {
+      const change = this.#changeAt(node, this.#changes)
+      return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}, and ${change.from === undefined ? "" : `${change.from.file}:${change.from.line} hands it on, so `}${change.at.file}:${change.at.line} changes it`
+    }).map(({ decl, what }) => ({ decl: decl.id, message: `${decl.name} ${what}` }))
+  }
+  #changeAt(node: Node, changes: readonly BuiltInChange[]): BuiltInChange | undefined {
+    return answered(() => (this.#isOfPackage(node) ? changes[0] : changes.find((c) => this.#uses(node, c))), changes[0])
+  }
+  /** Does `node` run what stands on a built-in in place of a changed member? A constant is handed to a function of a package only where its code was
+   * read (`readFunctionAt`), and such code reads members of the library. */
+  runsChanged(node: Node): boolean {
+    return answered(() => this.#changes.some((c) => (this.#isOfPackage(node) ? isOfLibrary(c) : this.#uses(node, c))), true)
+  }
+  /** Those that use what a write changes, if its value is a built-in object: one for each place that writes. */
+  ofGiven(program: TsirProgram, given: readonly BuiltInChange[]): readonly Assumption[] {
+    const places = [...Map.groupBy(given, ({ at }) => `${at.file} ${at.start}`).values()]
+    return places.flatMap((changes, n) => this.#where(program, (node, line) => {
+      const change = this.#changeAt(node, changes)
+      return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}, and ${change.at.file}:${change.at.line} writes it to a value that ${NO_BUILT_IN}`
+    }).map((use) => assumptionOf(use, String(n + 1))))
+  }
+  /** Those that use what a write changes if a value there is not what its type says, one entry for each, and `stateful`. */
+  ofLying(program: TsirProgram, { changes, keys }: WritesByType["ifLying"], stateful: readonly Declaration[]): readonly Assumption[] {
+    if (changes.length === 0) return []
+    const found = new Map<Declaration, string>(stateful.map((decl) => [decl, "holds or reads module state"]))
+    const users = new Users(this.#source, changes)
+    for (const { decl, what } of this.#where(program, (node, line) => {
+      const change = users.#changeAt(node, users.#changes)
+      return change === undefined ? undefined : `uses ${spelled(change)} in line ${line}`
+    })) found.set(decl, what)
+    const at = inFileOrder(keys.map((node) => ({ name: textOf(node) ?? "", at: spanOf(node, fileOf(node), this.#source.inputs.repoRoot) })))
+    const numbers = at.length === 0 ? "" : `. Only the type says that these parameters are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}`
+    return [...found].map(([decl, what]) => assumptionOf({ decl, what: `${what}, which the program could change at ${listOfPlaces(changes.map(({ at }) => placeInFile(at)))}, if a key or a value there were another one than its type says, by a cast for example: none is assumed to be${numbers}` }, "types"))
+  }
+  /** Those that name a constructor which a package was given, or a member of it. */
+  ofHandedOut(program: TsirProgram, { owner, to, at }: HandedOut): readonly Assumption[] {
+    const names = (node: Node): boolean => (isAccess(node) && this.#source.builtinOf(node)?.owner === owner) || (node.kind === SyntaxKind.Identifier && textOf(node) === owner && this.#isLibraryName(node))
+    return this.#where(program, (node, line) => (answered(() => names(node), true) ? `uses \`${owner}\` in line ${line}, and ${at.file}:${at.line} hands it to the package \`${to}\`` : undefined)).map(({ decl, what }) => assumptionOf({ decl, what: `${what}, which is assumed not to change it` }, `${owner}.${to}`))
+  }
+
+  /** The first use in each declaration that has one, by what `judge` says of a node. */
+  #where(program: TsirProgram, judge: Judge): readonly Found[] {
+    const files = new Map(this.#source.inputs.sourceFiles.map((file) => [spanOf(file, file, this.#source.inputs.repoRoot).file, file]))
+    const spans = new Map<SourceFile, number[]>()
+    for (const module of program.modules) for (const { span } of [...module.functions, ...module.constants]) {
+      const file = files.get(span.file)
+      if (file !== undefined) once(spans, file, () => []).push(span.start)
+    }
+    const uses = new Map([...files.values()].map((file) => [file, this.#usesIn(file, spans.get(file) ?? [], judge)]))
+    this.#throughConstants(uses)
+    const found: Found[] = []
+    for (const module of program.modules) for (const decl of [...module.functions, ...module.constants]) {
+      const file = files.get(decl.span.file)
+      if (file === undefined) continue
+      const use = this.#rangesOf(decl.id, file, decl.span).flatMap(({ start, end }) => uses.get(file)!.filter((u) => start <= u.at && u.at < end))[0]
+      if (use !== undefined) found.push({ decl, what: use.what })
+    }
+    return found
+  }
+
+  /** The uses in the statements of the file that a declaration of the program begins in, or whose value or class another one can hold. */
+  #usesIn(file: SourceFile, starts: readonly number[], judge: Judge): Use[] {
+    const statements = children(file).filter((s) => isClass(s) || s.kind === SyntaxKind.VariableStatement || s.kind === SyntaxKind.EnumDeclaration || starts.some((start) => s.pos <= start && start < s.end))
+    let next = 0
+    return this.#source.nodesOf(file).flatMap((node) => {
+      // Both are in the order of the source.
+      while (next < statements.length && statements[next]!.end <= node.pos) next++
+      if (next === statements.length || node.pos < statements[next]!.pos || node.end > statements[next]!.end) return []
+      const at = node.getStart(file)
+      const what = judge(node, file.getLineAndCharacterOfPosition(at).line + 1)
+      return what === undefined ? [] : [{ at, what }]
+    })
+  }
+
+  /** A constant or an enum that uses one is that value wherever it is named, also where the model holds the value itself. */
+  #throughConstants(uses: ReadonlyMap<SourceFile, Use[]>): void {
+    const done = new Set<Node>()
+    for (let grown = true; grown; ) {
+      grown = false
+      for (const [file, found] of uses) for (const unit of children(file).flatMap((s) => (s.kind === SyntaxKind.EnumDeclaration ? [s] : variablesOf(s)))) {
+        const { name, initializer } = view(unit)
+        const use = done.has(unit) || (initializer !== undefined && isFunctionLike(strip(initializer))) ? undefined : found.find((u) => unit.pos <= u.at && u.at < unit.end)
+        const symbol = use === undefined || name?.kind !== SyntaxKind.Identifier ? undefined : answered<number | typeof ANY | undefined>(() => this.#source.symbolOf(name), ANY)
+        if (symbol === undefined) continue
+        done.add(unit)
+        grown = true
+        for (const [other, list] of uses) for (const node of this.#source.nodesOf(other)) {
+          if (node.kind === SyntaxKind.Identifier && !same(node, name) && (symbol === ANY || answered(() => this.#source.symbolOf(node) === symbol, true))) list.push({ at: node.getStart(other), what: `uses \`${textOf(name)}\`, which ${use!.what}` })
+        }
+      }
+    }
+  }
+
+  /** The code of a declaration. A constructor runs the initializers of the fields, and one that nobody wrote stands for the whole class.
+   * (That of a class which extends one of the program is not extracted, TSL-E121.) */
+  #rangesOf(id: string, file: SourceFile, span: SourceSpan): readonly { readonly start: number; readonly end: number }[] {
+    if (!id.endsWith(".constructor")) return [span]
+    const of = this.#source.nodesOf(file).findLast((node) => isClass(node) && node.getStart(file) <= span.start && span.end <= node.end)
+    if (of === undefined) return [span]
+    const members = children(of)
+    const fields = members.filter((member) => member.kind === SyntaxKind.PropertyDeclaration).map((field) => ({ start: field.getStart(file), end: field.end }))
+    return members.some((member) => member.kind === SyntaxKind.Constructor) ? [span, ...fields] : fields
+  }
+
+  #uses(node: Node, change: BuiltInChange): boolean {
+    const name = this.#nameRead(node)
+    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (isReadUnnamed(change) && once(this.#unnamed, node, () => this.#readsUnnamed(node)))
+  }
+
+  /** The member that `node` reads or stores by a written name: an access, an element of a pattern, `"m" in o`. */
+  #nameRead(node: Node): string | undefined {
+    if (isAccess(node)) return this.#source.memberOf(node)
+    if (node.kind === SyntaxKind.BindingElement && node.parent?.kind === SyntaxKind.ObjectBindingPattern) return this.#source.nameOf(view(node).propertyName ?? view(node).name)
+    if ((node.kind === SyntaxKind.PropertyAssignment || node.kind === SyntaxKind.ShorthandPropertyAssignment) && isAssignmentTarget(node.parent as Node)) return this.#source.nameOf(view(node).name)
+    return isIn(node) ? this.#source.valueOf(view(node).left) : undefined
+  }
+
+  #isMember(node: Node, name: string, change: BuiltInChange): boolean {
+    if (change.owner === GLOBAL_OWNER) return (change.member === undefined || change.member === name) && isAccess(node) && GLOBAL_OBJECTS.has(textOf(strip(view(node).expression!)) ?? "")
+    if (change.member !== undefined && change.member !== name) return false
+    const ref = isAccess(node) ? this.#source.builtinOf(node) : undefined
+    // Of a member that is no built-in for all anybody knows, the name decides: one of a type parameter, or of an interface that a text has too.
+    if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || this.#mayBeMissing(node)
+    if (change.side === "static") return ref.owner === change.owner && ref.placement !== "instance"
+    return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === builtinRef(`lib:es/${change.owner}#prototype.x`)?.family)
+  }
+
+  /** The object need not have the member itself, and then its prototype is asked. */
+  #mayBeMissing(node: Node): boolean {
+    if (!isAccess(node)) return true
+    const type = this.#source.typeAt(node)
+    return type === undefined || certain(() => this.#source.adapter.unionParts(type)).some((part) => this.#source.adapter.typeFacts(part).has("undefined"))
+  }
+
+  /** A name of the library whose value is changed, or a constructor any member of which is. */
+  #isGlobal(node: Node, change: BuiltInChange): boolean {
+    if (node.kind !== SyntaxKind.Identifier || change.side !== "static") return false
+    const text = textOf(node) ?? ""
+    return (change.owner === GLOBAL_OWNER ? change.member === undefined || change.member === text : change.member === undefined && change.owner === text) && this.#isLibraryName(node)
+  }
+  #isLibraryName(node: Node): boolean {
+    return mayBeLibrary(textOf(node) ?? "") && (!isDeclaredName(node) || node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment) && this.#source.isDeclaredByLibrary(node)
+  }
+
+  /** A member under a key that nobody knows can be any, and one under a number any index. */
+  #isKeyed(node: Node, change: BuiltInChange): boolean {
+    if (change.owner === GLOBAL_OWNER) return false
+    if (node.kind === SyntaxKind.ForInStatement) return change.side === "instance"
+    if (node.kind !== SyntaxKind.ElementAccessExpression && !isIn(node)) return false
+    const [key, of] = isIn(node) ? [view(node).left!, view(node).right!] : [view(node).argumentExpression!, view(node).expression!]
+    if (this.#source.valueOf(key) !== undefined) return false
+    const type = this.#source.typeAt(key)
+    if (type !== undefined && this.#source.adapter.typeFacts(type).has("numberLike") && change.member !== undefined && !isIndex(change.member)) return false
+    const base = this.#source.typeAt(of)
+    // An object with a written type of its keys is no list, no map and no text.
+    if (change.side === "instance") return isShared(change.owner) || base === undefined || this.#source.prototypesOf(of).some((part) => part.owner !== SOME) || certain(() => this.#source.adapter.indexInfos(base)).length === 0
+    return base === undefined || this.#source.adapter.typeFacts(base).has("any") || this.#source.valueAt(of).objects.some((part) => part.owner === change.owner)
+  }
+
+  /** Syntax or a call that can read a member it does not name: everything but the arithmetic of primitives, the reading of a field and the
+   * call of a function of the program. */
+  #readsUnnamed(node: Node): boolean {
+    switch (node.kind) {
+      case SyntaxKind.ForOfStatement:
+      case SyntaxKind.SpreadElement:
+      case SyntaxKind.ArrayBindingPattern:
+      case SyntaxKind.AwaitExpression:
+      case SyntaxKind.AsyncKeyword:
+      case SyntaxKind.YieldExpression:
+      case SyntaxKind.TaggedTemplateExpression:
+        return true
+      case SyntaxKind.ArrayLiteralExpression:
+        return isAssignmentTarget(node)
+      case SyntaxKind.TemplateSpan:
+      case SyntaxKind.ComputedPropertyName:
+        return !this.#source.isPrimitive(view(node).expression!)
+      case SyntaxKind.PrefixUnaryExpression:
+        return !this.#source.isPrimitive(view(node).operand!)
+      case SyntaxKind.BinaryExpression: {
+        const op = view(node).operatorToken!.kind
+        return !CONVERTS_NOTHING.has(op) && !(this.#source.isPrimitive(view(node).left!) && this.#source.isPrimitive(view(node).right!))
+      }
+      case SyntaxKind.Identifier:
+        // Of `Math.abs` the access decides.
+        return !(node.parent !== undefined && isAccess(node.parent) && same(view(node.parent).expression, node)) && this.#isLibraryName(node) && !this.#getsPrimitives(node)
+      case SyntaxKind.PropertyAccessExpression:
+      case SyntaxKind.ElementAccessExpression: {
+        const ref = this.#source.builtinOf(node)
+        return ref === undefined ? isCalled(node) && !this.#isMemberOfProgram(node) : ref.placement === "instance" || !this.#getsPrimitives(node)
+      }
+      default:
+        return false
+    }
+  }
+  /** `Math.abs(x)`: a function of the library called with primitives, on no value. */
+  #getsPrimitives(callee: Node): boolean {
+    return isCalled(callee) && view(outermost(callee).parent as Node).arguments!.every((arg) => arg.kind !== SyntaxKind.SpreadElement && this.#source.isPrimitive(arg))
+  }
+  #isMemberOfProgram(access: Node): boolean {
+    const declared = this.#source.declarationsOf(view(access).name ?? view(access).argumentExpression!)
+    return declared.length > 0 && declared.every((d) => this.#source.isOfProject(d))
+  }
+
+  /** A function of a package calls built-ins that nobody lists. */
+  #isOfPackage(node: Node): boolean {
+    const isImported = node.kind === SyntaxKind.Identifier && !isDeclaredName(node) && this.#source.isImported(node)
+    if (!isImported && (node.kind !== SyntaxKind.PropertyAccessExpression || !isCalled(node))) return false
+    return resolveOrigin(this.#source.adapter, this.#source.inputs.program, node)?.k === "package"
+  }
+}
+
+const isIn = (node: Node): boolean => node.kind === SyntaxKind.BinaryExpression && view(node).operatorToken!.kind === SyntaxKind.InKeyword
+/** The operators that take their operands as they are. (`in` converts its key, which {@link Users} judges as a key.) */
+const CONVERTS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken, SyntaxKind.InKeyword, SyntaxKind.CommaToken, SyntaxKind.EqualsToken,
+  SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken, SyntaxKind.AmpersandAmpersandEqualsToken, SyntaxKind.BarBarEqualsToken, SyntaxKind.QuestionQuestionEqualsToken,
+])
+
+/** What the source of the project does to built-ins, in the order of its files. */
+export function builtInWrites(inputs: ChangeInputs): WritesByType {
+  const { changes, handedOut, ifGiven, ifLying, receiving } = writesOf(new Source(inputs))
+  return { changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), ifGiven: { ...ifGiven, changes: inFileOrder(ifGiven.changes) }, ifLying: { ...ifLying, changes: inFileOrder(ifLying.changes) }, receiving }
+}
+const inFileOrder = <T extends { readonly at: SourceSpan }>(places: readonly T[]): readonly T[] => places.toSorted((a, b) => (a.at.file < b.at.file ? -1 : a.at.file > b.at.file ? 1 : a.at.start - b.at.start))
+
+/** The declarations of the program whose code uses one of the built-ins that `changes` lists, and what each uses. */
+export const usersOf = (program: TsirProgram, inputs: ChangeInputs, changes: readonly BuiltInChange[]): readonly ChangedUse[] => (changes.length === 0 ? [] : new Users(new Source(inputs), changes).of(program))
+
+/** Does a node run what one of `changes` puts there? */
+export function runsOneOf(inputs: ChangeInputs, changes: readonly BuiltInChange[]): (node: Node) => boolean {
+  const users = new Users(new Source(inputs), changes)
+  return (node) => users.runsChanged(node)
+}
+
+/** What the declarations of the program take for granted: of the constructors that the project hands to a package, and of the values that it can have
+ * from one and writes to. `holdsState`: those that hold or read module state which code on a built-in object can write, and which it can write
+ * beside if a value is not what its type says. */
+export function builtInAssumptions(program: TsirProgram, inputs: ChangeInputs, { handedOut, ifGiven, ifLying }: WritesByType, holdsState: ReadonlySet<string>, holdsStateIfLying: ReadonlySet<string>): readonly Assumption[] {
+  const users = new Users(new Source(inputs), [])
+  const [at] = ifGiven.receiving.map((node) => spanOf(node, fileOf(node), inputs.repoRoot))
+  const what = `holds or reads module state, and ${at?.file}:${at?.line} puts code on a value that ${NO_BUILT_IN}`
+  const decls = program.modules.flatMap((module) => [...module.functions, ...module.constants])
+  const stateful = decls.filter((decl) => holdsState.has(decl.id))
+  return [...handedOut.flatMap((one) => users.ofHandedOut(program, one)), ...users.ofGiven(program, ifGiven.changes), ...stateful.map((decl) => assumptionOf({ decl, what }, "state")), ...users.ofLying(program, ifLying, decls.filter((decl) => holdsStateIfLying.has(decl.id)))]
+}

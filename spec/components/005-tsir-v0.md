@@ -489,7 +489,8 @@ that holds a regular expression under `g` or `y` is none.
 *Code built at run time* runs in the global scope (the Function constructor, a member of the global object, a module imported by a computed name)
 or in the scope it stands in (a direct `eval`, `with`). `typeof window` reads no member of the global object, and a store `o[k] = v`
 reads none of `o`. Such code taints every declaration that holds state, except a constant of one of the three kinds above that its module, a
-file with an import or an export, does not export, that no code of the program hands on, and that is not in the scope of a direct `eval`: no name leads to it. The
+file with an import or an export, does not export, that no code of the program hands on, and that is not in the scope of a direct `eval`: no name leads to it. (Where the project puts
+code on a built-in object, a use of the constant beside that built-in hands it on, EL-COMP-007 §10.) The
 message of a declaration tainted for this reason names the place that may build code.
 
 *A module of Node that runs a text, loads a file or hands out what another module holds* (T-P6-522) is such code too. The front end has a list with a
@@ -583,7 +584,7 @@ Where the code hands on a literal and writes nothing itself, the message names t
 
 Trusted, as in extracted code: a package function does not itself write a
 user value handed to it, nor call it with a text (the external-contract model of EL-COMP-007 §9,
-`TSL-E309`), the realm's built-ins are unmodified (EL-COMP-007 §10), and code
+`TSL-E309`), the realm's built-ins are unmodified but for the writes that the source shows (EL-COMP-007 §10), and code
 outside the program is not program code. When the extraction lowers one module
 (the census), all code of the other modules is unmodelled: a full extraction
 refuses every function whose code writes what this rule counts, so scanning

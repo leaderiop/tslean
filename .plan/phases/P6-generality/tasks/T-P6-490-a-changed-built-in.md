@@ -3,7 +3,7 @@ id: T-P6-490
 title: "A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T09:18Z
 size: M
@@ -108,13 +108,32 @@ A write that nobody can see stays with the reported assumption: in a package, in
 4. A project that adds a member of its own (`Array.prototype.last = …`, a polyfill behind `if (!Array.prototype.at)`) changes nothing that the model knows, or something: decide by the name that is written, and count both kinds in the real projects.
 
 ## Acceptance criteria
-- [ ] No program of the sweep keeps a theorem that Node refutes
-- [ ] The message names the write
-- [ ] A write to a member that the model does not use refuses nothing
-- [ ] The report states the assumption only for what the source does not show (EL-COMP-007 §10 says so)
-- [ ] The loss in the real projects is counted
+- [x] No program of the sweep keeps a theorem that Node refutes
+- [x] The message names the write
+- [x] A write to a member that the model does not use refuses nothing
+- [x] The report states the assumption only for what the source does not show (EL-COMP-007 §10 says so)
+- [x] The loss in the real projects is counted
 
 ## Handoff notes
 
 ### 2026-12-28T09:18Z · obj-O5 · todo → claimed
 - Branch `tsl/O5-changed-built-in`, on the second train (10eefad43), which stands on landing 3 and changes `extract.ts`, `module.ts` and `realm.ts`. The change of the spec is CCR-EL-504. Reviewer: a868d9042a7000864.
+
+### 2026-12-28T11:05Z · obj-O5 · claimed → review
+- **Tree:** branch `tsl/O5-changed-built-in`, worktree `../tsl-O5-changed-built-in`, code c9a386120, tree fc139be0c, on T-P6-489 at 24e365405 and no longer on the second train, by the order of the coordinator: `handedOn` comes from there. Nine small helpers of `module-init.ts` moved to `lower/syntax-shape.ts`, with the very text that T-P6-461 gives them on the second train, so that the two meet as equals. Spec: CCR-EL-504 (EL-COMP-007 §10, 005 §2.1, 008 `TSL-E244`).
+- **Rule** (`packages/front/src/lower/changed-built-in.ts`), after the lowering:
+  - `builtInChanges` finds each write to a built-in in every file of the project. It starts where the name of a library object appears, or a value that is one by its type, a `__proto__`, a `constructor` or `getPrototypeOf`, and follows the value through names, patterns, parameters, results and conditionals. A key that is not known, a new prototype, and an object that goes where it cannot be followed count for every member.
+  - `usersOf` finds the declarations that use such a member: by its name, by a key that nobody knows, through a constant, a field of the class or a function of a package, and, for the members that the language or another built-in reads without a name (`READ_UNNAMED`, every symbol and index), by the syntax and the calls that read them. Each is refused `TSL-E244`, its users `TSL-E217`.
+  - The catalogue says what a member is and what a call writes. There is no second list of either.
+- **Where I chose:** a constructor handed to a place that holds a function (a list, a field, a parameter with a signature) is there to be called and does not count as written; handed to anything else outside the project it does. So `expect(x).toBeInstanceOf(Date)`, where the package declares a type parameter, costs the functions that use `Date`, if the tests are in the same project. The other side of that choice, and what else stays with the assumption, is in EL-COMP-007 §10.
+- **Acceptance:**
+  - [x] The 14 programs: `f` is refused in all, `TSL-E244`. The sweep in `changed-built-in.test.ts` (178 tests): each way of writing with a function, a method and a constant, run in a realm of Node. For the users, Node was asked too: 56 functions times every member of every built-in, and each function whose answer changes is found.
+  - [x] The message: "f uses `Math.abs` in line 1, and b.ts:2 changes it", in every row.
+  - [x] 27 pieces of harmless code beside five functions, one of them a member that nobody uses: all five stay. `changed-built-in-table.test.ts` has the exact answer of 83 writes and 28 users, so that a rule which finds too much fails as well.
+  - [x] EL-COMP-007 §10 says which writes the source shows and what is left to the assumption.
+  - [x] The loss, against 24e365405: compare-outputs, 1 of 683 programs changed, `zod`: 3 of 29 extracted functions, those that use `Date`. One of its test files replaces `globalThis.Date`. The census of qadi and that of the libraries (step 88) are the same. Writes to a known member: zod 38, tempo 2 (`Intl.DurationFormat`), compare-versions 0. Members of a project's own: none in any of them. qadi: no write in the sources of its nine packages.
+- **Mutants:** 85 by hand, 82 killed at first or by a row added for them. Two had no answer because their condition was needless, and it is gone. One is left, which takes the first of several writes of one member: it changes the time only.
+- **Checks:** 10 test files of the front end, 1858 passed, with TMPDIR inside the worktree. `tsc`, the hygiene of the front end and `spec-changes --check` are clean.
+- **Time:** the search costs 0.3 s in zod (82 files) and 0.06 s in tempo (145 files). Users are only looked for where a write was found.
+- **Not run:** the gate, a whole package suite, Stryker.
+- **Known limit:** a class that extends one of the program has no extracted constructor (`TSL-E121`), so nothing is asked of its base. If that changes, the fields of the base count for it.

@@ -12,7 +12,11 @@ import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined } from "./compiler-options.ts"
-import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, writersNotVerified, type LateRefusal } from "./lower/module.ts"
+import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type DeclarationOutcome as LoweredOutcome, writersNotVerified, type LateRefusal } from "./lower/module.ts"
+import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/changed-built-in.ts"
+import type { Writes } from "./lower/built-in-writes.ts"
+import type { BuiltInChange } from "./lower/changed-built-in.ts"
+import type { CodeOnBuiltIn } from "./lower/module-init.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
@@ -164,6 +168,12 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       // it (T-CHK-20) like a lowering refusal, so the passes below never see it.
       const anyScans = scanModules(program, project, options.repoRoot)
       refuseUnanswered(program, outcomes, anyScans)
+      // A built-in that the project itself changes (T-P6-490): who uses it is refused first, so what follows takes it for code that the
+      // model does not run.
+      const inputs = { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot: options.repoRoot }
+      const builtIns = builtInWrites(inputs)
+      const foreignCode = (at: CodeOnBuiltIn["at"], changes: readonly BuiltInChange[]): CodeOnBuiltIn | undefined => (at.length === 0 ? undefined : { at, isRunBy: runsOneOf(inputs, changes) })
+      refuseAfterLowering(program, outcomes, usersOf(program, inputs, builtIns.changes).map((use) => ({ ...use, code: "TSL-E244" as const })))
       refineThrowEffects(program)
       // Parameter mutation through callees (T-P0-40): one program-wide fixpoint.
       refineMutationEffects(program)
@@ -242,7 +252,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
         }
         // Again until nothing falls: a declaration that falls with the state it reads was modelled in the belief that this state holds
         // what its type says, and can write anything that its code can (T-P6-560).
-        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed)
+        const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed, foreignCode(builtIns.receiving, builtIns.changes))
         keyedReads = moduleState.reads
         if (moduleState.refused === 0) break
       }
@@ -299,6 +309,11 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed)
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
       const prototypes = prototypeAssumptions(program, byName)
+      // Every use of a constructor that a package of the project was given, and of what a write changes if a package gave its value (T-P6-490).
+      // (Where such a value is the only one that gets code, no other change puts code anywhere.)
+      const statefulIf = ({ receiving, changes }: Pick<Writes, "changes" | "receiving">): ReadonlySet<string> =>
+        new Set(receiving.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, foreignCode(receiving, changes)).map(({ decl }) => decl))
+      const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, statefulIf(builtIns.ifGiven), statefulIf(builtIns.ifLying))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -315,6 +330,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, prototypes.get(module.path) ?? [])
         pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
+        pushAll(assumptions, ofBuiltIns.filter((assumption) => assumption.span.file === module.path))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

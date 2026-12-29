@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import { onDemand } from "../../../tests/support/asked-rows.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
 import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
@@ -17,7 +18,7 @@ const DIR = "packages/translate/test/fixtures/unsound-programs"
 /** The programs that hand on a member under a key nobody knows. Such a read refuses the module state of the whole program (T-P6-461), so the
  * functions of the others would not be judged beside it. */
 const ANY_CODE = `${DIR}-any-code`
-/** `t468.ts` writes under such a key. It is a program of its own: alone it has Node's value, which it has not beside a call of `ANY_CODE`. */
+/** `t468.ts` writes under such a key, so it can change any built-in (T-P6-490). It is a program of its own: beside it no other would be judged. */
 const ANY_KEY = `${DIR}-any-key`
 /** Other modules import it, so it is there whole for each function that runs alone. */
 const SHARED = "lib.ts"
@@ -25,8 +26,8 @@ const SHARED = "lib.ts"
 const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json"), "utf8")) as Record<string, readonly string[]>
 /** The programs that are refused beside the refused code that can write their class, and give Node's value alone (T-P6-321). `h18a2` calls a
  * member of an object that it says is a `C2`, and `r20m5` one of what a list holds, so each can run any function of the program on the
- * class. Those of `t468.ts` hide a member that a class inherits. */
-const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5", "t468.ts#t468listed": "initializer of dListed", "t468.ts#t468own": "initializer of dOwn" }
+ * class; the functions of `t449.ts`, which are refused, write any object they are given. */
+const REFUSED_BESIDE = { "h18.ts#h18b": "function h18a2", "r1.ts#r18b": "function r20m5", "r1.ts#r18k": "function r20m5", "r1.ts#r18s": "function r20m5" }
 const suite = readSuite(DIR)
 /** The suites that are judged apart, each a program. */
 const apart = [[readSuite(ANY_CODE), "UnsoundAnyCode"], [readSuite(ANY_KEY), "UnsoundAnyKey"]] as const
@@ -127,6 +128,15 @@ describe("the programs whose type says something false", () => {
       expect(kept, "a word in the emitted text gives up the key: Lean would read every program again in each check").toHaveProperty("key")
     }
   }, LONG)
+
+  it("a program that changes a built-in is a project of its own, where every reader of it is refused", async () => {
+    const { program, outcomes } = await extractTypeValid(join(ANY_KEY, "tsconfig.json"), { repoRoot: REPO })
+    const files = readdirSync(join(REPO, ANY_KEY, "src")).filter((file) => file.endsWith(".ts"))
+    const exported = files.flatMap((file) => exportedFunctions(statementsOf(readFileSync(join(REPO, ANY_KEY, "src", file), "utf8"), file)).map((name) => `v:${ANY_KEY}/src/${file}#${name}`))
+    expect(exported.length).toBeGreaterThan(0)
+    expect(exported.filter((decl) => outcomes.find((o) => o.decl === decl)?.status !== "refused")).toEqual([])
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E244" && / changes it$/.test(d.message)).length).toBeGreaterThanOrEqual(exported.length)
+  })
 
   it("each program has a run of its own beside the run with the others", async () => {
     const { rows } = await judgedOnce()

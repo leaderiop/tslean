@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Assumption } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
-import { extracted, FORMS } from "./support/members-handed-on.ts"
+import { extracted, FORMS, readerOf } from "./support/members-handed-on.ts"
 import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { foreignWriteAssumptions } from "../src/foreign-writes.ts"
 import { shareChecker } from "./support/kept-checker.ts"
@@ -93,7 +93,7 @@ describe("the entry of a constant and the functions of the program that are not 
   })
 
   // The reads and writes of T-P6-449, in a function that only code outside the program calls: `W(K)`.
-  it.each(Object.entries(FORMS))("a constant that a client hands to a writer is refused, or its entry names the writer: %s", async (_name, body) => {
+  it.each(Object.entries(FORMS))("a constant that a client hands to a writer is refused, or its entry names the writer: %s", async (name, body) => {
     const { verdict, note, ran } = await extracted<{ K: { x: number }; read: () => number; W: (o: { x: number }) => void }>(`export const K = { x: 1 }
 export const read = (): number => K.x
 export function W(o: { x: number }): void { ${body} }
@@ -101,6 +101,6 @@ export function W(o: { x: number }): void { ${body} }
     ran.W(ran.K)
     expect(ran.read()).toBe(2)
     if (verdict("read") === "extracted") expect(note("a:unwritten.K.1")).toContain("`W` (src/input.ts:3)")
-    else expect([verdict("K"), verdict("read")]).toEqual(["TSL-E244", "TSL-E217"])
+    else expect([verdict("K"), verdict("read")]).toEqual(["TSL-E244", readerOf(name)])
   })
 })

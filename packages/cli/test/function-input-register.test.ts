@@ -202,6 +202,18 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     expect(text(true).join("\n")).not.toContain("PROVEN · rests on")
   })
 
+  it("prints one line for all that rest on one belief in a type, in gate mode too (T-P6-490)", () => {
+    const counted = reportDeclarations({ refused: [], typeSpans: [] }, report.declarations as unknown as Parameters<typeof reportDeclarations>[1])
+    const entry = (name: string, uses: string, place: string) => ({ ...report.assumptions[0]!, id: `a:realm.1.${name}.types`, decls: [id(name)], statement: `${id(name)} uses ${uses}, which the program could change at ${place}, if a key were another one` })
+    const believing = { ...report, assumptions: [...report.assumptions, entry("viaFn", "`Math.abs` in line 2", "a.ts:1:1"), { ...entry("caller", "`Array.of` in line 3", "a.ts:1:1"), id: "a:realm.1.caller.types@input.ts" }, entry("plain", "`Math.abs` in line 4", "b.ts:1:1"), { ...entry("twice", "`Math.abs`", "c.ts:1:1"), id: "a:realm.1.twice.state" }] }
+    const lines = (of: unknown, gate: boolean) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.includes(".types)"))
+    for (const gate of [false, true]) expect(lines(believing, gate)).toEqual([
+      "verify: assumed of 2 declarations (a:realm.1.<name>.types): they use a built-in, or state of a module, which the program could change at a.ts:1:1, if a key were another one",
+      "verify: assumed of 1 declarations (a:realm.1.<name>.types): they use a built-in, or state of a module, which the program could change at b.ts:1:1, if a key were another one",
+    ])
+    expect(lines(report, false)).toEqual([])
+  })
+
   it("the DRT report says that no case tests the reliance", () => {
     expect(BLIND_SPOTS.filter((b) => b.startsWith("a function or a port operation that answers two equal calls differently: no case holds one") && b.includes("a:function-input."))).toHaveLength(1)
   })

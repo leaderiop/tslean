@@ -1266,6 +1266,104 @@ value shadowing a realm name (a local object called `Reflect`) is unaffected. A 
 `let` or `var` that an async function which awaits uses is refused with `TSL-E308` (the
 resumption order is not modeled in v0); every other value that another job can write and the function
 reads after an `await` has a located entry (§9, *A value read after code outside*). The remaining assumptions are reported, not enforced.
+
+**Built-ins that the project changes (T-P6-490).** The first assumption, "builtins unmodified", is for what the source of the project
+does not show. Where a file of the project shows a write to a built-in, each declaration that uses it is refused `TSL-E244`, and every
+user of that one `TSL-E217`; the message names the file and the line of the write,
+and where the project hands the built-in on, if the write is to a value that can be it. It does not matter whether the writing code is
+extracted, or whether anybody seems to call it.
+
+- *A write* is an assignment, an update, a `delete`, a store by a pattern or the head of a loop, or a call that writes its operand by the
+  catalogue (`Object.assign`, `Object.defineProperty`, `Reflect.set`, `push` of a prototype, …), whose target is a namespace object
+  (`Math`), a constructor, a prototype or the global object. A script that declares a global name again writes it too.
+- *Where the checker fails to answer* a question about code of the project, that code counts as a write to every member that also puts code there.
+- *The target* is known by origin (ADR-EL-005), never by its spelling, and is followed through names, patterns, parameters and results
+  of functions of the project, conditionals, and the members that lead from one built-in object to another.
+- *The member* is known where the source writes its name: a literal, a `const` that holds one, a symbol of `Symbol`. Any other key counts
+  for every member, and so does a new prototype of the object.
+- *Every other use counts.* A namespace object, a prototype or the global object that is used as a value counts as written in every
+  member, except for what is known to do no harm:
+  - a member read or called under its name. The call of a member that the library does not have hands the object on as `this`, and
+    counts. (Not for the global object: what the project puts there is seen where it is put.) A tag before a text and a decorator are calls too.
+  - a comparison, a test, a conversion to text, `extends`, a loop over it, a spread of its members; a name, a pattern, a parameter or a
+    result that is followed. The result of an `async` function or a generator is not.
+  - an argument or the `this` of a built-in that answers a primitive, writes nothing and gets nothing beside it but primitives and lists
+    of them, which the source shows; and those of `Object` and `Reflect` that do not change it, do not keep it, and do not return it, anything that inherits from it or
+    anything that reaches it: `keys`, `getOwnPropertyNames`, `getOwnPropertySymbols`, `ownKeys` give its names, and `is`, `has`, `hasOwn`,
+    `isExtensible`, `isFrozen`, `isSealed` yes or no. `values`, `entries`, a source of `assign` and a spread copy what a loop finds: nothing of the
+    language, but for the global object, whose `global` is itself; there they count. `Object.create(X)` and `Object.setPrototypeOf(o, X)` count,
+    but for a prototype X: what an object gets from one, `constructor` and `__proto__`, is asked of every value.
+- *A constructor* goes to a list, a field or a function in order to be called, so there it has only *escaped*. A write to a value whose
+  type names a constructor counts for that one. A write of the member `m` to any value that the source does not show (a literal, a class, a
+  `const` that holds one) counts for each constructor that has escaped and has `m`, whatever the type of the value says; `C.prototype` of such a
+  value is the prototype of each. A write under a key that nobody knows counts for those that the type of the value admits.
+- *An unknown prototype.* `Object.getPrototypeOf(o)`, `o.__proto__` and `o.constructor`, in any form, are a prototype that nobody
+  knows, whatever the type of `o` says: `new C()` can get another prototype, and the constructor of `C` can return any object. What is written there counts for
+  this member of every built-in, and an unknown prototype that is handed on, for every member of every one.
+- *An unknown key*, that of a `for…in` too, can be `__proto__`, `constructor` or `prototype` where the object is a value of the library. An object of the project
+  is taken to hold data under it: that no key holds `"__proto__"` at run time is an assumption (see "A type is no evidence"). (`o[k].includes = f`, where nobody knows the
+  type of `o[k]`, counts for `includes` of every built-in.)
+- *Code on a built-in object* can get any object. The language calls what stands there for an operator, a template, `await`, a loop, a pattern or
+  `Symbol.species`, and the project hands to it what it hands to the built-in. So where the project puts anything but a primitive on a prototype, a
+  constructor, a namespace object or the global object, under any key, a symbol too, replaces the prototype of one, or hands on a prototype,
+  every built-in object has escaped, whatever the stored code does and also where it is a built-in itself (`Math.max = Object.prototype.valueOf`
+  gives `Math`). From then on no type of a value is believed where something is written to it, and no name of a built-in object that got another value, and a value that nobody knows can be the global
+  object (`v.Math.abs = f`). `Function` makes code out of a text, so all module state that such code can reach is refused as for code built at run
+  time (EL-COMP-005 §2.1). A constant that nothing exports can be reached too, where a statement or a declaration that names it uses a changed
+  built-in: `L.includes(3)` hands `L` to what stands there now. The source has to show the primitive (a literal, an operator, a `const` that holds one); a type can say so of a
+  function. An accessor is code. A `delete` stores nothing. In a script each top-level function and `var` is a
+  member of the global object, and counts unless the source shows a primitive, a list, an object, or a function without `this`, `super` and `eval`.
+  One store is no code on a built-in object:
+  - a member of a namespace object that gets its own value back, `Intl.X = Intl.X`, directly or through one `const` (tests do this). The source
+    has to name the object and the member at both places. A name that every object inherits counts: the store would make a new member of it. So
+    does a member of a constructor or a prototype, which can be inherited without being in a list.
+- Ways to a prototype without its name count too: `valueOf()` of one, `__lookupGetter__("__proto__")`, the description of `prototype` or of
+  `__proto__`, `super.prototype`, and `new.target.prototype`, which is that of any constructor that has escaped (`Reflect.construct`). A
+  prototype given to `Object.setPrototypeOf(o, p)` is not changed. With `o.__proto__ = p` it is handed on: `o` can have a setter or a field of that name.
+- *A module of the project* used as an object, in any other way than `m.name`, hands on each built-in object that an exported name of
+  the project holds.
+- *A use* is the member by its name, where the receiver can have it (a member of `Object.prototype` or `Function.prototype`: any
+  receiver); a member under a key that nobody knows; a function of a package, which may call any built-in; and, for a member that the language or
+  another built-in reads without a name (every symbol and index, `next`, `then`, `toString`, `join`, `constructor`, `exec`, …;
+  `READ_UNNAMED`), each piece of syntax that iterates, converts or awaits, and each call of a built-in that gets or runs on more than
+  primitives. A member that the project adds under a name nobody reads refuses nothing.
+
+**Where the program runs.** The program runs in Node. The global object has the names that Node gives it: `globalThis`, `global`, and `window` or
+`self` where a library declares them. What a browser has beside them (`document.defaultView`, `top`, `parent`, `frames`) is none of it (PRD §9.2).
+"All files of the project" are those of EL-COMP-005 §2.1; a file that no other one imports is among them, since it can be the entry of the program.
+
+**A type is no evidence.** A value that was `any` in between can have any type, also in a program that the checker accepts
+(`const p: Date = new Map([["a", Number]]).get("a") as any`). So the type of a value is no reason to say that a write does not reach a built-in:
+a function that gets a prototype, a namespace object or the global object is one of the library only where the source names it, an argument is a primitive only where the source shows it, and a member that is
+written under its name counts as above. In three places the type is believed, because ordinary code has the same form: the type of a key
+(`Math[method](x)`), the type of a value that is written under a key that nobody knows or by a function that writes any member (`list[i] = x`), and that
+of a value whose method gets a constructor to call (`xs.filter(Boolean)`). There nothing is refused. Each declaration that such a write would reach if the type
+were false has one assumption, `a:realm.1.<name>.types`, which names the places, and the parameters that are a key and a number by their type alone; so has each that holds or reads module state
+which code put there could write. No type is needed where the source shows that a key is a number (a literal, arithmetic, `Number(x)`, or a
+variable that gets nothing else, as in `for (let i = 0; …; i++)`): that is no name of a prototype. A value that a package gives is assumed to be
+no built-in object already, so its type is not asked again.
+
+**A constructor given to a package** (`expect(x).toBeInstanceOf(Date)`) is assumed not to be changed there. A package reaches `Date` without
+being given it, so this is no new power, but the project shows the place: each declaration that uses the constructor has an assumption
+`a:realm.1.<name>.<constructor>.<package>` of its own, which names both and the line. There is none where the package declares the parameter as a
+function or a class, which is there to be called. If the package gives a value back that the project uses, or gets a function beside it, the
+constructor has escaped too. A namespace object, a prototype or the global object given to a package counts as written.
+The code of a package is not read, also where its types are TypeScript source: that need not be the code that runs. So a function of a package is never
+followed, and what a `const` of a package holds is not known.
+
+**A built-in object that a package gives.** A package can hand out any built-in object under a type that does not show it. In a project that uses a
+value of a package, hands one on or loads one, each value that the project writes to and whose type does not say what it is could be one. It is
+assumed to be none: nobody follows the value back, and nothing is refused for it. What would follow if it were one is said at each declaration that
+it would reach, with the file and the line of the write:
+- `a:realm.1.<name>.<n>`, one for each place that writes, where the declaration uses, itself or through a constant, a member that would be changed. A
+  member that the type of the value has, under a cast, is taken for one of the project; an index signature and `any` name none. A function of the
+  library that writes (`Object.assign`) and is handed on can write any member;
+- `a:realm.1.<name>.state`, where the declaration holds or reads module state and the place puts code on the value. On a built-in object such code
+  could write that state.
+
+What stays with the first assumption: a write in the code of a package, which can also get the global object as the `this` of a function that it
+puts there; a built-in object that a package hands out under a type that does not show it, without an entry where the project itself gives the value
+a type that has the member (`const o: { abs: unknown } = own; o.abs = f`); code that is built at run time, so that a visible `Function("Math.abs = …")()` is not refused. A write in a file that no source file imports is no exception: such a file can be the entry of the program.
 A record field with the name of an `Object.prototype` member (ECMA-262 §20.1.3 and §B.2.2:
 `constructor`, `hasOwnProperty`, `toString`, `__proto__`, …) that is optional or admits
 `undefined` is refused with `TSL-E310` too (T-P6-144, T-P6-147). A value without its own field

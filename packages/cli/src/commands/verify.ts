@@ -998,6 +998,10 @@ function stopMark(d: DeclRow): string {
   return d.modelFault === "not-determined" && d.translation.status === "translated" ? " · may stop: not determined" : ""
 }
 
+/** The entry of a declaration that a write would reach if a type were false (EL-COMP-007 §10), and where its text begins to be the same for all. */
+const TYPES_ID = /^a:realm\.1\..+\.types(?:@.*)?$/
+const BELIEVED_FROM = "which the program could change at"
+
 export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
@@ -1059,6 +1063,9 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     const { constants, through } = callers.state!
     if (constants.length > 0) lines.push(`verify: a wrong value could also change ${constants.length} constants that hold an object (${constants.map(idName).join(", ")}). It could come through ${through.length} declarations, and every theorem that reads such a constant assumes ${CALLERS_ID} of all of them: ${through.map(idName).join(", ")}`)
   }
+  // One line for all that rest on one belief in a type (T-P6-490): each has the entry, and the places are the same.
+  const believed = Map.groupBy((report.assumptions as readonly RegisterEntry[]).filter((a) => TYPES_ID.test(a.id)), (a) => a.statement.slice(Math.max(0, a.statement.indexOf(BELIEVED_FROM))))
+  for (const [what, entries] of believed) lines.push(`verify: assumed of ${new Set(entries.flatMap((a) => a.decls)).size} declarations (a:realm.1.<name>.types): they use a built-in, or state of a module, ${what}`)
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
     const d = a.discharge

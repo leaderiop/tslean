@@ -329,6 +329,15 @@ export interface ModuleInitInputs {
   readonly outcomes: readonly OutcomeView[]
   /** The names that a record type of the program can leave out. */
   readonly absent: ReadonlySet<string>
+  /** Where the project puts code on a built-in object, if it does. */
+  readonly foreign?: CodeOnBuiltIn
+}
+
+/** Code that the project puts on a built-in object (T-P6-490): it can get the built-in Function. */
+export interface CodeOnBuiltIn {
+  readonly at: readonly Node[]
+  /** Does this node run such code, on what the node is used with? */
+  readonly isRunBy: (node: Node) => boolean
 }
 
 /** The refusals the rule above makes: the tainted declarations (`TSL-E244`)
@@ -404,6 +413,7 @@ class ModuleInitAnalysis {
   private readonly absent: ReadonlySet<string>
   /** What the program opens but the standard library and imported packages: declaration files of the project too. */
   private readonly opened: readonly SourceFile[]
+  private readonly foreign: CodeOnBuiltIn | undefined
 
   private readonly believesNothing: boolean
 
@@ -419,6 +429,7 @@ class ModuleInitAnalysis {
     this.repoRoot = inputs.repoRoot
     this.lowered = inputs.lowered
     this.absent = inputs.absent
+    this.foreign = inputs.foreign
     for (const file of projectCode(inputs.sourceFiles)) {
       this.files.set(file.fileName.toLowerCase(), file)
       const rel = relPath(this.repoRoot, file.fileName)
@@ -3217,6 +3228,8 @@ class ModuleInitAnalysis {
     // What is read before it has a value (T-P6-543, `load-order.ts`).
     const early = this.early()
     for (const key of early.keys()) taint(key, this.unitByKey.get(key)!)
+    // Code on a built-in object can be handed Function, which makes code out of a text (T-P6-490).
+    const received = builds.length > 0 || loader !== undefined || this.foreign === undefined ? undefined : { unit: this.unitAround(this.foreign.at[0]!), at: this.foreign.at[0]! }
     const blanket = new Set<string>()
     let everything: Builder | undefined
     const fallenOf = this.falling(present)
@@ -3229,13 +3242,15 @@ class ModuleInitAnalysis {
       pushAll(roots, next)
       for (const root of powers === known ? next : roots) judge(root)
       known = powers
-      everything ??= builds[0] ?? loader ?? reads
+      everything ??= builds[0] ?? loader ?? received ?? reads
       if (everything !== undefined && sees !== scopes.size) {
         sees = scopes.size
         // Code built at run time can name every declaration but one its scope does not have: it runs in the global scope, which sees
         // what the modules export. A value that stays put in all code of the program, in a module that exports it to no one, is out of its reach.
         const all = this.allUnits()
         const escapes = new Set(all.flatMap((unit) => [...this.summary(unit).escapes]))
+        // `L.includes(3)` hands `L` to what stands there.
+        for (const unit of all) if (this.runsForeign(unit)) for (const key of this.summary(unit).refs) escapes.add(key)
         const readable = !all.some((unit) => this.summary(unit).unreadable)
         for (const unit of all) {
           if (tainted.has(unit.key) || !this.holdsState(unit)) continue
@@ -3248,7 +3263,7 @@ class ModuleInitAnalysis {
       fresh = []
       for (const unit of fallenOf(down)) add(unit)
     }
-    const isBuilt = builds.length > 0 || loader !== undefined
+    const isBuilt = builds.length > 0 || loader !== undefined || received !== undefined
     if (tainted.size === 0) return { refusals: [], isBuilt }
 
     // 2. Readers: every unit of a lowered module whose source names a tainted
@@ -3300,7 +3315,7 @@ class ModuleInitAnalysis {
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
       const read = early.get(key)
       const code = read === undefined ? "TSL-E244" : "TSL-E249"
-      const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : received !== undefined ? `: it puts code on a built-in object (${built.file}:${built.line}:${built.column}). Such code can get any object, the built-in Function too, which makes code out of a text, and that can write any object of the program` : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
       const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)
@@ -3320,6 +3335,24 @@ class ModuleInitAnalysis {
     const held = this.held(unit)
     const literal = handed && held !== undefined && held !== "frozen" && [...held].every((owner) => owner === "Array")
     return literal ? `${differs}. A literal under \`Object.freeze\`, with each object in it under one of its own, cannot be written and is accepted` : differs
+  }
+
+  /** Some code of `unit` runs code that the project puts on a built-in object: it can get each constant that the unit names. */
+  private runsForeign({ node }: Unit): boolean {
+    const isRunBy = this.foreign?.isRunBy
+    const runs = (at: Node): boolean => isRunBy!(at) || children(at).some(runs)
+    return isRunBy !== undefined && runs(node)
+  }
+
+  /** The statement or the declaration that `node` stands in: each of a file of the program is a unit. */
+  private unitAround(node: Node): Unit {
+    const units = this.unitsByFile.get(relPath(this.repoRoot, (node.getSourceFile() as SourceFile).fileName))!
+    let at = node
+    for (;;) {
+      const around = units.find((unit) => same(unit.node, at) || same(unit.statement, at))
+      if (around !== undefined) return around
+      at = at.parent as Node
+    }
   }
 
   /** Why a read under a key nobody knows refuses the state, and what ends it (T-P6-461): each way out is a row of `function-keys.ts`. */

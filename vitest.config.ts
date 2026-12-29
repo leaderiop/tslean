@@ -161,6 +161,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/type-predicates-named.test.ts",
   "packages/front/test/types-that-lie.test.ts",
   "packages/front/test/shown-value.test.ts",
+  "packages/front/test/changed-built-in.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",

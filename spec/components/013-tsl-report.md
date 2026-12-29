@@ -1231,6 +1231,11 @@ and `decls`, and the declaration's row and the theorems that reach it list
 that entry. A reliance is resolved by its id and its module, never by the id
 alone. Only the module-wide `a:realm.<n>` and `a:files.1` are one entry of every module.
 
+**A belief in a type (T-P6-490).** One line of code can give the entry
+`a:realm.1.<name>.types` to most declarations of a project (EL-COMP-007 §10). `verify` prints one line, in gate mode too, for all entries
+that name the same places: the number of declarations, the places, and the parameters where `Number(…)` would end the
+belief. The register keeps one entry for each declaration, and a theorem lists those that it reaches.
+
 **Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
 and no other, carries `discharge: { before, after, reason, schema, evidence }`:
 `before` is `ASSUMED`; `schema` is `<module>#<name>` of the schema const;

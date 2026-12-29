@@ -42,7 +42,7 @@ import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessa
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
-import { isAmbientStatement, isInstantiatedNamespace, moduleInitJudgement, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
+import { isAmbientStatement, isInstantiatedNamespace, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type CodeOnBuiltIn, type KeyedReads, type ModuleInitInputs, type UnverifiedWriters } from "./module-init.ts"
 import type { BelievedPlaces } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, serviceTable } from "../adapters/effect.ts"
@@ -635,12 +635,17 @@ export function closeOverRefusedDependencies(
   })
 }
 
+/** What {@link refuseUnmodelledModuleState} refuses. */
+export const refusedForState = (program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string, foreign?: CodeOnBuiltIn): readonly LateRefusal[] =>
+  moduleInitRefusals({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...(foreign === undefined ? {} : { foreign }) }, presentDeclarations(program)).refusals
+
 /** Refuse every declaration that holds module state code the model does not
  * run can write, and every reader of one (T-P2-56, `module-init.ts`), from
  * the outcomes as they stand: the unmodelled code is fixed by them. Returns
- * the number of refusals, and the keyed reads that claims of the program rest on. `believed` gets the declarations that rest on a type (T-P6-560). */
-export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>): { readonly refused: number; readonly reads: KeyedReads | undefined } {
-  const { refusals, reads, believed: held } = moduleInitJudgement(moduleInitInputs(program, project, outcomes, repoRoot), presentDeclarations(program))
+ * the number of refusals, and the keyed reads that claims of the program rest on. `believed` gets the declarations that rest on a type (T-P6-560).
+ * `foreign`: the code that the project puts on a built-in object (`changed-built-in.ts`). */
+export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>, foreign?: CodeOnBuiltIn): { readonly refused: number; readonly reads: KeyedReads | undefined } {
+  const { refusals, reads, believed: held } = moduleInitJudgement({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...(foreign === undefined ? {} : { foreign }) }, presentDeclarations(program))
   for (const [decl, members] of held) believed.set(decl, members)
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
   // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
