@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 205 |
-| `claimed` | 26 |
+| `todo` | 204 |
+| `claimed` | 27 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1082,7 +1082,7 @@ Sizes: S = 523, M = 457, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-607](phases/P6-generality/tasks/T-P6-607-verify-reads-what-the-comparison-found.md) | A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared | drt | M | ★ | T-P6-604 |  | `review` | obj-O2 |
 | [T-P6-608](phases/P6-generality/tasks/T-P6-608-a-test-that-compares-nothing-fails.md) | A test that compares nothing fails, and the rows that compared nothing are repaired | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-609](phases/P6-generality/tasks/T-P6-609-the-exports-of-a-commonjs-file-can-be-written.md) | A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object | front | M | ★ | T-P6-543 |  | `todo` | — |
-| [T-P6-610](phases/P6-generality/tasks/T-P6-610-drt-class-members-and-callbacks.md) | The differential test never runs a class member on its own, nor a function that takes a callback | drt | L | ★ | T-P6-313 |  | `todo` | — |
+| [T-P6-610](phases/P6-generality/tasks/T-P6-610-drt-class-members-and-callbacks.md) | The differential test never runs a class member on its own, nor a function that takes a callback | drt | L | ★ | T-P6-313 |  | `claimed` | obj-O6 |
 | [T-P6-611](phases/P6-generality/tasks/T-P6-611-the-decision-job-needs-no-pnpm.md) | The job on GitHub that decides which checks run no longer looks for pnpm, so a push of task files runs the plan checks | process | S | ★ | T-P6-601 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-612](phases/P6-generality/tasks/T-P6-612-a-hard-link-is-no-changed-library.md) | A Lake that fills its artifact cache beside `verify` does not make the audit red | process | S |  | — |  | `review` | obj-O7 |
 | [T-P6-613](phases/P6-generality/tasks/T-P6-613-the-foreign-census-is-asked-for-by-the-code.md) | A change of the front end, the TSIR or the translator asks for the census of the foreign projects | process | S |  | — |  | `review` | obj-O7 |

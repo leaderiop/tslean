@@ -64,7 +64,7 @@ The generator creates each of the seven situations, and the gate finds the S fam
 5. The reverse defect (measured by T-P6-277): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. `"a" in x ? x.a : x.b` counts it as outside the model today; no false divergence was found. Draw one member, then its keys; the TSIR does not say which keys a member has, so read T-P6-298 first.
 
 ## Acceptance criteria
-- [ ] for each situation, a seeded defect is found with the new generator and not with the old one
+- [ ] for each of five of the seven situations (aliases, key orders, numbers with a fraction, `-0`/subnormal/unsafe numbers, keys that hold `undefined`), a seeded defect is found with the new generator and, where the old one never drew the situation, not with the old one. The other two, class members and callbacks that write, are T-P6-610 (amended 2026-12-29 by obj-O6, on the coordinator's word)
 - [ ] the corpus gate still ends within its time budget
 - [ ] `npx vitest run packages/drt/test/blind-spots.test.ts` → exit 0, red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
@@ -125,3 +125,7 @@ The generator creates each of the seven situations, and the gate finds the S fam
 - Deviations: `BLIND_SPOTS` texts changed (aliasing, key order); ADR-EL-014 has an amendment (CCR-EL-613).
 - Open: the order of the keys in an answer is still not compared.
 - Next: the reviewer reads `as-called.ts` first. It lands after gate B and gate E.
+
+### 2026-12-29T09:54Z · obj-O6 · review (amendment)
+- The first criterion says five of seven now and names T-P6-610. The numbers with a fraction and the other numbers count as two situations, as instruction 1 lists them. `-0`, subnormal and unsafe numbers were drawn before, so they got counts, not a new defect.
+- Reviewer: af5dd0310fcfda82d, on c683003ec.

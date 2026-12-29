@@ -3,9 +3,9 @@ id: T-P6-610
 title: "The differential test never runs a class member on its own, nor a function that takes a callback"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T09:54Z
 size: L
 priority: critical-path
 depends_on: [T-P6-313]
@@ -59,3 +59,7 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T09:54Z · obj-O6 · todo → claimed
+- Claimed before T-P6-313 is done, on the coordinator's word. Branch `tsl/T-P6-610`, on c683003ec of `tsl/T-P6-313`; it lands after it.
+- Order: class members, then callbacks.
