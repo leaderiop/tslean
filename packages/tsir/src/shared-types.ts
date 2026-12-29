@@ -54,8 +54,9 @@ export const namedOnce = (key: string): Written => ({ ...ONE_NODE, parts: new Se
 
 type Shareable = Extract<TsirType, { readonly k: "tuple" | "fn" }>
 
-/** Is it a type that can double, one with several parts? The others hold one, so they grow by one node a level. No expression, statement or
- * declaration has this form, and a type holds only types: a walk that looks for one of those, or for a span, has nothing to do below it. */
+/** Is it a type that can double, a tuple or a function? The others hold one type of any depth, so they grow by one node a level: the key of a map is a
+ * string, a number or a boolean (TSL-E113). But a library type with several arguments, as `Effect<A, E>`, can double too: T-P6-665. No expression,
+ * statement or declaration has this form, and a type holds only types: a walk that looks for one of those, or for a span, has nothing to do below it. */
 export const isShareable = (value: Readonly<Record<string, unknown>>): boolean =>
   (value["k"] === "tuple" && Array.isArray(value["elems"])) || (value["k"] === "fn" && Array.isArray(value["params"]) && "throws" in value)
 
