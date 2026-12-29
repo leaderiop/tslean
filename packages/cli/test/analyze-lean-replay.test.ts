@@ -493,11 +493,12 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     const r = analyze(["--project", join(MEMBERS, "tsconfig.json")], {}, BUILDS_MS)
     expect(r.code).toBe(0)
     const object = "not replayed: the input is an object of the class `Low` by its fields, and only its constructor makes one"
+    const absent = (name: string) => `not replayed: Node finds no function \`${name}\` among the exports of the module`
     const skipped = (reason: string) => ({ verdict: "unconfirmed", reason, replayStatus: "failed", lean: { k: "skipped", reason }, findings: [] })
     expect(rowOf(r.report, "Low.add", "no-fail")).toMatchObject({ ...skipped(object), input: { self: { rec: [["n", expect.anything()]] } } })
     expect(rowOf(r.report, "Low.twice", "no-fail")).toMatchObject(skipped(object))
-    expect(rowOf(r.report, "inner", "no-fail")).toMatchObject({ ...skipped("not replayed: `inner` is not exported, so Node cannot call it"), input: { x: expect.anything() } })
-    expect(rowOf(r.report, "Hidden.less", "no-fail")).toMatchObject(skipped("not replayed: `Hidden` is not exported, so Node cannot call `Hidden.less`"))
+    expect(rowOf(r.report, "inner", "no-fail")).toMatchObject({ ...skipped(absent("inner")), input: { x: expect.anything() } })
+    expect(rowOf(r.report, "Hidden.less", "no-fail")).toMatchObject(skipped(absent("Hidden.less")))
     // A static method that looks like a method, and functions handed in: as a parameter, as one that can be left out, and in a record.
     expect(rowOf(r.report, "Low.own", "no-fail")).toMatchObject(skipped(object))
     const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
@@ -505,9 +506,13 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
     // Static methods, and a function that takes an object of a class whose fields are all it has.
     for (const fn of ["Low.less", "Low.plain", "Low.of", "Low.from", "field"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 8 }, leanOutcomes: { agree: 5, harness: 0, skipped: 8 } })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 10 }, leanOutcomes: { agree: 11, harness: 0, skipped: 10 } })
     expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
-    expect(r.stdout).toContain("analyze:   1 (src/members.ts Hidden.less): not replayed: `Hidden` is not exported, so Node cannot call `Hidden.less`. To compare them, export it.\n")
+    // Node says what is exported, not the text of the declaration: a list, another name, a default export, the instance of a generic function.
+    for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
+    expect(rowOf(r.report, "renamed", "no-fail")).toMatchObject(skipped(absent("renamed")))
+    expect(rowOf(r.report, "Kept.less", "no-fail")).toMatchObject(skipped(object.replace("Low", "Kept")))
+    expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it under this name.\n`)
     expect(r.stdout).toContain(`analyze:   2 (src/members.ts ignored, src/members.ts perhaps): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
     for (const blame of ["fault of ts-lean", "is not a function", "harness finding", "encoder bug", "drt --only"]) expect(r.stdout, blame).not.toContain(blame)
   })
@@ -527,6 +532,28 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     }
     expect(await leanOf({ readsClock: true })).toMatchObject({ k: "outside", reason: expect.stringContaining("clock") })
     expect(await leanOf({})).toMatchObject({ k: "diverge" })
+  })
+
+  it("a function that Node does not find is a fault only where its own declaration exports it (T-P6-628)", async () => {
+    const modulePath = join(tmp(), "index.ts")
+    writeFileSync(modulePath, "export const other = 1\n")
+    const module = (await extract(join(LEAN_REPLAY, "tsconfig.json"), LEAN_REPLAY)).program.modules[0]!
+    const declared = module.functions.find((f) => f.name === "wrong")!
+    const run = async (exported: boolean, leanReplay: "auto" | "off") => {
+      const target = openReplayTarget({ timeoutMs: 5000, leanReplay, oracle: () => ({ command: NODE, args: [FAKE], cwd: REPO }) })
+      try {
+        return await target.replay({ module, fn: { ...declared, exported }, modulePath, args: [3] })
+      } finally {
+        target.close()
+      }
+    }
+    const reason = "Node finds no function `wrong` among the exports of the module"
+    expect(await run(false, "auto")).toMatchObject({ ts: { k: "absent", reason }, lean: { k: "skipped", reason: `not replayed: ${reason}` } })
+    expect(await run(false, "off")).toMatchObject({ ts: { k: "absent" }, lean: { k: "skipped", reason: "disabled" } })
+    expect(await run(true, "auto")).toMatchObject({ ts: { k: "failed", reason: 'export "wrong" is not a function' }, lean: { k: "harness" } })
+    // A module that does not load says nothing of its exports.
+    writeFileSync(modulePath, "throw new Error('stops here')\n")
+    expect(await run(false, "auto")).toMatchObject({ ts: { k: "failed", reason: expect.stringContaining("stops here") }, lean: { k: "harness" } })
   })
 
   it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
@@ -616,7 +643,7 @@ describe("flags", () => {
     expect(skipClass("no oracle entry: TSL-E500")).toBe("no oracle entry")
     expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
     expect(skipClass("the replay did not run")).toBe("replay did not run")
-    expect(skipClass("not replayed: `f` is not exported, so Node cannot call it")).toBe("replay did not run")
+    expect(skipClass("not replayed: Node finds no function `f` among the exports of the module")).toBe("replay did not run")
     expect(skipClass("something else")).toBe("other")
   })
 })

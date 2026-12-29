@@ -640,6 +640,8 @@ export interface ReplayEvidence {
   /** Whether the replay CONFIRMED the violation: a raw fact, never a level. Only `ok` and `thrown` can
    * confirm. Which level a confirmed replay is worth is `claims.judgeSpec`'s judgement (D-08), not smt's. */
   readonly confirmed: boolean
+  /** The program has no function to call (`TsReplay` `absent`): no other input was tried. */
+  readonly absent?: true
   /** Why a counterexample is unconfirmed, or what confirmed it. */
   readonly reason?: string
   /** Block-and-re-solve rounds run after the first model did not confirm
@@ -730,7 +732,7 @@ export async function replayCounterexample(
   const first = await replayModel(target, modulePath, tsir, fn, cex, query)
   // An exact counterexample must confirm as it is: re-solving would hide an
   // encoder bug behind another model.
-  if (first.confirmed || cex.exact !== false) return first
+  if (first.confirmed || cex.exact !== false || first.absent === true) return first
   // Findings and faults are those of EVERY attempt (spec 010 §7), in order; the reported attempt
   // (its input, its Lean side, its request line) is the confirming one, else the first model's.
   let findings: readonly ReplayFinding[] = first.findings
@@ -812,6 +814,7 @@ async function replayModel(
     faults = capFaults([...faults, ...attempt.evidence.faults])
     if (attempt.kind === "confirmed") return { ...attempt.evidence, findings, faults }
     last = attempt.evidence
+    if (last.absent === true) break
   }
   return { ...last!, findings, faults }
 }
@@ -928,6 +931,7 @@ async function replayOnce(
   const ran = await target.replay({ module: tsir, fn, modulePath: resolve(modulePath), args })
   const run: TsReplay = ran.ts
   const extras = attemptExtras(args, ran)
+  if (run.k === "absent") return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "failed", detail: run.reason }, confirmed: false, reason: `not replayed: ${run.reason}`, absent: true } }
   // `confirmed` below is the TS side's alone; `extras` only adds what the Lean side and the runner reported.
   if (run.k === "failed" || run.k === "timeout") {
     return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: run.k, detail: run.reason }, confirmed: false, reason: `replay failed: ${run.reason}` } }

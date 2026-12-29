@@ -60,7 +60,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
 
 /** The way out of an oracle that is missing, where its reason tells it. */
 function unreplayable(why: string): string {
-  if (why.includes("is not exported")) return "export it"
+  if (why.includes("among the exports")) return "export it under this name"
   return why.includes("is a function") ? "write an exported function that calls it with a function of its own" : "write it as an exported function that takes the fields as a record"
 }
 

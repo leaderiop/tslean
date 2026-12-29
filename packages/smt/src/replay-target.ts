@@ -33,6 +33,8 @@ export interface ReplayRequest {
  *    recursion depth", ADR-EL-012; a result or an argument carrying facts
  *    the structured clone erases cannot be judged by the spec evaluator);
  *  - `failed` never confirms: the runner, not the program;
+ *  - `absent` never confirms: the program has no function to call under this name, so nothing ran and nothing went
+ *    wrong (T-P6-628). No other input is tried;
  *  - `timeout` never confirms either: the call did not finish within its budget (reported apart from `failed`
  *    so a consumer can tell them without parsing prose, spec 010 §7 `replayStatus`).
  */
@@ -41,6 +43,7 @@ export type TsReplay =
   | { readonly k: "threw"; readonly message: string }
   | { readonly k: "outside"; readonly reason: string }
   | { readonly k: "failed"; readonly reason: string }
+  | { readonly k: "absent"; readonly reason: string }
   | { readonly k: "timeout"; readonly reason: string }
 
 /** What the Lean oracle said about the same input (T-RUN-03, D-06 Decision 6; spec 010 §7). */
@@ -80,8 +83,8 @@ export type ReplayFinding =
   | { readonly k: "fault"; readonly args: readonly unknown[]; readonly message: string; readonly afterCall: number }
 
 export interface ReplayTarget {
-  /** Why no input of this declaration can be replayed (T-P6-628): the program has no way to call it with values, so there is nothing to run and nothing
-   * went wrong. Asked once for each counterexample, before the first attempt. Undefined, or absent: `replay` is asked. */
+  /** Why no input of this declaration can be replayed (T-P6-628): a model has no value for one of its inputs, so there is nothing to run and
+   * nothing went wrong. Asked once for each counterexample, before the first attempt. Undefined, or absent: `replay` is asked. */
   unable?(request: Omit<ReplayRequest, "args">): string | undefined
   /** Never rejects: every failure is a `TsReplay` / `LeanReplay`. */
   replay(request: ReplayRequest): Promise<ReplayRun>

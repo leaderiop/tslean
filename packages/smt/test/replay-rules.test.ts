@@ -523,6 +523,17 @@ describe("a declaration that the target cannot call (T-P6-628)", () => {
     expect(evidence).toMatchObject({ confirmed: false, args: [], reason: "not replayed: nobody can call it" })
   })
 
+  it("where no function of this name is found, no other value of the model and no other model is tried; what the module left is kept", async () => {
+    const FRACTION = "(define-fun |v:l:x| () JsNum\n  (jsFrac 3 (/ 1.0 2.0)))"
+    for (const model of [FRACTION, MODEL]) {
+      const target = scriptedTarget([(request) => ({ ...row({ k: "absent", reason: "no such export" }, request.args), lean: { k: "skipped", reason: "not replayed: no such export" }, faults: [{ message: "left", afterCall: 0 }] })])
+      const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model, depth: 1, exact: false }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
+      expect(evidence).toMatchObject({ confirmed: false, reason: "not replayed: no such export", replay: { status: "failed", detail: "no such export" }, findings: [{ k: "fault", message: "left" }] })
+      expect(evidence.refinements).toBeUndefined()
+      expect(target.requests).toHaveLength(1)
+    }
+  })
+
   it("a target that can call it is asked", async () => {
     const target = { ...scriptedTarget([row({ k: "threw", message: "boom" })]), unable: () => undefined }
     expect((await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })).confirmed).toBe(true)

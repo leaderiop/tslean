@@ -407,20 +407,23 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   the attempt ends are not observable, so a replay whose module leaves only
   such a fault carries none and is reported as it would be without it.
 - **What Node cannot call (T-P6-628).** The target is asked once for each
-  counterexample, before the first attempt, whether the declaration can be
-  called with a model's values. It cannot when the declaration, or the class
-  it is a member of, is not exported; when a parameter is a function, or a
-  function that can be left out, since a model has no value for it; and when
-  it is a method or a get accessor. Such a member is called on an object that
-  the constructor made. The model gives only the fields, and a record with
-  those fields is no object of the class: it has none of its methods, and it
-  may be one that no constructor makes. A static method whose first parameter
-  is named `self` and has the type of its class looks the same in the TSIR
-  and is treated the same. Then nothing runs, no other model is asked for,
-  and there is no finding: the row is unconfirmed with the reason `not
-  replayed: <why>` and `replayStatus` `failed`, and it shows the model's
-  input when that decodes. Nothing went wrong, so nothing is called a fault
-  of ts-lean. Any other static method is replayed like a function.
+  counterexample, before the first attempt, whether the model has a value for
+  every input. It has none for a parameter that is a function, or a function
+  that can be left out, and none for the object of a method or a get accessor.
+  That object is one that the constructor made. The model gives only the
+  fields, and a record with those fields is no object of the class: it has
+  none of its methods, and it may be one that no constructor makes. A static
+  method whose first parameter is named `self` and has the type of its class
+  looks the same in the TSIR and is treated the same. Then nothing runs.
+  Whether the module exports the declaration is Node's to say, since a list
+  `export { f }` and a default export do not show at the declaration: the call
+  is tried, and where Node finds no function of this name and the declaration
+  does not say `export` itself, the attempt is `absent`. (Where it does say
+  so, the missing function is `failed`, with a `harness` finding.) In all
+  these cases no other input is tried, and the row is unconfirmed with the
+  reason `not replayed: <why>` and `replayStatus` `failed`; it shows the
+  model's input when that decodes. Nothing went wrong, so nothing is called a
+  fault of ts-lean. Any other static method is replayed like a function.
 - **Confirmation.** The module export is called once per attempt.
   - `threw` confirms (the bounded encoding has no throwing path).
   - `returned` is judged: for `spec` the real result must violate an
