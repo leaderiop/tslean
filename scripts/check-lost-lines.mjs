@@ -121,6 +121,12 @@ const cost = (items) => items.reduce((sum, { hunks }) => sum + hunks.length, 0)
  * What was made by hand in the commits between `main` and `head`: `items`, `[{ commit, title, kind, how, hunks }]` with `kind` HAND or NOT JUDGED and with what no
  * commit of the branch names; `named`, how many hunks one names; `unused`, the names that fit nothing; `left`, the files that are not looked at; `commits`;
  * `later`, `[{ commit, title, out }]`, those without an earlier version that take out no line of a new base, with how many they take out.
+ *
+ * @param {string} root @param {{ main?: string, head?: string }} [range]
+ * @returns {{
+ *   items: { commit: string, title: string, kind: "HAND" | "NOT JUDGED", how: string, hunks: { file: string, minus: string[], plus: string[], binary?: boolean, conflict?: boolean }[] }[],
+ *   named: number, unused: string[], left: string[], commits: number, held: number, later: { commit: string, title: string, out: number }[],
+ * }}
  */
 export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   const git = gitIn(root)

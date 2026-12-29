@@ -348,6 +348,8 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
  * empty before the run. For the check that nothing changed meanwhile: `installed` are the paths of installed packages, and `seen`
  * says of a path in `root` whether it was found (true), missing (false), or both. `opened` are the files in `root` that were opened or
  * started, not only asked about, and `loading` the numbers of the processes that opened the front end.
+ *
+ * @param {Buffer} log @param {{ root: string, own?: readonly string[], gitFolders?: readonly string[], tools?: readonly string[] }} where
  */
 export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const fields = log.toString("utf8").split("\0")
@@ -649,7 +651,11 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
   return newest.none !== null && newest.self === tree.state(file) ? { none: newest.none, known: newest } : { known: newest }
 }
 
-/** Keeps a green record, or one that says why there is no key. */
+/**
+ * Keeps a green record, or one that says why there is no key.
+ *
+ * @param {string} dir @param {{ file: string, looks: readonly string[], lists: readonly string[], marks?: object, harmed?: string, key?: string | null, [more: string]: unknown }} record
+ */
 export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
   if (harmed !== undefined) return
   const folder = folderOf(dir, rest.file)
@@ -783,6 +789,11 @@ const notesOf = (tracer, file) => tracer !== null && !file.startsWith("packages/
  * Lean are there (`packages/translate/test/support/lean-probe-cache.ts`): to find one, the run reads all it was made from,
  * and without them most of the time of a run is Lean. `wrap` puts a
  * command before the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged; `signal` ends the run.
+ *
+ * @param {{
+ *   root: string, file: string, settings: object, env?: NodeJS.ProcessEnv, tracer?: string | null, clock?: boolean, wrap?: readonly string[], signal?: AbortSignal,
+ *   limitMs?: number, modules?: string | null, program?: string,
+ * }} run
  */
 export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [], signal, limitMs, modules = null, program = "test-record-run.mjs" }) {
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
