@@ -295,14 +295,27 @@ function reportFault(failure) {
   faultsSent += 1
   try { post({ fault: describe(failure).slice(0, 500) }) } catch {}
 }
+// A Node 22 without its start-up snapshot (Fedora builds it so; \`--no-node-snapshot\`) reports every uncaught throw of a worker twice, one report directly after the
+// other (T-P6-604). A throw of our own, before the module is loaded, shows whether this one does. Then every second report is the same throw again: it is
+// told by its place, since two throws may have the same value.
+const TRIAL = {}
+let trialReports = 0
+let again = null // the throw whose second report is still to come
+function reportThrow(failure) {
+  if (failure === TRIAL) { trialReports += 1; return }
+  const second = again !== null && Object.is(again.failure, failure)
+  again = second || trialReports < 2 ? null : { failure }
+  if (!second) reportFault(failure)
+}
 // User code can remove the handlers (process.removeAllListeners): they are put back after every call, before the yield that precedes its reply.
 function ensureHandlers() {
   try {
     if (!listenersOf("unhandledRejection").includes(reportFault)) onProcess("unhandledRejection", reportFault)
-    if (!listenersOf("uncaughtException").includes(reportFault)) onProcess("uncaughtException", reportFault)
+    if (!listenersOf("uncaughtException").includes(reportThrow)) onProcess("uncaughtException", reportThrow)
   } catch {}
 }
 ensureHandlers()
+process.nextTick(() => { throw TRIAL })
 // The clock observer (T-P6-60): installed before the module is imported, so a \`const D = Date\` of the module is observed too.
 let clockRead = false
 if (workerData.observeClock === true) {
