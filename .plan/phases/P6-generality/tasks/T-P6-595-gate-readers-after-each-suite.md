@@ -3,7 +3,7 @@ id: T-P6-595
 title: "The gate asks for the readers of data files after each suite, not only at its end"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T18:23Z
 size: S
@@ -75,3 +75,9 @@ Without the names of test files the command starts no test and judges the record
 - **Rebased** onto main with T-P6-645 (only the two commits of this task). The conflicts were the status and one line of `touches`.
 - **Types:** the 12 errors of `tests/gate-table.test.ts` and the 7 of `tests/gate-readers.test.ts` are gone from `tests/type-errors-open.json`, and so is the eighth that came with this task. `gate-rules.mjs` says what a row of the table is (`Check`), and what `pick`, `affecting` and `unknownPaths` take; `speaksForTree` says that `fits` can be missing. In the tests one helper gives the commands of a check, in the place of two casts. Comments and tests only, no code of the gate.
 - **Commands:** `node scripts/check-test-types.mjs` ok, 10 files open with 136 errors; `gate.test.ts` 25 of 25; `gate-readers`, `gate-table`, `source-rows-guard` and `check-plan.test.ts` green.
+
+### 2026-12-29T22:08Z · obj-O1-rev-262 · review → done
+- **Read:** the two commits of the review again after the rebase (`git range-diff`: only the status and `touches` differ), and c4913fa2b whole. It has comments on types in two scripts, and in the tests one helper in the place of two casts. No code of the gate.
+- **Ran on c4913fa2b:** `static-steps`, `guards` (489), `source-readers` (315) and `source-rows`, green. `gate-together` and `temporary-room` were run on f9c526a61, which stands on it (T-P6-603): 51 of 51.
+- **By the author after the rebase:** `gate.test.ts` 25 of 25; `gate-readers`, `gate-table`, `source-rows-guard` and `check-plan` 399 of 399. The review before the rebase, with the reviewer's own trials, was on e00244b22.
+- **Not run:** a real gate. The landing is the first one.
