@@ -3,9 +3,9 @@ id: T-P6-528
 title: "The guard refuses a test row that takes any failure of the model; the last three files name theirs"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-29T12:37Z
 size: S
 priority: normal
 depends_on: [T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353]
@@ -15,6 +15,8 @@ touches:
   - "packages/translate/test/element-of-narrowed-unknown.test.ts"
   - "packages/translate/test/recursive-function-given-to-another.test.ts"
   - "packages/translate/test/value-printer-guard.test.ts"
+  - "packages/translate/test/value-printer.test.ts"
+  - "packages/translate/test/support/value-printer.ts"
 kpis: []
 adrs: []
 evidence: []
