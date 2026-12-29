@@ -106,6 +106,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/verify.test.ts",
   "packages/cli/test/verdict.test.ts",
   "packages/cli/test/kept-library.test.ts",
+  "packages/cli/test/lean-wall-reach.test.ts",
   "packages/cli/test/lean-wall.test.ts",
   "packages/cli/test/verify-interrupt.test.ts",
   "packages/cli/test/gave-up.test.ts",

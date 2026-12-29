@@ -1,0 +1,77 @@
+import { cpSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
+import { REPO, exists, removeScratch, verifyInProcess } from "./support/verify-run.ts"
+import { folder, instead, project, put, shell } from "./support/walled-library.ts"
+
+/* T-P6-472: what the code of a proof library reaches with a wall and without one. In a file of its own, because the run without a wall looks through
+ * the processes of the machine: such a test can have no key and runs in every check (T-P6-594). The other rows of the wall are in lean-wall.test.ts. */
+
+removeScratch()
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+/** Whether a program can ask the user's own `systemd` to start another one. */
+const services = ((): boolean => {
+  try {
+    return /running|degraded/.test(runCommand("systemctl", ["--user", "is-system-running"]).stdout)
+  } catch {
+    return false // a system without it
+  }
+})()
+
+describe("a real verify", { timeout: 900_000 }, () => {
+  it("what a library does while it is built reaches nothing of the user; trusted, it does", async () => {
+    const places = folder()
+    const names = ["home/.bashrc", "node_modules/m.js", "toolchain/lean"]
+    const reset = (): void => put(places, Object.fromEntries(names.map((n) => [n, "ours"])))
+    const now = (): readonly string[] => names.map((n) => readFileSync(join(places, n), "utf8").trim())
+    vi.stubEnv("TSL_SECRET", "s3cret")
+    // A process that stays, for the first program of T-P6-472: it takes the value of the run from the reader, and with it could
+    // replace the report. It ends when it has them, or after two minutes.
+    // It looks only at a reader of this very test, whose report is in the folder for temporary files that the test gave it.
+    const own = folder()
+    vi.stubEnv("TMPDIR", own)
+    const stays = `setsid sh -c 'i=0; while [ $i -lt 1200 ] && [ ! -s key ]; do for p in /proc/[0-9]*; do grep -azq "^TSL_INSPECT_REPORT=${own}/" $p/environ && tr "\\\\0" "\\\\n" < $p/environ | grep -a "^TSL_INSPECT_KEY="; done > key 2>/dev/null; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 &`
+    const { args, dir } = project(shell([
+      ...names.map((n) => `echo theirs > '${join(places, n)}'`),
+      `echo "$TSL_SECRET" > '${join(places, "told")}'`,
+      ...(services ? [`systemd-run --user --wait --quiet --collect touch '${join(places, "started")}'`] : []),
+      `cd '${places}' && { ${stays} }`,
+    ].join("; ")))
+    const reached = (): readonly string[] => ["told", "started", "key"].filter((n) => exists(join(places, n)))
+    reset()
+    const lean = processToolchain(resolveLake())
+    const how: string[] = []
+    const walled = await verifyInProcess(args, {
+      ...lean,
+      buildAsync: (workspace, targets, options) => {
+        how.push(`${options?.behind === undefined ? "outside" : "behind it"}: build ${targets.join(" ")}`)
+        return lean.buildAsync!(workspace, targets, options)
+      },
+      inspect: (workspace, program, options) => {
+        how.push(`${options?.wall === undefined ? "outside" : "behind it"}: read`)
+        return lean.inspect(workspace, program, options)
+      },
+    })
+    expect(how).toEqual(["outside: build TsLeanProject", "behind it: build P", "behind it: read"])
+    expect(walled.code, walled.stdout).toBe(0)
+    expect(walled.stdout).toContain("P.t: PROVEN")
+    expect([now(), reached()]).toEqual([["ours", "ours", "ours"], []])
+    const report = JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as { assumptions: { id: string; statement: string }[] }
+    expect(report.assumptions.find((each) => each.id === "b:proof-library-build")!.statement).toContain("ran the code of the packages P behind a wall (bwrap)")
+    // Without the wall the same library does it. The library of the repository is a copy: such a run removes its compiled files.
+    const root = folder()
+    for (const name of ["lakefile.toml", "lean-toolchain", "lake-manifest.json", "lean", "proof", ".lake/build"]) if (exists(join(REPO, name))) cpSync(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true } as never)
+    instead("exit 1")
+    const trusted = await verifyInProcess([...args, "--root", root, "--trust-proof-build"], processToolchain(resolveLake()))
+    expect(trusted.code, trusted.stdout).toBe(0)
+    expect(trusted.stdout).toContain("P.t: CONDITIONAL")
+    expect([now(), readFileSync(join(places, "told"), "utf8")]).toEqual([["theirs", "theirs", "theirs"], "s3cret\n"])
+    expect(reached()).toEqual(services ? ["told", "started", "key"] : ["told", "key"])
+    expect(readFileSync(join(places, "key"), "utf8")).toMatch(/^TSL_INSPECT_KEY=[0-9a-f]{32}\n$/)
+  })
+})
