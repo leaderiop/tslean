@@ -19,6 +19,7 @@ touches:
   - "scripts/test-record.mjs"
   - "tests/test-record.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/type-errors-open.json"
 kpis: []
 adrs: []
 evidence: []
