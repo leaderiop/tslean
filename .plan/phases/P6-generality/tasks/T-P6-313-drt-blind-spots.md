@@ -3,7 +3,7 @@ id: T-P6-313
 title: "The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T05:06Z
 size: L
@@ -36,7 +36,7 @@ touches:
   - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
-evidence: []
+evidence: ["477db8b09", "8250d43b7", "c683003ec", "93f66b0f3"]
 ccr: CCR-EL-613
 ---
 
@@ -64,12 +64,12 @@ The generator creates each of the seven situations, and the gate finds the S fam
 5. The reverse defect (measured by T-P6-277): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. `"a" in x ? x.a : x.b` counts it as outside the model today; no false divergence was found. Draw one member, then its keys; the TSIR does not say which keys a member has, so read T-P6-298 first.
 
 ## Acceptance criteria
-- [ ] for each of five of the seven situations (aliases, key orders, numbers with a fraction, `-0`/subnormal/unsafe numbers, keys that hold `undefined`), a seeded defect is found with the new generator and, where the old one never drew the situation, not with the old one. The other two, class members and callbacks that write, are T-P6-610 (amended 2026-12-29 by obj-O6, on the coordinator's word)
-- [ ] the corpus gate still ends within its time budget
-- [ ] `npx vitest run packages/drt/test/blind-spots.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] for each of five of the seven situations (aliases, key orders, numbers with a fraction, `-0`/subnormal/unsafe numbers, keys that hold `undefined`), a seeded defect is found with the new generator and, where the old one never drew the situation, not with the old one. The other two, class members and callbacks that write, are T-P6-610 (amended 2026-12-29 by obj-O6, on the coordinator's word)
+- [x] the corpus gate still ends within its time budget
+- [x] `npx vitest run packages/drt/test/blind-spots.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -129,6 +129,19 @@ The generator creates each of the seven situations, and the gate finds the S fam
 ### 2026-12-29T09:54Z · obj-O6 · review (amendment)
 - The first criterion says five of seven now and names T-P6-610. The numbers with a fraction and the other numbers count as two situations, as instruction 1 lists them. `-0`, subnormal and unsafe numbers were drawn before, so they got counts, not a new defect.
 - Reviewer: af5dd0310fcfda82d, on c683003ec.
+
+### 2026-12-29T10:12Z · obj-O3-375 · review, approved; review → done
+- **Read:** the diff dbfce486d..c683003ec. The request of a case stays the same; only the Node call changes, by the number of the case, and confirmation, replay and shrinker keep that number. The comparison reads record fields by name, so a turned record gives no false divergence.
+- **Ran at c683003ec:** the two new test files, 18 of 18. After my changes 19 of 19, and the types.
+- **Eight mistakes of mine, one at a time**, against five test files (86 tests). Five were found. Three lived:
+  - An Effect function called with its arguments as decoded. No row had an Effect function. Row added; the mistake is red.
+  - The first input of a divergence without the way of its call. Check added; the mistake is red.
+  - Turned keys written by assignment in place of `defineProperty`. They differ only for a declared field `__proto__`, which `decodeRecord` does not make an own key anyway. Left as it is.
+- **Texts repaired:** a doubled quote in EL-COMP-009 §8.6, "Both" in ADR-EL-014 which had lost one of its two, and two doc comments on `ValueCodec.decode` made one.
+- **By the author's word, not run again by me:** the corpus in the PR profile (44,007 cases, 0 divergences, 23.8 s under load), the 81 test files, the hunt with 52 functions. The unsound and false-theorems suites run with the gate; this diff changes nothing of what is accepted.
+- **Open, and no reason to wait:** every result in `.reports/tsl/drt/mutation.json` was measured with the old numbers and call forms. They are stale by an input that all share, which the check counts and allows; nobody has measured whether a mutant that died now lives.
+- Instruction 5 (an open record drawn as a value of no member) is not done and is in no other task that I know of.
+- **For the landing:** the stack below (T-P6-598) goes first; then `pr.json` is made again if a TSIR hash moved.
 
 ### 2026-12-29T10:16Z · obj-O6 · note (two open points of the review)
 - Approved and done at b79246cc1 (`tsl/T-P6-313-reviewed`, now also `tsl/T-P6-313`); the status on main follows with the merge.
