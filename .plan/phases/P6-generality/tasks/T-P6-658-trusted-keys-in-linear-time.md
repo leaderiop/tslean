@@ -3,7 +3,7 @@ id: T-P6-658
 title: "The arguments of a call are checked for optional fields in a time that grows with their number"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T23:17Z
 size: S
@@ -41,3 +41,15 @@ To see it: on fc6cc785d (tsl/T-P6-256) write `"files": ["input.ts", "calls.ts", 
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T23:38Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-658` on the stack 6f11e582d. In `trustedKeys` it is counted once for each call how many of its operands allow a name with `undefined`, and how many may be anything. Each operand and the result then look up their own names. One type in memory counts as one operand and claims nothing at itself, as before.
+- **The program of the task** (`literal-of-many-elements` with its three files): 44 s, nothing refused, at a load of 65; more than 7 minutes before. In the profile the most is waiting for TypeScript, and `trustedKeys` is not among the first 14 functions.
+- **Rows**, `packages/front/test/trusted-keys-cost.test.ts`: all calls of the front end for 300 and 600 arguments (3.3 times as many with the old code, less than 2.2 asked now); and three about the answer, which the old code passes too.
+- **Same answer:** 0 of 743 programs changed (6f11e582d to 733565279, both sides run). The old and the new formula, copied into a script, agree on 500,000 random calls, 154,639 of them with a claim.
+- **Mistakes planted:** found by the new rows: an operand counted at itself, one always left out, only the result asked. Found by `marked-optional-at-open-union.test.ts`: the result forgotten, `loose` not counted.
+- **Not found by any row:** `any` not counted. In every program I tried, an operand with `unknown` in it is refused before (TSL-E101, TSL-E305). Only the random comparison holds that branch.
+- **Seen and not changed:** `lower/call-flows.ts` looks for each argument with a `find` over all lowered operands (180,300 small calls for 600 arguments). It is not in `touches` and was no part of the time that I could see.
+- **Instruction 1** (is it a part of the cause of T-P6-649): not known. A run of the whole package with a profile is queued.
+- **Commands** on 733565279: static steps green; 41 test files of the front end about ownership and open unions, 4,316 of 4,316; type checks ok.
+- **Next:** review.
