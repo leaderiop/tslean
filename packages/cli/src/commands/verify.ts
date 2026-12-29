@@ -409,9 +409,9 @@ const namedDeclaration = (id: string): string | null => {
   return m === null ? null : (m[1] ?? m[2]!)
 }
 
-/** The assumptions that a program states once (T-P6-574), and how the declarations that rest on one name it in the TSIR: each has a short entry that says
+/** The assumptions that a program states once (T-P6-574, T-P6-521), and how the declarations that rest on one name it in the TSIR: each has a short entry that says
  * what it uses. The register holds the one entry, with those texts in `uses`, and every row and theorem names it. */
-const OF_THE_PROGRAM: ReadonlyMap<string, RegExp> = new Map([["a:realm.1.unshown", /^a:realm\.1\.(.+)\.unshown$/]])
+const OF_THE_PROGRAM: ReadonlyMap<string, RegExp> = new Map([["a:realm.1.unshown", /^a:realm\.1\.(.+)\.unshown$/], ["a:unread-code", /^a:unread-code\.(.+)\.1$/]])
 function programEntry(id: string): { readonly id: string; readonly name: string } | undefined {
   for (const [entry, own] of OF_THE_PROGRAM) {
     const name = own.exec(id)?.[1]

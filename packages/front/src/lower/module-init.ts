@@ -371,6 +371,8 @@ export interface ModuleInitJudgement extends ModuleInitVerdict {
   /** The declarations that rest on a CommonJS file's exports which nothing is seen to write, though code that the source does not show could
    * (T-P6-609). */
   readonly given: ReadonlyMap<string, GivenExports>
+  /** The places that run a text as code, or load a file by a name that the source does not show (T-P6-521). */
+  readonly builds: readonly Node[]
 }
 /** What such a declaration rests on: the exports that it reads, itself or through others, where their objects go to code that is not followed, and
  * where the program may build code out of a text. */
@@ -421,6 +423,7 @@ function judgeState(inputs: ModuleInitInputs, present: ReadonlySet<string>): Mod
     refusals,
     reads,
     believed: members === undefined ? new Map() : new Map(restingOn("types").map((decl) => [decl, members])),
+    builds: analysis.builders(),
     given: analysis.restsOnExports() ? analysis.givenExports(new Set(restingOn("gifts")), present) : new Map(),
   }
 }
@@ -525,6 +528,11 @@ class ModuleInitAnalysis {
   }
   /** Where the program may build code out of a text that runs in the global scope; `verdict` finds it. */
   private builtAt: readonly Node[] = []
+  private readonly buildersFound = new Set<Node>()
+  /** Every place that builds code, or loads it by a name that nobody knows; `verdict` finds them. */
+  builders(): readonly Node[] {
+    return [...this.buildersFound]
+  }
   /** Whether code that the source does not show could write the exports of a CommonJS file. */
   restsOnExports(): boolean {
     const { given, exported } = this.exportsUse()
@@ -3344,7 +3352,10 @@ class ModuleInitAnalysis {
       const { universal, universalAt, findsExports: finds, textAt } = this.summary(unit)
       findsExports ||= finds
       if (textAt !== undefined) texts.push(textAt)
-      if (universal !== false) builds.push({ unit, at: universalAt ?? unit.node })
+      if (universal !== false) {
+        builds.push({ unit, at: universalAt ?? unit.node })
+        this.buildersFound.add(universalAt ?? unit.node)
+      }
       if (universal === "scope") scopes.add(unit.rel)
       if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
     }

@@ -648,8 +648,8 @@ export const refusedForState = (program: TsirProgram, project: LoadedProject, ou
  * the number of refusals, and the keyed reads that claims of the program rest on. `believed` gets the declarations that rest on a type (T-P6-560), and
  * `given` those that rest on the exports of a CommonJS file whose object is given away (T-P6-609).
  * `places`: what the project does to built-in objects and to those of Node (`changed-built-in.ts`). */
-export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>, given: Map<string, GivenExports>, places: StatePlaces = {}): { readonly refused: number; readonly reads: KeyedReads | undefined } {
-  const { refusals, reads, believed: held, given: open } = moduleInitJudgement({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...places }, presentDeclarations(program))
+export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string, believed: Map<string, BelievedPlaces>, given: Map<string, GivenExports>, places: StatePlaces = {}): { readonly refused: number; readonly builds: readonly Node[]; readonly reads: KeyedReads | undefined } {
+  const { refusals, reads, builds, believed: held, given: open } = moduleInitJudgement({ ...moduleInitInputs(program, project, outcomes, repoRoot), ...places }, presentDeclarations(program))
   for (const [decl, members] of held) believed.set(decl, members)
   for (const [decl, places] of open) given.set(decl, places)
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
@@ -660,7 +660,7 @@ export function refuseUnmodelledModuleState(program: TsirProgram, project: Loade
   const atOwn = ({ decl, span }: LateRefusal): boolean => span !== undefined && own.get(decl) === span.start
   const reported = new Set(refusals.filter(atOwn).map((refusal) => refusal.decl))
   refuseAfterLowering(program, outcomes, refusals.filter((refusal) => atOwn(refusal) || !reported.has(refusal.decl)))
-  return { refused: refusals.length, reads }
+  return { refused: refusals.length, reads, builds }
 }
 
 function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes: readonly DeclarationOutcome[], repoRoot: string): ModuleInitInputs {

@@ -122,6 +122,8 @@ export function memberOfNode(specifier: string, member: string): "free" | "whole
 
 /** The module `specifier` is a debugger, or can do what one does. */
 export const isDebugger = (specifier: string): boolean => DEBUGS.has(nameInNode(specifier) ?? "")
+/** The module starts another process or thread. What runs there can open the debugger of this one, and names nothing of the project (T-P6-521). */
+export const startsCode = (specifier: string): boolean => ["child_process", "cluster", "worker_threads"].includes(nameInNode(specifier) ?? "")
 /** Whether the text of a file can name one: a cheap question before the code is read. A backslash can write any letter. */
 export const mayNameDebugger = (text: string): boolean => /inspector|repl|ffi|\\/.test(text)
 

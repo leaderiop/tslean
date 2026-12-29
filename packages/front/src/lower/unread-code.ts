@@ -1,0 +1,183 @@
+import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import { idName, pushAll } from "@ts-lean/tsir"
+import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
+import { declarationPackage, isEsLibraryPath } from "../origin.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile } from "../tsapi.ts"
+import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE } from "./node-globals.ts"
+import { isOfNode, startsCode } from "./node-modules.ts"
+import { projectCode } from "./project-code.ts"
+import { children, hasModifier, isDeclaredName, isFunctionLike, strip, textOf } from "./syntax-shape.ts"
+
+/** Code that a program runs and that nobody read (T-P6-521, EL-COMP-005 §2.1): a package, the code behind a declaration that the project wrote, a global
+ * that is neither of the language nor of Node, another process or thread, and a text that is run as code.
+ *
+ * Such code needs no name of what it writes: a package that runs a text, or that loads a module a second time, reaches each list and object of the
+ * project, and no type stops it. The question is therefore not what the program hands to it. It is whether the program reaches such code at all, and
+ * then every claim that rests on module state rests on the condition too. */
+export interface UnreadCode {
+  readonly what: string
+  readonly at: Node
+}
+
+const UNREAD_CODE = "a:unread-code"
+
+/** The library calls them with a text as with a function, and a host that is no Node runs the text. */
+const TAKES_A_TEXT: ReadonlySet<string> = new Set(["setTimeout", "setInterval", "setImmediate"])
+const TEXT = "a text that a timer can get in the place of a function"
+/** Names of a CommonJS file. `require` is judged where it is called, and `module-init.ts` finds one that is handed on. `undefined` and `arguments` are
+ * declared by nobody. */
+const NO_HOST: ReadonlySet<string> = new Set(["require", "module", "exports", "__filename", "__dirname", "undefined", "arguments", "globalThis"])
+
+interface ImportView {
+  readonly isTypeOnly?: boolean
+  readonly moduleSpecifier?: Node
+  readonly moduleReference?: Node & { readonly expression?: Node }
+  readonly importClause?: Node & { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean; readonly name?: Node; readonly namedBindings?: Node & { readonly elements?: readonly Node[] } }
+  readonly exportClause?: Node & { readonly elements?: readonly Node[] }
+  readonly expression?: Node
+  readonly arguments?: readonly Node[]
+}
+
+/** Every place where the program reaches such code, but for a text that is run, which `module-init.ts` finds. In doubt a place is one. */
+export function unreadCode(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[]): readonly UnreadCode[] {
+  const code = projectCode(sourceFiles)
+  const finder = new Finder(adapter, new Set(code.map(({ fileName }) => fileName.toLowerCase())))
+  return code.flatMap((file) => finder.of(file))
+}
+
+class Finder {
+  readonly #adapter: CheckerAdapter
+  /** The files of the project whose code is read, by their paths in small letters. */
+  readonly #read: ReadonlySet<string>
+
+  constructor(adapter: CheckerAdapter, read: ReadonlySet<string>) {
+    this.#adapter = adapter
+    this.#read = read
+  }
+
+  of(file: SourceFile): readonly UnreadCode[] {
+    const found: UnreadCode[] = []
+    const queue: Node[] = [file]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      if ((node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) continue
+      const what = this.#at(node)
+      if (what !== undefined) found.push({ what, at: node })
+      if (node.kind !== SyntaxKind.ImportDeclaration && node.kind !== SyntaxKind.ExportDeclaration) pushAll(queue, [...children(node)].reverse())
+    }
+    return found
+  }
+
+  #at(node: Node): string | undefined {
+    const view = node as unknown as ImportView
+    switch (node.kind) {
+      case SyntaxKind.ImportDeclaration:
+      case SyntaxKind.ExportDeclaration:
+        return view.moduleSpecifier === undefined || this.#takesOnlyTypes(view) ? undefined : this.#module(view.moduleSpecifier)
+      case SyntaxKind.ImportEqualsDeclaration:
+        return view.moduleReference?.expression === undefined || view.isTypeOnly === true ? undefined : this.#module(view.moduleReference.expression)
+      case SyntaxKind.CallExpression: {
+        const callee = strip(view.expression!)
+        const [given] = view.arguments!.map(strip)
+        if (given === undefined) return undefined
+        const isText = given.kind === SyntaxKind.StringLiteral || given.kind === SyntaxKind.NoSubstitutionTemplateLiteral
+        if (isText && (callee.kind === SyntaxKind.ImportKeyword || (callee.kind === SyntaxKind.Identifier && textOf(callee) === "require"))) return this.#module(given)
+        return callee.kind === SyntaxKind.Identifier && TAKES_A_TEXT.has(textOf(callee)!) && !this.#isFunction(given) ? TEXT : undefined
+      }
+      case SyntaxKind.Identifier:
+        return isDeclaredName(node) ? undefined : this.#global(node, textOf(node)!)
+      default:
+        return undefined
+    }
+  }
+
+  /** Nothing of the import or the export is left at run time. A module that is imported for no name runs. */
+  #takesOnlyTypes({ isTypeOnly, importClause, exportClause }: ImportView): boolean {
+    if (isTypeOnly === true || importClause?.isTypeOnly === true || importClause?.phaseModifier === SyntaxKind.TypeKeyword) return true
+    const elements = importClause?.namedBindings?.elements ?? exportClause?.elements
+    if (elements === undefined || elements.length === 0 || importClause?.name !== undefined) return false
+    return elements.every((element) => {
+      const { isTypeOnly: isType, name } = element as unknown as { readonly isTypeOnly?: boolean; readonly name: Node }
+      return isType === true || this.#answered(() => this.#isType(name), false)
+    })
+  }
+
+  #isType(name: Node): boolean {
+    const symbol = certain(() => this.#adapter.symbolAt(name))
+    if (symbol === undefined) return false
+    const declarations = certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(symbol)))
+    return declarations.length > 0 && declarations.every(({ kind }) => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration)
+  }
+
+  /** The code that the module of this name is, if nobody read it. */
+  #module(specifier: Node): string | undefined {
+    const name = textOf(specifier) ?? ""
+    if (isOfNode(name)) return startsCode(name) ? `another process or thread (\`${name}\`)` : undefined
+    const paths = this.#answered(() => {
+      const symbol = certain(() => this.#adapter.symbolAt(specifier))
+      return symbol === undefined ? [] : this.#adapter.declarationPaths(symbol)
+    }, [])
+    if (paths.length > 0 && paths.every((path) => this.#read.has(path.toLowerCase()))) return undefined
+    const from = paths.map((path) => declarationPackage(this.#adapter, path)).find((each) => each !== undefined)
+    if (from !== undefined) return `the package \`${from.manifest?.name ?? from.installedAs}\``
+    // `declare module "m"`, `m.d.ts` beside `m.js`, or a file that the checker does not know.
+    return `the code of \`${name}\`, which the project only declares`
+  }
+
+  /** A global that is none of the language and none of Node: the host, or a script, put it there. */
+  #global(identifier: Node, name: string): string | undefined {
+    if (NODE_GLOBALS.has(name) || NODE_GLOBALS_ELSEWHERE.has(name) || NO_HOST.has(name)) return name === "Worker" && this.#isGlobal(identifier) ? `another thread (\`${name}\`)` : undefined
+    return this.#isGlobal(identifier) ? `the global \`${name}\`, which the project only declares` : undefined
+  }
+
+  /** No file that is read declares the name, and the language does not. */
+  #isGlobal(identifier: Node): boolean {
+    return this.#answered(() => {
+      const symbol = certain(() => (identifier.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.#adapter.shorthandValueSymbol(identifier.parent) : this.#adapter.symbolAt(identifier)))
+      // An import is judged where it stands.
+      if (symbol === undefined || this.#adapter.symbolFacts(symbol).has("alias")) return false
+      const declarations = certain(() => this.#adapter.declarationsOf(symbol))
+      if (declarations.length === 0) return false
+      return !this.#adapter.declarationPaths(symbol).some(isEsLibraryPath) && declarations.every(isAmbient)
+    }, true)
+  }
+
+  /** The type says so. In a program that types well a text can stand there only under a type that was made up, and Node runs none. */
+  #isFunction(value: Node): boolean {
+    if (isFunctionLike(value)) return true
+    return this.#answered(() => {
+      const type = certain(() => this.#adapter.typeAt(value))
+      if (type === undefined) return false
+      const facts = this.#adapter.typeFacts(type)
+      return !facts.has("any") && !facts.has("error") && certain(() => this.#adapter.unionParts(type)).every((part) => certain(() => this.#adapter.callSignatures(part)).length > 0)
+    }, false)
+  }
+
+  /** Where the checker has no answer, the one that names more. */
+  #answered<T>(ask: () => T, failed: T): T {
+    try {
+      return ask()
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      return failed
+    }
+  }
+}
+
+function isAmbient(declaration: Node): boolean {
+  if ((declaration.getSourceFile() as SourceFile).isDeclarationFile) return true
+  for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) if (hasModifier(at, SyntaxKind.DeclareKeyword)) return true
+  return false
+}
+
+/** The one entry of the program, in each module that has a claim which rests on it, and a short entry for each such declaration (as `a:realm.1.unshown`
+ * has, T-P6-574). `stateful`: the declarations that hold or read module state. */
+export function unreadCodeAssumptions(program: TsirProgram, code: readonly { readonly what: string; readonly at: SourceSpan }[], stateful: ReadonlySet<string>): readonly Assumption[] {
+  const found = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter(({ id }) => stateful.has(id))
+  if (found.length === 0) return []
+  const kinds = [...Map.groupBy(code, ({ what }) => what)].map(([what, of]) => `${what} (${listOfPlaces(of.map(({ at }) => placeInFile(at)))})`).sort()
+  const note = `code that nobody read is assumed to change nothing of the project that it is not handed (EL-COMP-005 §2.1, ASSUMED). The program runs such code: ${kinds.join("; ")}. None of it, and no text that it runs as code, is assumed to write to a constant, a list, an object or a class of the project, to attach a debugger, or to load a file of the project a second time to do so. TypeScript does not prevent it: a package that runs a text can change a \`readonly\` list, and then every claim about a declaration that reads the list is false`
+  return [
+    ...[...new Set(found.map(({ span }) => span.file))].map((file): Assumption => ({ id: UNREAD_CODE as Assumption["id"], k: "external", span: { file, start: 0, end: 0, line: 1, column: 1 }, note })),
+    ...found.map(({ id, span }): Assumption => ({ id: `${UNREAD_CODE}.${idName(id)}.1` as Assumption["id"], k: "external", span, note: `${id} holds or reads module state, which the code named in ${UNREAD_CODE} could change (EL-COMP-005 §2.1)` })),
+  ]
+}

@@ -13,6 +13,9 @@ import type { Assumption, DeclaredValues, DeclId, Diagnostic, SourceSpan, TsirPr
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified, type LateRefusal } from "./lower/module.ts"
+import { unreadCode, unreadCodeAssumptions } from "./lower/unread-code.ts"
+import { spanOf } from "./span.ts"
+import type { Node, SourceFile } from "./tsapi.ts"
 import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/changed-built-in.ts"
 import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
@@ -232,6 +235,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // lowering, thrown-type and ownership refusals are in, and the
       // ownership passes run again over what is left.
       let keyedReads: KeyedReads | undefined
+      let runsText: readonly Node[] = []
       // The declarations that rest on the type of a value (T-P6-560), with the places of those values.
       const believed = new Map<string, BelievedPlaces>()
       const givenExports = new Map<string, GivenExports>()
@@ -266,6 +270,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         // what its type says, and can write anything that its code can (T-P6-560).
         const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed, givenExports, placesOf(builtIns))
         keyedReads = moduleState.reads
+        runsText = moduleState.builds
         if (moduleState.refused === 0) break
       }
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
@@ -329,6 +334,10 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
       // The declaration files whose types a result believes (T-P6-554).
       declaredTypes = declaredTypesOf(files, project, outcomes, options.repoRoot)
+      // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
+      const unread = [...unreadCode(project.adapter, project.sourceFiles), ...runsText.map((at) => ({ what: "a text that is run as code, or a file that is loaded by a name the source does not show", at }))]
+      const underUnread = unread.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: unread.map(({ at }) => at) })
+      const ofUnread = unreadCodeAssumptions(program, unread.map(({ what, at }) => ({ what, at: spanOf(at, at.getSourceFile() as SourceFile, options.repoRoot) })), new Set(underUnread.map(({ decl }) => decl)))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -349,6 +358,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, early.get(module.path) ?? [])
         pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
         pushAll(assumptions, ofBuiltIns.filter((assumption) => assumption.span.file === module.path))
+        pushAll(assumptions, ofUnread.filter((assumption) => assumption.span.file === module.path))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)
