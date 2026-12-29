@@ -94,6 +94,14 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   keeps a build from staying, `verify` says so with the reason in one line on standard error. Library code
   that asks for the time, a random number or something of the system while it is built
   is not asked again then.
+- Lean's compiled files. `lake` builds a module again when its source changes, and never
+  looks at a compiled file that lies there already. So `verify` compares each one that
+  Lean loaded with the hash that its build wrote beside it. A damaged file, or one that
+  another source gave, fails the audit step, which names the folder to remove. **This finds
+  damage and stray changes. It does not find a change by somebody, or by a program, that
+  writes the hash beside the file as well.** Whoever can write in `.lake/build` of the
+  repository can so change what `verify` says. If you doubt what is there, remove
+  that folder: the next run builds everything from the sources.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
   on macOS and Windows, and on a system that does not let you make user
   namespaces, as many containers. `docs/getting-started.md` says where it was

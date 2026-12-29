@@ -169,7 +169,9 @@ setting.
 The report is written to `.reports/tsl/verify/report.json` (`tsl-report/1`),
 or to the file named by `--report`. The generated Lake workspace goes to
 `workspace/` beside the report, or to `--workspace`. The first run builds
-TsLean, which takes a minute or two; later runs reuse that. Your
+TsLean, which takes a minute or two; later runs reuse that. They notice when one of
+these compiled files was damaged or replaced, but not when somebody changed the hash
+beside it as well (`docs/cli.md`). Remove `.lake/build` in the repository when in doubt. Your
 module and your proofs are built again by each run: `verify` removes `.lake/`
 in the generated workspace first, since compiled files that came with a project
 are not trusted. A workspace that has something `verify` did not put there is

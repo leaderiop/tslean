@@ -695,9 +695,8 @@ well, and Lean proves theorems about what lies there. So the audit step holds th
 compiled file of each module that Lean loaded against the trace of its build
 (T-P6-615). Lake writes there the hash of what it made (MurmurHash64A, 64 bits);
 `verify` takes that hash of the bytes. A file with another hash, or whose trace does not name one, fails
-the step. The failure names the build folders to remove, that of the generated
-library too: what was built from such a file fits its own trace. `verify` removes
-nothing itself. This finds damage and stray changes. It does not find a change by
+the step. The failure names the build folder to remove, the whole of it: what was built
+from such a file fits its own trace. `verify` removes nothing itself. This finds damage and stray changes. It does not find a change by
 somebody who writes the trace as well, or who makes another file with the same hash.
 It takes about one second of processor time for the corpus, and half a second for a project.
 

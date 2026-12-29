@@ -364,9 +364,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       }
       // And it is the file that this build made: Lake believes whatever lies there (T-P6-615). Looked at after Lean has read it.
       const altered = tc.moduleFolders === undefined ? [] : [...new Map([...loaded].flatMap(([cwd, names]) => alteredModules(cwd, [...names])).map((each) => [each.file, each])).values()]
-      // What was built from such a file fits its own trace, so it has to go too. The copy of a foreign library is made anew by each run.
-      const stays = foreign === null ? target.workspace : foreign.base === foreign.workspace ? null : foreign.base
-      const remove = [...new Set([...altered.map((each) => each.folder), ...(stays === null ? [] : [join(stays, ".lake/build")])])]
+      // The whole folder: what was built from such a file fits its own trace. Outside the repository each run builds everything again.
+      const remove = [...new Set(altered.map((each) => each.folder))]
       for (const { file, module } of altered) failures.push({ message: `${file} is not the file that the build of ${module} made: a theorem may be about another function than the one in its source. Lake does not see this and builds nothing again. Remove ${remove.join(" and ")}, then start verify again`, lean: null, theorem: null, ts: [] })
       // What was read is what was built: the proof library's code ran after the generated library was built.
       const generated = audits.find((a) => a.library === layout.leanRoot)?.summary?.moduleNames ?? []
