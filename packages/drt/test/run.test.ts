@@ -474,14 +474,17 @@ process.stdout.write(JSON.stringify(report), () => process.exit(0))
     }
   }, 120000)
 
-  it("a sample too deep for the codec is no case and no defect of the generator (T-P6-484)", () => {
+  it("a deep sample is a case (T-P6-598), and one for which the codec has no stack is no case and no defect of the generator (T-P6-484)", () => {
     const LINK = "t:fx#Link" as TypeId
     const link = { k: "record", id: LINK, name: "Link", exact: true, fields: [{ name: "n", type: { k: "option", some: { k: "ref", decl: LINK }, none: "undef" }, optional: false }] } as unknown as TsirTypeDecl
     const linked = valueCodec(typeTable([...decls, link]))
     const echo = fn("echo", [{ k: "ref", decl: LINK }], NUM)
     let value: unknown = { n: undefined }
-    for (let i = 0; i < 200_000; i += 1) value = { n: value }
-    expect(() => caseOf(echo, [value], 0, linked)).toThrow(new RangeError("Maximum call stack size exceeded"))
+    for (let i = 0; i < 20_000; i += 1) value = { n: value }
+    expect(caseOf(echo, [value], 0, linked).illTypedReason).toBeNull()
+    // The codec needs no stack for it, so its failure is given, and not provoked.
+    const short: typeof linked = { ...linked, encodeAt: () => ({ ok: false, path: "$", reason: "Maximum call stack size exceeded" }) }
+    expect(() => caseOf(echo, [value], 0, short)).toThrow(new RangeError("Maximum call stack size exceeded"))
     expect(caseOf(echo, [{ n: "x" }], 0, linked).illTypedReason).toContain("does not encode at its type")
   })
 

@@ -349,7 +349,7 @@ export function sampleArbitrary(fn: DrtFunction, codec: ValueCodec, literals: Li
   return isEffectFunction(fn) ? effectCaseArbitrary(fn.effect, args, codec, literals) : args
 }
 
-/** A case from a raw sample of {@link sampleArbitrary}. A sample too deep to encode is a `RangeError`, as one too deep to draw
+/** A case from a raw sample of {@link sampleArbitrary}. A sample that the engine has no stack to encode is a `RangeError`, as one too deep to draw
  * is: the codec gives the engine's text as its reason, and that is no defect of the generator (T-P6-484). */
 export function caseOf(fn: DrtFunction, raw: unknown, index: number, codec: ValueCodec): DrtCase {
   const c = isEffectFunction(fn) ? makeEffectCase(fn, raw as EffectSample, index, codec) : makeCase(fn, raw as unknown[], index, codec)
