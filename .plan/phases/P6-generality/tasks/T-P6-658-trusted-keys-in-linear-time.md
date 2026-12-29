@@ -3,7 +3,7 @@ id: T-P6-658
 title: "The arguments of a call are checked for optional fields in a time that grows with their number"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T23:17Z
 size: S
@@ -36,8 +36,8 @@ To see it: on fc6cc785d (tsl/T-P6-256) write `"files": ["input.ts", "calls.ts", 
 2. obj-O7 does it after T-P6-635, 636, 652 and 649.
 
 ## Acceptance criteria
-- [ ] A row counts the comparisons for two sizes of a call and is red when they grow worse than about linearly (no limit of time)
-- [ ] The recorded TSIR and the entries are the same bytes as before, over all our programs
+- [x] A row counts the comparisons for two sizes of a call and is red when they grow worse than about linearly (no limit of time)
+- [x] The recorded TSIR and the entries are the same bytes as before, over all our programs
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -53,3 +53,15 @@ To see it: on fc6cc785d (tsl/T-P6-256) write `"files": ["input.ts", "calls.ts", 
 - **Instruction 1** (is it a part of the cause of T-P6-649): not known. A run of the whole package with a profile is queued.
 - **Commands** on 733565279: static steps green; 41 test files of the front end about ownership and open unions, 4,316 of 4,316; type checks ok.
 - **Next:** review.
+
+### 2026-12-29T23:40Z · obj-O1-rev-430 · review → done (head f8a71ff77)
+- **Did:** read the change against the old loop. The old one claims a name of `to` if an operand that is another object in memory allows it. The new one counts the different operand objects that allow the name and takes `to` itself off under the same condition under which it was counted (`any`, or the name in `loose`), and only where `to` is an operand. So "more than one, or more than none" is the same statement, also where the result is the same object as an operand and where an operand stands twice. The order does not matter: `claimed` is read once while it is empty and once at the end, and only added to between.
+- **Acceptance:** both boxes ticked by me, on the author's row and his comparison. `pnpm check` is the sentinel's. Whole suites: in the gate (PROTOCOL §9.2).
+- **Tree:** f8a71ff77 on the stack 6f11e582d.
+- **Mutants:** `any` not counted, by hand: it survives. I looked for a program that holds the branch, with an operand of type `Date` or `RegExp` (both may be anything, and both are accepted): `[e].map(() => t)`, `reduce`, a list and a map of both. In each the key is claimed with the branch, without it and with the old code, because another rule claims it too. So no row is asked for; the reading above and the author's random comparison hold the branch.
+- **Commands:** by me on f8a71ff77: `trusted-keys-cost`, `marked-optional-at-open-union`, `program-config`, `source-rows-guard`, `same-node-guard`: 208 of 208.
+- **By the author, not repeated by me:** 0 of 743 programs changed; 500,000 random calls; 41 test files, 4,316; static steps and types.
+- **Not run by me:** the whole suites, the comparison, a full check.
+- **Limits:** none new. `lower/call-flows.ts` still looks for each argument over all operands; the author names it.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and moves in which range-diff shows only "=".
