@@ -20,7 +20,8 @@ import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/judge.ts"
 
 export type Claim =
-  | { readonly level: "PROVEN" }
+  /** `reason`: what failed in the run and says nothing about this theorem. */
+  | { readonly level: "PROVEN"; readonly reason?: string }
   | { readonly level: "BOUNDED"; readonly depth: number }
   | { readonly level: "TESTED"; readonly cases: number; readonly seed: number; readonly profile: string; readonly outOfModel: number }
   | { readonly level: "REFUTED"; readonly witness: Witness }
@@ -53,6 +54,8 @@ export interface TheoremEvidence {
   readonly axioms: readonly string[]
   /** The proof library was built without a wall, and its code trusted (`--trust-proof-build`). Absent: no. */
   readonly buildTrusted?: true
+  /** Of the declarations with an annotation that was not read, those that the statement or the proof reaches (T-P6-635). Absent: not known. */
+  readonly unread?: readonly string[]
 }
 
 /** D-06's replay record, as claims needs it (smt's ReplayEvidence maps onto it in T-CLAIM-03). */
@@ -126,16 +129,76 @@ const TRUSTED_BUILD = `the proof library was built without a wall and its code t
 
 /* ---------------- judges: pure; the only producers of level words ---------------- */
 
-/** PROVEN iff the kernel replay checked the theorem and every axiom it rests on
- * is allowed; UNPROVEN's reason is "depends on <disallowed, …>" or "the kernel
- * replay did not check it". CONDITIONAL in the place of PROVEN when the proofs were
+/** The steps of `ts-lean verify`. */
+export const VERIFY_STEPS = ["extract", "translate", "build", "audit", "theorems"] as const
+
+/** The names that the failures of a recorded step are about, each of them (`Only`, `pipeline/steps.ts`), or `null`: then it says something
+ * about every theorem. Which kind belongs to which step is fixed, and a record of any other shape names nothing. */
+export function namesOf(record: Readonly<Record<string, unknown>>): { readonly kind: "declarations" | "proofs"; readonly names: readonly string[] } | null {
+  const kind = record.step === "extract" ? "declarations" : record.step === "audit" || record.step === "theorems" ? "proofs" : null
+  if (kind === null || record.status !== "fail" || !obj(record.only) || Object.keys(record.only).join() !== kind) return null
+  const names = record.only[kind]
+  return isStrArr(names) && names.length > 0 ? { kind, names } : null
+}
+
+/** At most three of the names, which every theorem of a run may have to repeat; the record of the step has them all. */
+const some = (names: readonly string[]): string => (names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`)
+
+/** The steps of a run that did not pass, as {@link judgeTheorem} takes them. */
+export type NotPassed = readonly { readonly step: string; readonly said: string; readonly about: { readonly kind: "declarations" | "proofs"; readonly names: ReadonlySet<string> } | null }[]
+
+/** Reads the recorded steps of a run, once for all its theorems. They can come from a document of any shape: a step with no record, or
+ * with a record that is no `pass`, did not pass. */
+export function notPassed(steps: readonly unknown[]): NotPassed {
+  const records = new Map<unknown, { failed: boolean; passed: boolean; readonly first: Readonly<Record<string, unknown>>; count: number }>()
+  for (const s of steps) {
+    if (!obj(s)) continue
+    const seen = records.get(s.step) ?? { failed: false, passed: true, first: s, count: 0 }
+    records.set(s.step, seen)
+    seen.count++
+    if (s.status === "fail") seen.failed = true
+    if (s.status !== "pass") seen.passed = false
+  }
+  return VERIFY_STEPS.flatMap((step) => {
+    const found = records.get(step)
+    if (found?.passed === true) return []
+    const about = found?.count === 1 ? namesOf(found.first) : null
+    const said = `the step ${step} ${found?.failed === true ? "failed" : "did not run"}`
+    return [{ step, said: about === null ? said : `${said} for ${some(about.names)}`, about: about === null ? null : { kind: about.kind, names: new Set(about.names) } }]
+  })
+}
+
+/** What the steps that did not pass say against the theorem `e` (`against`), and what failed without a word about it (`beside`). */
+function stepsSay(e: Pick<TheoremEvidence, "name" | "unread">, steps: NotPassed): { readonly against: readonly string[]; readonly beside: readonly string[] } {
+  const against: string[] = []
+  const beside: string[] = []
+  for (const { step, said, about } of steps) {
+    if (about === null) against.push(said)
+    else if (about.kind === "proofs") (about.names.has(e.name) ? against : beside).push(said)
+    else if (e.unread === undefined) against.push(`${said}, and whether this reaches it is not known`)
+    else {
+      const reached = e.unread.filter((name) => about.names.has(name))
+      if (reached.length > 0) against.push(`the step ${step} failed for ${some(reached)}, which this reaches`)
+      else beside.push(said)
+    }
+  }
+  return { against, beside }
+}
+
+/** PROVEN iff the kernel replay checked the theorem, every axiom it rests on
+ * is allowed, and no step of the run says anything against it (T-P6-635). UNPROVEN's reason is "depends on <disallowed, …>", "the kernel
+ * replay did not check it" or the steps that failed or did not run: what was read may then not be
+ * what the source says. Where a step failed for others only, the theorem keeps its level, and the reason says what failed. CONDITIONAL in the place of PROVEN when the proofs were
  * built without a wall (T-P6-472): their code could change what was read. */
-export function judgeTheorem(e: TheoremEvidence): { readonly level: "PROVEN" } | { readonly level: "CONDITIONAL" | "UNPROVEN"; readonly reason: string } {
+export function judgeTheorem(e: TheoremEvidence, steps: NotPassed): { readonly level: "PROVEN"; readonly reason?: string } | { readonly level: "CONDITIONAL" | "UNPROVEN"; readonly reason: string } {
   const disallowed = e.axioms.filter((a) => !ALLOWED_AXIOMS.includes(a))
   if (disallowed.length > 0) return { level: "UNPROVEN", reason: `depends on ${disallowed.join(", ")}` }
   if (!e.kernelChecked) return { level: "UNPROVEN", reason: "the kernel replay did not check it" }
-  if (e.buildTrusted === true) return { level: "CONDITIONAL", reason: `it holds if the build code of the proof library is honest (${PROOF_BUILD_ASSUMPTION})` }
-  return { level: "PROVEN" }
+  const { against, beside } = stepsSay(e, steps)
+  if (against.length > 0) return { level: "UNPROVEN", reason: `nothing is established: ${against.join("; ")}` }
+  const failed = beside.length === 0 ? null : `the run as a whole failed: ${beside.join("; ")}`
+  if (e.buildTrusted === true) return { level: "CONDITIONAL", reason: `it holds if the build code of the proof library is honest (${PROOF_BUILD_ASSUMPTION})${failed === null ? "" : `; ${failed}`}` }
+  return { level: "PROVEN", ...(failed === null ? {} : { reason: failed }) }
 }
 
 /** The reason of a judgement over no query at all: nothing was established. */
@@ -466,10 +529,10 @@ export function freshness(expected: ModuleHashes, evidence: ModuleHashes, source
 /** The definitions every report prints. PROVEN and UNPROVEN keep verify.ts's text verbatim. */
 export const CLAIM_LEVEL_DEFINITIONS: Readonly<Record<Judgement["level"], string>> = {
   PROVEN:
-    "a Lean theorem that exists in the built proof library, replayed through the kernel with everything it depends on outside the Lean toolchain, axioms within {propext, Classical.choice, Quot.sound}; it holds under the assumptions and hypotheses listed with it",
+    "a Lean theorem that exists in the built proof library, replayed through the kernel with everything it depends on outside the Lean toolchain, axioms within {propext, Classical.choice, Quot.sound}, in a run in which every step passed or failed only for other names, which the reason beside it then gives; it holds under the assumptions and hypotheses listed with it",
   CONDITIONAL:
     "a theorem that is checked as a PROVEN one is, in a run where the build code of the proof library was trusted (`--trust-proof-build`): that code could change what the check reads, so it holds if the code is honest (`a:proof-build` of the assumption register); never PROVEN",
-  UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx), or that the kernel replay did not check; never a claim",
+  UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx), or that the kernel replay did not check, or about which a step that failed or did not run says that nothing is established; never a claim",
   BOUNDED: "every query of the spec was answered unsat within depth N; a statement about inputs up to that bound, not a proof",
   TESTED: "K differential-testing cases agreed with the real TypeScript under run seed S, with no divergence and no harness failure; K counts agreeing cases only, never outside-the-model ones",
   REFUTED: "a counterexample confirmed by replay on the real TypeScript (or a divergence the oracle confirmed); the witness is recorded",
@@ -738,12 +801,15 @@ function modulesViolations(at: string, modules: unknown, nonEmpty: boolean): str
 }
 
 /** What a recorded theorem says of its build: the assumption is among those that it rests on. */
+/** What a recorded theorem says of the annotations that were not read. */
+const unreadOf = (record: Readonly<Record<string, unknown>>): { readonly unread?: readonly string[] } => (isStrArr(record.unread) ? { unread: record.unread } : {})
+
 const trustedBuild = (assumptions: unknown): { readonly buildTrusted?: true } => (Array.isArray(assumptions) && assumptions.includes(PROOF_BUILD_ASSUMPTION) ? { buildTrusted: true } : {})
 
 /** The re-judged level of a recorded top-level theorem, or undefined when its evidence is malformed (a shape problem reported elsewhere). */
-function rejudge(t: unknown): "PROVEN" | "CONDITIONAL" | "UNPROVEN" | undefined {
+function rejudge(t: unknown, steps: NotPassed): "PROVEN" | "CONDITIONAL" | "UNPROVEN" | undefined {
   if (!obj(t) || !Array.isArray(t.axioms) || !t.axioms.every((a) => typeof a === "string") || typeof t.kernelChecked !== "boolean") return undefined
-  return judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms: t.axioms as string[], ...trustedBuild(t.assumptions) }).level
+  return judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms: t.axioms as string[], ...trustedBuild(t.assumptions), ...unreadOf(t) }, steps).level
 }
 
 /**
@@ -754,6 +820,8 @@ function rejudge(t: unknown): "PROVEN" | "CONDITIONAL" | "UNPROVEN" | undefined 
 function declarationViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = []
   const theorems = Array.isArray(doc.theorems) ? doc.theorems : []
+  const steps = notPassed(arr(doc.steps))
+  const levelOf = (t: unknown): ReturnType<typeof rejudge> => rejudge(t, steps)
   const byName = new Map<string, { readonly i: number; readonly t: unknown }>()
   theorems.forEach((t, i) => {
     if (!obj(t) || typeof t.name !== "string") return
@@ -789,7 +857,7 @@ function declarationViolations(doc: Readonly<Record<string, unknown>>): string[]
       listed.add(`${i}\u0000${e.name}`)
       const about = obj(hit.t) && Array.isArray(hit.t.about) ? hit.t.about : []
       if (typeof row.id !== "string" || !about.includes(row.id)) out.push(`${here}: theorems[${hit.i}] is not about declaration ${JSON.stringify(row.id)}`)
-      const level = rejudge(hit.t)
+      const level = levelOf(hit.t)
       if (level === undefined) return
       if (e.status !== level) out.push(`${here}: ${JSON.stringify(e.status)} but theorems[${hit.i}] (${e.name}) is re-judged ${level}`)
       if (level === "PROVEN") provenRows.add(i)
@@ -819,9 +887,9 @@ function declarationViolations(doc: Readonly<Record<string, unknown>>): string[]
     built: count(rows, (r) => rowField(r, "build") === "built"),
     declarationsWithProvenTheorems: provenRows.size,
     theorems: theorems.length,
-    proven: count(theorems, (t) => rejudge(t) === "PROVEN"),
-    ...(theorems.some((t) => rejudge(t) === "CONDITIONAL") ? { conditional: count(theorems, (t) => rejudge(t) === "CONDITIONAL") } : {}),
-    unproven: count(theorems, (t) => rejudge(t) !== "PROVEN" && rejudge(t) !== "CONDITIONAL"),
+    proven: count(theorems, (t) => levelOf(t) === "PROVEN"),
+    ...(theorems.some((t) => levelOf(t) === "CONDITIONAL") ? { conditional: count(theorems, (t) => levelOf(t) === "CONDITIONAL") } : {}),
+    unproven: count(theorems, (t) => levelOf(t) !== "PROVEN" && levelOf(t) !== "CONDITIONAL"),
     theoremsAboutNoDeclaration: count(theorems, (t) => obj(t) && Array.isArray(t.about) && t.about.length === 0),
     theoremsWithExternalHypotheses: count(theorems, (t) => obj(t) && Array.isArray(t.hypotheses) && t.hypotheses.some((h) => obj(h) && h.kind === "external")),
   }
@@ -882,13 +950,14 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
   }
   if (!Array.isArray(doc.theorems)) out.push("theorems: missing or not an array")
   else {
+    const steps = notPassed(arr(doc.steps))
     doc.theorems.forEach((t, i) => {
       const at = `theorems[${i}]`
       if (!obj(t)) return void out.push(`${at}: not an object`)
       const axioms = Array.isArray(t.axioms) && t.axioms.every((a) => typeof a === "string") ? (t.axioms as string[]) : undefined
       if (axioms === undefined) return void out.push(`${at}.axioms: not a string array`)
       if (typeof t.kernelChecked !== "boolean") return void out.push(`${at}.kernelChecked: not a boolean`)
-      const judged = judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms, ...trustedBuild(t.assumptions) })
+      const judged = judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms, ...trustedBuild(t.assumptions), ...unreadOf(t) }, steps)
       if (t.status !== judged.level) {
         out.push(
           judged.level !== "PROVEN"
@@ -896,6 +965,7 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
             : `${at}: ${JSON.stringify(t.status)} but the evidence is PROVEN`,
         )
       }
+      if (t.status === judged.level && t.reason !== judged.reason) out.push(`${at}.reason: ${recorded(t.reason)} but the evidence says: ${judged.reason ?? "none"}`)
       if (!Array.isArray(t.boundaries) || !t.boundaries.every((b) => typeof b === "string")) out.push(`${at}.boundaries: not a string array`)
     })
   }
@@ -1424,8 +1494,9 @@ export function combineClaims(
   const project = obj(vdoc.project) ? vdoc.project : {}
   const modules = arr(project.modules).filter(obj).map((m) => ({ path: String(m.path), tsirHash: String(m.tsirHash) }))
   const moduleSet = new Set(modules.map((m) => m.path))
-  const steps = arr(vdoc.steps).filter(obj).map((s) => ({ step: String(s.step), status: String(s.status) }))
+  const steps = arr(vdoc.steps).filter(obj).map((s) => ({ step: String(s.step), status: String(s.status), ...(obj(s.only) ? { only: s.only } : {}) }))
   const stepMap = new Map(steps.map((s) => [s.step, s.status]))
+  const stepsNotPassed = notPassed(arr(vdoc.steps))
   const register = arr(vdoc.assumptions)
     .filter(obj)
     .map((a) => {
@@ -1546,12 +1617,13 @@ export function combineClaims(
       kernelChecked: t.kernelChecked === true,
       axioms: strs(t.axioms),
       ...trustedBuild(t.assumptions),
+      ...unreadOf(t),
     }
     const fid = theoremBoundaries(about, depsOf, fidelityOf)
     // verify judged `not-compared` and `fidelity-refuted` from its own DRT report; this document judges them from the one it combines.
     const own = strs(t.boundaries).filter((b) => b !== NOT_COMPARED_BOUNDARY && b !== FIDELITY_REFUTED_BOUNDARY)
     const boundaries = [...new Set([...own, ...fid, ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])])].sort(byString)
-    const j = headline([judgeTheorem(evidence)])
+    const j = headline([judgeTheorem(evidence, stepsNotPassed)])
     const claim: TheoremClaim = { ...j, evidence, ref: `verify:theorems[${i}]`, name: evidence.name, about, boundaries, assumed: [...new Set(strs(t.assumptions))].sort(byString) }
     for (const rid of claim.assumed) if (!registerKind.has(rid)) reasons.push(`theorems[${i}]: rests on ${rid}, which is not in the assumption register`)
     for (const id of about) {
@@ -1583,7 +1655,7 @@ export function combineClaims(
     if (d.spec?.headline.level === "REFUTED") reasons.push(`${d.id}: spec is REFUTED`)
     if (d.fidelity?.headline.level === "REFUTED") reasons.push(`${d.id}: fidelity is REFUTED`)
     for (const t of d.theorems) if (t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)) reasons.push(`${d.id}: theorem ${t.name} carries the boundary ${FIDELITY_REFUTED_BOUNDARY}`)
-    for (const t of d.theorems) if (t.headline.level !== "PROVEN") reasons.push(`${d.id}: theorem ${t.name} is ${t.headline.level}`)
+    for (const t of d.theorems) if (t.headline.level !== "PROVEN") reasons.push(`${d.id}: theorem ${t.name} is ${t.headline.level}${"reason" in t.headline ? `: ${t.headline.reason}` : ""}`)
   }
   findings.sort((a, b) => byString(a.id, b.id) || byString(a.kind, b.kind) || byString(a.detail, b.detail))
   for (const f of findings) reasons.push(`${f.id}: replay finding (${f.kind}): ${f.detail}`)
@@ -1902,6 +1974,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
   let previous: string | undefined
   const fidelityHeads = new Map<string, Judgement>()
   const depsOf = new Map<string, readonly string[]>()
+  const stepsNotPassed = notPassed(arr(doc.steps))
   doc.declarations.forEach((d, i) => {
     const at = `declarations[${i}]`
     if (!obj(d) || typeof d.id !== "string" || typeof d.module !== "string") return void out.push(`${at}: not an {id, module} record`)
@@ -1974,7 +2047,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(ev) || !Array.isArray(ev.axioms) || !ev.axioms.every((a) => typeof a === "string") || typeof ev.kernelChecked !== "boolean" || ev.name !== t.name) {
         return void out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
       }
-      pushAll(out, propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[], ...trustedBuild(t.assumed) })])))
+      pushAll(out, propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[], ...trustedBuild(t.assumed), ...unreadOf(ev) }, stepsNotPassed)])))
       const about = Array.isArray(t.about) && t.about.every((a) => typeof a === "string") ? (t.about as string[]) : undefined
       if (about === undefined) return void out.push(`${here}.about: not a string array`)
       if (!about.includes(d.id as string)) out.push(`${here}: not about declaration ${JSON.stringify(d.id)}`)

@@ -421,6 +421,8 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       const callee = all({ functions: [row(f), row(g, { divergences: 1 })], divergences: [divergence(g)] })
       expect(callee.boundaries).toEqual([["fidelity-refuted"], ["fidelity-refuted"]])
       expect(callee.text(false)).toContain("f_ok: PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in g ·")
+      // Nobody proved this one of the model either.
+      expect(callee.text(false)).toContain("g_sorry: UNPROVEN, REFUTED BY NODE in g (depends on sorryAx)")
       const caller = all({ functions: [row(f, { divergences: 1 })], notRun: [{ key: g, reason: "not exported" }], divergences: [divergence(f)] })
       expect(caller.boundaries).toEqual([["fidelity-refuted"], ["not-compared"]])
       expect(caller.node(g)).toEqual({ compared: "never", by: null, reason: "not exported" })
@@ -624,6 +626,12 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     unregistered.theorems[0]!.assumptions.push("a:nowhere")
     expect(validateReport(unregistered).join("\n")).toMatch(/not in the register/)
     expect(validateReport({ ...clone(), format: "tsl-report/2" }).join("\n")).toMatch(/format/)
+    // The names a failure is about: only of a step that failed, and of the kind that step has (T-P6-635).
+    for (const only of [{ proofs: ["P.a"] }, { files: ["a"] }, {}, null]) {
+      const named = clone()
+      Object.assign(named.steps[3]!, { only })
+      expect(validateReport(named).join("\n")).toContain("report.steps[3].only: not the names that the failures of this step can be about")
+    }
     const unreplayed = clone()
     unreplayed.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!.kernelChecked = false
     expect(validateReport(unreplayed).join("\n")).toMatch(/"PROVEN" but the kernel replay did not check it \(re-judged UNPROVEN\)/)

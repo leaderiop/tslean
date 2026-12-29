@@ -101,6 +101,10 @@ verify: verdict pass
 | audit | Replays every declaration through the kernel and refuses `sorry`, extra axioms and code the kernel never checked |
 | theorems | Lists every theorem, the TypeScript declaration it is about, and its status |
 
+When one of them fails, a theorem is `PROVEN` only if the failure is about something else
+that the report names, for example another theorem with `sorry`. Then its line says so.
+After any other failure no theorem is.
+
 The `assumptions` of a declaration are its own. A theorem also rests on those of
 every declaration it reaches, so each theorem has a row with all of them, the
 same as in the JSON report. For example,

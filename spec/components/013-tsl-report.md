@@ -806,13 +806,15 @@ recorded evidence of every theorem (§6).
 
 - **PROVEN**: the kernel replay passed and the axioms that the theorem reaches
   (what `#print axioms` prints) are within {`propext`, `Classical.choice`, `Quot.sound`}.
-  It holds under the hypotheses and assumptions listed with it.
+  It holds under the hypotheses and assumptions listed with it. No step of the
+  run says anything against it (below).
 - **CONDITIONAL**: as PROVEN, in a run where the build code of the proof library
   was trusted (`--trust-proof-build`, §1.2). It rests on `a:proof-build`, is never
   counted as proven, and `summary.conditional` counts it (the key is there only when
   there is one).
 - **UNPROVEN**: anything else (`sorryAx`, a local `axiom`, the auxiliary
-  axiom of `native_decide` / `decide +native`, a failed replay). Never a
+  axiom of `native_decide` / `decide +native`, a failed replay, or a step that
+  failed or did not run and does not say for whom). Never a
   claim; the theorems step fails with `UNPROVEN: depends on <axioms>` (the
   judgement's reason) for each theorem resting on a disallowed axiom, and
   with the replay's own failure when the replay rejects anything.
@@ -822,6 +824,28 @@ recorded evidence of every theorem (§6).
   This report states PROVEN and UNPROVEN for theorems and ASSUMED for the
   register (§4); it never prints PROVEN for a property resting on bounded or
   tested evidence.
+
+**A step that failed or did not run (T-P6-635).** What is read of a theorem is only as
+good as the run: when the compiled file of a function was changed, the kernel
+accepts a theorem about another one. So such a step takes PROVEN and CONDITIONAL from
+every theorem of the run, unless each of its failures belongs to a name. These do,
+and nothing else; a kind of failure that is not in this list belongs to none:
+
+| Step | Failure | Who loses the level |
+| --- | --- | --- |
+| extract | an annotation that was not read (`TSL-E260`, `TSL-E262`, `TSL-E263`) above an extracted function | each theorem whose statement or proof reaches that function, through anything (a caller, another name for it, a lemma): Lean follows the constants, and takes functions that call each other as one |
+| audit | an axiom that the proof library declares; a declaration of it that depends on an axiom that is not allowed; the word `sorry`, `admit`, `axiom` or `native_decide` in the source of one of these | that declaration and what depends on it: these have the axiom among their own |
+| theorems | a theorem that depends on an axiom that is not allowed | that theorem |
+
+An annotation that is attached to no extracted function (`TSL-E261`), and one whose
+function is not in Lean, belong to none. The step has the names in `only`: `{ "declarations": [ids] }` for extract, `{ "proofs": [Lean
+names] }` for the other two. The key is there only when every failure of the step has one. A theorem of a run with such an annotation has in `unread` those of
+the functions that it reaches; without the key nobody followed it, and it loses the level.
+
+A theorem has its `reason` beside its `status` when it is not PROVEN, and also when it is and
+a step failed for others: `the run as a whole failed: the step audit failed for P.a`. The text on the screen
+and the digest (`reasons`) have it too. The verdict and the exit code do not depend on any of this: a step
+failed, so they are `fail` and 1.
 
 **The proof library's own declarations** are those declared in its modules
 (by module, so private ones and ones outside its namespace count). They are
@@ -1078,7 +1102,7 @@ register entry `b:not-compared` gives the reason.
 **What Node refutes (T-P6-607).** `boundaries` holds `fidelity-refuted` when a declaration that the theorem is about, or that
 one of these reaches over `deps`, is `refuted` (§2.3). The theorem still holds of the Lean model, so its `status` does not
 change, and the model is wrong about the program: the verdict of the report is `fail`, with every step passed. The printed row
-is `PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in <functions>`, and the last line says of how many theorems Node refutes
+is `PROVEN OF THE LEAN MODEL ONLY, REFUTED BY NODE in <functions>` (beside UNPROVEN only `, REFUTED BY NODE in <functions>`), and the last line says of how many theorems Node refutes
 something. With `--gate` too, one line for each refuted declaration names the divergence and the theorems that rest on it. Where
 none does, the report passes, and the command fails under `--gate` only.
 
@@ -1360,7 +1384,7 @@ The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
 sha256 and byte size, both without the line `project.auditProgram` (equal
 digests mean reports that are byte-identical but for it), and its
 claim-level content in reviewable form: the verdict, the step statuses, the
-summary, every theorem's status and the register's ids with their kinds.
+summary, every theorem's status, its reason where it has one (`reasons`, §3), and the register's ids with their kinds.
 `packages/cli/test/verify.test.ts` compares the digest of the corpus report
 with the golden `packages/cli/test/golden/corpus.report.digest.json`
 (regenerated explicitly with `pnpm ts-lean verify --gate --report

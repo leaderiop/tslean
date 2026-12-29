@@ -196,6 +196,8 @@ it("ts-lean verify with a file of TsLean that another source gave: it does not p
   const run = verify()
   expect(run.code, run.stdout + run.stderr).toBe(1)
   expect(run.stdout).toContain("verify: verdict fail")
+  expect(run.stdout).toContain("P.t: UNPROVEN (nothing is established: the step audit failed) · rests on")
+  expect(run.stdout).not.toContain("P.t: PROVEN")
   expect(run.stdout).toContain(`${NUM}.olean is not the file that the build of TsLean.Num made`)
   // What it says to do, and then the proof fails by itself.
   const folder = / Remove (.*), then start verify again/.exec(run.stdout)?.[1] ?? ""

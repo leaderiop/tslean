@@ -19,6 +19,21 @@ export interface ReportFailure {
   readonly ts: readonly { readonly decl: string; readonly file: string; readonly line: number; readonly column: number }[]
 }
 
+/** What the failures of a step are about, when each belongs to a name (T-P6-635): declarations of the program (`extract`), or of the
+ * proof library, by their Lean names (`audit`, `theorems`). Only the kinds of failure that are written out where they are found belong
+ * to one. With any other failure the step has none of this, and then it says something about every theorem. */
+export interface Only {
+  readonly declarations?: readonly string[]
+  readonly proofs?: readonly string[]
+}
+
+/** {@link Only} of a step, from the names that each of its failures belongs to (`null`: to none). */
+export function onlyOf(kind: keyof Only, owners: readonly (readonly string[] | null)[]): { readonly only?: Only } {
+  const names = owners.flatMap((each) => each ?? [])
+  if (owners.length === 0 || owners.some((each) => each === null || each.length === 0)) return {}
+  return { only: { [kind]: [...new Set(names)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) } }
+}
+
 /** What one step did. `value` is what the next step reads (`null`: it has no
  * usable result, which is what makes the steps after it skip). */
 export interface StepOutcome<T> {
@@ -29,6 +44,8 @@ export interface StepOutcome<T> {
   readonly value: T | null
   /** Of a failed build: what Lean gave up on, by TSIR id, with its message (T-P6-448). The steps go on without it. */
   readonly gaveUp?: ReadonlyMap<string, string>
+  /** Of a failed step whose every failure belongs to a name. */
+  readonly only?: Only
 }
 
 export function step<T = never>(name: StepName, status: StepStatus, detail: string, failures: readonly ReportFailure[] = [], value: T | null = null): StepOutcome<T> {
@@ -50,8 +67,8 @@ export interface StepPlan<X, T, B> {
   build(translated: T): StepOutcome<B> | Promise<StepOutcome<B>>
   /** Only when the build passed. Asynchronous when it yields to the event loop after a blocking `lake` call (T-RUN-13). */
   audit(translated: T, built: B): StepOutcome<unknown> | Promise<StepOutcome<unknown>>
-  /** Only when the build passed (after `audit`). */
-  theorems(translated: T, built: B): StepOutcome<unknown>
+  /** Only when the build passed (after `audit`). `before`: the steps up to here, on which each theorem rests (T-P6-635). */
+  theorems(translated: T, built: B, before: readonly StepOutcome<unknown>[]): StepOutcome<unknown>
 }
 
 /** Runs the five steps in order, once (spec 013 §1.2); the skip rule:
@@ -97,5 +114,5 @@ export async function runSteps<X, T, B>(plan: StepPlan<X, T, B>): Promise<readon
     return [extracted, translated, built, skipped("audit", "the build did not pass"), skipped("theorems", "the build did not pass, so no theorem can be read from the environment")]
   }
   const audited = await plan.audit(translation, built.value)
-  return [extracted, translated, built, audited, plan.theorems(translation, built.value)]
+  return [extracted, translated, built, audited, plan.theorems(translation, built.value, [extracted, translated, built, audited])]
 }

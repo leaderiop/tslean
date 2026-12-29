@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { pendingWarning } from "@ts-lean/drt"
 
 import { HASH_A, STOP, build, combine, plain, resum, world } from "./support/claims-world.ts"
+import type { TheoremEvidence } from "../src/claims.ts"
 import type { World } from "./support/claims-world.ts"
 
 import {
@@ -24,6 +25,8 @@ import {
   judgeFidelity,
   judgeSpec,
   judgeTheorem,
+  VERIFY_STEPS,
+  notPassed,
   theoremBoundaries,
   type FidelityEvidence,
   type Judgement,
@@ -39,8 +42,12 @@ const bounded = (query: "spec" | "no-fail", depth: number): QueryEvidence => ({ 
 const unknown = (query: "spec" | "no-fail", reason: string): QueryEvidence => ({ query, tier: "unknown", reason })
 const cex = (query: "spec" | "no-fail", r: Partial<ReplayOutcome> = {}): QueryEvidence => ({ query, tier: "counterexample", replay: replay(r) })
 
+/** The steps of a run, each passed but for `over`. */
+const stepsOf = (over: Readonly<Record<string, string>> = {}): { step: string; status: string; only?: unknown }[] => VERIFY_STEPS.map((step) => ({ step, status: over[step] ?? "pass" }))
+const failedOnly = (step: string, only: unknown): ReturnType<typeof stepsOf> => stepsOf({ [step]: "fail" }).map((s) => (s.step === step ? { ...s, only } : s))
+
 describe("judgeTheorem", () => {
-  const t = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms })
+  const t = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms }, [])
   it("is PROVEN for a kernel-checked theorem on allowed axioms only", () => {
     expect(t([])).toEqual({ level: "PROVEN" })
     expect(t(["propext", "Classical.choice", "Quot.sound"])).toEqual({ level: "PROVEN" })
@@ -55,10 +62,58 @@ describe("judgeTheorem", () => {
     expect(t(["propext"], false)).toEqual({ level: "UNPROVEN", reason: "the kernel replay did not check it" })
   })
   it("is CONDITIONAL, never PROVEN, when the code of the proof library was trusted; UNPROVEN stays UNPROVEN (T-P6-472)", () => {
-    const trusted = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms, buildTrusted: true })
+    const trusted = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms, buildTrusted: true }, [])
     expect(trusted(["propext"])).toEqual({ level: "CONDITIONAL", reason: "it holds if the build code of the proof library is honest (a:proof-build)" })
     expect(trusted(["sorryAx"]).level).toBe("UNPROVEN")
     expect(trusted(["propext"], false).level).toBe("UNPROVEN")
+  })
+  const NOTHING = "nothing is established: "
+  const WHOLE = "the run as a whole failed: "
+  const judged = (steps: readonly unknown[], over: Partial<TheoremEvidence> = {}) => judgeTheorem({ name: "T", kernelChecked: true, axioms: [], ...over }, notPassed(steps))
+  it.each(VERIFY_STEPS)("is UNPROVEN when the step %s failed, did not run or is not recorded, also with a trusted build (T-P6-635)", (step) => {
+    for (const over of [{}, { buildTrusted: true as const }, { unread: [] }]) {
+      expect(judged(stepsOf({ [step]: "fail" }), over)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step ${step} failed` })
+      expect(judged(stepsOf({ [step]: "skipped" }), over)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step ${step} did not run` })
+      expect(judged(stepsOf().filter((s) => s.step !== step), over)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step ${step} did not run` })
+    }
+    // A record that says both, and one that is no record.
+    expect(judged([...stepsOf({ [step]: "fail" }), { step, status: "pass" }]).level).toBe("UNPROVEN")
+    expect(judged([null, 7, ...stepsOf({ [step]: "PASS" })]).level).toBe("UNPROVEN")
+  })
+  it("names three of many names, and how many more there are (T-P6-635)", () => {
+    expect(judged(failedOnly("audit", { proofs: ["a", "b", "c", "d", "e"] })).reason).toBe(`${WHOLE}the step audit failed for a, b, c and 2 more`)
+    expect(judged(failedOnly("audit", { proofs: ["a", "b", "c", "d", "T"] })).level).toBe("UNPROVEN")
+  })
+  it("names every step that did not pass, and says first what is wrong with the theorem itself (T-P6-635)", () => {
+    const steps = stepsOf({ build: "fail", audit: "skipped", theorems: "skipped" })
+    expect(judged(steps)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step build failed; the step audit did not run; the step theorems did not run` })
+    expect(judged(steps, { axioms: ["sorryAx"] })).toEqual({ level: "UNPROVEN", reason: "depends on sorryAx" })
+  })
+  it("keeps its level beside a failure that is about other names only, and says that the run failed (T-P6-635)", () => {
+    for (const step of ["audit", "theorems"]) {
+      const steps = failedOnly(step, { proofs: ["P.bad", "P.worse"] })
+      expect(judged(steps)).toEqual({ level: "PROVEN", reason: `${WHOLE}the step ${step} failed for P.bad, P.worse` })
+      expect(judged(steps, { buildTrusted: true })).toEqual({ level: "CONDITIONAL", reason: `it holds if the build code of the proof library is honest (a:proof-build); ${WHOLE}the step ${step} failed for P.bad, P.worse` })
+      expect(judged(steps, { name: "P.bad" })).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step ${step} failed for P.bad, P.worse` })
+    }
+    const unread = failedOnly("extract", { declarations: ["v:a.ts#f", "v:a.ts#g"] })
+    expect(judged(unread, { unread: [] })).toEqual({ level: "PROVEN", reason: `${WHOLE}the step extract failed for v:a.ts#f, v:a.ts#g` })
+    expect(judged(unread, { unread: ["v:a.ts#g"] })).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step extract failed for v:a.ts#g, which this reaches` })
+    // Nobody followed what the theorem reaches.
+    expect(judged(unread)).toEqual({ level: "UNPROVEN", reason: `${NOTHING}the step extract failed for v:a.ts#f, v:a.ts#g, and whether this reaches it is not known` })
+  })
+  it.each<readonly [string, readonly unknown[]]>([
+    ["the names of another step", failedOnly("audit", { declarations: ["v:a.ts#f"] })],
+    ["the names of another step, of the extraction", failedOnly("extract", { proofs: ["P.bad"] })],
+    ["names beside a step that has none", failedOnly("build", { proofs: ["P.bad"] })],
+    ["names of a kind that nobody listed", failedOnly("audit", { proofs: ["P.bad"], files: ["x"] })],
+    ["no name", failedOnly("audit", { proofs: [] })],
+    ["a name that is no text", failedOnly("audit", { proofs: [7] })],
+    ["names of a step that did not run", failedOnly("audit", { proofs: ["P.bad"] }).map((s) => (s.step === "audit" ? { ...s, status: "skipped" } : s))],
+    ["the step twice", [...failedOnly("audit", { proofs: ["P.bad"] }), { step: "audit", status: "fail" }]],
+    ["another step that failed for all", failedOnly("audit", { proofs: ["P.bad"] }).map((s) => (s.step === "theorems" ? { ...s, status: "fail" } : s))],
+  ])("is UNPROVEN beside a record with %s (T-P6-635)", (_, steps) => {
+    expect(judged(steps, { unread: [] })).toMatchObject({ level: "UNPROVEN", reason: expect.stringContaining(NOTHING) })
   })
 })
 
@@ -271,7 +326,7 @@ const verifyDoc = (over: Record<string, unknown> = {}, project: Record<string, u
   format: "tsl-report/1",
   verdict: "pass",
   project: { modules: [{ path: "a.ts", tsirHash: H("a") }], claimLevels: { ...CLAIM_LEVEL_DEFINITIONS }, ...project },
-  steps: [],
+  steps: stepsOf(),
   theorems: [theorem()],
   declarations: [declRow("d1", [{ name: "T", status: "PROVEN" }]), declRow("d2")],
   summary: { ...SUMMARY },
@@ -306,10 +361,31 @@ describe("claimInvariants: tsl-report/1", () => {
     expect(claimInvariants(docOf([theorem({ status: "TESTED" })])).filter((v) => v.startsWith("theorems["))).toHaveLength(1)
   })
   it("accepts UNPROVEN where the evidence is rejected", () => {
-    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN", axioms: ["sorryAx"] })]))).toEqual([])
+    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN", axioms: ["sorryAx"], reason: "depends on sorryAx" })]))).toEqual([])
+  })
+  it("rejects PROVEN and CONDITIONAL beside a step that did not pass, and a reason that is not the one of the evidence (T-P6-635)", () => {
+    const reason = "nothing is established: the step audit failed"
+    const over = { steps: stepsOf({ audit: "fail" }), verdict: "fail" }
+    expect(claimInvariants(docOf([theorem()], over))).toEqual([
+      `theorems[0]: "PROVEN" but ${reason} (re-judged UNPROVEN)`,
+      'declarations[0].theorems[0]: "PROVEN" but theorems[0] (T) is re-judged UNPROVEN',
+      "summary.declarationsWithProvenTheorems: recorded 1, re-judged 0",
+      "summary.proven: recorded 1, re-judged 0",
+      "summary.unproven: recorded 0, re-judged 1",
+    ])
+    expect(claimInvariants(docOf([theorem({ status: "CONDITIONAL", assumptions: ["a:proof-build"] })], over))[0]).toBe(`theorems[0]: "CONDITIONAL" but ${reason} (re-judged UNPROVEN)`)
+    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN", reason })], over))).toEqual([])
+    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN" })], over))).toEqual([expect.stringMatching(/^theorems\[0\]\.reason: .* but the evidence says: nothing is established: the step audit failed$/)])
+    expect(claimInvariants(docOf([theorem({ reason })]))).toEqual([expect.stringMatching(/^theorems\[0\]\.reason: .* but the evidence says: none$/)])
+    // A kept PROVEN without the word that the run failed, and one of an unread annotation that its proof reaches.
+    const others = { steps: failedOnly("audit", { proofs: ["P.bad"] }), verdict: "fail" }
+    expect(claimInvariants(docOf([theorem({ reason: "the run as a whole failed: the step audit failed for P.bad" })], others))).toEqual([])
+    expect(claimInvariants(docOf([theorem()], others))).toEqual([expect.stringMatching(/^theorems\[0\]\.reason: .* the step audit failed for P\.bad$/)])
+    const unread = { steps: failedOnly("extract", { declarations: ["d1"] }), verdict: "fail" }
+    expect(claimInvariants(docOf([theorem({ unread: ["d1"] })], unread))[0]).toBe('theorems[0]: "PROVEN" but nothing is established: the step extract failed for d1, which this reaches (re-judged UNPROVEN)')
   })
   it("a theorem that rests on a:proof-build is CONDITIONAL, counted apart, and in no document PROVEN (T-P6-472)", () => {
-    const trusted = (status: string) => theorem({ status, assumptions: ["a:proof-build"] })
+    const trusted = (status: string) => theorem({ status, assumptions: ["a:proof-build"], ...(status === "CONDITIONAL" ? { reason: "it holds if the build code of the proof library is honest (a:proof-build)" } : {}) })
     const counts = { ...SUMMARY, proven: 0, unproven: 0, declarationsWithProvenTheorems: 0 }
     expect(claimInvariants(docOf([trusted("CONDITIONAL")], { summary: { ...counts, conditional: 1 } }))).toEqual([])
     expect(claimInvariants(docOf([trusted("PROVEN")]))[0]).toBe('theorems[0]: "PROVEN" but it holds if the build code of the proof library is honest (a:proof-build) (re-judged CONDITIONAL)')
@@ -344,7 +420,7 @@ describe("claimInvariants: tsl-report/1", () => {
 describe("claimInvariants: tsl-report/1 per-declaration statuses and summary (T-CLAIM-06)", () => {
   const rich = () => {
     const T = theorem({ name: "T", about: ["d1"] })
-    const U = theorem({ name: "U", status: "UNPROVEN", axioms: ["sorryAx"], about: ["d1", "d2"], hypotheses: [{ kind: "premise" }, { kind: "external" }] })
+    const U = theorem({ name: "U", status: "UNPROVEN", reason: "depends on sorryAx", axioms: ["sorryAx"], about: ["d1", "d2"], hypotheses: [{ kind: "premise" }, { kind: "external" }] })
     const W = theorem({ name: "W", about: [] })
     return verifyDoc({
       theorems: [T, U, W],
@@ -440,6 +516,7 @@ describe("claimInvariants: tsl-report/1 per-declaration statuses and summary (T-
     expect(
       edit((d) => {
         d.theorems[1].axioms = ["propext"]
+        delete d.theorems[1].reason
         d.theorems[1].status = "PROVEN"
         d.declarations[0].theorems[1].status = "PROVEN"
         d.declarations[1].theorems[0].status = "PROVEN"
@@ -919,14 +996,14 @@ describe("combineClaims: every level of every property", () => {
     const trusted = (about: string[]) =>
       build((w) => {
         const row = w.verify.declarations.find((d: any) => d.id === "v:a.ts#f")
-        Object.assign(w.verify.theorems[0], { status: "CONDITIONAL", about, assumptions: ["a:1", "a:proof-build"] })
+        Object.assign(w.verify.theorems[0], { status: "CONDITIONAL", reason: "it holds if the build code of the proof library is honest (a:proof-build)", about, assumptions: ["a:1", "a:proof-build"] })
         row.theorems = about.length === 0 ? [] : [{ name: "thm_f", status: "CONDITIONAL" }]
         w.verify.assumptions.push({ id: "a:proof-build", kind: "proof-build", level: "ASSUMED", modules: ["a.ts", "b.ts"], decls: [] })
         Object.assign(w.verify.summary, { proven: 0, conditional: 1, declarationsWithProvenTheorems: 0, theoremsAboutNoDeclaration: about.length === 0 ? 1 : 0 })
       })
     const about = trusted(["v:a.ts#f"])
     expect(decl(about, "v:a.ts#f").theorems[0].headline.level).toBe("CONDITIONAL")
-    expect(about.verdictReasons).toEqual([reason, "v:a.ts#f: theorem thm_f is CONDITIONAL"])
+    expect(about.verdictReasons).toEqual([reason, "v:a.ts#f: theorem thm_f is CONDITIONAL: it holds if the build code of the proof library is honest (a:proof-build)"])
     expect(claimInvariants(plain(about))).toEqual([])
     // A theorem that leaves the assumption out would be read as PROVEN: the register says that it rests on it.
     const left = plain(about)

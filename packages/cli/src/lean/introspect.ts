@@ -53,12 +53,36 @@ const anyText = (s: string): string => `"${s.replace(/\p{Surrogate}/gu, "\ufffd"
  * generated library's name: `TsLeanCorpus` for the corpus, T-P2-43).
  * `imports` are the modules read: the whole library, or those of it that were
  * built (T-P6-317). `refused`: {@link IntrospectionRequest.refused}. */
-export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root], refused: readonly string[] = []): string {
+export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus", imports: readonly string[] = [root], refused: readonly string[] = [], followed: readonly string[] = []): string {
+  const libraries = `TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]`
   return `#eval TslInspect.reporting fun report => do
   ${askedLean(proofLib, corpusNames, root, refused)}
-  TslVerifyIntrospect.run (← TslInspect.libraries #[${[...(proofLib === null ? [] : [proofLib]), ...imports].map((m) => `${lit(m)}.toName`).join(", ")}]) none report
+${followed.length === 0 ? `  TslVerifyIntrospect.run (← ${libraries}) none report` : `  let env ← ${libraries}\n  TslVerifyIntrospect.run env none report\n${reachedLean(followed, "  ")}`}
 `
 }
+
+/** Which of the declarations `followed` each theorem of the proof library reaches, by its statement or its proof (T-P6-635). Nothing when
+ * the environment \`env\` does not have one of them: then nobody can say. */
+export const reachedLean = (followed: readonly string[], indent: string): string =>
+  [
+    `let followed := #[${followed.map((name) => `${lit(name)}.toName`).join(", ")}]`,
+    "if followed.all env.contains then",
+    "  let outside := TslKernelAudit.outsideDecls env (← TslKernelAudit.toolchainModules env)",
+    // Functions that call each other are one constant in Lean, `f.mutual`, and `f` does not name `g`. So who reaches one of them, or
+    // what Lean made of one, reaches each of them.
+    "  let groupOf := fun (f : Lean.Name) => match env.find? f with",
+    "    | some (.defnInfo d) => f :: d.all",
+    "    | some (.opaqueInfo d) => f :: d.all",
+    "    | _ => [f]",
+    "  let groups := followed.map fun f => (f, groupOf f)",
+    "  let partOf := fun (c f : Lean.Name) => c == f || (f.isPrefixOf (Lean.privateToUserName c) && env.getModuleIdxFor? c == env.getModuleIdxFor? f)",
+    "  for (n, ci) in env.constants.toList do",
+    "    if ci matches .thmInfo _ then",
+    "      if TslVerifyIntrospect.inProofLib env n then",
+    "        let all := (TslKernelAudit.closureOutside outside [n]).toList",
+    "        let reached := (groups.filter fun (_, group) => all.any fun (c, _) => group.any (partOf c)).map (·.1)",
+    '        report s!"TSL_REACHED {(Lean.Json.mkObj [("theorem", Lean.Json.str n.toString), ("followed", TslVerifyIntrospect.strs reached)]).compress}"',
+  ].map((line) => `${indent}${line}`).join("\n")
 
 /** What one run is asked, for `TslVerifyIntrospect.run`: a line of its `do`. */
 export const askedLean = (proofLib: string | null, corpusNames: readonly string[], root: string, refused: readonly string[] = []): string =>
@@ -850,6 +874,9 @@ export interface IntrospectedTheorem {
   /** The statement with every argument and type written out, when it hides something. */
   readonly full: string | null
   readonly statement: string
+  /** Of the declarations {@link IntrospectionRequest.followed}, those that the statement or the proof reaches, through anything. Absent:
+   * none was asked for, or nobody can say. */
+  readonly followed?: readonly string[]
 }
 
 export interface IntrospectedDecl {
@@ -907,7 +934,8 @@ export function parseIntrospection(report: readonly string[]): Introspection {
   const decls: IntrospectedDecl[] = []
   const hypotheses: IntrospectedHypDef[] = []
   const kernels: IntrospectedKernel[] = []
-  const lists: Readonly<Record<string, unknown[]>> = { TSL_THEOREM: theorems, TSL_DECL: decls, TSL_HYP: hypotheses, TSL_KERNEL: kernels }
+  const reached: { readonly theorem: string; readonly followed: readonly string[] }[] = []
+  const lists: Readonly<Record<string, unknown[]>> = { TSL_THEOREM: theorems, TSL_DECL: decls, TSL_HYP: hypotheses, TSL_KERNEL: kernels, TSL_REACHED: reached }
   const names: string[] = []
   for (const line of report) {
     const space = line.indexOf(" ")
@@ -921,7 +949,9 @@ export function parseIntrospection(report: readonly string[]): Introspection {
   }
   // Exactly one replay result, or none is claimed.
   const kernel: IntrospectedKernel = kernels.length === 1 ? kernels[0]! : { ok: false, checked: 0, error: `expected one kernel replay result, got ${kernels.length}` }
-  return { kernel, theorems, decls, hypotheses, lookalikes: parseAudits(names).findings }
+  const followedBy = new Map(reached.map((r) => [r.theorem, r.followed]))
+  const all = theorems.map((t): IntrospectedTheorem => (followedBy.has(t.name) ? { ...t, followed: followedBy.get(t.name)! } : t))
+  return { kernel, theorems: all, decls, hypotheses, lookalikes: parseAudits(names).findings }
 }
 
 /** The introspection did not run to completion: the last lines of what Lean printed. */
@@ -937,6 +967,8 @@ export interface IntrospectionRequest {
   /** The declarations of the program that are not in Lean, because the front end or the translator refused them or Lean gave up on them:
    * each by the Lean name that it would have, without `«»`. */
   readonly refused?: readonly string[]
+  /** The declarations, by their Lean names, of which each theorem says whether it reaches them. */
+  readonly followed?: readonly string[]
   /** The generated library's root namespace. */
   readonly root: string
   /** The modules of the generated library to read (default: all of it, through its root module). */
@@ -948,7 +980,7 @@ export interface IntrospectionRequest {
  * its report is read (`inspect.ts`); a failing run, or one whose report is not
  * whole, is `{ failure }` (the last five output lines). */
 export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
-  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports, request.refused), library: JUDGE })
+  const run = tc.inspect(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root, request.imports, request.refused, request.followed), library: JUDGE })
   if (run.exit === 0 && run.report !== null) return parseIntrospection(run.report)
   const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n").trim()
   return { failure: text === "" ? `the report is not whole (exit ${run.exit})` : text.split("\n").slice(-5).join(" | ") }

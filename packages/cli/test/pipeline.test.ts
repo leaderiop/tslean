@@ -1100,7 +1100,7 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     expect(claimed.status).toBe("UNPROVEN")
     expect(claimed.axioms).toContain("sorryAx")
     expect(claimed.about).toEqual(["v:index.ts#double"])
-    expect(report.theorems.find((t) => t.name === "ProjProofs.int_add_comm_ok")).toMatchObject({ status: "PROVEN", about: [] })
+    expect(report.theorems.find((t) => t.name === "ProjProofs.int_add_comm_ok")).toMatchObject({ status: "UNPROVEN", reason: "nothing is established: the step audit failed", about: [] })
     expect(report.declarations.find((d) => d.id === "v:index.ts#double")!.theorems).toEqual([{ name: "ProjProofs.double_two_claimed", status: "UNPROVEN" }])
     for (const name of ["by_axiom", "by_native", "by_decide_native", "by_implemented_by", "by_decidable_hack", "uses_bad"]) {
       expect(report.theorems.find((t) => t.name === `ProjProofs.${name}`)?.status, name).toBe("UNPROVEN")

@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@ts-lean/tsir"
+import type { Diagnostic, TsirModule } from "@ts-lean/tsir"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 import { NoResult } from "./defects.ts"
@@ -9,6 +9,17 @@ const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E2
 /** The `//@` annotations of a program that the front end could not read or attach, each with its reason. None of the annotations of
  * a function with one of them counts: a part of a specification would read as the whole. */
 export const unreadAnnotations = (program: ExtractResult["program"]): readonly Diagnostic[] => program.diagnostics.filter((d) => SPEC_CODES.has(d.code))
+
+/** The functions whose annotation `d` is about: the first below it, which is every instance of a generic one. `null` when nobody can
+ * say: the annotation is attached to no extracted function (`TSL-E261`), or the diagnostic names another one. */
+export function annotatedBy(modules: readonly TsirModule[], d: Diagnostic): readonly string[] | null {
+  if (d.code === "TSL-E261") return null
+  const below = (modules.find((m) => m.path === d.span.file)?.functions ?? []).filter((f) => f.span.start > d.span.start)
+  const first = Math.min(...below.map((f) => f.span.start))
+  const found = below.filter((f) => f.span.start === first)
+  const named = /\b(?:on|of) `([^`]+)`/.exec(d.message)?.[1]
+  return found.length === 0 || (named !== undefined && !found.some((f) => f.name === named)) ? null : found.map((f) => f.id)
+}
 
 /** An extraction as the CLI reads it: the front's result, plus the candidate schema input domains of the project's
  * functions (`schemaInputDomains`, T-P5-07) and the names in the export lists of its modules (T-P6-643), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps

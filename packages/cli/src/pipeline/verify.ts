@@ -2,19 +2,21 @@ import { idName, pushAll } from "@ts-lean/tsir"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
-import { judgeTheorem } from "../claims.ts"
+import { judgeTheorem, notPassed } from "../claims.ts"
+import type { TheoremEvidence } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
 import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
-import type { FileMarks, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
+import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
 import { byString, relative, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import type { SourceIndex } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
-import { runSteps, step } from "./steps.ts"
+import { onlyOf, runSteps, step } from "./steps.ts"
 import type { ReportFailure, StepOutcome, StepPlan } from "./steps.ts"
 import type { ExtractedTsir, ForeignProofs, TranslatedLean, VerifyTarget } from "./target.ts"
 
@@ -24,6 +26,15 @@ import type { ExtractedTsir, ForeignProofs, TranslatedLean, VerifyTarget } from 
  * (D-08 / T-CLAIM-02): the report assembler turns evidence into the report. */
 
 export const EMPTY_MANIFEST: GoldenManifest = { goldenVersion: "", schemaVersion: "", source: "", scope: "", modules: [], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] }
+
+/** The words of a source that leave something unproved, as an axiom that Lean then names (`source-scan.ts`). */
+const AXIOM_WORDS: ReadonlySet<string> = new Set(["axiom", "sorry", "admit", "native_decide"].map((word) => `forbidden Lean token ${JSON.stringify(word)}`))
+
+/** What the level of a theorem is judged by. */
+export function evidenceOf(t: IntrospectedTheorem, intro: Pick<Introspection, "kernel">, index: SourceIndex, trusted: boolean): TheoremEvidence {
+  const unread = t.followed?.map((lean) => entryOf(index, lean)?.tsirId ?? lean).sort(byString)
+  return { name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}), ...(unread === undefined ? {} : { unread }) }
+}
 
 export interface VerifyEvidence {
   /** Exactly the five, in order, details relativized. */
@@ -137,6 +148,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   let auditProgram: VerifyEvidence["auditProgram"] = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
+  /** The declarations with an annotation that was not read, where the failure of the extraction is about these alone. */
+  let unread: readonly string[] = []
   const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
   const tsOf = (about: readonly string[]): ReportFailure["ts"] => {
     const ts = about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
@@ -158,11 +171,14 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     return read
   }
 
-  const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): Pick<IntrospectionRequest, "corpusNames" | "refused" | "root"> => {
+  const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): Pick<IntrospectionRequest, "corpusNames" | "refused" | "root" | "followed"> => {
     const maps = translated.maps.filter((m) => wanted === null || wanted.has(translated.leanModules.get(m.module)!))
     // Also those of the modules that are not read: a reader of the report has all of them before him.
     const refused = translated.maps.flatMap((m) => m.refused.flatMap(({ tsirId }) => (tsirId === null ? [] : [`${translated.leanModules.get(m.module)!}.${idName(tsirId)}`])))
-    return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), refused: [...new Set(refused)].sort(byString), root: layout.leanRoot }
+    const lean = unread.map((id) => translated.maps.flatMap((m) => m.entries).find((e) => e.tsirId === id)?.lean)
+    // One that is not in Lean cannot be followed, and what stands for it in its callers is not known here.
+    const followed = lean.every((name) => name !== undefined) ? lean : []
+    return { corpusNames: maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), refused: [...new Set(refused)].sort(byString), root: layout.leanRoot, ...(followed.length === 0 ? {} : { followed }) }
   }
   /** The audits and the introspection in one run (T-P6-424), or `null`: then each is asked for alone. */
   const verdict = async (translated: TranslatedLean): Promise<Verdict | null> => {
@@ -182,7 +198,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
 
   const plan: StepPlan<ExtractedTsir, TranslatedLean, Built> = {
     translateNeedsExtract: target.translateNeedsExtract,
-    extract: () => target.extract(),
+    async extract() {
+      const extracted = await target.extract()
+      unread = extracted.only?.declarations ?? []
+      return extracted
+    },
     translate: (extracted, gaveUp) => target.translate(extracted, gaveUp),
     // 3. build.
     async build(translated) {
@@ -316,6 +336,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     async audit(_translated, built) {
       const intro = "failure" in built.introspection ? null : built.introspection
       const failures: ReportFailure[] = []
+      /** The declaration of the proof library that a failure is about. This is the whole list (T-P6-635): an axiom that is not allowed, a
+       * declaration that depends on one, and the word in the source that makes one, where Lean says of the declaration it stands in that it
+       * is one of these. What else depends on it has the axiom among its own, so its own level says it. */
+      const owners = new Map<ReportFailure, string>()
+      const own = (module: string | null): boolean => target.proofs !== null && module !== null && (module === target.proofs || module.startsWith(`${target.proofs}.`))
       if (built.audits !== null) pushAll(audits, built.audits)
       const alone: { readonly cwd: string; readonly audit: LeanAudit }[] = []
       for (const a of built.audits === null ? target.audits : []) {
@@ -337,15 +362,24 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
             const at = locateLean(index, cwd === foreign?.workspace ? foreign.base : cwd, lean, layout)
-            failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
+            const failure = { message: f.detail, lean, theorem: at.theorem, ts: at.ts }
+            failures.push(failure)
+            const unproved = audit.findings.find((x): x is AuditFinding => (x.kind === "axiom" || x.kind === "uses-axiom") && own(x.module) && x.decl !== null && at.theorem !== null && (x.decl === at.theorem || x.decl.endsWith(`.${at.theorem}`)) && `/${lean.file}`.endsWith(`/${x.module!.replaceAll(".", "/")}.lean`))
+            if (f.kind === "source-token" && AXIOM_WORDS.has(f.detail) && unproved !== undefined) owners.set(failure, unproved.decl!)
           } else if (f.kind === "uses-axiom") {
             const t = intro?.theorems.find((x) => x.name === f.decl)
-            failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) })
+            const failure = { message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) }
+            failures.push(failure)
+            if (own(f.module) && f.decl !== null) owners.set(failure, f.decl)
           } else if (f.kind === "toolchain-name" && f.file !== undefined && f.line !== undefined) {
             const lean = { file: toPosix(f.file), line: f.line, column: 1 }
             const at = locateLean(index, cwd === foreign?.workspace ? foreign.base : cwd, lean, layout)
             failures.push({ message: `${f.decl}: ${f.detail}`, lean, theorem: at.theorem, ts: at.ts })
-          } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
+          } else {
+            const failure = { message: formatAuditFinding(f), lean: null, theorem: null, ts: [] }
+            failures.push(failure)
+            if (f.kind === "axiom" && own(f.module) && f.decl !== null) owners.set(failure, f.decl)
+          }
         }
       }
       // Each module came from the build of the package that has its source: whatever else Lean might have found (T-P6-515).
@@ -373,27 +407,31 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
       for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated${wall !== null && COMPILED_FILE.test(path) ? `. ${STARTED_AGAIN}` : ""}`, lean: null, theorem: null, ts: [] })
-      return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
+      return { ...step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures), ...onlyOf("proofs", failures.map((f) => (owners.has(f) ? [owners.get(f)!] : null))) }
     },
     // 5. theorems.
-    theorems(_translated, built) {
+    theorems(_translated, built, before) {
       const r = built.introspection
       if ("failure" in r) return step("theorems", "fail", `introspection failed: ${r.failure}`)
       const intro = r
       // One rule (claims.judgeTheorem). A failed kernel replay is one failure of its own below, so
-      // the per-theorem failures are the axiom judgements (the replay taken as checked); the counts
-      // are the judgements under the real replay.
-      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }), overall: judgeTheorem({ name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(proofBuild?.wall === false ? { buildTrusted: true } : {}) }) }))
-      const at = (level: ReturnType<typeof judgeTheorem>["level"]): number => judged.filter((j) => j.overall.level === level).length
+      // the per-theorem failures are the axiom judgements (the replay taken as checked, and the steps as passed);
+      // the counts are the judgements under the real replay and the real steps, this one included.
+      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }, []) }))
       const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
       const failures = judged.flatMap((j) => (j.byAxioms.level === "UNPROVEN" ? [{ message: `UNPROVEN: ${j.byAxioms.reason}`, lean: null, theorem: j.t.name, ts: tsOf(j.t.about) }] : []))
       const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
       const all = [...kernelFailure, ...failures, ...missing]
+      const status = all.length === 0 ? "pass" : "fail"
+      const only = onlyOf("proofs", [...[...kernelFailure, ...missing].map(() => null), ...failures.map((f) => [f.theorem])])
+      const steps = notPassed([...before, { step: "theorems", status, ...only }])
+      const levels = intro.theorems.map((t) => judgeTheorem(evidenceOf(t, intro, index, proofBuild?.wall === false), steps).level)
+      const at = (level: (typeof levels)[number]): number => levels.filter((each) => each === level).length
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null
         ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
         : `${intro.theorems.length} theorems in ${target.proofs}, ${at("PROVEN")} PROVEN, ${at("CONDITIONAL") === 0 ? "" : `${at("CONDITIONAL")} CONDITIONAL, `}${at("UNPROVEN")} UNPROVEN`
-      return step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all)
+      return { ...step("theorems", status, `${listed}; ${kernel}`, all), ...only }
     },
   }
   let steps: Awaited<ReturnType<typeof runSteps<ExtractedTsir, TranslatedLean, Built>>>

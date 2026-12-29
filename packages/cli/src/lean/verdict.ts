@@ -1,6 +1,6 @@
 import { cleanAudits } from "./audit.ts"
 import type { LeanAudit } from "./audit.ts"
-import { askedLean, parseIntrospection } from "./introspect.ts"
+import { askedLean, parseIntrospection, reachedLean } from "./introspect.ts"
 import type { Introspection, IntrospectionRequest } from "./introspect.ts"
 import { JUDGE } from "./judge-library.ts"
 import { parseAudits } from "./kernel-audit.ts"
@@ -27,7 +27,7 @@ export function verdictProgram(request: Omit<IntrospectionRequest, "imports">): 
   ${askedLean(request.proofs, request.corpusNames, request.root, request.refused)}
   if let some accepted ← TslKernelAudit.audit env libs true report then
     TslVerifyIntrospect.run env (some accepted) report
-`
+${request.followed === undefined || request.followed.length === 0 ? "" : `${reachedLean(request.followed, "    ")}\n`}`
 }
 
 export interface Verdict {

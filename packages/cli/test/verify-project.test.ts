@@ -169,14 +169,16 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(report.theorems.map((t) => [t.name, t.status, t.kernelChecked, t.about])).toEqual([["ProjProofs.double_two", "PROVEN", true, ["v:index.ts#double"]], ["ProjProofs.fake_is_three", "PROVEN", true, []]])
     expect(report.declarations.find((d) => d.id === "v:index.ts#double")!.theorems).toEqual([{ name: "ProjProofs.double_two", status: "PROVEN" }])
 
-    // The same proofs beside an annotation that cannot be read: every theorem is PROVEN, and the run does not pass (T-P6-578).
+    // The same proofs beside an annotation of `double` that cannot be read: the run does not pass (T-P6-578), the theorem that reaches `double` is not
+    // PROVEN, and the other one is (T-P6-635).
     writeFileSync(join(project, "index.ts"), `//@ ensures __result >\n${DOUBLE}`)
     const unread = run()
     expect(unread.code, `${unread.stdout}${unread.stderr}`).toBe(1)
-    expect(unread.stdout).toMatch(/verify: theorems: pass — 2 theorems in ProjProofs, 2 PROVEN/)
+    expect(unread.stdout).toMatch(/verify: theorems: pass — 2 theorems in ProjProofs, 1 PROVEN, 1 UNPROVEN/)
     expect(unread.stdout).toMatch(/index\.ts:1:13: TSL-E260 Malformed spec annotation on `double`/)
     const beside = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect([beside.verdict, ...beside.steps.map((s) => s.status)]).toEqual(["fail", "fail", "pass", "pass", "pass", "pass"])
+    expect(beside.theorems.map((t) => [t.name, t.status])).toEqual([["ProjProofs.double_two", "UNPROVEN"], ["ProjProofs.fake_is_three", "PROVEN"]])
     expect(beside.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^index\.ts:1:13: TSL-E260 /)])
     writeFileSync(join(project, "index.ts"), DOUBLE)
 

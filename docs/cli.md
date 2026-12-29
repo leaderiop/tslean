@@ -81,6 +81,12 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   `tsl-build-*` there.) Lower
   `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
   those directories behind; they are safe to delete.
+- When a step of `verify` fails, the verdict is `fail` and the exit code 1, and the line of each
+  theorem says what that means for it. A `sorry` or an axiom of yours takes `PROVEN` from the theorems
+  that depend on it. A `//@` annotation that cannot be read takes it from the theorems whose statement or
+  proof reaches that function. Any other failure takes it from every theorem: the line then says
+  `UNPROVEN (nothing is established: …)`. A theorem that stays `PROVEN` in such a run says beside it
+  that the run as a whole failed, and why.
 - `verify` runs the code of a proof library behind a wall, made by `bwrap` (the
   package `bubblewrap`), on Linux with user namespaces. A library that you give
   (`--proofs` with `--project`, or `--lake-root`) is built there, and its

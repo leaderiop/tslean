@@ -10,13 +10,13 @@ import type { WorkspaceProblem } from "../lean/index.ts"
 import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
 import type { ProofBuild } from "../lean/package-copy.ts"
 import { NoResult, TranslatorFailure, defectLine, failureOf } from "./defects.ts"
-import { extractTypeValid, unreadAnnotations } from "./extract.ts"
+import { annotatedBy, extractTypeValid, unreadAnnotations } from "./extract.ts"
 import type { CliExtractResult } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
 import { fileExists, relative, tsPath } from "./locate.ts"
 import { generatedGraph } from "./module-builds.ts"
-import { step } from "./steps.ts"
+import { onlyOf, step } from "./steps.ts"
 import type { ReportFailure, StepOutcome } from "./steps.ts"
 
 /** The verify seam (T-PIPE-04, D-07 Decision 3): what differs between
@@ -164,7 +164,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
         const failures = [...stale, ...refusalFailures({ diagnostics: unread }, CORPUS.sourceRoot)]
         const refused = result.outcomes.filter((o) => o.status === "refused").length
-        return step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${stale.length === 0 ? "identical" : "STALE"}${unreadDetail(unread)}`, failures, { tsirDir: goldens })
+        return { ...step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${stale.length === 0 ? "identical" : "STALE"}${unreadDetail(unread)}`, failures, { tsirDir: goldens }), ...onlyOf("declarations", [...stale.map(() => null), ...unread.map((d) => annotatedBy(result.program.modules, d))]) }
       } catch (error) {
         return refusedExtract(error, CORPUS.sourceRoot)
       }
@@ -271,7 +271,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
         for (const [f, text] of Object.entries(golden.files)) writeFileSync(join(tsirDir, f), text, "utf8")
         const refusedDecls = result.outcomes.filter((o) => o.status === "refused").length
         const unread = unreadAnnotations(result.program)
-        return step("extract", unread.length === 0 ? "pass" : "fail", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace${unreadDetail(unread)}`, refusalFailures({ diagnostics: unread }, layout.sourceRoot), { tsirDir })
+        return { ...step("extract", unread.length === 0 ? "pass" : "fail", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace${unreadDetail(unread)}`, refusalFailures({ diagnostics: unread }, layout.sourceRoot), { tsirDir }), ...onlyOf("declarations", unread.map((d) => annotatedBy(result.program.modules, d))) }
       } catch (error) {
         return refusedExtract(error, layout.sourceRoot)
       }

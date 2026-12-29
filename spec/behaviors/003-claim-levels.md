@@ -103,8 +103,10 @@ INV-EL-012 names enforce it.
 ```text
 REQUIREMENT: A theorem SHALL be PROVEN only when the kernel replay checked it
   and every axiom it rests on is within {propext, Classical.choice,
-  Quot.sound}; otherwise it is UNPROVEN with the reason ("depends on …" or
-  "the kernel replay did not check it").
+  Quot.sound}, and no step of the run that failed or did not run says anything
+  about it (EL-COMP-013 §3); otherwise it is UNPROVEN with the reason ("depends on …",
+  "the kernel replay did not check it" or "nothing is established: …"). A step
+  that does not name whom its failures are about says it about every theorem.
 REQUIREMENT: A report SHALL never print PROVEN for a result produced only by
   Z3, by DRT, or by an assumption. SMT MAY contribute to PROVEN only through a
   Lean-side integration whose reconstructed proof the kernel checks; none

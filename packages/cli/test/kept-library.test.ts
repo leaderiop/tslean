@@ -266,6 +266,8 @@ describe("a compiled file of the library that the build of another project chang
         const refused = runCli(["verify", ...command(changing)], REPO, noWall())
         expect(refused.code).toBe(1)
         expect(refused.stdout).toContain("nothing here can shut that code off: the system refused it (exit code 1): not allowed here. Nothing was built.")
+        // A refused library: no line of a theorem (T-P6-635).
+        expect(refused.stdout).not.toContain("P.t: ")
         expect([exists(done), exists(join(changing, "out/workspace/tsl-proofs")), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, false, true])
         const store = tempDir("tsl-kept-store-")
         mkdirSync(join(store, ".lake/build/entry"), { recursive: true })
@@ -274,10 +276,10 @@ describe("a compiled file of the library that the build of another project chang
         // The run sees the change, and claims nothing with a pass.
         expect(run.code, run.stdout + run.stderr).toBe(1)
         expect(run.stdout).toContain(`${NUM} was changed after the generated library was built`)
-        expect(run.stdout).toContain("P.t: CONDITIONAL")
+        expect(run.stdout).toContain("P.t: UNPROVEN (nothing is established: the step audit failed) · rests on")
         // No compiled file of the repository is believed in such a run, that of our own program neither (T-P6-614).
         expect(auditProgram(changing)).toBe("text")
-        expect(run.stdout).toContain("1 theorems in P, 0 PROVEN, 1 CONDITIONAL, 0 UNPROVEN")
+        expect(run.stdout).toContain("1 theorems in P, 0 PROVEN, 1 UNPROVEN")
         expect(run.stdout).toContain("verify: verdict fail UNDER THE ASSUMPTION a:proof-build: the build code of these packages is honest: P.")
         expect([exists(done), exists(join(root, ".lake/build"))]).toEqual([true, false])
       } else {

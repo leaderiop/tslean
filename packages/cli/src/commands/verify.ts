@@ -10,7 +10,7 @@ import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, namesOf, notPassed, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
 import type { InputDomainEvidence, Judgement, TheoremBoundary } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput, CallerState } from "../caller-inputs.ts"
@@ -26,14 +26,14 @@ import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, entryOf, indexMaps, relative, toPosix, tsPath } from "../pipeline/locate.ts"
 import type { SourceIndex } from "../pipeline/locate.ts"
 import type { ModuleBuild } from "../pipeline/module-builds.ts"
-import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
+import type { Location, Only, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../pipeline/target.ts"
 import type { VerifyTarget } from "../pipeline/target.ts"
 import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout } from "../pipeline/drt-corpus.ts"
 import { defaultRepositoryRoot, installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { storeFolder, usedStore } from "../lean/walled-build.ts"
-import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
+import { evidenceOf, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
@@ -240,6 +240,7 @@ export interface ReportStep {
   readonly status: StepStatus
   readonly detail: string
   readonly failures: readonly ReportFailure[]
+  readonly only?: Only
 }
 
 /** The build of a proof library runs its code (EL-COMP-013 §3). */
@@ -463,6 +464,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const layout = ctx.layout ?? CORPUS.layout
   const index = indexMaps(ctx.maps, ctx.leanModules)
   const buildPassed = steps.find((s) => s.step === "build")?.status === "pass"
+  const stepsNotPassed = notPassed(steps)
   /** The build of one translated declaration: its module's, and for a built module what the environment holds. */
   const buildOf = (module: string, present: boolean): DeclRow["build"] => {
     const status = buildPassed ? "built" : ctx.moduleBuilds?.get(ctx.leanModules.get(module) ?? "")
@@ -665,13 +667,16 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
     // The one rule (claims.judgeTheorem): this assembler decides no claim level of its own.
-    const status = judgeTheorem({ name: t.name, kernelChecked, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}) }).level
-    for (const id of about) rowById.get(id)?.theorems.push({ name: t.name, status })
+    const evidence = evidenceOf(t, ctx.intro!, index, trusted)
+    const judged = judgeTheorem(evidence, stepsNotPassed)
+    for (const id of about) rowById.get(id)?.theorems.push({ name: t.name, status: judged.level })
     return {
       name: t.name,
       file: moduleFile(t.module),
       line: t.line,
-      status,
+      status: judged.level,
+      ...(judged.reason === undefined ? {} : { reason: judged.reason }),
+      ...(evidence.unread === undefined ? {} : { unread: evidence.unread }),
       kernelChecked,
       axioms: t.axioms,
       about,
@@ -906,8 +911,9 @@ export function validateReport(report: unknown): string[] {
   else {
     if (JSON.stringify(report.steps.map((s) => (obj(s) ? s.step : null))) !== JSON.stringify(stepNames)) problems.push(`report.steps: must be exactly ${stepNames.join(", ")} in order`)
     report.steps.forEach((s, i) => {
-      if (!keys(`report.steps[${i}]`, s, ["step", "status", "detail", "failures"])) return
+      if (!keys(`report.steps[${i}]`, s, ["step", "status", "detail", "failures"], ["only"])) return
       oneOf(`report.steps[${i}].status`, s.status, ["pass", "fail", "skipped"])
+      if ("only" in s && namesOf(s) === null) problems.push(`report.steps[${i}].only: not the names that the failures of this step can be about`)
       str(`report.steps[${i}].detail`, s.detail)
       if (!Array.isArray(s.failures)) problems.push(`report.steps[${i}].failures: not an array`)
       else s.failures.forEach((f, j) => failureOk(`report.steps[${i}].failures[${j}]`, f))
@@ -957,7 +963,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "boundaries", "statement"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "boundaries", "statement"], ["reason", "unread"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -967,6 +973,8 @@ export function validateReport(report: unknown): string[] {
     strArr(`${at}.assumptions`, t.assumptions)
     if (Array.isArray(t.assumptions)) for (const a of t.assumptions) if (!registered.has(a)) problems.push(`${at}.assumptions: ${String(a)} is not in the register`)
     strArr(`${at}.callers`, t.callers)
+    if ("reason" in t) str(`${at}.reason`, t.reason)
+    if ("unread" in t) strArr(`${at}.unread`, t.unread)
     strArr(`${at}.reads`, t.reads)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
     else t.hides.forEach((h, j) => {
@@ -1021,11 +1029,16 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   const refuted = refutedUnder(report.declarations as readonly DeclRow[])
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
-    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly boundaries: readonly TheoremBoundary[] }[]
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly reason?: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly boundaries: readonly TheoremBoundary[] }[]
     const kindOf = new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.kind]))
     const declOf = new Map((report.declarations as readonly DeclRow[]).map((d) => [d.id, d]))
     const stopping = (about: readonly string[]): string[] => [...new Set(about.flatMap((id) => [id, ...(declOf.get(id)?.deps ?? [])]))].filter((id) => (declOf.get(id)?.modelFault ?? "none") !== "none").sort(byString).map(idName)
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status}${refuted(t.about).length === 0 ? "" : ` OF THE LEAN MODEL ONLY, REFUTED BY NODE in ${refuted(t.about).map(idName).join(", ")}`} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
+    // Beside UNPROVEN nothing is said of the model: nobody proved it there either.
+    const standing = (t: { readonly status: string; readonly reason?: string; readonly about: readonly string[] }): string => {
+      const by = refuted(t.about).map(idName).join(", ")
+      return `${by === "" ? "" : `${t.status === "UNPROVEN" ? "," : " OF THE LEAN MODEL ONLY,"} REFUTED BY NODE in ${by}`}${t.reason === undefined ? "" : ` (${t.reason})`}`
+    }
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status}${standing(t)} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
@@ -1079,6 +1092,9 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     lines.push(`verify: input domain ${a.id}: ${d.before} → ${d.after} (${detail})`)
   }
   const s = report.summary as Record<string, number>
+  // In gate mode too, where no theorem has a line.
+  const reasons = [...new Set((report.theorems as readonly { readonly reason?: string }[]).flatMap((t) => (t.reason === undefined ? [] : [t.reason])))]
+  for (const why of reasons) if (/^(?:nothing is established|the run as a whole failed): /.test(why)) lines.push(`verify: ${(report.theorems as readonly { readonly reason?: string }[]).filter((t) => t.reason === why).length} of the theorems: ${why}`)
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.conditional === undefined ? "" : `, ${s.conditional} CONDITIONAL`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   if (s.provenUnderKeyedReads! > 0) lines.push(`verify: ${s.proven! - s.provenUnderKeyedReads!} theorems proven, and ${s.provenUnderKeyedReads} proven under the condition of the keyed reads (a:keyed-reads): none of the reads that it lists gives the built-in Function, or no code calls it with a text, and none gives code of Node that loads or runs code`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
@@ -1116,16 +1132,17 @@ export const DIGEST_FORMAT = "tsl-report-digest/0"
  * (which can differ from one machine to another; equal digests mean reports
  * that are byte-identical otherwise), plus the
  * claim-level content in a reviewable form: the verdict, the step statuses,
- * the summary, every theorem's status and the assumption register's ids. */
+ * the summary, every theorem's status, the reason of each that is not PROVEN and the assumption register's ids. */
 export function reportDigest(text: string): unknown {
   const report = JSON.parse(text) as {
     readonly verdict: string
     readonly steps: readonly ReportStep[]
     readonly summary: Readonly<Record<string, number>>
-    readonly theorems: readonly { readonly name: string; readonly status: string }[]
+    readonly theorems: readonly { readonly name: string; readonly status: string; readonly reason?: string }[]
     readonly assumptions: readonly { readonly id: string; readonly kind: string }[]
   }
   const counted = text.replace(/^    "auditProgram": "[a-z]+",\n/m, "")
+  const reasons = report.theorems.flatMap((t) => (t.reason === undefined ? [] : [[t.name, t.reason] as const]))
   const bytes = new TextEncoder().encode(counted).length
   return {
     format: DIGEST_FORMAT,
@@ -1134,6 +1151,7 @@ export function reportDigest(text: string): unknown {
     steps: Object.fromEntries(report.steps.map((s) => [s.step, s.status])),
     summary: report.summary,
     theorems: Object.fromEntries(report.theorems.map((t) => [t.name, t.status])),
+    ...(reasons.length === 0 ? {} : { reasons: Object.fromEntries(reasons) }),
     register: Object.fromEntries(report.assumptions.map((a) => [a.id, a.kind])),
   }
 }
@@ -1157,7 +1175,7 @@ function readJson(path: string): unknown {
 
 /** The `tsl-report/1` document of one pipeline run: evidence in, report out. */
 export function reportOf(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs" | "foreign">, evidence: VerifyEvidence): Record<string, unknown> {
-  const steps: ReportStep[] = evidence.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail, failures: s.failures }))
+  const steps: ReportStep[] = evidence.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail, failures: s.failures, ...(s.only === undefined ? {} : { only: s.only }) }))
   return assembleReport(evidenceContext(root, target, evidence), steps) as Record<string, unknown>
 }
 
