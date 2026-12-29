@@ -621,6 +621,11 @@ int main(void) {
       expect(none).toBeNull()
     })
 
+    it("an open file of the run whose name is gone", () => {
+      const { stdout, none } = behind('--bind "$OWN" /own', "echo x > /own/f; exec 3< /own/f; rm /own/f; cat /proc/self/fd/3")
+      expect([stdout, none]).toEqual(["x\n", null])
+    })
+
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(spawnSync("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).status).toBe(0)
