@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { CALL_SITUATIONS, runDrt } from "@ts-lean/drt"
+import { CALL_SITUATIONS, INPUT_SITUATIONS, runDrt } from "@ts-lean/drt"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
@@ -15,6 +15,12 @@ const recorded = recordings(import.meta.url)
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/cli/test/fixtures/drt-blind-spots"
+
+/** The situations that cases of the program can be in. */
+const NUMBERS = ["fraction", "negative-zero", "subnormal", "unsafe-integer"]
+const DRAWN: Readonly<Record<string, readonly string[]>> = {
+  aliases: ["aliases", "key-order", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, keys: ["key-order", "undefined-key", ...NUMBERS],
+}
 
 async function found(name: string): Promise<Record<string, { readonly divergences: number; readonly status: readonly string[]; readonly called: readonly string[] }>> {
   const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
@@ -30,6 +36,16 @@ async function found(name: string): Promise<Record<string, { readonly divergence
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
     })
     expect(report.notRun).toEqual([])
+    // Every situation has its line in the totals, also one that no case was in, and the sums are those of the functions.
+    expect(Object.keys(report.totals.situations)).toEqual([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort())
+    for (const [situation, { cases, outside }] of Object.entries(report.totals.situations)) {
+      const counts = report.functions.map((f) => f.situations?.[situation])
+      expect([situation, cases, outside]).toEqual([situation, counts.reduce((n, c) => n + (c?.cases ?? 0), 0), counts.reduce((n, c) => n + (c?.outside ?? 0), 0)])
+      expect(cases > 0, `${name}: ${situation}`).toBe(DRAWN[name]!.includes(situation))
+    }
+    // A case of `numbers.ts` has one number.
+    const { fraction, subnormal } = report.totals.situations
+    if (name === "numbers") expect(fraction!.outside + subnormal!.outside).toBe(report.totals.outside["fail:nonIntegral"])
     return Object.fromEntries(report.functions.map((f) => [f.key.split("#")[1]!, {
       divergences: f.divergences, status: report.divergences.filter((d) => d.key === f.key).map((d) => d.status),
       // The smallest input is looked for with the same way of calling, and the report names it.
