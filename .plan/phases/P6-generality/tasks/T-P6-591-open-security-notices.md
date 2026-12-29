@@ -11,9 +11,8 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
-  - "package.json"
+  - "pnpm-workspace.yaml"
   - "pnpm-lock.yaml"
-  - "patches/README.md"
   - "tools/tsgoparse/go.mod"
   - "tools/tsgoparse/go.sum"
 kpis: []

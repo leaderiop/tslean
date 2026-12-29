@@ -114,3 +114,11 @@ Steps 89 and 71 cannot give the answer: 89 opens std-semver and tempo only, 71 o
 - 3: the tripwire allows that one call in `scripts/tsl-census.mjs`, once; a second one, another write there, or the same call in another file is red.
 - Ran: the author's checks (source-readers, source-rows, static-steps, guards, gate-readers, vitest-projects, affected-tests --run) exit 0; touches-diff names only the two files of T-P6-512. 11 mutants by hand are red; one lived at first (the committed file left out of the key) and has its row now. `--translate --check` on the pinned commit twice: 0 with Lean asked (168 s of processor), 0 with the record (15 s).
 - Not run: `pnpm check` (the sentinel, §9.2). `done` waits for T-P6-512; after T-P6-498 the file and the documents are made again.
+
+### 2026-12-29T01:21Z · obj-O7-rev-421 · review → approved, not yet done
+- Verdict: approved at ad27706f3. Read: the lines changed since b7dbd9fc2. All three requests are answered.
+- 1: the `finally` of `publishOrCheck` settles every record that was opened and not reused, green only for an equal file with the verdict `pass`. A run that is killed runs no `finally`; that end is T-P6-589, for all records.
+- 2: the five red ends after a green run have a row each, with real records. 3: the exception is one call, once.
+- The folder of the unpublished census is still made: `measureE2e` makes its `cacheDir`, which is that folder.
+- Run by me on ad27706f3: `qadi-publish` 15, `qadi-e2e-fresh` 5, `qadi-figure-guard` 7, `step-record` 141, `test-tree-purity` 37, all green. Not run by me: the generator, the step, the mutants of the author.
+- `done` waits for T-P6-512. After it the file and the documents are made again; a head that changes only those numbers and context needs no new review, and the step has to be green on it.
