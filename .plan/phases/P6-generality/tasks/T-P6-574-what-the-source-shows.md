@@ -8,9 +8,19 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-P6-560, T-P6-490]
+depends_on: [T-P6-560, T-P6-490, T-P6-533]
 human_gate: null
 touches:
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
+  - "packages/front/test/changed-node-globals.test.ts"
+  - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/support/shown-target-programs.ts"
+  - "packages/front/test/support/unshown-entry.ts"
+  - "spec/changes/CCR-EL-574.md"
+  - "spec/components/013-tsl-report.md"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/shown-value.ts"
   - "packages/front/src/lower/built-in-unshown.ts"
@@ -38,8 +48,10 @@ evidence: []
 
 > **Amended 2026-12-29** by the coordinator, from the comparison of T-P6-490: the two refusals below that go too far. T-P6-490 lands with them.
 
+> **Amended 2026-12-29** by the coordinator, for obj-O5: the assumption is one statement of the program, told once. Each declaration and theorem that rests on it still names it by its id, on the screen and in the JSON, and `verify` and `report` count the declarations as before. The target "fewer than 10 entries in tempo" is struck and is not counted as reached by the new way of counting: one entry is said once, however many declarations rest on it, so its number says nothing. What counts is how many places could write any member, 22 in tempo when this began.
+
 ## Target
-Entries `a:realm.1.<name>.unshown` in tempo: from 63 to **fewer than 10**. The handoff names each place that stays and why.
+The places of tempo that could write any member: fewer than the 22 of today. The handoff names each one that stays and why.
 
 First, before the three lines below, since these places cause most entries (each reaches every built-in, because the function read could be `__defineGetter__`):
 - **A member read under an unknown key, whose value is never called.** `table[name]` goes only where a function does nothing: into a text, a comparison, an arithmetic, a value that `typeof` checks. A function from the prototype does harm only if it is called, or handed to code that can call it. Follow the result that far, by a closed list of the places that are harmless; anywhere else the entry stays.
@@ -65,7 +77,8 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 5. T-P6-571 takes the entry away by another way (nobody claims the false type). Do not do its work here.
 
 ## Acceptance criteria
-- [ ] tempo has fewer than 10 entries `.unshown`, and each place that stays is named with its reason. The same numbers, before and after, for luxon, zod, std-semver, compare-versions and qadi.
+- [ ] The assumption stands once in the report. The set of (declaration, entry) is equal before and after the new way of saying it, over the corpus, tempo and zod. A place inside a declaration that rests on it is listed with the name of that one. The id does not change when a place moves by a line.
+- [ ] tempo has fewer than 22 places that could write any member, and each one that stays is named with its reason. The numbers of declarations with an entry, before and after, for luxon, zod, std-semver, compare-versions and qadi.
 - [ ] No program of the reviews of T-P6-490 that changes a built-in in Node becomes silent.
 - [ ] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. Each line of the table has a row that runs in Node: the function with a change of what it reads, refused, and with a change of something else, kept. A program that changes what is reached is never silent.
 - [ ] A write through `Object.getPrototypeOf(x)` or `x.constructor`, with `x` shown to be of a class of the program, refuses that class and its users only; with `x` not shown, whatever can stand on it. (Not urgent: seen in a fixture only.)

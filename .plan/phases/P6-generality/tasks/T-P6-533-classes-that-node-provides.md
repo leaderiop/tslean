@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-490]
 human_gate: null
 touches:
+  - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
   - "packages/front/src/lower/built-in-source.ts"
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/src/lower/changed-built-in.ts"
