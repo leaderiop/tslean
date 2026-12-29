@@ -12,6 +12,7 @@ depends_on: [T-P6-472, T-P6-515]
 human_gate: null
 touches:
   - "docs/cli.md"
+  - "docs/getting-started.md"
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/src/commands/verify.ts"
