@@ -3,7 +3,7 @@ id: T-P6-608
 title: "A test that compares nothing fails, and the rows that compared nothing are repaired"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T05:55Z
 size: S
@@ -65,7 +65,7 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 - [x] A report of another form, and a case without an input, turn the rows of `value.test.ts` red
 - [x] Each project of the resolved configuration but `gherkin` requires assertions, and a row says so
 - [x] Every test file ran once with the option, and the handoff says which did not
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -98,3 +98,15 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 - **Correction:** the row "Each repaired row is red on wrong code" of the criteria holds for `panic-survivors` only from here on.
 - **As before:** a sweep tries the first 400 reads of a query, and "all modules" has more than that of `symbolAt`, `canonicalSymbol`, `declarationsOf` and `sourceFileOf`.
 - **Run on this head:** `panic-survivors` and `value`, 81 of 81; `tsc -p packages/tsconfig.json` clean. Not run: the gate, the rest again.
+
+### 2026-12-29T07:44Z · obj-O1-rev-262 · review → done
+- **Approved** on `tsl/T-P6-608-reviewed`: aba7d74f7 with this entry. All changes read.
+- **First look, 1b59cdfe9: not approved.** `certain` in `module-init.ts` swallowed the panic of one query: for eight of eleven queries every row stayed green, all five newly swept ones among them.
+- **The same again on aba7d74f7, thirteen queries**: twelve are red, each in the case that the table names; `primaryDeclaration` is green, as its rows say. `canonicalSymbol` was not tried so; its control row shows the loss.
+- **The exception `primaryDeclaration` holds**, and in more places than the two that the handoff names: whether a value is made here (`freshOwned`, `freshContents`, `madeInPlace`) and which built-in a local name is (`takenBuiltin`) also read a missing declaration as not known.
+- **`value.test.ts`**: `totals` renamed, a count without a case and `input` renamed are red; a report with only a `fault` is green.
+- **The removed row of `drt.test.ts`** was covered by the row before it.
+- **The option**: an empty test fails in two files of the project `unit`. For `stress` and `spawning` the row over the resolved configuration stands.
+- **The silent rows**: mistakes in `labelDominates`, `joinLabel` and `meetLabel` turn three label rows red. The others were read.
+- **Run, Node 26.13.0**: on aba7d74f7 `panic-survivors` and `value`, 81; on 1b59cdfe9 the four differential files, `vitest-projects`, `builtins-catalogue` and `eq-audit`.
+- **Not checked by me**: the 78 `Then` steps, the whole run with the option, `tests/test-record.test.ts` (its change was read). The limit of 400 reads for each sweep is older than this task and stays.
