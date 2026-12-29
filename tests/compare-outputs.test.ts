@@ -416,7 +416,7 @@ describe("a result is used again only when nothing that made it changed", () => 
     await compare()
     const [first, reached, go] = ["first", "reached", "go"].map((name) => path.join(dir, name)) as [string, string, string]
     // A program without an answer is asked once more, and marked again before that. This is about the second time.
-    writeFileSync(later(), `const fs = process.getBuiltinModule("node:fs"); if (!fs.existsSync(${JSON.stringify(first)})) { fs.writeFileSync(${JSON.stringify(first)}, ""); process.exit(7) } fs.writeFileSync(${JSON.stringify(reached)}, ""); while (!fs.existsSync(${JSON.stringify(go)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); fs.appendFileSync("packages/front/notes.txt", "x"); process.exit(7)`)
+    writeFileSync(later(), `const fs = process.getBuiltinModule("node:fs"); if (!fs.existsSync(${JSON.stringify(first)})) { fs.writeFileSync(${JSON.stringify(first)}, ""); process.exit(7) } fs.writeFileSync(${JSON.stringify(reached)}, ""); while (!fs.existsSync(${JSON.stringify(go)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); fs.appendFileSync(${JSON.stringify(path.join(root, "packages/front/notes.txt"))}, "x"); process.exit(7)`)
     const fresh = compare({ fresh: true, jobs: 1 })
     while (!existsSync(reached)) await sleep(50)
     for (const file of stored("records")) {
@@ -435,7 +435,7 @@ describe("a result is used again only when nothing that made it changed", () => 
     commit()
     await compare()
     // A file of the front end changes in the middle, so the comparison cannot be made.
-    writeFileSync(later(), 'process.getBuiltinModule("node:fs").appendFileSync("packages/front/notes.txt", "x"); process.exit(7)')
+    writeFileSync(later(), `process.getBuiltinModule("node:fs").appendFileSync(${JSON.stringify(path.join(root, "packages/front/notes.txt"))}, "x"); process.exit(7)`)
     await expect(compare({ fresh: true })).rejects.toThrow("a file changed during the run")
     rmSync(path.join(root, "packages/front/notes.txt"))
     rmSync(later())
