@@ -98,3 +98,12 @@ The rows that tested nothing are T-P6-608, which lands first.
 - **Run:** `check-test-types`, `check-steps-fail`, `gate-readers`, `vitest-projects` and `gate-table`, 121 of 121; `check-gate-readers --any` ok.
 - **For whoever lands a branch after this:** a new error in a test file is red in `static-steps`. `node scripts/check-test-types.mjs <file>` names them.
 - **Open:** `pnpm check` by the sentinel.
+
+### 2026-12-29T13:23Z · obj-O7-rev-421 · review → review
+- The review of a16a6959638695214 on cba8ad75a found three outputs that are no answer and were read as fewer errors. All are repaired in `answerOf`, with a row each:
+  - an error in the configuration, such as an option that TypeScript does not know or does not take beside another. The check could be green or tell people to lower the list;
+  - a compiler that was ended after it had named an error. Only its own statuses 0, 1 and 2 are an answer now;
+  - the errors of named files, asked for while another file cannot be read, were "0 errors". They go through the same function now.
+- A general error beside one in a file has a row too; without it that mistake lived.
+- His question is taken as well: `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` in a comment of a judged file are red. There is none today.
+- Tried on the real compiler: `isolatedDeclarations`, `strictt`, a file with a syntax error and one with `@ts-ignore`, all red, and `--write` leaves the list alone. Eight mistakes by hand in the script are red; one of them lived until its row was there.

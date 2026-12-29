@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { judge, lowered } from "../scripts/check-test-types.mjs"
+import { answerOf, hiding, judge, lowered } from "../scripts/check-test-types.mjs"
 
 /** T-P6-606: what the compiler says about `tests/` is held against a list that only shrinks. */
 const root = "/r"
@@ -42,13 +42,31 @@ describe("the types of the tests, against the list of open files", () => {
   it.each<readonly [string, readonly string[], number | null]>([
     ["a compiler that was ended", [], null],
     ["one that fails and names nothing", ["Killed"], 137],
+    ["one that fails by itself and names nothing", ["Killed"], 2],
     ["one that ends well and names errors", [error("tests/a.test.ts", 1)], 0],
+    ["one that was ended after its first error", [error("tests/a.test.ts", 1)], null],
+    ["one that was ended after its first error, as a shell says it", [error("tests/a.test.ts", 1)], 137],
     ["a project that it cannot read", ["error TS18003: No inputs were found in config file"], 2],
+    ["a general error beside one in a file", ["error TS2688: Cannot find type definition file for 'x'.", error("tests/a.test.ts", 1)], 2],
+    ["an option that it does not know, beside an error in a file", [error("tsconfig.tests.json", 4, "TS5023"), error("tests/a.test.ts", 1)], 2],
+    ["options that do not go together", [error("tsconfig.tests.json", 4, "TS5053")], 2],
     ["a file that it cannot parse, so that it looks at no type", [error("tests/b.test.ts", 1, "TS1487")], 1],
   ])("%s is no answer: red, and nothing for --write to lower", (_name, lines, status) => {
     const { found, problems } = verdict(lines, { "tests/a.test.ts": 1 }, status)
     expect(found).toBeNull()
     expect(problems.length).toBeGreaterThan(0)
+  })
+
+  it("the errors of named files are asked of the same answer: a file that cannot be read leaves none about the others", () => {
+    expect(answerOf({ output: error("tests/b.test.ts", 1, "TS1487"), status: 2, root }).none).toHaveLength(2)
+    expect(answerOf({ output: error("tests/b.test.ts", 1), status: 2, root })).toMatchObject({ errors: [{ file: "tests/b.test.ts" }], none: null })
+  })
+
+  it("a comment that hides errors is found, and not one in a text that a test writes", () => {
+    const words = ["ignore", "expect-error", "nocheck"].map((word) => `@ts-${word}`)
+    for (const word of words) expect(hiding(`const a = 1\n// ${word}\nf() //${word} why\n  /* ${word} */`), word).toEqual([2, 3, 4])
+    expect(hiding(words.map((word) => `write("// ${word}", \`// ${word}\`, "a\\n// ${word}")`).join("\n"))).toEqual([])
+    expect(hiding("// @ts-check\n// the word @ts-ignore in a sentence")).toEqual([])
   })
 
   it("--write lowers a number and takes a finished file out; it raises none and lets none in", () => {

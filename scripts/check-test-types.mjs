@@ -14,7 +14,7 @@
  * Errors in other files are not judged here: `packages/` has step 60, `../qadi` is not ours, and nobody checks `src/` (the old extractor).
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseTscOutput } from "./check-fixture-types.mjs"
 
@@ -26,19 +26,31 @@ const byFile = (errors) => new Map([...Map.groupBy(errors, ({ file }) => file)].
 const show = ({ file, line, column, code, message }) => `  ${file}:${line}:${column} ${code} ${message}`
 
 /**
- * What the compiler said, held against the list: `{ found, problems, elsewhere }`. `found` is null when it gave no answer about types. TypeScript looks at
- * no type in any file while one of them cannot be read (TS1xxx, `readable`), and then every number would seem to have fallen.
+ * What the compiler said: `{ errors, none }`. `none` says why it is no answer about types, or is null. TypeScript looks at no type in any file while
+ * one of them cannot be read (TS1xxx), or while it does not take the options, and an unknown option it leaves out: then every number would seem to have fallen.
  */
-export function judge({ output, status, list, root }) {
+export function answerOf({ output, status, root }) {
   const errors = parseTscOutput(output, root)
-  const none = (why) => ({ found: null, problems: why, elsewhere: 0 })
+  const none = (...why) => ({ errors, none: why })
+  // Any other end came from outside, and what was printed until then is a part.
+  if (![0, 1, 2].includes(status)) return none(`tsc ended with ${status ?? "a signal"}, so what it named is not all`)
   const general = output.split(/\r?\n/).filter((line) => /^error TS\d+: /.test(line))
-  if (general.length > 0) return none(general)
-  if (status !== 0 && errors.length === 0) return none([`tsc ended with ${status ?? "a signal"} and named no error`])
-  if (status === 0 && errors.length > 0) return none(["tsc ended with 0 and named errors"])
-  const unreadable = errors.every(({ code }) => /^TS1\d{3}$/.test(code)) ? errors : []
-  if (unreadable.length > 0) return none(["TypeScript cannot read these lines, so it looked at no type at all:", ...unreadable.map(show)])
+  if (general.length > 0) return none(...general)
+  const configuration = errors.filter(({ file }) => file.endsWith(".json"))
+  if (configuration.length > 0) return none("TypeScript does not take the configuration:", ...configuration.map(show))
+  if (status !== 0 && errors.length === 0) return none(`tsc ended with ${status} and named no error`)
+  if (status === 0 && errors.length > 0) return none("tsc ended with 0 and named errors")
+  if (errors.length > 0 && errors.every(({ code }) => /^TS1\d{3}$/.test(code))) return none("TypeScript cannot read these lines, so it looked at no type at all:", ...errors.map(show))
+  return { errors, none: null }
+}
 
+/** The lines of `text` with a comment that keeps an error from being named. In a text that a test writes, such a comment stands after a quote or a `\n`. */
+export const hiding = (text) => text.split("\n").flatMap((line, at) => (/(?:^|\s)(?:\/\/|\/\*)\s*@ts-(?:ignore|expect-error|nocheck)/.test(line) ? [at + 1] : []))
+
+/** The answer held against the list: `{ found, problems, elsewhere }`. `found` is null when there was none. */
+export function judge({ output, status, list, root }) {
+  const { errors, none } = answerOf({ output, status, root })
+  if (none !== null) return { found: null, problems: none, elsewhere: 0 }
   const judged = errors.filter(({ file }) => isJudged(file))
   const found = byFile(judged)
   const problems = []
@@ -61,7 +73,12 @@ function main(args, root) {
   const output = `${stdout}${stderr}`
   const files = args.filter((word) => !word.startsWith("--"))
   if (files.length > 0) {
-    const errors = parseTscOutput(output, root).filter(({ file }) => files.includes(file))
+    const { errors: all, none } = answerOf({ output, status, root })
+    if (none !== null) {
+      console.error(["check-test-types: no answer", ...none].join("\n"))
+      return 1
+    }
+    const errors = all.filter(({ file }) => files.includes(file))
     console.log([...errors.map(show), `check-test-types: ${errors.length} errors`].join("\n"))
     return errors.length === 0 ? 0 : 1
   }
@@ -73,6 +90,8 @@ function main(args, root) {
     console.log(`check-test-types: ${LIST}: ${Object.keys(list).length} files before, ${Object.keys(next).length} now`)
     return 0
   }
+  for (const file of globSync(["tests/**/*.ts", "features/**/*.ts", "vitest.config.ts"], { cwd: root, exclude: ["tests/fixtures/**"] }).sort())
+    for (const line of hiding(readFileSync(path.join(root, file), "utf8"))) problems.push(`${file}:${line} hides errors from the compiler`)
   if (problems.length > 0) {
     console.error(["check-test-types: RED", ...problems].join("\n"))
     if (!existsSync(path.join(root, "../qadi"))) console.error("check-test-types: ../qadi is not there, and tests/differential/ imports it")
