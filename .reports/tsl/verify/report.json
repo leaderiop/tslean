@@ -38770,7 +38770,7 @@
       "step": "audit"
     },
     {
-      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2877 declarations ok",
+      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2878 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
