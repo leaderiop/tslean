@@ -134,3 +134,9 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 - **Ran:** `static-steps`, `guards` (489), `source-readers` (315), `source-rows` and the two `derived-class-constructor` files on 0cf7c95aa, green. On 95e65348d also `class-heritage`, `class-member-kinds`, `augmented-class`, `merged-class-records`, `throw-free-classes`, `throw-free-compared` and `handed`, green; not again on 0cf7c95aa, which changes one place of the lowering.
 - **Whole suites: in the gate** (PROTOCOL §9.2): translate, cli, front, drt, smt and `throw-free`. None of them has run on this head.
 - **For T-P6-640:** its rows about a derived class without a function of its own meet `D.constructor` now. Its author knows.
+
+### 2026-12-29T23:25Z · obj-O1-rev-262 · the commit for the panic sweep (cfbff71d5), read
+- **The pair `class-member-kinds: resolveAll` goes rightly.** On `main` (5414aac47) its one pick was the read `declarationsOf` in `instanceUse`. That method is only asked for a class without a constructor function, and the derived class of that fixture has one now. The fixture reaches 18 other places that ask `resolveAll`; the targets before it sweep them.
+- **Both reads are swept again:** traced on cfbff71d5, `panic-module-state` reaches `module-init.ts:2566` (`symbolAt`) and `2567` (`resolveAll`), through `Unbuilt`.
+- **Ran by me on cfbff71d5:** all rows of `panic-module-state` and the two rows that were red, 13 passed. The four panic files whole are the author's run.
+- Not blocking: the comment over `InitBase` in `class-member-kinds/refusals.ts` still says that `InitDerived` has no constructor function.
