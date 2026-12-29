@@ -2675,7 +2675,7 @@ class ModuleInitAnalysis {
       },
       isFunction: (node) => {
         const type = certain(() => this.adapter.typeAt(node))
-        return type !== undefined && this.runs(type)
+        return type !== undefined && certain(() => this.adapter.unionParts(type)).some((part) => certain(() => this.adapter.callSignatures(part).length + this.adapter.constructSignatures(part).length > 0))
       },
       writesConstructors: classFieldsDefined(this.program) !== true,
     }).find()

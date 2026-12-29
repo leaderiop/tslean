@@ -133,7 +133,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
   "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, "open", "crypto"],
   "a global in an object": [`const o = { URLSearchParams }; all.push(new o.URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
-  "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, "cannot"],
+  "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, "open", "AbortController"],
   "a library of Node that is handed on": [`export { format } from "node:util"`, false, "open", `"node:util"`],
   "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
   "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "made", "atob"],
@@ -186,8 +186,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   "bytes as the letters of a key": [String.raw`const key = await crypto.subtle.importKey("raw", new Uint8Array([0x72,0x89,0xec,0xb6,0xbb,0x9c,0xb6,0x8a,0xec]), { name: "HMAC", hash: "SHA-256" }, true, ["sign"]); all.push((await crypto.subtle.exportKey("jwk", key)).k!.slice(0, 11))`, true, "open", `crypto`],
   "the address of a module": [String.raw`all.push((import.meta as any).resolve("./con\tstructor").split("/").at(-1))`, true, "open", `import.meta`],
   "a global under a text": [String.raw`all.push(new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!)`, true, "open", `globalThis`],
-  "the last match, twice": [String.raw`/ructorconst/.test("ructorconst"); all.push((RegExp as any).lastMatch.repeat(2).slice(6, 17))`, true, "made", `repeat`],
-  "the first group, twice": [String.raw`/(.*)/.exec("ructorconst"); all.push(RegExp.$1.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "the last match, twice": [String.raw`;/ructorconst/.test("ructorconst"); all.push((RegExp as any).lastMatch.repeat(2).slice(6, 17))`, true, "made", `repeat`],
+  "the first group, twice": [String.raw`;/(.*)/.exec("ructorconst"); all.push(RegExp.$1.repeat(2).slice(6, 17))`, true, "made", `repeat`],
   "a text under a name of 33 letters": [String.raw`const [a, b] = ["abcdefghijklmnop", "rstuvwxyzabcdefg"] as const; const o: any = {}; o[a + "q" + b] = "ructorconst"; all.push(o.abcdefghijklmnopqrstuvwxyzabcdefg.repeat(2).slice(6, 17))`, true, "made", `repeat`],
   "a text under a name of 34 letters": [String.raw`const [a, b] = ["abcdefghijklmnop", "rstuvwxyzabcdefgh"] as const; const o: any = {}; o[a + "q" + b] = "ructorconst"; all.push(o.abcdefghijklmnopqrstuvwxyzabcdefgh.repeat(2).slice(6, 17))`, true, "made", `repeat`],
   "bytes as letters": [`const u: any = new Uint8Array([0x72,0x89,0xec,0xb6,0xbb,0x9c,0xb6,0x8a,0xec]); all.push(u.toBase64 === undefined ? "a" : u.toBase64())`, "toBase64" in Uint8Array.prototype, "open", "toBase64"],
@@ -257,7 +257,7 @@ describe("the places that can make the word", () => {
   it.each(Object.entries(ROWS))("%s", (name, [, node, answer, place]) => {
     expect(result.made.get(name)!.some((text) => text.includes(WORD))).toBe(node)
     const { made, open } = result.found.get(name)!
-    expect(made.length > 0 ? "made" : open.length > 0 ? "open" : "cannot").toBe(answer)
+    expect(made.length > 0 ? "made" : open.length > 0 ? "open" : "cannot", JSON.stringify({ made, open })).toBe(answer)
     if (place !== undefined) expect((answer === "made" ? made : open).some((text) => text.includes(place)), JSON.stringify({ made, open })).toBe(true)
   })
 })
@@ -432,7 +432,8 @@ process.exit(0)
 
 /** Harmless members that the script above does not run, and why each is harmless. */
 const NOT_RUN: Readonly<Record<string, string>> = {
-  arguments: "strict code throws there", caller: "strict code throws there",
+  ["__proto__"]: "it gives an object", arguments: "strict code throws there", caller: "strict code throws there",
+  groups: "what `match` gives, which is run", index: "what `match` gives, which is run", indices: "what `match` gives, which is run",
 }
 
 describe("the functions of the library", () => {

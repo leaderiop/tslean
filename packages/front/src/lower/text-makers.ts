@@ -199,6 +199,7 @@ export class TextMakers {
     if (isUsed && user.kind === SyntaxKind.CallExpression && this.#computes(user)?.isSure === true) return "harmless"
     const members = GLOBALS.get(name)
     if (members === "all") return "harmless"
+    if (members?.has("*") === true) return "harmless"
     if (!isUsed || user.kind !== SyntaxKind.PropertyAccessExpression) return "open"
     // The access is asked itself.
     if (name === "globalThis") return "harmless"
@@ -211,8 +212,11 @@ export class TextMakers {
   }
 
   #access(at: Node): Answer {
-    const { name, argumentExpression } = view(at)
+    const { expression, name, argumentExpression } = view(at)
     if (storedInto(at)) return "harmless"
+    // What such an object gives is asked where its name stands.
+    const from = strip(expression!)
+    if (name !== undefined && from.kind === SyntaxKind.Identifier && typeof (GLOBALS.get(textOf(from)!) ?? "") !== "string" && this.#facts.isGlobal(from)) return "harmless"
     return this.#members(name === undefined ? this.#keysOf(argumentExpression!) : [textOf(name)!], at)
   }
   #readByCall(call: Node | undefined): Answer {
@@ -223,6 +227,7 @@ export class TextMakers {
   /** The names that a key can be; `undefined`: any. */
   #keysOf(key: Node): readonly string[] | undefined {
     const shown = this.#shows(key, "any")
+    if (typeof shown?.is === "number") return []
     return shown === undefined ? this.#facts.stringKeys(key) : [String(shown.is)]
   }
   #namesOf(name: Node): readonly string[] | undefined {
@@ -236,7 +241,8 @@ export class TextMakers {
     return answers.find((answer) => answer === "made") ?? answers.find((answer) => answer === "open") ?? "harmless"
   }
   #member(name: string, access: Node | undefined): Answer {
-    if (HARMLESS_MEMBERS.has(name)) return "harmless"
+    // The word itself is asked where it stands.
+    if (HARMLESS_MEMBERS.has(name) || name === WORD) return "harmless"
     const call = access === undefined ? undefined : callOf(access)
     if (call !== undefined && this.#computes(call)?.isSure === true) return "harmless"
     const args = call === undefined ? undefined : view(call).arguments!
@@ -323,7 +329,7 @@ export class TextMakers {
     return known.get(state)!
   }
   #follow(state: State, at: Node, unknown: Unknown): State {
-    const shown = this.#shows(at, unknown)
+    const shown = this.#shows(at, "any")
     if (shown !== undefined) return through(state, String(shown.is))
     const { whenTrue, whenFalse, head, templateSpans, expression } = view(at)
     switch (at.kind) {
@@ -465,8 +471,8 @@ const LONGEST = 100_000
 const isPlainValue = (value: unknown): boolean => value !== null && value !== undefined && typeof value !== "function"
 /** The call gives no long text: `repeat(n)`, `padEnd(n)`. */
 function isShort(owner: unknown, args: readonly unknown[]): boolean {
-  const most = Math.max(1, ...args.filter((arg) => typeof arg === "number" || typeof arg === "bigint").map(Number))
-  return most * (typeof owner === "string" ? Math.max(1, owner.length) : 1) <= LONGEST
+  const length = typeof owner === "string" ? owner.length : 1
+  return args.every((arg) => typeof arg !== "number" || arg * length <= LONGEST)
 }
 
 function hasWord(value: unknown): boolean {

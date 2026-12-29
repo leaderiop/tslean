@@ -59,7 +59,7 @@ export const HARMLESS_MEMBERS: ReadonlySet<string> = new Set(names([
   // What a container holds.
   "add clear delete deref difference forEach get getOrInsert getOrInsertComputed has intersection isDisjointFrom isSubsetOf isSupersetOf register set size symmetricDifference union unregister",
   // What was thrown is given to the second function of `then`, to `catch` and to `allSettled`, which are not here.
-  "all any finally race reject resolve try withResolvers next return throw drop take toArray adopt defer disposed disposeAsync move use",
+  "all any finally race reject resolve try withResolvers done value next return throw drop take toArray adopt defer disposed disposeAsync move use",
   "cause error errors isError message suppressed",
   // Bytes.
   "BYTES_PER_ELEMENT buffer byteLength byteOffset detached grow growable isView maxByteLength resizable resize subarray transfer transferToFixedLength",
@@ -68,17 +68,20 @@ export const HARMLESS_MEMBERS: ReadonlySet<string> = new Set(names([
 const members = (list: string): ReadonlySet<string> => new Set(names([list]))
 /** The globals of the language that hold nothing but numbers, or whose members {@link HARMLESS_MEMBERS} and the realm know by name. */
 const OF_THE_LANGUAGE = names([
-  `Array ArrayBuffer AggregateError AsyncDisposableStack Atomics BigInt BigInt64Array BigUint64Array Boolean DataView Date DisposableStack Error EvalError FinalizationRegistry Float16Array Float32Array Float64Array Function Infinity
-   Int16Array Int32Array Int8Array Iterator Map Math NaN Number Object Promise RangeError ReferenceError RegExp Set SharedArrayBuffer String SuppressedError Symbol SyntaxError TypeError URIError Uint16Array Uint32Array Uint8Array
+  `Array ArrayBuffer AggregateError AsyncDisposableStack BigInt BigInt64Array BigUint64Array Boolean DataView Date DisposableStack Error EvalError FinalizationRegistry Float16Array Float32Array Float64Array Function Infinity
+   Int16Array Int32Array Int8Array Iterator Map NaN Number Object Promise RangeError ReferenceError RegExp Set SharedArrayBuffer String SuppressedError Symbol SyntaxError TypeError URIError Uint16Array Uint32Array Uint8Array
    Uint8ClampedArray WeakMap WeakRef WeakSet arguments encodeURI encodeURIComponent escape isFinite isNaN parseFloat parseInt undefined`,
 ])
-/** Globals that a program can name without a place: "all" of them, or these members of one. (`globalThis` is known by the member that is read out of it.) */
+/** Globals that a program can name without a place: "all" of them, or these members of one, `*` for every member. (`globalThis` is known by the member that is read out of it.) */
 export const GLOBALS: ReadonlyMap<string, "all" | ReadonlySet<string>> = new Map<string, "all" | ReadonlySet<string>>([
   ...OF_THE_LANGUAGE.map((name): [string, "all"] => [name, "all"]),
+  // Every member of these gives a number.
+  ["Math", members("*")],
+  ["Atomics", members("*")],
   ["JSON", members("stringify")],
   ["Reflect", members("apply construct defineProperty deleteProperty getPrototypeOf has isExtensible preventExtensions set setPrototypeOf")],
-  // Of the host. They give nothing, a number, bytes, or a text of digits and strokes.
-  ...names(["AbortController AbortSignal TextEncoder clearImmediate clearInterval clearTimeout queueMicrotask setImmediate setInterval setTimeout structuredClone"]).map((name): [string, "all"] => [name, "all"]),
+  // Of the host. They give nothing, a number, a value they are given, or a text of digits and strokes.
+  ...names(["clearImmediate clearInterval clearTimeout queueMicrotask setImmediate setInterval setTimeout structuredClone"]).map((name): [string, "all"] => [name, "all"]),
   ["console", members("assert debug error info log warn")],
   ["crypto", members("randomUUID")],
   ["performance", members("now")],
