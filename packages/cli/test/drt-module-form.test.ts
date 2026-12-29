@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
@@ -70,5 +70,20 @@ describe("ts-lean drt names the files that Node ran in another module form (T-P6
     expect(notEs).toBeUndefined()
     expect(readFileSync(join(root, "fixtures/golden/tsir/manifest.json"), "utf8")).not.toContain("notEs")
     expect(await reportOf(root, [])).not.toHaveProperty("ranAsEs")
+  })
+  it("a root that is reached by a link: Node names the files by their real paths", async () => {
+    const { root } = await rootOf("{}")
+    const link = `${root}-link`
+    scratch.push(link)
+    symlinkSync(root, link)
+    expect((await reportOf(link, [])).ranAsEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
+  })
+  it("a package.json that nobody can read: a file can be either, and it is listed", async () => {
+    expect((await rootOf("{")).notEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
+  })
+  it("a manifest whose list holds anything but names is refused", async () => {
+    const { root } = await rootOf(`{ "type": "module" }`)
+    const text = readFileSync(join(root, "fixtures/golden/tsir/manifest.json"), "utf8").replace(/\}\s*$/, `, "notEs": [1] }`)
+    expect(() => decodeGoldens({ list: () => ["manifest.json"], read: () => text })).toThrow(/notEs\[0\]/)
   })
 })
