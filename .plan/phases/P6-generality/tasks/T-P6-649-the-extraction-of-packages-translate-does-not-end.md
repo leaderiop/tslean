@@ -3,7 +3,7 @@ id: T-P6-649
 title: "The extraction of our own package translate, with its tests, ends, or says which file it cannot do"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T21:15Z
 size: M
@@ -78,3 +78,16 @@ Order of the coordinator (2026-12-29), critical-path:
   Before: all of the package had not ended after 4 h 45 min of processor time. In the third row nearly everything is refused: two test files reach `node:inspector` through `packages/front/test/support/calls-made.ts`, and TSL-E248 refuses what is beside them. The package without those two files is being measured; it is not known yet whether it ends in a similar time. One run was broken off for a landing after 11 min.
 - **Whole suites:** in the gate.
 - **Next:** a868d9042a7000864. It stands on T-P6-653.
+
+### 2026-12-29T23:16Z · obj-O1-rev-430 · review → done (head 8f4e48adf)
+- **Did:** read the code and the handoff; the review asked for a row in which an annotation keeps its types and for the true reason in a comment, both are in.
+- **Acceptance:** met but for `pnpm check` (the sentinel). Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate itself is the whole run for this stack (PROTOCOL §9.2).
+- **Commands:** by me on 6db040e3f: `deep-types-cost` and `program-config` 28 of 28, static steps and test types passed.
+- **Mutants:** one by hand, killed by the row's name.
+- **By the author, not repeated by me:** compare-outputs, bce65328e to 71ddd7b25: 0 of 741 programs changed; after it only a comment. On 4d5395764 the touched tests 814 of 815; the red row, `same-node-guard` for a line of T-P6-574, is green on 49e52256d, run by me.
+- **Open, no condition for this entry:** the time of packages/translate without the two test files that reach `node:inspector`. The author adds it to this file.
+- **Limits:** the names of instances of nested generic records double (T-P6-665), and so does `relate` (T-P6-663).
+- **Not run by me:** the whole suites, a full check.
+- **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
+- **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
