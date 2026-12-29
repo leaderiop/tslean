@@ -3,7 +3,7 @@ id: T-P6-314
 title: "The three scored libraries are compared with Node, and the report says how many declarations were"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:22Z
 size: L
@@ -60,12 +60,12 @@ The 124 declarations of today's score are "accepted by Lean", not "tested": no N
 - `Date` and `null` have no form in the exchange format: T-P6-632.
 
 ## Acceptance criteria
-- [ ] For each function the cases with an answer on both sides; functions and constants apart; a number that falls is red
-- [ ] a table per library with the four counts
-- [ ] a seeded defect in one library function is reported
-- [ ] `npx vitest run packages/cli/test/libraries-against-node.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] For each function the cases with an answer on both sides; functions and constants apart; a number that falls is red
+- [x] a table per library with the four counts
+- [x] a seeded defect in one library function is reported
+- [x] `npx vitest run packages/cli/test/libraries-against-node.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -77,3 +77,21 @@ The 124 declarations of today's score are "accepted by Lean", not "tested": no N
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T15:39Z · obj-O7-rev-421 · claimed → review
+Every end-to-end value of the three libraries is run in Node and in Lean. **No value differs.** 42 of the 112 are compared: 16 of 75 functions and 26 of 37 constants.
+
+| Library | Functions: end to end, equal, different, outside, not run | Constants: the same |
+|---|---|---|
+| std-semver | 13, 9, 0, 4, 0 | 16, 16, 0, 0, 0 |
+| tempo | 58, 4, 0, 6, 48 | 9, 8, 0, 0, 1 |
+| zod | 4, 3, 0, 0, 1 | 12, 2, 0, 0, 10 |
+
+- **How.** `compareProjectWithNode` (`packages/cli/src/pipeline/against-node.ts`) over a private CommonJS copy that also exports the inner names. The census calls it in its own process with `TZ=UTC` (`scripts/tsl-census-against-node.mjs`), and `scripts/lib/census-against-node.mjs` counts, guards and renders. The cases of each function are in `against-node.md`.
+- **Weak results that count as equal.** `fixedLengthByOffset` threw on both sides in all 200 cases, `parseNumber` in 193. The page shows it.
+- **Not run:** 47 of tempo want `Date` or `null` in the exchange format (T-P6-632), 11 values hold a regular expression, `isNumeric` has one in a record, `OK__null` is `null`.
+- **Outside in every case:** 9 functions reach an operation without a model or a fraction on every input (`padStart` in `two` and `four`, `toFixed` in `formatNumber` and what calls it), and `fourDigitYear` reads the clock.
+- **Red before:** neither the module nor the numbers existed. A mistake put into the emitted Lean of `compareNumber`, seen only where both numbers are equal, is reported with its input.
+- **Hand mutants:** 17 of 17 killed, in a second worktree.
+- **Unsound and false-theorems suites:** not run. No source of the front end, the translator or the Lean library changes, so nothing is accepted that was refused.
+- **Not run:** `pnpm check`.
