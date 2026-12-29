@@ -3,7 +3,7 @@ id: T-P6-636
 title: "`drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T17:19Z
 size: S
@@ -94,3 +94,14 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 ### 2026-12-29T20:33Z · obj-O7 · done → review (stands on T-P6-635)
 - Nothing of this task changed. It lands with T-P6-635, whose repair is on top, and needs the same run of the whole suites of cli and drt.
 - **Next:** a868d9042a7000864.
+
+### 2026-12-29T22:04Z · obj-O1-rev-430 · review → done (head b92880c05)
+- **Did:** compared the commits of this task with the reviewed ones by range-diff: the same patches but for one context line. The review of the content is the entry before.
+- **Acceptance:** met. Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate of landing place 2 is the one whole run of cli and drt.
+- **Tree:** b92880c05 on main bbf75c7fd, in a worktree of the reviewer.
+- **Probes, mutants:** none new; nothing of this task changed.
+- **Commands:** `oracle-is-what-its-build-made` with four other touched files: 166 passed. Static steps: exit 3 of the partial run, no step red. `check-test-types` ok.
+- **Not run by me:** any whole suite.
+- **Limits:** as in the entry before. It lands with T-P6-635 only.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none of this task.
+- **Valid for:** b92880c05, and for one move if range-diff shows only "=".

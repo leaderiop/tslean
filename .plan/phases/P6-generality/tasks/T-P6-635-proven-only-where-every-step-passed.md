@@ -3,7 +3,7 @@ id: T-P6-635
 title: "A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T16:12Z
 size: M
@@ -152,3 +152,15 @@ What can fail, each with a row:
 ### 2026-12-29T21:55Z · obj-O7 · review
 - **Rebased** onto bbf75c7fd. The one conflict was the digest of the corpus report: made again with its generator (`ts-lean verify --gate`, verdict pass, `pr.json` of main). The report was joined by git and is the same bytes as the one made. Against main: `exists` of `matcher-union.ts` is named by three theorems (254 declarations with one, before 253), and two sentences of `claimLevels`.
 - `tests/source-rows-guard.test.ts` (T-P6-645) names the two rows of `every-name-has-an-owner.test.ts` that start Lean, with the reason.
+
+### 2026-12-29T22:04Z · obj-O1-rev-430 · review → done (head b92880c05)
+- **Did:** read the repair whole (the owner of each name, `made` in the source map, the target of two test files, the guard of the source rows) and compared the rebased commits with the reviewed ones by range-diff: context lines, lists of `touches`, the digest of the corpus report made again, one row list of T-P6-645.
+- **Acceptance:** met. Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate of landing place 2 is the one whole run of cli, translate and drt.
+- **Tree:** b92880c05 on main bbf75c7fd, in a worktree of the reviewer.
+- **Probes:** ways by which a name could pass that should not: a private name of a proof library never reaches the rule, a `_private` name without its `0` stays unknown, a type that was refused is not in `made`. In the recorded programs all 32 names in `made` are real types. The one declaration more with a proven theorem is `exists`, whose quoted name the old lookup missed.
+- **Mutants:** none by the reviewer on the repair; two by the author, both found.
+- **Commands:** on b92880c05 by the reviewer: `verify`, `pipeline`, `kept-library`, `verify-project`, `oracle-is-what-its-build-made` 166 passed; `source-rows-guard`, `claims`, `locate-quoted-name`, `model-stops-join` 411 passed; static steps: exit 3 of the partial run, no step red; `check-test-types` ok. By landing place 2 on its joined tree (06517092f with T-P6-660, 528, 633 and 357): nine files, 228 passed, among them `lean-compiled-files`, `library-takes-no-part`, `verdict`, `proven-needs-every-step` and `every-name-has-an-owner`. That tree differs from a join with b92880c05 only in the digest and the row list.
+- **Not run by me:** any whole suite, and the five files above that landing place 2 ran, on this head.
+- **Limits:** the first `done` of this task was given without the whole cli suite, and the gate found 17 red rows; that is why this entry names who ran what. The memory of the whole cli suite came to 15.0 of 16 GB before the repair of the row in `lean-compiled-files`; the gate shows it with the repair.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the corpus report and its digest, made again by their generator (author); landing place 2 ran all nine generators, and nothing moved.
+- **Valid for:** b92880c05, and for one move if range-diff shows only "=".
