@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/index.ts"
 import { children, placeOf, same, sameFile, within } from "../src/lower/syntax-shape.ts"
 import { withProject } from "../src/project.ts"
+import { SyntaxKind } from "../src/tsapi.ts"
 import { apart, meetings, met, numbersOf } from "./support/moved-files.ts"
 import type { Files } from "./support/moved-files.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -83,13 +84,17 @@ const ROWS: readonly Row[] = [
 ]
 
 it("the helpers tell two files with one text apart", () => {
-  const text = "export const one = 1\nexport const two = 2\n"
+  const text = "export const one = 1\nexport const two = 2\n;one - two - one\n;one ** two ** one\n"
   withProject({ repoRoot: project({ "a.ts": text, "b.ts": text }), tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
     const [a, b] = [sourceFiles[0]!, sourceFiles[1]!]
     const [[one, two], [other]] = [children(a), children(b)]
     expect([same(one, one), same(one, two), same(one, other), same(a, b), same(one, undefined)]).toEqual([true, false, false, false, false])
+    // The left part begins where the whole begins, and the right part of `**` ends where the whole ends.
+    const wholes = children(a).filter(({ kind }) => kind === SyntaxKind.ExpressionStatement).map((statement) => children(statement)[0]!)
+    const parts = wholes.map((whole) => children(whole).find(({ kind }) => kind === whole.kind)!)
+    expect([parts[0]!.pos === wholes[0]!.pos, parts[1]!.end === wholes[1]!.end, same(wholes[0], parts[0]), same(wholes[1], parts[1])]).toEqual([true, true, false, false])
     expect([sameFile(one!, two!), sameFile(one!, a), sameFile(one!, other!), sameFile(a, b)]).toEqual([true, true, false, false])
-    expect([within(one!, a), within(one!, one!), within(two!, one!), within(a, one!), within(other!, one!), within(other!, a)]).toEqual([true, true, false, false, false, false])
+    expect([within(one!, a), within(one!, one!), within(two!, one!), within(one!, two!), within(a, one!), within(other!, one!), within(other!, a)]).toEqual([true, true, false, false, false, false, false])
     expect(new Set([one!, two!, other!].map(placeOf)).size).toBe(3)
   })
 })

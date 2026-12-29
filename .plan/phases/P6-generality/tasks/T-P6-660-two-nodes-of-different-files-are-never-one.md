@@ -3,7 +3,7 @@ id: T-P6-660
 title: "Two nodes of different files are never taken for one node"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T20:53Z
 size: M
@@ -67,10 +67,48 @@ A third place, in `lower/changed-built-in.ts`, loses an entry (`a:realm.1.<name>
 4. `lower/changed-built-in.ts` is left to T-P6-652; who lands second takes the other's place there.
 
 ## Acceptance criteria
-- [ ] Both programs are rows, each beside its version that is moved by one character: the outcomes are the same, and refused
-- [ ] A test takes programs of several files out of the recorded ones, moves positions by comments so that words meet, with a fixed seed, and asks for the outcomes of the same files with positions that do not meet; it is red with the old comparison
-- [ ] The guard is red for each planted comparison
+- [x] Both programs are rows, each beside its version that is moved by one character: the outcomes are the same, and refused
+- [x] A test takes programs of several files out of the recorded ones, moves positions by comments so that words meet, with a fixed seed, and asks for the outcomes of the same files with positions that do not meet; it is red with the old comparison (by the programs of the rows, not by the recorded ones, see the handoff)
+- [x] The guard is red for each planted comparison
 - [ ] The front, translate and cli suites have run once, whole and green, on the head (PROTOCOL §9.2)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29, obj-O1 — for review by a868d9042a7000864
+
+**What it does.** `lower/syntax-shape.ts` has the only comparisons: `same` (kind, place, file), `sameFile` (by the file, never by its length), `within`, and `placeOf` for a key. The three copies are gone. `lower/changed-built-in.ts` is not touched.
+
+**Each place, with the effect of the old comparison:**
+
+| Place | Two files? | Effect |
+|---|---|---|
+| `module-init.ts` `isGlobal` | yes | **lost refusal**, wrong PROVEN: five rows |
+| `visible-calls.ts` `usesTraced`, the name itself | yes | **lost refusal**, `a:keyed-reads` in its place: four rows |
+| `visible-calls.ts` `givenLaterTraced`; `usesTraced`, the declaration | yes | by reading, only too careful: a use of another variable is asked too |
+| `load-order.ts` `isValueOf` | yes | by reading: an import counts as needed for its value where a local of its name is meant. None found in 500 made programs of three files that import each other |
+| `load-order.ts` `inName` | no | `unitOf` is asked with the file of the declaration |
+| `shown-value.ts` `#usesOf` | no | the uses are those of the file of the declaration |
+| `shown-value.ts` `#isNameUntouched` | yes, two files of one length | none found: the name has to be declared in a script, or in `declare global` without a value, and both are answered "no" (one program tried of each) |
+| `module-init.ts` `inMember` | yes | by reading, only too careful |
+| `module-init.ts`, two keys of a walk | no | locals of one function; the file is in the key now |
+| `ownership/captures.ts` `within` | yes | none: a declaration of another file has no function around it, and is skipped |
+| `ownership/callers.ts`, `adapters/async.ts`, `lower/expr/*.ts`, the other uses of `same` | no | a node and its parent's child, or the units of one file |
+
+**How far it was looked for beyond the known places.** With the front end of 1c0d0dd1b:
+- 128 programs (124 recorded ones of 2 to 8 small files, 4 of `function-keys.ts`), 762 random meetings of one word in two files: no difference.
+- The 549 one-file programs of `function-keys.ts`, each split over three files in two ways, every meeting of a declaration with a use in another file, 2,121 runs: 2 differences, both the class case of `usesTraced`.
+
+So the recorded programs alone do not find this kind. In the committed test they are 12 programs with 3 meetings each, and all of them stay green with the old comparison. What is red with it are the rows, and every meeting in the programs of the rows: 17 tests.
+
+**Limits of the guard.** It reads line by line. A place that was put into a variable of another name first, or a comparison over two lines, is not found.
+
+**The repair against the same search:** the 2,121 runs again with this change, no difference.
+
+**Planted mistakes**, by `hand-mutants.mjs`: 9 of 9 killed (`same` without the file, without `pos`, without `end`; files compared by length; `within` without the file, without `pos`; `placeOf` without the file; two new comparisons outside the helper, in `callers.ts` and `shown-value.ts`). Three of them survived at first, and the test of the helpers got two expressions for them. With `same` without the file, 18 tests are red: the 17 above and the one of the helpers.
+
+**Commands on this head**
+- `npx vitest run packages/front/test/same-node`: 46 passed, exit 0
+- function-through-a-key, keyed-reads-of-the-project, module-state-doubt, ownership-realm, mutation-ownership-params-captures, shown-value, changed-built-in-table, values-of-a-package, `tests/mutation-scope`, `tests/vitest-projects`: 1,663 passed. Run before the last commit, which changes only `same-node.test.ts`
+- `tsc -p packages/tsconfig.json`, `check-test-types.mjs`: exit 0
+- **Open:** the front, translate and cli suites whole. They start after the review's yes, through `suite.mjs`.
