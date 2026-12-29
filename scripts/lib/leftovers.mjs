@@ -24,7 +24,7 @@ export const newMark = () => `${process.pid}-${randomBytes(8).toString("hex")}`
 const TICKS = 100 // of a second, in /proc on every Linux that runs node
 
 /**
- * One look at the processes: `found`, those with this mark, and `starting`: one of ours was in the middle of `exec`. Then the kernel gives neither its
+ * One look at the processes: `found`, those with this mark, and `starting`, those of ours in the middle of `exec`. Then the kernel gives neither its
  * environment nor its command for a moment, on a busy machine for longer, and nobody can say whose it is.
  */
 function look(mark, proc) {
@@ -47,15 +47,16 @@ function look(mark, proc) {
   }
   const uptime = Number(of(".", "uptime")?.split(" ")[0])
   const found = []
-  let starting = false
+  const starting = []
   for (const pid of readdirSync(proc).filter((name) => /^\d+$/.test(name))) {
     const environment = of(pid, "environ")
-    if (!environment) starting ||= isStarting(pid)
+    if (!environment && isStarting(pid)) starting.push(Number(pid))
     const file = environment?.split("\0").find((entry) => entry.startsWith(`${MARK}=${mark}`))?.slice(MARK.length + mark.length + 2)
     if (file === undefined) continue
     const [stat, command] = [of(pid, "stat") ?? "", (of(pid, "cmdline") ?? "").split("\0").join(" ").trim()]
-    if (command === "") starting ||= isStarting(pid) // between the two looks
-    else found.push({ pid: Number(pid), age: Math.round(uptime - Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]) / TICKS), command, ...(file === "" ? {} : { file }) })
+    if (command === "") {
+      if (isStarting(pid)) starting.push(Number(pid)) // between the two looks
+    } else found.push({ pid: Number(pid), age: Math.round(uptime - Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]) / TICKS), command, ...(file === "" ? {} : { file }) })
   }
   return { found, starting }
 }
@@ -63,26 +64,32 @@ function look(mark, proc) {
 /** The live processes with this mark: `[{ pid, age, command, file }]`; `file` is the test file, where the mark says it. A process that sets the mark for its children has none itself. */
 export const marked = (mark) => (process.platform === "linux" ? look(mark, "/proc").found : [])
 
-/** The same, but it says "none" only when no process was starting, or when one has been for `LEFT_GRACE_MS`. */
+/** Looks until one is found or none is starting, for `LEFT_GRACE_MS`: `found`, and `unknown`, the numbers of those that were starting to the end of that time. */
 async function settled(mark, proc) {
-  if (process.platform !== "linux") return []
+  if (process.platform !== "linux") return { found: [], unknown: [] }
   for (const until = Date.now() + LEFT_GRACE_MS; ; await setTimeout(20)) {
     const { found, starting } = look(mark, proc)
-    if (found.length > 0 || !starting || Date.now() >= until) return found
+    if (found.length > 0 || starting.length === 0) return { found, unknown: [] }
+    if (Date.now() >= until) return { found, unknown: starting }
   }
 }
 
-/** After the end of a run: waits until its processes have ended too, `graceMs` at most, ends those that are left, and gives them. `proc` is for the tests. */
+/**
+ * After the end of a run: waits until its processes have ended too, `graceMs` at most, ends those that are left, and gives them. One of which nobody could say
+ * whose it is comes with them, as `{ pid, unknown: true }`: it is not ended, and the run is not green for it. `proc` is for the tests.
+ * @returns {Promise<{ pid: number, age?: number, command?: string, file?: string, unknown?: boolean }[]>}
+ */
 export async function endMarked(mark, graceMs = LEFT_GRACE_MS, proc = "/proc") {
   const until = Date.now() + graceMs
-  let left = await settled(mark, proc)
-  while (left.length > 0 && Date.now() < until) {
+  let now = await settled(mark, proc)
+  while (now.found.length > 0 && Date.now() < until) {
     await setTimeout(100)
-    left = await settled(mark, proc)
+    now = await settled(mark, proc)
   }
+  const left = now.found
   // Again until none is there: one may have started another meanwhile.
-  for (let found = left, tries = 0; found.length > 0 && tries < 50; found = await settled(mark, proc), tries++) {
-    for (const { pid } of found) {
+  for (let tries = 0; now.found.length > 0 && tries < 50; now = await settled(mark, proc), tries++) {
+    for (const { pid } of now.found) {
       try {
         process.kill(pid, "SIGKILL")
       } catch {
@@ -91,15 +98,21 @@ export async function endMarked(mark, graceMs = LEFT_GRACE_MS, proc = "/proc") {
     }
     await setTimeout(20)
   }
-  return left
+  return [...left, ...now.unknown.map((pid) => ({ pid, unknown: true }))]
 }
 
 const MANY = 10
 /** For a run that knows its processes by the mark. The tracer sees each. */
 export const LIMIT_OF_MARKS = `    There can be more: a process that was started with an environment made by hand (\`env: { … }\` without \`...process.env\`) carries no mark and is not found.`
-export const describeLeft = (left) =>
-  [
-    `LEFT ALIVE ${left.length} process${left.length === 1 ? "" : "es"}, ended now. A test ends what it starts, also when it fails:`,
-    ...left.slice(0, MANY).map(({ pid, age, command, file }) => `    ${file === undefined ? "" : `${file}: `}pid ${pid}, ${age} s old: ${command.length > 300 ? `${command.slice(0, 300)}…` : command}`),
-    ...(left.length > MANY ? [`    and ${left.length - MANY} more`] : []),
+const listOf = (all, line) => [...all.slice(0, MANY).map(line), ...(all.length > MANY ? [`    and ${all.length - MANY} more`] : [])]
+const count = (all) => `${all.length} process${all.length === 1 ? "" : "es"}`
+export function describeLeft(all) {
+  const left = all.filter(({ unknown }) => !unknown)
+  const unknown = all.filter((one) => one.unknown)
+  return [
+    ...(left.length === 0 ? [] : [`LEFT ALIVE ${count(left)}, ended now. A test ends what it starts, also when it fails:`]),
+    ...listOf(left, ({ pid, age, command, file }) => `    ${file === undefined ? "" : `${file}: `}pid ${pid}, ${age} s old: ${command.length > 300 ? `${command.slice(0, 300)}…` : command}`),
+    ...(unknown.length === 0 ? [] : [`NOT KNOWN whether something was left alive: ${count(unknown)} of this user stood in the middle of a start for ${LEFT_GRACE_MS / 1000} s, and nobody can say whose. Not ended:`]),
+    ...listOf(unknown, ({ pid }) => `    pid ${pid}`),
   ].join("\n")
+}

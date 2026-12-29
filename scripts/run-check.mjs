@@ -655,7 +655,7 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
     sound = false
   }
   // Each is named above with its test file (scripts/lib/leftovers-global.mjs).
-  const left = /LEFT ALIVE \d+ process(?:es)?/.exec(text)?.[0]
+  const left = /LEFT ALIVE \d+ process(?:es)?|NOT KNOWN whether something was left alive/.exec(text)?.[0]
   if (vitestStatus !== 0 && left !== undefined) {
     console.error(`ratchet: ${left} at the end of the vitest run: that fails the run even when every test passed`)
     sound = false

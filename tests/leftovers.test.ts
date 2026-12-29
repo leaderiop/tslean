@@ -59,6 +59,17 @@ describe.runIf(process.platform === "linux")("processes with a mark", () => {
     expect(await left).toMatchObject([{ pid: child.pid, command: "sleep 600" }])
     await isGone(child.pid!)
   })
+  it("one that never gets through its start is named, and not ended: the answer is not that none is left", async () => {
+    const child = spawn("sleep", ["600"], { stdio: "ignore" })
+    try {
+      const left = await endMarked(newMark(), 0, table(child.pid!, "", "").proc)
+      expect(left).toEqual([{ pid: child.pid, unknown: true }])
+      expect(describeLeft(left)).toBe(`NOT KNOWN whether something was left alive: 1 process of this user stood in the middle of a start for 5 s, and nobody can say whose. Not ended:\n    pid ${child.pid}`)
+      expect(lives(child.pid!)).toBe(true)
+    } finally {
+      child.kill("SIGKILL")
+    }
+  }, 30_000)
   it.each<[string, string, [string, number], number?]>([
     ["without any variable", "sleep\x00600\x00", ["S", 1]],
     ["dead", "", ["Z", 1]],
