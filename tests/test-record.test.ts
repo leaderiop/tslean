@@ -1314,7 +1314,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const red = { red: expect.stringContaining("expected '8\\n' to be '7\\n'") }
     expect(await measured("tests/reads.test.ts")).toMatchObject({ ...red, read: { looks: expect.arrayContaining(["data/in.txt", "src/a.ts", "src/b.ts"]) } })
     const cut = path.join(dir, "cut")
-    writeFileSync(cut, `#!/bin/sh\n'${tracer}' "$@"\nstatus=$?\nprintf 'x\\0' >> "$1"\nexit $status\n`, { mode: 0o755 })
+    writeFileSync(cut, `#!/bin/sh\n'${tracer}' "$@"\nstatus=$?\nprintf 'x\\0' >> "$3"\nexit $status\n`, { mode: 0o755 })
     const broken = await measured("tests/reads.test.ts", cut)
     expect(broken).toMatchObject(red)
     expect(broken).not.toHaveProperty("read")
