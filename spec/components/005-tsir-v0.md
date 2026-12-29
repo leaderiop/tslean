@@ -348,12 +348,12 @@ a refused `run = (k, code) => { h[k]![k](code)() }` makes `read` false under the
 keyed read does stop for a name of `Object.prototype` that the object does not own (EL-COMP-007), but that protects claims about the reading function only. `S` is a fixed value in the model, and the model of `read` has no
 trace of `run`, which mostly has no model at all. To stop in `read`, each read of module state would need to know which code ran before, and that is this same condition, as a hypothesis of every theorem.
 
-`packages/front/test/text-makers.test.ts` calls every function of the language's library with parts of the word, and compares what it called with what
-TypeScript declares, so a function that a new version brings is not missed. The global object under `globalThis`, `window` and `self` is refused above.
+`packages/front/test/text-makers.test.ts` calls the members that are listed as harmless with parts of the word, in Node. None gives the word but `parse`, which is harmless as that of `Date`;
+`JSON` is judged as a global. The six that are not called stand there with a reason. A member that the engine has and the list does not
+is open. The name `globalThis` is open wherever the state is not refused for it already.
 
-*Not seen*: a text that the engine writes in one place and the program cuts in another: the source of a function whose type does not show that it is one
-(`const s = String(x)` with an unknown `x`, then `s.slice(1)`), and the message of an error. Such a program is accepted under the entry, and the entry
-names both. What a package puts together out of texts that the project gives it is the package's.
+The entry names the place where the text can begin, not each place that cuts it: with `const s = String(x)` and `s.slice(1)` that is the class whose source has the word, and with a
+message the `catch`. What a package puts together out of texts that the project gives it is the package's.
 
 *All code of the project (T-P6-498).* These reads, the calls in sight and the code that builds code are looked for in every source file that the
 configuration opens or that one of them imports, whoever imports it, in every function and method, whether some code of the project names it or
