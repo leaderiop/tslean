@@ -44,6 +44,11 @@ const barrel = (c: string, read: string, a = `export * from "./c.ts"`): Row["fil
 const waiting = (first: string, more: Row["files"] = {}): Row["files"] => ({ "r.ts": `export { a } from "./a.ts"\nexport { b } from "./b.ts"\n`, "a.ts": `${first}\nexport const a: number = 1\n`, "b.ts": `import { a } from "./r.ts"\nexport const b: number = a\n`, "m.ts": `import { b } from "./r.ts"\nexport const read = (): number => b\n`, ...more })
 /** `b.ts` reads `x` of `c.ts`, which has run, by way of `r.ts`, which may stand at its first import. */
 const handing = (r: string, more: Row["files"] = {}): Row["files"] => ({ "c.ts": X, "r.ts": r, "b.ts": `import "./c.ts"\nimport { x } from "./r.ts"\nexport const b: number = x + 1\n`, "m.ts": M, ...more })
+const JS = { allowJs: true, checkJs: true }
+/** `b.ts` hands on in a function what it reads, so only what stays wrong shows. */
+const LATE_B = { "b.ts": `import { x } from "./r.js"\nexport const b = (): number => x + 1\n`, "m.ts": `import { b } from "./b.ts"\nexport const read = (): number => b()\n` }
+const FROM_JS = { "b.ts": `import "./c.ts"\nimport { x } from "./r.js"\nexport const b: number = x + 1\n` }
+const js = (r: string, more: Row["files"] = FROM_JS): Row["files"] => ({ "c.ts": X, "r.js": r, "b.ts": "", "m.ts": M, ...more })
 const LATER = `import { b } from "./b.ts"\nexport const read = (): number => b()\n`
 const INTEROP = { esModuleInterop: true }
 
@@ -152,6 +157,16 @@ const REFUSED: readonly Row[] = [
   { name: "a copy that is not made yet, of a value that is there", value: "6", files: handing(`import "./b.ts"\nimport { x } from "./c.ts"\nexport default x\n`, { "b.ts": `import "./c.ts"\nimport x from "./r.ts"\nexport const b: number = x + 1\n` }) },
   { name: "a copy that is not made yet, and that another file hands on", value: "6", files: handing(`export { default as x } from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nimport { x } from "./c.ts"\nexport default x\n` }) },
   { name: "a copy that is not made yet, handed on with all names", value: "6", files: handing(`export * from "./q.ts"\n`, { "q.ts": `import "./b.ts"\nimport * as A from "./c.ts"\nimport x = A.x\nexport { x }\n` }) },
+  // A file that writes its exports by hand.
+  { name: "module.exports, which is the object of another file", value: "6", only: "commonjs", options: JS, files: js(`require("./b.ts")\nmodule.exports = require("./c.ts")\n`) },
+  { name: "module.exports, read later by a file that had the first object", value: "6", only: "commonjs", options: JS, files: js(`require("./b.ts")\nmodule.exports = require("./c.ts")\n`, LATE_B) },
+  { name: "module.exports behind module.exports", value: "6", only: "commonjs", options: JS, files: { ...js(`module.exports = require("./q.js")\n`), "q.js": `require("./b.ts")\nmodule.exports = require("./c.ts")\n` } },
+  { name: "a name of exports", value: "6", only: "commonjs", options: JS, files: js(`require("./b.ts")\nconst c = require("./c.ts")\nexports.x = c.x\n`) },
+  { name: "a name of module.exports", value: "6", only: "commonjs", options: JS, files: js(`require("./b.ts")\nconst c = require("./c.ts")\nmodule.exports.x = c.x\n`) },
+  { name: "a name of exports that was copied too early", value: "6", only: "commonjs", options: JS, files: js(`const c = require("./c.ts")\nexports.x = c.x\n`, { ...LATE_B, "c.ts": `import "./r.js"\n${X}` }) },
+  { name: "module.exports in a TypeScript file", value: "6", only: "commonjs", files: { ...LATE_B, "b.ts": LATE_B["b.ts"].replace(".js", ".ts"), "r.ts": `import "./b.ts"\ndeclare const module: { exports: unknown }\nexport const x: number = 5\nmodule.exports = { x: 7 }\n` } },
+  { name: "CommonJS files in a project of ES modules", value: "6", only: "es", files: { "c.cts": X, "r.cts": `import "./b.cts"\nexport { x } from "./c.cts"\n`, "b.cts": `import "./c.cts"\nimport { x } from "./r.cts"\nexport const b: number = x + 1\n`, "m.ts": `import { b } from "./b.cts"\nexport const read = (): number => b\n` } },
+  { name: "a copy above the import that leads back, in a file that says it is an ES module", value: "6", only: "es", options: { module: "nodenext", moduleResolution: "nodenext" }, files: handing(`import { x } from "./c.ts"\nexport default x\nimport "./b.ts"\n`, { "b.ts": `import "./c.ts"\nimport x from "./r.ts"\nexport const b: number = x + 1\n` }) },
   { name: "a copy that another file hands on", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "q.ts": `export { default as d } from "./r.ts"\n`, "m.ts": `import { d } from "./q.ts"\nexport const read = (): number => d\n` } },
   { name: "a copy of a copy", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "q.ts": `import d from "./r.ts"\nexport default d\n`, "m.ts": `import d from "./q.ts"\nexport const read = (): number => d\n` } },
   { name: "a copy that is a member of the object of its module", also: "TSL-E213", value: "5", files: { "c.ts": `import "./r.ts"\n${X}`, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "m.ts": `import * as R from "./r.ts"\nexport const read = (): number => R.default\n` } },
@@ -179,6 +194,9 @@ const EXTRACTED: readonly Row[] = [
   { name: "an alias on a cycle, of a value that is there", value: "6", files: { "c.ts": X, "a.ts": A, "b.ts": `import "./a.ts"\nimport * as A from "./c.ts"\nimport x = A.x\nexport const b: number = x + 1\nexport const k = (): number => A.x\n`, "m.ts": M } },
   { name: "an alias of a function that is there before the code runs", value: "5", only: "es", files: { "a.ts": `import "./b.ts"\nexport function f(): number { return 5 }\n`, "b.ts": `import * as A from "./a.ts"\nimport f = A.f\nexport const b: number = f()\n`, "m.ts": M } },
   { name: "an alias of a type that another file has not handed on", value: "1", files: { "d.ts": `export type T = number\n`, "r.ts": `import "./b.ts"\nexport { T } from "./d.ts"\nexport const r: number = 1\n`, "b.ts": `import * as R from "./r.ts"\nimport T = R.T\nexport const b: T = 1\nexport const h = (): number => R.r\n`, "m.ts": M } },
+  { name: "a copy above the import that leads back", value: "6", only: "commonjs", files: handing(`import { x } from "./c.ts"\nexport default x\nimport "./b.ts"\n`, { "b.ts": `import "./c.ts"\nimport x from "./r.ts"\nexport const b: number = x + 1\n` }) },
+  { name: "module.exports on no cycle", value: "6", only: "commonjs", options: JS, files: js(`module.exports = require("./c.ts")\n`) },
+  { name: "a member and a parameter named exports and module, on a cycle", value: "2", files: { "a.ts": `import "./b.ts"\nexport const a: number = 1\nexport const h = (module: number): number => { const o = { exports: module }; return o.exports }\n`, "b.ts": `import { a, h } from "./a.ts"\nexport const b = (): number => a + h(1)\n`, "m.ts": `import { b } from "./b.ts"\nexport const read = (): number => b()\n` } },
   { name: "a copy that a file beside the cycle makes", value: "6", files: { "c.ts": X, "r.ts": `import { x } from "./c.ts"\nexport default x\n`, "a.ts": A, "b.ts": `import "./a.ts"\nimport d from "./r.ts"\nexport const b: number = d + 1\n`, "m.ts": M } },
   { name: "a file that hands on, on no cycle", value: "6", files: handing(`import "./c.ts"\nexport { x } from "./c.ts"\n`) },
   { name: "a constant that the file with export * declares itself", value: "2", files: { ...barrel(`export const c1: number = 7\n`, `(): number => c1`), "m.ts": `import { i } from "./index.ts"\nexport const read = (): number => i\n` } },
@@ -227,7 +245,7 @@ const project = (row: Row, kind: Kind): string => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-import-cycles-"))
   scratch.push(dir)
   const compilerOptions = { target: "es2024", lib: ["ES2024"], strict: true, types: [], outDir: "out", allowImportingTsExtensions: true, rewriteRelativeImportExtensions: true, ...KINDS[kind], ...row.options }
-  for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions, include: ["**/*.ts"] }), "package.json": kind === "es" ? '{ "type": "module" }' : "{}", ...row.files })) {
+  for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions, include: ["**/*.ts", "**/*.cts"] }), "package.json": kind === "es" ? '{ "type": "module" }' : "{}", ...row.files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
   }
@@ -238,7 +256,7 @@ const project = (row: Row, kind: Kind): string => {
 const inNode = (dir: string, row: Row): readonly string[] => {
   outputOf(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-p", dir])
   writeFileSync(join(dir, "out", "run.mjs"), `const { default: _, ...m } = await import("./" + process.argv[2]).then(() => import("./m.js")).catch(() => ({ read: () => "no program" }))\nlet value\ntry {\n  value = (m.read ?? _.read)()\n} catch (error) {\n  value = error\n}\nprocess.stdout.write(String(value))\n`)
-  return Object.keys(row.files).filter((name) => !name.startsWith("node_modules/")).map((name) => outputOf(process.execPath, [join(dir, "out", "run.mjs"), name.replace(/\.ts$/, ".js")]))
+  return Object.keys(row.files).filter((name) => !name.startsWith("node_modules/")).map((name) => outputOf(process.execPath, [join(dir, "out", "run.mjs"), name.replace(/\.(c?)ts$/, ".$1js")]))
 }
 /** What becomes of `read`, and what this rule refuses by itself, also where another rule refuses the same declaration first. */
 const judged = async (dir: string): Promise<{ readonly read: string; readonly codes: readonly string[]; readonly early: readonly string[] }> => {
