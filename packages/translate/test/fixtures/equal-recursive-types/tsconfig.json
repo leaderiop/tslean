@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["base.ts", "m.ts", "mo.ts", "o.ts", "om.ts", "refused.ts", "third.ts"]
+  "files": ["base.ts", "m.ts", "mo.ts", "o.ts", "om.ts", "claimed.ts", "third.ts"]
 }

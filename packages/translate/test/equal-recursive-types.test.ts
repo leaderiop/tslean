@@ -23,7 +23,7 @@ const leanTypes = (text: string): Readonly<Record<string, string>> =>
 describe("equal recursive types of several modules (T-P6-458)", () => {
   it("every function agrees with Node in the real Lean compiler, in both orders of the imports, and a wrong answer is rejected", { timeout: 600000 }, async () => {
     const { modules, outcomes } = await load()
-    expect(outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("v:") && !o.decl.includes("/refused.ts#"))).toEqual([])
+    expect(outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("v:"))).toEqual([])
     const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ORDER, RUN)
     expect(ran).toHaveLength(17)
     expect(agrees.output).not.toContain("error")
@@ -53,10 +53,11 @@ describe("equal recursive types of several modules (T-P6-458)", () => {
     expect(shapes([...modules].reverse())).toBe(shapes(modules))
   })
 
-  it("a claim between two types that differ in a literal is refused", async () => {
+  // (T-P6-572: a member goes to the one that its constants fit, and the claim fails in the model for a value of the other.)
+  it("a claim between two types that differ in a literal is a conversion that can fail", async () => {
     const { program, outcomes } = await load()
-    const id = `v:${DIR}/refused.ts#claimed`
+    const id = `v:${DIR}/claimed.ts#claimed`
     expect(outcomes.find((o) => o.decl === id)?.codes).toEqual([])
-    expect(translate(program.modules).declarations.get(id)).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect(translate(program.modules).declarations.get(id)).toMatchObject({ status: "emitted", operations: expect.arrayContaining([expect.objectContaining({ names: expect.arrayContaining(["TsLean.failModel"]) }), expect.objectContaining({ names: ["a:cast.1"] })]) })
   })
 })

@@ -1443,6 +1443,11 @@ def inProofLib (env : Environment) (n : Name) : Bool :=
   | some lib, some m => lib.isPrefixOf m
   | _, _ => false
 
+/-- What stands under the binders of a function or of its type. -/
+def bodyOf : Expr → Expr
+  | .lam _ _ b _ | .forallE _ _ b _ => bodyOf b
+  | e => e
+
 /-- Corpus constants reached from `roots` through the proof library's own
 declarations: what a statement is about. -/
 partial def reach (env : Environment) (roots : Array Name) : Array Name := Id.run do
@@ -2146,6 +2151,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let r := sortNames (reasons env n).toList.toArray
     judged.modify (·.insert n r)
     return r
+  let sharedAs (ci : ConstantInfo) : Option Name := do
+    let .defnInfo d := ci | none
+    let (.sort _, .const c _) := (bodyOf d.type, (bodyOf d.value).getAppFn) | none
+    if (corpusPrefix ++ `Shapes).isPrefixOf c then some c else none
   for s in corpusNames do
     let n := s.toName
     if !env.contains n then
@@ -2164,6 +2173,6 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       ("given", Json.arr (given.map fun (g, i) => Json.mkObj [
         ("name", if g.hasMacroScopes then Json.null else Json.str (g.toString (escape := false))), ("at", toJson i)])),
       ("later", match later with | some b => Json.bool b | none => Json.null)]
-    report s!"TSL_DECL {(Json.mkObj [("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)]).compress}"
+    report s!"TSL_DECL {(Json.mkObj ([("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)] ++ (match sharedAs ci with | some c => [("shape", Json.str c.toString)] | none => []))).compress}"
 
 end TslVerifyIntrospect
