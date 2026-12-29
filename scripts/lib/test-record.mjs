@@ -973,7 +973,7 @@ export function changedDuring(root, tree, { looks, lists, installed, seen }, sta
 }
 
 /**
- * Measures `file` and returns its record, or `{ file, red, output }` with the end of the output and the whole. The run is made under another date;
+ * Measures `file` and returns its record, or `{ file, red, output, read }` with the end of the output, the whole, and what the run read (T-P6-638). The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once, and
  * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
@@ -994,10 +994,10 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
   // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
   if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills })
-  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, counts: run.counts, ...(asked === null ? {} : { asked }) }
   // What the translation of the shared modules looked at, in place of this run. Which of them the run loaded, only its own log tells: it opens the text of each to
   // find the translation.
   const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, counts: run.counts, read: { looks, lists, installed: log.installed, seen: log.seen, startedAt: run.startedAt }, ...(asked === null ? {} : { asked }) }
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
   const keyOf = keyMaker(tree, shared, texts)
   const key = keyOf({ file, looks, lists })

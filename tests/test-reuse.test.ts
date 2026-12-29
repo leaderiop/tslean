@@ -150,8 +150,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     await one.settle(green())
     const why = `red alone, green in vitest, its output is in ${place}`
     const record = readRecords(store, LEAF)[0]!
-    // It names nothing but the test: such a record is excused, see `unmeasured` in gate-readers.test.ts.
-    expect(record).toMatchObject({ none: why, looks: [LEAF] })
+    // It names what the run alone read (T-P6-638).
+    expect(record).toMatchObject({ none: why, looks: expect.arrayContaining([LEAF, "packages/p/src/leaf.ts"]) })
     // A green run and a red one leave it as it is.
     test(LEAF, "  expect(1).toBe(1)")
     await start(only)
@@ -166,6 +166,48 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     test(LEAF, "  expect(1).toBe(3)")
     expect(shape(await start(only)).vitest).toEqual([LEAF])
     expect(out).toContainEqual(expect.stringMatching(/red alone after \d+ms, its output is not kept \(E[A-Z]+: /))
+  })
+
+  it("what is remembered about a test that is red alone ends when a file that the red run read has changed, and not for another one (T-P6-638)", async () => {
+    // Not in the text of the test: the script under test asks for what a run alone does not have.
+    const asks = (text: string) => put("packages/p/src/deep.ts", `import fs from "node:fs"\n${text}\nexport const deep = 7\n`)
+    const only = { select: (file: string) => file === LEAF }
+    const remembered = expect.stringContaining(` > |unit| ${LEAF} runs in vitest: red alone, green in vitest, its output is in `)
+    // A run alone has a clock that is ahead.
+    asks(`if (Date.now() > ${Date.now() + 86_400_000}) throw new Error("the clock")`)
+    const one = await start(only)
+    expect(shape(one)).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    expect(await one.settle(green())).toEqual([])
+    expect(readRecord(store, LEAF)).toMatchObject({ none: expect.stringMatching(/^red alone, green in vitest, its output is in /), looks: expect.arrayContaining([LEAF, "packages/p/src/deep.ts", "packages/p/src/leaf.ts"]) })
+    put("packages/q/src/new.ts", "export {}\n")
+    put("packages/p/test/fixtures/in.json", "7 \n")
+    expect(shape(await start(only)), "no input of this file").toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    expect(out).toContainEqual(remembered)
+    const days = Date.now() + 3 * 86_400_000
+    expect(shape(await start({ ...only, now: days + 60_000 })).vitest, "tried again after 3 days").toEqual([LEAF])
+    expect(out).not.toContainEqual(remembered)
+    asks("")
+    expect(shape(await start(only)), "the script is repaired").toEqual({ vitest: [], reused: [], alone: [LEAF] })
+    expect(shape(await start(only)).reused).toEqual([LEAF])
+  })
+
+  it("a script that is repaired before vitest has answered is no input of what is remembered; one that changes while the file runs alone leaves nothing to remember", async () => {
+    const only = { select: (file: string) => file === LEAF }
+    const late = `if (Date.now() > ${Date.now() + 86_400_000}) throw new Error("the clock")\n`
+    const deep = (text: string) => put("packages/p/src/deep.ts", `${text}export const deep = 7\n`)
+    deep(late)
+    const one = await start(only)
+    expect(one.vitest).toEqual([LEAF])
+    deep("")
+    await one.settle(green())
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    // The run itself changes what it has read.
+    deep(`import fs from "node:fs"\nfs.appendFileSync("packages/p/src/deep.ts", " ")\n${late}`)
+    const two = await start(only)
+    expect(two.vitest).toEqual([LEAF])
+    const before = readRecord(store, LEAF)
+    await two.settle(green())
+    expect(readRecord(store, LEAF)).toEqual(before)
   })
 
   it("the reason why a file has no key is in the code it runs: when that changes, the file is tried alone again and gets its key", async () => {

@@ -29,7 +29,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { harmSince } from "./memory-scope.mjs"
 import { git, sha256 } from "./record-key.mjs"
-import { changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
+import { changedDuring, changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
@@ -100,9 +100,12 @@ export function keysOf(tree, shared, texts, declared = DECLARED) {
 /** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. */
 export async function measureFile({ views, declared = DECLARED, ...options }) {
   const how = Object.hasOwn(declared, options.file) ? declared[options.file] : null
-  if (how === null) return measure(options)
+  if (how === null) {
+    const record = await measure(options)
+    return record.red === undefined ? record : whatEnds({ ...options, declared }, record)
+  }
   const record = how.reads === undefined ? await measure({ ...options, clock: how.clock !== true, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, views: views() })
-  if (record.red !== undefined) return record
+  if (record.red !== undefined) return whatEnds({ ...options, declared }, record, how.waives === undefined ? undefined : inScratch)
   return { ...(how.reads === undefined ? waive(options.root, record, how, options) : record), declared: VERSION }
 }
 
@@ -151,6 +154,26 @@ function waive(root, record, { waives }, { shared, texts }) {
   if (record.none !== null && record.none.split("; ").some((reason) => !waives.includes(reason))) return record
   const [looks, lists] = [record.looks, record.lists].map((names) => names.filter((name) => !inScratch(name)))
   return withKey(root, { ...record, looks, lists }, { shared, texts })
+}
+
+/**
+ * What a red run read, in `read`, with the `inputs` that a verdict about it holds for: those that a key of a green run would be made of (T-P6-638).
+ * They are taken now and not when vitest has answered, so a repair in between ends the verdict. Null when one of them changed while the
+ * run went on, or when nobody knows what was read: then there is nothing that a verdict could hold for.
+ */
+function whatEnds({ root, shared, texts, declared }, { read, ...red }, ignores = () => false) {
+  if (read === undefined) return { ...red, read: null }
+  const tree = worktree(root)
+  const [looks, lists] = [read.looks, read.lists].map((names) => names.filter((name) => !ignores(name)))
+  const keyOf = keysOf(tree, shared, texts, declared)
+  const what = { file: red.file, looks, lists }
+  // First the texts, then whether one of them changed.
+  const ends = { looks, lists, inputs: keyOf(what), marks: keyOf.marks(what) }
+  const { names, startedAt } = read
+  // Every run makes and removes folders in the root. In a view no tracer saw which, and its names are compared.
+  const came = names !== undefined && tree.names("") !== names
+  const changed = came || changedDuring(root, tree, { ...read, looks, lists }, startedAt, (name) => ignores(name) || (name === "" && names !== undefined)) !== undefined
+  return { ...red, read: changed ? null : ends }
 }
 
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
@@ -272,10 +295,11 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
     none.push("depends on the date")
     run = await inView({}, false)
   }
-  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms }
+  const read = { ...list, installed: [], seen: new Map(), startedAt, names }
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, read }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)
-  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms }
+  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")

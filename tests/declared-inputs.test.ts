@@ -192,6 +192,15 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("scripts/lib/declared-inputs.mjs") })
     expect(shape(await start(short))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    // Remembered, and for the declared list: no file outside it ends that (T-P6-638).
+    const remembered = expect.stringContaining("runs in vitest: green in vitest, red with every file outside its declared list spoiled")
+    expect(out).toContainEqual(remembered)
+    put("packages/q/other.txt", "not declared")
+    await start(short)
+    expect(out).toContainEqual(remembered)
+    put("packages/p/src/deep.ts", "export const deep = 7 // seven\n")
+    expect(shape(await start(short)).vitest).toEqual([DATA])
+    expect(out).not.toContainEqual(remembered)
   })
 
   it("that forgets a file whose text does not matter, only that it is there, gives no key", async () => {

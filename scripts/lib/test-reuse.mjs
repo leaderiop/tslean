@@ -344,7 +344,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
-  /** Of each file that was red alone and goes to vitest: where its output is. */
+  /** Of each file that was red alone and goes to vitest: `kept`, where its output is, and `read`, what the run read with the inputs it had (`declared-inputs.mjs`). */
   const redAlone = new Map()
   const red = []
   const load = sampleLoad(loadNow)
@@ -409,7 +409,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const run = async ({ file }) => {
     running.set(file, Date.now())
       const earlier = readRecords(directory, file, now)
-    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message, read: null }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
@@ -437,7 +437,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
-      redAlone.set(file, kept)
+      redAlone.set(file, { kept, read: record.read })
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
       return
@@ -492,11 +492,11 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     reused,
     alone,
     settle: async (results) => {
-      // Not red twice: a run alone is no measure for this file until it changes.
-      for (const [file, kept] of redAlone) {
+      // Not red twice: a run alone is no measure for this file until something changes that it read.
+      for (const [file, { kept, read }] of redAlone) {
         // A file whose worker died is "passed" in the report of vitest, without a test that ran.
-        if (results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
-        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, looks: [file], lists: [], ...declaredMark(file, declared) }, keyOf))
+        if (read === null || results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
+        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
       return red.map((file) => `${file} is red: it failed alone, see above`)
