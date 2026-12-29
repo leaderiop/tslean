@@ -125,3 +125,6 @@ MyProofs.caught_never_one: PROVEN · rests on a:nonNull.1 a:realm.1 … c:caller
 - **The words for `proof-build`**, new with the rebase, are right.
 - **Run on 9c6c6d12f, Node 26.13.0**: `theorem-notes-on-screen.test.ts` 102, `verify-shipped-build.test.ts` 7, the types.
 - **Not checked by me**: the split of the 227 by reason, and the 30 files that read a report; those figures are the author's.
+
+### 2026-12-29T12:48Z · obj-O2 · done, a row for the gate
+- **Found by gate E:** `gate-readers` was red. `packages/cli/test/theorem-notes-on-screen.test.ts` of this task reads `.reports/tsl/verify/report.json`, and the gate did not run it for a change of that report. It stands in the row of `DATA_READERS` now (`scripts/lib/gate-rules.mjs`). `scripts/check-gate-readers.mjs` is green for it, and was red before.
