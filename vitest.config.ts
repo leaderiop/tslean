@@ -142,6 +142,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/smoke.test.ts",
   "packages/drt/test/unknown-carrier.test.ts",
   "packages/drt/test/starved-worker.test.ts",
+  "packages/drt/test/stopped-worker.test.ts",
   "packages/drt/test/tag-of-an-encoded-variant.test.ts",
   "packages/drt/test/worker-isolation.test.ts",
   "packages/drt/test/zone-window.test.ts",

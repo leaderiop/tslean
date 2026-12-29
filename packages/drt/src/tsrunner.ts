@@ -141,6 +141,9 @@ export interface TsFault {
   readonly afterCall: number
   /** `null`: no call's. The module raised it while it loaded, or left behind then what did, or Node cannot tell (`originFlags`). Absent for a worker that died or was blocked between two calls: only `afterCall` is known of it. */
   readonly call?: number | null
+  /** Present when nothing came: the worker was stopped in a later call, and what it held then went with it, a fault that was still to come too (T-P6-604).
+   * What it held is of the calls from this one to `afterCall`. `call` is `null` and `undecided` is set. */
+  readonly since?: number
   /** Present when nothing is known about the module: the runner gave up a settle at `patienceMs`, and the worker was not seen to
    * use its budget. A consumer reports it as a failure of the run (a harness error), never as something the module did. */
   readonly undecided?: true
@@ -197,9 +200,9 @@ const MAX_FAULT_LOG = 1000
 /** The shortest wait (ms) before the runner asks again how much of its budget the worker was given. */
 const RECHECK_MS = 10
 /** The ledger the worker shares with the runner: what it was given in the running phase, which phase that is, how many timers and requests
- * the module held when the last call ended (`left`) and when the running async call began (`before`), and, once a call is over, one more than
- * the time (microseconds) it was given in all (`total`; 0: it runs). */
-const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, thread: 5, length: 6 } as const
+ * the module held when the last call ended (`left`) and when the running async call began (`before`), since which call it has held something
+ * (`since`), and, once a call is over, one more than the time (microseconds) it was given in all (`total`; 0: it runs). */
+const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, thread: 5, since: 6, length: 7 } as const
 /** No phase has started on this worker. */
 const NO_PHASE = -1
 /** The two phases of a call: its run, and the settle a per-call worker adds after it. A `settle()` request (id < 0) has only the first. */
@@ -307,15 +310,17 @@ function errorInfo(e) {
 // At most so many of one call, and of those that belong to none, as a module may throw without end. It is no limit of the module: the faults of one
 // function would hide those of every other (T-P6-604).
 const MAX_FAULTS = 64
-const faultsSent = new Map()
+// No Map: the module can change its methods, and a fault would be gone without a word.
+const faultsSent = { __proto__: null }
 function reportFault(failure) {
-  try {
-    const call = originOf()
-    const sent = (faultsSent.get(call) ?? 0) + 1
-    if (sent > MAX_FAULTS) return
-    faultsSent.set(call, sent)
-    post({ fault: describe(failure).slice(0, 500), call })
-  } catch {}
+  let call
+  try { call = originOf() } catch {}
+  const sent = (faultsSent[call] ?? 0) + 1
+  if (sent > MAX_FAULTS) return
+  faultsSent[call] = sent
+  let fault = "a fault that cannot be described"
+  try { fault = describe(failure).slice(0, 500) } catch {}
+  try { post({ fault, call }) } catch {}
 }
 // A Node 22 without its start-up snapshot (Fedora builds it so; \`--no-node-snapshot\`) reports every uncaught throw of a worker twice, one report directly after the
 // other (T-P6-604). A throw of our own, before the module is loaded, shows whether this one does. Then every second report is the same throw again: it is
@@ -416,6 +421,8 @@ async function settle(ms) {
 ${EFFECT_WORKER_SOURCE}
 let mod
 let loadError = null
+// The first call after which the worker has held something without a break: what it holds is of that call or of a later one. \`null\`: it holds nothing.
+let heldSince = null
 const queue = []
 let busy = false
 async function drain() {
@@ -472,6 +479,8 @@ async function drain() {
     // The outcome of a call never depends on its own settle (T-RUN-03 review F6): a per-call worker posts the finished reply FIRST, marked \`held\`, then settles, then posts \`settled\`; whatever the module's timers do while it settles (exit, spin, throw) cannot destroy the reply, which the runner already holds.
     // The macrotask is part of that: what the module queued with setImmediate runs before it. So a per-module worker does the same when the module holds something (T-P6-405), and settles for that one macrotask only.
     const kept = pending()
+    heldSince = kept === 0 ? null : heldSince ?? call.id
+    if (kept > 0) store(workerData.ledger, ${LEDGER.since}, toBig(heldSince))
     store(workerData.ledger, ${LEDGER.left}, toBig(kept))
     const holds = call.kind !== "settle" && (workerData.settleMs > 0 || kept > 0)
     ensureHandlers()
@@ -497,6 +506,7 @@ async function drain() {
     await new NativePromise((resolve) => defer(resolve))
     if (call.kind === "settle") {
       const left = await settle(call.settleMs)
+      if (left === 0) heldSince = null
       ensureHandlers() // the module's own timers may have removed them again while it settled
       await new NativePromise((resolve) => defer(resolve))
       send({ ...reply, pending: left })
@@ -634,6 +644,10 @@ class Runner implements TsRunner {
   private held: AnyOutcome | null = null
   /** The head call is made once more, because this outcome may be the work of a timer that was there before it (`fault`). */
   private suspect: AnyOutcome | null = null
+  /** Whether the log has a fault of no known call that this worker left: it already says that nobody's agreement counts. */
+  private told = false
+  /** Whether the last answer was that of a settle: what the module still holds has been waited for, up to the bound. */
+  private waited = false
   private maxPending = 0
   private watch: Watch | null = null
   private ledger: BigInt64Array = new BigInt64Array(LEDGER.length)
@@ -742,8 +756,11 @@ class Runner implements TsRunner {
         const outcome = reply.settled === true ? this.held : outcomeOf(reply)
         this.held = null
         if (outcome === null) return
-        this.clearSuspect()
+        // A module that does not load again has answered nothing.
+        if (outcome.k === "runner" && outcome.cause === "load") this.suspect = null
+        else this.clearSuspect()
         this.served = true
+        this.waited = head.id < 0
         if (head.id >= 0) this.lastReplied = head.id
         this.queue.shift()
         head.done(outcome)
@@ -899,6 +916,11 @@ class Runner implements TsRunner {
 
   /** `busy`: what the worker is stopped at, when it did not end that itself. */
   private stop(busy?: string): void {
+    // Every way in which a worker is dropped comes here, so none of them can forget what was still open in it (T-P6-604).
+    const lost = this.stillOpen()
+    if (lost !== null) this.faultLog.push(lost)
+    this.waited = false
+    this.told = false
     this.generation += 1
     this.clearTimer()
     const w = this.worker
@@ -922,6 +944,7 @@ class Runner implements TsRunner {
 
   /** Keep a fault. Past the limit only the first of a call is kept: it is enough to tell the function that it belongs to. */
   private logFault(fault: TsFault): void {
+    if (typeof fault.call !== "number") this.told = true
     if (this.faultLog.length >= MAX_FAULT_LOG && this.faulty.has(fault.call)) return
     this.faulty.add(fault.call)
     this.faultLog.push(fault)
@@ -957,6 +980,16 @@ class Runner implements TsRunner {
     this.suspect = null
   }
 
+  /** What the calls that this worker answered left open in it, and what was not waited for: once it is stopped, a fault of that can no longer come. */
+  private stillOpen(): TsFault | null {
+    // A per-call worker is waited for before its answer is given.
+    if (this.worker === null || this.perCall || !this.served || this.waited || this.told) return null
+    // What ended since the last answer counts as open too: whether its fault was read before the worker went is not known.
+    if (Atomics.load(this.ledger, LEDGER.left) === 0n) return null
+    const since = Number(Atomics.load(this.ledger, LEDGER.since))
+    return { message: "the worker was stopped while it held a timer or request of an earlier call, and a fault of that would not have been seen", afterCall: this.lastReplied, call: null, since, undecided: true }
+  }
+
   /** The head call gets `outcome`; the worker is replaced and the rest re-sent. */
   private fault(outcome: AnyOutcome): void {
     if (this.queue.length === 0) {
@@ -987,24 +1020,24 @@ class Runner implements TsRunner {
       return
     }
     this.suspect = null // it had no answer the second time either: the outcome is the call's own
-    this.queue.shift()
     const head: QueuedCall | undefined = next
     // A death or a timeout while the head call's worker settles (its reply is held): the call keeps its outcome, the fault is recorded.
     const kept = this.held
     // The same holds for a per-module worker's own settle call (id < 0): it is the runner's, it settles no call, and its death or block is the module's own timer.
     if (kept !== null || (head !== undefined && head.id < 0)) this.recordSettleFault(outcome, this.perCall && kept !== null ? next.id : undefined)
-    if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
     this.stop(busy)
+    this.queue.shift()
+    if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     head?.done(kept ?? outcome)
     if (this.queue.length > 0) this.start()
   }
 
   /** Every queued call gets `outcome`; the worker is dropped. */
   private failAll(outcome: AnyOutcome, busy?: string): void {
-    const all = this.queue.splice(0)
     this.suspect = null
     this.stop(busy)
+    const all = this.queue.splice(0)
     for (const q of all) q.done(outcome)
   }
 

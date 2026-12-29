@@ -1241,6 +1241,8 @@ export interface PlacedFault {
   readonly afterCall: number
   /** Whose fault it is (`TsFault.call`). */
   readonly call?: number | null
+  /** Nothing came, and what might have is of the calls from this one to `afterCall` (`TsFault.since`). */
+  readonly since?: number
   /** The runner gave up the settle and knows nothing about the module (`TsFault.undecided`): a harness record, not a divergence. */
   readonly undecided?: true
 }
@@ -1252,15 +1254,15 @@ export function placeFaults(ledger: CallLedger | undefined, faults: readonly TsF
   if (ledger === undefined || ledger.spans.length === 0) return []
   const last = ledger.issued - 1
   return faults.map((fault): PlacedFault => {
-    const id = Math.min(Math.max(fault.call === undefined ? fault.afterCall + 1 : fault.call ?? 0, 0), last)
+    const id = Math.min(Math.max(fault.call === undefined ? fault.afterCall + 1 : fault.since ?? fault.call ?? 0, 0), last)
     const span = ledger.spans.find((s) => id >= s.base && id < s.base + s.cases.length)!
-    return { fn: span.fn, first: span.cases[id - span.base]!, message: fault.message, afterCall: fault.afterCall, ...(fault.call === undefined ? {} : { call: fault.call }), ...(fault.undecided === true ? { undecided: true } : {}) }
+    return { fn: span.fn, first: span.cases[id - span.base]!, message: fault.message, afterCall: fault.afterCall, ...(fault.call === undefined ? {} : { call: fault.call }), ...(fault.since === undefined ? {} : { since: fault.since }), ...(fault.undecided === true ? { undecided: true } : {}) }
   })
 }
 
 /** What the record of a function says when its module left a fault that no known call answers for. */
-export function describeNotJudged({ message, afterCall, undecided }: Pick<PlacedFault, "message" | "afterCall" | "undecided">): string {
-  return `not judged: ${undecided === true ? describeUndecided(message, afterCall) : `the module left a runner fault that belongs to no known call (${JSON.stringify(message)})`}, and it may be this function's`
+export function describeNotJudged({ message, afterCall, since, undecided }: Pick<PlacedFault, "message" | "afterCall" | "since" | "undecided">): string {
+  return `not judged: ${since !== undefined ? message : undecided === true ? describeUndecided(message, afterCall) : `the module left a runner fault that belongs to no known call (${JSON.stringify(message)})`}, and it may be this function's`
 }
 
 /** The run of a function whose agreeing cases say nothing, since `fault` may be its own: they become harness failures, so that no reader of the
@@ -1268,7 +1270,7 @@ export function describeNotJudged({ message, afterCall, undecided }: Pick<Placed
 export function notJudged(run: FunctionRun, fault: PlacedFault): FunctionRun {
   const { dropped: _dropped, ...report } = run.report
   // The function where an undecided fault stands has its record already.
-  const said = fault.undecided === true && fault.fn.key === report.key
+  const said = fault.undecided === true && fault.since === undefined && fault.fn.key === report.key
   return {
     ...run,
     report: { ...report, ok: 0, throw: 0, harness: report.harness + report.ok + report.throw },
@@ -1825,16 +1827,17 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
               const all = placeFaults(ledger, runner.faults()).sort((a, b) => (a.call ?? -1) - (b.call ?? -1))
               for (const placed of all) {
                 const run = runs.get(placed.fn.key)
-                if (run === undefined) continue
+                if (run === undefined || placed.since !== undefined) continue
                 // Like a fault it belongs to no case, so the case counts stay as they are; the record itself fails the gate.
                 if (placed.undecided === true) pushHarness(run.harness, placed.fn, placed.first, describeUndecided(placed.message, placed.afterCall))
                 else run.faults.push(placed)
               }
               // It may be the fault of any function of the module, and one with a fault of its own has that in the report already (T-P6-604).
-              const nobodys = all.find((placed) => typeof placed.call !== "number")
+              const nobodys = all.find((placed) => typeof placed.call !== "number" && placed.since === undefined)
+              const lostWith = (key: string) => all.find(({ since, afterCall }) => since !== undefined && ledger!.spans.some(({ fn: of, base, cases }) => of.key === key && base <= afterCall && base + cases.length > since))
               for (const key of new Set(ledger?.spans.map((span) => span.fn.key))) {
                 const run = runs.get(key)
-                const fault = nobodys ?? all.find((placed) => placed.undecided === true && placed.fn.key === key)
+                const fault = nobodys ?? all.find((placed) => placed.undecided === true && placed.since === undefined && placed.fn.key === key) ?? lostWith(key)
                 if (run !== undefined && run.faults.length === 0 && fault !== undefined) runs.set(key, notJudged(run, fault))
               }
             }

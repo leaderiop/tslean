@@ -876,6 +876,14 @@ of that module counts as agreeing**: one without a fault of its own is *not judg
 become `harness` failures, and one `harness` record with `caseIndex` -1 gives the reason. The same holds for a
 declaration whose settle the runner gave up (§8.5).
 
+A function counts as agreeing only when what its calls left behind was seen to end, or was waited for up to the settle bound (§8.5).
+A shared worker that is stopped, for whatever reason, while it still holds a timer or request of a call that it
+answered takes with it a fault that this would have raised. The worker knows since which call it has held
+something without a break, and what it holds is of that call or of a later one. So each function called from there on up to
+the last answer, and without a fault of its own, is *not judged*, with this as the reason. A timer
+that ended after the last answer counts as held too.
+A timer that was `unref()`ed is not seen here, as in a settle.
+
 The worker sends at most 64 faults of one call, and at most 64 of no call; past 1,000 of one module, the runner
 keeps only the first of each call and of no call. So a limit never hides that a function has a fault.
 A build of Node 22 without the start-up snapshot (Fedora's) reports each uncaught throw of a worker twice:
