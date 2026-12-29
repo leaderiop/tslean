@@ -3,7 +3,7 @@ id: T-P6-572
 title: "A member of a union goes to the member that every one of its constants fits, not to the one that a single property names"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -62,12 +62,12 @@ The program is accepted with only the assumption `a:cast.1`. `unionIntoUnion` (`
 4. Each finding becomes an unsound program or a row with both sides. The 18 functions that went from refused to accepted in the landings of 2026-12-27 and have no comparison get one: `booleansApart`, `narrowedApart`, `variantsApart`, `variantsByType`, `bothKind`, `second`, `tagOther`, the eight `spread…` of `untagged-presence-test`, `arityMoreSome`, `arityMoreSort`, `throws#ext`.
 
 ## Acceptance criteria
-- [ ] The program above and each way of step 2 is a row that runs in Node and in real Lean; the rows that were wrong are red before the change.
-- [ ] The generated comparison gives no result in Lean that Node does not give; its number of programs, values and model failures stands in the handoff.
-- [ ] The 18 functions of step 4 are compared with Node.
-- [ ] Each changed recording, golden and corpus file has a cause.
-- [ ] Hand-applied mutants of each new branch are killed.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The program above and each way of step 2 is a row that runs in Node and in real Lean; the rows that were wrong are red before the change.
+- [x] The generated comparison gives no result in Lean that Node does not give; its number of programs, values and model failures stands in the handoff.
+- [x] The 18 functions of step 4 are compared with Node.
+- [x] Each changed recording, golden and corpus file has a cause.
+- [x] Hand-applied mutants of each new branch are killed.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -82,3 +82,13 @@ The program is accepted with only the assumption `a:cast.1`. `unionIntoUnion` (`
 - **compare-outputs** 37782cace → ba54bdc38: 2 of 706 programs changed, 1 new (the fixture of this task). `unsound-programs`: only additions, all from `t572.ts`. `unknown-field-by-union-key`: `tagOther` reads `t[k]` after `code === "3"` has returned; the member "3" now fails in the model there instead of being read as "2". It was not false, the test before it returns; its 18 calls over all arguments give Node's value.
 - **Checks:** `source-readers`, `guards`, `static-steps`, `source-rows` green on ba54bdc38; the 125 near files were green but for `variant-cast`, repaired and green since. The whole suites have not run.
 - **Landing:** by a small gate of its own, after a16a6959638695214's.
+
+### 2026-12-29T00:01Z · obj-O7-rev-421 · review → done
+- Verdict: APPROVED at ba54bdc38, the source, the tests, the generator and the spec read in full. No false value found.
+- **Generated, a seed of my own:** 40 pairs from the seed 572421: 3,391 functions, 1,007 as Node, 387 fail in the model, 1,997 refused, 0 faults.
+- **By hand, 113 functions of my own**, none false: unions of one Lean type in lists of lists, maps of lists, options in lists, tuples, generic boxes and generic calls; function types with a list, a rest list, an optional parameter, as a callback; constants that are numbers, `null`, inside a record, one of two texts; a cast through a wider union, in a field, a list, an option, a default; predicates over the union, one member, a list, a field, a tuple, an option, and an assertion function. They are refused (many of them already by the front end, so those say nothing of the translator), fail in the model, or give Node's value.
+- **The test sees the fault:** with the line of the new claim in `claimsTagOf` taken out, 19 of the 50 functions of my first set give another value than Node; with it, none.
+- **`takenOut`:** no way past both checks found. For one member taken out of a union directly the projection fails; the same claim in a list, field, option, map, tuple or function has no conversion (TSL-E512). A target that is a union of kinds with a tagged union in it would pass there with only one near member; the front end refuses each such type I tried (TSL-E103, TSL-E117). Whoever admits these unions must look at this line again.
+- **Planted by me:** `takenOut` ignored (red in `variant-cast`, not in the test of this task); the skipped target variants of `variantsNarrowing` not skipped (two red rows).
+- Run: `contradicting-constants`, `unsound-programs`, `variant-cast` 32 of 32; `tsc` 0; the Lean seam ok; `--touches-diff` ok. Not run by me: compare-outputs, the four gate checks and the near files (the author's runs), the whole suites.
+- `pnpm check` is deferred to the sentinel (PROTOCOL §9.2); it has not run on this branch.
