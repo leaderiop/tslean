@@ -202,6 +202,7 @@ describe("reifyArgs", () => {
     expect(refused(lib("es/RegExp"))).toThrow("reify f/x: a value of the type `RegExp`, which ts-lean does not know, and replay makes none")
     expect(refused({ k: "opaque", origin: { k: "package", pkg: "p", module: "m", export: "Thing" } })).toThrow("a value of the type `Thing`, which ts-lean does not know")
     expect(refused({ k: "lib", model: "pkg:effect/Effect#type" as never, args: [] })).toThrow("a value of the library type `pkg:effect/Effect#type`, and replay makes none")
+    expect(refused({ k: "lib", model: "lib:ts/__type#type" as never, args: [] })).toThrow("a value of the type `{}`, and replay makes none")
     expect(refused(ref("Elsewhere"))).toThrow("reify f/x: a value of a type that the module does not declare, and replay makes none")
     expect(refused(ref("Elsewhere"))).not.toThrow(EncoderBug)
   })

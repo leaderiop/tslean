@@ -467,7 +467,7 @@ function defaultOf(type: TsirType, what: string, types: ModuleDecls, made = { va
     case "map": return type.plain === true ? {} : new Map()
     case "set": return new Set()
     case "fn": throw new NotReplayed(`${what}: a function, and replay makes none`)
-    case "lib": throw new NotReplayed(`${what}: a value of the library type \`${type.model}\`, and replay makes none`)
+    case "lib": throw new NotReplayed(`${what}: a value of the ${type.model === "lib:ts/__type#type" ? "type \`{}\`" : `library type \`${type.model}\``}, and replay makes none`)
     case "opaque":
       // `undefined` is an `unknown` value.
       if (type.origin.k === "lib" && type.origin.name === "unknown") return undefined

@@ -81,3 +81,6 @@ The model leaves such a parameter out, and `defaultOf` (`packages/smt/src/reify.
 - Deviations: a `Date` that is not read stays "outside the model", for the replay's copy of the inputs erases it; the row says so and blames nobody.
 - Open: a record type of another module is "a type that the module does not declare", because the analyzer reads one module at a time.
 - Next: lands after T-P6-643.
+
+### 2026-12-29T18:08Z · obj-O6 · note (review of a868d9042a7000864)
+- A value of the type `{}` is named so, no longer by its library name; a row in `reify.test.ts`. EL-COMP-010 §7 names the limit that the review found: a parameter whose type is a class is made from its fields, also where its constructor refuses them. Rebased on T-P6-643. `reify` and `analyze-lean-replay`: exit 0.
