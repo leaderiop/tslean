@@ -3,7 +3,7 @@ id: T-P6-498
 title: "A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-28T13:18Z
 size: M
@@ -126,10 +126,10 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 - **A parameter that every call gives a known name**: it is also written by `({ k } = …)`, and its function is imported by `import { "f" as g }`.
 
 ## Acceptance criteria
-- [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
-- [ ] The refusal says how many reads there are, and names the first form as a way out
+- [x] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result; a form that does not hold is not accepted, and the reason stands here
+- MET IN PART, the rest moved to T-P6-585: the refusal names the first read and the first call, not how many there are. It asked: "The refusal says how many reads there are, and names the first form as a way out"
 - NOT MET, and moved word for word to T-P6-585 by the coordinator, because a repair of false results is not held back for it: 36 reads refuse, at most 15 were asked; twelve of 115 are lost (`Errors.ts` 8, `HydrationMetrics.ts` 2, `PortSpanEncode.ts` 1, `Signature.ts` 1). It asked: "The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines"
-- [ ] tempo is counted before and after (51 lost in each config, 28 lines bring them back)
+- [x] tempo is counted before and after (51 lost in each config, 28 lines bring them back)
 
 ## Handoff notes
 
@@ -153,3 +153,17 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 - **Not run**: `pnpm check` (left to the sentinel, §9.2), Stryker (D-21), the whole suites.
 - **Open**: the class of T-P6-461 is open until T-P6-490 is on main: a changed built-in prototype, `Object.prototype.toString` too, is its matter.
 - **Next**: `done` by the reviewer. Then a shorter list and qadi's twelve; then the cast in a module constant (TSL-E502).
+
+### 2026-12-29T00:07Z · obj-O1-rev-430 · review → done (head 0d21174ae)
+- **Did**: read af183a398 and aba050744, the two code commits since my approval of ae3355d20, and judged the joined head.
+- **Acceptance**: 1 met, ticked: front tests below, and the unsound programs. 2 met in part, not ticked: the refusal names the first read and the first call, not how many there are (the author's entry says so). 3 NOT met, not ticked: 36 reads go on in qadi where at most 15 were asked, and twelve declarations are lost. It stands in T-P6-585, filed on the coordinator's order, with the twelve by name. 4 met by the author's count (tempo 67 before and after, 51 under the condition); I did not count again. `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- **Tree**: 5a162c3143c3dbcdba3bd71c02ed1a2e7052576c, before this entry; base da2c48568.
+- **Probes**: (1) a text in what a package declares as `5`, the package typed by `.d.ts`, by `.d.mts`, by its own `.ts` source, and through a `const` of the program: Node changes the state in all four, all four refused; three controls with a literal or an own constant are accepted and Node leaves the state. On af183a398 the four attacks are refused as well. (2) `node:process` imported as default, handed on as `export { process as p }`, `export { default as p } from`, `export * from`, `export * as p from`, and read by a joined name: Node changes the state in all six, all refused; `pid` and `argv` handed on stay accepted. The object only handed out, by name, as a namespace or as the default export, is refused.
+- **Commands**: `npx tsc -p packages/tsconfig.json` 0; vitest of values-of-a-package, keyed-reads-of-the-project, node-modules-that-run-code, value-of-a-claimed-literal: 483 of 483; `lake build TsLean` 0; unsound-programs 22 of 22.
+- **Touches**: `--touches-diff T-P6-498` is not 0 here, because it compares with main and the branch carries tsl/O6-joint-1 and three tasks. Against da2c48568, by the touches of the three together, only the generated census (`.reports/tsl/census/generality/census.json`, `report.md`) is outside. To be run again after the rebase.
+- **Plan**: `node scripts/check-plan.mjs` exits 1 with two errors only: this task is done and depends on T-P6-461 and T-P6-497, which are in review on this head. It is green when their reviewer sets them done.
+- **Mutants**: none new by me on this head; the author's 70 of 71, and the one that lives was accepted earlier.
+- **Not run by me**: step 89, `compare-outputs`, `record-tsir --check`, the censuses, whole suites, `pnpm check`.
+- **Valid for**: this head, and one move of it if range-diff shows only "=". T-P6-461 and T-P6-497 are not judged here.
+- **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
+- **Next**: T-P6-585; the class of T-P6-461 stays open until T-P6-490 is on main.
