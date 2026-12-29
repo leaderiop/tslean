@@ -229,7 +229,7 @@ class Users {
     const uses = new Map([...places.statements].map(([file, statements]) => [file, this.#usesIn(file, statements, among(file), judge)]))
     this.#throughConstants(uses, places)
     // The first of the list, and not of the source, says what a declaration uses.
-    const sorted = new Map([...uses].map(([file, list]) => [file, list.map((use, order) => ({ ...use, order })).sort((a, b) => a.at - b.at || a.order - b.order)]))
+    const sorted = new Map([...uses].map(([file, list]) => [file, list.map((use, order) => ({ ...use, order })).sort((a, b) => a.at - b.at)]))
     const firstIn = (file: SourceFile, { start, end }: Range): Use | undefined => {
       const list = sorted.get(file)!
       let first: (typeof list)[number] | undefined
@@ -261,7 +261,7 @@ class Users {
   /** A constant or an enum that uses one is that value wherever it is named, also where the model holds the value itself.
    *
    * The constants are taken in the order of the source, again from the start until none is left, since the first use of one decides what is said of it.
-   * Each is taken once and adds its own names only, and each name is added once: a second entry at a place would never be the first. */
+   * Each is taken once and adds its own names only. */
   #throughConstants(uses: ReadonlyMap<SourceFile, Use[]>, { units, all }: Places): void {
     const first = new Map<Unit, Use>()
     // The constants to take, the next one last. Its number: the round, and its place in the source.
@@ -280,27 +280,24 @@ class Users {
     }
     for (const [file, found] of uses) for (const use of found) note(file, use)
 
-    const added = new Set<Node>()
-    let [everywhere, unanswered]: (readonly Named[] | undefined)[] = []
+    const { names } = this.#source
+    // What is still to be added: every name, for a constant that the checker lost, and the names that it lost, which can stand for every constant.
+    let { all: everyName, unanswered } = names
     for (let turn = waiting.pop(); turn !== undefined; turn = waiting.pop()) {
       taken = turn
       const unit = all[turn % all.length]!
       const name = unit.name!
       const symbol = answered<number | typeof ANY | undefined>(() => this.#source.symbolOf(name), ANY)
       if (symbol === undefined) continue
-      const isOwn = ({ node }: Named): boolean => same(node, name)
-      const { names } = this.#source
-      // A name on which the checker failed can stand for every constant.
-      const named: readonly Named[] = symbol === ANY ? (everywhere ?? names.all) : inOrder(names.of.get(symbol) ?? [], unanswered ?? names.unanswered)
-      if (symbol === ANY) everywhere = named.filter(isOwn)
-      unanswered = (unanswered ?? names.unanswered).filter(isOwn)
+      const named = symbol === ANY ? everyName : inOrder(names.of.get(symbol) ?? [], unanswered)
+      if (symbol === ANY) everyName = []
+      unanswered = []
       const what = `uses \`${textOf(name)}\`, which ${first.get(unit)!.what}`
-      for (const each of named) {
-        if (isOwn(each) || added.has(each.node)) continue
-        added.add(each.node)
-        const use = { at: each.node.getStart(each.file), what }
-        uses.get(each.file)!.push(use)
-        note(each.file, use)
+      for (const { file, node } of named) {
+        // (The name in the declaration itself is one of them. It says nothing new, like every use but the first of a declaration.)
+        const use = { at: node.getStart(file), what }
+        uses.get(file)!.push(use)
+        note(file, use)
       }
     }
   }

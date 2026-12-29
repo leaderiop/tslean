@@ -3,7 +3,7 @@ id: T-P6-652
 title: "Who uses a changed built-in is found in a time that grows with the program, not with its square"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T19:30Z
 size: M
@@ -26,9 +26,7 @@ ccr: null
 > **Filed 2026-12-29 under PROTOCOL §16** (O7) by obj-O7 on the coordinator's order. Found while the cause of T-P6-649 was looked for; it is not that cause.
 
 ## Goal
-`usersOf` and `builtInAssumptions` (`changed-built-in.ts`) take a time that grows about as the program does, and give the same answers in the same order as before, but for one kind of entry that was lost.
-
-**The lost entry (review by a868d9042a7000864, 2026-12-29).** The name in a constant's declaration was left out by `same()`, which compares the kind and the place of two nodes and not their file. So a use of `b` was left out too when it stood in one file where another file declares `b`, and `a:realm.1.f.Date.pkg` was missing without a message. Here the name is no longer left out, so that this cannot happen. `same()` itself and its other callers are a task of their own (coordinator's decision).
+`usersOf` and `builtInAssumptions` (`changed-built-in.ts`) take a time that grows about as the program does, and give the same answers in the same order as before.
 
 ## Why
 Since T-P6-490 (on main since 2026-12-29) the front end asks which declarations use a built-in that the project changes. For each constant that uses one, `#throughConstants` goes through every name of every file again. In a profile of 10 minutes of processor and waiting time on the test files of `packages/translate/test` (main of that evening) this one function took 52 % of the processor time, and the extraction had not ended.
@@ -41,9 +39,17 @@ A user can have it: one polyfill, one constructor that a package is given, or on
 3. The answers and their order stay: compare over all our programs.
 
 ## Acceptance criteria
-- [ ] A row counts the lookups for two sizes of a program with a changed built-in and many constants made by package calls, and is red when they grow worse than about linearly; the same for several constructors and several kinds of write
-- [ ] The front goldens and the extraction of all our programs are the same bytes as before, but for entries lost as above; each of these is named in the handoff log
+- [x] A row counts the lookups for two sizes of a program with a changed built-in and many constants made by package calls, and is red when they grow worse than about linearly; the same for several constructors and several kinds of write
+- [ ] The front goldens and the extraction of all our programs are the same bytes as before
 - [ ] The time of the program that showed it, before and after, is in the handoff log
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T20:32Z · obj-O7 · claimed → review
+- **Did:** `Source.names` holds the names of the project by symbol, read once; a constant visits its own names and those on which the checker failed. The constants to take wait in a list in the order in which the old loop met them. One `Source` serves all questions about a project. A write to a member of an object that is not shown asks only the nodes that can use that member, and a constructor that is handed on only those that can name it.
+- **Growth, counted** (lookups in a `Map` or a `Set` and reads of a kind; program 8 times as large): before 54 to 56 times, now 7.7 to 7.9 times, for a changed member, one and eight constructors handed to a package, one and eight kinds of write, and a checker that fails on every constant of a file.
+- **Same answers:** 0 of 739 programs changed (`compare-outputs --package front`, 4847b24f4 to 624433f2f, both sides run). The commits after 624433f2f take out checks that had no effect; the comparison is made again on the head that lands. Old and new code beside each other on 720 runs of random programs, message by message and in order, among them runs in which the checker failed on many names: equal. Ten rows hold the exact text, made with the old code.
+- **Mistakes planted:** the order of the rounds, lost names, a lost constant, the order of joined lists, the first use by place, keys and unnamed reads left out, the chain of constants, names added again: found by the new rows; constants that are not asked: by the table. Three had no effect (the name in the declaration itself, a name added twice, the order of two uses at one place), so that code is gone. Not found, and only time: one `Source` for each question, and every node asked for each constructor.
+- **Not run yet:** the whole front suite and the time of the program that showed it (box 3); both after the yes to the content.
+- **Next:** review by a868d9042a7000864.
