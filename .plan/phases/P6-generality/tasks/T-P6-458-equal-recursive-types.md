@@ -3,7 +3,7 @@ id: T-P6-458
 title: "A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O5
 claimed_at: 2026-12-28T02:39Z
 size: M
@@ -172,3 +172,13 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - Baseline-only: no
 - Flakes: none
 - Next: the gate.
+
+### 2026-12-29T04:48Z · obj-O5 · handoff (review), one more commit
+- **Tree:** f7e61a4c9, tree 585e17bb3f3a5ecfc36d415eefb77ccdfa376974, on the head of the review (its later commits: range-diff). Only `packages/cli`, its tests and the spec change.
+- **Why:** the first gate showed a loss in `ts-lean verify`. With every recursive type in `Shapes.lean`, a statement or a definition can name the shared declaration alone, and no source map knew it. Declarations with a proven theorem fell from 253 to 245, though every theorem was still proven.
+- **Rule** (`declarationsBehind`, `typesByShape` in `packages/cli/src/pipeline/locate.ts`): the introspection says of each type which shared declaration it is a name of (`shape`), and `verify` finds the types by it, for `about`, for `deps` and for the place of a failure. Lean sees no difference between equal types. So of several those count that the module of the definition declares, else those of the modules that the other names say, else all of them.
+- **Result on the corpus** (`ts-lean verify`, verdict pass): 266 declarations with a proven theorem, more than the 253 before, because a record that was shared already had the same gap. 956 theorems, the same names and levels. 101 theorems are about more types than before and 9 about fewer; no assumption of a declaration changes.
+- **What is still less:** the nine theorems, and 24 lists of `deps`, no longer name aliases that are a plain text in Lean (`Enum_X := JsString`): the shared type says `JsString` itself. Three of these aliases (`EnumAllowDeny`, `EnumDenyOverridesFirstApplicable`, `EnumFirstIntersectionUnion` of `apps/simplify-policy.ts`) are left without a theorem.
+- **Checks:** `verify-matcher-deps`, `pipeline`, `cross-module-ref`, `verify-project`: 116 of 116; the 12 Lean scenarios recorded again; `tsc`, hygiene, `check-ccr`, `spec-changes --check`: 0.
+- **Mutants:** 8 on the new code, 8 killed (`.tmp/m458.json` in the worktree).
+- **Not run:** the gate. The report and the digest on the branch are still the old ones: they are made again when the branch is moved onto main, after T-P6-498, which changes `verify.ts` too.
