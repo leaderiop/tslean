@@ -60,3 +60,7 @@ A `//@` block belongs to the declaration below it, whatever letters its name has
 - Not ticked: `pnpm check`, deferred to the sentinel.
 - Open: none.
 - Next: review of the difference by a7951d5ea849e3dc6.
+
+### 2026-12-30T00:20Z · obj-O6 · note, the runs on the last code
+- On 0c538ed43 (base: `tsl/place-2-base`, 1caf77ea8): the touched test files with `specs` and `front-hygiene`, 778 passed; static-steps, source-readers, guards and source-rows exit 0; `scripts/affected-tests.mjs --run`, 12 passed, exit 0; `record-tsir --check` exit 0.
+- Whole suites: in the gate (PROTOCOL §9.2, the small landing).
