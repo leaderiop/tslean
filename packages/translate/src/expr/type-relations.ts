@@ -106,6 +106,8 @@ function* claimsTagOf(held: TsirType, claimed: TsirType, ctx: DeclarationScope, 
   if (a.k === "fn" && b.k === "fn") return yield* inside([[a.result, b.result], ...Array.from({ length: Math.max(a.params.length, b.params.length) }, (_, i) => [parameterAt(b, i, ctx), parameterAt(a, i, ctx)] as const)])
   const [from, into] = [landingRecords(a, ctx), landingRecords(b, ctx)]
   // One variant taken out of a union (`s as Circle`) is a step that fails for the others (`convert.ts#projection`).
+  // A union of kinds that holds a tagged union would pass here with one member that fits, and nothing would check the others. The front end
+  // refuses each such type (TSL-E103, TSL-E117); who admits one asks here for each of its members.
   const takenOut = unionOf(b, declsOf(ctx)) === undefined && from.some((x) => into.some((y) => !tagsApart(x, y, ctx)))
   for (const x of from) {
     // Two variants of another tag are no pair: a value of the one never lands as the other. One that is apart from them all lands nowhere,

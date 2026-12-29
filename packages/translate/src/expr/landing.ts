@@ -7,6 +7,8 @@ import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { checkHeldRecord, claimedContainer } from "./claims.ts"
 import { ofPresent, presentType, recordMember } from "./declared-types.ts"
+import { elementNarrowing } from "./element-narrowing.ts"
+import type { NarrowingStep } from "./element-narrowing.ts"
 import { assignedType, heldRecord } from "./held.ts"
 import { claimsTag, sameTypeText } from "./type-relations.ts"
 
@@ -26,6 +28,8 @@ interface LandingClaims {
   readonly converts: ((type: TsirType) => ReturnType<typeof conversion>) | undefined
   /** The type the value is taken to where only the place says a tag of it. */
   readonly asserted: TsirType | undefined
+  /** The step of a value that a cast claims to be a part of its type, where no conversion exists (`s as Circle | Square`, T-P6-576). */
+  readonly taken: NarrowingStep | undefined
 }
 
 export function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, override: ConversionOverride, ctx: DeclarationScope): LandingClaims {
@@ -44,8 +48,21 @@ export function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, o
   }
   // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
   // It is checked as one a type predicate claims, where the value has a conversion, which drops the tag.
-  const drops = converts !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) && !(converts(own.type) instanceof TranslatorRefusal)
-  return { claim, asStored, landing, own, converts, asserted: drops ? assertedType(own.type, landing, ctx) : undefined }
+  const refused = converts !== undefined && landing !== undefined && converts(own.type) instanceof TranslatorRefusal
+  const drops = converts !== undefined && landing !== undefined && !refused && claimsTag(own.type, landing, ctx)
+  const taken = refused && override.assumed !== undefined ? castNarrowing(own.type, landing, ctx) : undefined
+  return { claim, asStored, landing, own, converts, asserted: drops ? assertedType(own.type, landing, ctx) : undefined, taken }
+}
+
+/** A cast claims what a type predicate claims, and its value is checked by the same step. `undefined` where there is none: the cast is refused
+ * as one that has no conversion. */
+function castNarrowing(own: TsirType, landing: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+  try {
+    return elementNarrowing(own, landing, ctx)
+  } catch (error) {
+    if (error instanceof TranslatorRefusal) return undefined
+    throw error
+  }
 }
 
 /** The type a value of `own` is taken to, its tags checked ({@link claimedRead}) before it lands at `landing`, a place that says a tag
@@ -69,7 +86,7 @@ export function landsUnchanged(expr: Conditional, ctx: DeclarationScope): boolea
  * place it reads, and what the place it lands at says, a cast's type included. A value that is not of each of them is a model failure.
  * The reference run of a constant (`model-run.ts`) judges the value by this answer (T-P6-232). */
 export function checkedClaims(expr: TsirExpr, override: ConversionOverride, ctx: DeclarationScope): readonly TsirType[] {
-  const { claim, asStored, own, asserted } = landingClaims(expr, siteOf(ctx.flows, expr), override, ctx)
+  const { claim, asStored, landing, own, asserted, taken } = landingClaims(expr, siteOf(ctx.flows, expr), override, ctx)
   if (asStored) return []
-  return [...(claim === undefined && own.rebuild === undefined ? [] : [expr.type]), ...(asserted === undefined ? [] : [asserted])]
+  return [...(claim === undefined && own.rebuild === undefined ? [] : [expr.type]), ...(asserted === undefined ? [] : [asserted]), ...(taken === undefined ? [] : [landing!])]
 }

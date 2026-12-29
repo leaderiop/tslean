@@ -5,7 +5,7 @@ import { thrownErrName } from "../backward-mode.ts"
 import { takenReadOf } from "../builders.ts"
 import { applyConversion, siteOf } from "../convert.ts"
 import { emitYieldStar } from "../effect.ts"
-import { arg, ascribed, declsOf, render, tyOf } from "../emission.ts"
+import { arg, ascribed, bindMonadic, declsOf, render, tyOf } from "../emission.ts"
 import type { ConversionOverride, Emission } from "../emission.ts"
 import { lackedByCall } from "../held-types.ts"
 import { ident, raw } from "../leandoc.ts"
@@ -104,7 +104,7 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     const inner = emitExprInner(place, ctx)
     // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
     const read = widening(expr, ctx)?.(inner) ?? inner
-    const { claim, asStored, landing, own, converts, asserted } = landingClaims(expr, site, override, ctx)
+    const { claim, asStored, landing, own, converts, asserted, taken } = landingClaims(expr, site, override, ctx)
     if (asStored) return read
     const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
     const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
@@ -117,6 +117,10 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
     const to = landing ?? site.to
     if (heldNilLands(expr, to, ctx)) return read
+    if (taken !== undefined) {
+      const bound = bindMonadic("claimed", taken(arg(typed.doc)), ctx)
+      return ascribed({ bindings: [...typed.bindings, bound.binding], doc: ident(bound.name) }, to, ctx)
+    }
     const converted = converts(from)
     if (converted instanceof TranslatorRefusal) throw converted
     // `d!` of a constant that is there by its definition assumes nothing (T-P6-353).

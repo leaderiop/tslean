@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.22 · **Date:** 2026-12-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.23 · **Date:** 2026-12-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572); revision 1.21: CCR-EL-515 (T-P6-504); revision 1.22: CCR-EL-529 (T-P6-529) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337); revision 1.17: CCR-EL-425 (T-P6-279, T-P6-305, T-P6-349), CCR-EL-432 (T-P6-398, T-P6-341); revision 1.18: CCR-EL-456 (T-P6-413); revision 1.19: CCR-EL-451 (T-P6-306); revision 1.20: CCR-EL-572 (T-P6-572); revision 1.21: CCR-EL-515 (T-P6-504); revision 1.22: CCR-EL-529 (T-P6-529); revision 1.23: CCR-EL-576 (T-P6-576) |
 
 ## What maps
 
@@ -290,8 +290,13 @@ only a check of keys could find, is refused (`TSL-E512`, `TSL-E305`).
 A value is of the target only if every constant of its record is one that the variant there has, not only the one that tells the target
 apart (revision 1.20, T-P6-572). A cast can claim it of a value that has another: `c as One | Two` of a `{ kind: "1"; code: "3" }`, where
 `Two` is `{ kind: "1"; code: "2" }`. Where the value lands by such a claim, the model fails for a variant that contradicts each variant
-of the target, also inside a list, a map, an option, a tuple or a field, and where the two unions have one Lean type. A claim that has
-no such check, of a function or of a union inside a variant, is refused (`TSL-E500`).
+of the target, also inside a list, a map, an option, a tuple or a field, and where the two unions have one Lean type.
+
+A cast is checked as a predicate that claims the same type is (revision 1.23, T-P6-576). `s as Circle | Square` of a union with a third
+variant fails in the model for that one. `e as One | Two`, where a variant claims a constant (`level: "info"`) of a property that is wider in the
+value (`"info" | "warn"`), or a present value of an optional one, compares the value of the property, also in a record inside the variant.
+Each variant of the target must be of exactly one variant of the value, and have no property that the other lacks. Any other cast between
+unions is refused (`TSL-E512`), and so is the cast of a function, which has no check (`TSL-E500`, `TSL-E512`).
 
 A property that each variant has as a constant is read of the union with no test: the variant says it.
 

@@ -20,10 +20,14 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/contradicting-constants"
 
 /** The programs whose claim is false of the value, so the model fails; `onlyTagE` reads what is true of it. */
-const MODEL = ["armsD", "assertedD", "assignD", "boolCastD", "boolSaidD", "dfltD", "equalD", "genD", "listPredD", "loopD", "onlyTagE", "pushD", "resultD", "sameCastD", "sameFieldD", "sameListD", "sameMapD", "sameOptD", "sameTupleD", "spreadInD", "toOtherD", "wideRecordD"]
-/** The programs with a claim that has no check: one of a function, of a union inside a member, or of a property that the value may not have. Two of them
+const MODEL = ["armsD", "assertedD", "assignD", "boolCastD", "boolSaidD", "dfltD", "eitherCastD", "equalD", "genD", "listPredD", "loopD", "nestedD", "nestedMemberD", "onlyTagE", "optCastD", "optMemberD", "pushD", "resultD", "sameCastD", "sameFieldD", "sameListD", "sameMapD", "sameOptD", "sameTupleD", "spreadInD", "toOtherD", "wideCastD", "wideMemberD", "wideRecordD", "wideRecordUnionD"]
+/** The programs with a claim that has no check: one of a function, of a union inside a member, or of a predicate that claims a constant of a wider property. Two of them
  * hold a constant whose value the model does not reach. */
-const REFUSED = ["const2D", "constD", "eitherCastD", "eitherD", "givenD", "lessCastD", "memD", "methodD", "nestedD", "nestedMemberD", "nestedPredD", "optCastD", "optMemberD", "paramD", "recurD", "sameFnD", "setD", "wideCastD", "wideCastE", "wideMemberD", "widePred1D", "widePredD", "wideRecordUnionD", "widerD"]
+const REFUSED = ["const2D", "constD", "eitherD", "givenD", "lessCastD", "memD", "methodD", "nestedPredD", "paramD", "recurD", "sameFnD", "setD", "widePred1D", "widePredD", "widerD"]
+
+/** The functions of `casts.ts` that end another way than their claim says: nothing checks a cast of a function; the value of a constant with a false
+ * claim is not translated; and an optional property keeps its own text in the model, which is Node's. */
+const CASTS_APART: ReadonlyMap<string, Answer> = new Map([["fnE", "refused"], ["constFalseD", "refused"], ["constWiderD", "refused"], ["optND", "="]])
 
 const closed = (path: string, pattern: RegExp): readonly string[] =>
   [...readFileSync(join(REPO, path), "utf8").matchAll(/^export function (\w+)\(\): /gm)].map((m) => m[1]!).filter((name) => pattern.test(name))
@@ -37,10 +41,20 @@ describe("a member of a union goes to the member that all its constants fit (T-P
     const of = (answer: Answer): readonly string[] => [...found].filter(([, a]) => a === answer).map(([name]) => name.slice("input.".length)).sort()
     expect({ model: of("model"), "=": of("=") }).toEqual({
       model: MODEL,
-      "=": ["const3E", "rightE"],
+      "=": ["const3E", "rightE", "wideCastE"],
     })
     expect(of("refused")).toEqual(REFUSED)
-    expect(MODEL.length + REFUSED.length + 2).toBe(names.length)
+    expect(MODEL.length + REFUSED.length + 3).toBe(names.length)
+  })
+
+  it("a cast to a part of a union, and one that claims a constant of a wider property, are checked on the value (T-P6-576)", { timeout: 600000 }, async () => {
+    const path = `${DIR}/casts.ts`
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const names = closed(path, /[DE]$/)
+    const found = await answers([program.modules.find((m) => m.path === path)!], new Map([[path, names]]), REPO, "ContradictingCasts")
+    const expected = (name: string): Answer => CASTS_APART.get(name) ?? (name.endsWith("E") ? "=" : "model")
+    expect(Object.fromEntries([...found].map(([key, answer]) => [key.slice("casts.".length), answer]))).toEqual(Object.fromEntries(names.map((name) => [name, expected(name)])))
+    expect(names.length).toBeGreaterThan(50)
   })
 
   it("a target without a record says no constant, so nothing contradicts it", async () => {
@@ -83,7 +97,7 @@ describe("generated unions of two to four members with two or three constants (T
     const { found, runs, wrong, lost, count } = await unionVerdict(programs, root, () => recorded("gen/tsconfig.json", { root }), "ContradictingGenerated")
     expect(wrong).toEqual([])
     expect(lost).toEqual([])
-    expect({ ran: found.size, "=": count("="), model: count("model"), refused: count("refused") }).toEqual({ ran: 1122, "=": 507, model: 158, refused: 457 })
+    expect({ ran: found.size, "=": count("="), model: count("model"), refused: count("refused") }).toEqual({ ran: 1122, "=": 607, model: 226, refused: 289 })
     // Every way is one that some value took to Node's text, but for those of a claim that needs no check.
     const ways = (answer: Answer): ReadonlySet<string> => new Set([...found].filter(([, a]) => a === answer).map(([name]) => runs.get(name)!.way.replace(/_.*/, "")))
     expect([...new Set([...runs.values()].map((run) => run.way.replace(/_.*/, "")))].filter((way) => !ways("=").has(way))).toEqual([])

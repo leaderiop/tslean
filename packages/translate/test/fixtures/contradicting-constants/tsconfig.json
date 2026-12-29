@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "files": ["input.ts", "compared.ts"]
+  "files": ["input.ts", "compared.ts", "casts.ts"]
 }

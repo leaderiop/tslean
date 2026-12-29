@@ -566,9 +566,12 @@ written inline): the union's `tsAs_<V>` bound through `getDM`, a model failure
 where the value is another variant, then the arm record converted to the target
 by the record rule (CCR-EL-245). The cast keeps its ASSUMED `cast` assumption;
 over `U | undefined` the option unwrap comes first, each a model failure of its
-own. A union cast to a non-member record or to another union, and a projection
-whose rebuild would fill a field with `none` (`missingOnWidening` reads no path
-through a union-to-record cast), stay refused. Inside an optional chain the
+own. A cast that has no conversion takes the step that a type predicate with the same
+claim takes, where there is one: a union to some of its variants, or to variants that
+claim a constant of a wider property (CCR-EL-576; EL-COMP-018, *A union to another*).
+A union cast to a non-member record or to a union with a variant of no single variant
+of it, and a projection whose rebuild would fill a field with `none`
+(`missingOnWidening` reads no path through a union-to-record cast), stay refused. Inside an optional chain the
 assertion's type is the chain's own option, which holds an absent receiver too:
 the value is unwrapped where the receiver of its link is there, by the same total
 unwrap, and an absent receiver skips it (EL-COMP-016, the note on

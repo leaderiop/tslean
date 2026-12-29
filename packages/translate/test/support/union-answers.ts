@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../../src/translation.ts"
 import { HEADER, derivingInstance, lean } from "./lean-probe.ts"
 import type { UnionProgram, UnionRun } from "./random-unions.ts"
-import { valuePrinter } from "./value-printer.ts"
+import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
 /** What Node and Lean answer for the functions without parameters of some modules (T-P6-572). */
 
@@ -14,6 +14,16 @@ export type Answer = "refused" | "model" | "=" | string
 type Exports = Readonly<Record<string, () => unknown>>
 
 export const nodeOf = (root: string, path: string): Promise<Exports> => import(pathToFileURL(join(root, path)).href) as Promise<Exports>
+
+/** The Lean term of a value, or `undefined` for one outside its type: a false claim lets Node give it, and no Lean value is equal to it. */
+function printed(print: () => string): string | undefined {
+  try {
+    return print()
+  } catch (error) {
+    if (error instanceof NotOfItsType) return undefined
+    throw error
+  }
+}
 
 /** What Lean answers for each function without parameters of `names`, beside Node. All the modules are one Lean text. */
 export async function answers(modules: readonly TsirModule[], names: ReadonlyMap<string, readonly string[]>, root: string, probe: string, compared: readonly string[] = []): Promise<ReadonlyMap<string, Answer>> {
@@ -32,8 +42,11 @@ export async function answers(modules: readonly TsirModule[], names: ReadonlyMap
         continue
       }
       asked.push(key)
-      const value = valuePrinter([module])(node[name]!(), module.functions.find((f) => f.name === name)!.result)
-      prints.push(`(match (show TsLean.JsResult TsLean.TslValue _ from ${own.lean}).run with | some (.ok v) => if v == (${value} : type_of% v) then "=" else "another value" | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
+      const print = valuePrinter([module])
+      const { result } = module.functions.find((f) => f.name === name)!
+      const given = node[name]!()
+      const value = printed(() => print(given, result))
+      prints.push(`(match (show TsLean.JsResult TsLean.TslValue _ from ${own.lean}).run with | some (.ok v) => if ${value === undefined ? "false" : `v == (${value} : type_of% v)`} then "=" else "another value" | some (.error (.model _)) => "model" | some (.error _) => "throws" | none => "no end")`)
     }
   }
   const { output, status } = await lean(`${text.join("\n")}\n${derivingInstance("BEq", compared, text.join("\n"))}\n`, { name: probe, prints, runTimeoutMs: 400000 })

@@ -1,5 +1,5 @@
 import { fieldValueType, isUnknownType, recordOf, typeKey } from "@ts-lean/tsir"
-import type { TsirTag, TsirType } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
@@ -10,12 +10,14 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberOfTag, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
-import { tagTerm, unionOf } from "../unions.ts"
+import { ctorName, tagTerm, unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { fieldTypeOf, recordMember } from "./declared-types.ts"
 import { refuseField } from "./held.ts"
 import { memberNarrowing, narrowedVariant, refuseMemberWhole, variantNarrowing, variantsNarrowing } from "./narrowing.ts"
-import { claimedTags, sameHeldType, sameLeanType } from "./type-relations.ts"
+import { claimedTags, sameHeldType, sameLeanType, tagsApart } from "./type-relations.ts"
+
+type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 /* A narrowing inside a container or a record, one step per element, and the check of a tag a type claims. */
 
@@ -172,11 +174,15 @@ function narrowingOf(from: TsirType, to: TsirType, ctx: DeclarationScope, all: N
         return steps([...read.bindings, `pure ${arg(read.doc)}`])
       }
     }
+    const each = variantsNarrowing(union, kept, ctx) === undefined ? eachVariantNarrowing(union, kept, ctx, all) : undefined
+    if (each !== undefined) return each
     const intersection = memberNarrowing(union, kept, ctx)
     if (intersection !== undefined) refuseMemberWhole(intersection)
     const variants = variantsNarrowing(union, kept, ctx)
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
+  const variant = asVariantNarrowing(held, kept, ctx, all)
+  if (variant !== undefined) return variant
   if (held.k === "fn" && kept.k === "fn") return refuse("TSL-E500", "a function that a type predicate or a cast takes to a type the model has no narrowing to, or the type of the constant it initialises, has no emission: it reads its parameters, and gives its result, at the types it declares")
   return contentsNarrowing(held, kept, ctx, all) ?? refuseNarrowing()
 }
@@ -201,6 +207,50 @@ function kindsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, a
     })
     // A wildcard arm only for the kinds `kept` lacks: Lean rejects a redundant alternative.
     return [`match ${value} with`, ...arms, ...(both.length < own.length ? [`  | _ => ${NARROW_FAIL}`] : [])].join("\n")
+  }
+}
+
+/** {@link elementNarrowing} of a tagged union into one, or into the record of one variant, that claims more of a field than `held` does (`level: "info"` of a
+ * `level: "info" | "warn"`, T-P6-576): the record of each variant after its own step, and a variant that `kept` lacks is a model failure.
+ * `undefined` where a variant of the one is not of exactly one variant of the other, or has a field that the other lacks. */
+function eachVariantNarrowing(held: UnionDecl, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
+  const target = unionOf(kept, declsOf(ctx))
+  const claimed = target?.variants ?? (kept.k === "ref" && recordOf(kept, declsOf(ctx)) !== undefined ? [{ tag: undefined, record: kept.decl }] : [])
+  const ref = (decl: TypeId): TsirType => ({ k: "ref", decl })
+  const fields = (decl: TypeId): readonly string[] => recordOf(ref(decl), declsOf(ctx))!.fields.map((f) => f.name)
+  const pairs = claimed.flatMap((into) => held.variants.filter((from) => !tagsApart(ref(from.record), ref(into.record), ctx)).map((from) => ({ from, into })))
+  if (pairs.length === 0 || pairs.length !== claimed.length || new Set(pairs.map((p) => p.from)).size !== pairs.length || new Set(pairs.map((p) => p.into)).size !== pairs.length) return undefined
+  if (pairs.some(({ from, into }) => fields(into.record).some((name) => !fields(from.record).includes(name)))) return undefined
+  const arms = pairs.map(({ from, into }) => ({ from, into, step: narrowingOf(ref(from.record), ref(into.record), ctx, all) }))
+  return (value) => {
+    const variant = ctx.names.fresh("variant")
+    const lines = arms.flatMap(({ from, into, step }) => {
+      const test = `  | ${ctorName(ctx.lean, held, from.tag)} ${variant} =>`
+      const landed = (record: string): string => (target === undefined || into.tag === undefined ? record : `(${ctorName(ctx.lean, target, into.tag)} ${record})`)
+      if (step === undefined) return [`${test} pure ${landed(variant)}`]
+      const bound = bindMonadic("record", step(variant), ctx)
+      return [`${test} do`, ...indentBlock([bound.binding, `pure ${landed(bound.name)}`], 4)]
+    })
+    return [`match ${value} with`, ...lines, ...(pairs.length < held.variants.length ? [`  | _ => ${NARROW_FAIL}`] : [])].join("\n")
+  }
+}
+
+/** {@link elementNarrowing} of a record into a tagged union of which it can be one variant only ({@link eachVariantNarrowing}): the record of
+ * that variant after its own step, under its constructor. `undefined` for any other pair. */
+function asVariantNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
+  const target = unionOf(kept, declsOf(ctx))
+  const own = recordOf(held, declsOf(ctx))
+  if (target === undefined || own === undefined) return undefined
+  const [into, ...others] = target.variants.filter((v) => !tagsApart(held, { k: "ref", decl: v.record }, ctx))
+  if (into === undefined || others.length > 0) return undefined
+  const record: TsirType = { k: "ref", decl: into.record }
+  if (recordOf(record, declsOf(ctx))!.fields.some((f) => !own.fields.some((g) => g.name === f.name))) return undefined
+  const step = narrowingOf(held, record, ctx, all)
+  const ctor = ctorName(ctx.lean, target, into.tag)
+  if (step === undefined) return (value) => `pure (${ctor} ${value})`
+  return (value) => {
+    const bound = bindMonadic("record", step(value), ctx)
+    return narrowingSteps([bound.binding, `pure (${ctor} ${bound.name})`])
   }
 }
 
