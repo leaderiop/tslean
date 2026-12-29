@@ -130,3 +130,10 @@ export function f() {}
 ### 2026-12-29T21:46Z · landing-2 · the pinned list of the mutation scope names `comments.ts`
 - `.plan/mutation-scope.json` has `packages/front/src/comments.ts` since the first commit of this task, and the list in `tests/mutation-scope.test.ts` did not: one of its rows was red on this branch. It has the entry and its reason now. Nothing else changes.
 - Found by the guard of T-P6-645 on the stack of landing place 1, which runs that test among the first checks.
+
+### 2026-12-29T23:36Z · landing-2 · a file with very many comments took time by the square
+- **What was wrong:** `scanTsIgnoreComments` in `packages/front/src/trust.ts` went through the whole list of comments for each line. 600,000 comments took 114.5 s of processor time, the limit of the row in `packages/front/test/scale-sweep.test.ts` is 75 s. Now each comment is passed once (74a1bc73a).
+- **Numbers, processor time of the whole vitest run of that row:** main 81822377a 7.8 s; this task before the repair 119.0 s; after it 6.8 s.
+- **Why the review and the touched tests did not see it:** `scale-sweep.test.ts` was not among the files that anybody asked for before the gate. No touched test has a file of this size, and nobody asked how the time grows. The row was there and red the first time the whole front suite ran. A task that changes how the text or the comments of a file are read has to run `scale-sweep.test.ts` before its review.
+- **Ran on the repair, on the stack with T-P6-635, 636, 660, 528 and 633:** `specification-text`, `comments-and-checker-panic` and the trust tests, 484 of 484; `record-tsir --check` exit 0, 504 recordings unchanged; static steps and guards exit 0.
+- **Not run:** the whole suites (in the joint gate), `pnpm check`, mutants of the changed lines.
