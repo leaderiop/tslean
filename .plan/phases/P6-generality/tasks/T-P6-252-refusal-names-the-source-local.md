@@ -11,12 +11,23 @@ priority: normal
 depends_on: [T-P6-360]
 human_gate: null
 touches:
-  - "packages/translate/src/stmt.ts"
-  - "packages/translate/src/expr/call.ts"
-  - "packages/translate/src/expr/rebinding.ts"
-  - "packages/translate/src/funs.ts"
   - "packages/translate/src/backward-mode.ts"
+  - "packages/translate/src/effect.ts"
+  - "packages/translate/src/expr/arguments.ts"
+  - "packages/translate/src/expr/call.ts"
+  - "packages/translate/src/expr/lambda.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/model-run/expr/call.ts"
+  - "packages/translate/src/model-run/expr/var.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/effect-gen-emission.test.ts"
+  - "packages/translate/test/funs.test.ts"
+  - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/mutation-stmt-backward.test.ts"
+  - "packages/translate/test/ownership-under-emission-names.test.ts"
   - "packages/translate/test/refusal-names-the-source-local.test.ts"
+  - "packages/translate/test/support/backward-module.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
