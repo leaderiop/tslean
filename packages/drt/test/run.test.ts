@@ -382,7 +382,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const report = await runDrt(opts)
     expect(report.notRun).toEqual([
       { key: "v:fx.ts#bump", exported: true, reason: "no oracle: no form" },
-      { key: "v:fx.ts#echo", exported: true, reason: `no generator: not compared with Node beyond 200 levels of a value, and the smallest value of the type C0 has ${levels}` },
+      { key: "v:fx.ts#echo", exported: true, reason: `no generator: not compared with Node beyond 200 levels of a value, and the value drawn as the smallest of the type C0 has ${levels}` },
       { key: "v:fx.ts#wrongType", exported: true, reason: "no oracle: no form" },
     ])
     expect(report.functions.map((f) => [f.key, f.cases, f.shallower])).toEqual([["v:fx.ts#mutateArg", 20, [{ param: 0, depth: -1 }]], ["v:fx.ts#negZero", 20, [{ param: 0, depth: -1 }]], ["v:fx.ts#quarter", 20, undefined]])

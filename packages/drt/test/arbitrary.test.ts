@@ -847,7 +847,7 @@ describe("a type whose values are too deep (T-P6-496)", () => {
       expect([details.failed, levelsOf(details.counterexample![0])]).toEqual([true, DEPTH_LIMIT])
     }
     const [over, wider] = chainOf(DEPTH_LIMIT)
-    expect(() => arbitraryFor(over, wider)).toThrow(new RegExp(`^not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the smallest value of the type \\w+ has ${DEPTH_LIMIT + 1}$`))
+    expect(() => arbitraryFor(over, wider)).toThrow(new RegExp(`^not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the value drawn as the smallest of the type \\w+ has ${DEPTH_LIMIT + 1}$`))
   })
 
   it.each<[string, (t: TsirType) => TsirType, unknown]>([
@@ -864,6 +864,64 @@ describe("a type whose values are too deep (T-P6-496)", () => {
 
   it("a recursive type is drawn as deep as before", () => {
     expect(shallowerDepth({ k: "ref", decl: "t:demo#List" as TypeId }, codec)).toBeUndefined()
+  })
+
+  /** Levels of any value, sets and maps too. */
+  const deepest = (values: readonly unknown[]): number => {
+    let levels = 0
+    for (let at = values; at.length > 0; levels += 1) at = at.flatMap((x) => (x === null || typeof x !== "object" ? [] : x instanceof Map || x instanceof Set ? [...x.values()] : Object.values(x)))
+    return levels
+  }
+  const tuples = (levels: number, inner: TsirType): TsirType => Array.from({ length: levels }).reduce<TsirType>((t) => ({ k: "tuple", elems: [t], readonly: true }), inner)
+  const unknown: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } } as TsirType
+  /** The deepest input of many, and the deepest value drawn from the type alone. */
+  const reach = (params: readonly TsirType[], own: ValueCodec): { drawn: number; tied: number } => {
+    let [drawn, tied] = [0, 0]
+    for (let seed = 1; seed <= 8; seed += 1) {
+      for (const ty of params) drawn = Math.max(drawn, deepest(fc.sample(arbitraryFor(ty, own), { seed, numRuns: 40 })))
+      for (const args of fc.sample(argumentsArbitrary(params, own), { seed, numRuns: 60 })) {
+        tied = Math.max(tied, deepest(args))
+        args.forEach((value, i) => expect(own.encodeAt(value, params[i]!).ok).toBe(true))
+      }
+    }
+    return { drawn, tied }
+  }
+
+  it.each<[string, number, (t: TsirType) => TsirType, number]>([
+    ["an optional", 50, (some) => ({ k: "option", some, none: "undef" }), 1],
+    ["a list", 45, (elem) => ({ k: "array", elem, readonly: true }), 2],
+    ["a map", 45, (value) => ({ k: "map", key: { k: "str" }, value }), 2],
+  ])("a structure that a tie copies to a deeper place does not take the value past the limit: %s of the record itself", (_, levels, hold, count) => {
+    const own = valueCodec(typeTable([record(0, tuples(levels, hold(ref("R0"))))]))
+    const { drawn, tied } = reach(Array(count).fill(ref("R0")), own)
+    expect(drawn).toBeGreaterThan(DEPTH_LIMIT / 2)
+    expect(tied).toBeLessThanOrEqual(DEPTH_LIMIT)
+    // Where there is room, the copy is made.
+    const short = valueCodec(typeTable([record(0, tuples(10, hold(ref("R0"))))]))
+    const roomy = reach(Array(count).fill(ref("R0")), short)
+    expect(roomy.tied).toBeGreaterThan(roomy.drawn)
+  })
+
+  it("a copy that gives a value as many levels as the limit is made, and one that gives it one more is not", () => {
+    // `{ u: [[… {} …]] }` takes `{ t: [[… {} …]] }` for its innermost record.
+    const mostAfterOneTie = (deep: number): number => {
+      const field = (name: string, levels: number) => ({ name, type: tuples(levels, ref("R0")), optional: true })
+      const own = valueCodec(typeTable([{ k: "record", id: "t:d#R0" as TypeId, name: "R0", exact: true, fields: [field("t", deep), field("u", 50)] }]))
+      const nest = (levels: number): unknown => Array.from({ length: levels }).reduce<unknown>((x) => [x], {})
+      let most = 0
+      for (let group = 0; group < 60; group += 1) for (let target = 0; target < 4; target += 1) for (let source = 0; source < 3; source += 1)
+        most = Math.max(most, deepest(correlate([{ t: nest(deep) }, { u: nest(50) }], [ref("R0"), ref("R0")], own, [{ group, target, source, delta: 0, all: false }])))
+      return most
+    }
+    expect(mostAfterOneTie(DEPTH_LIMIT - 53)).toBe(DEPTH_LIMIT)
+    expect(mostAfterOneTie(DEPTH_LIMIT - 52)).toBe(DEPTH_LIMIT - 50)
+  })
+
+  it.each<[string, TsirType, number]>([["a value typed `unknown`", unknown, 5], ["a set", { k: "set", elem: { k: "str" } } as TsirType, 2]])("%s counts with the levels that are drawn in it", (_, inner, most) => {
+    expect(shallowerDepth(tuples(DEPTH_LIMIT - most, inner), codec)).toBeUndefined()
+    expect(reach([tuples(DEPTH_LIMIT - most, inner)], codec)).toEqual({ drawn: DEPTH_LIMIT, tied: DEPTH_LIMIT })
+    expect(shallowerDepth(tuples(DEPTH_LIMIT - most + 1, inner), codec)).toBeDefined()
+    expect(reach([tuples(DEPTH_LIMIT - 1, inner)], codec).tied).toBe(DEPTH_LIMIT)
   })
 })
 

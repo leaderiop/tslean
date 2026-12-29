@@ -1254,7 +1254,13 @@ failure, §8.1):
   part. The type decides it before a value is drawn, by the same rule: such a
   parameter is drawn to a smaller depth, with `shallower` and a warning, and a
   declaration whose smallest input is deeper is listed under `notRun` with "not
-  compared with Node beyond 200 levels of a value" and its depth. What the ports
+  compared with Node beyond 200 levels of a value" and its depth. A tie that
+  would copy a structure to a place where the value gets more levels is not
+  made. The limit is the most, and not what is reached: behind three references
+  to a declaration only its smallest value stands, so a type that holds itself
+  has far fewer levels, and no warning says it but the blind spot of the report.
+  A parameter drawn from its Effect schema is as deep as Effect draws it; the
+  limit does not count there, and the blind spot says that too. What the ports
   of an Effect function give keeps to both limits too: `shallowerReplies` and a
   warning. So the free stack of the engine does not decide which values are
   drawn, encoded or shrunk. If it is full all the same, the report says so: in

@@ -55,7 +55,8 @@ export const LITERAL_WEIGHT = 25
  * is still exercised. */
 export const DIRECTED_WEIGHT = 85
 
-const DEFAULT_MAX_DEPTH = 3
+/** Through how many references to a declaration a value is drawn at random; behind them stands the smallest value of the declaration. */
+export const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_MAX_LENGTH = 4
 
 /** The special and boundary numbers the deriver deliberately samples
@@ -334,15 +335,27 @@ export const VALUE_LIMIT = 100_000
  * (984 kB): the first to overflow is the shrinking of records and unions in turn, beyond 734 levels; with half of it, beyond 374. */
 export const DEPTH_LIMIT = 200
 
-/** What a value of a type measures: `of` its parts when it has them all, and how many of its elements a list counts. */
+/** What a value of a type measures: `of` its parts when it has them all, how many of its elements a list counts, and what is no list,
+ * record or reference by its type and the level it is drawn at (-1: the smallest). */
 interface Measure {
   readonly of: (parts: readonly number[]) => number
   readonly several: number
+  readonly leaf: (ty: TsirType, level: number) => number
 }
 /** Of how many values it is made; a list has its mean length. */
-const parts = (maxLength: number): Measure => ({ of: (each) => each.reduce((sum, part) => sum + part, 1), several: Math.max(1, maxLength / 2) })
-/** How many levels it has. */
-const LEVELS: Measure = { of: (each) => 1 + maxOf([0, ...each]), several: 1 }
+const parts = (maxLength: number): Measure => ({ of: (each) => each.reduce((sum, part) => sum + part, 1), several: Math.max(1, maxLength / 2), leaf: () => 1 })
+/** How many levels it has. A set has members; a value typed `unknown` is drawn with one nesting more than its level (`buildTypeAt`), and a primitive in the last. */
+const LEVELS: Measure = { of: (each) => 1 + maxOf([0, ...each]), several: 1, leaf: (ty, level) => (level < 0 ? 1 : ty.k === "set" ? 2 : isUnknownType(ty) ? level + 2 : 1) }
+
+/** Whether one of `values` has more than {@link DEPTH_LIMIT} levels. By the level and not by a call each: the stack decides nothing. */
+function anyTooDeep(values: readonly unknown[]): boolean {
+  let at = values
+  for (let levels = 0; at.length > 0; levels += 1) {
+    if (levels === DEPTH_LIMIT) return true
+    at = at.flatMap((x) => (x === null || typeof x !== "object" ? [] : x instanceof Map || x instanceof Set ? [...x.values()] : Object.values(x)))
+  }
+  return false
+}
 
 /** What a value of a type measures: the smallest one, and about what one does that {@link buildTypeAt} draws at a level (no less than any
  * part of it, so the parts fit where the whole does). */
@@ -384,7 +397,7 @@ class Sizes {
 
   /** A walk: a chain of declarations may be as long as the program is (T-P6-484). */
   *#typeOf(ty: TsirType, level: number): Walk<number> {
-    const { several } = this.#measure
+    const { several, leaf } = this.#measure
     switch (ty.k) {
       case "tuple": {
         const known = this.#known(level)
@@ -397,7 +410,7 @@ class Sizes {
       case "option": return level < 0 ? 1 : 1 + (yield* deeper(this.#typeOf(ty.some, level)))
       // At level 0 a reference is a smallest value.
       case "ref": return yield* this.#declOf(ty.decl, level <= 0 ? -1 : level - 1)
-      default: return 1
+      default: return leaf(ty, level)
     }
   }
 
@@ -855,7 +868,7 @@ export function arbitraryFor(
   const named = ty.k === "ref" ? decls.get(ty.decl)!.name : ty.k
   const [least, levels] = [sizes.at(ty, -1), depths.at(ty, -1)]
   if (least > VALUE_LIMIT) throw new Error(`not compared with Node beyond ${VALUE_LIMIT} parts of a value, and the smallest value of the type ${named} has ${least < 1e6 ? least : least.toExponential(1)}`)
-  if (levels > DEPTH_LIMIT) throw new Error(`not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the smallest value of the type ${named} has ${levels}`)
+  if (levels > DEPTH_LIMIT) throw new Error(`not compared with Node beyond ${DEPTH_LIMIT} levels of a value, and the value drawn as the smallest of the type ${named} has ${levels}`)
   const level = levelFrom(maxDepth)
   return fc
     .letrec(
@@ -1061,7 +1074,7 @@ function nearest(slots: readonly Slot[], n: number, level: number): Slot {
  * in it, and copies the source's value into the target, or into every
  * unpinned position of a leaf group for a broadcast; a number is shifted by
  * `delta`. The result inhabits the same types: a position only receives a
- * value of its own type. */
+ * value of its own type. A copy that would give a value more than {@link DEPTH_LIMIT} levels is not made. */
 export function correlate(args: readonly unknown[], params: readonly TsirType[], codec: ValueCodec, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
   if (ties.length === 0) return [...args]
   const value = structuredClone(args) as unknown[]
@@ -1083,7 +1096,12 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     // sequence would detach the positions collected inside them.
     if (tie.all && group[0]!.leaf) {
       for (const slot of targets) if (slot !== source) slot.set(shifted())
-    } else target.set(shifted())
+    } else {
+      const before = target.get()
+      target.set(shifted())
+      // A structure in another place can stand deeper than its type is drawn (T-P6-496).
+      if (anyTooDeep(value)) target.set(before)
+    }
   }
   return value
 }
