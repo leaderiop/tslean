@@ -9,6 +9,11 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.526 | 2026-12-29 | [CCR-EL-576](changes/CCR-EL-576.md) | T-P6-576 | components/008-tsl-diagnostics, components/009-discriminated-unions | |
+| 1.525 | 2026-12-29 | [CCR-EL-587](changes/CCR-EL-587.md) | T-P6-496 | components/009-drt-encoding | |
+| 1.524 | 2026-12-28 | [CCR-EL-529](changes/CCR-EL-529.md) | T-P6-529 | components/009-discriminated-unions | |
+| 1.523 | 2026-12-28 | [CCR-EL-515](changes/CCR-EL-515.md) | T-P6-504 | components/009-discriminated-unions, components/015-jscollections-semantics | |
+| 1.522 | 2026-12-28 | [CCR-EL-571](changes/CCR-EL-571.md) | T-P6-567 | components/013-tsl-report | |
 | 1.521 | 2026-12-29 | [CCR-EL-505](changes/CCR-EL-505.md) | T-P6-491 | components/010-smt-analyzer, components/013-tsl-report | |
 | 1.520 | 2026-12-28 | [CCR-EL-498](changes/CCR-EL-498.md) | T-P6-472 | components/013-tsl-report | |
 | 1.519 | 2026-12-28 | [CCR-EL-541](changes/CCR-EL-541.md) | T-P6-539 | components/005-tsir-v0 | |
