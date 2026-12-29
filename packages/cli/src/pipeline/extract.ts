@@ -1,4 +1,4 @@
-import type { Diagnostic, TsirModule } from "@ts-lean/tsir"
+import { minOf, type Diagnostic, type TsirModule } from "@ts-lean/tsir"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 import { NoResult } from "./defects.ts"
@@ -15,7 +15,7 @@ export const unreadAnnotations = (program: ExtractResult["program"]): readonly D
 export function annotatedBy(modules: readonly TsirModule[], d: Diagnostic): readonly string[] | null {
   if (d.code === "TSL-E261") return null
   const below = (modules.find((m) => m.path === d.span.file)?.functions ?? []).filter((f) => f.span.start > d.span.start)
-  const first = Math.min(...below.map((f) => f.span.start))
+  const first = minOf(below.map((f) => f.span.start))
   const found = below.filter((f) => f.span.start === first)
   const named = /\b(?:on|of) `([^`]+)`/.exec(d.message)?.[1]
   return found.length === 0 || (named !== undefined && !found.some((f) => f.name === named)) ? null : found.map((f) => f.id)

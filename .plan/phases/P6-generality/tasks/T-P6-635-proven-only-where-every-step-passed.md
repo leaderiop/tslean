@@ -131,3 +131,7 @@ What can fail, each with a row:
 - **Limits:** a `sorry` in a macro that stands after a theorem counts to that theorem: too strict, never too loose. On main as well: `specs.ts` reads the name of an annotated function with an ASCII pattern, so an annotation above `größe` is refused (TSL-E261, naming `gr`); loud, not of this task.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** this head, and one move onto main if range-diff shows only "=".
+
+### 2026-12-29T19:52Z · landing-2 · one call without a spread
+- `annotatedBy` in `packages/cli/src/pipeline/extract.ts` took the least place with `Math.min(...below.map(…))`: with a function per element, that overflows the stack in a large module. It asks `minOf` of `@ts-lean/tsir` now, as `verify.ts` does. The answer is the same, Infinity for an empty list included.
+- Found by `packages/tsir/test/spread-calls.test.ts` on the joined tree of the landing.
