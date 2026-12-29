@@ -134,7 +134,7 @@ describe("emitFunction", () => {
     const FN: TsirType = { k: "fn", params: [], result: NUM, throws: null } as TsirType
     const viaLambda = fn("viaLambda", C, NUM, [let_("g", FN, lambda([], [ret(call("bump", [local("c", COUNTER)], NUM))], ["c"])), ret(lit(0))])
     expect(declOf([bump, viaLambda], "viaLambda")).toBe(
-      "TSL-E501: passes its parameter `c` (l:c) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)",
+      "TSL-E501: passes its parameter `c` at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)",
     )
   })
 })
