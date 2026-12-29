@@ -615,8 +615,9 @@ int main(void) {
 }
 `)
       for (const name of ["busy", "often"]) expect(runCommand("cc", ["-o", path.join(dir, name), path.join(dir, `${name}.c`)]).code).toBe(0)
-      // It is outside the traced run, and ends by itself.
-      const ran = runCommand("bash", ["-c", `${dir}/busy ${dir}/x ${dir}/y > ${dir}/ready & busy=$!; until grep -q ready ${dir}/ready; do sleep 0.01; done; ${tracer} ${dir}/log ${dir}/often; answer=$?; kill $busy; exit $answer`], { cwd: root })
+      mkdirSync(path.join(dir, "names"))
+      // It is outside the traced run. It ends when its folder has another name, or by itself: no signal, since its number can be that of another program by then.
+      const ran = runCommand("bash", ["-c", `${dir}/busy ${dir}/names/x ${dir}/names/y > ${dir}/ready & until grep -q ready ${dir}/ready; do sleep 0.01; done; ${tracer} ${dir}/log ${dir}/often; answer=$?; mv ${dir}/names ${dir}/gone; wait; exit $answer`], { cwd: root })
       expect(ran.code, ran.stderr).toBe(0)
       const { looks, none } = readLog(readFileSync(path.join(dir, "log")), { root, own: [], gitFolders: [], tools: [] })
       expect(none).toBeNull()
