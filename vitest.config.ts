@@ -470,6 +470,8 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/empty-list-below-an-operator.test.ts",
   "packages/translate/test/intersection-narrows-a-field.test.ts",
   "packages/translate/test/literal-at-a-union.test.ts",
+  "packages/translate/test/field-given-twice.test.ts",
+  "packages/translate/test/conditional-spread-of-literals.test.ts",
   "packages/translate/test/unknown-elements-in-constants.test.ts",
   "packages/translate/test/typeof-value-in-constants.test.ts",
   "packages/translate/test/unknown-tuple-member-narrowing.test.ts",
