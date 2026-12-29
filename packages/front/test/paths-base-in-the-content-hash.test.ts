@@ -54,7 +54,7 @@ describe("an option that names a place is written from the root of the checkout"
   })
 
   it("inherited by `extends`, from the folder of the file that says it", async () => {
-    const files = { "base/tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "#x": ["./x.ts"] }, outDir: "./out" } }), "p/tsconfig.json": programConfig({ extends: "../base/tsconfig.json", compilerOptions: BASE, files: ["input.ts"] }) }
+    const files = { "base/tsconfig.json": programConfig({ compilerOptions: { paths: { "#x": ["./x.ts"] }, outDir: "./out" } }), "p/tsconfig.json": programConfig({ extends: "../base/tsconfig.json", compilerOptions: BASE, files: ["input.ts"] }) }
     expect(await optionsOf(files)).toMatchObject({ pathsBasePath: "base", outDir: "base/out" })
   })
 
@@ -68,7 +68,7 @@ describe("an option that names a place is written from the root of the checkout"
   })
 
   it("said by a linked package, under a root that is reached through a link: TypeScript gives the real path", async () => {
-    const files = { "packages/cfg/package.json": `{ "name": "cfg" }`, "packages/cfg/tsconfig.json": JSON.stringify({ compilerOptions: { outDir: "./out", paths: { "#x": ["./x.ts"] } } }), "p/tsconfig.json": programConfig({ extends: "cfg/tsconfig.json", compilerOptions: { ...BASE, declaration: true, declarationDir: "../../types" }, files: ["input.ts"] }) }
+    const files = { "packages/cfg/package.json": `{ "name": "cfg" }`, "packages/cfg/tsconfig.json": programConfig({ compilerOptions: { outDir: "./out", paths: { "#x": ["./x.ts"] } } }), "p/tsconfig.json": programConfig({ extends: "cfg/tsconfig.json", compilerOptions: { ...BASE, declaration: true, declarationDir: "../../types" }, files: ["input.ts"] }) }
     const linked = (root: string): string => {
       mkdirSync(join(root, "node_modules"))
       symlinkSync("../packages/cfg", join(root, "node_modules/cfg"))

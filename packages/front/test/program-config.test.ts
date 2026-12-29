@@ -64,13 +64,13 @@ function withoutHelper(text: string): string {
   return out
 }
 /** Does a test write a configuration by itself, or name one of the two options? Outside the calls of the helper, `compilerOptions` may be a
- * variable, a member that is read, a type, or part of a TSIR document; else it is written. One that only extends another has the options of
+ * variable, a member that is read, a type, part of a TSIR document, or the name of TypeScript's declaration file; else it is written. One that only extends another has the options of
  * that one. NOT SEEN: a configuration that names no `compilerOptions` (one read from a file and changed, say) and is written through a
  * variable, or to a file whose name is not `tsconfig….json`. */
 const writesItsOwn = (text: string): boolean =>
   /\bskip(?:Default)?LibCheck\b/.test(text) ||
   [
-    /(?<!\.|\b(?:const|let)\s)\bcompilerOptions\b(?!\s*:\s*(?:object|Readonly<|Record<)|: \{\}, typescriptVersion)/,
+    /(?<!\.|\b(?:const|let)\s)\bcompilerOptions\b(?!\s*:\s*(?:object|Readonly<|Record<)|: \{\}, typescriptVersion|\.d\.ts\b)/,
     /tsconfig[\w.]*\.json["'`]?\)?\s*[,:]\s*(?:`\$\{)?JSON\.stringify\((?!\{ extends: )/,
     /writeFileSync\(tsconfig\w*,\s*(?:`\$\{)?JSON\.stringify\(/,
   ].some((form) => form.test(withoutHelper(text)))
@@ -101,6 +101,7 @@ describe("a test of the front end that writes a `tsconfig.json` uses `programCon
     'const compilerOptions = { strict: true }\nconst text = programConfig({ include: ["a.ts"], compilerOptions })\nexpect(read.compilerOptions).toEqual({})',
     'function project(source: string, compilerOptions: Record<string, unknown>): string { return programConfig({ compilerOptions: { ...compilerOptions } }) }',
     'const program = { project: { tsconfig: "t", compilerOptions: {}, typescriptVersion: "7" }, modules: [] }',
+    'readFileSync(join(typescript, "dist/api/compilerOptions.d.ts"), "utf8")',
     'extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })',
   ])("the guard lets pass %s", (text) => {
     expect(writesItsOwn(text)).toBe(false)
