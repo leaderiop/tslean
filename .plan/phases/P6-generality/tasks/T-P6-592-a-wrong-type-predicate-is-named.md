@@ -23,6 +23,14 @@ touches:
   - "packages/cli/test/cast-assumption-report.test.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/013-tsl-report.md"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/front/src/predicate-uses.ts"
+  - "packages/front/test/fixtures/panic-predicates/input.ts"
+  - "packages/front/test/fixtures/panic-predicates/tsconfig.json"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "tests/mutation-scope.test.ts"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

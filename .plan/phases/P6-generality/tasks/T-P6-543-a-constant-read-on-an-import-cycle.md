@@ -24,6 +24,10 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/cycle-a.ts"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/cycle-b.ts"
+  - "packages/translate/test/text-cast-to-a-tag.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
