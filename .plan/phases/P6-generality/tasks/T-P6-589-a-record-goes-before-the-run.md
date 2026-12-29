@@ -3,9 +3,9 @@ id: T-P6-589
 title: "A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3-rev-409
+claimed_at: 2026-12-29T00:49Z
 size: M
 priority: critical-path
 depends_on: []
