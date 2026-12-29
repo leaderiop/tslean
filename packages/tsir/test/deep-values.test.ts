@@ -19,6 +19,10 @@ const decls: TsirTypeDecl[] = [
   record("Pair", [v, { name: "next", type: { k: "tuple", elems: [{ k: "option", some: ref("Pair"), none: "undef" }] } as unknown as TsirType, optional: false }]),
   record("Dict", [v, { name: "more", type: { k: "map", key: { k: "str" }, value: ref("Dict") } as unknown as TsirType, optional: false }]),
   record("Book", [v, { name: "more", type: { k: "map", key: { k: "str" }, value: ref("Book"), plain: true } as unknown as TsirType, optional: false }]),
+  { k: "alias", id: "t:m#Kids" as TypeId, name: "Kids", target: { k: "array", elem: ref("Named"), readonly: true } } as unknown as TsirTypeDecl,
+  record("Named", [v, { name: "below", type: ref("Kids"), optional: false }]),
+  { k: "typeofUnion", id: "t:m#TextOr" as TypeId, name: "TextOr", members: [{ k: "str" }, ref("Held")] } as unknown as TsirTypeDecl,
+  record("Held", [v, { name: "next", type: ref("TextOr"), optional: false }]),
   record("End", []),
   record("Link", [v, { name: "next", type: ref("Chain"), optional: false }]),
   { k: "union", id: "t:m#Chain" as TypeId, name: "Chain", tagField: "kind", variants: [{ tag: "end", record: "t:m#End" }, { tag: "link", record: "t:m#Link" }] } as unknown as TsirTypeDecl,
@@ -39,6 +43,8 @@ const shapes: readonly (readonly [string, TsirType, (last: unknown) => unknown])
   ["records in maps", ref("Dict"), (last) => nest({ v: last, more: new Map() }, (x, i) => ({ v: i, more: new Map([["a", x]]) }))],
   ["records in plain objects", ref("Book"), (last) => nest({ v: last, more: {} }, (x, i) => ({ v: i, more: { a: x } }))],
   ["a union", ref("Chain"), (last) => nest({ kind: "link", v: last, next: { kind: "end" } }, (x, i) => ({ kind: "link", v: i, next: x }))],
+  ["an alias of a list", ref("Named"), (last) => nest({ v: last, below: [] }, (x, i) => ({ v: i, below: [x] }))],
+  ["a text or a record", ref("Held"), (last) => nest({ v: last, next: "end" }, (x, i) => ({ v: i, next: x }))],
   ["lists and objects typed unknown", UNKNOWN_TYPE, (last) => nest([last], (x) => ({ a: [x] }))],
 ]
 
@@ -71,6 +77,14 @@ describe(`values of ${LEVELS} levels`, () => {
     const loop: { again?: unknown } = {}
     loop.again = nest(loop, (x) => [x])
     expect(() => codec.encodeUntyped(loop)).toThrow("a cyclic value has no tsl-value/0 encoding")
+  })
+
+  it("variants that no type declares are read", () => {
+    const value = nest({ k: "undef" }, (x) => ({ k: "variant", tag: "a", value: x })) as TslValue
+    let at = codec.decode(value, { k: "opaque" } as unknown as TsirType) as { value?: unknown } | undefined
+    let levels = 0
+    for (; at !== undefined; at = at.value as typeof at) levels += 1
+    expect(levels).toBe(LEVELS)
   })
 
   it("an object that is there twice, and no ancestor of itself, is no cycle", () => {

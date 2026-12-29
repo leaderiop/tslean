@@ -111,6 +111,35 @@ describe("the comparison", () => {
     expect(compareValues({ k: "undef" }, encoded(tree(20_000)), TREE, types)).toMatch(/^\$: undef vs rec .{100}/)
   })
 
+  it.each<[string, (inner: TslValue) => TslValue]>([
+    ["lists", (x) => ({ k: "arr", items: [x] })],
+    ["sets", (x) => ({ k: "set", values: [x] })],
+    ["keys of maps", (x) => ({ k: "map", entries: [[x, { k: "undef" }]] })],
+    ["values of maps", (x) => ({ k: "map", entries: [[{ k: "undef" }, x]] })],
+    ["variants", (x) => ({ k: "variant", tag: "a", value: x })],
+    ["records", (x) => ({ k: "rec", fields: [["a", x]] })],
+  ])("20,000 levels of %s, without a type", (_, around) => {
+    const deep = (value: boolean): TslValue => {
+      let out: TslValue = { k: "bool", value }
+      for (let i = 0; i < 20_000; i += 1) out = around(out)
+      return out
+    }
+    expect(compareValues(deep(true), deep(true), null, types)).toBeNull()
+    expect(compareValues(deep(true), deep(false), null, types)).toMatch(/: true vs false$/)
+  })
+
+  it("20,000 optional records", () => {
+    const next: TsirType = { k: "option", some: { k: "ref", decl: "t:m#Opt" as TypeId }, none: "undef" }
+    const optional = typeTable([{ k: "record", id: "t:m#Opt" as TypeId, name: "Opt", exact: true, fields: [{ name: "next", type: next, optional: false }] } as unknown as TsirTypeDecl])
+    const deep = (): TslValue => {
+      let out: TslValue = { k: "undef" }
+      for (let i = 0; i < 20_000; i += 1) out = { k: "rec", fields: [["next", out]] }
+      return out
+    }
+    expect(compareValues(deep(), deep(), next, optional)).toBeNull()
+    expect(compareValues(deep(), { k: "rec", fields: [["next", deep()]] }, next, optional)).toMatch(/\.next: undef vs rec /)
+  })
+
   it("only the null that Lean writes at its last level is its limit", () => {
     const at = (levels: number, last: string): string => `${'{"arr":['.repeat(levels)}${last}${"]}".repeat(levels)}`
     expect(parseLeanLine(`{"ok":${at(LEAN_LEVELS, "null")}}`)).toEqual({ k: "deep" })
