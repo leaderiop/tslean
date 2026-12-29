@@ -204,6 +204,18 @@ export function testsThatName(files, through = () => true) {
 /** Those and the tests that read the whole of scripts/, for the gate. */
 export const testsNaming = (files) => [...new Set([...READ_THE_FOLDER, ...testsThatName(files)])].sort()
 
+/**
+ * The test files of the packages that set `TSL_TEST_FRESH` themselves, because they are about what tests share: of these, the changed ones and
+ * those that reach a changed helper. All of them for `null`.
+ */
+export function aboutTheReuse(paths) {
+  const about = globSync("packages/*/test/**/*.test.ts").filter((file) => /\bstubEnv\(\s*["']TSL_TEST_FRESH["']/.test(readFileSync(file, "utf8"))).sort()
+  if (paths === null || about.length === 0) return about
+  const helpers = paths.filter((file) => !file.endsWith(".test.ts"))
+  const reached = new Set([...paths, ...(helpers.length === 0 ? [] : testsThatName(helpers))])
+  return about.filter((file) => reached.has(file))
+}
+
 export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
 export const CHECKS = [
@@ -337,6 +349,14 @@ export const CHECKS = [
       return files.length === 0 ? [] : [queued(vitest(...files))]
     },
     why: "The tests of other packages that use a changed support file; its own package runs whole.",
+  },
+  {
+    name: "tests-of-the-reuse", seconds: 30, when: ["packages/*/test/"], reads: CODE,
+    run: ({ paths, everything }) => {
+      const files = runnable(aboutTheReuse(everything ? null : paths))
+      return files.length === 0 ? [] : [queued(["env", "TSL_TEST_FRESH=1", ...vitest(...files)])]
+    },
+    why: "The daily check of main lets no test use the work of another (T-P6-393), and no other run does that: a changed test about the sharing itself was red there first (red 9c71f40be: sweep-program-reuse).",
   },
   {
     name: "front-suite", seconds: 670, when: [FRONT, "packages/front/test/", TSIR], reads: CODE,

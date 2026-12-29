@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
 
@@ -152,7 +152,7 @@ describe("the table (T-P6-385)", () => {
     expect(withCli).toContain("cli-suite")
     expect(withCli).not.toContain("digest")
     expect(withCli).not.toContain("cli-pins")
-    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "test-lists", "gate-readers", "smt-suite"])
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "test-lists", "gate-readers", "tests-of-the-reuse", "smt-suite"])
   })
 
   it("a check whose step builds what lean-build leaves out is marked: two such never build at once (T-P6-499)", () => {
@@ -171,7 +171,7 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "cli-suite"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
@@ -207,6 +207,19 @@ describe("the table (T-P6-385)", () => {
     expect(commandsOf("support-readers", "packages/drt/test/unknown-lean.ts").flat()).toContain("packages/translate/test/unknown-inspection.test.ts")
     expect(names("lean/TsLean/Tests/Value.lean")).toContain("tsir-suite")
     expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("tsir-suite")
+  })
+
+  it("a test about what tests share runs once more where they share nothing, when it or a helper of it changed (red 9c71f40be, T-P6-579)", () => {
+    const [sweep, panics, cache] = ["sweep-program-reuse", "kept-checker-panic-runs", "extract-cache"].map((name) => `packages/front/test/${name}.test.ts`) as [string, string, string]
+    const files = (...paths: string[]) => commandsOf("tests-of-the-reuse", ...paths).flat().filter((word) => word.endsWith(".test.ts"))
+    expect(commandsOf("tests-of-the-reuse", sweep)).toEqual([expect.arrayContaining(["env", "TSL_TEST_FRESH=1", "vitest"])])
+    expect(files(sweep)).toEqual([sweep])
+    // The kept process is used by two of them, and the switch by all.
+    expect(files("packages/front/test/support/kept-checker.ts")).toEqual(expect.arrayContaining([sweep, panics]))
+    expect(files("packages/front/test/support/reuse.ts")).toEqual(expect.arrayContaining([sweep, panics, cache]))
+    // Not a test that is about something else, or that is gone.
+    expect(files("packages/front/test/tsapi.test.ts", "packages/front/test/none.test.ts")).toEqual([])
+    expect(aboutTheReuse(null)).toEqual(expect.arrayContaining([sweep, panics, cache]))
   })
 
   it("a changed script runs the tests that reach it: by its name, through an import, through a script that names it", () => {
