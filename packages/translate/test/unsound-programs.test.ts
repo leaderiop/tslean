@@ -7,7 +7,7 @@ import { onDemand } from "../../../tests/support/asked-rows.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { probeKey } from "./support/lean-probe-cache.ts"
-import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, leanText, load, reachOf, readSuite, recordAnswers, refusedBeside, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, LeanOutcome, NodeOutcome, OutsideCall, Row, Run, Suite } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
@@ -211,6 +211,22 @@ describe("the judge", () => {
     const fault = { k: "fail", reason: "modelIncompleteness" } as const
     expect(judge(int(1), { k: "open", answers: [fault, fault] })).toBeUndefined()
     expect(judge(int(1), { k: "open", answers: [fault, lean(2)] })).toBe("false statement")
+  })
+
+  it("a record that an external gives is answered by its fields: one call cannot give two records, so a statement that needs them is false", async () => {
+    const extracted = await extractedOnce()
+    const row = (name: string, node: NodeOutcome) => ({ key: `h27.ts#${name} ${JSON.stringify(node)}`, file: "h27.ts", name, node })
+    const bool = (value: boolean): NodeOutcome => ({ k: "ok", value: { k: "bool", value } })
+    const said = [[row("h27a2", int(2)), undefined], [row("h27a2", { k: "ok", value: { k: "str", value: "2" } }), "false statement"], [row("h27same", bool(true)), undefined], [row("h27same", bool(false)), "false statement"]] as const
+    const outcomes = await evaluate(extracted, said.map(([run]) => run), "UnsoundRecords")
+    expect(said.map(([{ key, node }]) => [key, judge(node, outcomes.get(key)!)])).toEqual(said.map(([{ key }, verdict]) => [key, verdict]))
+    // The judge had an answer to look at, not a fault of the model alone.
+    expect(outcomes.get(said[3][0].key)).toMatchObject({ k: "open", answers: expect.arrayContaining([bool(true)]) })
+  }, LONG)
+
+  it("the answer for a record has an answer for each field, and only where fields are asked for", () => {
+    const text = "structure Shape_a where\n  a : TsLean.JsNum\n  «0» : (List TsLean.JsString)\n  deriving Repr, BEq\n\ninductive Sum where\n  | a (v : TsLean.JsNum)\n"
+    expect(recordAnswers(text)).toBe('instance : Answer TsLeanCorpus.Shapes.Shape_a := ⟨fun c t => if c.fields then do return { a := (← Answer.make c (t ++ " a")), «0» := (← Answer.make c (t ++ " «0»")) } else none⟩')
   })
 
   it("a changed program that gives another value than Lean is a fault, in the row of a real run", async () => {

@@ -19,7 +19,7 @@ import { REPO, lean } from "./lean-probe.ts"
  *
  * An external has no value in Lean, so a program that reaches one evaluates to nothing. Such a program is judged by what CAN
  * be true of it: the emitted `opaque` constants are replaced by definitions that answer what a `Reply` says
- * ({@link REPLIES}), and some choice of answers must give Node's outcome. Where none does, "this program does not do what
+ * ({@link replies}), and some choice of answers must give Node's outcome. Where none does, "this program does not do what
  * Node does" holds for every value of the external, which is a false statement Lean can prove: `ext a = ext a` where
  * JavaScript has two results. An answer may also be a throw, where the type of the external has thrown values: a function that the
  * front end says throws nothing is generic in them, and no answer of its externals throws. A witness proves the opposite, so the search can only err on the loud side. */
@@ -196,17 +196,29 @@ export type LeanOutcome =
 
 const str = (s: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(", ")}])`
 
+/** An answer for each record of the program, from an answer for each of its fields. `shapes` is the text of Shapes.lean. A record with a field that
+ * has no answer, as a function, has none either. */
+export function recordAnswers(shapes: string): string {
+  return [...shapes.matchAll(/^structure (\S+) where\n((?: {2}.*\n)*)/gm)].map(([, name, body]) => {
+    const fields = [...body!.matchAll(/^ {2}(«[^»]*»|[^\s:]+) : /gm)].map((m) => m[1]!)
+    const made = fields.map((f) => `${f} := (← Answer.make c (t ++ ${JSON.stringify(` ${f}`)}))`)
+    return `instance : Answer TsLeanCorpus.Shapes.${name} := ⟨fun c t => if c.fields then do return { ${made.join(", ")} } else none⟩`
+  }).join("\n")
+}
+
 /** The definitions that stand for the externals. `Reply` is an instance parameter of every definition below it (Lean adds a
  * section variable of a class to each definition), so one text is evaluated under each choice, and the emitted terms stay as
  * they are. `Tell` is what an answer may depend on: everything Lean can print of an operand. */
-const REPLIES = `namespace UnsoundPrograms
+const replies = (shapes: string): string => `namespace UnsoundPrograms
 structure Choice where
   salt : Option Nat
   str : TsLean.JsString
   num : TsLean.JsNum
   bool : Bool
   length : Nat
-  raised : Option TsLean.TslValue := none
+  raised : Option TsLean.TslValue
+  /-- Whether a record of the program is answered field by field. Without it an operand of the type of the result can be the answer. -/
+  fields : Bool
 class Reply where
   choice : Option Choice
 class Tell (α : Type) where
@@ -222,6 +234,7 @@ instance : Answer TsLean.JsNum := ⟨fun c t => some (match c.salt with | some n
 instance : Answer Bool := ⟨fun c t => some (match c.salt with | some n => mixed n t % 2 == 0 | none => c.bool)⟩
 instance {α : Type} [Answer α] : Answer (List α) := ⟨fun c t => (List.range c.length).mapM fun i => Answer.make c (t ++ " at " ++ toString i)⟩
 instance {α : Type} [Answer α] : Answer (Option α) := ⟨fun c t => if c.length == 0 then some none else (Answer.make c t).map some⟩
+${recordAnswers(shapes)}
 class Raise (ε : Type) where
   raise : TsLean.TslValue → Option ε
 instance (priority := low) {ε : Type} : Raise ε := ⟨fun _ => none⟩
@@ -244,9 +257,9 @@ instance {α : Type} [Enc α] : Enc (List α) := ⟨fun xs => .arr (xs.map Enc.e
 def observe {α : Type} [Enc α] (run : TsLean.JsResult TsLean.TslValue α) : TsLean.Oracle.Outcome := TsLean.Oracle.observe Enc.enc id false run
 def decoded (args : List String) : List TsLean.TslValue := args.filterMap TsLean.TslValue.fromJsonString
 def choices (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) : List Choice :=
-  ⟨none, TsLean.JsString.ofString "", .int 0, true, 0, some raised⟩ :: ((List.range 4).flatMap fun length =>
-    (strs.flatMap fun s => nums.flatMap fun n => [⟨none, s, n, true, length, none⟩, ⟨none, s, n, false, length, none⟩])
-    ++ (List.range 16).map fun salt => ⟨some salt, TsLean.JsString.ofString "", .int 0, true, length, none⟩)
+  ⟨none, TsLean.JsString.ofString "", .int 0, true, 0, some raised, false⟩ :: ([false, true].flatMap fun fields => (List.range 4).flatMap fun length =>
+    (strs.flatMap fun s => nums.flatMap fun n => [⟨none, s, n, true, length, none, fields⟩, ⟨none, s, n, false, length, none, fields⟩])
+    ++ (List.range 16).map fun salt => ⟨some salt, TsLean.JsString.ofString "", .int 0, true, length, none, fields⟩)
 def report (key : String) (strs : List TsLean.JsString) (nums : List TsLean.JsNum) (raised : TsLean.TslValue) (run : Reply → TsLean.Oracle.Outcome) : String :=
   let line (o : TsLean.Oracle.Outcome) : String := o.toJson.compress
   match run ⟨none⟩ with
@@ -302,7 +315,7 @@ export function emittedText({ translation }: Extracted, needed: readonly string[
 
 /** The program as one Lean text, the emitted files, and the terms that say what each run gives. */
 export function leanText(extracted: Extracted, runs: readonly Run[]): { readonly text: string; readonly prints: readonly string[] } {
-  const emitted = emittedText(extracted, runs.map((r) => r.file), answeredExternals, REPLIES)
+  const emitted = emittedText(extracted, runs.map((r) => r.file), answeredExternals, replies(extracted.translation.files[`${extracted.translation.root}/Shapes.lean`] ?? ""))
   // A module with no function has no oracle.
   const oracles = emitted.files.map((file) => extracted.translation.files[oracleFile(file)]).filter((text) => text !== undefined)
   return { text: [emitted.text, ...oracles.map(part), "end", ""].join("\n"), prints: runs.map((r) => runTerm(extracted, r)) }

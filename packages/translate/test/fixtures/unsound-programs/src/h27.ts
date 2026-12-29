@@ -12,3 +12,4 @@ export function h27g<A extends object, B extends object>(a: A, b: B): A & B { re
 export function h27gD(): string { const r = h27g({ v: 1 }, { v: "s" }); const n: number = r.v; return typeof n }
 export async function h27w(): Promise<string> { const o = Object.assign({ v: 1 }, { v: "s" }); await tick(); const n: number = o.v; return typeof n }
 export function h27a2(): number { const o = Object.assign({ v: 1 }, { v: 2 }); return o.v }
+export function h27same(): boolean { const o = Object.assign({ v: 1 }, { v: 2 }); const p = Object.assign({ v: 1 }, { v: 2 }); return o.v === p.v }

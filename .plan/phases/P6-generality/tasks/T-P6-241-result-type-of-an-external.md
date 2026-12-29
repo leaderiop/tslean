@@ -3,7 +3,7 @@ id: T-P6-241
 title: "A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T16:30Z
 size: S
@@ -101,6 +101,14 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 - A wrong type, real Lean. In the emitted text, ten rows: numbers, another record, an option, no list, a list in an option, for `named`, `assigned`, `entries` and `count`: Lean rejects nine. It accepts one, `inALoop` with a list of numbers, where nothing reads an element. In the TSIR, for `named`: the translator emits no such function.
 - More programs, each built in real Lean: an empty list as the argument and as the receiver, `undefined`, a list that is assigned to, an instance of a generic function, a union without a tag, a result inside another call, one that is returned or filtered. All build.
 - Ran: the new test file, 4 of 4. No mistakes by hand of my own; the author's seven are in his entry. Not run: `pnpm check` (sentinel).
+
+### 2026-12-29T23:14Z · obj-O6 · done → review
+- Why: before the landing `unsound-programs.test.ts` still called `h27.ts#h27a2` false. The emitted statement is right: it asks an external for a record and returns its field. The judge had no answer to try for a record of the program.
+- Did: `recordAnswers` in `test/support/unsound-programs.ts` gives one, field by field, beside the answers there were. The program leaves `expected-failures.json`, which is empty now.
+- The judge still finds a false statement about a record: two equal calls of the external cannot give two records (`h27same` with Node's answer turned round), and a string where the field is a number.
+- Tests: `unsound-programs.test.ts` 26 passed. Whole suites: not run, in the gate.
+- Mutants by hand: the result is in the message to the reviewer.
+- Next: a reviewer reads the change of the judge.
 
 ### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
