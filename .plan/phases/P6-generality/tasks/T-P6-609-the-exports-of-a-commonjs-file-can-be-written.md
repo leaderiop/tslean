@@ -53,6 +53,8 @@ export const b: number = x + 1
 | `(r as { x: number }).x = 7`, with `import * as r`, `import r = require` or `require(...)` | 6 | 8 |
 | in `r.ts`: `exports.x = 7`, `module.exports.x = 7`, `Object.assign(exports, { x: 7 })` | 6 | 8 |
 | in `r.ts`: `module.exports = { x: 7 }`, also in a function that somebody calls, or through a function that gets `module` | 6 | 8 |
+| in `r.ts`: `(this as any).x = 7` outside of functions, where `this` is `exports` (found by obj-O1-rev-430) | 6 | 8 |
+| in `r.ts`: `var module: any` and `module.exports = { x: 7 }`: that `var` is the variable that Node gives the file (found by obj-O1-rev-430) | 6 | 8 |
 | in `r.ts`: `exports.f = () => 7` after `export function f` | 6 | 8 |
 | in `r.ts`: `exports.x = 7`, and `export const y = () => x` in the same file (TypeScript writes `exports.x` there too) | 6 | 8 |
 | `r.js` with `checkJs`: `exports.x = c.x` and below it `exports.x = 7`; `module.exports = require("./c.ts")` and below it `module.exports = { x: 7 }` | 6 | 8 |
