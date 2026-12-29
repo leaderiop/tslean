@@ -57,7 +57,7 @@ const SUBJECT = /\bqadi\b|TSL-C1\b|real-code extraction/i
 /** `112 of 986`, `112/986`, `112 out of 986`, and a measured percentage (`11.4 %`). A target (`60 %`) and an id (`018/019`) are none. */
 const FIGURE = /(?<![\d/.-])\d+ ?(?:\/|of|out of) ?(?:the |its )?[1-9]\d{2,3}(?![\d/])|\d+\.\d+ ?%/g
 
-/** The numbers of qadi that `document` has outside the marks: `{ line, figure }`. */
+/** The numbers of qadi that `document` has outside the marks. @param {string} document @returns {{ line: number, figure: string }[]} */
 export function typedFigures(document) {
   let inside = false
   return document.split("\n").flatMap((line, i) => {

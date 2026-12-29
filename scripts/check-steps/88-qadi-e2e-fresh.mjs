@@ -43,7 +43,9 @@ export function inputs({ root, env }) {
 export const CENSUS_ARGV = Object.freeze(["--experimental-strip-types", "scripts/tsl-census.mjs", "--translate", "--check"])
 
 /** `spawn` is injectable for tests/qadi-e2e-fresh.test.ts. The step measures the commit of scripts/qadi-pin.json, whatever QADI_SRC
- * and QADI_PIN name. */
+ * and QADI_PIN name.
+ *
+ * @param {{ spawn?: (command: string, args: string[], options: import("node:child_process").SpawnSyncOptions) => { status: number | null, error?: Error }, env?: NodeJS.ProcessEnv }} [options] */
 export function run({ spawn = spawnSync, env = process.env } = {}) {
   const { QADI_SRC: _, QADI_PIN: __, ...rest } = env
   const result = spawn(process.execPath, [...CENSUS_ARGV], { cwd: REPO_ROOT, env: rest, stdio: ["ignore", "inherit", "inherit"] })

@@ -88,6 +88,9 @@ export const nothingKnown = () => ({ taken: new Map(), reached: new Map(), impor
 /**
  * May the noted extractions of a test stand for it when `changed` is all that differs from its record, whose list is `looks`, with the folders `lists`? Null, or the reason why not.
  * With an empty `allowed` it is the strict rule, by which a test takes nothing beside the doors; the shadow mode says both.
+ *
+ * @param {{ text(file: string): string | null }} tree @param {readonly string[]} looks @param {readonly string[]} changed
+ * @param {{ allowed?: typeof BESIDE, known?: ReturnType<typeof nothingKnown>, lists?: readonly string[] }} [options]
  */
 export function seenBeside(tree, looks, changed, { allowed = BESIDE, known = nothingKnown(), lists = [] } = {}) {
   const other = changed.find((file) => !file.startsWith(FRONT))
