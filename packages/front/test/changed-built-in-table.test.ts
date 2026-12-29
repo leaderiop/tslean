@@ -318,6 +318,8 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   ["class A extends Array<number> { }; (A as any).__proto__.prototype.x = 1", "*.prototype.x"],
   ["const f = (m: Math): void => { const { __defineGetter__: d } = m as any }", "Math.*", "globalThis.*", "*.prototype.*"],
   ['const l = [Number]; any.__defineGetter__("isInteger", any)', "Number.isInteger", "*.prototype.isInteger"],
+  ["any((Math as any).__defineGetter__)", "Math.*"],
+  ["const l = [Number]; const g = ({ __defineGetter__: d }: any): void => { any(d) }", "globalThis.*", "Number.*", "*.prototype.*"],
   ['Object.getOwnPropertyDescriptor(Array.prototype, "__proto__")', "Object.prototype.*"],
   // What a value can be.
   ["const m: Math = any; (m as unknown as JSON).parse = 1 as any", "Math.parse", "JSON.parse"],
@@ -488,6 +490,9 @@ const USERS: readonly (readonly [text: string, uses: readonly string[], not: rea
   ["(x: number) => globalThis.Math.abs(x)", ["Math.abs", "globalThis.Math"], ["globalThis.Number"]],
   ["(x: number) => x + 1", [], ["globalThis.*", "Number.prototype.*", "Number.prototype.valueOf", "Object.prototype.valueOf", "Object.prototype.*"]],
   ["(xs: number[]) => xs[0]", ["Array.prototype.0", "Array.prototype.*", "Object.prototype.0"], ["Array.prototype.1", "Array.prototype.slice", "Array.*"]],
+  // (The language and a method read an index that the source does not write.)
+  ["(xs: number[]) => { const [a] = xs }", ["Array.prototype.0"], ["Array.prototype.slice"]],
+  ["(xs: number[]) => xs.join()", ["Array.prototype.0"], ["Array.prototype.slice"]],
   ["(xs: number[], i: number) => xs[i]", ["Array.prototype.0", "Array.prototype.*", "Object.prototype.3"], ["Array.prototype.slice", "Array.prototype.@@iterator", "Math.*"]],
   ["(o: Record<string, number>, k: string) => o[k]", ["Object.prototype.x", "*.prototype.x"], ["Array.prototype.x", "String.prototype.trim", "Math.x"]],
   ['(o: { abs?: number }) => "abs" in o', ["Object.prototype.abs"], ["Object.prototype.x"]],
