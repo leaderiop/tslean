@@ -321,6 +321,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     ["pivot_root", '"a", "a"', "changes its view of the files"],
     ["setns", 'open("/proc/self/ns/mnt", O_RDONLY), 0', "changes its view of the files"],
     ["fsmount", "-1, 0, 0", "changes its view of the files"],
+    ["open_tree_attr", 'D, "one.txt", 0, 0, 0', "changes its view of the files"],
   ])("no key after the call %s", (call, args, reason) => {
     expect(calling(`SYS_${call}, ${args}`).none).toContain(reason)
   })
@@ -423,6 +424,12 @@ int main(int count, char **names) {
     expect(status).toBe(0)
     expect(looks).toEqual(expect.arrayContaining(["a/first", "a/shell", "b/second"]))
     expect(trace("a/near").looks, "from the current folder").toContain("a/shell")
+    // An open file, by a name that means another process where the tracer looks.
+    for (const name of ["/proc/self/fd/40", "/dev/fd/40"]) {
+      const open = trace(`exec 40<a/first; env ${name}`)
+      expect([open.status, open.none], name).toEqual([0, null])
+      expect(open.looks, name).toContain("a/shell")
+    }
     expect(looks.some((name: string) => /\/ld[-.\w]*\.so\.\d+$/.test(name)), "the loader").toBe(true)
     expect(none).toBeNull()
   })
@@ -430,7 +437,8 @@ int main(int count, char **names) {
   it.skipIf(process.getuid?.() === 0)("no key: a program that starts and cannot be read, so nobody knows what else the kernel opened for it", () => {
     copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
     chmodSync(path.join(root, "a/shell"), 0o111)
-    expect(trace("a/shell -c true").none).toBe(`starts a file by a program that the kernel does not name (${root}/a/shell)`)
+    // Nor can the paths of its own calls be read, so what it starts is not known either.
+    expect(trace("a/shell -c true").none).toBe([`${root}/a/shell`, "?"].map((file) => `starts a file by a program that the kernel does not name (${file})`).join("; "))
   })
 
   describe.runIf(overlays)("a program with mounts of its own", () => {
@@ -510,6 +518,71 @@ int main(void) {
 `)
       expect(runCommand("cc", ["-o", path.join(dir, "shared"), path.join(dir, "shared.c")]).code).toBe(0)
       expect(trace(path.join(dir, "shared"))).toMatchObject({ stdout: "1\n", looks: expect.arrayContaining(["a", "b/none"]), none: expect.stringMatching(/whose place here is not known \(\/proc\/\d+\/fd\/9\)/) })
+    })
+
+    it.each([
+      ["its open file is written", "echo new > /proc/$pid/fd/7"],
+      ["its open file is read", "cat /proc/$pid/fd/7 > /dev/null"],
+      ["its open file is looked at", "stat -L -c %s /proc/$pid/fd/7 > /dev/null"],
+      ["the program that it runs is read", "cat /proc/$pid/exe > /dev/null"],
+      ["its current folder is entered", "cd /proc/$pid/cwd && test -e one.txt"],
+    ])("no key: what a program behind mounts has, reached through its /proc: %s", (_, script) => {
+      // Its `b` is the folder `a` of here, and so are the program that it runs and the folder where it is.
+      copyFileSync(realpathSync("/bin/sleep"), path.join(root, "a/sleep"))
+      chmodSync(path.join(root, "a/sleep"), 0o755)
+      const { none, stderr } = trace(`bwrap --dev-bind / / --bind ${root}/a ${root}/b --chdir ${root}/b sh -c 'exec 7<>one.txt; echo $$ > "$OWN/pid"; exec ./sleep 1' & until grep -q . "$OWN/pid" 2>/dev/null; do sleep 0.01; done; sleep 0.2; pid=$(cat "$OWN/pid"); ${script}; wait`)
+      expect(stderr).toBe("")
+      expect(none).toContain("whose place here is not known")
+    })
+
+    it.each(["cat", "stat -L -c %s"])("no key: the same between two programs with mounts of their own: %s", (look) => {
+      const { stderr, none } = trace(`unshare -rm sh -c 'unshare -m sh -c "mount --bind a b; exec 7<b/one.txt; echo \\$\\$ > $OWN/pid; exec sleep 1" & until grep -q . $OWN/pid 2>/dev/null; do sleep 0.01; done; ${look} /proc/$(cat $OWN/pid)/fd/7 > /dev/null; wait'`)
+      expect(stderr).toBe("")
+      expect(none).toContain("whose place here is not known")
+    })
+
+    it("every link on the paths of a call that changes the mounts", () => {
+      symlinkSync("../b", path.join(root, "a/link"))
+      writeFileSync(path.join(dir, "links.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
+#include <string.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#define TREE(call, ...) syscall(call, AT_FDCWD, "a/link", 1, ##__VA_ARGS__)
+int main(int count, char **v) {
+  char b[64], wide[64] = "";
+  if (unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0 || mount("none", "/mnt", "tmpfs", 0, 0) != 0) return 2;
+  int tree;
+  switch (v[1][0]) {
+  case 't': return mount("a", "a/link", 0, MS_BIND, 0) != 0 || open("b/one.txt", O_RDONLY) < 0;
+  case 'u': return mount("a", "b", 0, MS_BIND, 0) != 0 || umount2("a/link", MNT_DETACH) != 0;
+  case 'o':
+    tree = TREE(428);
+    return tree < 0 || syscall(429, tree, "", AT_FDCWD, "/mnt", 4) != 0 || open("/mnt/one.txt", O_RDONLY) < 0;
+  case 'm':
+    tree = syscall(428, AT_FDCWD, "a", 1);
+    return tree < 0 || syscall(429, tree, "", AT_FDCWD, "a/link", 0x14) != 0;
+  case 'a':
+    tree = TREE(467, wide, 32);
+    return tree < 0 || openat(tree, "one.txt", O_RDONLY) < 0;
+  case 'p': return syscall(SYS_pivot_root, "a/link", "a/link") == 0;
+  case 'c': return chroot("a/link") != 0;
+  case 's': return syscall(442, AT_FDCWD, "a/link", 0, wide, 32) && 0;
+  }
+  return 3;
+}
+`)
+      expect(runCommand("cc", ["-o", path.join(dir, "links"), path.join(dir, "links.c")]).code).toBe(0)
+      for (const way of ["target", "umount", "open", "move", "attr", "pivot", "chroot", "set"]) {
+        const { looks, none, status } = trace(`${dir}/links ${way}`)
+        expect(status, way).toBe(0)
+        // Nobody can say where a file in a tree lies that is mounted nowhere.
+        if (way === "attr") expect(none, way).toContain("whose place here is not known")
+        else expect([looks.includes("a/link"), none], way).toEqual([true, null])
+      }
     })
 
     it("a tmpfs over a folder: what is written and read there is nothing of here, and hides nothing of here", () => {
@@ -635,6 +708,15 @@ int main(void) {
       expect(looks).toEqual(expect.arrayContaining(["a/none", "a/one.txt"]))
       expect(none).toBeNull()
     }, 60_000)
+
+    it("the interpreter of a script that is started as an open file", () => {
+      copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
+      chmodSync(path.join(root, "a/shell"), 0o755)
+      put("a/near", "#!/data/shell\n", 0o755)
+      const { status, looks, none } = behind(`--ro-bind ${root}/a /data`, "exec 40</data/near; env /proc/self/fd/40")
+      expect([status, none]).toEqual([0, null])
+      expect(looks).toContain("a/shell")
+    })
 
     it("a local socket by its place here", () => {
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
