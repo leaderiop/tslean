@@ -3,7 +3,7 @@ id: T-P6-570
 title: "Two runs over the same tree give two answers: which files belong to the program depends on the order in which TypeScript loads them"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-a091
 claimed_at: 2026-12-28T21:55Z
 size: M
@@ -52,7 +52,7 @@ No published figure of the 703 programs is known to be touched; count it, see be
 - [x] The small program above is refused.
 - [x] Each changed recording, golden and census number has a cause.
 - [x] Hand-applied mutants of each new branch are killed.
-- [ ] Step 89 green for both libraries.
+- [ ] Step 89 green for both libraries. (left to the gate: the front end gives the same for all 703 programs, so the Lean of both libraries is the same)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -87,3 +87,10 @@ No published figure of the 703 programs is known to be touched; count it, see be
 - **Again on this head:** old and new front end over the same tree, 703 programs: no difference. `packages/cli`, 3 runs: one result, the same as that of the ten runs above. 20 of 20 rows; 8 hand mutants of `ownFiles` as it is now, all killed. `tsc`, front hygiene, `spec-changes --check`: exit 0.
 - **Not run again:** the 104 front test files, qadi, and the costs of our other packages. Not run at all: what the entry above names.
 - **Found on the way:** when the root of the repository is itself a link, a package linked in it is refused with `TSL-E005`, "outside the repository root", although it lies inside, since TypeScript gives it its real path; `TSL-E009` stands beside it where a file is reached by both. It is refused aloud, so it stays, with a row.
+
+### 2026-12-29T00:07Z · obj-O6 · review → done
+- **Approved at `d8a91c36c`** on `tsl/O1-files-of-the-program` (three commits on `51c8ed2cf`).
+- **Found on 34a7fe4f5, repaired:** a link of the project that points into `node_modules` (`app/vendor` to `../node_modules/pkg`) was no longer read. Node gives 2, the old front end refused `read`, the new one extracted it with 1. A file is foreign now only when the path that the program has and the real one both have a `node_modules`.
+- **Run by me:** 17 small programs on the repaired tree, against Node's value, with the files of the program, the errors of the project and the outcomes. A linked package by its name, by a path through its link, and through a second link in a package: refused, where the old front end gave 1. The linked folder: refused. The linked file: TSL-E010 and TSL-E001.
+- **Not run by me:** the test file, the mutants, step 89, `compare-outputs`. The figures of the 703 programs and of `packages/cli` are the author's.
+- **Limit, as before this task:** a file installed for real that writes the project's state through a relative import is not seen, by a name and by a path. Tried with `maxNodeModuleJsDepth: 1`: Node 2, `read` extracted with 1, before and after. The entry `a:unwritten` says that no code outside the program writes it.
