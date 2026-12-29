@@ -523,6 +523,7 @@ export const SPAWNING_TESTS = [
   "tests/check-step-10-plan-lint.test.ts",
   "tests/check-steps-empty.test.ts",
   "tests/check-steps-fail.test.ts",
+  "tests/check-test-types.test.ts",
   "tests/check-translate-imports.test.ts",
   "tests/ci-scope.test.ts",
   "tests/gates-on-the-repository.test.ts",
