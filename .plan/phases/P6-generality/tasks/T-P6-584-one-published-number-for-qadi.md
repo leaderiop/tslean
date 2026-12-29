@@ -14,6 +14,8 @@ touches:
   - "scripts/tsl-census.mjs"
   - "scripts/tsl-census-e2e.mjs"
   - "scripts/lib/qadi-figure.mjs"
+  - "scripts/lib/qadi-publish.mjs"
+  - "tests/qadi-publish.test.ts"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/check-steps/88-qadi-e2e-fresh.mjs"
   - "scripts/check-steps/README.md"
