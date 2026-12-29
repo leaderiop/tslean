@@ -53,6 +53,7 @@ const MAY: Readonly<Record<string, string>> = {
   "packages/front/test/nondeterministic-externals.test.ts": "it is in a comment and in the text of a program",
   "scripts/check-determinism.mjs": "it is what the self-test must find",
   "scripts/lib/check-slots.mjs": "it is how long a run waits",
+  "tests/memory-scope.test.ts": "it is the name by which the row finds its own programs, in digits, since `sleep` reads it",
 }
 const own = (text: string): boolean => OWN.some((pattern) => pattern.test(text))
 
