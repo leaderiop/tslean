@@ -3,7 +3,7 @@ id: T-P6-620
 title: "A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T11:28Z
 size: M
@@ -39,9 +39,9 @@ The processor time that the gates spend on checks run again for the same landing
 
 ## Acceptance criteria
 - [x] The table of instruction 1, and the share of each reason — in elapsed seconds, since the records hold no processor time; see the entry of 29 December
-- [ ] No tree lands that its gate has not judged; a row holds it
-- [ ] The same two days' measure after the repair, beside the numbers above
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] No tree lands that its gate has not judged; a row holds it (falls away: no repair, instruction 4)
+- [x] The same two days' measure after the repair, beside the numbers above (falls away: no repair, instruction 4)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -79,3 +79,10 @@ From the records of single test files, 29 December 01:23 to about 12:30, 16 work
 - **The red repeats by seconds:** 64 of 1,163 runs are 5.5 %, but 10 % of the time (31,919 of 320,528 s), since most of these runs are cheap checks. After a red run 31 % of the repeats were red again.
 - **"For the same landing" is not shown.** 57 % is for the same agent and check. For the same worktree and check it is 35 %.
 - **About 12 % of the repeated seconds of the gates** are checks that are no test files. Nobody has looked at them.
+
+### 2026-12-29T11:40Z · a091-successor · review → done (f169bb450)
+- **Did:** ran the count again: the same four groups. Traced 36 repeats, twelve each of branch, main and both, chosen by chance and weighted by their time, each under 75 s: in 33 the test really opens a changed file; the other three have a list written by hand. Of the group without a committed file, 3,043 s of about 5,500 had no key the first time. For all repeats: 0.1 % of the time had only changes of comments or types.
+- **Too wide:** the ten lists named above, by a reading of imports. The author narrows them in a task of its own.
+- **Not looked at:** the checks of the gate that are no test files; the time before 29 December 01:23.
+- **Commands:** `npx vitest run tests/check-plan.test.ts` on ce13030ce, which has the change of PROTOCOL: 269 of 269. The gate (the merge runs it) and `pnpm check` (sentinel, §9.2) were not run.
+- **Valid for:** this head, and a move of it where range-diff shows only "=".
