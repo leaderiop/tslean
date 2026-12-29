@@ -713,8 +713,18 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return ordered
   }
 
+  const symbolOf = new WeakMap<Node, { readonly symbol: TsSymbol | undefined }>()
+  /** The symbol of a name, fetched once: many rules ask for the same one, and it does not change either. */
+  const symbolAtOnce = (node: Node): TsSymbol | undefined => {
+    const known = symbolOf.get(node)
+    if (known !== undefined) return known.symbol
+    const symbol = checker.getSymbolAtLocation(node)
+    symbolOf.set(node, { symbol })
+    return symbol
+  }
+
   const adapter: CheckerAdapter = {
-    symbolAt: (node) => wrapSymbol(contain(() => checker.getSymbolAtLocation(node), undefined)),
+    symbolAt: (node) => wrapSymbol(contain(() => symbolAtOnce(node), undefined)),
     symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined)) as readonly (SymbolRef | undefined)[])),
     shorthandValueSymbol: (node) => wrapSymbol(contain(() => checker.getShorthandAssignmentValueSymbol(node), undefined)),
     canonicalSymbol: (initialRef) => {
