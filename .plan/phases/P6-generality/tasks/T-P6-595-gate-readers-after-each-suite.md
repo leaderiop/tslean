@@ -17,6 +17,7 @@ touches:
   - "tests/gate.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/gate-readers.test.ts"
+  - "scripts/lib/test-record.mjs"
   - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
