@@ -44,8 +44,9 @@ export function answerOf({ output, status, root }) {
   return { errors, none: null }
 }
 
-/** The lines of `text` with a comment that keeps an error from being named. In a text that a test writes, such a comment stands after a quote or a `\n`. */
-export const hiding = (text) => text.split("\n").flatMap((line, at) => (/(?:^|\s)(?:\/\/|\/\*)\s*@ts-(?:ignore|expect-error|nocheck)/.test(line) ? [at + 1] : []))
+/** The lines of `text` with a comment that keeps an error from being named. The compiler obeys `///` too, and the last line of a
+ * block. In a text that a test writes, such a comment stands after a quote or a `\n`. */
+export const hiding = (text) => text.split("\n").flatMap((line, at) => (/(?:^[\s/*]*|\s(?:\/\/\/?|\/\*)\s*)@ts-(?:ignore|expect-error|nocheck)/.test(line) ? [at + 1] : []))
 
 /** The answer held against the list: `{ found, problems, elsewhere }`. `found` is null when there was none. */
 export function judge({ output, status, list, root }) {

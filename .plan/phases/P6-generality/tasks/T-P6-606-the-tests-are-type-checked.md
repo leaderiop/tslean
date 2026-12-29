@@ -3,7 +3,7 @@ id: T-P6-606
 title: "The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T05:31Z
 size: M
@@ -107,3 +107,10 @@ The rows that tested nothing are T-P6-608, which lands first.
 - A general error beside one in a file has a row too; without it that mistake lived.
 - His question is taken as well: `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` in a comment of a judged file are red. There is none today.
 - Tried on the real compiler: `isolatedDeclarations`, `strictt`, a file with a syntax error and one with `@ts-ignore`, all red, and `--write` leaves the list alone. Eight mistakes by hand in the script are red; one of them lived until its row was there.
+
+### 2026-12-29T13:27Z · obj-O1-rev-262 · review → done
+- **Verdict:** approved at c834db054, with one commit of mine for the author to read. The first round, on cba8ad75a, found three outputs that were no answer and were read as fewer errors; all three are red now.
+- **Repeated with the real compiler:** `isolatedDeclarations` and `strictt` in the configuration are red, and `--write` leaves the list alone; the errors of a named file while another cannot be read are "no answer" with exit code 1; an `@ts-ignore` is red. The check on the branch is green with 61 files and 719 errors.
+- **Mine:** the compiler also obeys `/// @ts-ignore` and an `@ts-ignore` on the last line of a block, and `hiding` saw neither. It sees both now, with rows.
+- **Read or compared:** `lowered` raises no number and lets no file in; the two broken logs have the same bytes as before.
+- **Run:** `check-test-types` and `check-steps-fail`. Not run by me: the gate, and the other test files of the handoff.

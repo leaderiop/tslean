@@ -64,7 +64,7 @@ describe("the types of the tests, against the list of open files", () => {
 
   it("a comment that hides errors is found, and not one in a text that a test writes", () => {
     const words = ["ignore", "expect-error", "nocheck"].map((word) => `@ts-${word}`)
-    for (const word of words) expect(hiding(`const a = 1\n// ${word}\nf() //${word} why\n  /* ${word} */`), word).toEqual([2, 3, 4])
+    for (const word of words) expect(hiding(`const a = 1\n// ${word}\nf() //${word} why\n  /* ${word} */\n/// ${word}\ng() /// ${word}\n/* why\n * ${word} */\n/*\n${word} */`), word).toEqual([2, 3, 4, 5, 6, 8, 10])
     expect(hiding(words.map((word) => `write("// ${word}", \`// ${word}\`, "a\\n// ${word}")`).join("\n"))).toEqual([])
     expect(hiding("// @ts-check\n// the word @ts-ignore in a sentence")).toEqual([])
   })
