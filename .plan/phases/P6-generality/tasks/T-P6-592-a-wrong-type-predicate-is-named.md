@@ -3,7 +3,7 @@ id: T-P6-592
 title: "A type predicate that is wrong is named by no assumption of the report"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T01:23Z
 size: S
@@ -72,15 +72,56 @@ Tried with `verify` on f8863f5e8. Without a word: `x is T` as a function, as an 
 6. Count the new entries by name on the corpus, on our fixtures and on qadi.
 
 ## Acceptance criteria
-- [ ] The program above is a row: its theorem lists the predicate, with its place.
-- [ ] Rows for each form of instruction 1, one that is proved by its body beside each, and an inferred one that calls a written one.
-- [ ] Rows for a predicate that is right when `true` and can be `false` for a value of the type (`s.k === "item" && s.tag !== ""`): its entry says "may answer `false`". One whose body TypeScript itself judges (`(s) => s.k === "item" && s.tag !== ""` without a written type) beside it.
-- [ ] A predicate that a function value has by its type alone (`const isAB: (x: S) => x is A | B = isA`, a parameter, a choice of two functions) has an entry where it is asked.
-- [ ] Rows for a predicate handed to `filter`, `find`, `every` and `some`, with a narrowing after it.
-- [ ] The handoff says for how many of the new entries a reader sees the proof in the body.
-- [ ] A predicate that is no longer named makes a test red (hand-applied mutants).
-- [ ] The number of new entries stands in the handoff, and each changed recording has a cause.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The program above is a row: its theorem lists the predicate, with its place.
+- [x] Rows for each form of instruction 1, one that is proved by its body beside each, and an inferred one that calls a written one.
+- [x] Rows for a predicate that is right when `true` and can be `false` for a value of the type (`s.k === "item" && s.tag !== ""`): its entry says "may answer `false`". One whose body TypeScript itself judges (`(s) => s.k === "item" && s.tag !== ""` without a written type) beside it.
+- [x] A predicate that a function value has by its type alone (`const isAB: (x: S) => x is A | B = isA`, a parameter, a choice of two functions) has an entry where it is asked.
+- [x] Rows for a predicate handed to `filter`, `find`, `every` and `some`, with a narrowing after it.
+- [x] The handoff says for how many of the new entries a reader sees the proof in the body.
+- [x] A predicate that is no longer named makes a test red (hand-applied mutants).
+- [x] The number of new entries stands in the handoff, and each changed recording has a cause.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 (append-only)
+
+### 2026-12-29 obj-O1: ready for review (a868d9042a7000864)
+
+**What holds now.** Each type predicate in extracted code is an assumption `a:predicate.<n>` of kind `cast`, unless its body proves it. Lowering does not change: what is refused and what is extracted stays the same. No new kind, so the TSIR version stays.
+
+| File | What it decides |
+|---|---|
+| `packages/front/src/type-predicates.ts` | whether the body of a predicate proves its claim. It knows `===`, `!==`, `&&`, `||`, `!`, a literal, `typeof x` and one member of `x`. What it does not know takes no part of the type away. It asks both answers, and the entry says which one is not shown |
+| `packages/front/src/predicate-uses.ts` | where a predicate is asked, or handed on, that no body stands behind: a parameter, a `const` of a written function type, a choice of two functions, a value that holds one and goes to a function that the program is given |
+
+**The `false` answer counts.** TypeScript takes the type away in the `else`. `s.k === "item" && s.tag !== ""` is right when `true`, and `false` for an item with an empty tag.
+
+**Predicates by type alone.** `const isAB: (x: T) => x is A | B = isA` type-checks, and answers `false` for a `B`. The entry is at the first use in each declaration.
+
+**What claims nothing has no entry:** a value of the type `unknown`, `object` or `{}`, and the `cause` of an error. To ask it, the code behind the call takes a step of its own that TypeScript does not check. Spec 013 §4 says so.
+
+**A rule stands only where a row shows it through the whole extraction, with an accepted declaration.** Most shapes that hand a predicate to unknown code are refused today: a package, `call`, `apply`, `bind`, `Reflect.apply`, a tagged template, a proxy, `any`, a class, an overload. Each has a row in the table REFUSED, with the code of its refusal and the rule that it needs if it is ever let in. The wider rules that were written for them are kept as `refs/tsl/old/592-package-rules` (460d3c11f).
+
+**New entries**
+
+| Where | Entries |
+|---|---|
+| qadi | 6, all written predicates; 103 of 995 declarations extracted, as before |
+| std-semver | 2, both written; 29 of 114 |
+| tempo, zod, luxon, compare-versions | 0 |
+| 711 programs of our own | 942 in 94 programs, most in tests about claims: field-added-by-predicate 137, array-claimed-nils 76, record-claimed-as-text 68, narrowing-find 56, unsound-programs 56, claimed-rest-parameter 42. Counted at 4b8745de6, before the last changes of `predicate-uses.ts` |
+
+A reader sees the proof in the body for none of the entries on qadi and std-semver: a body that shows it takes the entry away.
+
+**Found last, each with a row**
+
+- `p?.(x)`, and a parameter that may be left out, were asked and not named.
+- A value of an interface or a class that a package declares, with a predicate as a member, was handed on unnamed. Only TypeScript's library and Effect count as known by what is given to them; any other type is looked into.
+- `@types/node` adds members to every list. What a package adds to a type of the library is looked into, and the type stays one of the library.
+
+**Verified with Lean** at 4b8745de6: three theorems about the program of "Why". `caught_never_one` lists `a:predicate.1` with its place, and `c:callers`.
+
+**Mistakes made by hand in `predicate-uses.ts`** (about 50). Those that lived got a row, or the condition went because no accepted program shows it (type parameters of a handed function, a class of a package, a function without a body, a method). Two stay: a value without a type is an error of the checker and not `undefined` (the entry reads the same), and a symbol without a declaration is no part of the library (no program found).
+
+**The join with T-P6-497.** `Proxy` counts as code that builds code now, so the refused shapes of the tests are a program of their own.
+
