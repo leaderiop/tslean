@@ -274,7 +274,7 @@ const siteOf = (key: string): string => key.split(" < ")[0]!
 
 /** One extraction of a target, with a panic injected at read `at`. T-P6-383: the runs of a worker share one checker process
  * (`kept-checker.ts`); `checker` `"own"` gives this one a process of its own. */
-export async function run(target: Target, at: number | undefined, trace: boolean | "uncached" = false, sticky = false, checker: "kept" | "own" = "kept"): Promise<Run> {
+export async function run(target: Target, at: number | undefined, trace: boolean | "uncached" = false, sticky = false, checker: "kept" | "own" = "kept", fault: "panic" | "none" = "panic"): Promise<Run> {
   let calls = 0
   let stuck: string | undefined
   const keys: string[] = []
@@ -291,10 +291,15 @@ export async function run(target: Target, at: number | undefined, trace: boolean
             if (index === at) {
               // A sticky fault is a native panic that recurs: every later read of this query from this code throws too.
               if (sticky) stuck = siteOf(key ?? keyOfCurrentRead(cached))
+              if (fault === "none") return "none"
               throw new Error("injected checker panic")
             }
             // The query first: a short stack answers for most reads.
-            if (stuck !== undefined && (!cached || queryOfCurrentRead() === queryOf(stuck)) && siteOf(key ?? keyOfCurrentRead(cached)) === stuck) throw new Error("injected checker panic (recurring)")
+            if (stuck !== undefined && (!cached || queryOfCurrentRead() === queryOf(stuck)) && siteOf(key ?? keyOfCurrentRead(cached)) === stuck) {
+              if (fault === "none") return "none"
+              throw new Error("injected checker panic (recurring)")
+            }
+            return undefined
           },
     )
     const project = projectOf(target)

@@ -1,7 +1,7 @@
 import { allFields, recordsOf, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { declarationPackage, isEsLibraryPath } from "../../origin.ts"
-import { SyntaxKind, certain } from "../../tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain } from "../../tsapi.ts"
 import type { CheckerAdapter, MemberDeclaration, Node, SymbolRef } from "../../tsapi.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
@@ -210,6 +210,7 @@ function addedIterator(ctx: LowerContext, type: CheckerType): string | undefined
   const facts = adapter.typeFacts(type)
   if (facts.has("typeParameter")) {
     const constraint = certain(() => adapter.baseConstraint(type))
+    if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError("baseConstraint", true)
     return constraint === undefined ? undefined : addedIterator(ctx, constraint)
   }
   const isText = facts.has("stringLike")

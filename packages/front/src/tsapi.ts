@@ -96,7 +96,7 @@ import type {
 } from "typescript/unstable/sync"
 import type { FileSystem } from "typescript/unstable/fs"
 import { NodeFlags, SyntaxKind } from "typescript/unstable/ast"
-import type { CallExpression, Expression, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
+import type { CallExpression, Expression, Identifier, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -368,6 +368,16 @@ interface SymbolView {
   readonly declarations: readonly DeclarationHandle[]
   readonly valueDeclaration: DeclarationHandle | undefined
 }
+/** Whether a symbol is a member that something declares, so it has a parent. The checker makes a property of a union, which has none. */
+const isMember = (symbol: TsSymbol): boolean => {
+  const { flags } = symView(symbol)
+  return has(flags, SymbolFlags.Method | SymbolFlags.Accessor | SymbolFlags.EnumMember) || (has(flags, SymbolFlags.Property) && !has(flags, SymbolFlags.Transient))
+}
+/** An answer that has to exist, in a read that asks for several: inside `contain`. */
+function given<A>(answer: A | undefined): A {
+  if (answer === undefined) throw new MissingAnswerError()
+  return answer
+}
 const symView = (symbol: TsSymbol): SymbolView => symbol as unknown as SymbolView
 
 /** The file path of each declaration, in declaration order (the value declaration's when there is no other). */
@@ -393,29 +403,48 @@ function declaredByLibrary(symbol: TsSymbol): boolean {
 }
 
 /** Test seam (T-CHK-04): called inside every contained native read, before the
- * read; a throw from it is a native panic at exactly that read. Production never
- * sets it (one `undefined` test per read). */
-let nativeReadProbe: (() => void) | undefined
-export function probeNativeReads(probe: (() => void) | undefined): void {
+ * read; a throw from it is a native panic at exactly that read, and `"none"` makes the checker give no answer there, without a panic
+ * (T-P6-605). Production never sets it (one `undefined` test per read). */
+let nativeReadProbe: (() => "none" | void) | undefined
+export function probeNativeReads(probe: (() => "none" | void) | undefined): void {
   nativeReadProbe = probe
 }
 
-/** Run one native checker call; a panic is a typed miss, never a throw. */
-function contain<A>(read: () => A, fallback: A): A {
+/** What a read throws where the checker answers "none" and an answer has to exist (T-P6-605). */
+class MissingAnswerError extends Error {}
+
+/** Run one native checker call; a panic is a typed miss, never a throw. `missing` says of an answer that it is none although there has to
+ * be one: such a miss counts as a panic, so that no caller reads it as "nothing there". It has no default: a new query decides it, and
+ * one that `MAY_BE_NONE` is listed with a program that shows it (`missing-answers.test.ts`). */
+function contain<A>(read: () => A, fallback: A, missing: (answer: A) => boolean): A {
   try {
-    nativeReadProbe?.()
-    return read()
+    const answer = nativeReadProbe?.() === "none" ? noneOf(fallback) : read()
+    if (missing(answer)) throw new MissingAnswerError()
+    return answer
   } catch (error) {
     panics++
     lastPanicQuery = queryOfPanic()
+    lastPanicMissing = error instanceof MissingAnswerError
     if (isInfiniteValuePanic(error)) infinitePanics++
     return fallback
   }
 }
+/** Of a query that has an answer for everything it is asked. */
+const isNone = (answer: unknown): boolean => answer === undefined
+/** Of one whose list has every element. */
+const lacksOne = (answer: readonly unknown[] | undefined): boolean => answer === undefined || answer.some(isNone)
+/** Of one whose list is never empty. */
+const isEmpty = (answer: readonly unknown[]): boolean => answer.length === 0 || lacksOne(answer)
+/** Of one that has nothing to say of some programs, and does not say when. */
+const MAY_BE_NONE = (): boolean => false
+/** What the checker answers when it has nothing: for the probe. */
+const noneOf = <A>(fallback: A): A => (Array.isArray(fallback) ? fallback.map(() => undefined) : undefined) as A
 
 let panics = 0
 /** The adapter query that made the latest contained panic, so the refusal names it (`CheckerPanicError`). */
 let lastPanicQuery = "a checker query"
+/** Whether the checker gave no answer there, instead of a panic. */
+let lastPanicMissing = false
 
 /** The adapter method that called `contain` (`typeAt`, `properties`, …), read off the stack of the panic path only. */
 function queryOfPanic(): string {
@@ -466,8 +495,8 @@ function emptyTupleNode(node: Node): Node | undefined {
  * catches THIS class, never a bare `Error`, so a defect in the lowering is not swallowed with it (T-CHK-13, C09.37). */
 export class CheckerPanicError extends Error {
   readonly query: string
-  constructor(query: string = "a checker query") {
-    super(`the checker panicked on \`${query}\`, a query whose answer the lowering needs (a contained panic would read as 'nothing there')`)
+  constructor(query: string = "a checker query", missing = false) {
+    super(missing ? `the checker gave no answer to \`${query}\`, a query that has one here (none would read as 'nothing there')` : `the checker panicked on \`${query}\`, a query whose answer the lowering needs (a contained panic would read as 'nothing there')`)
     this.query = query
     this.name = "CheckerPanicError"
   }
@@ -496,7 +525,7 @@ export function certain<A>(query: () => A): A {
   const beforeInfinite = infinitePanics
   const answer = query()
   if (panics !== before && infinitePanics !== beforeInfinite) throw new InfiniteLiteralTypeError()
-  if (panics !== before) throw new CheckerPanicError(lastPanicQuery)
+  if (panics !== before) throw new CheckerPanicError(lastPanicQuery, lastPanicMissing)
   return answer
 }
 
@@ -594,8 +623,8 @@ function decodeTypeFacts(checker: TsChecker, type: Type): TypeFacts {
     if (has(o, ObjectFlags.Mapped)) out.add("mapped")
     // `tuple` and `array` cost a native round trip each: decided on first ask.
     out.defer(() => {
-      if (contain(() => checker.isTupleType(type), false)) out.add("tuple")
-      if (contain(() => checker.isArrayType(type), false)) out.add("array")
+      if (contain(() => checker.isTupleType(type), false, isNone)) out.add("tuple")
+      if (contain(() => checker.isArrayType(type), false, isNone)) out.add("array")
     })
   }
   return out
@@ -629,6 +658,9 @@ function tupleKind(flag: number): TupleElementKind {
   return "required"
 }
 
+/** Where a name has no symbol: the labels, and the names of the elements of a tuple type. */
+const WITHOUT_SYMBOL: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement, SyntaxKind.NamedTupleMember])
+
 const adapters = new WeakMap<TsChecker, CheckerAdapter>()
 
 /** The adapter over one checker (memoised: one adapter per checker). `project.ts`
@@ -642,13 +674,13 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     const out: Node[] = []
     const value = s.valueDeclaration
     if (value !== undefined && (inPath === undefined || inPath(value.path))) {
-      const node = contain(() => value.resolve(), undefined)
+      const node = contain(() => value.resolve(), undefined, isNone)
       if (node !== undefined) out.push(node)
     }
     for (const handle of s.declarations) {
       if (value !== undefined && handle.index === value.index && handle.path === value.path) continue
       if (inPath !== undefined && !inPath(handle.path)) continue
-      const node = contain(() => handle.resolve(), undefined)
+      const node = contain(() => handle.resolve(), undefined, isNone)
       if (node !== undefined) out.push(node)
     }
     return out
@@ -686,7 +718,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
   const members = (type: Type): readonly Type[] => {
     const known = membersOf.get(type)
     if (known !== undefined) return known
-    const fetched = view(type).getTypes() ?? []
+    const fetched = given(view(type).getTypes())
     membersOf.set(type, fetched)
     return fetched
   }
@@ -705,8 +737,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
   const memberText = textOnce((type) => checker.typeToString(type))
   const propertiesText = textOnce((type) =>
     has(view(type).flags, TypeFlags.Object) ? checker.getPropertiesOfType(type).map((property) => {
-      const of = checker.getTypeOfSymbol(property)
-      return `${property.name}: ${of === undefined ? "" : checker.typeToString(of)}`
+      return `${property.name}: ${checker.typeToString(given(checker.getTypeOfSymbol(property)))}`
     }).sort().join("; ") : "")
   const orderedOf = new WeakMap<Type, readonly Type[]>()
   /** The members of a union by their text, `undefined` and `null` last; of two with one text, by the text of their properties. The checker's
@@ -731,17 +762,32 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return symbol
   }
 
+  /** Whether an answer "no symbol" at `node` is wrong. A name in a program that type-checks has a symbol, but for a label, the name of a
+   * tuple's element, and a member that the type of its holder does not list (of an `any`). */
+  const hasSymbol = (node: Node): boolean => {
+    // An access has the symbol of its name.
+    if (node.kind === SyntaxKind.PropertyAccessExpression) return hasSymbol((node as unknown as { readonly name: Node }).name)
+    if (node.kind !== SyntaxKind.Identifier) return false
+    const parent = node.parent as Node & { readonly name?: Node; readonly expression?: Node }
+    const name = (node as Identifier).text
+    if (parent.kind === SyntaxKind.PropertyAccessExpression && parent.name === node) {
+      const holder = typeAtNode(parent.expression!)
+      return holder === undefined || checker.getPropertyOfType(holder, name) !== undefined
+    }
+    return !WITHOUT_SYMBOL.has(parent.kind)
+  }
+
   const adapter: CheckerAdapter = {
-    symbolAt: (node) => wrapSymbol(contain(() => symbolAtOnce(node), undefined)),
-    symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined)) as readonly (SymbolRef | undefined)[])),
-    shorthandValueSymbol: (node) => wrapSymbol(contain(() => checker.getShorthandAssignmentValueSymbol(node), undefined)),
+    symbolAt: (node) => wrapSymbol(contain(() => symbolAtOnce(node), undefined, (symbol) => symbol === undefined && hasSymbol(node))),
+    symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined), (symbols) => symbols.some((symbol, i) => symbol === undefined && hasSymbol(nodes[i]!))) as readonly (SymbolRef | undefined)[])),
+    shorthandValueSymbol: (node) => wrapSymbol(contain(() => checker.getShorthandAssignmentValueSymbol(node), undefined, isNone)),
     canonicalSymbol: (initialRef) => {
       let symbol: TsSymbol = unwrapSymbol(initialRef)
       const visited = new Set<number>()
       while (has(symView(symbol).flags, SymbolFlags.Alias) && !visited.has(symbol.id)) {
         visited.add(symbol.id)
         const current = symbol
-        const next = contain(() => checker.getAliasedSymbol(current), undefined)
+        const next = contain(() => checker.getAliasedSymbol(current), undefined, isNone)
         if (next === undefined || next.id === symbol.id) break
         symbol = next
       }
@@ -754,26 +800,27 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     primaryDeclaration: (symbol) => {
       const s = symView(unwrapSymbol(symbol))
       const handle = s.valueDeclaration ?? s.declarations[0]
-      return handle === undefined ? undefined : contain(() => handle.resolve(), undefined)
+      return handle === undefined ? undefined : contain(() => handle.resolve(), undefined, isNone)
     },
     declarationPaths: (symbol) => declarationPathsOf(unwrapSymbol(symbol)),
     memberDeclarations: (symbol) =>
       contain(
         () =>
           symView(unwrapSymbol(symbol)).declarations.map((handle) => {
-            const name = (handle.resolve()?.parent as { readonly name?: Node } | undefined)?.name
+            const name = (given(handle.resolve()).parent as { readonly name?: Node } | undefined)?.name
             return { key: `${handle.path}#${handle.index}`, path: handle.path, owner: name === undefined ? undefined : wrapSymbol(checker.getSymbolAtLocation(name)) }
           }),
         [],
+        MAY_BE_NONE,
       ),
     isLibraryType: (symbol) => declaredByLibrary(unwrapSymbol(symbol)),
-    parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined)),
+    parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined, (parent) => parent === undefined && isMember(unwrapSymbol(symbol)))),
 
-    typeAt: (node) => wrapType(contain(() => typeAtNode(node), undefined)),
-    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => checker.getTypeAtLocation(nodes), () => nodes.map(typeAtNode)), nodes.map(() => undefined)) as readonly (TypeRef | undefined)[])),
-    typeOfSymbol: (symbol) => wrapType(contain(() => pastEmptyTuple(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), emptyTupleType), undefined)),
-    contextualType: (node) => wrapType(contain(() => pastEmptyTuple(() => checker.getContextualType(node as Expression), emptyTupleType), undefined)),
-    nonNullable: (type) => wrapType(contain(() => pastEmptyTuple(() => checker.getNonNullableType(unwrapType(type)), emptyTupleType), undefined)),
+    typeAt: (node) => wrapType(contain(() => typeAtNode(node), undefined, isNone)),
+    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => checker.getTypeAtLocation(nodes), () => nodes.map(typeAtNode)), nodes.map(() => undefined), lacksOne) as readonly (TypeRef | undefined)[])),
+    typeOfSymbol: (symbol) => wrapType(contain(() => pastEmptyTuple(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), emptyTupleType), undefined, isNone)),
+    contextualType: (node) => wrapType(contain(() => pastEmptyTuple(() => checker.getContextualType(node as Expression), emptyTupleType), undefined, MAY_BE_NONE)),
+    nonNullable: (type) => wrapType(contain(() => pastEmptyTuple(() => checker.getNonNullableType(unwrapType(type)), emptyTupleType), undefined, isNone)),
     typeId: (type) => unwrapType(type).id,
     typeFacts: (type) => decodeTypeFacts(checker, unwrapType(type)),
     admitsUndefined: (ref) =>
@@ -781,11 +828,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         const type = unwrapType(ref)
         const undefinedId = checker.getUndefinedType().id
         return (view(type).isUnionType() ? members(type) : [type]).some((part) => part.id === undefinedId)
-      }, true),
-    typeText: (type, at) => contain(() => checker.typeToString(unwrapType(type), at), ""),
+      }, true, isNone),
+    typeText: (type, at) => contain(() => checker.typeToString(unwrapType(type), at), "", isNone),
     literalValue: (ref) => {
       const type = unwrapType(ref)
-      if (!contain(() => view(type).isLiteralType(), false)) return undefined
+      if (!contain(() => view(type).isLiteralType(), false, isNone)) return undefined
       const value = view(type).value
       if (typeof value === "string") return value.includes("�") ? undefined : value
       if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return value
@@ -793,13 +840,13 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     unionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? orderedMembers(of) : [of])), [type]))
+      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? orderedMembers(of) : [of])), [type], isEmpty))
     },
     intersectionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? members(type) : [type]), [type]))
+      return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? members(type) : [type]), [type], isEmpty))
     },
-    propertyNamed: (type, name) => wrapSymbol(contain(() => checker.getPropertyOfType(unwrapType(type), name), undefined)),
+    propertyNamed: (type, name) => wrapSymbol(contain(() => checker.getPropertyOfType(unwrapType(type), name), undefined, MAY_BE_NONE)),
     baseTypes: (ref) =>
       contain(() => {
         // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
@@ -807,34 +854,34 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         const bases = targetOf(unwrapType(ref)).getBaseTypes?.() ?? []
         if (bases.length === 0) return []
         const written = symView(unwrapType(ref).getSymbol()!).declarations.flatMap((handle) => {
-          const clauses = (handle.resolve() as unknown as { readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly Node[] }[] } | undefined)?.heritageClauses ?? []
+          const clauses = (given(handle.resolve()) as unknown as { readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly Node[] }[] }).heritageClauses ?? []
           return clauses.filter((clause) => clause.token === SyntaxKind.ExtendsKeyword).flatMap((clause) => clause.types.map((node) => ({ path: handle.path, type: checker.getTypeAtLocation(node) })))
         })
         // The type of a class at its clause is another instance of the base: the declared types are compared.
         return bases.map((base) => ({ type: wrapType(base)!, paths: written.filter((one) => one.type !== undefined && targetOf(one.type).id === targetOf(base).id).map((one) => one.path) }))
-      }, []),
-    properties: (type) => wrapSymbols(contain(() => checker.getPropertiesOfType(unwrapType(type)), [])),
+      }, [], MAY_BE_NONE),
+    properties: (type) => wrapSymbols(contain(() => checker.getPropertiesOfType(unwrapType(type)), [], MAY_BE_NONE)),
     typeArguments: (ref) => {
       const type = unwrapType(ref)
       // Reference-only: a non-reference handle panics the native checker, so the
       // reference flag gates the call (a documented miss, never a panic). A panic on a
       // genuine reference is a contained one: callers that need the answer use `certain`.
       if (!isReference(type)) return undefined
-      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined)
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined, lacksOne)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return wrapTypes(args as readonly Type[])
     },
     tupleElements: (ref) => {
       const type = unwrapType(ref)
       if (!isReference(type)) return undefined
-      if (!contain(() => checker.isTupleType(type), false)) return undefined
-      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined)
+      if (!contain(() => checker.isTupleType(type), false, isNone)) return undefined
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined, lacksOne)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       // The empty tuple has no element, and no flags to read (T-P6-326).
       if (args.length === 0) return []
       // Element flags are materialized data on the handle; on a reference they live on the target.
       const own = view(type).elementFlags
-      const flags = own ?? contain(() => view(type).getTarget?.()?.elementFlags, undefined)
+      const flags = own ?? contain(() => view(type).getTarget?.()?.elementFlags, undefined, isNone)
       // Flags that cannot be read are a typed miss, never "all required": a rest or
       // optional element must not be reported as a fixed one (T-P0-67).
       if (flags === undefined || (args as readonly Type[]).some((_, i) => typeof flags[i] !== "number")) return undefined
@@ -849,28 +896,29 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
             value: wrapType(info.valueType),
           })),
         [],
+        MAY_BE_NONE,
       ),
     libraryTypeName: (ref) =>
       contain(() => {
         const symbol = view(unwrapType(ref)).getSymbol()
         return symbol !== undefined && declaredByLibrary(symbol) ? symbol.name : undefined
-      }, undefined),
+      }, undefined, MAY_BE_NONE),
     aliasDeclaration: (type) =>
-      contain(() => view(unwrapType(type)).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined),
-    typeSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getSymbol(), undefined)),
-    aliasSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getAliasSymbol(), undefined)),
+      contain(() => view(unwrapType(type)).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined, (node) => node === undefined && (view(unwrapType(type)).getAliasSymbol()?.declarations?.length ?? 0) > 0),
+    typeSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getSymbol(), undefined, (symbol) => symbol === undefined && has(view(unwrapType(type)).objectFlags ?? 0, ObjectFlags.ClassOrInterface | ObjectFlags.Mapped))),
+    aliasSymbol: (type) => wrapSymbol(contain(() => view(unwrapType(type)).getAliasSymbol(), undefined, MAY_BE_NONE)),
     aliasTypeArguments: (type) => {
-      const args = contain<readonly (Type | undefined)[] | undefined>(() => view(unwrapType(type)).getAliasTypeArguments?.() ?? [], undefined)
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => view(unwrapType(type)).getAliasTypeArguments?.() ?? [], undefined, lacksOne)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return wrapTypes(args as readonly Type[])
     },
     // Only a conditional type carries a check-type handle; any other type answers `undefined` without a native round trip.
-    conditionalCheckType: (ref) => wrapType(contain(() => view(unwrapType(ref)).getCheckType?.(), undefined)),
+    conditionalCheckType: (ref) => wrapType(contain(() => view(unwrapType(ref)).getCheckType?.(), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Conditional))),
     // Only a substitution type carries a base-type handle (a class instance type's bases are another read, `getBaseTypes`).
-    substitutionBase: (ref) => wrapType(contain(() => view(unwrapType(ref)).getBaseType?.(), undefined)),
+    substitutionBase: (ref) => wrapType(contain(() => view(unwrapType(ref)).getBaseType?.(), undefined, (type) => type === undefined && has(view(unwrapType(ref)).flags, TypeFlags.Substitution))),
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)
-      if (!contain(() => view(type).isLiteralType(), false)) return undefined
+      if (!contain(() => view(type).isLiteralType(), false, isNone)) return undefined
       const value = view(type).value
       return typeof value === "string" ? value : undefined
     },
@@ -882,14 +930,18 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
           if (twin !== undefined && !ids.includes(twin.id)) ids.push(twin.id)
         }
         return ids
-      }, [type.id])
+      }, [type.id], isEmpty)
     },
-    isAssignable: (source, target) => contain<boolean | undefined>(() => checker.isTypeAssignableTo(unwrapType(source), unwrapType(target)), undefined),
+    isAssignable: (source, target) => contain<boolean | undefined>(() => checker.isTypeAssignableTo(unwrapType(source), unwrapType(target)), undefined, isNone),
 
-    callSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Call), [])),
-    constructSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Construct), [])),
-    signatureOfDeclaration: (declaration) => wrapSignature(contain(() => checker.getSignatureFromDeclaration(declaration), undefined)),
-    resolvedSignature: (call) => contain(() => checker.getResolvedSignature(call), undefined) as unknown as SignatureRef | undefined,
+    callSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Call), [], MAY_BE_NONE)),
+    constructSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Construct), [], MAY_BE_NONE)),
+    signatureOfDeclaration: (declaration) => wrapSignature(contain(() => checker.getSignatureFromDeclaration(declaration), undefined, isNone)),
+    resolvedSignature: (call) => {
+      // Asked anywhere else, the checker answers, and the types of the functions around that node are `any` from then on (T-P6-605).
+      if (call.kind !== SyntaxKind.CallExpression && call.kind !== SyntaxKind.NewExpression) throw new Error(`resolvedSignature asked at a node that is no call: ${SyntaxKind[call.kind]}`)
+      return wrapSignature(contain(() => checker.getResolvedSignature(call), undefined, isNone))
+    },
     signatureShape: (ref) => {
       const signature = unwrapSignature(ref)
       // Lazy: callers that want only the return type do not pay for the parameter symbols.
@@ -898,23 +950,23 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       let returned: { readonly type: TypeRef | undefined } | undefined
       return {
         get parameters() {
-          return (parameters ??= wrapSymbols(contain(() => signature.getParameters(), [])))
+          return (parameters ??= wrapSymbols(contain(() => signature.getParameters(), [], MAY_BE_NONE)))
         },
         get typeParameters() {
-          return (typeParameters ??= wrapTypes(contain(() => signature.getTypeParameters(), [])))
+          return (typeParameters ??= wrapTypes(contain(() => signature.getTypeParameters(), [], MAY_BE_NONE)))
         },
         get rest() {
-          return contain(() => signature.hasRestParameter, false)
+          return contain(() => signature.hasRestParameter, false, isNone)
         },
         get returnType() {
-          return (returned ??= { type: wrapType(contain(() => checker.getReturnTypeOfSignature(signature), undefined)) }).type
+          return (returned ??= { type: wrapType(contain(() => checker.getReturnTypeOfSignature(signature), undefined, isNone)) }).type
         },
       }
     },
-    parameterType: (signature, index) => wrapType(contain(() => checker.getParameterType(unwrapSignature(signature), index), undefined)),
+    parameterType: (signature, index) => wrapType(contain(() => checker.getParameterType(unwrapSignature(signature), index), undefined, isNone)),
     declaredSignature: (signature) => {
       const resolved = unwrapSignature(signature)
-      return wrapSignature(contain(() => resolved.getTarget() ?? resolved, undefined))
+      return wrapSignature(contain(() => resolved.getTarget() ?? resolved, undefined, isNone))
     },
     signaturePath: (signature) => (unwrapSignature(signature).declaration as DeclarationHandle | undefined)?.path,
     predicateOf: (signature) =>
@@ -928,12 +980,12 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined
-      return wrapType(contain(() => (checker.getConstraintOfTypeParameter(parameter as TypeParameter) === undefined ? undefined : checker.getBaseConstraintOfType(parameter)), undefined))
+      return wrapType(contain(() => (checker.getConstraintOfTypeParameter(parameter as TypeParameter) === undefined ? undefined : checker.getBaseConstraintOfType(parameter)), undefined, MAY_BE_NONE))
     },
 
-    nodeText: (node) => contain(() => node.getText(), ""),
-    parentOf: (node) => contain(() => node.parent, undefined),
-    sourceFileOf: (node) => contain(() => node.getSourceFile(), undefined),
+    nodeText: (node) => contain(() => node.getText(), "", isNone),
+    parentOf: (node) => contain(() => node.parent, undefined, (parent) => parent === undefined && node.kind !== SyntaxKind.SourceFile),
+    sourceFileOf: (node) => contain(() => node.getSourceFile(), undefined, isNone),
     declaresConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined
@@ -941,21 +993,21 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         const symbol = view(parameter).getSymbol()
         const declaration = symbol === undefined ? undefined : (symView(symbol).declarations[0]?.resolve() as TypeParameterDeclaration | undefined)
         return declaration === undefined ? undefined : declaration.constraint !== undefined
-      }, undefined)
+      }, undefined, isNone)
     },
-    typeParameterDefault: (typeParameter) => contain(() => (typeParameter as TypeParameterDeclaration).defaultType, undefined),
+    typeParameterDefault: (typeParameter) => contain(() => (typeParameter as TypeParameterDeclaration).defaultType, undefined, MAY_BE_NONE),
     typeArgumentsOf: (ref, call) => {
       const resolved = unwrapSignature(ref)
-      const declared = contain(() => resolved.getTarget() ?? resolved, undefined)
-      const own = declared === undefined ? [] : contain(() => declared.getTypeParameters(), [])
+      const declared = contain(() => resolved.getTarget() ?? resolved, undefined, isNone)
+      const own = declared === undefined ? [] : contain(() => declared.getTypeParameters(), [], MAY_BE_NONE)
       if (declared === undefined || own.length === 0) return []
       const found = new Map<number, Type>()
       const ownIds = new Set(own.map((parameter) => parameter.id))
       // An explicit type argument is the instantiation, whatever the parameter types say.
-      const written = call === undefined ? undefined : contain(() => (call as CallExpression).typeArguments, undefined)
+      const written = call === undefined ? undefined : contain(() => (call as CallExpression).typeArguments, undefined, MAY_BE_NONE)
       written?.forEach((node, i) => {
         const parameter = own[i]
-        const argument = parameter === undefined ? undefined : contain(() => checker.getTypeFromTypeNode(node), undefined)
+        const argument = parameter === undefined ? undefined : contain(() => checker.getTypeFromTypeNode(node), undefined, isNone)
         if (parameter !== undefined && argument !== undefined) found.set(parameter.id, argument)
       })
       // A match below the member a union has left is LOOSE (`T | undefined` against `Len | undefined` says `Len`, yet `T` may be
@@ -975,8 +1027,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         const dv = view(d)
         if (has(dv.flags, TypeFlags.Union)) {
           // The members the two share are not where the type parameter is; the one declared member left stands for what is left.
-          const declaredParts = dv.getTypes() ?? []
-          const resolvedParts = has(view(i).flags, TypeFlags.Union) ? view(i).getTypes() ?? [] : [i]
+          const declaredParts = given(dv.getTypes())
+          const resolvedParts = has(view(i).flags, TypeFlags.Union) ? given(view(i).getTypes()) : [i]
           const shared = new Set(declaredParts.map((part) => part.id).filter((id) => resolvedParts.some((part) => part.id === id)))
           const declaredLeft = declaredParts.filter((part) => !shared.has(part.id))
           const resolvedLeft = resolvedParts.filter((part) => !shared.has(part.id))
@@ -1000,23 +1052,17 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         }
         for (const property of checker.getPropertiesOfType(d)) {
           const twin = checker.getPropertyOfType(i, property.name)
-          const declaredType = twin === undefined ? undefined : checker.getTypeOfSymbol(property)
-          const resolvedType = twin === undefined ? undefined : checker.getTypeOfSymbol(twin)
-          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth + 1, inUnion)
+          if (twin !== undefined) match(given(checker.getTypeOfSymbol(property)), given(checker.getTypeOfSymbol(twin)), depth + 1, inUnion)
         }
       }
       const matchSignatures = (d: Signature, i: Signature, depth: number, inUnion = false): void => {
         const count = Math.min(d.getParameters().length, i.getParameters().length)
         for (let k = 0; k < count; k++) {
-          const declaredType = checker.getParameterType(d, k)
-          const resolvedType = checker.getParameterType(i, k)
-          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth, inUnion)
+          match(given(checker.getParameterType(d, k)), given(checker.getParameterType(i, k)), depth, inUnion)
         }
-        const declaredResult = checker.getReturnTypeOfSignature(d)
-        const resolvedResult = checker.getReturnTypeOfSignature(i)
-        if (declaredResult !== undefined && resolvedResult !== undefined) match(declaredResult, resolvedResult, depth, inUnion)
+        match(given(checker.getReturnTypeOfSignature(d)), given(checker.getReturnTypeOfSignature(i)), depth, inUnion)
       }
-      contain(() => matchSignatures(declared, resolved, 0), undefined)
+      contain(() => matchSignatures(declared, resolved, 0), undefined, MAY_BE_NONE)
       return own.map((parameter) => ({ parameter: wrapType(parameter), argument: wrapType(found.get(parameter.id)) }))
     },
     mentionsTypeParameter: (ref, parameters) => {
@@ -1030,27 +1076,19 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         seen.add(type.id)
         const v = view(type)
         if (has(v.flags, UNRESOLVED)) return true
-        if (has(v.flags, TypeFlags.Union) || has(v.flags, TypeFlags.Intersection)) return (v.getTypes() ?? []).some((part) => mentions(part, depth + 1))
+        if (has(v.flags, TypeFlags.Union) || has(v.flags, TypeFlags.Intersection)) return given(v.getTypes()).some((part) => mentions(part, depth + 1))
         if (!has(v.flags, TypeFlags.Object)) return false
         if (has(v.objectFlags ?? 0, ObjectFlags.Mapped)) return true
         if (isReference(type)) return checker.getTypeArguments(type as never).some((arg) => mentions(arg, depth + 1))
         if (!has(v.objectFlags ?? 0, ObjectFlags.Anonymous)) return false
         const signatures = [...checker.getSignaturesOfType(type, SignatureKind.Call), ...checker.getSignaturesOfType(type, SignatureKind.Construct)]
-        const inSignature = (signature: Signature): boolean => {
-          const result = checker.getReturnTypeOfSignature(signature)
-          return signature.getParameters().some((_, k) => {
-            const parameter = checker.getParameterType(signature, k)
-            return parameter !== undefined && mentions(parameter, depth + 1)
-          }) || (result !== undefined && mentions(result, depth + 1))
-        }
+        const inSignature = (signature: Signature): boolean =>
+          signature.getParameters().some((_, k) => mentions(given(checker.getParameterType(signature, k)), depth + 1)) || mentions(given(checker.getReturnTypeOfSignature(signature)), depth + 1)
         if (signatures.some(inSignature)) return true
-        if (checker.getPropertiesOfType(type).some((property) => {
-          const member = checker.getTypeOfSymbol(property)
-          return member !== undefined && mentions(member, depth + 1)
-        })) return true
+        if (checker.getPropertiesOfType(type).some((property) => mentions(given(checker.getTypeOfSymbol(property)), depth + 1))) return true
         return checker.getIndexInfosOfType(type).some((info) => mentions(info.valueType, depth + 1))
       }
-      return contain<boolean | undefined>(() => mentions(unwrapType(ref), 0), undefined)
+      return contain<boolean | undefined>(() => mentions(unwrapType(ref), 0), undefined, isNone)
     },
   }
   adapters.set(checker, adapter)
@@ -1259,7 +1297,7 @@ export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemor
         const [one, two] = [snapshot.getProject(first), snapshot.getProject(second)]
         return one === undefined || two === undefined ? undefined : [openedProject(one), openedProject(two)]
       },
-      parseConfig: (tsconfig) => contain(() => api.parseConfigFile(tsconfig), undefined),
+      parseConfig: (tsconfig) => contain(() => api.parseConfigFile(tsconfig), undefined, isNone),
     })
   } finally {
     // Also after an error of `use`: a wrong answer can refuse a project that is right.
