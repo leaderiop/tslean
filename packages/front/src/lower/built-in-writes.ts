@@ -7,7 +7,7 @@ import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts
 import type { Node, SourceFile, TypeRef } from "../tsapi.ts"
 import {
   ANY_PROTOTYPE, ESCAPED, GLOBAL, GLOBAL_FUNCTIONS, GLOBAL_OBJECTS, HANDLERS, MEMBERS, NAMESPACES, OWNERS, SOME, fileOf, hasOwnThis, isAccess, isConstructor, isWritten, mayBeLibrary, memberAround, once,
-  answered, prototypesOfPart, running, view,
+  answered, isClass, ownerOf, prototypesOfPart, running, view,
 } from "./built-in-source.ts"
 import type { BuiltInChange, Part, Source, View } from "./built-in-source.ts"
 import { isAmbientStatement } from "./module-init.ts"
@@ -71,6 +71,24 @@ const COPIES: ReadonlySet<string> = new Set(["values", "entries", "assign"])
 /** The new object inherits from it. From a prototype it gets the ways that every value has, `constructor` and `__proto__`, which are asked of every
  * value. From any other object it gets what that one holds, and that object's code runs on it. */
 const INHERITS: ReadonlySet<string> = new Set(["create", "setPrototypeOf"])
+/** The argument from which they let it inherit. */
+const INHERITS_FROM: ReadonlyMap<string, number> = new Map([["create", 0], ["setPrototypeOf", 1]])
+/** What is written to such a member is what an object inherits from. */
+const HOLDS_BASE: ReadonlySet<string | undefined> = new Set(["prototype", "__proto__"])
+/** The members of `Object` and `Reflect` that give no object a base. Each other one can, and one under a key that nobody knows. */
+const GIVES_NO_BASE: ReadonlySet<string | undefined> = new Set([
+  "entries", "freeze", "fromEntries", "getOwnPropertyNames", "getOwnPropertySymbols", "getPrototypeOf", "groupBy", "hasOwn", "is", "isExtensible", "isFrozen", "isSealed", "keys", "length",
+  "name", "preventExtensions", "prototype", "seal", "values", "apply", "deleteProperty", "get", "has", "ownKeys",
+])
+/** The names under which a value of any type can be a function that gives an object a base. */
+const GIVES_BASE: ReadonlySet<string | undefined> = new Set([
+  ...INHERITS_FROM.keys(), "assign", "defineProperties", "defineProperty", "set", "construct", "getOwnPropertyDescriptor", "getOwnPropertyDescriptors", "__defineGetter__", "__defineSetter__",
+  "__lookupSetter__", undefined,
+])
+const MAKERS: ReadonlySet<string> = new Set(["Object", "Reflect"])
+const isMaker = (of: { readonly owner: string; readonly side?: string }): boolean => MAKERS.has(of.owner) && of.side !== "instance"
+/** What inherits is no class of the program. */
+const ELSE = "else"
 /** The members of an object that can give the object itself. */
 const GIVES_RECEIVER: ReadonlySet<string> = new Set(["valueOf", "concat"])
 const CAPITAL = /^[A-Z]/
@@ -88,7 +106,11 @@ export class Changes {
   /** Writes to a value that can be one of them. `takes`: what is written can take an object it is handed. */
   readonly #open: { readonly place: Place; readonly member: string | undefined; readonly at: Node; readonly takes: boolean }[] = []
   readonly #receiving: Node[] = []
-  /** `Math` and its likes that something can inherit from, or that code reads as an object of its own. */
+  /** What inherits from a built-in object, by owner and side, or from a class of the program: a class of the program, or something else. */
+  readonly #heirs = new Map<string | Node, Set<Node | typeof ELSE>>()
+  /** Something inherits from an object that the source does not show. */
+  #hasUnknownBase = false
+  /** The owners of the built-in objects from which something can inherit out of sight, and of `Math` and its likes that code reads as an object of its own. */
   readonly #bases = new Set<string>()
   readonly #loading = new Set<Node>()
   /** What to follow only where a built-in object holds code of the project, which can get and give any object. */
@@ -109,8 +131,7 @@ export class Changes {
     }
     this.#followAll()
     this.#settle()
-    const isNoBase = ({ owner, side }: Part): boolean => side === "static" && NAMESPACES.has(owner) && !this.#bases.has(owner) && this.#receiving.length === 0
-    return { changes: [...this.#found.values()].map((change) => (isNoBase(change) ? { ...change, isNoBase: true } : change)), handedOut: [...this.#handedOut.values()], receiving: this.#receiving, loading: [...this.#loading] }
+    return { changes: [...this.#found.values()].map((change) => ({ ...change, ...this.#baseOf(change) })), handedOut: [...this.#handedOut.values()], receiving: this.#receiving, loading: [...this.#loading] }
   }
   /** What follows from the writes to values that can be one built-in object or another. */
   #settle(): void {
@@ -223,6 +244,7 @@ export class Changes {
   /** Where a built-in object appears: by its name, by a value of its type that is written to, or as the prototype or the constructor of
    * a value. */
   #start(node: Node): void {
+    this.#startAtBase(node)
     switch (node.kind) {
       case SyntaxKind.Identifier:
         return this.#startAtName(node)
@@ -450,9 +472,191 @@ export class Changes {
     this.#escape(part.owner, NODE_GLOBALS.has(part.owner) ? place.own : this.#source.typeAt(place.node), at)
   }
 
-  /** The global object holds each of them. */
   #isBase({ part: { owner } }: Place): void {
-    for (const base of owner === GLOBAL_OWNER ? NAMESPACES : [owner]) this.#bases.add(base)
+    this.#bases.add(owner)
+  }
+  /** `node` lets something inherit from `base`: a class (`heir`), or an object. `undefined`: nobody can say from what. */
+  #startAtBase(node: Node): void {
+    switch (node.kind) {
+      case SyntaxKind.ExpressionWithTypeArguments:
+        // (`implements` names a type.)
+        if ((node.parent as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword) this.#inherits(view(node).expression, node.parent!.parent as Node)
+        return
+      case SyntaxKind.PropertyAssignment:
+        if (this.#source.nameOf(view(node).name) === "__proto__" && !isAssignmentTarget(node.parent as Node)) this.#inherits(view(node).initializer)
+        return
+      case SyntaxKind.CallExpression:
+        this.#startAtCall(node)
+        if (this.#canCallMaker(strip(view(node).expression!), view(node).arguments!, node)) this.#inherits(undefined)
+        return
+    }
+    if (isAccess(node) && isWritten(node) && HOLDS_BASE.has(this.#source.memberOf(node))) {
+      const store = view(outermost(node).parent as Node)
+      return this.#inherits(store.kind === SyntaxKind.BinaryExpression && !isAssignmentTarget(outermost(node).parent as Node) && same(store.left, outermost(node)) ? store.right : undefined)
+    }
+    // `Object.create` or the like of a value that can be `Object`, whoever calls it
+    if (isAccess(node) && !isWritten(node) && !isCalled(node) && GIVES_BASE.has(this.#source.memberOf(node)) && this.#source.isUntyped(view(node).expression!) && !this.#isNoMaker(view(node).expression!)) return this.#inherits(undefined)
+    // `Object` as a value, that `Reflect` can read a function of.
+    if ((isAccess(node) || node.kind === SyntaxKind.Identifier) && !isDeclaredName(node) && !(isAccess(node.parent as Node) && same(view(node.parent as Node).name, node)) && this.#isMakerItself(node) && handedOn(node, never)) return this.#inherits(undefined)
+    // `F[k] = p`: the key can be `prototype` too.
+    if (isAccess(node) && isWritten(node) && this.#source.memberOf(node) === undefined && !this.#givesNoBase(node)) return this.#inherits(undefined)
+    // `const make = Object.create`
+    if ((isAccess(node) || node.kind === SyntaxKind.Identifier) && !isDeclaredName(node) && !isCalled(node) && !isWritten(node) && !(isAccess(node.parent as Node) && same(view(node.parent as Node).name, node)) && this.#giverAt(node) !== undefined) this.#inherits(undefined)
+  }
+  #startAtCall(call: Node): void {
+    const { expression, arguments: args } = view(call)
+    const giver = this.#giverAt(strip(expression!))
+    if (giver === undefined) return
+    const spread = args!.findIndex((arg) => arg.kind === SyntaxKind.SpreadElement)
+    const isShown = (index: number): boolean => spread === -1 || index < spread
+    switch (giver) {
+      case "assign":
+      case "defineProperties":
+        for (const from of giver === "assign" ? args!.slice(1) : args!.slice(1, 2)) this.#takesMembers(from, giver === "defineProperties")
+        return
+      case "defineProperty":
+      case "set":
+        if (!isShown(1) || [...HOLDS_BASE, undefined].includes(this.#source.valueOf(args![1]))) this.#inherits(undefined)
+        return
+      default: {
+        const index = giver === null ? undefined : INHERITS_FROM.get(giver)
+        if (index === undefined || !isShown(index)) this.#inherits(undefined)
+        else if (args!.length > index) this.#inherits(args![index])
+      }
+    }
+  }
+  /** Is an object given to a function that neither the source nor its type shows? It can be one that gives an object a base. */
+  #canCallMaker(callee: Node, args: readonly Node[], call?: Node): boolean {
+    const ref = this.#source.builtinOf(callee)
+    if (ref !== undefined) {
+      if (ref.owner === "Reflect" && ref.member === "apply") return args.length === 0 || args[0]!.kind === SyntaxKind.SpreadElement || this.#canCallMaker(strip(args[0]!), args.slice(1))
+      if (isAccess(callee) && ref.owner === "Function" && ref.placement === "instance") return this.#canCallMaker(strip(view(callee).expression!), args)
+    }
+    if (args.every((arg) => arg.kind !== SyntaxKind.SpreadElement && this.#source.isPrimitive(arg))) return false
+    if (ref === undefined) return this.#isUnknownCode(callee)
+    // `[new Map()].map(f)`, where `f` is an `any`
+    return args.some((arg) => arg.kind !== SyntaxKind.SpreadElement && this.#source.isUntyped(arg) && (call === undefined || this.#wantsFunction(call, args.indexOf(arg))) && this.#isUnknownCode(arg))
+  }
+  #isUnknownCode(node: Node): boolean {
+    const type = this.#source.typeAt(node)
+    const { adapter } = this.#source
+    const isKnown = type !== undefined && !this.#source.isUntyped(node) && certain(() => adapter.callSignatures(type)).length + certain(() => adapter.constructSignatures(type)).length > 0
+    return !isKnown && node.kind !== SyntaxKind.SuperKeyword && node.kind !== SyntaxKind.ImportKeyword && !this.#isNoMaker(node)
+  }
+  /** The source shows what it is, and it is no `Object`, no `Reflect` and no function of them that gives a base. */
+  #isNoMaker(node: Node): boolean {
+    return this.#source.values.shown(node).every((value) => {
+      if (value.k === "library") return !MAKERS.has(value.owner) && value.owner !== GLOBAL_OWNER
+      return value.k === "libraryFunction" ? !MAKERS.has(value.ref.owner) || GIVES_NO_BASE.has(value.ref.member) : value.k !== "notShown"
+    })
+  }
+
+  /** An object gets the members of `from`, and a `prototype` or a `__proto__` among them is a base. `areDescribed`: `from` holds descriptors. */
+  #takesMembers(from: Node, areDescribed: boolean): void {
+    for (const value of this.#source.values.shown(from)) {
+      // (A function, a class or a list has no such member to give.)
+      if (value.k === "primitive" || (value.k === "made" && value.shape !== "object" && value.shape !== "instance")) continue
+      if (value.k !== "made" || value.at.kind !== SyntaxKind.ObjectLiteralExpression) return this.#inherits(undefined)
+      for (const property of view(value.at).properties!) {
+        if (property.kind === SyntaxKind.SpreadAssignment) this.#takesMembers(view(property).expression!, areDescribed)
+        else {
+          const { name: at, initializer } = view(property)
+          const name = this.#source.nameOf(at)
+          if (name === undefined || HOLDS_BASE.has(name)) this.#inherits(areDescribed || name === undefined ? undefined : property.kind === SyntaxKind.ShorthandPropertyAssignment ? at : initializer)
+        }
+      }
+    }
+  }
+  /** The function of `Object` or `Reflect` that `callee` names, where it can give an object its base: `null` for one that nobody knows. */
+  #giverAt(callee: Node): string | null | undefined {
+    // (`Object.prototype.hasOwnProperty`)
+    if (isAccess(callee) && this.#source.values.shown(view(callee).expression!).every((value) => value.k === "library" && value.side === "prototype")) return undefined
+    const ref = this.#source.builtinOf(callee)
+    if (ref !== undefined) return ref.placement === "static" && isMaker(ref) && !GIVES_NO_BASE.has(ref.member) ? ref.member : undefined
+    // (`Object.create` under a cast to `any`)
+    if (!isAccess(callee) || !this.#source.valueAt(view(callee).expression!).objects.some(isMaker)) return undefined
+    const member = this.#source.memberOf(callee)
+    return GIVES_NO_BASE.has(member) ? undefined : (member ?? null)
+  }
+  /** A store under a key that nobody knows, of a primitive, or to a list under a number. */
+  #givesNoBase(access: Node): boolean {
+    const key = this.#source.typeAt(view(access).argumentExpression!)
+    if (key !== undefined && this.#source.isPrimitive(view(access).argumentExpression!) && this.#source.adapter.typeFacts(key).has("number")) return true
+    const up = view(outermost(access).parent as Node)
+    return (up.kind === SyntaxKind.BinaryExpression && this.#source.isPrimitive(up.right!)) || this.#source.isPrimitive(access)
+  }
+  #isMakerItself(node: Node): boolean {
+    const name = textOf(isAccess(node) ? view(node).name : node) ?? ""
+    // (`{}.constructor` is `Object`.)
+    if (isAccess(node) && this.#source.memberOf(node) === "constructor") return !this.#isNoMaker(node)
+    return MAKERS.has(name) && this.#source.values.shown(node).some((value) => value.k === "library" && value.side === "static" && MAKERS.has(value.owner))
+  }
+
+  /** Something inherits from `base`. It does no harm only where the source shows an object or a class of the program, whose own base is read at its
+   * place, or a primitive. */
+  #inherits(base: Node | undefined, heir: Node | typeof ELSE = ELSE): void {
+    if (base === undefined) this.#hasUnknownBase = true
+    else for (const value of this.#source.values.shown(base)) {
+      if (value.k === "made" && value.shape === "class") this.#addHeir(value.at, heir)
+      else if (value.k !== "primitive" && !(value.k === "made" && value.owner === undefined)) {
+        this.#inheritsByType(base, heir)
+        if (value.k === "library") this.#inheritsPart({ owner: value.owner, side: value.side === "static" ? "static" : "instance" }, heir)
+        else if (value.k === "made") this.#inheritsPart({ owner: value.owner!, side: "instance" }, heir)
+        // (A type can say less than there is: an `Error` can be a `TypeError`.)
+        else this.#hasUnknownBase = true
+      }
+    }
+  }
+  #addHeir(of: string | Node, heir: Node | typeof ELSE): void {
+    once(this.#heirs, of, () => new Set()).add(heir)
+  }
+  #inheritsPart({ owner, side }: Part, heir: Node | typeof ELSE): void {
+    this.#addHeir(`${owner} ${side}`, heir)
+    // An instance of the class, and what is made with it, inherits from the prototype.
+    if (isConstructor({ owner, side })) this.#addHeir(`${owner} instance`, ELSE)
+  }
+  /** The built-in objects that the library's declarations give as the bases of `base`: `Error` for `DOMException`. A constructor inherits from the
+   * constructors of the bases of its instances. Where they do not say it, it can be any. */
+  #inheritsByType(base: Node, heir: Node | typeof ELSE): void {
+    const { adapter } = this.#source
+    const { objects } = this.#source.valueAt(base)
+    for (const part of objects) this.#inheritsPart(part, heir)
+    if (objects.some((part) => part.owner === GLOBAL_OWNER || NAMESPACES.has(part.owner))) return
+    const own = this.#source.typeAt(base)
+    const made = own === undefined ? undefined : certain(() => adapter.constructSignatures(own)).map((signature) => adapter.signatureShape(signature).returnType)[0]
+    const queue = [made ?? own]
+    for (const type of queue) {
+      const symbol = type === undefined ? undefined : certain(() => adapter.typeSymbol(type))
+      const name = type === undefined || symbol === undefined || !adapter.declarationsOf(symbol).every((declaration) => givesNoCode(declaration)) ? undefined : certain(() => adapter.symbolName(symbol))
+      const owner = name === undefined ? undefined : ownerOf(name)
+      if (owner === undefined) this.#hasUnknownBase = true
+      else this.#inheritsPart({ owner, side: made === undefined ? "instance" : "static" }, heir)
+      if (type !== undefined) for (const each of certain(() => adapter.baseTypes(type))) if (!queue.includes(each.type)) queue.push(each.type)
+    }
+  }
+  #baseOf({ owner, side }: Part): Pick<BuiltInChange, "base" | "heirs"> {
+    const heirs = new Set(this.#heirs.get(`${owner} ${side}`))
+    // (A set grows while it is read.)
+    for (const heir of heirs) if (heir !== ELSE) for (const next of this.#heirs.get(heir) ?? []) heirs.add(next)
+    if (heirs.size > 0) {
+      const classes = [...heirs].filter((heir) => heir !== ELSE)
+      return classes.length < heirs.size || classes.some((of) => this.#isHandedOn(of)) ? { base: "shown" } : { base: "shown", heirs: classes }
+    }
+    // (The global object holds each of them, and `SOME` has escaped where code of the project can get any as its `this`.)
+    const isMaybe = this.#hasUnknownBase || [owner, GLOBAL_OWNER].some((one) => this.#bases.has(one)) || [owner, SOME].some((one) => this.#escaped.has(one))
+    return isMaybe ? { base: "maybe" } : {}
+  }
+  /** Can the class itself, as an object, come to a value of any type? Not where it is only called with `new`, extended, asked for with `instanceof`, or read. */
+  #isHandedOn(of: Node): boolean {
+    const holder = of.kind === SyntaxKind.ClassExpression ? outermost(of).parent : of
+    const name = holder === undefined || (holder !== of && (holder.kind !== SyntaxKind.VariableDeclaration || (holder as unknown as { readonly type?: Node }).type !== undefined)) ? undefined : view(holder).name
+    const symbol = name?.kind === SyntaxKind.Identifier ? this.#source.symbolOf(name) : undefined
+    if (symbol === undefined || this.#isHandedOnByModule(name!, symbol)) return true
+    return this.#usesOf(name!, symbol).some((use) => {
+      const parent = outermost(use).parent as Node
+      const isOnlyAsked = parent.kind === SyntaxKind.ExpressionWithTypeArguments || (parent.kind === SyntaxKind.NewExpression && same(view(parent).expression, outermost(use))) || (parent.kind === SyntaxKind.BinaryExpression && view(parent).operatorToken!.kind === SyntaxKind.InstanceOfKeyword)
+      return !isOnlyAsked && handedOn(use, never)
+    })
   }
 
   #member(place: Place, access: Node): void {

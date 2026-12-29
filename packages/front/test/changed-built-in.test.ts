@@ -452,6 +452,191 @@ export const h = (x: number): number => Math.abs(x)`
   })
 })
 
+/** T-P6-653: a read whose object inherits from a changed built-in object, whatever its type says. */
+describe("a read through an object that can inherit from a changed built-in object", () => {
+  const KEY = 'const k: string = ["a"].join("");'
+  const READS = {
+    byKey: "(p: Readonly<Record<string, number>>, k: string): number | undefined => p[k]",
+    inside: "(p: Readonly<Record<string, number>>, k: string): number => (k in p ? 1 : 0)",
+    named: "(p: { readonly a: number }, k: string): number => p.a",
+    namedInside: '(p: Readonly<Record<string, number>>, k: string): number => ("a" in p ? 1 : 0)',
+  }
+  const USE = Object.entries(READS).map(([name, fn]) => `export const ${name} = ${fn}`).join("\n")
+  const CALL = `[${Object.keys(READS).map((name) => `${name}(made, "a")`).join()}].map(String).join()`
+  const outcome = async (b: string) => {
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${USE}\n`, "b.ts": `import "./a.ts"\n${KEY}\n${b}\nexport {}\n` }) })
+    const inherited = realmEntries(program).filter(({ note }) => note.includes("inherits from it")).map(({ id }) => id)
+    return Object.keys(READS).map((name) => (outcomes.find((o) => o.decl === `v:a.ts#${name}`)?.status === "refused" ? "refused" : inherited.includes(`a:realm.1.${name}.unshown`) ? "entry" : "untouched"))
+  }
+  it.each([
+    ["Object.create(Math)", "const made: any = Object.create(Math)", ";(Math as any)[k] = 7"],
+    ["a class over Array", "class S extends Array {}; const made: any = S", ";(Array as any)[k] = 7"],
+    ["an instance of a class over Map", "class M extends Map {}; const made: any = new M()", ";(Map.prototype as any)[k] = 7"],
+    ["a class over an error of the language, which is one over Error", "class E extends TypeError {}; const made: any = E", ";(Error as any)[k] = 7"],
+    ["Object.create of a prototype", "const made: any = Object.create(Set.prototype)", ";(Set.prototype as any)[k] = 7"],
+    ["Object.setPrototypeOf", "const made: any = Object.setPrototypeOf({}, Number)", ";(Number as any)[k] = 7"],
+    ["a literal with __proto__", "const made: any = { __proto__: Number }", ";(Number as any)[k] = 7"],
+    ["a write to __proto__", "const made: any = {}; made.__proto__ = Number", ";(Number as any)[k] = 7"],
+    ["the prototype of a function", "const F: any = function () {}; F.prototype = Number; const made: any = new F()", ";(Number as any)[k] = 7"],
+    ["the constructor under another name", "const C: any = Array; class S extends C {}; const made: any = S", ";(Array as any)[k] = 7"],
+    ["Object.prototype", "const made: any = {}", ";(Object.prototype as any)[k] = 7"],
+    ["a member of Intl, which no list here has", "const made: any = Object.create(Intl.NumberFormat)", ";(Intl.NumberFormat as any)[k] = 7"],
+    ["a class over a member of Intl", "class N extends Intl.NumberFormat {}; const made: any = N", ";(Intl.NumberFormat as any)[k] = 7"],
+    ["an object of a built-in as the base", "const made: any = Object.create(new Map())", ";(Map.prototype as any)[k] = 7"],
+    ["a shorthand prototype by Object.assign", "const F: any = function () {}; const prototype = new Map(); Object.assign(F, { prototype }); const made: any = new F()", ";(Map.prototype as any)[k] = 7"],
+    ["the prototype by Object.assign of a constant", "const F: any = function () {}; const o = { prototype: new Map() }; Object.assign(F, o); const made: any = new F()", ";(Map.prototype as any)[k] = 7"],
+    ["the setter that a descriptor holds", "const made: any = {}; Object.getOwnPropertyDescriptor(Object.prototype, '__proto__')!.set!.call(made, new Map())", ";(Map.prototype as any)[k] = 7"],
+    ["Object.create under a cast", "const made: any = (Object as any).create(new Map())", ";(Map.prototype as any)[k] = 7"],
+    ["an iterator, which inherits from Iterator by the declarations of the library", "const made: any = Object.create([1].values())", ";(Iterator.prototype as any)[k] = 7"],
+    ["a list as the base", "const made: any = Object.create([])", ";(Array.prototype as any)[k] = 7"],
+    ["an object of a built-in as the prototype of a function", "const F: any = function () {}; F.prototype = new Map(); const made: any = new F()", ";(Map.prototype as any)[k] = 7"],
+    ["the prototype of a function by Object.assign", "const F: any = Object.assign(function () {}, { prototype: new Map() }); const made: any = new F()", ";(Map.prototype as any)[k] = 7"],
+    ["the global object as the base", "const made: any = Object.create(globalThis)", ";(globalThis as any)[k] = 7"],
+    ["a class over a class of the program", "class S extends Array {}; class T extends S {}; const made: any = T", ";(Array as any)[k] = 7"],
+  ])("the source shows it, %s: refused, as Node gives the changed answer", async (_, made, change) => {
+    expect([inNode([KEY, made, USE], CALL), inNode([KEY, made, change, USE], CALL)]).toEqual(["undefined,0,undefined,0", "7,1,7,1"])
+    expect(await outcome(`${made}\n${change}`)).toEqual(["refused", "refused", "refused", "refused"])
+  })
+  it.each([
+    ["class S extends Array {}; const made: any = S", ";(Array as any).a = 7"],
+    ["const made: any = Object.create(globalThis)", ";(globalThis as any).a = 7"],
+  ])("a change under a name that the source shows is met by that name and by a key that can be it: %s", async (made, change) => {
+    expect(inNode([KEY, made, change, USE], CALL)).toBe("7,1,7,1")
+    expect(await outcome(`${made}\n${change}`)).toEqual(["refused", "refused", "refused", "refused"])
+  })
+  it.each([
+    ["a constructor in a list", "const made: any = [Number].map((C: any) => Object.create(C))[0]"],
+    ["the constructor of a value, in a list", "const made: any = [(5 as any).constructor].map((C: any) => Object.create(C))[0]"],
+    ["Object.create that is bound", "const made: any = (Object.create as any).bind(null, Number)()"],
+    ["the global object by a key", 'const n: string = ["Num", "ber"].join(""); const made: any = Object.create((globalThis as any)[n])'],
+    ["the global object beside it", 'const made: any = [globalThis].map((g: any) => Object.create(g[["Num","ber"].join("")]))[0]'],
+    ["code on a built-in object, which gets it as `this`", "let made: any; (Number as any).toString = function (this: any) { made = Object.create(this); return '' }; const text = `${Number}`"],
+  ])("the source does not show it, %s: an entry", async (_, made) => {
+    const change = ";(Number as any)[k] = 7"
+    expect([inNode([KEY, made, USE], CALL), inNode([KEY, made, change, USE], CALL)]).toEqual(["undefined,0,undefined,0", "7,1,7,1"])
+    // (What the types let be missing is refused as before.)
+    expect(await outcome(`${made}\n${change}`)).toEqual(["entry", "refused", "entry", "refused"])
+  })
+  it("the bases of a constructor under the type any are not known: an entry", async () => {
+    const [made, change] = ["const C: any = TypeError; class E extends C {}; const made: any = new E()", ";(Error.prototype as any)[k] = 7"]
+    expect(inNode([KEY, made, change, USE], CALL)).toBe("7,1,7,1")
+    expect((await outcome(`${made}\n${change}`))[0]).toBe("entry")
+  })
+  it.each([
+    ["DOMException", "Error", "D", "Error"],
+    ["DOMException", "Error", "new D()", "Error.prototype"],
+    ["File", "Blob", "D", "Blob"],
+  ])("a class over %s inherits from %s, as the declarations of the library say", async (name, base, made, changed) => {
+    const of = globalThis as unknown as Record<string, { readonly prototype: object }>
+    expect(Object.getPrototypeOf(of[name]!.prototype)).toBe(of[base]!.prototype)
+    expect((await outcome(`class D extends ${name} {}\nexport const made: any = ${made}\n;(${changed} as any)[k] = 7`))[0]).toBe("refused")
+  })
+  it.each([
+    ["an object of the program", "const base = { b: 1 }; const made: any = Object.create(base)"],
+    ["nothing", "const made: any = Object.create(null)"],
+    ["what functions of Object give that give no base", "const o = { b: 1 }; const made: any = { keys: Object.keys(o), entries: Object.entries(o), has: Object.prototype.hasOwnProperty.call(o, 'b'), untyped: (Object as any).isFrozen(o) }"],
+    ["not touched by a store in a list, or of a primitive", "const l: Map<string, number>[] = []; for (let i = 0; i < 1; i++) l[i] = new Map(); const c: Record<string, number> = {}; for (const n of ['a', 'b']) { c[n + 'x'] = 1; c[n + 'x']++; delete c[n + 'y'] }; const made: any = { l, c }"],
+    ["what Object.assign takes from nothing", "const o = { b: 1 }; const made: any = Object.assign({}, undefined, [1].length === 1 ? o : null, { ...o })"],
+    ["given to a function of the program under any", "const own: any = (x: unknown): number => 1; const made: any = { c: own(new Map()) }"],
+    ["not there, where the program's own object has the name", "const own: any = { create: 1 }; const made: any = { c: own.create }"],
+    ["not there, where any is no callback", "const v: any = JSON.parse('1'); const made: any = { c: [new Map()].push(v) }"],
+    ["not there, where the type of a function shows", "const run = (g: (x: Map<string, number>) => number): number => g(new Map()); const made: any = { c: run(() => 1) }"],
+    ["not there, where a value of the type any gets primitives", "const list: any = [1]; const made: any = { c: list.at(0) }"],
+    ["what Object.assign gives without a prototype", "const o = { b: new Map() }; const made: any = Object.assign({}, o, null, () => 1)"],
+    ["what a function of another object under the same name takes", "const own = { create: (x: unknown): number => 1 }; const { create } = own; const made: any = { c: create(1) }"],
+    ["a class of the program", "class S {}; class T extends S {}; const made: any = T"],
+    ["not there, of a class that implements a type of the library", "class C implements Disposable { [Symbol.dispose](): void {} }; const made: any = C"],
+  ])("a base that is %s inherits from no built-in object that can be changed out of sight", async (_, made) => {
+    expect(inNode([KEY, made, ";(Map.prototype as any)[k] = 7", USE], CALL)).toBe(inNode([KEY, made, USE], CALL))
+    expect((await outcome(`${made}\n;(Map.prototype as any)[k] = 7`)).filter((_, i) => i % 2 === 0)).toEqual(["untouched", "untouched"])
+  })
+  it.each([
+    ["a base that comes as a parameter", "const make = (base: any): any => Object.create(base); const made: any = make(new Map())"],
+    ["the prototype by Object.defineProperties", "const F: any = function () {}; Object.defineProperties(F, { prototype: { value: new Map() } }); const made: any = new F()"],
+    ["the prototype by Object.defineProperties with a constant", "const F: any = function () {}; const all = { prototype: { value: new Map() } }; Object.defineProperties(F, all); const made: any = new F()"],
+    ["Object.assign of what the source does not show", "const F: any = function () {}; const give = (o: { b?: number }): void => { Object.assign(F, o) }; give({ prototype: new Map() } as {}); const made: any = new F()"],
+    ["Object.assign of an instance", "const F: any = function () {}; class P { prototype = new Map() }; Object.assign(F, new P()); const made: any = new F()"],
+    ["Object.assign of a literal with a spread", "const F: any = function () {}; const give = (o: { b?: number }): void => { Object.assign(F, { ...o }) }; give({ prototype: new Map() } as {}); const made: any = new F()"],
+    ["Object.assign of a spread", "const F: any = function () {}; Object.assign(F, ...[{ prototype: new Map() }]); const made: any = new F()"],
+    ["Object.assign that a constant holds", "const F: any = function () {}; const assign: any = Object.assign; assign(F, { prototype: new Map() }); const made: any = new F()"],
+    ["a function of Object under a key that nobody knows", "const made: any = (Object as any)[['cre', 'ate'].join('')](new Map())"],
+    ["Object.assign of a literal with a key that nobody knows", "const F: any = function () {}; Object.assign(F, { [['proto', 'type'].join('')]: new Map() }); const made: any = new F()"],
+    ["a store under a key that nobody knows", "const F: any = function () {}; F[['proto', 'type'].join('')] = new Map(); const made: any = new F()"],
+    ["the last argument of Reflect.construct", "const F: any = function () {}; F['prototype'] = null; const made: any = Reflect.construct(Object, [], Map)"],
+    ["a function of Object that Reflect.get gives", "const made: any = Reflect.get(Object, 'create')(new Map())"],
+    ["the constructor of an object, given to a function", "const make = (c: any): any => c.create(new Map()); const made: any = make({}.constructor)"],
+    ["Object.assign of what Object.fromEntries gives", "const F: any = function () {}; Object.assign(F, Object.fromEntries([['prototype', new Map()]])); const made: any = new F()"],
+    ["Object.assign of a condition", "const F: any = function () {}; Object.assign(F, [1].length === 1 ? Object.fromEntries([['prototype', new Map()]]) : undefined); const made: any = new F()"],
+    ["Object of the global object under any", "const made: any = (globalThis as any).Object.create(new Map())"],
+    ["Reflect.apply of a function of a constructor", "const made: any = Reflect.apply(({}.constructor as any).create, null, [new Map()])"],
+    ["Reflect.get of a constructor", "const made: any = Reflect.get({}.constructor, 'create')(new Map())"],
+    ["a value of the type Function", "const made: any = (Reflect.get({}.constructor, 'create') as Function)(new Map())"],
+    ["the call of a value of the type Function", "const made: any = (Reflect.get({}.constructor, 'create') as Function).call(null, new Map())"],
+    ["a list that maps with a value of the type any", "const made: any = [new Map()].map(Reflect.get({}.constructor, 'create'))[0]"],
+    ["a constructor whose function gets a type", "const make: (x: object) => any = Reflect.get({}.constructor, 'create'); const made: any = make(new Map())"],
+    ["a function of any that gets a type", "const make: (x: object) => any = (globalThis as any).Object.create; const made: any = make(new Map())"],
+    ["Object in a list of any", "const made: any = ([Object] as any[]).map((o) => o[['cre', 'ate'].join('')](new Map()))[0]"],
+    ["Object as the constructor of an object", "const o: any = {}; const made: any = o.constructor[['cre', 'ate'].join('')](new Map())"],
+    ["a function of Object that a pattern takes out", "const { create } = Object; const made: any = create(new Map())"],
+    ["Object.create that is handed on", "const made: any = [new Map()].map((Object as any).create)[0]"],
+    ["a base whose type says less", "const make = (base: Iterable<unknown>): any => Object.create(base); const made: any = make(new Map())"],
+    ["Object under the type any", "const o: any = Object; const made: any = o.create(new Map())"],
+    ["a base in a spread before another argument", "const made: any = (Object as any).setPrototypeOf(...[{}, new Map()], null)"],
+    ["a base in a spread", "const made: any = Object.create(...([new Map()] as [any]))"],
+    ["a property that is defined", "const F: any = function () {}; Object.defineProperty(F, 'prototype', { value: new Map() }); const made: any = new F()"],
+  ])("a base that the source does not show, %s, can be any built-in object: an entry", async (_, made) => {
+    const change = ";(Map.prototype as any)[k] = 7"
+    expect([inNode([KEY, made, USE], CALL), inNode([KEY, made, change, USE], CALL)]).toEqual(["undefined,0,undefined,0", "7,1,7,1"])
+    expect((await outcome(`${made}\n${change}`)).filter((_, i) => i % 2 === 0)).toEqual(["entry", "entry"])
+  })
+  /** Code that nobody shows can be `Object.create`. */
+  it.each([
+    ["of the type any", "declare const give: any; const made: any = give(new Map())"],
+    ["of the type Function", "declare const give: Function; const made: any = give(new Map())"],
+    ["that its method calls", "declare const give: Function; const made: any = give.call(null, new Map())"],
+    ["that Reflect.apply calls", "declare const give: Function; const made: any = Reflect.apply(give, null, [new Map()])"],
+    ["that a list calls", "declare const give: any; const made: any = [new Map()].map(give)[0]"],
+  ])("an object given to a function that nobody shows, %s, can be a base: an entry", async (_, made) => {
+    expect((await outcome(`${made}\n;(Map.prototype as any)[k] = 7`))[0]).toBe("entry")
+  })
+  /** What real programs do: the one changed member has a name, and the class goes nowhere. */
+  const LIMIT = ";(Error as any).stackTraceLimit = 10"
+  it.each([
+    ["is thrown", "class E extends Error {}; export const t = (): never => { throw new E() }", "entry"],
+    ["is asked for", "class E extends Error {}; export const is = (x: unknown): boolean => x instanceof E", "entry"],
+    ["has a class over it", "class E extends Error {}; class F extends E {}; export const t = (): never => { throw new F() }", "entry"],
+    ["is an expression that a constant holds", "const E = class extends Error {}; export const t = (): never => { throw new E() }", "entry"],
+    ["is held as any", "class E extends Error {}; export const made: any = E", "refused"],
+    ["has a class over it that is held as any", "class E extends Error {}; class F extends E {}; export const made: any = F", "refused"],
+    ["is an expression that is held as any", "export const made: any = class extends Error {}", "refused"],
+    ["is exported, and the module is an object", "export class E extends Error {}; import * as own from './b.ts'; export const made: any = own", "refused"],
+    ["is a base of Object.create", "class E extends Error {}; export const made: any = Object.create(E)", "refused"],
+  ])("a class over a changed constructor that %s: %s", async (_, b, expected) => {
+    expect((await outcome(`${b}\n${LIMIT}`))[0]).toBe(expected)
+  })
+  it("and where the type of the object has the class, the read is refused", async () => {
+    const files = { "a.ts": "export const f = (p: Readonly<Record<string, any>>, k: string): boolean => p[k] === 1\nexport const g = (p: Readonly<Record<string, number>>, k: string): boolean => p[k] === 1\n", "b.ts": `class E extends Error {}\nexport const t = (): never => { throw new E() }\n${LIMIT}\n` }
+    const { outcomes } = await extractTypeValid("tsconfig.json", { repoRoot: project(files) })
+    expect(outcomes.filter((o) => o.decl.startsWith("v:a.ts")).map((o) => o.status)).toEqual(["refused", "extracted"])
+  })
+  it("a member that the library gives to a text or a list is none of it", async () => {
+    const a = "export const trim = (s: string): string => s.trim()\nexport const size = (xs: readonly number[]): number => xs.length\n"
+    const { outcomes } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": a, "b.ts": `${KEY}\nexport const made: any = Object.create(Math)\n;(Math as any)[k] = 7\n` }) })
+    expect(outcomes.filter((o) => o.decl.startsWith("v:a.ts")).map((o) => o.status)).toEqual(["extracted", "extracted"])
+  })
+  it("the entry names the place, and says what is assumed", async () => {
+    const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": "export const f = (p: { readonly a: number }): number => p.a\n", "b.ts": `${KEY}\nexport const held = [Number].map((C: any) => Object.create(C))\n;(Number as any)[k] = 7\n` }) })
+    expect(realmEntries(program).find(({ id }) => id === "a:realm.1.f.unshown")?.note).toMatch(/can read a member of `Number` in line 1, which a place in a:realm\.1\.unshown could change \(spec 007 §10\) \| .*some places write to a built-in object that goes where the source does not show it, and it is assumed that no object which the program reads inherits from it \(spec 007 §10\)\. The places, with the number of declarations that could read what each writes: b\.ts:3:2 \(reaches 1\)$/)
+  })
+  it.each([
+    ["nothing inherits from it", ";(Number as any)[k] = 7"],
+    ["something inherits from another one", "class S extends Array {}\n;(Number as any)[k] = 7"],
+  ])("%s: the read is none of it", async (_, b) => {
+    // (`in` asks the prototype for what can be missing, which a class can have: that is refused without this rule.)
+    expect((await outcome(b)).filter((_, i) => i % 2 === 0)).toEqual(["untouched", "untouched"])
+  })
+})
+
 describe("a program whose other files do not change what is used", () => {
   it("keeps every function", async () => {
     const root = project({ "a.ts": USERS, ...Object.fromEntries(HARMLESS.map((text, i) => [`h${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })

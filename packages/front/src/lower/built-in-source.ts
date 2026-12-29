@@ -35,8 +35,11 @@ export interface BuiltInChange extends Part {
   readonly at: SourceSpan
   /** Where the project hands the object on, if `at` writes to a value that can be it. */
   readonly from?: SourceSpan
-  /** The object is `Math` or its like, and no other object of the program can inherit from it: what is missing elsewhere is not asked of it. */
-  readonly isNoBase?: true
+  /** Can another object of the program inherit from this one? `shown`: the source shows that one does. `maybe`: it goes where nobody follows it, or
+   * something inherits from what the source does not show. */
+  readonly base?: "shown" | "maybe"
+  /** All that inherit from it, where they are classes of the program that go nowhere: only a value whose type a class has can be one. */
+  readonly heirs?: readonly Node[]
 }
 
 /** The answer of `read`, or `instead` where the checker fails to give one: what is safe to say then. */
@@ -495,7 +498,7 @@ export class Source {
 const IMPORTS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.NamespaceImport, SyntaxKind.ImportEqualsDeclaration])
 const PRIMITIVES = [["stringLike", "String"], ["numberLike", "Number"], ["booleanLike", "Boolean"], ["bigintLike", "BigInt"], ["esSymbolLike", "Symbol"]] as const
 /** The catalogue's name of the owner that a type of the library is. */
-const ownerOf = (typeName: string): string => prototypeRef(typeName)?.owner ?? typeName
+export const ownerOf = (typeName: string): string => prototypeRef(typeName)?.owner ?? typeName
 /** Functions of `Object` and `Reflect` that give what an object holds, or write to it: what they do goes with them where they have another
  * name. (To freeze an object changes no value.) */
 export const HANDLERS: ReadonlySet<string> = new Set(["getPrototypeOf", "get", "assign", "defineProperty", "defineProperties", "deleteProperty", "set", "setPrototypeOf"])

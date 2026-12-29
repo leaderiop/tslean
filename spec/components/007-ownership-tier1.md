@@ -1354,8 +1354,29 @@ extracted, or whether anybody seems to call it.
   the project puts code on a built-in object, which can get it as `this`. Its own functions keep nothing of it, so `Math[k](x)` with an `x` that is a primitive by its type is a
   change of `Math` and makes it no prototype (with a function, `__defineGetter__` puts code on it); the result can be `Math` itself (`valueOf`) and is
   followed. A constructor is asked always: `class S extends Array` reads `S.a` from `Array`.
-  Not seen: `o[k]` under a key that nobody knows, where the type of `o` writes its keys (`Record<string, number>`) and `o` inherits from a changed
-  namespace object or constructor.
+- *An object can inherit from a changed built-in object* whatever its type says: `Object.create(Math)` is an `any` (T-P6-653). A read through it is `o[k]` or
+  `k in o` where the key can be the changed member, and, where that member is not known, `o.a` for an `a` that the library does not declare.
+  - *A base* is the first argument of `Object.create`, the second of `setPrototypeOf`, what a class extends, and what is written to a `prototype` or a
+    `__proto__`, by `Object.assign` too, with a shorthand or a constant. It does no harm only where the source shows `null`, or an object or a class of the program, whose own base is
+    read at its place.
+  - Where the source shows an object of the library, `new Map()` and `[]` too, that object, and each one that the library's declarations give as a base of
+    it (`Error` for `DOMException`, `Blob` for `File`), is inherited from, and such a read is refused if one of them is changed. A class over a constructor inherits
+    from its prototype too.
+  - Any other base can be each built-in object, and a place that can give an object a base is asked from the safe side too: it can be any base, unless its form is
+    one of these. A function of `Object` or `Reflect` that gives none (`Object.keys`; `GIVES_NO_BASE` in `built-in-writes.ts` lists them). `Object.assign` and `defineProperties` with
+    a literal, or a constant that holds one, whose written names are neither `prototype` nor `__proto__`. `defineProperty` and `set` with a known key that is neither. A store
+    under a known key that is neither, under a number, or of a primitive. So `Object` or `Reflect` as a value, a function of them that is handed on or stands under a key that nobody
+    knows, a spread, a parameter, and `F[k] = p` give an entry.
+  - A function that neither the source nor its type shows (`any`, `Function`, what comes out of such a value) can be `Object.create`: a call that gives it anything but primitives
+    is such a place, also through `call`, `apply` and `Reflect.apply`, or where a function of the library gets it as a callback. So is `constructor` as a value: `{}.constructor` is `Object`.
+  - *Limit.* What is a primitive is read from its type. A value under a false type (`const v: number = new Map() as any; F[k] = v`) counts as one, and no entry says so.
+  - *Limit.* The global object under a type of the program (`const g: { Object: … } = globalThis as any; g.Object.create(p)`), and `constructor` that a pattern with such a type takes
+    out, are not seen as `Object`. No entry says so (T-P6-664).
+  - An object of the program can inherit from a built-in object that goes out of sight too, as the global object with all its members does. Such a read has an entry (below).
+  - `class E extends Error` with `Error.stackTraceLimit = 10`: where only classes of the program inherit from the changed constructor, and these are only called with `new`,
+    extended, asked for with `instanceof` or read, a read is refused only if the class has the type of the object (`Record<string, any>`); the others have the entry.
+  - An object that is itself a built-in one under a false type (`const o: any = new Map()`) is not asked for: that a member which a type declares is the object's own is an assumption of
+    each program, `a:realm.6`, and `o[k]` has the entry of a key that nobody knows.
 
 **Where the program runs.** The program runs in Node. The global object has the names that Node gives it: `globalThis`, `global`, and `window` or
 `self` where a library declares them. What a browser has beside them (`document.defaultView`, `top`, `parent`, `frames`) is none of it (PRD §9.2).
@@ -1389,6 +1410,8 @@ not shown. Such a write is
 - a store of anything but a primitive to a list or a class that the program has made, where the member is, or can be, `constructor` or `__proto__`: those
   decide where the language writes;
 - code made out of a text: `Function`, `eval`, `import()` of a `data:` URL or of a name that nobody knows, and the `constructor` of a value that can be a function.
+
+The shown writes to a built-in object from which something can inherit out of sight belong to the same assumption, with a sentence and a list of their own (T-P6-653).
 
 All of them are one assumption of the program, `a:realm.1.unshown`. It names the
 places, those that reach most declarations first, with their number, and the keys that are a number by their type alone: `Number(i)` around such a key shows that it is

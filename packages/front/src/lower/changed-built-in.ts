@@ -156,7 +156,7 @@ class Users {
   }
   /** One entry for the program, in each module that has a declaration which rests on it, and one for each of those: they use what a write changes if
    * it reaches a built-in, or are `stateful`. The places that reach most come first. */
-  ofUnshown(program: TsirProgram, { changes, runs, keys }: Unshown, stateful: readonly Declaration[]): readonly Assumption[] {
+  ofUnshown(program: TsirProgram, { changes, inherited, runs, keys }: Unshown, stateful: readonly Declaration[]): readonly Assumption[] {
     const { repoRoot } = this.#source.inputs
     const found = new Map<Declaration, string>()
     const reach = new Map<string, { readonly at: SourceSpan; readonly by: Set<Declaration> }>()
@@ -173,6 +173,14 @@ class Users {
       }
     }
     for (const decl of stateful) if (!found.has(decl)) found.set(decl, "holds or reads module state")
+    const bases = new Map<string, Set<Declaration>>()
+    for (const of of Map.groupBy(inherited, (change) => change.member).values()) {
+      const uses = this.#where(program, (node, line) => (answered(() => this.#isInherited(node, of[0]!), true) ? `can read a member of \`${of[0]!.owner}\` in line ${line}` : undefined), this.#thatCanUse(of[0]!.member))
+      for (const { decl, what } of uses) {
+        if (!found.has(decl)) found.set(decl, what)
+        for (const { at } of of) once(bases, placeInFile(at), () => new Set()).add(decl)
+      }
+    }
     // (A declaration that rests on a place of its own is named with it.)
     const files = this.#files()
     const holds = ({ id, span }: Declaration, at: SourceSpan): boolean => span.file === at.file && this.#rangesOf(id, files.get(at.file)!, span).some(({ start, end }) => start <= at.start && at.start < end)
@@ -180,7 +188,9 @@ class Users {
     const places = [...reach].filter(([, { by }]) => by.size > 0).toSorted(([, a], [, b]) => b.by.size - a.by.size).map(([place, { at, by }]) => `${place} (${own(at, by)}reaches ${by.size})`)
     const at = inFileOrder(keys.map((node) => ({ name: textOf(node) ?? "", at: spanOf(node, fileOf(node), repoRoot) })))
     const numbers = at.length === 0 ? "" : `Only the type says that these keys are numbers, and \`Number(…)\` around one would show it: ${listOfPlaces(at.map(({ name, at }) => `\`${name}\` (${placeInFile(at)})`))}. `
-    const note = `the source does not show which object, or which member of it, some places write to, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`) (spec 007 §10). ${numbers}The places, with the number of declarations that use what each could change: ${places.join("; ")}`
+    const targets = `the source does not show which object, or which member of it, some places write to, and it is assumed to be none of the library (a key can also be \`constructor\` or \`__proto__\`) (spec 007 §10). ${numbers}The places, with the number of declarations that use what each could change: ${places.join("; ")}`
+    const inheriting = `some places write to a built-in object that goes where the source does not show it, and it is assumed that no object which the program reads inherits from it (spec 007 §10). The places, with the number of declarations that could read what each writes: ${[...bases].map(([place, by]) => `${place} (reaches ${by.size})`).join("; ")}`
+    const note = [...(places.length > 0 || bases.size === 0 ? [targets] : []), ...(bases.size > 0 ? [inheriting] : [])].join(". And ")
     const modules = [...new Set([...found.keys()].map(({ span }) => span.file))]
     return [
       ...modules.map((file): Assumption => ({ id: UNSHOWN, k: "realm", span: { file, start: 0, end: 0, line: 1, column: 1 }, note })),
@@ -352,7 +362,7 @@ class Users {
 
   #uses(node: Node, change: BuiltInChange): boolean {
     const name = this.#nameRead(node)
-    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (isReadUnnamed(change) && this.#isUnnamedRead(node))
+    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (change.base === "shown" && this.#isInherited(node, change) && this.#canBeHeir(node, change)) || (isReadUnnamed(change) && this.#isUnnamedRead(node))
   }
 
   #isUnnamedRead(node: Node): boolean {
@@ -376,7 +386,7 @@ class Users {
     if (this.#isOwnLength(node)) return false
     const ref = isAccess(node) ? this.#source.builtinOf(node) : undefined
     // Of a member that is no built-in for all anybody knows, the name decides: one of a type parameter, or of an interface that a text has too.
-    if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || (change.isNoBase !== true && this.#mayBeMissing(node))
+    if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || (!(change.side === "static" && NAMESPACES.has(change.owner) && change.base === undefined) && this.#mayBeMissing(node))
     if (change.side === "static") return ref.owner === change.owner && ref.placement !== "instance"
     return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === prototypeRef(change.owner)?.family)
   }
@@ -404,15 +414,41 @@ class Users {
     return mayBeLibrary(textOf(node) ?? "") && (!isDeclaredName(node) || node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment) && this.#source.isDeclaredByLibrary(node)
   }
 
+  /** Whatever the type says, the object can be one that inherits from a changed built-in object: `Object.create(Math)` has the type `any`. */
+  #isInherited(node: Node, change: BuiltInChange): boolean {
+    const name = this.#nameRead(node)
+    if (name !== undefined) return change.member === undefined && !(isAccess(node) && this.#source.builtinOf(node) !== undefined)
+    return this.#keyOf(node, change) !== undefined
+  }
+  /** Where all that inherit are classes of the program that go nowhere, the object is one only if its type has the class too. */
+  #canBeHeir(node: Node, { heirs }: BuiltInChange): boolean {
+    const { adapter } = this.#source
+    const of = isAccess(node) ? view(node).expression! : isIn(node) ? view(node).right! : undefined
+    const type = of === undefined ? undefined : this.#source.typeAt(of)
+    if (heirs === undefined || type === undefined) return true
+    const target = adapter.typeFacts(type).has("typeParameter") ? certain(() => adapter.baseConstraint(type)) : type
+    return target === undefined || heirs.some((heir) => {
+      const symbol = heir.kind === SyntaxKind.ClassExpression ? undefined : certain(() => adapter.symbolAt(view(heir).name!))
+      const own = symbol === undefined ? this.#source.typeAt(heir) : certain(() => adapter.typeOfSymbol(symbol))
+      return own === undefined || certain(() => adapter.isAssignable(own, target)) !== false
+    })
+  }
+  /** The key of a read, where nobody knows it and it can be the changed member. */
+  #keyOf(node: Node, { member }: BuiltInChange): Node | undefined {
+    if (!isKeyedRead(node) || node.kind === SyntaxKind.ForInStatement) return undefined
+    const key = isIn(node) ? view(node).left! : view(node).argumentExpression!
+    if (this.#source.valueOf(key) !== undefined) return undefined
+    const type = this.#source.typeAt(key)
+    return type !== undefined && this.#source.adapter.typeFacts(type).has("numberLike") && member !== undefined && !isIndex(member) ? undefined : key
+  }
+
   /** A member under a key that nobody knows can be any, and one under a number any index. */
   #isKeyed(node: Node, change: BuiltInChange): boolean {
     if (change.owner === GLOBAL_OWNER) return false
     if (!isKeyedRead(node)) return false
     if (node.kind === SyntaxKind.ForInStatement) return change.side === "instance"
-    const [key, of] = isIn(node) ? [view(node).left!, view(node).right!] : [view(node).argumentExpression!, view(node).expression!]
-    if (this.#source.valueOf(key) !== undefined) return false
-    const type = this.#source.typeAt(key)
-    if (type !== undefined && this.#source.adapter.typeFacts(type).has("numberLike") && change.member !== undefined && !isIndex(change.member)) return false
+    if (this.#keyOf(node, change) === undefined) return false
+    const of = isIn(node) ? view(node).right! : view(node).expression!
     const base = this.#source.typeAt(of)
     // An object with a written type of its keys is no list, no map and no text.
     if (change.side === "instance") return isShared(change.owner) || base === undefined || this.#source.prototypesOf(of).some((part) => part.owner !== SOME) || certain(() => this.#source.adapter.indexInfos(base)).length === 0
@@ -486,6 +522,8 @@ const CONVERTS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
 
 /** The writes that are not shown to reach no built-in, as changes that are assumed not to be. */
 export interface Unshown extends Pick<Writes, "changes" | "receiving" | "loading"> {
+  /** The writes that are shown to reach a built-in object from which something can inherit out of sight. */
+  readonly inherited: readonly BuiltInChange[]
   readonly keys: readonly Node[]
   /** The places of `receiving` and `loading`. */
   readonly runs: ReadonlySet<string>
@@ -504,7 +542,7 @@ export function builtInWrites(inputs: ChangeInputs): Writes & { readonly unshown
   const loads = unshown.filter(({ member }) => member === undefined || !(isIndex(member) || member === "length")).map(({ at }) => at)
   return {
     changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), receiving, loading,
-    unshown: { changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, loading: loads, runs: new Set([...running, ...loads].map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
+    unshown: { inherited: inFileOrder(changes.filter(({ base, heirs }) => base === "maybe" || heirs !== undefined)), changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, loading: loads, runs: new Set([...running, ...loads].map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
   }
 }
 /** It can be a member of any object, and a name of the global one. */
