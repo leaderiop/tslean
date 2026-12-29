@@ -470,6 +470,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/claimed-module-function.test.ts",
   "packages/translate/test/claimed-rest-parameter.test.ts",
   "packages/translate/test/set-spread-beside-a-nil.test.ts",
+  "packages/translate/test/throw-free-compared.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
   "packages/translate/test/unknown-constructor-match.test.ts",

@@ -1,0 +1,30 @@
+/** T-P6-573: functions that say they throw nothing. What `packages/translate/test/throw-free-compared.test.ts` has to find in each stands in the test. */
+
+type Item = { readonly k: "item"; readonly tag: string }
+type Gap = { readonly k: "gap"; readonly n: number }
+type Part = Item | Gap
+
+/** Node loads no module with an enum: this one is loaded without it. */
+export enum Level { Low = "low", High = "high" }
+
+export function twice(n: number): number { return n + n }
+export function longer(s: string, t: string): string { return s.length < t.length ? t : s }
+/** A record: whether it throws is compared, its value is not. */
+export function boxed(n: number): { readonly n: number } { return { n } }
+/** A `!` that is wrong for an empty list. */
+export function first(xs: readonly { readonly n: number }[]): number { return xs[0]!.n }
+/** A cast that is wrong for a gap. */
+export function castTag(p: Part): number { return (p as Item).tag.length }
+/** A predicate that is wrong for a gap. */
+const isItem = (p: Part): p is Item => p.k.length > 0
+export function claimedTag(p: Part): number { return isItem(p) ? p.tag.length : 0 }
+/** Node takes the `catch`, and Lean gives no value. */
+export function caught(xs: readonly { readonly n: number }[]): number { try { return first(xs) } catch { return 1 } }
+/** Node returns what the type excludes. */
+export function firstOf(xs: readonly number[]): number { return xs[0]! }
+/** A library function without a body. */
+export function point(n: number): number | undefined { return "abc".codePointAt(n) }
+/** An argument that nothing can write down. */
+export function applied(f: (n: number) => number): number { return f(1) }
+/** The one that throws, and says so. The test takes the word away. */
+export function checked(n: number): number { if (n > 0) throw new Error("large"); return n }
