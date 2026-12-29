@@ -3,7 +3,7 @@ id: T-P6-588
 title: 'Lake is the first process behind the wall, so nothing writes any more once its end is told'
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T00:32Z
 size: S
@@ -32,11 +32,22 @@ The first process of the namespace is a helper of `bwrap`. It tells the exit cod
 `--as-pid-1`: `lake` is the first process itself, and the kernel tells its end only once all the others are gone. The probe asks for it.
 
 ## Acceptance criteria
-- [ ] A row, red before: `/proc/1/environ` holds the given environment only
-- [ ] The same row, red before: eight processes in sessions of their own write in a loop; after the call has returned nothing changes, ten times
-- [ ] A `bwrap` that leaves the option out gives no wall, and the reason says so
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] A row, red before: `/proc/1/environ` holds the given environment only
+  `npx vitest run packages/cli/test/lean-wall.test.ts -t "the program is the first process"`: before `PATH SHLVL TSL_TEST_COMMAND /usr/bin/bwrap`, now `HOME LANG PATH TMPDIR /bin/sh`
+- [x] The same row, red before: eight processes in sessions of their own write in a loop; after the call has returned nothing changes, ten times
+  the same row without its first line, on the wall as it was: red 3 of 3 (the files grew after the return); green now
+- [x] A `bwrap` that leaves the option out gives no wall, and the reason says so
+  row "is none where `bwrap` does not do what it is asked"; the whole file 27/27
+- [x] Hand-applied mutants of each new branch are killed
+  n1 (the option), n2 (the check), n3 (the answer of the probe): 3 killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:34Z · obj-O1 · ready for review
+- **Rule:** the first process of the namespace is `lake`. The kernel ends every other process of the namespace before it tells that one's end.
+- **What changes for a call:** a signal that a program sends to itself has no effect on the first process of a namespace, unless it handles it. An `abort()` still ends it, with 139 instead of 134; both are above 128, which `adapter.ts` takes for no answer.
+- **Programs lost:** none here. A `bwrap` that does not know `--as-pid-1` gives no wall, and `verify` says why.
+- The specification said already that all processes end with the call (EL-COMP-013 §1.2); it is not changed.
+- Head of the code: 0ec5490c6, on b579a5091.
