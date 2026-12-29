@@ -199,8 +199,8 @@ export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): Load
     linesTo: (reader, identifier) => {
       const lines: { readonly path: string; readonly at?: number }[] = []
       const end = onTheWay(program.adapter, imports, reader, identifier, objectOf(identifier), (path, way) => {
+        // A copy has the later one of its own line and of the import that it copies.
         lines.push({ path, at: way.at })
-        if (way.copiedBy !== undefined) lines.push({ path, at: way.copiedBy.pos })
         if (imports.get(way.path)?.isReplaced === true) lines.push({ path: way.path })
         return false
       })

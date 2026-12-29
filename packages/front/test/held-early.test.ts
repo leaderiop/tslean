@@ -175,10 +175,12 @@ describe("a function that can run before a value it reads is there has an entry"
     }
   })
 
-  // Both are refused today. Who takes such a refusal away has to see that the entry comes in its place.
+  // All are refused today. Who takes such a refusal away has to see that the entry comes in its place.
   it.each([
     ["a member of a module that is imported as a whole below the code", { "holder.ts": HOLDER, "x.ts": TWO, "a.ts": `${IMPORT}export const g = (): number => x.two()\ncall(g)\nimport * as x from "./x.ts"\n` }],
     ["a name that a file of the cycle has not handed on with `export *` yet", { "holder.ts": HOLDER, "y.ts": TWO, "c.ts": 'import "./b.ts"\nexport * from "./y.ts"\n', "a.ts": 'import { two } from "./c.ts"\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }],
+    ["what a file of the cycle puts in the place of its names with `export =`", { "holder.ts": HOLDER, "c.ts": 'import "./b.ts"\nfunction two(): number { return 2 }\nexport = two\n', "a.ts": 'import two = require("./c.ts")\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }],
+    ["a copy of a member of a member, whose way is not followed", { "holder.ts": HOLDER, "c.ts": 'import "./b.ts"\nexport namespace N { export namespace M { export function two(): number { return 2 } } }\n', "a.ts": 'import * as c from "./c.ts"\nimport two = c.N.M.two\nexport const g = (): number => two()\n', "b.ts": `${IMPORT}import { g } from "./a.ts"\ncall(() => g())\n` }],
   ])("%s: refused, or it has the entry", async (_, files) => {
     const { entries, refused } = await judged(at("commonjs", files))
     expect([...Object.keys(entries), ...refused]).toContain("a.ts#g")
