@@ -6,6 +6,7 @@ import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
 import { predicateAssumptions } from "../src/type-predicates.ts"
+import { below } from "../../../tests/support/random.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -214,8 +215,7 @@ const PARTS: readonly (readonly [type: string, values: readonly number[]])[] = [
 const ATOMS = [
   `x?.k === "item"`, `"gap" === x?.k`, `x === null`, `x !== undefined`, `typeof x === "string"`, `typeof x !== "number"`, `typeof x === "object"`, `typeof x === "boolean"`, `x === "a"`, `x === 0`, `x === true`, `x`, `!x`, `true`, `false`, `other(x)`,
 ]
-let seed = 592
-const next = (below: number): number => (seed = (seed * 1103515245 + 12345) % 2147483648) % below
+const next = below(592)
 const condition = (depth: number, atoms: readonly string[]): string => {
   const kind = depth === 0 ? 0 : next(5)
   return kind < 2 ? atoms[next(atoms.length)]! : kind === 2 ? `!(${condition(depth - 1, atoms)})` : `(${condition(depth - 1, atoms)} ${kind === 3 ? "&&" : "||"} ${condition(depth - 1, atoms)})`

@@ -9,6 +9,7 @@ import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, MEMBERS_OF_THE_REALM } from ".
 import { TextMakers } from "../src/lower/text-makers.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError, SyntaxKind, bindingKind, type Node, type SourceFile } from "../src/tsapi.ts"
+import { below } from "../../../tests/support/random.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -356,15 +357,6 @@ it("a form that nobody has looked at is open", () => {
   for (const kind of [SyntaxKind.JsxElement, SyntaxKind.JsxText, SyntaxKind.WithStatement, SyntaxKind.MetaProperty, SyntaxKind.CallExpression, SyntaxKind.Count]) expect(hasNoNewText(kind), SyntaxKind[kind]).toBe(false)
 })
 
-/** A number below `n`, the same in each run. */
-function generator(seed: number): (n: number) => number {
-  let state = seed
-  return (n) => {
-    state = (Math.imul(state, 1103515245) + 12345) >>> 0
-    return (state >>> 8) % n
-  }
-}
-
 /** Texts out of two parts of the word and what stands beside them, cut and put together in the ways of the language and the library. */
 function programOf(next: (n: number) => number): string {
   const cut = 1 + next(WORD.length - 1)
@@ -429,7 +421,7 @@ function programOf(next: (n: number) => number): string {
 
 describe("programs that a generator writes", () => {
   it("make no word where no place is found", async () => {
-    const next = generator(Number(process.env.TSL_TEXT_SEED ?? 585))
+    const next = below(Number(process.env.TSL_TEXT_SEED ?? 585))
     const programs = Object.fromEntries(Array.from({ length: Number(process.env.TSL_TEXT_PROGRAMS ?? 600) }, (_, i) => [String(i), programOf(next)]))
     const { found, made } = await both(programs, "generated-")
     const count = { made: 0, silent: 0 }

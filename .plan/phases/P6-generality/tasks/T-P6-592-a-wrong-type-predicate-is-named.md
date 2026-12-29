@@ -152,3 +152,8 @@ A reader sees the proof in the body for none of the entries on qadi and std-semv
 - **Baseline-only**: no
 - **Regenerated artifacts**: recordings, TSIR goldens, DRT report, verify report and digest, by obj-O1
 - **Flakes**: none
+
+### 2026-12-29 obj-O1: what the gate found on the joint head (tests only)
+
+- `type-predicates-named.test.ts` and `text-makers.test.ts` (T-P6-585) draw their numbers from `tests/support/random.ts` (T-P6-555). The first one's own generator lost digits, so its cases came again. With the shared one the committed seeds pass; so do three more seeds of the first, and 4000 programs of the second with seed 11. With 600 programs its seeds 11 and 13 give fewer than 21 programs without a place, which the test asks for: no false claim, too few cases.
+- The first one starts processes, so it stands in `SPAWNING_TESTS`; `shown-value.test.ts` (T-P6-560) has `Math.random()` in the text of a program only and is named in the list of `tests/random-numbers.test.ts`.
