@@ -186,9 +186,19 @@ describe("committed tsl-value artifacts decode strictly", () => {
     for (const c of golden.cases) expect(() => fromJson(c.json), c.name).not.toThrow()
   })
 
-  for (const name of ["pr", "nightly", "divergences"]) {
-    it(`decodes every input of .reports/tsl/drt/${name}.json`, () => {
-      const report: unknown = JSON.parse(readFileSync(new URL(`${name}.json`, REPORTS), "utf8"))
+  it("finds the inputs of a report, at any depth", () => {
+    expect(inputs({ divergences: [{ key: "f", input: [{ int: "1" }, null] }, { minimal: { input: ["a"] } }], harness: [{ input: [] }], seed: 1 })).toEqual([{ int: "1" }, null, "a"])
+  })
+
+  // A report holds inputs only while something diverges, which is rare. So that a report of another form is not taken for one without inputs, the
+  // form is pinned, and what the report counts is held against what is found.
+  for (const [name, format] of [["pr", "tsl-drt-report/2"], ["nightly", "tsl-drt-report/2"], ["divergences", "tsl-drt-divergences/0"]] as const) {
+    it(`every input of .reports/tsl/drt/${name}.json decodes, and each case that it reports has one`, () => {
+      const report = JSON.parse(readFileSync(new URL(`${name}.json`, REPORTS), "utf8")) as { format: string; totals?: Record<string, number>; divergences: { input: unknown }[]; harness: { input: unknown }[] }
+      expect(report.format).toBe(format)
+      const cases = [...report.divergences, ...report.harness]
+      if (report.totals !== undefined) expect(cases.length > 0).toBe(["divergences", "flaky", "harness"].some((kind) => report.totals![kind] !== 0))
+      expect(cases.filter(({ input }) => !Array.isArray(input))).toEqual([])
       for (const raw of inputs(report)) {
         let v: TslValue | undefined
         expect(() => { v = fromJson(raw) }, JSON.stringify(raw)).not.toThrow()
