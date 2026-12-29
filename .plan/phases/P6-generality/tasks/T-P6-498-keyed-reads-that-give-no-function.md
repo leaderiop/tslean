@@ -167,3 +167,10 @@ The attack of a868d9042a7000864 broke the forms of "What looks sound" as they we
 - **Valid for**: this head, and one move of it if range-diff shows only "=". T-P6-461 and T-P6-497 are not judged here.
 - **Baseline-only**: no. **Regenerated artifacts**: none by me. **Flakes**: none.
 - **Next**: T-P6-585; the class of T-P6-461 stays open until T-P6-490 is on main.
+
+### 2026-12-29T05:24Z · obj-O5 · the qadi census, made again for the landing
+- **Did**: `.reports/tsl/census/qadi.json`, 112 → 102 of 986 extracted, 503 → 513 refused. The gate of T-P6-510, T-P6-387, T-P6-461, T-P6-497 and T-P6-498 found it stale (step 71). This census opens each file of qadi as a program of its own, at the pin e0365e0d; the 115 → 103 above is core as one program at a3ac039a.
+- **The ten that are lost**, all of `packages/core/src`: TSL-E244 `Errors.ts` `ERROR_CODES`, `ENFORCEMENT_ERROR_CLASSES`, `enforcementErrorTags`, `ENFORCEMENT_ERROR_TAGS`, `enforcementDenialTags`, `ENFORCEMENT_DENIAL_TAGS`; `PortSpanEncode.ts` `sharedQuestionKeys`; `SinkWire.ts` `WIRE_VERSIONS`. TSL-E217 `Errors.ts` `errorCode`, `classifyEnforcementError`.
+- **T-P6-585 brings them back**: the same census on its commit 02d22cfac gives the file of main byte for byte, 112 and 503. `WIRE_VERSIONS` is not among the twelve that T-P6-585 names, for in one program it was not counted as lost.
+- **Tree**: that of the joined head fccf623c2, on main 075f59029. Only the census and this entry change.
+- **Regenerated artifacts**: the census, with `scripts/tsl-census.mjs` against the unchanged pin.

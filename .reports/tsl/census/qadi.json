@@ -778,9 +778,9 @@
     {
       "source": "Errors.ts",
       "declared": 38,
-      "extracted": 8,
+      "extracted": 0,
       "typeOnly": 20,
-      "refused": 10,
+      "refused": 18,
       "advisory": 0,
       "loc": 619,
       "refusals": [
@@ -839,9 +839,57 @@
           ]
         },
         {
+          "decl": "v:packages/core/src/Errors.ts#ERROR_CODES",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#errorCode",
+          "codes": [
+            "TSL-E217"
+          ]
+        },
+        {
           "decl": "t:packages/core/src/Errors.ts#EnforcementError",
           "codes": [
             "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#ENFORCEMENT_ERROR_CLASSES",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#classifyEnforcementError",
+          "codes": [
+            "TSL-E217"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#enforcementErrorTags",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#ENFORCEMENT_ERROR_TAGS",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#enforcementDenialTags",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Errors.ts#ENFORCEMENT_DENIAL_TAGS",
+          "codes": [
+            "TSL-E244"
           ]
         }
       ]
@@ -2396,9 +2444,9 @@
     {
       "source": "PortSpanEncode.ts",
       "declared": 6,
-      "extracted": 1,
+      "extracted": 0,
       "typeOnly": 0,
-      "refused": 5,
+      "refused": 6,
       "advisory": 0,
       "loc": 110,
       "refusals": [
@@ -2424,6 +2472,12 @@
           "decl": "v:packages/core/src/PortSpanEncode.ts#sharedQuestionFields",
           "codes": [
             "TSL-E401"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/PortSpanEncode.ts#sharedQuestionKeys",
+          "codes": [
+            "TSL-E244"
           ]
         },
         {
@@ -3490,12 +3544,18 @@
     {
       "source": "SinkWire.ts",
       "declared": 5,
-      "extracted": 1,
+      "extracted": 0,
       "typeOnly": 3,
-      "refused": 1,
+      "refused": 2,
       "advisory": 0,
       "loc": 86,
       "refusals": [
+        {
+          "decl": "v:packages/core/src/SinkWire.ts#WIRE_VERSIONS",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
         {
           "decl": "v:packages/core/src/SinkWire.ts#DecodeRefusal",
           "codes": [
@@ -3824,12 +3884,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 112,
+    "extractedTotal": 102,
     "typeOnlyTotal": 371,
-    "refusedTotal": 503,
+    "refusedTotal": 513,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.1136,
+    "extractionRate": 0.1034,
     "codeRanking": [
       {
         "code": "TSL-E401",
@@ -3849,7 +3909,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 27
+        "count": 29
       },
       {
         "code": "TSL-E402",
@@ -3858,6 +3918,10 @@
       {
         "code": "TSL-E251",
         "count": 16
+      },
+      {
+        "code": "TSL-E244",
+        "count": 14
       },
       {
         "code": "TSL-E214",
@@ -3874,10 +3938,6 @@
       {
         "code": "TSL-E403",
         "count": 7
-      },
-      {
-        "code": "TSL-E244",
-        "count": 6
       },
       {
         "code": "TSL-E313",
@@ -4121,9 +4181,11 @@
       {
         "source": "Errors.ts",
         "legacyExtracted": 22,
-        "newExtracted": 8,
+        "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E101"
+          "TSL-E101",
+          "TSL-E217",
+          "TSL-E244"
         ]
       },
       {
@@ -4412,9 +4474,10 @@
       {
         "source": "PortSpanEncode.ts",
         "legacyExtracted": 0,
-        "newExtracted": 1,
+        "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E122",
+          "TSL-E244",
           "TSL-E401"
         ]
       },
@@ -4607,8 +4670,9 @@
       {
         "source": "SinkWire.ts",
         "legacyExtracted": 2,
-        "newExtracted": 1,
+        "newExtracted": 0,
         "newRefusedCodes": [
+          "TSL-E244",
           "TSL-E401"
         ]
       },
