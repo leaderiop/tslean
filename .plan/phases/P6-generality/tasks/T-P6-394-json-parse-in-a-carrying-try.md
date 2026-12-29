@@ -3,7 +3,7 @@ id: T-P6-394
 title: "`JSON.parse` in a `try` that carries a local is emitted, and Lean rejects the project"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T16:19Z
 size: S
@@ -48,9 +48,9 @@ Measured on 2a1143335: `Application type mismatch: Json.syntaxError has type Tsl
 2. One rule: a call whose emission takes a value of the error type runs at the declared error type. Find every row that passes one, not `JSON.parse` by its name.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/json-parse-in-a-carrying-try.test.ts` → exit 0, red before the fix, each function compared with Node in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/json-parse-in-a-carrying-try.test.ts` → exit 0, red before the fix, each function compared with Node in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -64,3 +64,21 @@ Measured on 2a1143335: `Application type mismatch: Json.syntaxError has type Tsl
 
 ### 2026-12-29T16:19Z · obj-O6 · todo → claimed
 - `touches`: whether a call passes a thrown value is what its facade row knows, so the rule is in `facade.ts`, `adapters/json.ts` and `expr/lib-call.ts`. `expr/arguments.ts` is held by T-P6-252 and not needed. Probed on 29bb600e6 in a carrying `try`: `toFixed`, `repeat`, `reduce` with no start and `map` build; only `JSON.parse` is rejected. Branch `tsl/T-P6-394`.
+
+### 2026-12-29T16:30Z · obj-O6 · claimed → review
+- Did: a facade row says `passesThrown` when its term holds a value that the call may throw (`facade.ts`, `adapters/json.ts`). `expr/lib-call.ts` then writes the call at the declared error type in a block of a carrying `try`, as `atDeclaredError` does for a call that hands a function on.
+- Every row that passes one: the test asks Lean for the type of each name of the facade and takes those with an explicit argument of the error type of their `JsResult`. They are `Json.parse` and `Json.parseAs`; a new row of that kind without the mark is red.
+- Acceptance:
+  - `npx vitest run packages/translate/test/json-parse-in-a-carrying-try.test.ts`: exit 0, 3 passed. 14 functions, 4 inputs each, Node against real Lean. Without the rule Lean rejects the module.
+  - `gen-corpus-lean.mjs --check`: exit 0, 161 files byte-identical
+  - 7 neighbouring test files: exit 0, 146 passed; `npx tsc -p packages/tsconfig.json --noEmit`: exit 0; `record-tsir.mjs --check`: exit 0
+  - `pnpm check`: not run (deferred, §9.2)
+- Tree: 38e1488753d924849a4e147917aea85729f7ed7c (2611f91da); base 4b261ce9c
+- Baseline-only: no
+- Probes: 6 mutants by hand. 4 killed at first; "every row in such a block" lived, got the control `anotherCall` and is killed; "the chain without the rule" is killed by `function-value-in-place.test.ts` (no row that passes a thrown value has a receiver).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 2611f91da
+- Deviations: 1. `JSON.parse(s) as unknown` is refused by the front end (`TSL-E101`), so the row writes `const u: unknown = JSON.parse(s)`. 2. The field write is on a `let` of a union, the form that T-P6-296 admits; the others are `TSL-E314`.
+- Open: none
+- Next: nothing
