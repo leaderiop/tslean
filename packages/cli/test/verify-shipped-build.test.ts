@@ -217,6 +217,8 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     const lakefile = readFileSync(join(workspace, "lakefile.toml"), "utf8")
     expect(lakefile).toContain("enableArtifactCache = false\n")
     writeFileSync(join(workspace, "lakefile.toml"), lakefile.replace("enableArtifactCache = false\n", ""))
+    // The cache holds hard links. One to a compiled file of the repository would be a change of it for every `verify` beside this one (T-P6-612).
+    const ours = contents(join(REPO, BUILD, "TsLean"))
     const user = withCache(dir, join(dir, "cache"))
     const lake = (module: string): number => {
       rmSync(join(workspace, ".lake"), { recursive: true, force: true })
@@ -228,6 +230,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     })
     // Lake believes it: the theorem about `1 = 2` builds.
     expect(lake("P")).toBe(0)
+    expect(contents(join(REPO, BUILD, "TsLean"))).toEqual(ours)
     vi.stubEnv("LAKE_CACHE_DIR", join(dir, "cache"))
     vi.stubEnv("LAKE_ARTIFACT_CACHE", "true")
     try {

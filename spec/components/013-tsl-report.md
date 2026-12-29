@@ -204,8 +204,10 @@ After the build, each module that Lean loaded has exactly one compiled file in t
 that has its source; any other module is a finding of the audit. This holds for
 every target. The lakefiles that `verify` writes, here and for `--project`, say
 `enableArtifactCache = false`, and every `lake` of `ts-lean` runs with
-`LAKE_ARTIFACT_CACHE=false`, which holds for a package that says nothing, as the
-repository's own: Lake believes what lies in its artifact cache.
+`LAKE_ARTIFACT_CACHE=false`, which holds for a package that says nothing: Lake
+believes what lies in its artifact cache. The repository's own `lakefile.toml`
+says it too, so its compiled files are in nobody's cache: a cache holds hard
+links, and a new link changes the time by which `verify` sees a changed file.
 
 **The wall (T-P6-472).** The packages of a user are built behind a wall, and so is a
 library of `--proofs` with `--project`. It is made by `bwrap`, with namespaces of
