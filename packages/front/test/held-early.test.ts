@@ -302,18 +302,24 @@ describe("no entry", () => {
 })
 
 it("of the names of a package that a file hands on, a function waits for the one that it uses", async () => {
-  const program = (first: string, last: string): string => {
-    const dir = write({ "holder.ts": HOLDER, "a.ts": 'import { Effect } from "./c.ts"\nexport const g = (): Effect.Effect<number> => Effect.succeed(2)\n', "c.ts": `${IMPORT}import { g } from "./a.ts"\nexport { ${first} } from "effect"\ncall(() => typeof g() === "object" ? 2 : 1)\nexport { ${last} } from "effect"\n` }, { ...KINDS.commonjs[0], lib: ["ES2024", "ESNext.Disposable", "DOM"] }, "{}")
+  const program = (above: string, below: string, a = 'import { Effect } from "./c.ts"\nexport const g = (): Effect.Effect<number> => Effect.succeed(2)\n'): string => {
+    const dir = write({ "holder.ts": HOLDER, "a.ts": a, "c.ts": `${IMPORT}import { g } from "./a.ts"\n${above}\ncall(() => typeof g() === "object" ? 2 : 1)\n${below}\n` }, { ...KINDS.commonjs[0], lib: ["ES2024", "ESNext.Disposable", "DOM"] }, "{}")
     mkdirSync(join(dir, "node_modules"))
     symlinkSync(resolve("node_modules/effect"), join(dir, "node_modules/effect"))
     return dir
   }
   const seen = 'async (load) => { await load("c"); return (await load("holder")).seen.join() }'
-  const [there, later] = [program("Effect", "Option"), program("Option", "Effect")]
+  const [there, later] = [program('export { Effect } from "effect"', 'export { Option } from "effect"'), program('export { Option } from "effect"', 'export { Effect } from "effect"')]
   expect([node(there, seen), node(later, seen)]).toEqual(["2", "TypeError"])
   // The loading of a package can throw, so both have an entry; only one of them has it for the call.
   expect((await judged(there)).entries["a.ts#g"]).toContain("the import at c.ts:4:1 gives nothing until its line has run, and never has one when the loading throws")
   expect((await judged(later)).entries["a.ts#g"]).toContain("the import at c.ts:6:1 gives nothing until its line has run, and the code at c.ts:5:1 can run before that")
+  const whole = program("", 'import fx = require("effect")\nexport { fx }', 'import { fx } from "./c.ts"\nexport const g = (): fx.Effect.Effect<number> => fx.Effect.succeed(2)\n')
+  expect(node(whole, seen)).toBe("TypeError")
+  expect((await judged(whole)).entries["a.ts#g"]).toContain("and the code at c.ts:5:1 can run before that")
+  // What the file declares itself comes from there, whatever its `export *` brings.
+  const own = program("export function two(): object { return {} }", 'export * from "effect"', 'import { two } from "./c.ts"\nexport const g = (): number => typeof two() === "object" ? 2 : 1\n')
+  expect((await judged(own)).entries["a.ts#g"] ?? "").not.toContain("the code at c.ts")
 })
 
 it("a CommonJS file that asks the loader gets no ES module of the program half loaded, and only that one has no entry", async () => {
