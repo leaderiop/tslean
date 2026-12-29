@@ -113,6 +113,24 @@ describe("the order of the queue (T-P6-376)", () => {
 })
 
 describe("heavy.mjs: limits and order", () => {
+  it("--train is for what a landing waits for: a gate may, a task worktree may not, and nothing of it runs (T-P6-447)", () => {
+    const proc = path.join(dir, "proc")
+    const below = (...by: string[]) => {
+      mkdirSync(path.join(proc, "20"), { recursive: true })
+      writeFileSync(path.join(proc, "20/cmdline"), by.map((word) => `${word}\0`).join(""))
+      writeFileSync(path.join(proc, "20/status"), "PPid:\t1\n")
+      // The shell writes its own number, and heavy.mjs then has it.
+      const script = 'mkdir -p "$1/$$" && printf "PPid:\\t20\\n" > "$1/$$/status" && shift && exec "$@"'
+      const result = spawnSync("sh", ["-c", script, "sh", proc, process.execPath, HEAVY, "--kind", "suite", "--train", "--", "echo", "it ran"], { encoding: "utf8", env: environment({ TSL_HEAVY_PROC: proc }), timeout: 25_000 })
+      return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+    }
+    expect(below("node", "scripts/gate.mjs", "--task", "T-P6-447")).toMatchObject({ status: 0, stdout: "it ran\n" })
+    const refused = below("node", "scripts/hand-mutants.mjs", "list.json")
+    expect(refused).toMatchObject({ status: 2, stdout: "" })
+    expect(refused.stderr).toContain("--train is refused")
+    expect(refused.stderr).toContain("Give the same command without --train")
+  })
+
   it("four suites that stand back hold no place of a landing or of a full check (T-P6-447)", async () => {
     for (const label of ["a", "b", "c", "e"]) start(["--kind", "suite", "--", ...step(label)])
     await until(() => expect(log()).toHaveLength(4))

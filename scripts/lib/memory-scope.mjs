@@ -364,9 +364,15 @@ function moveInto(unit, properties) {
 }
 
 /** Does a gate wait for this process? Then one of those that started it is scripts/gate.mjs or scripts/gate-together.mjs. `read` gives the text of a file, or null. */
-export function belowGate(pid = process.pid, read = text) {
+export const belowGate = (pid = process.pid, read = text) => isBelow(/\0?[^\0]*scripts\/gate(?:-together)?\.mjs\0/, pid, read)
+
+/** Does a landing or the check of main wait for this process? Only then may it go before all others (`--train` of scripts/heavy.mjs): below a gate, or below the watcher of main. */
+export const mayGoFirst = (pid = process.pid, read = text) => belowGate(pid, read) || isBelow(/\/tslean-sentinel\/sentinel\.sh\0/, pid, read)
+
+/** Is `words` in the command line of this process or of one of those that started it? */
+function isBelow(words, pid, read) {
   for (let at = pid, left = 64; at > 1 && left > 0; left--) {
-    if (/\0?[^\0]*scripts\/gate(?:-together)?\.mjs\0/.test(read(`/proc/${at}/cmdline`) ?? "")) return true
+    if (words.test(read(`/proc/${at}/cmdline`) ?? "")) return true
     at = Number(/^PPid:\s+(\d+)$/m.exec(read(`/proc/${at}/status`) ?? "")?.[1] ?? 0)
   }
   return false

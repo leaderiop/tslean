@@ -9,7 +9,8 @@
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
  * queue, the slot directory of scripts/lib/check-slots.mjs: four runs at a time, one of them at most a full check, which starts
  * beside at most one suite (T-P6-433). `--train` goes first: every run, full check or suite, that a merge about to happen waits for has it,
- * and no other; only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
+ * and no other: it is refused where neither a gate (scripts/gate.mjs, scripts/gate-together.mjs) nor the watcher of main has started this run (T-P6-447).
+ * Only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
@@ -45,7 +46,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
-import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
@@ -204,6 +205,21 @@ function whichParts(base) {
 if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))
 
 const { kind, train, fresh, command, stress } = parse(argv)
+
+/** A private queue holds nobody up, so there it is asked only with a made-up /proc. */
+function requireLanding() {
+  const proc = process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_PROC : "/proc"
+  if (!proc) return
+  const read = (file) => {
+    try {
+      return readFileSync(path.join(proc, path.relative("/proc", file)), "utf8")
+    } catch {
+      return null
+    }
+  }
+  if (!mayGoFirst(process.pid, read)) fail(2, "--train is refused: it puts this run before every other one, and only what a landing waits for may do that. scripts/gate.mjs and scripts/gate-together.mjs give it by themselves. Give the same command without --train.")
+}
+if (train) requireLanding()
 const outer = heldAdmission()
 const checkPid = Number(process.env.TSL_CHECK_SLOT_HELD)
 if (outer !== null || (Number.isInteger(checkPid) && checkPid >= 1 && alive(checkPid))) {

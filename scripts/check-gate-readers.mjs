@@ -32,6 +32,7 @@ import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
+import { belowGate } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree, writtenAt } from "./lib/test-record.mjs"
 import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
@@ -197,8 +198,8 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
   return { files, tree, records }
 }
 
-/** Runs these test files as a suite of the gate does, so that each has a record. */
-const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind", "suite", "--train", "--", "node", "scripts/test-record.mjs", "run", ...tests], { cwd: root, stdio: "inherit" }).status ?? 1
+/** Runs these test files as a suite of the gate does, so that each has a record; before the runs of others only where a gate waits for it. */
+const measure = (root, tests) => spawnSync("node", ["scripts/heavy.mjs", "--kind", "suite", ...(belowGate() ? ["--train"] : []), "--", "node", "scripts/test-record.mjs", "run", ...tests], { cwd: root, stdio: "inherit" }).status ?? 1
 
 /** The records of this tree after a look at the changed tests, or null when that look was red. */
 async function measured(root, directory, any, changed, commitTree, since) {
