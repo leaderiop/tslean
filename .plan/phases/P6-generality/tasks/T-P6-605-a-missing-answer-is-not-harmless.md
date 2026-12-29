@@ -14,6 +14,9 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/missing-answers.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/support/asked-before.ts"
+  - "packages/front/test/fixtures/missing-answers/**"
+  - "packages/front/src/lower/expr/member-sources.ts"
   - "packages/front/test/order-of-questions.test.ts"
 kpis: []
 adrs: []
