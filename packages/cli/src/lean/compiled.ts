@@ -8,8 +8,8 @@ import { moduleSources, sourceFiles } from "./source-scan.ts"
  * while the generated library is already there, and a theorem about `f` is about the `f` of the file that Lean then reads.
  * So the files are marked before, and compared once everything that `verify` says has been read.
  *
- * A change that is undone is seen too: no program sets the time of a file's last change. What cannot be seen is a file that
- * was altered before the run, by a build outside `verify`. */
+ * A change that is undone is seen too: no program sets the time of a file's last change. A file that was altered before the run
+ * is held against the trace of its build ({@link alteredModules}). */
 
 interface FileMark {
   /** Its SHA-256, its inode, its size and the time of its last change, in nanoseconds. */
@@ -31,7 +31,8 @@ const COMPILED = /\.olean(?:\.server|\.private)?$/
 const SETTINGS = ["lean-toolchain", "lakefile.toml", "lakefile.lean", "lake-manifest.json"]
 
 /** Where Lake puts the compiled modules of a package. */
-const BUILT = ".lake/build/lib/lean"
+const BUILD = ".lake/build"
+const BUILT = `${BUILD}/lib/lean`
 
 const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 const moduleOf = (parts: readonly string[], ending: RegExp): string => parts.join(".").replace(ending, "")
@@ -102,4 +103,62 @@ export function misplacedModules(workspace: string, modules: readonly string[], 
     const where = found.length === 0 ? "in none of the folders where Lean looks" : `in ${found.join(" and ")}`
     return [`the compiled file of the module ${name} is ${where}, and its source is ${built.size === 0 ? "in no package" : `in the package built in ${[...built].join(" or ")}`}: what Lean read is not known to be made from that source`]
   })
+}
+
+const MASK = (1n << 64n) - 1n
+const FACTOR = 0xc6a4a7935bd1e995n
+const times = (a: bigint): bigint => (a * FACTOR) & MASK
+const turned = (a: bigint): bigint => a ^ (a >> 47n)
+
+/** What Lake calls a file of these bytes in the trace of the build that made it (`Lake.Hash.ofByteArray`): MurmurHash64A with the
+ * seed 11, mixed with 1723. It finds damage and stray changes. Whoever wants another file with the same hash can make one. */
+export function lakeHash(bytes: Uint8Array): string {
+  const whole = bytes.length - (bytes.length % 8)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let h = 11n ^ times(BigInt(bytes.length))
+  for (let i = 0; i < whole; i += 8) h = times(h ^ times(turned(times(view.getBigUint64(i, true)))))
+  if (whole < bytes.length) {
+    let rest = 0n
+    for (let i = whole; i < bytes.length; i++) rest |= BigInt(bytes[i]!) << BigInt(8 * (i - whole))
+    h = times(h ^ rest)
+  }
+  h = turned(times(turned(h)))
+  return times(1723n ^ turned(times(h)) ^ FACTOR).toString(16).padStart(16, "0")
+}
+
+/** What the build of a module wrote down that it made for Lean to load, or `null`. */
+function madeBy(trace: string): readonly string[] | null {
+  try {
+    const { outputs } = JSON.parse(readFileSync(trace, "utf8")) as { readonly outputs?: { readonly o?: unknown } | null }
+    const made = outputs?.o
+    return Array.isArray(made) && made.length > 0 && made.every((each) => typeof each === "string") ? made : null
+  } catch {
+    return null
+  }
+}
+
+export interface Altered {
+  readonly module: string
+  /** The compiled file, and the folder of the build that it lies in. */
+  readonly file: string
+  readonly folder: string
+}
+
+/** The compiled files of `modules`, which Lean loaded in `workspace`, that are not what their build made. Lake never looks at the bytes
+ * again: with one of them changed, `lake build` says that all is well, also with `--rehash` (T-P6-615). A module that no package has
+ * is for {@link misplacedModules}. */
+export function alteredModules(workspace: string, modules: readonly string[]): readonly Altered[] {
+  const packages = auditPackages(workspace).packages.map((each) => resolve(workspace, each))
+  return modules.flatMap((module) => packages.flatMap((dir) => {
+    const path = join(dir, BUILT, module.split(".").join("/"))
+    if (!isFile(`${path}.olean`)) return []
+    const altered = (ending: string): Altered => ({ module, file: `${path}${ending}`, folder: join(dir, BUILD) })
+    const made = madeBy(`${path}.trace`)
+    if (made === null) return [altered(".olean")]
+    // `<hash>.olean`, and of a file that is a `module` two more: `<hash>.olean.server`, `<hash>.olean.private`.
+    return made.flatMap((name) => {
+      const ending = name.slice(name.indexOf("."))
+      return isFile(`${path}${ending}`) && name === `${lakeHash(readFileSync(`${path}${ending}`))}${ending}` ? [] : [altered(ending)]
+    })
+  }))
 }

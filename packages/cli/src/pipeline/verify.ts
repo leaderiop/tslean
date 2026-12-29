@@ -6,7 +6,7 @@ import { judgeTheorem } from "../claims.ts"
 import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
-import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
@@ -61,6 +61,10 @@ function relativeTo(dirs: readonly string[]): (text: string) => string {
   const ordered = [...new Set(dirs)].sort((a, b) => b.length - a.length)
   return (text) => ordered.reduce((t, dir) => t.split(`${dir}/`).join(""), text)
 }
+
+const COMPILED_FILE = /\.olean(?:\.server|\.private)?$/
+/** Of a compiled file, when the code of the proofs was behind a wall. Without one that code can write a trace that fits as well. */
+const STARTED_AGAIN = "The code of the proofs could not do this from behind its wall, so another program did, such as a second build in the same folder. Starting verify again is safe once that one has ended: it holds each compiled file that Lean loads against what its build wrote down"
 
 /** What the build step leaves for the steps after it. */
 interface Built {
@@ -358,12 +362,18 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           failures.push({ message: lakeCallProblem("the folders of the compiled modules (lake env)", error), lean: null, theorem: null, ts: [] })
         }
       }
+      // And it is the file that this build made: Lake believes whatever lies there (T-P6-615). Looked at after Lean has read it.
+      const altered = tc.moduleFolders === undefined ? [] : [...new Map([...loaded].flatMap(([cwd, names]) => alteredModules(cwd, [...names])).map((each) => [each.file, each])).values()]
+      // What was built from such a file fits its own trace, so it has to go too. The copy of a foreign library is made anew by each run.
+      const stays = foreign === null ? target.workspace : foreign.base === foreign.workspace ? null : foreign.base
+      const remove = [...new Set([...altered.map((each) => each.folder), ...(stays === null ? [] : [join(stays, ".lake/build")])])]
+      for (const { file, module } of altered) failures.push({ message: `${file} is not the file that the build of ${module} made: a theorem may be about another function than the one in its source. Lake does not see this and builds nothing again. Remove ${remove.join(" and ")}, then start verify again`, lean: null, theorem: null, ts: [] })
       // What was read is what was built: the proof library's code ran after the generated library was built.
       const generated = audits.find((a) => a.library === layout.leanRoot)?.summary?.moduleNames ?? []
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
-      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
+      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated${wall !== null && COMPILED_FILE.test(path) ? `. ${STARTED_AGAIN}` : ""}`, lean: null, theorem: null, ts: [] })
       return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
     },
     // 5. theorems.

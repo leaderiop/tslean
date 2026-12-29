@@ -686,6 +686,20 @@ fails the audit step, and so does a module of the generated library whose
 compiled file was not found to be marked. The compiled file of a module of
 `TsLean` that only the proof library imports is not compared: that build may
 have made it.
+When the code of the proofs was behind the wall, another program changed the
+compiled file, and the failure says that `verify` can safely be started again.
+
+Lake never looks at the bytes of a compiled file again: with one of them
+changed, or with the file that another source gave, `lake build` says that all is
+well, and Lean proves theorems about what lies there. So the audit step holds the
+compiled file of each module that Lean loaded against the trace of its build
+(T-P6-615). Lake writes there the hash of what it made (MurmurHash64A, 64 bits);
+`verify` takes that hash of the bytes. A file with another hash, or whose trace does not name one, fails
+the step. The failure names the build folders to remove, that of the generated
+library too: what was built from such a file fits its own trace. `verify` removes
+nothing itself. This finds damage and stray changes. It does not find a change by
+somebody who writes the trace as well, or who makes another file with the same hash.
+It takes about one second of processor time for the corpus, and half a second for a project.
 
 Building a library runs its code. The wall of §1.2 keeps that code from everything
 else that `verify` reads and writes, and says what stays open. The audit also looks

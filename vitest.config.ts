@@ -83,6 +83,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/function-input-register.test.ts",
   "packages/cli/test/helper-ends.test.ts",
   "packages/cli/test/lean-audit.test.ts",
+  "packages/cli/test/lean-compiled-files.test.ts",
   "packages/cli/test/lean-judge-build.test.ts",
   "packages/cli/test/lean-scenarios.test.ts",
   "packages/cli/test/lean-toolchain.test.ts",

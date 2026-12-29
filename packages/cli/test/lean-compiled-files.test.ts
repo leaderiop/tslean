@@ -1,0 +1,157 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanToolchain } from "../src/lean/index.ts"
+import { alteredModules } from "../src/lean/judge.ts"
+import { lakeHash } from "../src/lean/compiled.ts"
+import { step } from "../src/pipeline/steps.ts"
+import { corpusTarget } from "../src/pipeline/target.ts"
+import type { VerifyTarget } from "../src/pipeline/target.ts"
+import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
+
+/* T-P6-615: a compiled file is what its build made. Lake believes whatever lies there, and a theorem about `f` is about the `f` of that file. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const COMPILED = ".lake/build/lib/lean"
+const scratch: string[] = []
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true })
+})
+const temp = (): string => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "tsl-compiled-")))
+  scratch.push(dir)
+  return dir
+}
+
+const lean: LeanToolchain = processToolchain(resolveLake())
+const GEN = "TsLeanCorpus"
+/** `f` is `value` in the module that the generated library imports. */
+const sources = (value: number, claimed: number): Readonly<Record<string, string>> => ({
+  "Ours.lean": `/-- The word pear. -/\ndef Ours.f : Nat := ${value}\n`,
+  [`${GEN}.lean`]: `import Ours\ndef ${GEN}.g : Nat := Ours.f\n`,
+  "Prf.lean": `import ${GEN}\ntheorem Prf.t : ${GEN}.g = ${claimed} := rfl\n`,
+})
+function write(dir: string, files: Readonly<Record<string, string>>, more = ""): string {
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+  writeFileSync(join(dir, "lakefile.toml"), `name = "p${Object.keys(files).length}"\nenableArtifactCache = false\n${more}\n${Object.keys(files).map((name) => `[[lean_lib]]\nname = "${name.replace(".lean", "")}"\n`).join("\n")}`)
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
+  return dir
+}
+/** The Lean steps on the package at `dir`, or on that and the package of the proofs at `lakeRoot`. */
+function targetOf(dir: string, lakeRoot = dir): VerifyTarget {
+  const base = corpusTarget(dir, { lakeRoot, proofs: lakeRoot === dir ? "Prf" : "Away", copies: lakeRoot === dir ? null : temp() })
+  return {
+    ...base,
+    translateNeedsExtract: false,
+    extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
+    translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map(), leanImports: new Map(), operations: new Map(), declarationsAt: null }),
+  }
+}
+const said = (evidence: Awaited<ReturnType<typeof runVerifyPipeline>>): readonly string[] => evidence.steps.flatMap((s) => s.failures.map((f) => f.message))
+
+it("the hash is the one that Lake writes, whatever the length", () => {
+  const files = ["TsLean/Array", "TsLean/Num", "TsLean/Result", "TsLean"].map((name) => join(REPO, COMPILED, name))
+  expect(files.map((file) => lakeHash(readFileSync(`${file}.olean`)))).toEqual(files.map((file) => readFileSync(`${file}.olean.hash`, "utf8").trim()))
+  // The parts that are no whole eight bytes: a source, whose hash Lake writes in the trace too.
+  const traces = files.map((file) => JSON.stringify(JSON.parse(readFileSync(`${file}.trace`, "utf8"))))
+  const texts = ["TsLean/Array", "TsLean/Num", "TsLean/Result", "TsLean"].map((name) => readFileSync(join(REPO, "lean", `${name}.lean`)))
+  expect(new Set(texts.map((text) => text.length % 8)).size).toBeGreaterThan(1)
+  expect(texts.map((text, i) => traces[i]!.includes(lakeHash(text)))).toEqual([true, true, true, true])
+})
+
+describe("verify with the real Lean", { timeout: 900_000 }, () => {
+  /** With the module and the generated library built, and the proofs not. */
+  let built = ""
+  /** The same, from the source in which `f` is 8. */
+  let other = ""
+  beforeAll(() => {
+    built = write(temp(), sources(7, 8))
+    other = write(temp(), sources(8, 8))
+    for (const dir of [built, other]) expect(lean.build(dir, [GEN]).exit).toBe(0)
+  }, 900_000)
+  const copy = (claimed: number): string => {
+    const dir = temp()
+    cpSync(built, dir, { recursive: true })
+    writeFileSync(join(dir, "Prf.lean"), sources(7, claimed)["Prf.lean"]!)
+    return dir
+  }
+  const OURS = `${COMPILED}/Ours.olean`
+  const NOT_MADE = `${OURS} is not the file that the build of Ours made`
+
+  it("nothing altered: every step passes, and the theorem is about the source", async () => {
+    const dir = copy(7)
+    const evidence = await runVerifyPipeline(targetOf(dir), { toolchain: lean })
+    expect(said(evidence)).toEqual([])
+    expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(alteredModules(dir, ["Ours", GEN, "Prf", "NoSuchModule"])).toEqual([])
+  })
+
+  it("the file that another source gave: Lake says all is well and Lean proves what is false by the source; verify refuses, and what it says to do helps", async () => {
+    const dir = copy(8)
+    cpSync(join(other, OURS), join(dir, OURS))
+    const evidence = await runVerifyPipeline(targetOf(dir), { toolchain: lean })
+    expect(evidence.steps.map((s) => s.status).slice(2, 4)).toEqual(["pass", "fail"])
+    const told = said(evidence)
+    expect(told).toEqual([expect.stringContaining(NOT_MADE)])
+    const folders = [.../Remove (.*), then start verify again/.exec(told[0]!)![1]!.split(" and ")]
+    expect(folders).toEqual([".lake/build"])
+    // As it is, a new start says the same again.
+    expect(said(await runVerifyPipeline(targetOf(dir), { toolchain: lean }))).toEqual([expect.stringContaining(NOT_MADE)])
+    for (const folder of folders) rmSync(join(dir, folder), { recursive: true })
+    const after = await runVerifyPipeline(targetOf(dir), { toolchain: lean })
+    expect(after.steps[2]!.status).toBe("fail")
+    expect(said(after).join("\n")).toContain("Not a definitional equality")
+  })
+
+  it.each<readonly [string, (dir: string) => void]>([
+    ["one byte changed, in a comment", (dir) => {
+      const bytes = readFileSync(join(dir, OURS))
+      const at = new TextDecoder("latin1").decode(bytes).indexOf("word pear")
+      expect(at).toBeGreaterThan(0)
+      bytes[at] = 0x57
+      writeFileSync(join(dir, OURS), bytes)
+    }],
+    ["a trace that says nothing", (dir) => writeFileSync(join(dir, COMPILED, "Ours.trace"), "{}")],
+  ])("%s: the audit fails", async (_, alter) => {
+    const dir = copy(7)
+    // Lake builds nothing again only when the trace is whole, so it is altered after the build.
+    const toolchain: LeanToolchain = { ...lean, inspect: (workspace, program, options) => (alter(dir), lean.inspect(workspace, program, options)) }
+    const marked = said(await runVerifyPipeline(targetOf(dir), { toolchain }))
+    expect(marked).toContainEqual(expect.stringContaining(NOT_MADE))
+  })
+
+  const CHANGED = "was changed after the generated library was built"
+  const AGAIN = "Starting verify again is safe once that one has ended"
+  /** The proofs in a package of their own, which requires the one of the generated library. */
+  const proofsBeside = (dir: string): string => write(temp(), { "Away.lean": `import ${GEN}\ntheorem Away.t : ${GEN}.g = 7 := rfl\n` }, `\n[[require]]\nname = "p3"\npath = ${JSON.stringify(dir)}\n`)
+  it.each([
+    ["the proofs were behind a wall: another program did it, and to start again is safe", true],
+    ["the proofs had no wall: their code can have done it, with a trace that fits, and nothing of the kind is said", false],
+  ])("another file while verify reads, and %s", async (_, wall) => {
+    const dir = copy(7)
+    const { openWall, ...bare } = lean
+    const real: LeanToolchain = wall ? { ...bare, openWall: openWall! } : bare
+    const toolchain: LeanToolchain = { ...real, inspect: (workspace, program, options) => (cpSync(join(other, OURS), join(dir, OURS)), lean.inspect(workspace, program, options)) }
+    const evidence = await runVerifyPipeline(targetOf(dir, proofsBeside(dir)), { toolchain, userStore: () => null, ...(wall ? {} : { trustProofBuild: true }) })
+    expect(evidence.proofBuild?.wall, said(evidence).join("\n")).toBe(wall)
+    const told = said(evidence).filter((message) => message.includes(`${OURS} ${CHANGED}`))
+    expect(told.map((message) => message.includes(AGAIN))).toEqual([wall])
+    expect(said(evidence)).toContainEqual(expect.stringContaining(NOT_MADE))
+  })
+
+  it.each<readonly [string, (dir: string) => void]>([
+    ["cut short", (dir) => writeFileSync(join(dir, OURS), readFileSync(join(dir, OURS)).subarray(0, 1000))],
+    ["empty", (dir) => writeFileSync(join(dir, OURS), "")],
+    ["the file of another module", (dir) => cpSync(join(dir, COMPILED, `${GEN}.olean`), join(dir, OURS))],
+  ])("%s: no step says that all is well", async (_, alter) => {
+    const dir = copy(7)
+    alter(dir)
+    const evidence = await runVerifyPipeline(targetOf(dir), { toolchain: lean })
+    expect(evidence.steps.some((s) => s.status === "fail")).toBe(true)
+    expect(evidence.steps[4]!.status).not.toBe("pass")
+    expect(alteredModules(dir, ["Ours"]).map((each) => each.module)).toEqual(["Ours"])
+  })
+})
