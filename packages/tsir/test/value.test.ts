@@ -191,14 +191,17 @@ describe("committed tsl-value artifacts decode strictly", () => {
   })
 
   // A report holds inputs only while something diverges, which is rare. So that a report of another form is not taken for one without inputs, the
-  // form is pinned, and what the report counts is held against what is found.
+  // form is pinned, and what the report counts is held against what is found. A `fault` is a divergence that no count holds (`drt/src/run.ts`), so a case
+  // without a count is right, and a count without a case is not.
   for (const [name, format] of [["pr", "tsl-drt-report/2"], ["nightly", "tsl-drt-report/2"], ["divergences", "tsl-drt-divergences/0"]] as const) {
     it(`every input of .reports/tsl/drt/${name}.json decodes, and each case that it reports has one`, () => {
-      const report = JSON.parse(readFileSync(new URL(`${name}.json`, REPORTS), "utf8")) as { format: string; totals?: Record<string, number>; divergences: { input: unknown }[]; harness: { input: unknown }[] }
+      const report = JSON.parse(readFileSync(new URL(`${name}.json`, REPORTS), "utf8")) as { format: string; totals?: Record<string, number>; divergences: { input: unknown; status: string }[]; harness: { input: unknown }[] }
       expect(report.format).toBe(format)
-      const cases = [...report.divergences, ...report.harness]
-      if (report.totals !== undefined) expect(cases.length > 0).toBe(["divergences", "flaky", "harness"].some((kind) => report.totals![kind] !== 0))
-      expect(cases.filter(({ input }) => !Array.isArray(input))).toEqual([])
+      if (name !== "divergences") {
+        expect(report.totals).toMatchObject({ divergences: expect.any(Number), flaky: report.divergences.filter(({ status }) => status === "flaky").length, harness: report.harness.length })
+        if (report.totals!["divergences"]! > 0) expect(report.divergences).not.toEqual([])
+      }
+      expect([...report.divergences, ...report.harness].filter(({ input }) => !Array.isArray(input))).toEqual([])
       for (const raw of inputs(report)) {
         let v: TslValue | undefined
         expect(() => { v = fromJson(raw) }, JSON.stringify(raw)).not.toThrow()
