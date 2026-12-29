@@ -3,7 +3,7 @@ id: T-P6-287
 title: "An object literal that spreads one of two literals (`{ a: 1, ...(x ? { b: x } : { b: false }) }`) crashes the translator"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T15:25Z
 size: S
@@ -52,9 +52,9 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 3. No TSIR the front end emits may reach the throw.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/conditional-spread-of-literals.test.ts packages/translate/test/conditional-spread-of-literals.test.ts` → exit 0, red before the fix: the TSIR of each form, and Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/conditional-spread-of-literals.test.ts packages/translate/test/conditional-spread-of-literals.test.ts` → exit 0, red before the fix: the TSIR of each form, and Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -86,3 +86,10 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 - **`satisfies` demands nothing** (`isDemanded`): `const r = { … } satisfies R` keeps the type of the literal. The first version of this change refused it, where main translates it; `satisfiedRecord`, `satisfiedTag` and `satisfiedFixed` are the rows.
 - **Stays refused, `TSL-E214`:** a call, a function or an assertion beside a conditional that decides the tag (`tagClosure`, `tagFunction`, `tagAssumed`, `tagOrder` and the `mayFail…` rows): T-P6-462 writes these sources in both arms. The draft of wf190 translated the first four.
 - Mutants, tests and what is not run: the entry of T-P6-283.
+
+### 2026-12-29T17:18Z · obj-O1-rev-430 · review → done (head e6bcf5e35)
+- **Did:** read the change whole, with T-P6-283; the tree, probes, mutants, commands and what is not run are in the entry there.
+- **Acceptance:** the first three boxes are met. The generated literals include conditional spreads at a record, at a tagged union, below a `satisfies` and in a local without a type.
+- **`isDemanded`:** a mutant that lets a `satisfies` demand is killed by `satisfiedRecord` in the Lean test; the front test alone does not see it.
+- **Limits:** a call, a function or an assertion beside a conditional that decides the tag stays refused (`TSL-E214`), as on main.
+- **Valid for:** this head, and one move in which range-diff shows only "=".

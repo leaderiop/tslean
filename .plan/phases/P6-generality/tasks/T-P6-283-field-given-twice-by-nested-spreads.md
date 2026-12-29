@@ -3,7 +3,7 @@ id: T-P6-283
 title: "A field that nested object literals give twice (`{ ...{ ...o, b: x }, b: y }`) is emitted twice in one structure update, and the module fails in Lean"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T15:25Z
 size: S
@@ -56,9 +56,9 @@ Both are extracted and emitted as `{ o with b := x, b := (!x) }`. Lean answers `
 3. Decide whether the validator of TSIR should reject a field name given twice, so that the next producer cannot do this.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/field-given-twice.test.ts packages/translate/test/field-given-twice.test.ts` → exit 0, red before the fix: the TSIR of each form, and Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/field-given-twice.test.ts packages/translate/test/field-given-twice.test.ts` → exit 0, red before the fix: the TSIR of each form, and Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,3 +92,15 @@ Both are extracted and emitted as `{ o with b := x, b := (!x) }`. Lean answers `
 - **What else changed:** 54 goldens and 161 corpus files are identical. Six of the existing recordings changed, each by a literal with a replaced value or by properties of a spread literal that are now one `object`: `literal-at-a-union` (`after`), `many-conditional-spreads` (`overwritten`), `container-of-a-claimed-record` (`merged`), `literal-of-unknown-values` (`flattened`, `merged`, `mergedArms`), `operand-of-a-spread` (`object`, `objectBelow`), `constant-record-lambda-field` (`spreadSource`). The expected row `after` of T-P6-462 lost one of two `x`.
 - **Mutants**, both tasks: 40 in a first run, 34 killed. Of the six that lived, two got a row (`joinedInElse`, `failsDemanded`) and are killed, two (`p-any`, `p-lands-all`) showed a condition that did nothing and is removed, and two live: `j-slice` is the same program (the element left in is known to be pure), and `once-lands` marks a merge as landed that no place demands (`failsHeld` was written for it and does not show it). Ten in a second run, on the changed lines: all killed.
 - **Tests:** 343 files that read literals, spreads, recordings or TSIR: 17029 of 17030; the red one was a recording that was stale and is made again, and its test and `name-capture` are green (36). Static steps green; both censuses unchanged. **Not run:** the whole front suite, the DRT and verify reports.
+
+### 2026-12-29T17:18Z · obj-O1-rev-430 · review → done (head e6bcf5e35)
+- **Did:** read the change of `object.ts`, `object-type.ts` and `schema.ts` whole, with T-P6-287.
+- **Acceptance:** the first three boxes are met. `once-lands` still lives and `j-slice` is the same program; both are named in the handoff above.
+- **Tree:** e6bcf5e35 on d01c70d34; it joins with main of this hour without a conflict. Nothing of the joined tree was run.
+- **Probes:** generated literals with nested literals, spreads of values, conditional spreads, calls that throw, `satisfies`, dictionaries, tagged unions and `JSON.stringify`. Two sets, 386 functions with 3088 calls, 380 of them throwing: each gives in Lean what Node gives, the same error included. On 1104 functions of the same kind the head refuses nothing that its base translates, and translates 22 that the base refuses. Ten literals in which a call changes a value that a later property reads (`{ ...{ a: 0, s: inc() }, a: v }`): all refused, so moving a plain read before a call shows no wrong value.
+- **Mutants:** six by hand. The value replaced may fail; one side of a conditional is enough to replace; the last value moves before a call; a value that may fail is dropped; the else side is not checked by the decoder; a `satisfies` demands. All killed, the last by the Lean test only.
+- **Commands, all on this head:** the six test files of both tasks and `program-config` 110 of 110; both generators with `--check` exit 0, 54 goldens and 161 corpus files the same; the static steps of the gate passed (exit 3 for a partial run).
+- **Not run by me:** the red run before the fix, the whole front and translate suites, the DRT and verify reports, both censuses, a full check.
+- **Limits:** a value that is replaced, may fail and does not fit the field stays refused (`TSL-E512`).
+- **Recordings, regenerated artifacts, flakes, baseline-only:** six recordings changed, named above; I looked at the size of each change, not at each line. No flakes.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
