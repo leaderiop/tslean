@@ -109,9 +109,21 @@
       }
     },
     {
+      "id": "a:realm.1.unshown",
+      "k": "realm",
+      "note": "the source does not show which object, or which member of it, some places write to, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10). The places, with the number of declarations that use what each could change: apps/iterative-json-depth-guard.ts:61:29 (in `exceedsJsonDepth`, reaches 174); apps/json-get-by-path.ts:43:20 (in `getByPathAt`, reaches 174); apps/json-get-by-path.ts:45:26 (in `getByPathAt`, reaches 174); apps/unknown-questions.ts:58:104 (in `ownValue`, reaches 174); apps/unknown-questions.ts:60:81 (in `anyValue`, reaches 174); apps/unknown-questions.ts:91:82 (in `elementAt`, reaches 174); apps/field-path-project.ts:78:10 (in `groupByHead`, reaches 122); apps/group-by-head.ts:41:10 (in `groupByHead`, reaches 122); apps/signature-history.ts:67:10 (reaches 122)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/permission-key.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:realm.1.permissionKey.unshown",
       "k": "realm",
-      "note": "v:apps/permission-key.ts#permissionKey uses a built-in in line 22, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/permission-key.ts#permissionKey uses a built-in in line 22, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 30,
         "end": 998,

@@ -433,9 +433,21 @@
       }
     },
     {
+      "id": "a:realm.1.unshown",
+      "k": "realm",
+      "note": "the source does not show which object, or which member of it, some places write to, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10). The places, with the number of declarations that use what each could change: apps/iterative-json-depth-guard.ts:61:29 (in `exceedsJsonDepth`, reaches 174); apps/json-get-by-path.ts:43:20 (in `getByPathAt`, reaches 174); apps/json-get-by-path.ts:45:26 (in `getByPathAt`, reaches 174); apps/unknown-questions.ts:58:104 (in `ownValue`, reaches 174); apps/unknown-questions.ts:60:81 (in `anyValue`, reaches 174); apps/unknown-questions.ts:91:82 (in `elementAt`, reaches 174); apps/field-path-project.ts:78:10 (in `groupByHead`, reaches 122); apps/group-by-head.ts:41:10 (in `groupByHead`, reaches 122); apps/signature-history.ts:67:10 (reaches 122)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:realm.1.allRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#allRow uses `an index` of some built-in object in line 55, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#allRow uses `an index` of some built-in object in line 55, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 23,
         "end": 2596,
@@ -447,7 +459,7 @@
     {
       "id": "a:realm.1.catchRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#catchRow uses `an index` of some built-in object in line 48, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#catchRow uses `an index` of some built-in object in line 48, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 25,
         "end": 2224,
@@ -459,7 +471,7 @@
     {
       "id": "a:realm.1.catchTagRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#catchTagRow uses `an index` of some built-in object in line 46, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#catchTagRow uses `an index` of some built-in object in line 46, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 28,
         "end": 2097,
@@ -471,7 +483,7 @@
     {
       "id": "a:realm.1.failRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#failRow uses `an index` of some built-in object in line 36, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#failRow uses `an index` of some built-in object in line 36, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 24,
         "end": 1607,
@@ -483,7 +495,7 @@
     {
       "id": "a:realm.1.flatMapRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#flatMapRow uses `an index` of some built-in object in line 43, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#flatMapRow uses `an index` of some built-in object in line 43, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 27,
         "end": 1948,
@@ -495,7 +507,7 @@
     {
       "id": "a:realm.1.genRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#genRow uses `an index` of some built-in object in line 58, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#genRow uses `an index` of some built-in object in line 58, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 23,
         "end": 2854,
@@ -507,7 +519,7 @@
     {
       "id": "a:realm.1.lookup.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#lookup uses `an index` of some built-in object in line 29, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#lookup uses `an index` of some built-in object in line 29, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 23,
         "end": 1393,
@@ -519,7 +531,7 @@
     {
       "id": "a:realm.1.mapRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#mapRow uses `an index` of some built-in object in line 40, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#mapRow uses `an index` of some built-in object in line 40, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 23,
         "end": 1808,
@@ -531,7 +543,7 @@
     {
       "id": "a:realm.1.optionRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#optionRow uses `an index` of some built-in object in line 52, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#optionRow uses `an index` of some built-in object in line 52, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 26,
         "end": 2453,
@@ -543,7 +555,7 @@
     {
       "id": "a:realm.1.resultRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#resultRow uses `an index` of some built-in object in line 50, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#resultRow uses `an index` of some built-in object in line 50, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 26,
         "end": 2345,
@@ -555,7 +567,7 @@
     {
       "id": "a:realm.1.succeedRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#succeedRow uses `an index` of some built-in object in line 34, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#succeedRow uses `an index` of some built-in object in line 34, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 27,
         "end": 1476,
@@ -567,7 +579,7 @@
     {
       "id": "a:realm.1.syncRow.unshown",
       "k": "realm",
-      "note": "v:apps/workflow-effect-rows.ts#syncRow uses `an index` of some built-in object in line 38, which the program could change at apps/iterative-json-depth-guard.ts:61:29 (reaches 174), apps/json-get-by-path.ts:43:20 (reaches 174), apps/json-get-by-path.ts:45:26 (reaches 174), apps/unknown-questions.ts:58:104 (reaches 174), apps/unknown-questions.ts:60:81 (reaches 174), and 4 more: the source does not show which object, or which member of it, is written there, and it is assumed to be none of the library (a key can also be `constructor` or `__proto__`) (spec 007 §10)",
+      "note": "v:apps/workflow-effect-rows.ts#syncRow uses `an index` of some built-in object in line 38, which a place in a:realm.1.unshown could change (spec 007 §10)",
       "span": {
         "column": 24,
         "end": 1694,
