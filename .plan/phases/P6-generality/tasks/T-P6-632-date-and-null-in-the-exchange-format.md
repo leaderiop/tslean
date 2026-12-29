@@ -3,7 +3,7 @@ id: T-P6-632
 title: "The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T15:57Z
 size: L
@@ -116,3 +116,24 @@ In the trial run of T-P6-314, 47 of the 67 values of tempo that go end to end we
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T18:25Z · obj-O7-rev-421 · claimed → review
+`Date` and `null` cross between Node and the model. **86 of the 112 end-to-end values are compared and equal (it was 41): 60 of 75 functions, 26 of 37 constants. No value differs in any zone.**
+
+| Library | Functions | equal, before → now | weak | only threw | outside | not run | Constants equal |
+|---|---|---|---|---|---|---|---|
+| std-semver | 13 | 9 → 8 | 2 | 0 | 3 | 0 | 16 of 16 |
+| tempo | 58 | 3 → 48 | 1 | 2 | 6 | 1 | 8 of 9 |
+| zod | 4 | 3 → 4 | 0 | 0 | 0 | 0 | 2 of 12 |
+
+Every value is in `against-node.md` by name.
+- **The cases of these functions in UTC:** 62748, of which 25615 gave an equal value, 16489 threw on both sides and 20644 are outside the model. A third is outside, so "compared" is no statement about those inputs. `diffHours` gave only 2 different answers.
+- **Weak, not counted** (the line was committed before it was applied): `formatComparator` (2 equal values), `isWildcard` (632 equal values, all one answer), `fixedLengthByOffset` (26 equal values, 4 answers). std-semver falls from 9 to 8 by this line.
+- **Only threw:** `isFuture` and `isPast` of tempo.
+- **Inputs of the library's own:** `own-calls.ts` records what the library's tests pass. No clock ends the recording, and a test gets only those modules of Node that compute (both after the reviewer read ahead).
+- **Zones:** UTC, `Europe/Paris` and `Asia/Kolkata`, each in a process of its own.
+- **Hand mutants:** 28 of 28 killed, before the last rebase and before the repair of `own-calls.ts`. The two new rows of that repair are red with the old recorder.
+- **DRT mutation:** the 44 results whose program changed were run again (`--scope program`): 717 mutants, 672 killed, 0 survived, 38 equivalent, 5 outside only, 2 unreachable, 0 errors. No status moved. The other 673 results were measured before this change of the harness, so the full run (`--all`) is open.
+- **Corpus:** 229 of 229 functions compared, and `pr.json` is unchanged. In `JsonKeys` and `JsonParse` the codecs for a record with a nullable field are new.
+- **Tests of others that changed:** `drt.test.ts`, `oracle.test.ts`, `no-codec-agreement.test.ts` and `value-printer.test.ts` expected that `null` is refused or named the old message; `mutation-expr-s01.test.ts` had an opaque type without `origin`.
+- **Not run:** `pnpm check`; the suites of `tsir`, `drt` and `translate` as a whole since the rebase (before it, their failures were sorted, and the files concerned are green now).
