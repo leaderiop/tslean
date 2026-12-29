@@ -86,3 +86,4 @@ It needs the file itself. `"files": ["b"]` with a `b.ts` or `b.js` on disk loads
 - The front suite of the joint gate was red: the loader now asks `parseConfig` for every project, and `SWEEP` did not list it for `panic-classes` and `panic`. Both rows have it, first, as in the trace.
 - **What a panic there does.** The answer is lost and the project opens as before this task. No declaration is read from the answer, so the sweep finds the same program. A project that lists a file without an ending is then opened by TypeScript, whose process ends: the extraction throws, no program comes back. It is not accepted, but it has no `TSL-E003` then. New row in `project.test.ts`.
 - **Run:** `project`, `lower-panic-fixtures`, `lower-panic-queries`: 249 tests green. No source changed.
+- A second red of that run: the referenced project of the row about references wrote its `tsconfig.json` by hand. It uses `programConfig` now (`program-config.test.ts`).

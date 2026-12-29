@@ -127,7 +127,7 @@ describe("TypeScript project loader", () => {
     })
 
     it("is refused in a project with references, and does no harm in the list of a referenced one, which TypeScript does not read", () => {
-      const library = { "lib/": "", "lib/tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, composite: true, types: [], module: "esnext", moduleResolution: "bundler" }, files: ["x.ts", "b"] }), "lib/x.ts": "export const x = 1\n", "lib/b": SOURCE }
+      const library = { "lib/": "", "lib/tsconfig.json": programConfig({ compilerOptions: { strict: true, composite: true, types: [], module: "esnext", moduleResolution: "bundler" }, files: ["x.ts", "b"] }), "lib/x.ts": "export const x = 1\n", "lib/b": SOURCE }
       const references = [{ path: "./lib" }]
       expect(opened({ ...library, b: SOURCE }, { files: ["src/input.ts", "b"], references })).toBe("TSL-E003 tsconfig.json: b")
       expect(opened({ ...library, "a.ts": 'import { x } from "./lib/x"\nexport const a: number = x\n' }, { files: ["a.ts"], references })).toEqual({ files: ["a.ts", "lib/x.ts"], errors: [] })
