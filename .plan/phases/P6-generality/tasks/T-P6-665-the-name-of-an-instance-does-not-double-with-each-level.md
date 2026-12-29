@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/deep-types-cost.test.ts"
+  - "packages/tsir/src/shared-types.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
@@ -36,6 +37,8 @@ export function f(t: T, n: number): number { return n }
 ```
 Measured by the reviewer on 71ddd7b25: 0.15 s at 12 levels, 0.6 s at 16, 2.4 s at 18, twice as much for each level, so at 30 levels it does not end. One function grows in the count of all calls: 696 at 7 levels, 98,162 at 14, in `mono.ts`. By reading, `instanceKey` writes the whole names of the arguments into the name of an instance, so the name is 2^n long. The same chain with a tuple in the place of the record stays at 0.15 s, for a shared tuple has a digest (`shared-types.ts`).
 
+**A library type with several arguments does the same** (measured by obj-O7 on 71ddd7b25, `T1 = Effect.Effect<T0, T0>` and so on): 1.5 s at 8 levels, 2.0 s at 12, 5.1 s at 15; `Result.Result<T0, T0>` 1.4 s at 12 and 3.3 s at 15. `isShareable` (`packages/tsir/src/shared-types.ts`) knows only tuples and functions, so such a type is walked and written along each path. A map cannot double, for its key is a string, a number or a boolean (TSL-E113); nested `Exit` is refused (TSL-E401).
+
 No wrong result, and no real program is known to show it.
 
 ## Instructions
@@ -44,10 +47,11 @@ No wrong result, and no real program is known to show it.
 3. Two instances never get the same name: a clash is refused, not resolved in silence. A row makes one.
 4. A name that is short today stays as it is, so that no golden moves without need.
 5. Look at every other place that writes a type out in full: the output on the screen, the messages, the TSIR, the Lean text, the source maps. Else the doubling only moves there.
+6. A library type with several arguments becomes a type that can double, for the walks and for the written form. The second changes what a TSIR file can hold: read `openSharedTypes` and `closeSharedTypes` first, and the schema.
 
 ## Acceptance criteria
 - [ ] The measurement of step 1 is in the handoff log
-- [ ] `deep-types-cost.test.ts` has a chain of generic records, for an interface, a class and a union, and no function goes along each path; 30 levels end
+- [ ] `deep-types-cost.test.ts` has a chain of generic records, for an interface, a class, a union and `Effect`, and no function goes along each path; 30 levels end
 - [ ] A clash of two names is refused, with a row
 - [ ] None of the 739 programs changes, or each change is named with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
