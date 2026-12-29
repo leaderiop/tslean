@@ -3,7 +3,7 @@ id: T-P6-528
 title: "The guard refuses a test row that takes any failure of the model; the last three files name theirs"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T12:37Z
 size: S
@@ -49,3 +49,15 @@ Every row that expects the model to stop names the failure, and a new row that d
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T14:39Z · obj-O9 · claimed → review
+- Head: 14632dd00 on `tsl/T-P6-528`, on main's 6273316a0. The checks ran at c24ba1108: the range-diff is "=", and only plan commits lie between the bases.
+- Did:
+  1. The three places in `flow-conversions`, and those in `element-of-narrowed-unknown` and `recursive-function-given-to-another` name `unsupported`, which is what Lean gives.
+  2. `support/union-answers.ts` had the pattern `.model _` as an answer. It names `unsupported` now, and any other failure is "another failure". Its tests are `contradicting-constants`.
+  3. The guard refuses the pattern and the word without a name in every TypeScript file of `packages/translate/test` and `packages/drt/test`, fixtures aside. Five planted forms are seen.
+  4. `modelFails` needs a name in its type. So `value-printer.test.ts` is no exception either; the guard's own file, which plants the forms, is the only one.
+- Red with another failure: with `nonIntegral` in place of `unsupported` at every converted place, 12 tests of the four files fail, with 110 guards that do not hold.
+- Checks: `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (7 paths) and `affected-tests` exit 0. In the last, the three cases of `evaluate-decision.differential.test.ts` fail as the listed known failures. No full check was run (§9.2).
+- Deviations: `support/union-answers.ts` was added to `touches`.
+- Next: review by a868d9042a7000864, then a7951d5ea849e3dc6 lands it.
