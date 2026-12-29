@@ -26,7 +26,8 @@ export const noteInto = (folder) => `--import=${import.meta.url.split("?")[0]}?i
 /** Only a request that cannot be asked again throws this. */
 class None extends Error {}
 
-/** The text of `value` as a program can see it: the order of its keys, `undefined` and `-0`, and which objects are the same one. Throws where a text cannot say it. */
+/** The text of `value` as a program can see it: the order of its keys and of the entries of a `Map` or a `Set`, `undefined` and `-0`, and which objects are the same one. No two kinds
+ * begin alike, so a map is never the text of an object with the same entries. Throws where a text cannot say it. */
 export function canonicalText(value, say = (text) => text) {
   const seen = new Map()
   const text = (each) => {
@@ -38,14 +39,19 @@ export function canonicalText(value, say = (text) => text) {
     if (seen.has(each)) return `#${seen.get(each)}`
     seen.set(each, seen.size)
     if (Object.getOwnPropertySymbols(each).length > 0) throw new None("its result holds a key that is a symbol")
+    const proto = Object.getPrototypeOf(each)
+    if (proto === Map.prototype || proto === Set.prototype) {
+      if (Object.getOwnPropertyNames(each).length > 0) throw new None("its result holds a collection with keys of its own")
+      return proto === Map.prototype ? `Map(${[...each].map(([key, held]) => `${text(key)}=>${text(held)}`).join()})` : `Set(${[...each].map(text).join()})`
+    }
     const list = Array.isArray(each)
-    if (![list ? Array.prototype : Object.prototype, null].includes(Object.getPrototypeOf(each))) throw new None(`its result holds a ${each.constructor?.name ?? "class"}`)
+    if (![list ? Array.prototype : Object.prototype, null].includes(proto)) throw new None(`its result holds a ${each.constructor?.name ?? "class"}`)
     const own = Object.entries(Object.getOwnPropertyDescriptors(each))
     const parts = own.map(([key, { value: held, get, enumerable }]) => {
       if (get !== undefined || (!enumerable && !(list && key === "length"))) throw new None(`its result holds the hidden key ${key}`)
       return `${JSON.stringify(say(key))}:${text(held)}`
     })
-    return `${list ? "[" : Object.getPrototypeOf(each) === null ? "null{" : "{"}${parts.join()}}`
+    return `${list ? "[" : proto === null ? "null{" : "{"}${parts.join()}}`
   }
   return text(value)
 }

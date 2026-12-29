@@ -109,15 +109,40 @@ describe("the text of a result", () => {
     expect(canonicalText({ a: [1, "x"], b: { c: true } })).toBe(canonicalText({ a: [1, "x"], b: { c: true } }))
   })
 
+  it("tells a map and a set from every other value with the same content, and one order of their entries from another (T-P6-667)", () => {
+    const [x, y] = [{ a: 1 }, { a: 1 }]
+    const values: readonly unknown[] = [
+      {}, [], new Map(), new Set(), "Map()", "Set()", { a: 1 }, [["a", 1]], ["a"], ["a", 1], new Map([["a", 1]]), new Set(["a"]), new Set([["a", 1]]), new Set(["a", 1]), new Set([1, "a"]), { 0: "a" }, new Map([[0, "a"]]), new Map([["0", "a"]]),
+      new Map([["a", 1], ["b", 2]]), new Map([["b", 2], ["a", 1]]), new Map([["a", undefined]]), new Map([["a", new Map([["b", 2]])]]), new Map([["a", { b: 2 }]]), new Map([["a=>1,b", 2]]),
+      new Map([["k", x], ["l", x]]), new Map([["k", x], ["l", y]]), new Map([[x, x]]), new Map([[x, y]]), new Set([x, y]), [x, new Set([x])], [x, new Set([y])],
+    ]
+    expect(new Set(values.map((value) => canonicalText(value))).size).toBe(values.length)
+    const listed = (): unknown => ({ exports: new Map([["a.ts", new Map([["f", "g"]])]]), plain: new Set(["t:a.ts#A"]) })
+    expect(canonicalText(listed())).toBe(canonicalText(listed()))
+    expect(canonicalText(new Map([["/here/a.ts", new Set(["/here/b.ts"])]]), (text) => text.replace("/here", "<root>"))).toBe('Map("<root>/a.ts"=>Set("<root>/b.ts"))')
+  })
+
   it("ends with an object that holds itself", () => {
     const loop: { self?: unknown } = {}
     loop.self = loop
     expect(canonicalText(loop)).toBe('{"self":#0}')
+    const map = new Map<string, unknown>()
+    const set = new Set<unknown>([map])
+    map.set("own", map).set("set", set)
+    expect(canonicalText(map)).toBe('Map("own"=>#0,"set"=>Set(#0))')
   })
 
   it.each<[string, unknown]>([
     ["a function", { f: () => 1 }],
-    ["a map", { m: new Map() }],
+    ["a class that is a map", { m: new (class Own extends Map {})() }],
+    ["a class that is a set", new Set([new (class Own extends Set {})()])],
+    ["a map with a key of its own", Object.assign(new Map(), { own: 1 })],
+    ["a set with a hidden key", Object.defineProperty(new Set(), "own", { value: 1 })],
+    ["a map with a key of its own that is a symbol", Object.assign(new Map(), { [Symbol("s")]: 1 })],
+    ["a weak map", { m: new WeakMap() }],
+    ["a function in a map", new Map([["f", () => 1]])],
+    ["a date that is a key", new Map([[new Date(0), 1]])],
+    ["a class in a set", new Set([new (class Own {})()])],
     ["a class", new (class Own {})()],
     ["a date", { d: new Date(0) }],
     ["a symbol", { s: Symbol("s") }],
