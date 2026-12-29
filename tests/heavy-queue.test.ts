@@ -67,6 +67,15 @@ const alive = (pid: number) => {
   }
 }
 
+/** For a `finally`: ends the process group. A group that is gone already is no error here, which would hide the one that came first. */
+const endGroup = (group: number) => {
+  try {
+    process.kill(-group, "SIGKILL")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+  }
+}
+
 /** A command that logs `in <label>`, waits for the file `go-<label>`, and logs `out <label>`. */
 const step = (label: string) => ["sh", "-c", `echo "in ${label}" >> "${dir}/log"; while [ ! -e "${dir}/go-${label}" ]; do sleep 0.02; done; echo "out ${label}" >> "${dir}/log"`]
 const go = (label: string) => writeFileSync(path.join(dir, `go-${label}`), "")
@@ -262,7 +271,7 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
       expect(ownerProvablyDead({ ...owner, group: undefined })).toBe(true)
       expect(ownerProvablyDead({ ...owner, groupStart: "Thu Jan  1 00:00:00 1970" }), "the group number belongs to another process").toBe(true)
     } finally {
-      process.kill(-group.pid!, "SIGKILL")
+      endGroup(group.pid!)
       await exited(group)
     }
     await until(() => expect(ownerProvablyDead(owner)).toBe(true))
@@ -282,7 +291,7 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
       expect(alive(-group), "its child is not").toBe(true)
       expect(ownerProvablyDead(owner)).toBe(false)
     } finally {
-      process.kill(-group, "SIGKILL")
+      endGroup(group)
     }
     await until(() => expect(ownerProvablyDead(owner)).toBe(true))
   })
@@ -337,12 +346,14 @@ describe("one queue for callers in different time zones", () => {
   }, 60_000)
   it("the command group of a killed run keeps the slot too", async () => {
     const holder = await acquireSlot({ dir: slots, kind: "full" })
-    const child = start([...full, "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"], { TZ: "Asia/Tokyo" })
+    const child = start([...full, "sh", "-c", `trap '' TERM; echo > "${dir}/deaf"; while :; do sleep 0.1; done`], { TZ: "Asia/Tokyo" })
     await until(() => expect(names("wait-")).toHaveLength(1))
     // Start times have a resolution of 1 s: the command has to start in a later second than heavy.mjs itself.
     await new Promise((resolve) => setTimeout(resolve, 1500))
     holder.release()
     await until(() => expect(recorded().group).toBeGreaterThan(1))
+    // The group is known before its shell has run a line: without its trap the TERM of the watchdog would end it.
+    await until(() => expect(existsSync(path.join(dir, "deaf"))).toBe(true))
     const { group, groupStart, procStart } = recorded()
     try {
       expect(groupStart).not.toBe(procStart)
@@ -353,7 +364,7 @@ describe("one queue for callers in different time zones", () => {
       expect(alive(group)).toBe(true)
       expect(names("slot-")).toEqual(["slot-full-0"])
     } finally {
-      process.kill(-group, "SIGKILL")
+      endGroup(group)
     }
   }, 60_000)
   it("ps gets a fixed locale and zone, whatever the caller has", () => {

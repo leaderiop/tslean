@@ -3,7 +3,7 @@ id: T-P6-655
 title: "The test of the killed run waits until its command ignores TERM, and says its first error"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-29T19:55Z
 size: S
@@ -34,8 +34,19 @@ The test knows the command's group as soon as heavy.mjs has written it down. The
 3. Look for the same pattern in the other rows of the file.
 
 ## Acceptance criteria
-- [ ] With a sleep before the trap the old row is red as on main, and the new one is green
-- [ ] An assertion that fails in the row is the error that the run says
-- [ ] The handoff names the other rows that end a group or trap a signal
+- [x] With a sleep before the trap the old row is red as on main, and the new one is green
+- [x] An assertion that fails in the row is the error that the run says
+- [x] The handoff names the other rows that end a group or trap a signal
 
 ## Handoff log
+
+### 2026-12-29T19:56Z · obj-O3 (a091-successor-2) · claimed → review
+- **Did:** the shell writes `deaf` after its trap, and the test waits for that file before it kills the owner. `endGroup` ends a group in a `finally`; a group that is gone already (`ESRCH`, only that) is no error there. The two other rows with such a `finally` use it too.
+- **Red before:** `sleep 1` in front of the trap, on main's file: `kill ESRCH` at line 356, as in the full check of 5acbcf600. The same sleep in the new row: green. The new row with the sleep and without its wait: `expected false to be true` at `expect(alive(group))`, so the first error is the one that is said.
+- **The rows of the file that trap a signal or end a group:**
+  - "a command that ignores TERM is killed": writes its pid after the trap and waits for it. Sound.
+  - "passes SIGTERM, SIGINT and SIGHUP to the whole process group": writes its file when both processes listen. Sound.
+  - "SIGKILL of a running heavy.mjs ends its command": traps nothing. Sound.
+  - "a slot whose owner is dead" and "a command group whose leader has ended": the group cannot be gone before the `finally`, but the line could hide an error. Now `endGroup`.
+- **A limit that stays:** the watchdog sends KILL 10 s after TERM. If `--status` took longer than that, the row would be red; it did not in any run here.
+- **Ran:** the whole file 43 of 43, `check-test-types` ok. **Not run:** the gate, `pnpm check`.
