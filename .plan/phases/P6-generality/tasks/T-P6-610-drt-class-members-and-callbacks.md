@@ -158,6 +158,15 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 ### 2026-12-29T18:26Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.reports/tsl/verify/report.json`: the command of §7 writes it together with the digest. Found by ab8aa09ce4c03d8c2.
 
+### 2026-12-29T18:29Z · obj-O1-rev-262 · second look at 6a5e459ea, `done` stays
+- Why: check-step 86 was red on 27f02a7a5. In my first review I had not run it; the static steps of the gate are run on every head from now on.
+- Read: the five commits after 750e27a7e. The report of the mutants, the parser of ids in `drt-corpus.ts`, the line in `SPAWNING_TESTS`, the three tests of refusals (the row of T-VAL-06 asks for a function inside a list, which is still refused on both sides; a new row shows that a function as a parameter is drawn), and the digest of the corpus report.
+- drt-mutation: reviewer sampled 103 of 717 on f1fe0010c: the 53 results that were written again, and 50 others with all 5 outside only and both unreachable among them; every survivor is in the 53. 58 killed, 38 equivalent, 5 outside only, 2 unreachable: each as in the report before this task and in the new one. No mutant that was killed is missed. The commits after f1fe0010c change tests, the corpus report and its digest only.
+- The corpus report: made by me on 284448c61, it has the bytes of the committed one, and so has its digest. Against the report of `main` six leaves differ, all of `Directory.findUser` and `SignatureHistory.signaturesFor`, which are "compared: itself" and were "through".
+- Ran: the static steps on 284448c61 and on 6a5e459ea, green (step 86 included); the rows of T-VAL-06 on 100b7e41c, 4 of 4.
+- The suites, run by the author: translate, tsir and drt whole, 518 files, 9090 passed, 1 skipped (begun on f1fe0010c; the two files of translate that 100b7e41c repairs were run again after it, and pass here too); cli whole, 87 files, 2420 passed and one red, the digest that 284448c61 renews. I ran that test on 284448c61: green.
+- **Not run before the landing: the other 614 mutants.** `drt-mutation --check-fresh --scope program` says that all 717 results are older than a change of an input that all share. This departs from PROTOCOL §9. The coordinator decided it (2026-12-29): one run with `--all` on `main` after the landing, by obj-O1-rev-262, which covers the tasks that land beside this one too. Its result is recorded here. A verdict that is worse than in the report goes to the coordinator at once, and this task is then repaired or taken back.
+
 ### 2026-12-29T19:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `support/throw-free.ts`, `throw-free-compared.test.ts` and its fixture: the gate of the landing (check `throw-free`) showed that this comparison calls a method or a get accessor without an object, and that it does not find the Lean text of a member of a class. T-P6-528 holds `support/throw-free.ts` too.
 
