@@ -87,3 +87,16 @@ The verdict is right, only the location is missing: no false claim.
 - Evidence: branch `tsl/T-P6-345`, b387a1d2f
 - Open: none
 - Next: the reviewer, at b387a1d2f.
+
+### 2026-12-29 obj-O9: the second review (three points at b387a1d2f)
+- Did: `∃ s,` and `∀ x,` bind up to the comma. A short name that nothing opens names no function (it is Lean's, or another file's); an `open` over lines is read, and the name of the theorem opens what is above it. More words that bind are read, a `where` below the proof too; the label of an argument or of a field is no use.
+- Acceptance: `npx vitest run packages/cli/test/locate-quoted-name.test.ts` → exit 0, 137 rows; with the five neighbour files 321. Types 0; own checks all 0. The reviewer's program over the 1,248 declarations of proof/TsLeanProofs: 45 lacked a function before, 0 now. Rows changed because the review changed the rule: a short name without `open` gives none; the rows that wrote one so have an `open` now. `pnpm check` not run (§9.2).
+- Tree: 6ca11f1433d74246d10e94ad3c57a74a7c3c542b
+- Baseline-only: no
+- Probes: 35 mutants by hand of the new code; five lived, which gave three rows and took away two conditions.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch `tsl/T-P6-345`, 7eaf9f389
+- Deviations: `(plain : T)` in a statement stays a use: it is a type ascription; as a binder it is read after `fun`, `∀` and in the parameters.
+- Open: none; names that another proof file declares are not seen (said in the code).
+- Next: the reviewer, at 7eaf9f389.
