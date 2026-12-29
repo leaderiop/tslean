@@ -539,15 +539,16 @@ const describeOwn = Object.getOwnPropertyDescriptor
 const noObject = Object.prototype
 // The number of the answer of a function that is handed in, by its arguments (handed.ts). It is loaded before the module.
 let handedOver
+let ANSWERS
 const SHOWN_CALLS = 4
 const other = { number: (x) => x + 1, string: (x) => x + "!", boolean: (x) => !x }
 // The function that gives these answers. What it writes, it writes after it has read its arguments.
 const functionOf = ({ param, arity, takes, optional, writes }, answers, also, got, misfits) => optional && answers === undefined ? undefined : (...given) => {
   let answer = answers
   if (takes !== null) {
-    const call = handedOver(takes, arity === null, given)
+    const call = handedOver(takes, arity === null, answers[ANSWERS], given)
     const turn = also === "read-more" && arity !== null && given.length > arity ? 1 : 0
-    answer = answers[(call.answer + turn) % answers.length]
+    answer = answers[(call.answer + turn) % ANSWERS]
     if (got.length < SHOWN_CALLS) got.push("$arg" + param + "(" + call.shown + ")")
     for (const detail of call.misfits) if (misfits.length < MAX_FACTS) misfits.push({ path: "$arg" + param, what: "misfit", detail })
   }
@@ -587,8 +588,10 @@ const pictureOf = (root) => {
   }
   return picture
 }
-// Where two pictures of one object first differ. They have the same rows up to there: a size stands before what it counts.
+// Where two pictures of one object first differ. They have the same rows up to there: a size stands before what it counts. One that is too large only
+// after the call has grown.
 const changedAt = (before, after) => {
+  if (after === undefined) return "<size>"
   const at = before.findIndex(([path, value], i) => after[i][0] !== path || !Object.is(after[i][1], value))
   return at < 0 ? undefined : before[at][0]
 }
@@ -684,8 +687,7 @@ async function drain() {
         }
         if (clockRead) outcome.clockRead = true
         if (call.drops === true && outcome.ok === true && outcome.value !== undefined) outcome = { ...outcome, value: undefined, dropped: true }
-        const after = before === undefined ? undefined : pictureOf(object)
-        const written = after === undefined ? undefined : changedAt(before, after)
+        const written = before === undefined ? undefined : changedAt(before, pictureOf(object))
         if (written !== undefined) erased.push({ path: "$self", what: "written", detail: written })
         if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
         call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
@@ -748,7 +750,9 @@ begins.port1.once("message", () => {
     (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
   )
 })
-const begin = () => begins.port2.postMessage(null)
+const begin = () => const begin = () => begins.port2.postMessage(null)
+if (workerData.handed === undefined) begin()
+else import(workerData.handed.url).then((m) => { handedOver = m.handedOver(workerData.handed.decls); begin() }, (failure) => { loadError = "cannot load " + workerData.handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
 if (workerData.handed === undefined) begin()
 else import(workerData.handed.url).then((m) => { handedOver = m.handedOver(workerData.handed.decls); begin() }, (failure) => { loadError = "cannot load " + workerData.handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
 `

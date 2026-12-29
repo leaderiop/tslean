@@ -114,7 +114,7 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
   })
 
   it("a function that a caller hands in", { timeout: 900000 }, async () => {
-    const OTHER_ARGUMENTS = ["second", "place", "otherField", "list", "order", "shifted", "listed", "optional", "inner", "restOf"]
+    const OTHER_ARGUMENTS = ["second", "place", "otherField", "list", "order", "shifted", "listed", "optional", "inner", "restOf", "sorted", "orTwo"]
     const DEFECTS: Readonly<Record<string, CallSituation>> = {
       joined: "callback", mapped: "callback-reads-more", given: "callback-value-for-void", ...Object.fromEntries(OTHER_ARGUMENTS.map((name) => [name, "callback" as const])),
     }
@@ -137,7 +137,8 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
     const written = ["after", "afterList", "named", "sizes", "through", "Made.constructor", "Made.value"]
     for (const name of written) {
       expect(open[name]!.divergences, name).toBeGreaterThan(0)
-      expect(open[name]!.status, name).toEqual(["confirmed"])
+      // An object that is in a list twice is written before the second call, which then gets another answer too: a difference of its own.
+      expect(new Set(open[name]!.status), name).toEqual(new Set(["confirmed"]))
       expect(open[name]!.called, name).toContain(CALL_SITUATIONS["callback-writes"])
     }
     expect(open["passed"]!.called).toContain(CALL_SITUATIONS["callback-reads-more"])

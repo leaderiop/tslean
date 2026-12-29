@@ -52,6 +52,9 @@ describe("aliases: equal objects of a case are one object in every second Node c
   it("a function that is not there is in no situation (T-P6-610)", () => {
     const fn = { ...fnOf([{ k: "option", some: num, none: "undef" }]), callbacks: [{ param: 0, arity: 1, takes: null, drops: true, optional: true, objects: true, writes: [{ arg: 0 }] }] } as unknown as DrtFunction
     expect([called(fn, [1], 2).situations, called(fn, [undefined], 2).situations]).toEqual([["callback", "callback-value-for-void", "callback-writes"], []])
+    // One with no argument to go by has one answer, so it cannot give another.
+    const reads = (takes: unknown) => called({ ...fn, callbacks: [{ ...fn.callbacks![0]!, drops: false, takes }] } as unknown as DrtFunction, [1], 1).situations
+    expect([reads(null), reads([num])]).toEqual([["callback"], ["callback", "callback-reads-more"]])
   })
 
   it("leaves an argument that the declaration writes unshared, inside and beside the others", () => {

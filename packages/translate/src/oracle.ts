@@ -101,8 +101,8 @@ export interface OracleCallback {
   readonly param: number
   /** How many arguments its type shows; `null` for a rest list. */
   readonly arity: number | null
-  /** The types of the arguments, `null` for one with no codec, which decides nothing. The argument of the request is then three answers, and
-   * one number of these arguments picks one (`TsLean.Oracle.callback`). `null`: there is no argument to go by, or no answer that the model
+  /** The types of the arguments, `null` for one with no codec, which decides nothing. The argument of the request is then three answers and a text, and
+   * one number of the text and these arguments picks one (`TsLean.Oracle.callback`). `null`: there is no argument to go by, or no answer that the model
    * sees, and the argument of the request is the one answer. */
   readonly takes: readonly (TsirType | null)[] | null
   /** The type gives no value (`void`): the number that the request holds is what the function gives in Node all the same. */
@@ -412,7 +412,7 @@ function inputOf(type: TsirType, ctx: OracleCtx): Input {
   const drops = resolved(fn.result).k === "void"
   const goesBy = !drops && codecs.some((c) => c !== null)
   const answer: TsirType = drops ? { k: "num" } : fn.result
-  const held: TsirType = goesBy ? { k: "tuple", elems: [answer, answer, answer], readonly: true } : answer
+  const held: TsirType = goesBy ? { k: "tuple", elems: [answer, answer, answer, { k: "str" }], readonly: true } : answer
   const ys = params.length === 0 ? ["(_ : Unit)"] : params.map((_, i) => `y${i}`)
   const answered = (x: string): string => drops ? `pure (TsLean.JsVoid.of ${x})` : !goesBy ? `pure ${x}`
     : `pure (${O}.callback ${x} [${codecs.flatMap((c, i) => (c === null ? [] : [`${c.enc} y${i}`])).join(", ")}])`

@@ -42,7 +42,8 @@ export function digest(h: number, v: TslValue): number {
   }
 }
 
-/** How many answers a request holds for a function that is handed in; `TsLean.Oracle.callback` has as many. */
+/** How many answers a request holds for a function that is handed in; `TsLean.Oracle.callback` has as many. After them it holds a text, the salt: the
+ * number starts from it. Without it two arguments whose numbers have the same rest would share their answer in every case. */
 export const ANSWERS = 3
 
 /** What one call of a function got: the number of its answer, the arguments as a report shows them, and those that are not of their type. */
@@ -70,9 +71,9 @@ export function declsOf(types: readonly TsirType[], codec: ValueCodec): TsirType
 
 /** Reads the calls of functions whose arguments have types of `decls`. `takes`: the types of the arguments, `null` for one that has no codec; the
  * last is that of a rest list when `rest`. */
-export function handedOver(decls: readonly TsirTypeDecl[]): (takes: readonly (TsirType | null)[], rest: boolean, given: readonly unknown[]) => HandedCall {
+export function handedOver(decls: readonly TsirTypeDecl[]): (takes: readonly (TsirType | null)[], rest: boolean, salt: string, given: readonly unknown[]) => HandedCall {
   const codec = valueCodec(typeTable(decls))
-  return (takes, rest, given) => {
+  return (takes, rest, salt, given) => {
     const misfits: string[] = []
     const values = takes.flatMap((type, i): TslValue[] => {
       if (type === null) return []
@@ -82,6 +83,6 @@ export function handedOver(decls: readonly TsirTypeDecl[]): (takes: readonly (Ts
       misfits.push(`argument ${i + 1}${encoded.path.replace(/^\$/, "")}: ${encoded.reason}`)
       return []
     })
-    return { answer: values.reduce(digest, 2166136261) % ANSWERS, shown: values.map((v) => JSON.stringify(reportedJson(v))).join(", "), misfits }
+    return { answer: values.reduce(digest, digest(2166136261, { k: "str", value: salt })) % ANSWERS, shown: values.map((v) => JSON.stringify(reportedJson(v))).join(", "), misfits }
   }
 }

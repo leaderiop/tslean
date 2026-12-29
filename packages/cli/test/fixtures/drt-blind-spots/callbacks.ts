@@ -93,6 +93,10 @@ export const optional = (f: (item: Sized) => string, item: Sized): string => f(i
 export const inner = (f: (box: Boxed) => string, box: Boxed): string => f(box)
 /** The arguments of a function that takes any number of them. */
 export const restOf = (f: (...xs: readonly number[]) => string, a: number, b: number): string => f(a, b)
+/** One of two texts, for the other. */
+export const sorted = (f: (d: "asc" | "desc") => string, d: "asc" | "desc"): string => f(d)
+/** One of two numbers, for the other. */
+export const orTwo = (f: (x: number) => string, x: number): string => f(x > 1 ? 2 : 0)
 
 // Node does something else, and the function cannot tell: both sides agree.
 /** The sign of zero, which the model has not. */

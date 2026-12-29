@@ -498,13 +498,13 @@ partial def digest (h : UInt32) : TslValue → UInt32
   | .variant tag value => digest (textDigest (mix h 15) (JsString.ofString tag)) value
   | .ref _ => mix h 16
 
-/-- What a drawn function answers (T-P6-610): a request holds three answers, and one number of all the arguments picks one, so a call
-with another argument gets another answer in two of three cases. -/
-def callback {ρ : Type} (answers : ρ × ρ × ρ) (args : List TslValue) : ρ :=
-  match args.foldl digest 2166136261 % 3 with
+/-- What a drawn function answers (T-P6-610): a request holds three answers and a text. One number of the text and all the
+arguments picks an answer. The text changes from case to case, so no two calls with other arguments share their answer in every case. -/
+def callback {ρ : Type} (answers : ρ × ρ × ρ × JsString) (args : List TslValue) : ρ :=
+  match args.foldl digest (digest 2166136261 (.str answers.2.2.2)) % 3 with
   | 0 => answers.1
   | 1 => answers.2.1
-  | _ => answers.2.2
+  | _ => answers.2.2.1
 
 /-- A decode failure as an outcome: malformed input is a request error;
 input outside the model is a model failure tagged `input:`. -/

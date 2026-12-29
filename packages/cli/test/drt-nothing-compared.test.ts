@@ -127,7 +127,7 @@ describe("the verdict of a run says how much it compared", () => {
 
   it("what no case shows of a compared function is said once, with every function that it concerns (T-P6-610)", () => {
     const C = "v:a.ts#c"
-    expect(comparedLines(report([ran(A, { notCompared: ["x", "y"] }), ran(C, { notCompared: ["x"] })], []))).toEqual([`drt: not compared in 2 functions: x: ${A}, ${C}`, `drt: not compared in 1 function: y: ${A}`])
+    expect(comparedLines(report([ran(A, { notCompared: ["x", "y"] }), ran(C, { notCompared: ["x"] })], []))).toEqual([`drt: not compared in 2 functions: x: ${C}, ${A}`, `drt: not compared in 1 function: y: ${A}`])
   })
 
   it("what the front end refused is in no number, and a line says how many", () => {

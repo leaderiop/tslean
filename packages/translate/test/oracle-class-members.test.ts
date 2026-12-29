@@ -26,7 +26,8 @@ const fn = (name: string, exported: boolean, params: readonly object[] = [X], ex
 })
 
 const module = (functions: readonly ReturnType<typeof fn>[]): TsirModule =>
-  ({ path, types: ["Rect", "Bare", "Low", "Fail"].map((name) => ({ k: "record", id: `t:${path}#${name}`, name, fields: [{ name: "w", type: NUM, optional: false, readonly: true }], span })), externals: [], assumptions: [], constants: [], functions }) as unknown as TsirModule
+  ({ path, types: ["Rect", "Bare", "Low", "Fail"].map((name) => ({ k: "record", id: `t:${path}#${name}`, name, fields: [{ name: "w", type: NUM, optional: false, readonly: true }], span }))
+    .concat([{ k: "record", id: `t:${path}#Many`, name: "Many", fields: [["n", NUM], ["s", { k: "str" }], ["b", { k: "bool" }], ["in", { k: "array", elem: NUM, readonly: true }]].map(([name, type]) => ({ name: name as string, type: type as typeof NUM, optional: false, readonly: true })), span }]), externals: [], assumptions: [], constants: [], functions }) as unknown as TsirModule
 
 describe("oracle entries of class members (T-P6-49)", () => {
   it("a member of an exported class is not exported; a module function is; neither is refused", () => {
@@ -104,9 +105,10 @@ describe("oracle entries of class members (T-P6-49)", () => {
 describe("a parameter that is a function (T-P6-610)", () => {
   const STR = { k: "str" }
   const RECT = selfOf("Rect").type
+  const MANY = selfOf("Many").type
   const list = (elem: object, readonly: boolean) => ({ k: "array", elem, readonly })
   const f = (params: readonly object[], result: object = STR, more: object = {}) => ({ k: "fn", params, result, throws: null, ...more })
-  const three = (answer: object) => ({ k: "tuple", elems: [answer, answer, answer], readonly: true })
+  const three = (answer: object) => ({ k: "tuple", elems: [answer, answer, answer, STR], readonly: true })
   const BIG = { k: "bigint" }
   const entryOf = (type: object) => translate([module([fn("run", true, [X, { id: "l:f", name: "f", type }])])], { root: DEFAULT_LEAN_ROOT }).oracle[0]!
   const plan = { param: 1, arity: 1, drops: false, optional: false, objects: false, writes: [] }
@@ -121,6 +123,8 @@ describe("a parameter that is a function (T-P6-610)", () => {
     ["a function that gives nothing", f([NUM], { k: "void" }), NUM, { takes: null, drops: true }],
     ["a rest list, and any number of arguments", f([STR, list(NUM, true)], STR, { rest: true }), three(STR), { arity: null, takes: [STR, list(NUM, true)] }],
     ["the objects of a rest list", f([list(RECT, true)], STR, { rest: true }), three(STR), { arity: null, takes: [list(RECT, true)], objects: true }],
+    ["the objects of a list before a rest list", f([list(NUM, true), list(NUM, true)], STR, { rest: true }), three(STR), { arity: null, takes: [list(NUM, true), list(NUM, true)], objects: true }],
+    ["the fields of a record that are a number, a text or a boolean", f([MANY]), three(STR), { takes: [MANY], objects: true, writes: [{ arg: 0, field: "n" }, { arg: 0, field: "s" }, { arg: 0, field: "b" }] }],
     ["a function or undefined, of a number or undefined", { k: "option", some: f([{ k: "option", some: NUM, none: "undef" }]), none: "undef" }, { k: "option", some: three(STR), none: "undef" }, { takes: [{ k: "option", some: NUM, none: "undef" }], optional: true }],
   ] as const)("%s", (_, type, held, more) => {
     const entry = entryOf(type)

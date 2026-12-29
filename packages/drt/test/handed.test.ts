@@ -39,12 +39,12 @@ describe("the number of the arguments", () => {
 
   it("reads each argument at its type, takes a rest list whole, and leaves out an argument with no codec", () => {
     const read = handedOver(declsOf([ref("Item")], codec))
-    const plain = read([ref("Item")], false, [{ n: 1 }])
-    expect(read([ref("Item")], false, [Object.assign(Object.create({ inherited: 1 }) as object, { more: 2, n: 1 }), 5])).toEqual(plain)
+    const plain = read([ref("Item")], false, "", [{ n: 1 }])
+    expect(read([ref("Item")], false, "", [Object.assign(Object.create({ inherited: 1 }) as object, { more: 2, n: 1 }), 5])).toEqual(plain)
     expect(plain).toMatchObject({ shown: '{"rec":[["n",{"int":"1"}]]}', misfits: [] })
-    expect(read([null, NUM], false, [1n, 2])).toEqual(read([NUM], false, [2]))
-    expect(read([NUM, { k: "array", elem: NUM, readonly: true }], true, [1, 2, 3]).shown).toBe('{"int":"1"}, {"arr":[{"int":"2"},{"int":"3"}]}')
-    expect(read([NUM, ref("Item")], false, [1, { n: "x" }]).misfits).toEqual([expect.stringMatching(/^argument 2\.n: /)])
+    expect(read([null, NUM], false, "", [1n, 2])).toEqual(read([NUM], false, "", [2]))
+    expect(read([NUM, { k: "array", elem: NUM, readonly: true }], true, "", [1, 2, 3]).shown).toBe('{"int":"1"}, {"arr":[{"int":"2"},{"int":"3"}]}')
+    expect(read([NUM, ref("Item")], false, "", [1, { n: "x" }]).misfits).toEqual([expect.stringMatching(/^argument 2\.n: /)])
   })
 
   it("needs every declaration that the types reach, and no other", () => {
@@ -53,12 +53,25 @@ describe("the number of the arguments", () => {
   })
 
   it("is not taken when the stack is full: that says nothing of the program", () => {
-    let deep: unknown = { n: 1 }
-    for (let i = 0; i < 200000; i += 1) deep = { n: 1, next: { items: [deep] } }
-    const read = handedOver(decls)
-    let outcome = "a number"
-    try { read([ref("Item")], false, [deep]) } catch (error) { outcome = (error as Error).message }
-    expect(["a number", STACK_LIMIT]).toContain(outcome)
+    const full = { get n() { throw new RangeError(STACK_LIMIT) } }
+    expect(() => handedOver(decls)([ref("Item")], false, "", [full])).toThrow(new RangeError(STACK_LIMIT))
+  })
+
+  it("picks the answers that Lean picks", () => {
+    const read = handedOver([])
+    expect(["", "s", "t"].map((salt) => read([], false, salt, []).answer)).toEqual([1, 0, 1])
+    expect(["", "s", "t"].map((salt) => [0, 1, 2, 3].map((n) => read([NUM, { k: "bool" }], false, salt, [n, true]).answer))).toEqual([[0, 2, 1, 1], [2, 1, 1, 0], [2, 2, 0, 1]])
+  })
+
+  it("starts from the salt: no two arguments share their answer with every one", () => {
+    const LIST: TsirType = { k: "array", elem: NUM, readonly: true }
+    const read = handedOver([])
+    const values = ([[{ k: "str" }, ["asc", "desc", "on", "off", "", "a", "b"]], [NUM, [0, 1, 2, 3, 0.5, NaN, Infinity, -Infinity]], [{ k: "bool" }, [true, false]], [{ k: "null" }, [null]], [{ k: "undef" }, [undefined]], [LIST, [[], [1]]]] as unknown as [TsirType, unknown[]][])
+      .flatMap(([type, all]) => all.map((value) => ({ value, answers: Array.from({ length: 100 }, (_, i) => read([type], false, `s${i}`, [value]).answer) })))
+    for (const [i, a] of values.entries()) {
+      expect(new Set(a.answers), String(a.value)).toEqual(new Set([0, 1, 2]))
+      for (const b of values.slice(i + 1)) expect(a.answers, `${String(a.value)} and ${String(b.value)}`).not.toEqual(b.answers)
+    }
   })
 })
 
@@ -66,11 +79,12 @@ const SOURCE = `
 export const same = (f) => f(1)
 export const wrong = (f) => f("1")
 export const often = (f) => [1, 2, 3, 4, 5, 6].map((x) => f(x))
+export const wrongOften = (f) => Array.from({ length: 12 }, () => f("1"))[0]
 export const more = (f) => f(1, 2)
 export const writes = (f) => { const item = { n: 1, s: "a", b: true, not: undefined }; const xs = [1]; f(item, xs); return [item, xs] }
 export class Cell {
   #hidden = 0
-  constructor(v) { this.v = v; this.map = new Map([["k", { n: 1 }]]); this.set = new Set([1]); this.at = new Date(0); this.self = this; this.f = () => 1; Object.defineProperty(this, "quiet", { value: 1, writable: true, enumerable: false }) }
+  constructor(v) { this.v = v; this.map = new Map([["k", { n: 1 }]]); this.set = new Set([1]); this.at = new Date(0); this.self = this; this.f = () => 1; Object.defineProperty(this, "quiet", { value: 1, writable: true, enumerable: false }); Object.defineProperty(this, "read", { get: () => 1, configurable: true }) }
   reads() { return [this.map.get("k").n, this.set.has(1), this.self.v, this.quiet, this.f()].length }
   own() { this.v += 1; return 1 }
   added() { this.w = 1; return 1 }
@@ -80,8 +94,10 @@ export class Cell {
   inSet() { this.set.add(2); return 1 }
   time() { this.at.setTime(1); return 1 }
   hiddenKey() { this.quiet = 2; return 1 }
+  getter() { Object.defineProperty(this, "read", { get: () => 2 }); return 1 }
   symbol() { this[Symbol.for("s")] = 1; return 1 }
   replaced() { this.map = new Map([["k", { n: 1 }]]); return 1 }
+  grows() { this.list = Array.from({ length: 60000 }, (_, i) => i); this.more = [1]; return 1 }
   throws() { this.v = 9; throw new RangeError("no") }
   async later() { await null; this.v = 9; return 1 }
   privately() { this.#hidden = 1; return this.#hidden }
@@ -101,27 +117,34 @@ describe("in the worker", () => {
     rmSync(dir, { recursive: true, force: true })
   })
   const plan: TsCallback = { param: 0, arity: 1, takes: [NUM], drops: false, optional: false, objects: false, writes: [] }
-  const call = async (exportName: string, more: Partial<TsCall>) => (await runner.run([{ exportName, kind: "function", async: false, args: [["a", "b", "c"]], ...more }]))[0]!
+  const call = async (exportName: string, more: Partial<TsCall>) => (await runner.run([{ exportName, kind: "function", async: false, args: [["a", "b", "c", "salt"]], ...more }]))[0]!
   const values = async (exportName: string, more: Partial<TsCall>) => {
     const outcome = await call(exportName, more)
     return outcome.k === "returned" ? outcome.value : outcome
   }
 
   it("a function gives the answer of its arguments, another one when it gets more and reads them, and the first calls are shown", async () => {
-    const answer = ["a", "b", "c"][handedOver([])([NUM], false, [1]).answer]
+    const answer = ["a", "b", "c"][handedOver([])([NUM], false, "salt", [1]).answer]
     expect(await call("same", { callbacks: [plan] })).toMatchObject({ value: answer, erased: [], got: ['$arg0({"int":"1"})'] })
     expect(await values("more", { callbacks: [plan] })).toBe(answer)
     expect(await values("more", { callbacks: [plan], callbacksAlso: "read-more" })).not.toBe(answer)
     expect(await values("same", { callbacks: [plan], callbacksAlso: "read-more" })).toBe(answer)
-    expect(await values("more", { callbacks: [{ ...plan, arity: null, takes: [{ k: "array", elem: NUM, readonly: true }] }], callbacksAlso: "read-more" })).toBe(["a", "b", "c"][handedOver([])([{ k: "array", elem: NUM, readonly: true }], true, [1, 2]).answer])
+    // The one after the last is the first, never the salt.
+    const salts = [..."abcdefghijkl"]
+    const picked = salts.map((salt) => handedOver([])([NUM], false, salt, [1]).answer)
+    expect(new Set(picked)).toEqual(new Set([0, 1, 2]))
+    expect(await Promise.all(salts.map((salt) => values("more", { args: [["a", "b", "c", salt]], callbacks: [plan], callbacksAlso: "read-more" })))).toEqual(picked.map((n) => ["b", "c", "a"][n]))
+    expect(await values("more", { callbacks: [{ ...plan, arity: null, takes: [{ k: "array", elem: NUM, readonly: true }] }], callbacksAlso: "read-more" })).toBe(["a", "b", "c"][handedOver([])([{ k: "array", elem: NUM, readonly: true }], true, "salt", [1, 2]).answer])
     expect(await call("often", { callbacks: [plan] })).toMatchObject({ got: [1, 2, 3, 4].map((n) => `$arg0({"int":"${n}"})`) })
   })
 
   it("an argument that is not of its type is a difference, whatever the answer, and the report shows the calls", async () => {
     const outcome = await call("wrong", { callbacks: [plan] })
     expect(outcome).toMatchObject({ erased: [{ path: "$arg0", what: "misfit", detail: expect.stringMatching(/^argument 1: /) as string }] })
+    // The first 8 are listed.
+    expect(await call("wrongOften", { callbacks: [plan] })).toMatchObject({ erased: { length: 8 } })
     const fn = { key: "v:m.ts#wrong", params: [{ k: "array", elem: { k: "str" }, readonly: true }], result: { k: "str" }, throws: null, mutatesParams: [] } as unknown as DrtFunction
-    const node = captureNode(fn, { index: 0, request: "", illTyped: false, illTypedReason: null, outside: null, args: [fromJson({ arr: ["a", "b", "c"] })] }, outcome, codec)
+    const node = captureNode(fn, { index: 0, request: "", illTyped: false, illTypedReason: null, outside: null, args: [fromJson({ arr: ["a", "b", "c", "salt"] })] }, outcome, codec)
     expect(describeNode(node)).toMatch(/\[\$arg0: the function that was handed in got an argument that is not of its type \(argument 1: .*\)\] \(it called \$arg0\(\)\)$/)
   })
 
@@ -138,7 +161,7 @@ describe("in the worker", () => {
     }
     const written = (detail: string) => [{ path: "$self", what: "written", detail }]
     expect(await at("reads")).toEqual([])
-    for (const [member, detail] of [["own", ".v"], ["added", "<size>"], ["gone", "<size>"], ["inMap", ".map<value>.n"], ["mapSize", ".map<size>"], ["inSet", ".set<size>"], ["time", ".at<time>"], ["hiddenKey", ".quiet"], ["symbol", "<size>"], ["replaced", ".map"], ["throws", ".v"], ["later", ".v"]] as const) {
+    for (const [member, detail] of [["own", ".v"], ["added", "<size>"], ["gone", "<size>"], ["inMap", ".map<value>.n"], ["mapSize", ".map<size>"], ["inSet", ".set<size>"], ["time", ".at<time>"], ["hiddenKey", ".quiet"], ["getter", ".read"], ["symbol", "<size>"], ["replaced", ".map"], ["grows", "<size>"], ["throws", ".v"], ["later", ".v"]] as const) {
       expect(await at(member), member).toEqual(written(detail))
     }
     // The blind spot of the report: nothing outside the class can see it.

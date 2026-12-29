@@ -227,7 +227,9 @@ def digests : List (String × UInt32) := [
   ("{\"variant\":[\"A\",{\"rec\":[[\"n\",{\"int\":\"1\"}]]}]}", 2758235429)]
 
 #guard digests.all fun (json, number) => (TslValue.fromJsonString json).map (digest 2166136261) == some number
-#guard callback ("a", "b", "c") [] == "b"
-#guard ([.int 0, .int 1, .int 2, .int 3].map fun n => callback (0, 1, 2) [encNum n, encBool true]) == [1, 1, 0, 2]
+-- The text of the request comes first. `handed.test.ts` has the same rows.
+#guard ["", "s", "t"].map (fun salt => callback ("a", "b", "c", JsString.ofString salt) []) == ["b", "a", "b"]
+#guard ["", "s", "t"].map (fun salt => [.int 0, .int 1, .int 2, .int 3].map fun n => callback (0, 1, 2, JsString.ofString salt) [encNum n, encBool true])
+  == [[0, 2, 1, 1], [2, 1, 1, 0], [2, 2, 0, 1]]
 
 end TsLean.Tests.Oracle

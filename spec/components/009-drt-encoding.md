@@ -1422,13 +1422,15 @@ failure, §8.1):
   not safe, or a key that holds `undefined`. Most fractions are outside the
   model; the counts show it.
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
-  a parameter that is a function, or a function or `undefined`, the request holds three answers,
+  a parameter that is a function, or a function or `undefined`, the request holds three answers and a text,
   which are an ordinary value (a tuple). Both sides call the declaration with a function that gives one of them.
-  Which one, a number says that stands for all arguments of the call: each is encoded at its
+  Which one, a number says that stands for the text and all arguments of the call: each argument is encoded at its
   declared type (§1), a rest list as one list, and FNV-1a over 32 bits reads the encodings one after the
   other (`digest` in `packages/drt/src/handed.ts`, `TsLean.Oracle.digest`; one list of numbers in
   `lean/TsLean/Tests/Oracle.lean` holds both). So a call with another argument, another place in a list, another
-  order or another field gets another answer in two of three cases, where the answers differ. What the model holds as one
+  order or another field gets another answer in some cases, in about two of three for most arguments, where the answers differ. The
+  text is there for this: only the rest of the number by three picks the answer, so without a part that is drawn for each case
+  two arguments with one rest (`"asc"` and `"desc"`) would share their answer in every case. What the model holds as one
   has one number: two fractions, the two zeros, and a field that is absent and one that holds
   `undefined`. The order of the keys of a record and what it holds beyond its type have no part in it.
   An argument with no form, such as a `bigint`, is left out; a function with no other argument has one

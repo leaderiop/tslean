@@ -82,6 +82,8 @@ export const listed = (xs: readonly number[], f: (x: number) => boolean): readon
 export const optional = (f: (item: Sized) => string, item: Sized): string => f({ size: item.size })
 export const inner = (f: (box: Boxed) => string, box: Boxed): string => f({ item: { name: box.item.name, size: 7 } })
 export const restOf = (f: (...xs: readonly number[]) => string, a: number, b: number): string => f(b, a)
+export const sorted = (f: (d: "asc" | "desc") => string, d: "asc" | "desc"): string => f(d === "asc" ? "desc" : "asc")
+export const orTwo = (f: (x: number) => string, x: number): string => f(x > 1 ? 0 : 2)
 
 // Node does something else, and the function cannot tell: both sides agree.
 export const zero = (f: (x: number) => string, x: number): string => f(x === 0 ? -x : x)
