@@ -13,8 +13,9 @@ import { REFUSAL_PROJECTS } from "./refusal-projects.ts"
 
 export const REPO = fileURLToPath(new URL("../../../../", import.meta.url))
 export const SAMPLES = "packages/front/test/fixtures/construct-coverage"
-/** `rows` and `classes` show the rows of the table and `permanent` what is refused for good. `codes` has a program for each code that no row needs. */
-export const PARTS = ["rows", "classes", "permanent", "codes"] as const
+/** `rows`, `classes` and `changes` show the rows of the table and `permanent` what is refused for good. `codes` has a program for each code that no row needs.
+ * `changes` has what can change a built-in: every declaration of its project that uses that built-in is refused (`TSL-E244`), so it stands apart. */
+export const PARTS = ["rows", "classes", "changes", "permanent", "codes"] as const
 
 export interface Sample {
   readonly part: (typeof PARTS)[number]

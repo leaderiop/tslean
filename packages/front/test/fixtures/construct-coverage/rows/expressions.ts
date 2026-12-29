@@ -260,8 +260,6 @@ export function dateSetParameter(d: Date): number { return d.setUTCDate(1) }
 export function clockInLoop(n: number): number { let t = 0; for (let i = 0; i < n; i++) t = Date.now(); return t }
 // CallExpression: modelled
 export function mathNamed(k: "min" | "max", a: number, b: number): number { return Math[k](a, b) }
-// CallExpression: refused TSL-E213
-export function mathComputed(k: string, a: number): number { return (Math as unknown as Readonly<Record<string, (n: number) => number>>)[k]!(a) }
 // CallExpression: modelled
 export function hasOwn(x: unknown): boolean { return typeof x === "object" && x !== null && Object.hasOwn(x, "a") }
 // BinaryExpression: modelled

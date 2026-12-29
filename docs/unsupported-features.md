@@ -445,12 +445,12 @@ export function enumConst(): string { return Fixed.A }
 export function libraryConstantOut(): number { return Number.MAX_VALUE }
 export function instanceOf(x: unknown): boolean { return x instanceof Date }
 export function yields(): Generator<number> { return (function* () { yield 1 })() }
-export function mathComputed(k: string, a: number): number { return (Math as unknown as Readonly<Record<string, (n: number) => number>>)[k]!(a) }
 export function catchUses(n: number): string { try { return `${throws(n)}` } catch (e) { return e instanceof Error ? e.message : "" } }
 export function callsMethod(x: Plain): number { return x.half() }
 export function classUsed(n: number): number { return new Fields(n).doubled() }
 export class Calls { readonly a: number = 1; twice(): number { return this.a * 2 } four(): number { return this.twice() + 2 } }
 export class Heritage extends Methods { override twice(): number { return super.twice() } }
+export function mathComputed(k: string, a: number): number { return (Math as unknown as Readonly<Record<string, (n: number) => number>>)[k]!(a) }
 ```
 
 ### TSL-E214: This expression form is outside the verified subset
