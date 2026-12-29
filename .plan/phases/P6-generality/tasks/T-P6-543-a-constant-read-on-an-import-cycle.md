@@ -110,3 +110,16 @@ Node gives `NaN` for `h()`: `b` is `undefined`, for `b.ts` runs before `a.ts` re
 - Mutants by hand: 29 of the changed lines, 28 killed, most of them before the last rows were added. `at > stop` for `at >= stop` stays: there the import that a file stands at is the handing line itself, and the file it loads can be late and is refused.
 - Price: nothing. No TSL-E249 in 729 programs (fixtures, all libraries, qadi) nor in our own packages (21468 declarations).
 - EL-COMP-005 §2.1, EL-COMP-008 and CCR-EL-543 say it.
+
+### 2026-12-29 obj-O1: checked JavaScript, the second finding of a868d9042a7000864, and the move onto f0772791c
+
+- **Moved** onto T-P6-461/497/498 (f0772791c), T-P6-560 and T-P6-592. The state that the reviewer read, f24348868, is 5d9692e28 here. Conflicts: a list line of the panic sweep and the comment in `tests/mutation-scope.test.ts`. No line of the base is lost.
+- **`export default A.x`** (his finding), `I.A.x` and a member of an object that has a name: followed like `import x = A.x`. His program for `at > stop` is a row: that mutant was not equivalent, as I had written above.
+- **`import y = A.x` below the code that uses it**: `y` is undefined there, under ES modules too and without any cycle. Refused.
+- **Checked JavaScript**: `module.exports = require(...)`, and `const c = require(...); exports.x = c.x`, were extracted on a cycle where Node has NaN. A file that names the variables `module` or `exports` is taken like one with `export =`: on a cycle nothing that it hands on is believed. Without a cycle `module.exports = require(...)` stays extracted.
+- **Which kind of modules**: a `.cts` file is CommonJS under `module: esnext` too, so its presence takes the promises of ES modules from the program. A copy above an import counts as made only where all files are CommonJS: under `nodenext`, or with an `.mts` file, the imports may come first.
+- **Not here**: code that writes the exports object of a file without a cycle (`Object.assign(r, { x: 7 })`), false on main too: T-P6-609. A later constant of the same file: the translator refuses it (TSL-E502); 29 shapes of one file were run on main, and none gets a definition in Lean.
+- Rows: 291. Generated programs, now with `export default A.x` and aliases above and below their use, on d44ef3b89: 660 with each kind of modules; 527 go wrong in Node, none is accepted; 454 of the 793 others are extracted.
+- Mutants by hand on d44ef3b89: 45 of 47 killed. The two others showed conditions that another line covers; they are taken out.
+- Price: nothing. No TSL-E249 in 729 programs nor in our own packages (21723 declarations).
+- Open: the recordings, the report and its digest, and the whole front suite, once on the head that lands.

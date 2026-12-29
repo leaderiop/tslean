@@ -360,14 +360,13 @@ function writesExports(adapter: CheckerAdapter, file: SourceFile): boolean {
   const names = namesUsed(file)
   return ["module", "exports"].some((name) => (names.get(name) ?? []).some((node) => {
     const parent = node.parent as (Node & { readonly name?: Node }) | undefined
-    if (objectOf(node) !== undefined || (parent !== undefined && parent.kind !== SyntaxKind.ShorthandPropertyAssignment && same(parent.name, node))) return false
+    if (parent !== undefined && parent.kind !== SyntaxKind.ShorthandPropertyAssignment && same(parent.name, node)) return false
     return !declarationsAt(adapter, node).some((declaration) => LOCALS.has(declaration.kind) && !isAmbient(declaration))
   }))
 }
 
 const LOCALS: ReadonlySet<SyntaxKind> = new Set([...VALUES, ...IMPORTED, SyntaxKind.Parameter])
 function isAmbient(node: Node): boolean {
-  if ((node.getSourceFile() as SourceFile).isDeclarationFile) return true
   for (let at: Node | undefined = node; at !== undefined; at = at.parent) if (has(at, SyntaxKind.DeclareKeyword)) return true
   return false
 }
