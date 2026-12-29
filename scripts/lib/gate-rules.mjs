@@ -44,6 +44,10 @@ export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file) || file === "sp
 /** `vitest.config.ts` when only rows of its list of test files changed (`waitsForStress` in scripts/lib/stress-lane.mjs): 121 of 184 merges. */
 export const CONFIG_ROWS = "vitest.config.ts, rows only"
 
+/** The task files, the trackers and the list of objectives. Not all of .plan/: tests and tools read other files there, PROTOCOL.md and the JSON files. */
+export const PLAN_PATHS = [".plan/phases/", ".plan/TRACKER.md", ".plan/OBJECTIVES.md", ".tasks/epics/", ".tasks/TRACKER.md"]
+export const isTaskFile = (file) => PLAN_PATHS.some((known) => (known.endsWith("/") ? file.startsWith(known) && file.endsWith(".md") : file === known))
+
 const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)
 
 /**
@@ -90,6 +94,12 @@ export const DOCUMENT_READERS = [
   ["spec/process/", named("tests", "check-dod-table")],
   ["spec/subset/", named("tests", "run-check-known-failures")],
 ]
+/**
+ * The tests that read the task files of this repository as they are (T-P6-601), so a change of a task alone can make them red: `scripts/plan-checks.mjs` runs
+ * them. `scripts/check-gate-readers.mjs` is red when the record of another test says that it read one.
+ */
+export const PLAN_READERS = named("tests", "check-plan check-step-10-adapter check-step-10-plan-lint lean-canary unsound-programs-open-tasks")
+
 /**
  * The `script:` steps of the full check: their command, whether it starts Lean, and what they read. No record says what a script reads, so
  * this is from their text. What else they read has no rule and asks for everything: src/, fixtures/apps/, fixtures/assumptions/.
@@ -231,9 +241,9 @@ export const CHECKS = [
     why: "The registers and links of spec/, which code and tests name too, and its change records.",
   },
   {
-    name: "plan-state", first: true, seconds: 5, when: ALWAYS,
-    run: ({ tasks }) => [["node", "scripts/check-plan.mjs", "--touches-diff", ...tasks], vitest("tests/unsound-programs-open-tasks.test.ts")],
-    why: "The diff stays inside the touches of its tasks; no list of open false results names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
+    name: "plan-state", first: true, seconds: 15, when: ALWAYS,
+    run: ({ tasks }) => [["node", "scripts/plan-checks.mjs", "--branch", ...tasks]],
+    why: "The diff stays inside the touches of its tasks; no list of open false results, and no canary, names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },
   {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,

@@ -1,10 +1,12 @@
 /** What a push runs on GitHub (T-P6-601), on real histories of git, and the workflow that asks. */
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import yaml from "js-yaml"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { lastCode, PLAN_CHECKS, runChecks, scopeOf, summaryOf } from "../scripts/ci-scope.mjs"
+import { lastCode, scopeOf, summaryOf } from "../scripts/ci-scope.mjs"
+import { PLAN_READERS } from "../scripts/lib/gate-rules.mjs"
+import { planChecks, runChecks } from "../scripts/plan-checks.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const REPO = path.resolve(import.meta.dirname, "..")
@@ -155,12 +157,30 @@ describe("what the run says", () => {
     const code = commit("src/a.ts")
     commit(TASK)
     commit(".plan/TRACKER.md")
-    expect(lastCode(root)).toBe(`${git("rev-parse", "--short", code)} changes src/a.ts`)
+    expect(lastCode(root)).toBe(`${code.slice(0, 9)} changes src/a.ts`)
     const text = summaryOf({ kind: "plan", why: "w" }, lastCode(root))
     expect(text).toMatch(/^## Plan checks only: the code was NOT checked\n/)
     expect(text).toContain("says nothing about the code")
     expect(text).toContain("changes src/a.ts")
+    // GitHub makes one run for a push, not one for each commit.
+    expect(text).toContain("The run of the push that brought it")
     expect(summaryOf({ kind: "whole", why: "w" }, "")).toMatch(/^## The whole check\n[^]*: w\./)
+  })
+
+  it("the last commit with code is found by the rule of the decision; one that is too old is not named", () => {
+    const tool = commit(".plan/phases/P6/tool.mjs")
+    commit(TASK)
+    expect(lastCode(root)).toBe(`${tool.slice(0, 9)} changes .plan/phases/P6/tool.mjs`)
+    chmodSync(path.join(root, TASK), 0o755)
+    const program = commit()
+    expect(lastCode(root)).toContain(program.slice(0, 9))
+    chmodSync(path.join(root, TASK), 0o644)
+    const text = commit()
+    commit(TASK)
+    expect(lastCode(root)).toContain(text.slice(0, 9))
+    expect(lastCode(root, 2)).toContain(text.slice(0, 9))
+    expect(lastCode(root, 1)).toBeNull()
+    expect(summaryOf({ kind: "plan", why: "w" }, null)).toContain("older than")
   })
 
   it("the command writes the answer and the summary for GitHub, and `whole` without an event", () => {
@@ -173,15 +193,26 @@ describe("what the run says", () => {
     expect(run({ GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: path.join(root, "event.json") }).code).not.toBe(0)
     expect(readFileSync(files.GITHUB_OUTPUT!, "utf8")).toBe("kind=whole\n")
   })
+})
 
-  it("the checks of the plan all run, also after a red one, and each file they name is there", () => {
+describe("the checks of the plan", () => {
+  it("all run, also after a red one, which makes the whole red", () => {
     const say = (code: number) => [process.execPath, "-e", `require("fs").appendFileSync("ran", "${code}"); process.exit(${code})`]
     expect(runChecks([say(0), say(3), say(0)], root)).toBe(1)
     expect(readFileSync(path.join(root, "ran"), "utf8")).toBe("030")
     expect(runChecks([say(0), ["no-such-program"]], root)).toBe(1)
     expect(runChecks([say(0), say(0)], root)).toBe(0)
-    expect(PLAN_CHECKS[0]).toEqual(["node", "scripts/check-plan.mjs", "--check-trackers"])
-    for (const file of PLAN_CHECKS.flat().filter((word) => word.includes("/"))) expect(() => readFileSync(path.join(REPO, file)), file).not.toThrow()
+  })
+
+  it("are the lint and every test that reads the task files; on a branch the trackers may be old", () => {
+    const readers = ["npx", "vitest", "run", ...PLAN_READERS]
+    expect(planChecks()).toEqual([["node", "scripts/check-plan.mjs", "--check-trackers"], readers])
+    expect(planChecks(["T-1", "T-2"])).toEqual([["node", "scripts/check-plan.mjs", "--touches-diff", "T-1", "T-2"], readers])
+    for (const file of PLAN_READERS) expect(existsSync(path.join(REPO, file)), file).toBe(true)
+  })
+
+  it("take no other word", () => {
+    expect(runCommand(process.execPath, [path.join(REPO, "scripts/plan-checks.mjs"), "--brnch"], { cwd: REPO }).code).toBe(2)
   })
 })
 
@@ -196,7 +227,7 @@ describe("check.yml", () => {
     expect(jobs.check).toMatchObject({ needs: "scope", if: "${{ !cancelled() && needs.scope.outputs.kind != 'plan' }}" })
     expect(jobs.check.steps.at(-1)!.run).toBe("pnpm check")
     expect(jobs["plan-only"]).toMatchObject({ needs: "scope", if: "needs.scope.outputs.kind == 'plan'" })
-    expect(jobs["plan-only"].steps.at(-1)!.run).toBe("node scripts/ci-scope.mjs --plan-checks")
+    expect(jobs["plan-only"].steps.at(-1)!.run).toBe("node scripts/plan-checks.mjs")
     for (const job of Object.values(jobs)) expect(job.steps[0]!.with).toMatchObject({ "fetch-depth": 0 })
   })
 

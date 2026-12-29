@@ -88,7 +88,7 @@ describe("the table (T-P6-385)", () => {
     ["ffeb83b91", "T-P6-309", ["packages/translate/test/unsound-programs.test.ts"], "source-rows", "tests/suite-record.test.ts"],
     ["464e4f6f1", "T-P6-258", ["packages/front/test/a.test.ts"], "source-readers", "tests/vitest-projects.test.ts"],
     ["f493a8ad4", "T-P6-363", ["scripts/record-tsir.mjs"], "source-rows", "packages/front/test/receiver-mutation.test.ts"],
-    ["38d7bd4b3", "T-P6-296", ["packages/translate/src/convert.ts"], "plan-state", "tests/unsound-programs-open-tasks.test.ts"],
+    ["38d7bd4b3", "T-P6-296", ["packages/translate/src/convert.ts"], "plan-state", "scripts/plan-checks.mjs"],
     ["38d7bd4b3", "T-P6-363", ["packages/translate/test/a.ts"], "source-readers", "tests/test-tree-purity.test.ts"],
     ["718587e1f", "T-P6-367", ["packages/front/src/extract.ts"], "recorded-tsir", "scripts/record-tsir.mjs"],
     ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-rows", "tests/suite-record.test.ts"],

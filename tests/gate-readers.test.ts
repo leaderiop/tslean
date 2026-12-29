@@ -4,7 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { readLog, testFiles } from "../scripts/lib/test-record.mjs"
-import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { BROKEN_LOG, chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, planLeftOut, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
@@ -211,6 +211,19 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(owed).toMatch(/^check-gate-readers: OWED: 2 test files are named above\. .*a gate that runs them will be red/)
     expect(owed).toContain("Ask now: node scripts/test-record.mjs run tests/a.test.ts tests/b.test.ts, then this check again (3 of 4)")
     expect(owed).not.toContain("ok")
+  })
+
+  it("names a test that reads a task file and is not among the checks of the plan (T-P6-601)", () => {
+    const records = new Map([
+      ["tests/new.test.ts", { looks: ["src/a.ts", ".plan/phases/P6/tasks/T-P6-1.md"] }],
+      ["tests/tracker.test.ts", { looks: [".tasks/TRACKER.md"] }],
+      ["tests/other.test.ts", { looks: [".plan/PROTOCOL.md", ".plan/mutation-scope.json", ".plan/phases/.gitattributes"] }],
+      ["tests/lean-canary.test.ts", { looks: [".plan/phases/P6/tasks/T-P6-1.md"] }],
+      ["tests/load-flakes.test.ts", { looks: [".plan/TRACKER.md"] }],
+    ])
+    expect(planLeftOut(records)).toEqual([{ test: "tests/new.test.ts", file: ".plan/phases/P6/tasks/T-P6-1.md" }, { test: "tests/tracker.test.ts", file: ".tasks/TRACKER.md" }])
+    // The one that was forgotten first: a task that closes made it red, and the plan checks were green.
+    expect(planLeftOut(records, { readers: [] }).map(({ test }) => test)).toContain("tests/lean-canary.test.ts")
   })
 
   it("without records it says that it compared nothing, and is no failure", () => {

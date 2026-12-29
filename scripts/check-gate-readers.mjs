@@ -1,5 +1,6 @@
 /**
- * Does the gate before a merge choose every test file that reads a data file (T-P6-480), or that lists the test files (T-P6-494)?
+ * Does the gate before a merge choose every test file that reads a data file (T-P6-480), or that lists the test files (T-P6-494)? And do the checks of the
+ * plan have every test that reads a task file (T-P6-601)?
  *
  * `scripts/lib/gate-rules.mjs` says which checks a changed path asks for. When a rule for a golden, a report or another data file leaves a
  * reader out, that test can turn red on `main` and no gate has said so. The records of the tests hold what each of them reads (T-P6-374), so
@@ -25,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
-import { DATA_READERS, DOCUMENT_READERS, matchesAny, pick, unknownPaths } from "./lib/gate-rules.mjs"
+import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { committed, git, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
@@ -64,6 +65,13 @@ export function leftOut(tracked, records, { choose = pick, unknown = unknownPath
     return tests.length === 0 ? [] : [{ file, tests }]
   })
 }
+
+/** The tests that read a task file and are not among the checks of the plan: `[{ test, file }]`. A push of tasks alone would be green, and the next one of code red. */
+export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ONLY } = {}) =>
+  [...records].filter(([test]) => !readers.includes(test) && !ignore.has(test)).flatMap(([test, { looks }]) => {
+    const file = looks.find(isTaskFile)
+    return file === undefined ? [] : [{ test, file }]
+  })
 
 /** These look at most test files of a folder, and what they judge there is judged in the gate by something else. */
 export const LISTS_ELSEWHERE = new Map([
@@ -221,8 +229,9 @@ async function main(root, directory, args) {
   for (const { file, tests } of leftOut(git(root, ["ls-files", "-z"]).split("\0").filter(Boolean), records)) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
   const readers = [...byTest].filter(([test, read]) => isRed(test, `reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change. Name it in ${[...new Set(read.map(rowFor))].join(" and in ")}`))
   const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and the gate does not run it when one of them changes. Name its rows that judge them in TEST_LISTERS`))
+  const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
-  const red = readers.length + lists.length
+  const red = readers.length + lists.length + plan.length
   if (red > 0) {
     console.error(`check-gate-readers: ${red} test files. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY or LISTS_ELSEWHERE of this script, with the reason (${compared}).`)
     process.exitCode = 1

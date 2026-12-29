@@ -43,7 +43,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/ci-scope.mjs --plan-checks
+      - run: node scripts/plan-checks.mjs
 
   check:
     runs-on: ubuntu-latest
