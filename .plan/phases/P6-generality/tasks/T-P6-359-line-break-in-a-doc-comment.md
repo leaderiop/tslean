@@ -3,9 +3,9 @@ id: T-P6-359
 title: "A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-29T03:12Z
 size: S
 priority: normal
 depends_on: [T-P6-340]
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/print.ts"
   - "packages/translate/test/line-break-in-a-doc-comment.test.ts"
+  - "packages/translate/test/mutation-emit-print.test.ts"
   - "packages/translate/test/fixtures/line-break-in-a-doc-comment/**"
   - "fixtures/README.md"
 kpis: [TSL-C1]

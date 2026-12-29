@@ -6,9 +6,9 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 203 |
+| `todo` | 202 |
 | `claimed` | 31 |
-| `in-progress` | 5 |
+| `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 12 |
@@ -832,7 +832,7 @@ Sizes: S = 514, M = 450, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `done` | obj-O6 |
-| [T-P6-359](phases/P6-generality/tasks/T-P6-359-line-break-in-a-doc-comment.md) | A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is | translate | S |  | T-P6-340 |  | `todo` | — |
+| [T-P6-359](phases/P6-generality/tasks/T-P6-359-line-break-in-a-doc-comment.md) | A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is | translate | S |  | T-P6-340 |  | `in-progress` | obj-O9 |
 | [T-P6-360](phases/P6-generality/tasks/T-P6-360-split-translate-expr.md) | Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output | translate | L | ★ | T-P6-293 |  | `done` | obj-O2 |
 | [T-P6-361](phases/P6-generality/tasks/T-P6-361-split-front-expr.md) | Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output | front | L | ★ | T-P6-218, T-P6-263, T-P6-293 |  | `done` | wf198-impl-T-P6-361 |
 | [T-P6-362](phases/P6-generality/tasks/T-P6-362-split-model-run.md) | Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result | translate | L | ★ | — |  | `done` | wf198-impl-T-P6-362 |
