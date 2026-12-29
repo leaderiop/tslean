@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/gate-together.mjs"
+  - "tests/gate-together.test.ts"
   - "tests/required-tools.test.ts"
 kpis: []
 adrs: []
