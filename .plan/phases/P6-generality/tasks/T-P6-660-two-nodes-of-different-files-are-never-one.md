@@ -111,4 +111,5 @@ So the recorded programs alone do not find this kind. In the committed test they
 - `npx vitest run packages/front/test/same-node`: 46 passed, exit 0
 - function-through-a-key, keyed-reads-of-the-project, module-state-doubt, ownership-realm, mutation-ownership-params-captures, shown-value, changed-built-in-table, values-of-a-package, `tests/mutation-scope`, `tests/vitest-projects`: 1,663 passed. Run before the last commit, which changes only `same-node.test.ts`
 - `tsc -p packages/tsconfig.json`, `check-test-types.mjs`: exit 0
-- **Open:** the front, translate and cli suites whole. They start after the review's yes, through `suite.mjs`.
+- After the rebase on main bbf75c7fd: both same-node files, `program-config`, `tests/random-numbers` and all `tests/*guard*`: 415 passed. What place 1 brought with it compares no positions in `packages/front/src`
+- **Open:** the front, translate and cli suites whole. By the coordinator's order the gate of landing place 2 runs them, and that counts as the whole run.
