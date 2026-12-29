@@ -15,6 +15,7 @@ touches:
   - "packages/cli/test/oracle-build.test.ts"
   - "packages/translate/test/oracle-process.test.ts"
   - "tests/mutation-runner-calibration.test.ts"
+  - "tests/compare-outputs.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -36,9 +37,12 @@ No test reads a file of another process between its creation and its first line.
 2. Write beside and rename, or wait for the content. No longer limit in place of that.
 3. `lean-wall-reach`: the watcher looks through the processes one by one, with three programs for each. Say what happens when the reader has ended before the watcher comes to it.
 
+4. Added on the coordinator's question which remembered red-alone verdicts still have a cause: `tests/compare-outputs.test.ts` makes a file old by the clock of the process, which is years ahead in a run alone, and `prune` counts by the clock of the files (T-P6-624). The test uses the clock of the files.
+
 ## Acceptance criteria
 - [ ] The four files wait for the content
 - [ ] Each repair is shown with a writer that is slow between the creation and the first line: red before, green after
 - [ ] The handoff lists the tests that were looked at and need nothing
+- [ ] `tests/compare-outputs.test.ts` is green alone
 
 ## Handoff log
