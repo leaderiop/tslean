@@ -3,9 +3,9 @@ id: T-P6-594
 title: 'The recorder knows which file a program behind the wall read, so such a test can be taken from its record'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-29T02:26Z
 size: M
 priority: critical-path
 depends_on: [T-P6-472, T-P6-479]
@@ -14,6 +14,11 @@ touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
   - "tests/test-record.test.ts"
+  - "packages/cli/test/lean-wall.test.ts"
+  - "packages/cli/test/lean-wall-reach.test.ts"
+  - "packages/cli/test/support/walled-library.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
