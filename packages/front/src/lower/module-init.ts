@@ -330,7 +330,9 @@ export interface ModuleInitInputs {
   /** The names that a record type of the program can leave out. */
   readonly absent: ReadonlySet<string>
   /** Where the project puts code on a built-in object, if it does. */
-  readonly foreign?: CodeOnBuiltIn
+  readonly foreign?: CodeOnBuiltIn | undefined
+  /** Where the project writes to an object that Node loads modules with (T-P6-533). */
+  readonly loading?: readonly Node[]
 }
 
 /** Code that the project puts on a built-in object (T-P6-490): it can get the built-in Function. */
@@ -414,6 +416,7 @@ class ModuleInitAnalysis {
   /** What the program opens but the standard library and imported packages: declaration files of the project too. */
   private readonly opened: readonly SourceFile[]
   private readonly foreign: CodeOnBuiltIn | undefined
+  private readonly loading: readonly Node[]
 
   private readonly believesNothing: boolean
 
@@ -430,6 +433,7 @@ class ModuleInitAnalysis {
     this.lowered = inputs.lowered
     this.absent = inputs.absent
     this.foreign = inputs.foreign
+    this.loading = inputs.loading ?? []
     for (const file of projectCode(inputs.sourceFiles)) {
       this.files.set(file.fileName.toLowerCase(), file)
       const rel = relPath(this.repoRoot, file.fileName)
@@ -3215,6 +3219,9 @@ class ModuleInitAnalysis {
       const at = loader !== undefined ? undefined : this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
       if (at !== undefined) loader = { unit, at }
     }
+    // What Node loads later need not be the code that was read (T-P6-533).
+    const loaded = this.loading[0] === undefined ? undefined : { unit: this.unitAround(this.loading[0]), at: this.loading[0] }
+    loader ??= loaded
     if (loader !== undefined) for (const file of this.unitsByFile.keys()) scopes.add(file)
     // Code that builds code reaches the state without a name of it, so no import has to lead there. The names in an import or an `export { … }`
     // are no use of a value: `importsLoader` judged the statement.
@@ -3315,7 +3322,7 @@ class ModuleInitAnalysis {
       const built = everything !== undefined && blanket.has(key) ? spanOf(everything.at, everything.at.getSourceFile() as SourceFile, this.repoRoot) : undefined
       const read = early.get(key)
       const code = read === undefined ? "TSL-E244" : "TSL-E249"
-      const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : received !== undefined ? `: it puts code on a built-in object (${built.file}:${built.line}:${built.column}). Such code can get any object, the built-in Function too, which makes code out of a text, and that can write any object of the program` : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
+      const how = built === undefined ? "" : everything?.visible !== undefined ? this.readUnderAKey(everything.at, `${built.file}:${built.line}:${built.column}`, everything.visible) : showsMembers(everything!.at) !== undefined ? throughAShownMember(showsMembers(everything!.at)!, `${built.file}:${built.line}:${built.column}`) : everything === loaded ? `: it changes an object that Node loads modules with (${built.file}:${built.line}:${built.column}), so a module that is loaded later can be other code` : received !== undefined ? `: it puts code on a built-in object (${built.file}:${built.line}:${built.column}). Such code can get any object, the built-in Function too, which makes code out of a text, and that can write any object of the program` : `: it may build code at run time (${built.file}:${built.line}:${built.column}), which can write any object of the program`
       const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
       const decls = this.declsOf(unit, present)

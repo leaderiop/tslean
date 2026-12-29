@@ -9,8 +9,10 @@ import {
   ANY_PROTOTYPE, ESCAPED, GLOBAL, GLOBAL_FUNCTIONS, GLOBAL_OBJECTS, HANDLERS, MEMBERS, NAMESPACES, OWNERS, SOME, fileOf, hasOwnThis, isAccess, isConstructor, isWritten, mayBeLibrary, memberAround, once,
   answered, prototypesOfPart, running, view,
 } from "./built-in-source.ts"
-import type { BuiltInChange, Part, Source } from "./built-in-source.ts"
+import type { BuiltInChange, Part, Source, View } from "./built-in-source.ts"
 import { isAmbientStatement } from "./module-init.ts"
+import { NODE_GLOBALS, nodeGlobal } from "./node-globals.ts"
+import { isOfNode } from "./node-modules.ts"
 import { children, handedOn, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 /** Which members of built-ins the source of a project can change (T-P6-490, EL-COMP-007 §10).
@@ -33,6 +35,8 @@ export interface Writes {
   readonly changes: readonly BuiltInChange[]
   /** Where the project puts code on a built-in object, which any object can be handed to, the built-in Function too. */
   readonly receiving: readonly Node[]
+  /** Where the project writes to an object that Node provides, or to a prototype that can be one: Node loads modules with them (T-P6-533). */
+  readonly loading: readonly Node[]
   readonly handedOut: readonly HandedOut[]
 }
 
@@ -45,6 +49,8 @@ interface Place {
   readonly of?: Node
   /** The name of a built-in object that the source writes here: it is another value only if the project puts one under that name. */
   readonly named?: string
+  /** What Node says that its object is, where that is known. */
+  readonly own?: TypeRef
   readonly isReal: () => boolean
 }
 const always = (): boolean => true
@@ -82,10 +88,13 @@ export class Changes {
   /** Writes to a value that can be one of them. `takes`: what is written can take an object it is handed. */
   readonly #open: { readonly place: Place; readonly member: string | undefined; readonly at: Node; readonly takes: boolean }[] = []
   readonly #receiving: Node[] = []
+  readonly #loading = new Set<Node>()
   /** What to follow only where a built-in object holds code of the project, which can get and give any object. */
   readonly #ifReceiving: (() => void)[] = []
   #names: Map<string, Node[]> | undefined
   #handsModulesOn: boolean | undefined
+  /** What each import that is an object of Node is. */
+  readonly #nodeImports = new Map<Node, string | undefined>()
 
   constructor(source: Source) {
     this.#source = source
@@ -98,12 +107,12 @@ export class Changes {
     }
     this.#followAll()
     this.#settle()
-    return { changes: [...this.#found.values()], handedOut: [...this.#handedOut.values()], receiving: this.#receiving }
+    return { changes: [...this.#found.values()], handedOut: [...this.#handedOut.values()], receiving: this.#receiving, loading: [...this.#loading] }
   }
   /** What follows from the writes to values that can be one built-in object or another. */
   #settle(): void {
     for (const { place, member, at, takes } of this.#open) if (takes) this.#read(at, () => {
-      if (this.#escapedAs(place).some(([owner]) => isMemberOf(owner, place.part.side, member))) this.#getsAny(at)
+      if (this.#escapedAs(place, member).length > 0) this.#getsAny(at)
     })
     // (What is followed can bring more to follow.)
     while (this.#receiving.length > 0 && this.#ifReceiving.length > 0) {
@@ -114,7 +123,7 @@ export class Changes {
     if (this.#receiving.length > 0) for (const { place, member, at } of this.#open) if (place.part.side === "static" && (member === undefined || isGlobalName(member)) && this.#isOpen(place)) this.#record(GLOBAL, member, at)
     for (const { place, member, at } of this.#open) this.#read(at, () => {
       if (!this.#isOpen(place)) return
-      for (const [owner, from] of this.#escapedAs(place)) this.#addEscaped(owner, place.part.side, member, at, from)
+      for (const [owner, from] of this.#escapedAs(place, member)) this.#record(owner === SOME ? ANY_PROTOTYPE : { owner, side: place.part.side }, member, at, from)
       // (What code on a built-in object gets can be a prototype too.)
       if (this.#receiving.length > 0 && member !== undefined && INSTANCE_NAMES.has(member)) this.#record(ANY_PROTOTYPE, member, at)
     })
@@ -151,6 +160,8 @@ export class Changes {
     } else this.#record(place.part.owner === SOME ? ANY_PROTOTYPE : place.part, member, at)
   }
   #record(part: Part, member: string | undefined, at: Node, from?: Node): void {
+    // Node can load a module otherwise from here on.
+    if (part.owner === SOME || NODE_GLOBALS.has(part.owner)) this.#loading.add(at)
     const span = this.#spanOf(at)
     this.#found.set(`${part.owner} ${part.side} ${member} ${span.file} ${span.start}`, { ...part, member, at: span, ...(from === undefined ? {} : { from: this.#spanOf(from) }) })
   }
@@ -164,19 +175,17 @@ export class Changes {
     const known = once(this.#escaped, owner, () => [])
     if (!known.some((one) => one.type === type)) known.push({ type, at })
   }
-  /** The constructors that went out of sight and that the value of the place can be, and where each went. */
-  #escapedAs({ of }: Place): readonly (readonly [owner: string, from: Node])[] {
-    return [...this.#escaped].flatMap(([owner, known]) => known.filter(({ type }) => this.#canBe(type, of)).slice(0, 1).map(({ at }) => [owner, at] as const))
+  /** The constructors that went out of sight, that have the member and that the value of the place can be, and where each went. (No list here has the
+   * members of an object of Node, so its type is asked.) */
+  #escapedAs({ of, part: { side } }: Place, member: string | undefined): readonly (readonly [owner: string, from: Node])[] {
+    const has = (owner: string, type: TypeRef | undefined): boolean => (NODE_GLOBALS.has(owner) ? member === undefined || side === "instance" || type === undefined || this.#source.hasMember(type, member) : isMemberOf(owner, side, member))
+    return [...this.#escaped].flatMap(([owner, known]) => known.filter(({ type }) => has(owner, type) && this.#canBe(type, of)).slice(0, 1).map(({ at }) => [owner, at] as const))
   }
   /** Any member of the object, and of its prototype, which is one step further. */
   #addWhole(place: Place, at: Node): void {
     this.#add(place, undefined, at, true)
     if (place.part.owner !== ESCAPED && place.part.side === "instance" && place.isReal()) this.#getsAny(at)
     if (isConstructor(place.part)) this.#add({ ...place, part: { ...place.part, side: "instance" } }, undefined, at, true)
-  }
-  /** A name that the constructor does not have is the business of another object. */
-  #addEscaped(owner: string, side: Part["side"], member: string | undefined, at: Node, from: Node): void {
-    if (isMemberOf(owner, side, member)) this.#record(owner === SOME ? ANY_PROTOTYPE : { owner, side }, member, at, from)
   }
   #canBe(constructor: TypeRef | undefined, of: Node | undefined): boolean {
     const { adapter } = this.#source
@@ -230,6 +239,7 @@ export class Changes {
     const isShorthand = node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment && same(view(node.parent).name, node)
     if (isDeclaredName(node) && !isShorthand) return
     const name = textOf(node) ?? ""
+    if (this.#startAtNodes(node, isShorthand ? node.parent as Node : node, name)) return
     const isRoot = GLOBAL_OBJECTS.has(name)
     // (The uses of an import are followed from what it imports.)
     if ((!isRoot && !mayBeLibrary(name)) || this.#source.isImported(node)) return
@@ -238,6 +248,38 @@ export class Changes {
     const isReal = (): boolean => (real ??= this.#source.isLibrary(node) && !this.#source.isPrimitive(node))
     if (isWritten(isShorthand ? node.parent as Node : node)) this.#add({ node, part: GLOBAL, isReal: () => this.#source.isLibrary(node) }, name, node)
     else this.#go({ node, part: isRoot ? GLOBAL : { owner: name, side: "static" }, isReal })
+  }
+  /** The name is one of the objects of Node: of its global object, or imported from the module that exports it too. */
+  #startAtNodes(node: Node, stored: Node, name: string): boolean {
+    const importing = this.#source.importOf(node)
+    const owner = importing === undefined ? nodeGlobal(name) : once(this.#nodeImports, importing, () => this.#importedOfNode(importing, node))
+    if (owner === undefined || (importing === undefined && !this.#isOfNobody(node))) return false
+    if (isWritten(stored)) {
+      if (importing === undefined) this.#write({ node, part: GLOBAL, isReal: always }, name, undefined, node)
+    } else this.#go({ node, part: { owner, side: "static" }, ...this.#ownType(node), isReal: always })
+    return true
+  }
+  #ownType(name: Node): Pick<Place, "own"> {
+    const own = this.#source.isUntyped(name) ? undefined : this.#source.typeAt(name)
+    return own === undefined ? {} : { own }
+  }
+  /** No code of the project gives the name: a library or a `declare` says what it is, or nothing does. */
+  #isOfNobody(name: Node): boolean {
+    return this.#source.declarationsOf(name).every(givesNoCode)
+  }
+  /** The import says what Node loads, whatever the types are. One of another file of the project stands for what that file has it from. */
+  #importedOfNode(importing: Node, use: Node): string | undefined {
+    let at: Node | undefined = importing
+    while (at !== undefined && at.kind !== SyntaxKind.ImportDeclaration && at.kind !== SyntaxKind.ImportEqualsDeclaration) at = at.parent
+    const { moduleSpecifier, moduleReference } = at as unknown as { readonly moduleSpecifier?: Node; readonly moduleReference?: View }
+    const from = textOf(moduleSpecifier ?? moduleReference?.expression)
+    const taken = importing.kind === SyntaxKind.ImportSpecifier ? textOf(view(importing).propertyName ?? view(importing).name) : undefined
+    // `import console from "node:console"`
+    if (from !== undefined && isOfNode(from)) return nodeGlobal(taken === undefined || taken === "default" ? from.replace("node:", "") : taken)
+    const declared = this.#source.declarationsOf(use)
+    if (!declared.every(givesNoCode)) return undefined
+    // (`import U = url.URL`)
+    return nodeGlobal(textOf(declared[0] === undefined ? moduleReference?.right : view(declared[0]).name))
   }
   #startAtAccess(node: Node): void {
     const of = view(node).expression!
@@ -256,6 +298,8 @@ export class Changes {
     if (definesAccessor(this.#source.memberOf(node))) this.#byType(of, (place) => this.#defines(place, node))
     const names = this.#source.namesAt(node)
     for (const name of names) for (const part of this.#stepsOf(of, name)) this.#go({ node, part, of, isReal: always })
+    // `url.URL`, `require("node:url").URL`
+    for (const name of names) if (nodeGlobal(name) !== undefined && this.#isOfNobody(view(node).name ?? view(node).argumentExpression!)) this.#go({ node, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always })
     this.#readOut(node, of, names, (place) => this.#go({ ...place, node }))
     for (const name of names) if (name !== undefined && HANDLERS.has(name)) {
       const ref = this.#source.builtinOf(node)
@@ -278,6 +322,7 @@ export class Changes {
       if (of === undefined) write({ node: into, part: { owner: ESCAPED, side: "static" }, isReal: always })
       else this.#byType(of, write)
     }
+    if (nodeGlobal(name) !== undefined && this.#isOfNobody(key)) this.#into({ node: into, part: { owner: nodeGlobal(name)!, side: "static" }, isReal: always }, into)
     if (!STEPS.has(name)) return
     const parts = of !== undefined ? this.#stepsOf(of, name) : name === "prototype" ? [{ owner: ESCAPED, side: "instance" } as const] : [ANY_PROTOTYPE]
     for (const part of parts) this.#into({ node: into, part, ...(of === undefined ? {} : { of }), isReal: always }, into)
@@ -397,8 +442,8 @@ export class Changes {
     if (handler !== undefined) return handler === "get" ? undefined : this.#addWhole({ ...place, part: { owner: ESCAPED, side: "static" } }, at)
     if (!isConstructor(part)) return this.#addWhole(place, at)
     // (A function of the global object has no member that the model reads.)
-    if (part.owner === ESCAPED || !place.isReal() || (part.owner !== SOME && !CAPITAL.test(part.owner))) return
-    this.#escape(part.owner, this.#source.typeAt(place.node), at)
+    if (part.owner === ESCAPED || !place.isReal() || (part.owner !== SOME && !CAPITAL.test(part.owner) && !NODE_GLOBALS.has(part.owner))) return
+    this.#escape(part.owner, NODE_GLOBALS.has(part.owner) ? place.own : this.#source.typeAt(place.node), at)
   }
 
   #member(place: Place, access: Node): void {
@@ -652,7 +697,7 @@ export class Changes {
   /** Code that the project does not show gets the object, or a method, a constructor, a value of the project that nobody can name. */
   #foreign(place: Place, call: Node, callee: Node, args: readonly Node[], index: number): void {
     const { owner } = place.part
-    const to = isConstructor(place.part) && owner !== SOME && owner !== ESCAPED && CAPITAL.test(owner) && place.isReal() ? this.#packageOf(callee) : undefined
+    const to = isConstructor(place.part) && !NODE_GLOBALS.has(owner) && owner !== SOME && owner !== ESCAPED && CAPITAL.test(owner) && place.isReal() ? this.#packageOf(callee) : undefined
     if (to === undefined) return this.#lost(place, call)
     if (this.#wantsFunction(call, index)) return
     once(this.#handedOut, `${owner} ${to}`, () => ({ owner, to, at: this.#spanOf(call) }))
@@ -798,7 +843,7 @@ const INSTANCE_NAMES = namesOn("instance")
 
 /** What the member `name` of a built-in object is, where it is a built-in object too. */
 function within(part: Part, name: string | undefined): readonly Part[] {
-  if (part.owner === GLOBAL_OWNER) return name === undefined ? [ANY_PROTOTYPE, GLOBAL] : GLOBAL_OBJECTS.has(name) ? [GLOBAL] : mayBeLibrary(name) ? [{ owner: name, side: "static" }] : []
+  if (part.owner === GLOBAL_OWNER) return name === undefined ? [ANY_PROTOTYPE, GLOBAL] : GLOBAL_OBJECTS.has(name) ? [GLOBAL] : mayBeLibrary(name) || NODE_GLOBALS.has(name) ? [{ owner: name, side: "static" }] : []
   switch (name) {
     case "__proto__":
       return prototypesOfPart(part)
@@ -806,6 +851,9 @@ function within(part: Part, name: string | undefined): readonly Part[] {
       return [{ owner: part.side === "instance" ? part.owner : isConstructor(part) ? "Function" : "Object", side: "static" }]
     case "prototype":
       return isConstructor(part) || part.owner === SOME ? [{ owner: part.owner, side: "instance" }] : []
+    // `import * as c from "node:console"`
+    case "default":
+      return NODE_GLOBALS.has(part.owner) ? [part] : []
     case undefined:
       return [...within(part, "__proto__"), ...within(part, "constructor"), ...within(part, "prototype")]
     default:
@@ -847,6 +895,9 @@ function isAmbient(declaration: Node): boolean {
   while (at !== undefined && !isAmbientStatement(at)) at = at.parent
   return at !== undefined
 }
+/** It says what a value is and gives none. */
+const givesNoCode = (declaration: Node): boolean => fileOf(declaration).isDeclarationFile || TYPE_MEMBERS.has(declaration.kind) || isAmbient(declaration)
+const TYPE_MEMBERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertySignature, SyntaxKind.MethodSignature])
 function functionAround(node: Node): Node | undefined {
   let at = node.parent
   while (at !== undefined && !isFunctionLike(at)) at = at.parent

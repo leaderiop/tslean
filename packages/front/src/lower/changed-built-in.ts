@@ -317,24 +317,26 @@ const CONVERTS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
 ])
 
 /** The writes that are not shown to reach no built-in, as changes that are assumed not to be. */
-export interface Unshown extends Pick<Writes, "changes" | "receiving"> {
+export interface Unshown extends Pick<Writes, "changes" | "receiving" | "loading"> {
   readonly keys: readonly Node[]
-  /** The places of `receiving`. */
+  /** The places of `receiving` and `loading`. */
   readonly runs: ReadonlySet<string>
 }
 
 /** What the source of the project does to built-ins, in the order of its files. */
 export function builtInWrites(inputs: ChangeInputs): Writes & { readonly unshown: Unshown } {
   const source = new Source(inputs)
-  const { changes, handedOut, receiving } = new Changes(source).all()
+  const { changes, handedOut, receiving, loading } = new Changes(source).all()
   const placeOf = (at: SourceSpan): string => `${at.file} ${at.start}`
   const spanAt = (node: Node): SourceSpan => spanOf(node, fileOf(node), inputs.repoRoot)
   const seen = new Set(changes.map(({ at }) => placeOf(at)))
   const unshown = unshownWrites(source, receiving.length > 0, (at) => seen.has(placeOf(spanAt(at))))
   const running = unshown.filter(runsCode).map(({ at }) => at)
+  // (It can be an object of Node as well, and no list here has their members. None of them is an index.)
+  const loads = unshown.filter(({ member }) => member === undefined || !(isIndex(member) || member === "length")).map(({ at }) => at)
   return {
-    changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), receiving,
-    unshown: { changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, runs: new Set(running.map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
+    changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), receiving, loading,
+    unshown: { changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, loading: loads, runs: new Set([...running, ...loads].map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
   }
 }
 /** It can be a member of any object, and a name of the global one. */

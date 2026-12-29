@@ -8,6 +8,7 @@ import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts
 import type { CheckerAdapter, Node, Program, SourceFile, TypeRef } from "../tsapi.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { isAmbientStatement } from "./module-init.ts"
+import { NODE_GLOBALS } from "./node-globals.ts"
 import { projectCode } from "./project-code.ts"
 import { children, isAssignmentTarget, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
@@ -135,10 +136,10 @@ const distinct = (parts: readonly Part[]): readonly Part[] => [...new Map(parts.
 /** A constructor: something calls it, so whoever is given one need not want its members. */
 export const isConstructor = ({ owner, side }: Part): boolean => side === "static" && owner !== GLOBAL_OWNER && !NAMESPACES.has(owner)
 
-/** The prototype of the object itself: `Object.prototype` for `Math`, none for `Object.prototype`. The errors and the lists of numbers have
- * one more between. */
+/** The prototype of the object itself: `Object.prototype` for `Math`, none for `Object.prototype`. The errors, the lists of
+ * numbers and the objects of Node have one more between. */
 export function prototypesOfPart(part: Part): readonly Part[] {
-  const isPlain = part.owner !== SOME && part.owner !== ESCAPED && !part.owner.endsWith("Error") && builtinRef(`lib:es/${part.owner}#prototype.x`)?.family === undefined
+  const isPlain = !NODE_GLOBALS.has(part.owner) && part.owner !== SOME && part.owner !== ESCAPED && !part.owner.endsWith("Error") && builtinRef(`lib:es/${part.owner}#prototype.x`)?.family === undefined
   if (!isPlain || part.owner === "Error") return [ANY_PROTOTYPE]
   if (isConstructor(part)) return [{ owner: "Function", side: "instance" }]
   return part.side === "instance" && part.owner === "Object" ? [] : [{ owner: "Object", side: "instance" }]
@@ -428,6 +429,10 @@ export class Source {
   isUntyped(node: Node): boolean {
     const type = this.typeAt(node)
     return type === undefined || this.adapter.typeFacts(type).has("any")
+  }
+
+  hasMember(type: TypeRef, name: string): boolean {
+    return certain(() => this.adapter.properties(type)).some((property) => this.adapter.symbolName(property) === name)
   }
 
   isCallable(type: TypeRef): boolean {

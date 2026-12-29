@@ -1322,6 +1322,12 @@ extracted, or whether anybody seems to call it.
   prototype given to `Object.setPrototypeOf(o, p)` is not changed. With `o.__proto__ = p` it is handed on: `o` can have a setter or a field of that name.
 - *A module of the project* used as an object, in any other way than `m.name`, hands on each built-in object that an exported name of
   the project holds.
+- *The objects of Node's global object* (`URL`, `TextDecoder`, `Buffer`, `console`, …; T-P6-533) are followed in the same way, from their name, from an import of the module
+  that exports them (`URL` of `node:url`), and from a member with such a name that no code of the project declares (`require("node:url").URL`). A class of the project
+  with the name is another one. All that is said of a constructor holds for them: one that goes to a list, a field or a package has escaped, and then a write to a value
+  that it fits counts where it has the member. Such a write refuses no user of the member, for none is extracted, but all module state, as EL-COMP-005 §2.1 says. A write to an unknown prototype
+  can be one to theirs, and counts in the same way. One whose target the source does not show can be too, whatever member it names but an index
+  and `length`, and is an assumption of each declaration that holds or reads module state (below).
 - *A use* is the member by its name, where the receiver can have it (a member of `Object.prototype` or `Function.prototype`: any
   receiver); a member under a key that nobody knows; a function of a package, which may call any built-in; and, for a member that the language or
   another built-in reads without a name (every symbol and index, `next`, `then`, `toString`, `join`, `constructor`, `exec`, …;

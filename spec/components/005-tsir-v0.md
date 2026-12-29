@@ -509,11 +509,16 @@ and a member of the list, written out at the object (`process.env`, `fs.promises
 by `import p = require(…)`, or read under a key that the source does not show; and a member that is written, but for `process.exitCode` and `process.title`.
 A function that takes options for a connection (`https.request`, `tls.connect`) can load native code by `clientCertEngine` or `privateKeyEngine`. It does not count where
 it is called with an object literal, a function or a text that is written out, and counts in every other use; so do these two names wherever a file writes them as a value or
-a key, and `addContext` and `setSecureContext` of a server. Known limit: such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`). Another one: a class or an object that Node gives
-without an import (`TextDecoder.prototype.decode`, `URL.prototype.href`) can be changed, and so alter a module that is imported later. Nothing here counts that.
+a key, and `addContext` and `setSecureContext` of a server. Known limit: such a name that the source does not show, put into the options of an agent (`Object.assign(agent.options, JSON.parse(t))`).
 `require` used as a value, `require.cache` and what `module` of a CommonJS file holds of other modules count too, and so does a call of `require` with a name that is no
 module of Node (T-P6-539): the checker resolves none, so it can be a file of the program, and a package is not told from one. `declare const require` in a file of the program
 makes no value, so the name is the one of Node.
+
+*An object that Node gives without an import* (T-P6-533), a class (`TextDecoder`, `URL`, `Buffer`) or another one (`console`, `fetch`), is there for the loader too: with another
+`decode` of `TextDecoder.prototype` an `import()` reads another text, and with another `href` of `URL.prototype` another file. Which of them a version of Node asks is no
+promise, so a write to any of them counts, of a primitive too, as if the module that is loaded later could be any code. The front end has the list of Node 22.22.0 and
+26.13.0, with those that a flag adds (`node-globals.ts`), and what is a write and how the object is followed is said in EL-COMP-007 §10. `process` is judged as the module above.
+An object that one of them holds (`crypto.subtle`) is not followed. A module that was loaded before the write is refused with the others, for the source does not show the order.
 
 A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
 started them: the child opens it by a signal. Known limits: a worker whose file is one of the project is code that was read, and counts all the same; a value of
