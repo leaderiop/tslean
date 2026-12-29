@@ -5,13 +5,30 @@ import { describe, expect, it, vi } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { misplacedModules } from "../src/lean/judge.ts"
-import { REPO, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
+import { REPO, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
 /* Compiled files that came with a project (T-P6-513). Lake takes a compiled file for that of the source when the trace beside it says
  * so, and the replay through the kernel finds a wrong proof, not a definition that differs from its source. */
 
+/** The corpus is extracted once for the runs in this process: no row changes it, and what is asked here is asked of the compiled files. */
+vi.mock(import("../src/pipeline/extract.ts"), async (load) => {
+  const real = await load()
+  const kept = new Map<string, ReturnType<typeof real.extractTypeValid>>()
+  return {
+    ...real,
+    extractTypeValid: (tsconfig, dir) => {
+      const key = JSON.stringify([tsconfig, dir])
+      if (!kept.has(key)) kept.set(key, real.extractTypeValid(tsconfig, dir))
+      return kept.get(key)!
+    },
+  }
+})
+
 removeScratch()
+
+/** `ts-lean verify` in this process for the workspace `w` of `dir`. The rows of a new project start the command line. */
+const verify = (dir: string): ReturnType<typeof verifyInProcess> => verifyInProcess(["--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")], processToolchain(resolveLake()))
 
 const BUILD = ".lake/build/lib/lean"
 const PIN = readFileSync(join(REPO, "lean-toolchain"), "utf8")
@@ -127,7 +144,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(readdirSync(own).filter((name) => name.startsWith("tsl-lake-root-"))).toEqual([])
   }, 900000)
 
-  it("at --lake-root they are not used either, nor changed: no theorem about a claim that is false by its source (T-P6-515)", () => {
+  it("at --lake-root they are not used either, nor changed: no theorem about a claim that is false by its source (T-P6-515)", async () => {
     const dir = tempDir("tsl-verify-forged-")
     const says = (claim: string): Readonly<Record<string, string>> => ({ "w/MyP/Def.lean": `def MyP.claim : Prop := ${claim}\n`, "d/D.lean": `def D.claim : Prop := ${claim}\n`, "d/Extra.lean": `def Extra.claim : Prop := ${claim}\n` })
     const lakefile = (libraries: readonly string[]): string => `name = "d"\n${libraries.map((name) => `\n[[lean_lib]]\nname = "${name}"\n`).join("")}`
@@ -152,10 +169,10 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     for (const [name, claim, said] of [["MyP.Def", "MyP.claim", /assumption/], ["D", "D.claim", /assumption/], ["Extra", "Extra.claim", /Extra/]] as const) {
       put(dir, { "w/MyP.lean": `import TsLeanCorpus\nimport ${name}\ntheorem MyP.t : ${claim} := by unfold ${claim}; trivial\n` })
       const before = [contents(join(dir, "w")), contents(join(dir, "d"))]
-      const r = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")])
+      const r = await verify(dir)
       const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
       expect(report.theorems.map((t) => `${t.name} ${t.status}`), claim).toEqual([])
-      expect(r.code, r.stdout + r.stderr).toBe(1)
+      expect(r.code, r.stdout).toBe(1)
       expect(JSON.stringify(report.steps.find((s) => s.step === "build")?.failures), claim).toMatch(said)
       expect([contents(join(dir, "w")), contents(join(dir, "d"))], claim).toEqual(before)
     }
@@ -164,7 +181,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     put(dir, { "w/MyP.lean": "import TsLeanCorpus\ntheorem MyP.t : True := trivial\n", "w/src/MyP.lean": "import TsLeanCorpus\ntheorem MyP.t : 1 = 2 := trivial\n" })
     for (const lakefile of [plain.replace('name = "w"\n', 'name = "w"\nsrcDir = "src"\n'), `${plain}srcDir = 'src'\n`]) {
       put(dir, { "w/lakefile.toml": lakefile })
-      expect(runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")]).code, lakefile).toBe(1)
+      expect((await verify(dir)).code, lakefile).toBe(1)
       const { theorems, steps } = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
       expect(theorems, lakefile).toEqual([])
       expect(JSON.stringify(steps), lakefile).toMatch(/says where a source is in a way that verify does not read: (?:srcDir of the package|a srcDir)\. Write/)
@@ -172,13 +189,13 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     put(dir, { "w/lakefile.toml": plain })
     // A file beside the library is not copied: the build fails, and says why.
     put(dir, { "d/D.lean": 'def D.text : String := include_str "beside.txt"\n', "d/beside.txt": "", "w/MyP.lean": "import TsLeanCorpus\nimport D\n" })
-    expect(runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")]).code).toBe(1)
+    expect((await verify(dir)).code).toBe(1)
     expect((JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report).steps.find((s) => s.step === "build")?.failures.map((f) => f.message)).toEqual([expect.stringContaining("no such file or directory"), expect.stringContaining("put a file that Lean reads during the build (include_str) into that folder")])
     // A library with the name of a generated module has a source, only not the one that was translated.
     put(dir, { "d/lakefile.toml": lakefile(["TsLeanCorpus.Apps.NumberGuardErasure"]), "d/TsLeanCorpus/Apps/NumberGuardErasure.lean": "def Other.claim : Prop := True\n", "w/MyP.lean": "import TsLeanCorpus.Apps.NumberGuardErasure\ntheorem MyP.t : Other.claim := trivial\n" })
-    const r = runCli(["verify", "--lake-root", join(dir, "w"), "--proofs", "MyP", "--report", join(dir, "report.json")])
+    const r = await verify(dir)
     const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report
-    expect([r.code, report.theorems], r.stdout + r.stderr).toEqual([1, []])
+    expect([r.code, report.theorems], r.stdout).toEqual([1, []])
     expect(JSON.stringify(report.steps)).toContain("has modules with the names of the library TsLeanCorpus of ")
   }, 900000)
 

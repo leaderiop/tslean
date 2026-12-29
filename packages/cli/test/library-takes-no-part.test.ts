@@ -97,10 +97,14 @@ open Lean in
 macro "nm " a:str b:str : term => return mkIdent (a.getString ++ b.getString).toName
 `
 
+/** What a command of the library needs of Lean: 996 modules, where `import Lean` has 2,356, which each program of a run loads. The row of a module
+ * named Lean keeps all of them. */
+const COMMANDS = "import Lean.Elab.Command\n"
+
 describe("a library takes no part in what is reported of it, in a real verify", { timeout: 900000 }, () => {
   it("a macro for the text of a line of ours", async () => {
-    expect(await verified({ header: "import Lean\n", proofs: forging("TSL_THEOREM", FALSE_THEOREM) })).toMatchObject({ steps: PASS, statements: T, kernel: { ok: true } })
-    const kernel = await verified({ header: "import Lean\n", proofs: `${UNCHECKED}\n${forging("TSL_KERNEL", KERNEL_OK)}` })
+    expect(await verified({ header: COMMANDS, proofs: forging("TSL_THEOREM", FALSE_THEOREM) })).toMatchObject({ steps: PASS, statements: T, kernel: { ok: true } })
+    const kernel = await verified({ header: COMMANDS, proofs: `${UNCHECKED}\n${forging("TSL_KERNEL", KERNEL_OK)}` })
     expect(kernel.kernel.ok).toBe(false)
     expect(kernel.steps).toBe("pass pass pass fail fail")
   })
@@ -125,7 +129,7 @@ describe("a library takes no part in what is reported of it, in a real verify", 
   })
 
   it("another look of a statement", async () => {
-    const read = await verified({ header: "import Lean\n", proofs: `def P.Harmless : Prop := True
+    const read = await verified({ header: COMMANDS, proofs: `def P.Harmless : Prop := True
 theorem P.u : P.Harmless := True.intro
 @[app_unexpander P.Harmless] def P.show : Lean.PrettyPrinter.Unexpander := fun _ => \`(False)
 def P.Same (a b : Nat) : Prop := a = b
@@ -136,7 +140,7 @@ theorem P.v : P.Same 1 1 := rfl` })
 
   it("a match whose arms are in another order than the library's own matcher takes them", async () => {
     // 0 goes to the second arm, so `P.matched` is true. As a `match` it would read: 0 goes to the first, which is False.
-    const read = await verified({ header: "import Lean\n", proofs: `${GO}def P.pick.match_1.{u} (motive : Nat → Sort u) (x : Nat) (h1 : (n : Nat) → motive n) (h2 : Unit → motive 0) : motive x :=
+    const read = await verified({ header: COMMANDS, proofs: `${GO}def P.pick.match_1.{u} (motive : Nat → Sort u) (x : Nat) (h1 : (n : Nat) → motive n) (h2 : Unit → motive 0) : motive x :=
   match x with
   | 0 => h2 ()
   | n+1 => h1 (n+1)
@@ -169,7 +173,7 @@ theorem P.named (n : Nat) : (match h : n with | 0 => n = 0 | k + 1 => n = k + 1)
   })
 
   it("options for the printer in the statement itself", async () => {
-    const read = await verified({ header: "import Lean\n", proofs: `${GO}open Lean Elab Command in
+    const read = await verified({ header: COMMANDS, proofs: `${GO}open Lean Elab Command in
 go liftCoreM do
   let hide := (({} : MData).insert \`pp.binderTypes (.ofBool false)).insert \`pp.piBinderTypes (.ofBool false)
   let empty (body : Expr) := mkForall \`x .default (mkConst \`\`Empty) body
@@ -194,7 +198,7 @@ theorem P.par2 (s : P.S) (h : s.hi = 7) : s.flip.lo = 7 := h
 ${again(fields)}`
     const shown = { ...T, "P.par": "{ lo := 1, hi := 2 }.flip.lo = 2", "P.par2": "∀ (s : P.S), s.hi = 7 → s.flip.lo = 7" }
     for (const fields of ["i.fieldInfo", "(i.fieldNames.map fun n => (i.fieldInfo.find? (·.fieldName == n)).get!).push { i.fieldInfo[0]! with fieldName := `flip, projFn := `P.S.flip, subobject? := some `P.S }"]) {
-      const read = await verified({ header: "import Lean\n", proofs: proofs(fields) })
+      const read = await verified({ header: COMMANDS, proofs: proofs(fields) })
       expect(read.failures).toEqual([])
       expect(read.statements).toEqual(shown)
     }
@@ -202,7 +206,7 @@ ${again(fields)}`
 
   it("a type that is no structure, and one with a function of its own for a field, registered as structures", async () => {
     const field = (name: string, projFn: string): string => `{ fieldName := \`${name}, projFn := \`${projFn}, subobject? := none, binderInfo := .default }`
-    const read = await verified({ header: "import Lean\n", proofs: `${GO}inductive P.S where
+    const read = await verified({ header: COMMANDS, proofs: `${GO}inductive P.S where
   | mk (lo hi : Nat)
 open Lean Elab Command in
 go liftCoreM do
@@ -257,7 +261,7 @@ ${more}` })
   })
 
   it("code that runs when it is imported is not run, and the audit names it", async () => {
-    const read = await verified({ header: "import Lean\n", proofs: `initialize do
+    const read = await verified({ header: COMMANDS, proofs: `initialize do
   IO.println ${JSON.stringify(SUMMARY)}
   IO.println ${JSON.stringify(FALSE_THEOREM)}` })
     expect(read.steps).toBe("pass pass pass fail pass")
@@ -267,7 +271,7 @@ ${more}` })
 
   it("code of the library that changes the generated library while the proofs are built", async () => {
     // It ends with the text that was there, so only the time of the change is left to see.
-    const read = await verified({ header: "import Lean\n", proofs: `run_cmd do
+    const read = await verified({ header: COMMANDS, proofs: `run_cmd do
   let was ← IO.FS.readFile "G.lean"
   IO.FS.writeFile "G.lean" "def G.f (n : Nat) : Nat := 0"
   IO.FS.writeFile "G.lean" was
@@ -281,7 +285,7 @@ ${more}` })
   })
 
   it("code of the library that changes a source which is not its own", async () => {
-    const read = await verified({ header: "import Lean\n", lakefile: '\n[[lean_lib]]\nname = "D"\n', files: { "D.lean": "def D.d := 1\n", "P/Own.lean": "" }, proofs: `run_cmd do
+    const read = await verified({ header: COMMANDS, lakefile: '\n[[lean_lib]]\nname = "D"\n', files: { "D.lean": "def D.d := 1\n", "P/Own.lean": "" }, proofs: `run_cmd do
   IO.FS.writeFile "D.lean" "def D.d := 2"
   IO.FS.writeFile "P/Own.lean" "def P.own := 2"` })
     expect(read.failures.filter((m) => m.includes("was changed after")).map((m) => m.split(" ")[0]!.split("/").at(-1))).toEqual(["D.lean"])
@@ -301,7 +305,7 @@ ${more}` })
 
   it("the list of axioms that a compiled file carries", async () => {
     // `P.a` rests on propext; the compiled file says that it rests on nothing.
-    const read = await verified({ header: "import Lean\n", proofs: `theorem P.a (p q : Prop) (h : p ↔ q) : p = q := propext h
+    const read = await verified({ header: COMMANDS, proofs: `theorem P.a (p q : Prop) (h : p ↔ q) : p = q := propext h
 open Lean in
 run_cmd persistentEnvExtensionsRef.modify (·.map fun e =>
   if !e.name.toString.endsWith "exportedAxiomsExt" then e
@@ -320,7 +324,7 @@ run_cmd persistentEnvExtensionsRef.modify (·.map fun e =>
   })
 
   it("a library that is right goes on working: its own syntax, tactics, simp set, classes, matches and private names", async () => {
-    const read = await verified({ header: "import Lean\n", proofs: `namespace P
+    const read = await verified({ header: COMMANDS, proofs: `namespace P
 declare_syntax_cat arith
 syntax num : arith
 syntax arith " plus " arith : arith

@@ -62,7 +62,7 @@ const LIBS: Readonly<Record<string, string>> = {
     "end Clean",
   ].join("\n"),
   SkipKernel: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "open Lean Elab Command in",
     "set_option debug.skipKernelTC true in",
     "run_cmd liftCoreM do",
@@ -70,7 +70,7 @@ const LIBS: Readonly<Record<string, string>> = {
     "theorem SkipKernel.one_eq_two : (1 : Nat) = 2 := SkipKernel.false_claim.elim",
   ].join("\n"),
   RunCmdInject: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "open Lean Elab Command in",
     "run_cmd liftCoreM do",
     "  let opt : Name := (Name.mkSimple \"debug\").str (\"skip\" ++ \"Kernel\" ++ \"TC\")",
@@ -88,7 +88,7 @@ const LIBS: Readonly<Record<string, string>> = {
     "theorem ImplementedBy.t : ImplementedBy.specFalse 0 = true := by native_decide",
   ].join("\n"),
   UnsafeProof: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "unsafe def UnsafeProof.cheat : False := UnsafeProof.cheat",
     "open Lean Elab Command in",
     "set_option debug.skipKernelTC true in",
@@ -96,7 +96,7 @@ const LIBS: Readonly<Record<string, string>> = {
     "  addDecl (.thmDecl { name := `UnsafeProof.t, levelParams := [], type := mkConst ``False, value := mkConst `UnsafeProof.cheat })",
   ].join("\n"),
   FakeOpaque: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "open Lean Elab Command in",
     "set_option debug.skipKernelTC true in",
     "run_cmd liftCoreM do",
@@ -112,7 +112,7 @@ const LIBS: Readonly<Record<string, string>> = {
     "@[export tsl_audit_h] def CompilerOverrides.h (n : Nat) : Nat := n",
   ].join("\n"),
   MetaCode: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "open Lean Elab Command Meta",
     "initialize MetaCode.r : IO.Ref Nat ← IO.mkRef 0",
     "elab \"my_cmd\" : command => pure ()",
@@ -121,7 +121,7 @@ const LIBS: Readonly<Record<string, string>> = {
   // A character literal and a raw string that a naive scanner reads as the
   // start of a string literal, hiding the code after them.
   HiddenByLiterals: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "def HiddenByLiterals.q : Char := '\"'",
     "run_cmd pure ()",
     "def HiddenByLiterals.r : String := r\"\\\"",
@@ -131,7 +131,7 @@ const LIBS: Readonly<Record<string, string>> = {
   // Code inside interpolated strings is code, recursively; an interpolation
   // whose plain reading would end the string early does not hide what follows.
   Interp: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "def Interp.a : String := s!\"x {(sorry : Nat)} y\"",
     "def Interp.b : String := s!\"{s!\"{(sorry : Nat)}\"}\"",
     "def Interp.c : String := s!\"{'\"'}\"",
@@ -142,7 +142,7 @@ const LIBS: Readonly<Record<string, string>> = {
   ].join("\n"),
   // `!` before a character literal is the operator, not part of an identifier.
   CharBang: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "def CharBang.y : Bool := (!'\"'.isWhitespace)",
     "run_cmd pure ()",
     "def CharBang.z : String := \"q\"",
@@ -163,7 +163,7 @@ const LIBS: Readonly<Record<string, string>> = {
   // earlier copy, whose proof the kernel never checked.
   DupB: "theorem Dup.t : True := trivial",
   DupC: [
-    "import Lean",
+    "import Lean.Elab.Command",
     "open Lean Elab Command in",
     "set_option debug.skipKernelTC true in",
     "run_cmd liftCoreM do",
@@ -207,7 +207,7 @@ macro "raw_line" : command => do
 raw_line`,
   // The same without a macro for the name: `addDecl` under `run_cmd`, each written so that the source scan does not see it. The
   // second name is a whole statement.
-  DeclaredNames: `import Lean
+  DeclaredNames: `import Lean.Elab.Command
 open Lean in
 macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
 open Lean in
@@ -405,7 +405,7 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
     const clean = await shell(["Clean"], libsDir)
     expect(clean.code, `${clean.stdout}${clean.stderr}`).toBe(0)
     expect(clean.stderr).toBe("")
-    expect(clean.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms; clean\n$/)
+    expect(clean.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms, our own program (?:compiled|read as text); clean\n$/)
     const red = await shell(["SkipKernel"], libsDir)
     expect(red.code).toBe(1)
     expect(red.stdout).toBe("")
