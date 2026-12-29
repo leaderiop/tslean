@@ -180,6 +180,20 @@ describe("in the worker", () => {
       classes.close()
     }
   })
+
+  it("a fault that a constructor leaves behind comes from the call that made the object", async () => {
+    const file = join(dir, "leaves.ts")
+    writeFileSync(file, "export const one = () => 1\nexport class Late { constructor() { setTimeout(() => { throw new Error(\"late\") }, 20) }\n  get() { return 1 } }\n")
+    const late = openTsRunner(file, { timeoutMs: 20000, isolation: "per-module", settleMs: 1000 })
+    try {
+      const plainCall = { exportName: "one", kind: "function" as const, async: false, args: [] }
+      await late.run([plainCall, { ...plainCall, exportName: "Late.get", made: { args: 0 } }, plainCall])
+      await late.settle()
+      expect(late.faults()).toMatchObject([{ message: expect.stringContaining("late") as string, call: 1 }])
+    } finally {
+      late.close()
+    }
+  })
 })
 
 describe("what a report says beside a function", () => {

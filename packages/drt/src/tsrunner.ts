@@ -750,11 +750,10 @@ begins.port1.once("message", () => {
     (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
   )
 })
-const begin = () => const begin = () => begins.port2.postMessage(null)
-if (workerData.handed === undefined) begin()
-else import(workerData.handed.url).then((m) => { handedOver = m.handedOver(workerData.handed.decls); begin() }, (failure) => { loadError = "cannot load " + workerData.handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
-if (workerData.handed === undefined) begin()
-else import(workerData.handed.url).then((m) => { handedOver = m.handedOver(workerData.handed.decls); begin() }, (failure) => { loadError = "cannot load " + workerData.handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
+const begin = () => begins.port2.postMessage(null)
+const { handed } = workerData
+if (handed === undefined) begin()
+else import(handed.url).then((m) => { handedOver = m.handedOver(handed.decls); ANSWERS = m.ANSWERS; begin() }, (failure) => { loadError = "cannot load " + handed.url + ": " + describe(failure); ensureHandlers(); post({ ready: true }) })
 `
 
 interface WorkerReply {
@@ -928,7 +927,7 @@ class Runner implements TsRunner {
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
-    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger } })
+    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger, ...this.handed } })
     try {
       try {
         worker = start(originFlags())
