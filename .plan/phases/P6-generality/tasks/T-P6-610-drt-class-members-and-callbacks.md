@@ -49,6 +49,9 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/decisions/014-differential-random-testing-gate.md"
   - "vitest.config.ts"
+  - "packages/translate/test/support/throw-free.ts"
+  - "packages/translate/test/throw-free-compared.test.ts"
+  - "packages/translate/test/fixtures/throw-free-compared/**"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
@@ -106,3 +109,6 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 
 ### 2026-12-29T18:26Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` += `.reports/tsl/verify/report.json`: the command of §7 writes it together with the digest. Found by ab8aa09ce4c03d8c2.
+
+### 2026-12-29T19:45Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `support/throw-free.ts`, `throw-free-compared.test.ts` and its fixture: the gate of the landing (check `throw-free`) showed that this comparison calls a method or a get accessor without an object, and that it does not find the Lean text of a member of a class. T-P6-528 holds `support/throw-free.ts` too.
