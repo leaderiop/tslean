@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 199 |
-| `claimed` | 43 |
-| `in-progress` | 2 |
+| `claimed` | 42 |
+| `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 6 |
-| `done` | 873 |
+| `review` | 4 |
+| `done` | 877 |
 | `dropped` | 29 |
 | **total** | **1167** |
 
@@ -990,7 +990,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `todo` | — |
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `done` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
-| [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515, T-P6-588 |  | `in-progress` | obj-O1 |
+| [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515, T-P6-588 |  | `done` | obj-O1 |
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `done` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519, T-P6-594 |  | `done` | obj-O3-rev-409 |
@@ -1056,7 +1056,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-580](phases/P6-generality/tasks/T-P6-580-the-skipping-after-the-shadow-mode.md) | A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough | process | M |  | T-P6-520, T-P6-634 |  | `todo` | — |
 | [T-P6-581](phases/P6-generality/tasks/T-P6-581-a-replaced-member-is-taken-back.md) | A test helper that replaces a member of a shared object takes it back whole | process | S | ★ | T-P6-464 |  | `done` | obj-O2 |
 | [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `done` | obj-O3-rev-409 |
-| [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `review` | obj-O9 |
+| [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `done` | obj-O9 |
 | [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498 |  | `done` | obj-O6 |
 | [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `done` | obj-O2 |
 | [T-P6-587](phases/P6-generality/tasks/T-P6-587-large-test-files-never-meet.md) | A test file starts only when its known memory fits beside those that run, so the large ones never meet | process | M |  | T-P6-479, T-P6-583 |  | `claimed` | obj-O2 |
@@ -1077,7 +1077,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-602](phases/P6-generality/tasks/T-P6-602-the-checker-ends-without-a-signal.md) | The TypeScript process is closed with SIGKILL, not SIGTERM, so it no longer writes `context canceled` now and then | process | S |  | T-P6-578 |  | `done` | obj-O3-rev-409 |
 | [T-P6-603](phases/P6-generality/tasks/T-P6-603-the-output-of-a-red-run-alone-is-kept.md) | The output of a test file that was red alone is kept, and the next round does not delete it | process | S |  | — |  | `todo` | — |
 | [T-P6-604](phases/P6-generality/tasks/T-P6-604-one-throw-is-one-fault.md) | A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged | drt | M | ★ | T-P6-598 |  | `done` | obj-O2 |
-| [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `review` | obj-O9 |
+| [T-P6-605](phases/P6-generality/tasks/T-P6-605-a-missing-answer-is-not-harmless.md) | An answer that the checker does not give is never read as harmless, and the order of the questions changes no result | front | M |  | — |  | `done` | obj-O9 |
 | [T-P6-606](phases/P6-generality/tasks/T-P6-606-the-tests-are-type-checked.md) | The tests are type-checked: what tests/ and features/ say of the code is held by the compiler, and the files still open can only get fewer | process | M |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-607](phases/P6-generality/tasks/T-P6-607-verify-reads-what-the-comparison-found.md) | A theorem about a function that the comparison with Node refutes says so, and verify fails; a function that was not judged is not compared | drt | M | ★ | T-P6-604 |  | `done` | obj-O2 |
 | [T-P6-608](phases/P6-generality/tasks/T-P6-608-a-test-that-compares-nothing-fails.md) | A test that compares nothing fails, and the rows that compared nothing are repaired | process | S |  | — |  | `done` | obj-O7-rev-421 |
@@ -1090,7 +1090,7 @@ Sizes: S = 541, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-615](phases/P6-generality/tasks/T-P6-615-a-compiled-file-of-tslean-is-what-its-build-made.md) | verify compares each compiled file of TsLean that it loads with what the build of that file wrote down | evidence | S | ★ | T-P6-614 |  | `claimed` | obj-O7 |
 | [T-P6-616](phases/P6-generality/tasks/T-P6-616-work-that-node-does-not-list.md) | what a call leaves behind and Node does not list as an active resource is seen, or the module is not judged | evidence | S |  | T-P6-604 |  | `claimed` | obj-O2 |
 | [T-P6-617](phases/P6-generality/tasks/T-P6-617-the-canary-list-follows-the-imports.md) | The list of the TypeScript canary names each module that we import and the candidate does not have | process | S | ★ | T-P6-501 |  | `done` | obj-O3-rev-409 |
-| [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-618](phases/P6-generality/tasks/T-P6-618-a-failed-answer-ends-no-judgement-of-module-state.md) | A failed answer of the checker ends the judgement of module state nowhere, and the test asks at every place | front | S |  | T-P6-608 |  | `done` | obj-O7-rev-421 |
 | [T-P6-619](phases/P6-generality/tasks/T-P6-619-the-order-of-a-unions-variants.md) | The order of a union's variants does not depend on the order in which the checker is asked | front | M |  | T-P6-605 |  | `todo` | — |
 | [T-P6-620](phases/P6-generality/tasks/T-P6-620-a-landing-pays-its-gate-once.md) | A landing pays its gate once: more than half of the gates' processor time repeats a check that the same agent had run within six hours | process | M |  | — |  | `done` | obj-O3-375 |
 | [T-P6-621](phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md) | Who asks for one row of a test file waits for the preparation of that row only | process | M |  | — |  | `done` | obj-O1-rev-262 |
