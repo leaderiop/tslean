@@ -91,6 +91,13 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
     expect(alteredModules(dir, ["Ours", GEN, "Prf", "NoSuchModule"])).toEqual([])
   })
 
+  it.each<readonly [string, readonly string[]]>([["only a part beside the file", [".server"]], ["nothing", []]])("a trace that names %s: the file itself was compared with nothing, so it is refused", (_, parts) => {
+    const dir = copy(7)
+    writeFileSync(join(dir, `${OURS}.server`), "x")
+    writeFileSync(join(dir, COMPILED, "Ours.trace"), JSON.stringify({ outputs: { o: parts.map((part) => `${lakeHash(readFileSync(join(dir, `${OURS}${part}`)))}.olean${part}`) } }))
+    expect(alteredModules(dir, ["Ours"]).map((each) => each.file.endsWith(OURS))).toEqual([true])
+  })
+
   it("the file that another source gave: Lake says all is well and Lean proves what is false by the source; verify refuses, and what it says to do helps", async () => {
     const dir = copy(8)
     cpSync(join(other, OURS), join(dir, OURS))

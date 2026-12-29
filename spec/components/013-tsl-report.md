@@ -692,12 +692,15 @@ compiled file, and the failure says that `verify` can safely be started again.
 Lake never looks at the bytes of a compiled file again: with one of them
 changed, or with the file that another source gave, `lake build` says that all is
 well, and Lean proves theorems about what lies there. So the audit step holds the
-compiled file of each module that Lean loaded against the trace of its build
-(T-P6-615). Lake writes there the hash of what it made (MurmurHash64A, 64 bits);
-`verify` takes that hash of the bytes. A file with another hash, or whose trace does not name one, fails
+compiled file of each module that Lean loaded, outside the Lean toolchain, against the trace of
+its build (T-P6-615). Lake writes there the hash of what it made (MurmurHash64A, 64 bits);
+`verify` takes that hash of the bytes. A file with another hash, or whose trace does not name one for the `.olean`, fails
 the step. The failure names the build folder to remove, the whole of it: what was built
 from such a file fits its own trace. `verify` removes nothing itself. This finds damage and stray changes. It does not find a change by
 somebody who writes the trace as well, or who makes another file with the same hash.
+Nor does it find what was built from a wrong file and stayed, once only that one file is
+right again: Lake builds nothing anew then, and every file fits its trace. Only `verify` compares:
+`drt` and `analyze` believe the program `tsl-oracle` that lies in the build folder.
 It takes about one second of processor time for the corpus, and half a second for a project.
 
 Building a library runs its code. The wall of §1.2 keeps that code from everything

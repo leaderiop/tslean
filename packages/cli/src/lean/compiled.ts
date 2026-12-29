@@ -126,12 +126,12 @@ export function lakeHash(bytes: Uint8Array): string {
   return times(1723n ^ turned(times(h)) ^ FACTOR).toString(16).padStart(16, "0")
 }
 
-/** What the build of a module wrote down that it made for Lean to load, or `null`. */
+/** What the build of a module wrote down that it made for Lean to load, or `null`: also where none of it is the `.olean` itself. */
 function madeBy(trace: string): readonly string[] | null {
   try {
     const { outputs } = JSON.parse(readFileSync(trace, "utf8")) as { readonly outputs?: { readonly o?: unknown } | null }
     const made = outputs?.o
-    return Array.isArray(made) && made.length > 0 && made.every((each) => typeof each === "string") ? made : null
+    return Array.isArray(made) && made.every((each) => typeof each === "string") && made.some((each) => /^[^.]+\.olean$/.test(each)) ? made : null
   } catch {
     return null
   }

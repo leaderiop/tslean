@@ -63,3 +63,11 @@ Lake does not look at a compiled file again. One byte of an `.olean` changed aft
 - **Not covered:** a file of the repository that is wrong when the generated library is built and right again when Lean reads it. A build that fails is not compared either; it claims nothing.
 - **Not run:** `pnpm check`, whole suites, `gate.mjs`, macOS and Windows.
 - **Next:** lands with or after T-P6-614. T-P6-458 and T-P6-616 hold `docs/getting-started.md` and `docs/cli.md` too, at other lines.
+
+### 2026-12-29T16:16Z · obj-O7 · review findings of a16a6959638695214, repaired
+- **1, a module built from a wrong file that stayed when only that one file was put right.** It cannot be found by a comparison. Tried with Lake 4.34.0 on the case of the review (`Ours`, `Mid`): the trace of `Mid` has the same `inputs` whether it was built from the wrong file or from the right one. Under `imports` it names `Ours:importAllArts` with the hash that Lake believed, which it took from the trace of `Ours`, not from the bytes. Only the outputs differ, and nothing says which are right. The times of the files do not decide it either: Lake leaves a module alone when a new build of its import gives the same file, so a newer import is normal. What is left is to build everything again: 64 s of processor time for TsLean and EffectLean alone (42.8 user, 21.3 system, 33 s on the clock, load 64), against 0.5 s for the comparison. So `docs/cli.md`, `docs/getting-started.md` and EL-COMP-013 say that it is not found, and `docs/cli.md` says to remove the whole folder.
+- **2, only `verify` compares:** said in `docs/cli.md` and EL-COMP-013. The comparison for `drt`, `analyze` and `check-lean-axioms` is filed as T-P6-636, critical path (coordinator's order).
+- **3:** "outside the Lean toolchain", in both.
+- **4:** a trace that does not name the `.olean` itself is refused; a row with two cases, both red without the line.
+- **The PROVEN line beside a failed audit** is T-P6-635, claimed, on top of this branch.
+- **Commands:** `lean-compiled-files` 13 of 13 with real Lean (320 s).
