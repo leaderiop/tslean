@@ -646,11 +646,14 @@ describe("the weight of a run", () => {
       }
       const live = () => (existsSync(path.join(dir, "slots")) ? readdirSync(path.join(dir, "slots")).filter((name) => /^slot-(low-)?suite-/.test(name)).length : 0)
       const first = run(["sh", "-c", hold], guard)
-      const held = landing("sh", "-c", hold)
-      await vi.waitFor(() => expect(live()).toBe(2), 20_000)
+      await vi.waitFor(() => expect(live()).toBe(1), 20_000)
+      // Before the landings: beside one, a second run that stands back waits whatever the processor does (T-P6-662).
       const waiting = run(["true"], guard)
       await vi.waitFor(() => expect(waiting.out()).toContain("measuring how much"), 20_000)
       await new Promise((resolve) => setTimeout(resolve, 1500)) // many windows
+      expect(live()).toBe(1)
+      const held = landing("sh", "-c", hold)
+      await vi.waitFor(() => expect(live()).toBe(2), 20_000)
       expect(await ended(landing("true"))).toBe(0)
       expect(waiting.child.exitCode).toBe(null)
       writeFileSync(path.join(dir, "go"), "")
