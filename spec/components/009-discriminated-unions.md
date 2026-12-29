@@ -295,7 +295,7 @@ of the target, also inside a list, a map, an option, a tuple or a field, and whe
 A cast is checked as a predicate that claims the same type is (revision 1.23, T-P6-576). `s as Circle | Square` of a union with a third
 variant fails in the model for that one. `e as One | Two`, where a variant claims a constant (`level: "info"`) of a property that is wider in the
 value (`"info" | "warn"`), or a present value of an optional one, compares the value of the property, also in a record inside the variant.
-Each variant of the target must be of exactly one variant of the value, and have no property that the other lacks. Any other cast between
+A variant of the value may be of one variant of the target only, and must have each property of that one. Any other cast between
 unions is refused (`TSL-E512`), and so is the cast of a function, which has no check (`TSL-E500`, `TSL-E512`).
 
 A property that each variant has as a constant is read of the union with no test: the variant says it.

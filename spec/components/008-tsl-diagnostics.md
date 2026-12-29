@@ -569,8 +569,8 @@ over `U | undefined` the option unwrap comes first, each a model failure of its
 own. A cast that has no conversion takes the step that a type predicate with the same
 claim takes, where there is one: a union to some of its variants, or to variants that
 claim a constant of a wider property (CCR-EL-576; EL-COMP-018, *A union to another*).
-A union cast to a non-member record or to a union with a variant of no single variant
-of it, and a projection whose rebuild would fill a field with `none`
+A union cast to a non-member record or to a union of which a variant of it can be two,
+and a projection whose rebuild would fill a field with `none`
 (`missingOnWidening` reads no path through a union-to-record cast), stay refused. Inside an optional chain the
 assertion's type is the chain's own option, which holds an absent receiver too:
 the value is unwrapped where the receiver of its link is there, by the same total

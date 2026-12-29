@@ -212,14 +212,14 @@ function kindsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, a
 
 /** {@link elementNarrowing} of a tagged union into one, or into the record of one variant, that claims more of a field than `held` does (`level: "info"` of a
  * `level: "info" | "warn"`, T-P6-576): the record of each variant after its own step, and a variant that `kept` lacks is a model failure.
- * `undefined` where a variant of the one is not of exactly one variant of the other, or has a field that the other lacks. */
+ * `undefined` where a variant of `held` can be two of `kept`, or lacks a field of the one it is. */
 function eachVariantNarrowing(held: UnionDecl, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
   const target = unionOf(kept, declsOf(ctx))
   const claimed = target?.variants ?? (kept.k === "ref" && recordOf(kept, declsOf(ctx)) !== undefined ? [{ tag: undefined, record: kept.decl }] : [])
   const ref = (decl: TypeId): TsirType => ({ k: "ref", decl })
   const fields = (decl: TypeId): readonly string[] => recordOf(ref(decl), declsOf(ctx))!.fields.map((f) => f.name)
   const pairs = claimed.flatMap((into) => held.variants.filter((from) => !tagsApart(ref(from.record), ref(into.record), ctx)).map((from) => ({ from, into })))
-  if (pairs.length === 0 || pairs.length !== claimed.length || new Set(pairs.map((p) => p.from)).size !== pairs.length || new Set(pairs.map((p) => p.into)).size !== pairs.length) return undefined
+  if (pairs.length === 0 || new Set(pairs.map((p) => p.from)).size !== pairs.length) return undefined
   if (pairs.some(({ from, into }) => fields(into.record).some((name) => !fields(from.record).includes(name)))) return undefined
   const arms = pairs.map(({ from, into }) => ({ from, into, step: narrowingOf(ref(from.record), ref(into.record), ctx, all) }))
   return (value) => {
@@ -239,12 +239,10 @@ function eachVariantNarrowing(held: UnionDecl, kept: TsirType, ctx: DeclarationS
  * that variant after its own step, under its constructor. `undefined` for any other pair. */
 function asVariantNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, all: Narrowing): NarrowingStep | undefined {
   const target = unionOf(kept, declsOf(ctx))
-  const own = recordOf(held, declsOf(ctx))
-  if (target === undefined || own === undefined) return undefined
+  if (target === undefined || recordOf(held, declsOf(ctx)) === undefined) return undefined
   const [into, ...others] = target.variants.filter((v) => !tagsApart(held, { k: "ref", decl: v.record }, ctx))
   if (into === undefined || others.length > 0) return undefined
   const record: TsirType = { k: "ref", decl: into.record }
-  if (recordOf(record, declsOf(ctx))!.fields.some((f) => !own.fields.some((g) => g.name === f.name))) return undefined
   const step = narrowingOf(held, record, ctx, all)
   const ctor = ctorName(ctx.lean, target, into.tag)
   if (step === undefined) return (value) => `pure (${ctor} ${value})`

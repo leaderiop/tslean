@@ -119,3 +119,57 @@ type Numbers = { readonly k: "a"; readonly n: number } | { readonly k: "b"; read
 const filtered = (us: readonly Wide[]): number => us.filter((u): u is Numbers => u.k !== "c").length
 export function filteredE(): number { return filtered([{ k: "a", n: 1 }, { k: "b", n: 2 }, { k: "c", s: "s" }]) }
 export function filteredD(): number { return filtered([{ k: "a", n: "1" }]) }
+
+// Constants of a module: a false claim is found when the module loads, and refused.
+const W: E2 = { type: "add", level: "warn" }
+const KT = (W as E2) as E1
+export function constWideTagD(): string { return KT.level }
+const G: E2 = { type: "add", level: "info" }
+const KG = (G as E2) as E1
+export function constWiderE(): string { return KG.level }
+const strs: readonly (string | number)[] = ["s"]
+const nums = strs as readonly number[]
+export function constNumbersD(): number { return nums[0] ?? 0 }
+const strs2: readonly (string | number)[] = [4]
+const nums2 = strs2 as readonly number[]
+export function constNumbersE(): number { return nums2[0] ?? 0 }
+const deepS: readonly { readonly e: E2 }[] = [{ e: { type: "add", level: "warn" } }]
+const deepK = deepS as readonly { readonly e: E1 }[]
+export function constDeepD(): number { return deepK.length }
+const mapS: ReadonlyMap<string, E2> = new Map<string, E2>([["a", { type: "add", level: "warn" }]])
+const mapK = mapS as ReadonlyMap<string, E1>
+export function constMapD(): number { return mapK.size }
+const tupS: readonly [string | number, number] = ["s", 1]
+const tupK = tupS as readonly [number, number]
+export function constTupD(): number { return tupK[1] }
+type K3 = { readonly k: "a"; readonly n: number | null } | { readonly k: "b" }
+type K4 = { readonly k: "a"; readonly n: number } | { readonly k: "b" }
+const nilS: readonly K3[] = [{ k: "a", n: null }]
+const nilK = nilS as readonly K4[]
+export function constNilD(): number { return nilK.length }
+
+// A target with a variant that no value of the source is, one whose variants the value cannot be told by, and one with a property that the value lacks.
+type E4 = E1 | { readonly type: "none"; readonly at: number }
+const unmet = (e: E2): string => { const f = e as E4; return f.type === "none" ? "none" : f.type === "add" ? f.level : "del" }
+export function unmetE(): string { return unmet({ type: "add", level: "info" }) }
+export function unmetD(): string { return unmet({ type: "add", level: "warn" }) }
+type Split = { readonly level: "info"; readonly type: "add" | "del" } | { readonly level: "warn"; readonly type: "add" | "del" }
+const split = (e: E2): string => { const f = e as Split; return f.level }
+export function splitE(): string { return split({ type: "add", level: "warn" }) }
+type More1 = { readonly type: "add"; readonly level: "info"; readonly at: number } | { readonly type: "del"; readonly level: "info" }
+const lacks = (e: E2): string => { const f = e as More1; return f.type === "add" ? String(f.at === undefined) : f.level }
+export function lacksD(): string { return lacks({ type: "add", level: "info" }) }
+type One = { readonly type: "add"; readonly level: "info" | "warn" }
+const lacksOne = (e: One): string => { const f = e as More1; return f.type === "add" ? String(f.at === undefined) : f.level }
+export function lacksOneD(): string { return lacksOne({ type: "add", level: "info" }) }
+type Maybe = { readonly type: "add"; readonly at?: number } | { readonly type: "del" }
+type Sure = { readonly type: "add"; readonly at: number } | { readonly type: "del" }
+const maybeS: readonly Maybe[] = [{ type: "add" }]
+const sureK = maybeS as readonly Sure[]
+export function constAbsentD(): number { return sureK.length }
+const maybeT: readonly Maybe[] = [{ type: "add", at: 1 }, { type: "del" }]
+const sureT = maybeT as readonly Sure[]
+export function constPresentE(): number { return sureT.length }
+const recordS: readonly { readonly at?: number }[] = [{}]
+const recordK = recordS as readonly { readonly at: number }[]
+export function constRecordD(): number { return recordK.length }

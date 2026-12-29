@@ -156,7 +156,11 @@ function* isOf(run: Run, v: Value, type: TsirType, known: Map<Value, Map<string,
       }
       // Every constant its variant says, not only the one that tells this union apart: the emission finds the variant by the tag of the
       // union the value is held at (T-P6-398).
-      if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => saysTags(run, v, { k: "ref", decl: variant.record }))
+      // And what the properties of that variant are: a cast claims it of a wider one (T-P6-576).
+      if (decl?.k === "union") {
+        for (const { record } of decl.variants) if (isRec(v) && (yield* deeper(isOf(run, v, { k: "ref", decl: record }, known)))) return true
+        return false
+      }
       if (decl?.k === "enum") return typeof v === "string"
       if (decl?.k !== "record") return !isNil(v)
       if (!isRec(v)) return false
@@ -164,7 +168,7 @@ function* isOf(run: Run, v: Value, type: TsirType, known: Map<Value, Map<string,
       known.set(v, read)
       const before = read.get(decl.id)
       if (before !== undefined) return before
-      const answer = saysTags(run, v, t) && (yield* all(decl.fields.filter((f) => v.f.has(f.name)).map((f) => [v.f.get(f.name), fieldValueType(f)])))
+      const answer = saysTags(run, v, t) && (yield* all(decl.fields.map((f) => [v.f.get(f.name), fieldValueType(f)])))
       read.set(decl.id, answer)
       return answer
     }

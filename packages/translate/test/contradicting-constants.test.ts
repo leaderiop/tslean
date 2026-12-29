@@ -25,9 +25,10 @@ const MODEL = ["armsD", "assertedD", "assignD", "boolCastD", "boolSaidD", "dfltD
  * hold a constant whose value the model does not reach. */
 const REFUSED = ["const2D", "constD", "eitherD", "givenD", "lessCastD", "memD", "methodD", "nestedPredD", "paramD", "recurD", "sameFnD", "setD", "widePred1D", "widePredD", "widerD"]
 
-/** The functions of `casts.ts` that end another way than their claim says: nothing checks a cast of a function; the value of a constant with a false
- * claim is not translated; and an optional property keeps its own text in the model, which is Node's. */
-const CASTS_APART: ReadonlyMap<string, Answer> = new Map([["fnE", "refused"], ["constFalseD", "refused"], ["constWiderD", "refused"], ["optND", "="]])
+/** The functions of `casts.ts` that end another way than their claim says: nothing checks a cast of a function; a constant with a false claim is not
+ * translated; a variant that can be two of the target, or that lacks a property of it, has no step; and an optional property keeps its own text in the model, which is Node's. */
+const CASTS_REFUSED = ["constAbsentD", "constDeepD", "constFalseD", "constMapD", "constNilD", "constNumbersD", "constRecordD", "constTupD", "constWideTagD", "constWiderD", "fnE", "lacksD", "lacksOneD", "splitE"]
+const CASTS_APART: ReadonlyMap<string, Answer> = new Map([...CASTS_REFUSED.map((name): [string, Answer] => [name, "refused"]), ["optND", "="]])
 
 const closed = (path: string, pattern: RegExp): readonly string[] =>
   [...readFileSync(join(REPO, path), "utf8").matchAll(/^export function (\w+)\(\): /gm)].map((m) => m[1]!).filter((name) => pattern.test(name))
