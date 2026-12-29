@@ -126,3 +126,8 @@ This replaces "hold in memory" (1, 2) and "takes its place" (4). A mark on disk 
 **Runs on c79f1f5e7:** the changed test files with blocking-calls-guard, vitest-projects, declared-inputs, gate-readers and memory-scope: 15 files, 920 of 920 green; the typecheck is green. Not run: the whole suites, `pnpm check`.
 
 **Lands** with T-P6-590 and T-P6-591 in gate B, so that the kept results end once.
+
+### 2026-12-29T05:05Z · obj-O3-rev-409 · a correction to the mistakes by hand
+- 59 of the 64 are caught, not 60. Number 22, the key of a test file without the exception for `TSL_TEST_MARKS`, was called caught because of a row that was red by chance: `test-reuse.test.ts`, "a run that is interrupted has ended when the answer comes". With the mistake in place that row is green 5 times of 5, and the rows about marks are green too.
+- The exception has no effect of its own: the reporter takes the variable away before a test starts, and a row holds that (`kept-results`, each LEAF). It stays as a second guard.
+- That row is from T-P6-479 (008f2e0a2) and is red now and then: once in 659 tests on the branch of T-P6-520, green in 10 of 10 repeats there. Its line `collected, not only told to end` looks once for the process. Not looked into further here.
