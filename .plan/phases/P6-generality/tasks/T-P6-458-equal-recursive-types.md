@@ -188,7 +188,7 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - **Finding (a868d9042a7000864):** the choice between equal types could name a type nobody uses and leave out the one in use, so an assumption of its module could be missing at a theorem.
 - **Rule now:** for `deps` the TSIR decides: of equal types those count that the declaration refers to, itself or through what it refers to (`reachedDeclarations` in `packages/translate/src/program.ts`). Where it refers to none of them, all count. A statement has no source; for `about` the modules of the other names decide as before, else all count.
 - **Row in real Lean** (`cross-module-ref.test.ts`): the three files of the finding, and a function that names no type and reaches it by calls alone.
-- **Report** (`ts-lean verify`, verdict pass) against that of f7e61a4c9: 49 lists of `deps` are shorter by equal types that the source does not name, none is longer; no theorem and no assumption changes, and the digest is the same.
+- **Report** (`ts-lean verify`, verdict pass) against that of f7e61a4c9: 49 lists of `deps` are shorter by equal types that the source does not name, none is longer; no theorem and no assumption changes. In the digest only the size and the hash of the report differ.
 - **Aliases without a theorem:** EL-COMP-013, *About*, says in one sentence why.
-- **Mutants:** 6 on the new code, 6 killed. `tsc`: 0.
+- **Mutants:** 6 on the new code, 6 killed. `tsc`: 0. `pipeline`, `verify-matcher-deps`, `verify-project`, `program`, `mutation-emit-program`: 208 of 208, and the new row of `cross-module-ref`.
 - **Not run:** the gate; the report on the branch is still the old one, as above.
