@@ -143,5 +143,9 @@ describe.runIf(process.platform === "linux")("the full check", () => {
     expect(forced.out).toContain("run-check: this check reuses nothing: it took 0 steps, 0 suites, 0 test files from records\n")
     expect(forced.log.filter((word) => word.endsWith("fresh=1"))).toEqual(expect.arrayContaining(Object.keys(lanes).map((name) => `${name} fresh=1`)))
     expect(forced.log.filter((word) => word.startsWith("tests fresh=")), "no business of the tests").toEqual(Array.from({ length: 3 }, () => expect.stringMatching(/=(?:undefined)?$/)))
+    // This profile reuses nothing, without the variable.
+    const local = check({ TSL_CHECK_PROFILE: "local" })
+    expect(local.out).toContain("run-check: this check reuses nothing: it took 0 steps, 0 suites, 0 test files from records\n")
+    expect(ran(local.log)).toEqual([3, 3, 3])
   }, 330_000)
 })

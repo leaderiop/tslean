@@ -49,7 +49,7 @@ const prepare = (how = "") => {
   // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
   rmSync(path.join(root, LEAN))
   const cases = Object.entries(HOW).map(([how, body]) => `  if (how === ${JSON.stringify(how)}) {\n    ${body.replaceAll('"REACHED"', JSON.stringify(reached())).replace('"DATA-RAN"', JSON.stringify(path.join(dir, "data-ran"))).replace('"MARKS"', JSON.stringify(path.join(store, "marks")))}\n  }`).join("\n")
-  put(LEAF, `import fs from "node:fs"\nimport { expect, it } from "vitest"\nit("t", { timeout: 200_000 }, async () => {\n  const how = process.env.${how === "red alone" ? "TSL_TEST_FRESH === \"1\"" : "TSL_LEAN_PROBE_CACHE === \"again\""} ? fs.readFileSync(${JSON.stringify(path.join(dir, "how"))}, "utf8") : ""\n${cases}\n})\n`)
+  put(LEAF, `import fs from "node:fs"\nimport { expect, it } from "vitest"\nit("t", { timeout: 200_000 }, async () => {\n  expect(process.env.TSL_TEST_MARKS).toBeUndefined()\n  const how = process.env.${how === "red alone" ? "TSL_TEST_FRESH === \"1\"" : "TSL_LEAN_PROBE_CACHE === \"again\""} ? fs.readFileSync(${JSON.stringify(path.join(dir, "how"))}, "utf8") : ""\n${cases}\n})\n`)
   put(DATA, readFileSync(path.join(root, DATA), "utf8").replace("() => {\n", `() => {\n  fs.writeFileSync(${JSON.stringify(path.join(dir, "data-ran"))}, "")\n`))
   // A vitest that is ended in the middle of LEAF, by the shell that started it, and leaves no report.
   put("tests/known-failures.json", "[]")
