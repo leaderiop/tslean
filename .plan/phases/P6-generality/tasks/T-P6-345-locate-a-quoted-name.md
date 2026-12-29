@@ -75,3 +75,15 @@ The verdict is right, only the location is missing: no false claim.
 - Deviations: 1. the test is in SPAWNING_TESTS though it starts nothing: the rule follows the type import of `lean/index.ts`, as for the other tests of `locate.ts`.
 - Open: none
 - Next: a reviewer who has not worked on it; no change of spec/, so no change record.
+
+### 2026-12-29 obj-O9: the seven points of the review (not approved at 72a5cf25b)
+- Did: a short name now gives every function that it may mean: everything that the file names after `open`, `namespace` or `export` up to the end of the proof counts as opened, in whatever scope. It gives none when the file declares the name, the proof binds it (parameters, `fun`, `intro`, `obtain`, `let`, an arm of a match) or it may be a type. `_root_.f` is only a whole name. `renaming` and a module that comes through another import are read. The message may name a function too many, never only a wrong one, in the 18 cases of the review.
+- Acceptance: `npx vitest run packages/cli/test/locate-quoted-name.test.ts` → exit 0, 98 rows (53 new). With lean-audit, pipeline, cross-module-ref, module-isolation, missing-lean-import → exit 0, 282. Types 0. Source-readers, source-rows, static-steps, guards, gate-readers, vitest-projects, touches-diff, affected-tests --run → exit 0. `pnpm check` not run (§9.2).
+- Tree: 8541b42419f6428171625992ed3da47737a7c498
+- Baseline-only: no
+- Probes: mutants by hand over the new code; 13 lived at first. Three stood on code that nothing needed, which is gone; the others have rows and are killed.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch `tsl/T-P6-345`, b387a1d2f
+- Open: none
+- Next: the reviewer, at b387a1d2f.
