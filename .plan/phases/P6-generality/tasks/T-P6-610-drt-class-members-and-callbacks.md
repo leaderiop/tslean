@@ -126,6 +126,10 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 - The mistakes that live: accepted. Two cost time only, three need a broken installation, a fault of our own codec or an order that no input decides. `inputs: "given"` is needed: without it `analyze` would hand the record of a counterexample to the constructor as its first argument. Instruction 4 of T-P6-628, claimed on top of this task, asks for the row that finds it.
 - Not run by me: the corpus gate, qadi and tempo; the committed `pr.json` says 229 of 229 and 44,407 cases, as the entry above. `pnpm check` stays with the sentinel.
 
+### 2026-12-29T15:54Z · obj-O1-rev-262 · note
+- Correction of my entry above: that `analyze` without `inputs: "given"` would hand the record to the constructor I took from the runner and did not run. The author ran it: the output is the same with and without the option, since `openReplayTarget` replaces every entry of the table by one read from the TSIR. So the option protects nothing today; T-P6-628 repairs that and takes the option out. The verdict stays.
+- Joined with T-P6-616 (375bb5b7c), which changes `tsrunner.ts` too: `git merge-tree` has no conflict, the types pass, and `handed`, `tsrunner`, `tsrunner.property`, `blind-spots` and `drt-blind-spots` pass, 211 of 211.
+
 ### 2026-12-29T16:59Z · obj-O6 · plan amendment (PROTOCOL §6.3, M2)
 - `touches` += `.reports/tsl/drt/mutation.json`: check-step 86 is red on 27f02a7a5, 53 of 717 results are of programs whose module this task changed. No active task holds the report.
 - `touches` += `vitest.config.ts`: the gate `source-readers` asks for `handed.test.ts` in the list of the tests that start processes.
