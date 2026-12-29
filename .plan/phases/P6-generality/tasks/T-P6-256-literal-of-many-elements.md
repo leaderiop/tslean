@@ -15,6 +15,7 @@ touches:
   - "packages/translate/src/builders.ts"
   - "packages/translate/src/effect.ts"
   - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/ext-call.ts"
   - "packages/translate/src/expr/lib-call.ts"
   - "packages/translate/src/expr/rebinding.ts"
   - "packages/translate/src/facade.ts"
@@ -131,3 +132,12 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 ### 2026-12-29T20:54Z · obj-O6 · note
 - a16a6959638695214 says yes to the content of fc6cc785d and asked for one limit more, which is in: the arguments of a library call that takes each as a parameter of its own (`xs.concat(0, 1, …)`) are not cut, and may weigh 1500 (`ARGUMENTS_WEIGHT`). A list of more than one piece among them counts 4, a function 1. Before, Lean refused the module.
 - Measured, Lean 4.34.0: 2000 numbers pass and 2500 do not; 2500 texts pass; 1000 lists of two numbers pass and 1400 do not. A call of between 1500 and some 2000 numbers was taken before and is refused now.
+
+### 2026-12-29T23:35Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/translate/src/expr/ext-call.ts`: the arguments of a call to a library function count in the limit too, and that module writes them.
+
+### 2026-12-29T23:40Z · obj-O6 · note, the rebase and the whole suites
+- a16a6959638695214 says yes to the content of c7727827e. The branch stands on main now. By `git range-diff` one commit differs from a7e154312, in the lines around its change (an import of main in `effect.ts`).
+- Whole suites: in the gate (PROTOCOL §9.2; the coordinator puts the task into the small landing with T-P6-595, 603, 651 and 657). Which of them judge the change: translate, cli, drt and `throw-free`. front does not: no file of it changes.
+- The run of packages/translate on a7e154312 was ended for a landing before its end. It counts as no run.
+- Mutants by hand of the last limit: 3 of 3 killed (`no-limit`, `list-whole`, `below`), after the 14 before them.
