@@ -3,7 +3,7 @@ id: T-P6-594
 title: 'The recorder knows which file a program behind the wall read, so such a test can be taken from its record'
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T02:26Z
 size: M
@@ -41,19 +41,38 @@ A mount anywhere in a test means today: no key. So kept-library, lean-wall, modu
 4. T-P6-520 calls `loads(tid, real)` in `leave`: after the translation, also when it failed.
 
 ## Acceptance criteria
-- [ ] A test behind the wall reads a file whose path there is another one than outside. The file changes: the test runs again
-- [ ] The same with a file that is absent first and appears later. The nearest folder that exists passes the check of device and inode, and the absence is recorded at the outer path
-- [ ] Rows: a bind of another folder on a known path, a read-only bind, a tmpfs over a real folder, a link inside the view, `/proc` and `/dev`, a mount made after the start
-- [ ] A mount that is not understood gives no key; so does an overlay, and a mount in the tracer's own namespace
-- [ ] A new `/proc` made inside counts as the outer `/proc` does: `/proc/sys`, `/proc/cpuinfo` and `/proc/self/mountinfo` show the machine and outer paths
-- [ ] A path from an open folder or from the current folder (`openat`, `fchdir`) goes by the mount id in `/proc/<tid>/fdinfo`, not by `readlink`, which leaves the mount point out. What cannot be told gives no key
-- [ ] Every link on the way is recorded, resolved within the inner root. An absolute link inside leads to the inner file
-- [ ] On btrfs a translation holds: `mountinfo` is compared with `mountinfo` and `stat` with `stat`
-- [ ] The mounts are read at each stopped call. The path of `execve`, the interpreter of a script and the loader are translated too
-- [ ] The five tests, twice in a row: the second run takes all five from their records; after a change of `wall.ts` all five run
-- [ ] The cost for a test that starts no such program is measured
-- [ ] Hand-applied mutants of each new branch are killed, in the closed box where they end processes
+- [x] A test behind the wall reads a file whose path there is another one than outside. The file changes: the test runs again — `tests/test-record.test.ts`, "a folder that is mounted on another path"; `wall.ts` changed: "packages/cli/src/lean/wall.ts changed" for all five
+- [x] The same with a file that is absent first and appears later. The nearest folder that exists passes the check of device and inode, and the absence is recorded at the outer path — `tests/test-record.test.ts`, the same row, `a/none.txt` and `a/deep/none`
+- [x] Rows: a bind of another folder on a known path, a read-only bind, a tmpfs over a real folder, a link inside the view, `/proc` and `/dev`, a mount made after the start — `tests/test-record.test.ts`, "a program with mounts of its own"
+- [x] A mount that is not understood gives no key; so does an overlay, and a mount in the tracer's own namespace — `tests/test-record.test.ts`, "no key: a file system that is not known, as an overlay", "no key after the call …"
+- [x] A new `/proc` made inside counts as the outer `/proc` does: `/proc/sys`, `/proc/cpuinfo` and `/proc/self/mountinfo` show the machine and outer paths — `tests/test-record.test.ts`, "a new /proc says what the one here says, wherever it is"
+- [x] A path from an open folder or from the current folder (`openat`, `fchdir`) goes by the mount id in `/proc/<tid>/fdinfo`, not by `readlink`, which leaves the mount point out. What cannot be told gives no key — `tests/test-record.test.ts`, "no key: a program that enters the mounts of another one, and one that got an open folder from behind other mounts"; by the mount and the inode of `statx`, see the entry
+- [x] Every link on the way is recorded, resolved within the inner root. An absolute link inside leads to the inner file — `tests/test-record.test.ts`, "each link on the way, resolved behind the mounts"
+- [x] On btrfs a translation holds: `mountinfo` is compared with `mountinfo` and `stat` with `stat` — this repository lies on btrfs, and all rows ran there
+- [x] The mounts are read at each stopped call. The path of `execve`, the interpreter of a script and the loader are translated too — `tests/test-record.test.ts`, "a folder on the path where a tmpfs was before", "the interpreter of a script, that of an interpreter, and the loader of a program are inputs"; read again when the kernel says that they changed, see the entry
+- [x] The five tests, twice in a row: the second run takes all five from their records; after a change of `wall.ts` all five run — 5 reused in the second pass; after the change none. One row of `lean-wall` can have no key and has a file of its own, see the entry
+- [x] The cost for a test that starts no such program is measured — see the entry
+- [x] Hand-applied mutants of each new branch are killed, in the closed box where they end processes — 31, 28 killed, 3 written down in the entry; none ends a process
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T04:15Z · obj-O1 · claimed → review
+The general rule: a path of a program with mounts of its own goes on the list only by the place here of the file that was found there. Where that place cannot be told, the test has no key.
+
+- **How it is found.** The tracer walks the path link by link below `/proc/<tid>/root` and asks the kernel for the same path with `openat2` (RESOLVE_IN_ROOT). The mount of the file, by its number, and the mounts of the tracer give the place here. That place must hold the same device and inode, and a file with several names must also lie in the same folder.
+- **Nothing of its own:** a tmpfs or devpts that the run made. A `/proc` says the same as the one here.
+- **No key:** a file system that is not known (an overlay), a mount in the view of the tracer, the mounts of another program (`setns`), an open folder from behind other mounts, a file mounted over one of `/proc/self`.
+- **For every test, with mounts or without:** the interpreter of a script and the loader of a program are inputs now; the kernel opens them without a call. So every record is made once more after this lands.
+- **A program that is killed while the tracer looks at it** has no `/proc` any more. In one of three measurements `kept-library`, which kills a run, lost its key for that. What such a program was not told is no input now; what it could have written outside still costs the key. 25 trials with 36 killed programs each: no loss.
+- **Two differences from the criteria.** An open folder is told by the mount and the inode of what lies at its name (`statx`), not by `fdinfo`. The mounts are kept from call to call and read again when the kernel says that they changed (`poll` on `mountinfo`), and before a file is given up.
+- **`lean-wall`:** the row that runs a library without the wall looks through all processes of the machine, so it can have no key. It is now `lean-wall-reach.test.ts` and runs in every check: 70 s in vitest at load 50, 130 s when it is measured alone.
+- **Time saved** when nothing changed that they read: the five took 1416 s one by one at load about 50.
+- **Cost:** a program without mounts of its own, 0.07 to 0.08 s with either tracer, three runs each. Behind a wall, 0.17 to 0.20 s against 0.07 to 0.09 s in the same small run.
+- **Mutants:** 31 on the tracer, 28 killed. Three survived, and each of them only takes a key away: m5 (`agrees`, a second look at what the walk found), m30 (a file that appears between the call and the look), m35 (a killed program that wrote in a file system of the run; it is seen by chance only).
+- **By reading only:** that a killed program which wrote outside costs the key.
+- **Checks:** 1438 of 1439 tests in the 21 files that reach the recorder or that §9.2 names. The red one asked for a limit on commands in the new rows; repaired, 246 of 246 in the two files that it concerns. `tsc` is clean.
+- **Base:** main at f9a76f12b and T-P6-472 at ba80e0d5c, which has to land first.
+- **Not shown:** AArch64; another kernel than that of this machine.
+- **For the reviewer:** a path that is written down as another file than the one that was read, above all. I would try `place_of_file` first, then `walk` against links that change, then `lost`.
