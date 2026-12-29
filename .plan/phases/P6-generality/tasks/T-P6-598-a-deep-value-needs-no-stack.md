@@ -29,6 +29,7 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "vitest.config.ts"
   - "packages/drt/test/run.test.ts"
+  - "packages/drt/src/effect.ts"
 kpis: []
 adrs: []
 evidence: []
