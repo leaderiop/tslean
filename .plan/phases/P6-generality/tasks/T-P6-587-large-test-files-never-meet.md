@@ -11,6 +11,11 @@ priority: normal
 depends_on: [T-P6-479, T-P6-583]
 human_gate: null
 touches:
+  - "docs/cli.md"
+  - "packages/cli/src/pipeline/defects.ts"
+  - "packages/cli/test/ended-checker.test.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/ended-checker.test.ts"
   - "scripts/check-steps/README.md"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/test-record.mjs"
@@ -51,8 +56,10 @@ Computed from the times and peaks in the logs of real gates, the longest file fi
 4. A full check has steps beside its test files: its reserve is larger, from its measured peaks.
 5. For the files in vitest a fixed number: 3 at a time when the four largest of them do not fit (the three largest of cli are 13.2 GiB), else the given one. `vitest.config.ts` raises a number below 4 to 4 today.
 6. `eachOf` is changed on the branch of T-P6-526 too: agree with its owner before the first edit.
+7. A small text that lands with this task, once T-P6-578 is on main (the coordinator, the wording by a868d9042a7000864). When TypeScript crashes by itself, `ts-lean` says that it "was ended from outside, or ran out of memory; run it again", and a second run says the same. It becomes: "the TypeScript process was ended from outside, ran out of memory, or crashed; run it again. If it says so again, TypeScript itself fails on this project".
 
 ## Acceptance criteria
+- [ ] The new text of instruction 7 stands in the error, the help and docs/cli.md, and both `ended-checker.test.ts` hold it
 - [ ] Rows with planted peaks: four large files never run together; a small one passes a large one that does not fit; a file larger than the limit runs, by itself; a file without a peak counts as the largest; each row red without its rule
 - [ ] A cli suite with every file run: at most 13.6 GiB counted, and its wall time beside one with 4 files and no rule at a like load
 - [ ] A full check: at most 34 GiB counted
