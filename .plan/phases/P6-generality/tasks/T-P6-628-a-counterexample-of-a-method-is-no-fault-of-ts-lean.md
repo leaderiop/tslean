@@ -13,8 +13,19 @@ human_gate: null
 touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/lean-comparison.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/src/replay-target.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/drt-blind-spots.test.ts"
+  - "packages/cli/test/fixtures/analyze-members/**"
+  - "packages/smt/src/reify.ts"
+  - "packages/smt/src/replay-target.ts"
+  - "packages/smt/test/replay-rules.test.ts"
+  - "packages/translate/src/index.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/test/recorded/**"
+  - "spec/changes/CCR-EL-634.md"
+  - "spec/components/010-smt-analyzer.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
