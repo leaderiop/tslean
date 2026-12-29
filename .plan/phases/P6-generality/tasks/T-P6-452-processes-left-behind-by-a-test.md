@@ -34,6 +34,7 @@ touches:
   - "scripts/check-steps/README.md"
   - "vitest.config.ts"
   - "tests/leftovers.test.ts"
+  - "tests/type-errors-open.json"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/heavy-guards.test.ts"
