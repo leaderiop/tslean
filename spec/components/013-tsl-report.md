@@ -544,7 +544,9 @@ row has `null`:
 
 **What a report of the DRT says of a function** is judged by one rule, for `verify` and for §7
 alike (`readDrt`, `judgeFidelity`). A confirmed divergence of the report's list refutes it: a `fault` stands only
-there, and a count without a record refutes too. Nothing is said of a function, whatever else agreed, that
+there, and refutes also a function that the report does not count; a count without a record refutes too. A divergence for which the project has no
+translated function refutes something that `verify` cannot name: `unplacedDivergences`, a key that the report has only then, lists it, and the verdict is `fail`. One of a module whose TSIR has changed since says nothing.
+Nothing is said of a function, whatever else agreed, that
 
 - has a divergence that the re-run did not confirm (`flaky`), or a harness failure: also a function that was *not judged*
   (EL-COMP-009 §8.3);

@@ -456,6 +456,28 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       expect(got.report.verdict).toBe(compared === "refuted" ? "fail" : "pass")
     })
 
+    it("a divergence of a function that the report does not count refutes it all the same", () => {
+      const got = all({ functions: [row(g)], notRun: [{ key: f, reason: "not exported" }], divergences: [divergence(f)] })
+      expect(got.node(f)).toEqual({ compared: "refuted", by: null, reason: 'ok/ok on [{"int":"3"}] (ts-lean drt --only it)' })
+      expect(got).toMatchObject({ boundaries: [["fidelity-refuted"], []], codes: [1, 1] })
+      expect(all({ functions: [row(f, { divergences: 5 }), row(f), row(g)] }).codes, "two entries of one function").toEqual([1, 1])
+    })
+
+    it.each([["a function that the project does not have", `v:${path}#gone`], ["a declaration that is not translated", ""], ["a module that the project does not have", "v:apps/gone.ts#f"]])("a divergence of %s fails verify and is named", (_, given) => {
+      const key = given !== "" ? given : (all({}).report.declarations as unknown as { id: string; node: unknown }[]).find((d) => d.node === null)!.id
+      const got = all({ divergences: [divergence(key)] })
+      expect(got).toMatchObject({ report: { verdict: "fail", unplacedDivergences: [key] }, boundaries: [[], []], codes: [1, 1] })
+      for (const gate of [false, true]) {
+        expect(got.text(gate)).toContain(`verify: REFUTED BY NODE: ${key}: the DRT report has a divergence of it, and the project has no translated function of this name`)
+        expect(got.text(gate)).toContain("verify: verdict fail: 1 divergences of the DRT report have no function here (above)")
+      }
+      const { unplacedDivergences: _lost, ...silent } = got.report
+      expect(validateReport(silent)).toEqual([expect.stringContaining("report.verdict: must be pass exactly when")])
+      expect(validateReport({ ...got.report, verdict: "pass" })).toEqual([expect.stringContaining("report.verdict: must be pass exactly when")])
+      expect(all({}).report).not.toHaveProperty("unplacedDivergences")
+      expect(all({ modules: [{ path, tsirHash: "0".repeat(64) }], divergences: [divergence(key)] }).report.verdict, "a changed module of the project").toBe(key.includes(path) ? "pass" : "fail")
+    })
+
     it("a report that leaves the boundary out, or passes with it, is refused", () => {
       const forged = (change: (r: { verdict: string; theorems: { boundaries: string[] }[] }) => void): string[] => {
         const report = structuredClone(all({ divergences: [divergence(f)] }).report)

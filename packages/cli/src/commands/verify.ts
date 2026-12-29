@@ -308,8 +308,16 @@ export function comparedFunctions(doc: unknown, modules: ReadonlyMap<string, str
   if (!o(doc) || doc.format !== DRT_REPORT_FORMAT || !Array.isArray(doc.modules) || !Array.isArray(doc.functions)) return { fidelity: new Map(), isStale: () => true }
   const fresh = new Set(doc.modules.filter(o).filter((m) => typeof m.path === "string" && modules.get(m.path) === m.tsirHash).map((m) => m.path))
   const isStale = (id: string): boolean => moduleOf(id) !== "" && !fresh.has(moduleOf(id))
-  const { functions, evidenceOf } = readDrt(doc)
-  return { fidelity: new Map([...functions.keys()].filter((id) => !isStale(id)).map((id) => [id, judgeFidelity(evidenceOf(id), [])])), isStale }
+  const { functions, evidenceOf, divergent } = readDrt(doc)
+  return { fidelity: new Map([...new Set([...functions.keys(), ...divergent])].filter((id) => !isStale(id)).map((id) => [id, judgeFidelity(evidenceOf(id), [])])), isStale }
+}
+
+/** The keys of divergences for which the project has no translated function: what Node refuted there is not known, so verify fails (T-P6-607). A module of the
+ * project whose TSIR has changed since is another matter: {@link staleComparison}. */
+function unplacedDivergences(doc: unknown, isStale: (id: string) => boolean, rows: readonly DeclRow[], modules: ReadonlySet<string>): string[] {
+  if (typeof doc !== "object" || doc === null || (doc as { readonly format?: unknown }).format !== DRT_REPORT_FORMAT) return []
+  const placed = new Set(rows.filter((r) => r.node !== null).map((r) => r.id))
+  return readDrt(doc as Readonly<Record<string, unknown>>).divergent.filter((key) => !placed.has(key) && !(modules.has(moduleOf(key)) && isStale(key))).sort(byString)
 }
 
 /** What to say, and to do, where the DRT report ran on another TSIR of a module than the one verified now: its comparisons with Node
@@ -619,6 +627,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const comparisons = comparisonsOf(runnable, comparedThrough(testedDeclarations(drt.fidelity), depsOf, drt.isStale), ctx.drt ?? null, drt.isStale, drt.fidelity)
   for (const r of runnable) r.node = comparisons.get(r.id)!
   const refuted = refutedUnder(rows)
+  const unplaced = unplacedDivergences(ctx.drt?.doc, drt.isStale, rows, new Set(ctx.modules.map((m) => m.path as string)))
   const notCompared = new Set(runnable.filter((r) => r.node!.compared === "never").map((r) => r.id))
   const trusted = ctx.proofBuild?.wall === false
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
@@ -721,7 +730,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
 
   const count = <T,>(xs: readonly T[], p: (x: T) => boolean): number => xs.filter(p).length
-  const verdict = steps.every((s) => s.status === "pass") && !theorems.some((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)) ? "pass" : "fail"
+  const verdict = steps.every((s) => s.status === "pass") && unplaced.length === 0 && !theorems.some((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)) ? "pass" : "fail"
   return {
     format: REPORT_FORMAT,
     verdict,
@@ -764,6 +773,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     assumptions: [...register.values()].sort((a, b) => byString(a.id, b.id)).map((e) => ({ ...e, level: judgeAssumption(e).level })),
     declarations: rows,
     theorems,
+    ...(unplaced.length === 0 ? {} : { unplacedDivergences: unplaced }),
   }
 }
 
@@ -854,7 +864,9 @@ export function validateReport(report: unknown): string[] {
   }
   // Another format (a tsl-report/0) has another shape: refused whole, never half-read.
   if (obj(report) && typeof report.format === "string" && report.format !== REPORT_FORMAT) return [`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}: regenerate the report with ts-lean verify`]
-  if (!keys("report", report, ["format", "verdict", "project", "steps", "summary", "assumptions", "declarations", "theorems"])) return problems
+  const lost = obj(report) ? report.unplacedDivergences : undefined // only where there is one
+  if (!keys("report", report, ["format", "verdict", "project", "steps", "summary", "assumptions", "declarations", "theorems", ...(lost === undefined ? [] : ["unplacedDivergences"])])) return problems
+  if (lost !== undefined && !(Array.isArray(lost) && lost.length > 0 && lost.every((key) => typeof key === "string"))) problems.push("report.unplacedDivergences: not a list of keys")
   if (report.format !== REPORT_FORMAT) problems.push(`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}`)
   oneOf("report.verdict", report.verdict, ["pass", "fail"])
   if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"])) {
@@ -897,7 +909,7 @@ export function validateReport(report: unknown): string[] {
       else s.failures.forEach((f, j) => failureOk(`report.steps[${i}].failures[${j}]`, f))
     })
     const allPass = report.steps.every((s) => obj(s) && s.status === "pass")
-    if ((report.verdict === "pass") !== (allPass && refuted.size === 0)) problems.push("report.verdict: must be pass exactly when every step passed and Node refuted nothing that a theorem rests on")
+    if ((report.verdict === "pass") !== (allPass && refuted.size === 0 && report.unplacedDivergences === undefined)) problems.push("report.verdict: must be pass exactly when every step passed, Node refuted nothing that a theorem rests on and each divergence has its function")
   }
   const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "provenUnderKeyedReads", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
   if (keys("report.summary", report.summary, summaryKeys, ["conditional"])) {
@@ -1035,6 +1047,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (t.hides.length === 0) continue
     lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
+  const unplaced = (report.unplacedDivergences ?? []) as readonly string[]
+  pushAll(lines, unplaced.map((key) => `verify: REFUTED BY NODE: ${key}: the DRT report has a divergence of it, and the project has no translated function of this name, so what it refutes is not known; run \`pnpm ts-lean drt --profile pr\` again`))
   pushAll(lines, refutedDeclarations(report).map(({ id, reason, theorems }) => `verify: REFUTED BY NODE: ${id}: ${reason}; ${theorems.length > 0 ? `theorems that rest on it: ${theorems.join(", ")}` : `no theorem rests on it, ${gate ? "and --gate fails for it" : "but verify --gate fails for it"}`}`))
   pushAll(lines, boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
   if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
@@ -1062,7 +1076,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   lines.push(`verify: ${realmRelianceLine(realm)}`)
   const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
   const refutedCount = (report.theorems as readonly { readonly boundaries: readonly TheoremBoundary[] }[]).filter((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)).length
-  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
+  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${unplaced.length === 0 ? "" : `: ${unplaced.length} divergences of the DRT report have no function here (above)`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
   return lines.join("\n")
 }
 

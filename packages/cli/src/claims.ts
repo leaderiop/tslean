@@ -218,10 +218,13 @@ export function readDrt(doc: Readonly<Record<string, unknown>>): {
   readonly functions: ReadonlyMap<string, number>
   readonly notRun: ReadonlyMap<string, string>
   readonly evidenceOf: (id: string) => FidelityEvidence
+  /** The keys of the list of divergences: they need not stand in `functions`. */
+  readonly divergent: readonly string[]
 } {
   const number = (v: unknown): number => (typeof v === "number" ? v : 0)
   const byKey = (list: unknown): ReadonlyMap<string, readonly Readonly<Record<string, unknown>>[]> => Map.groupBy(arr(list).filter(obj), (x) => String(x.key))
   const runs = arr(doc.functions)
+  const entries = byKey(runs)
   const functions = new Map(runs.flatMap((f, i): [string, number][] => (obj(f) && typeof f.key === "string" ? [[f.key, i]] : [])))
   const notRun = new Map(arr(doc.notRun).flatMap((n): [string, string][] => (obj(n) && typeof n.key === "string" ? [[n.key, String(n.reason)]] : [])))
   const divergences = byKey(doc.divergences)
@@ -234,8 +237,9 @@ export function readDrt(doc: Readonly<Record<string, unknown>>): {
   const oracle = harness.get(ORACLE_RECORD)?.map((r) => String(r.detail))[0]
   const evidenceOf = (id: string): FidelityEvidence => {
     const at = functions.get(id)
-    if (at === undefined) return { run: false, reason: notRun.get(id) ?? "the drt report has no entry for this declaration" }
-    const f = runs[at] as Readonly<Record<string, unknown>>
+    if (at === undefined && !divergences.has(id)) return { run: false, reason: notRun.get(id) ?? "the drt report has no entry for this declaration" }
+    const f = at === undefined ? {} : (runs[at] as Readonly<Record<string, unknown>>)
+    const counted = (entries.get(id) ?? []).reduce((sum, entry) => sum + number(entry.divergences), 0)
     const listed = (divergences.get(id) ?? []).map((d) => ({ kind: String(d.kind), status: d.status === "flaky" ? "flaky" as const : "confirmed" as const, input: arr(d.input), replay: String(d.replay) }))
     const detail = harness.get(id)?.[0]?.detail
     const unseen = pending.get(idModule(id) ?? "") ?? oracle
@@ -245,13 +249,13 @@ export function readDrt(doc: Readonly<Record<string, unknown>>): {
       seed: number(doc.seed),
       agree: number(f.ok) + number(f.throw),
       outOfModel: number(f.outOfModel),
-      divergences: listed.length === 0 && number(f.divergences) > 0 ? [{ kind: "no record", status: "confirmed", input: [], replay: `the report counts ${number(f.divergences)} and has no record of one` }] : listed,
+      divergences: listed.length === 0 && counted > 0 ? [{ kind: "no record", status: "confirmed", input: [], replay: `the report counts ${counted} and has no record of one` }] : listed,
       harness: Math.max(number(f.harness), harness.get(id)?.length ?? 0),
       ...(typeof detail === "string" ? { harnessDetail: detail } : {}),
       ...(unseen === undefined ? {} : { unseen }),
     }
   }
-  return { functions, notRun, evidenceOf }
+  return { functions, notRun, evidenceOf, divergent: [...divergences.keys()] }
 }
 
 /* ---------------- input-domain discharge (T-P5-12, EL-COMP-011 §6) ---------------- */
