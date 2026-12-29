@@ -72,7 +72,7 @@ const OF_THE_LANGUAGE = names([
    Int16Array Int32Array Int8Array Iterator Map NaN Number Object Promise RangeError ReferenceError RegExp Set SharedArrayBuffer String SuppressedError Symbol SyntaxError TypeError URIError Uint16Array Uint32Array Uint8Array
    Uint8ClampedArray WeakMap WeakRef WeakSet arguments encodeURI encodeURIComponent escape isFinite isNaN parseFloat parseInt undefined`,
 ])
-/** Globals that a program can name without a place: "all" of them, or these members of one, `*` for every member. (`globalThis` is known by the member that is read out of it.) */
+/** Globals that a program can name without a place: "all" of them, or these members of one, `*` for every member. */
 export const GLOBALS: ReadonlyMap<string, "all" | ReadonlySet<string>> = new Map<string, "all" | ReadonlySet<string>>([
   ...OF_THE_LANGUAGE.map((name): [string, "all"] => [name, "all"]),
   // Every member of these gives a number.

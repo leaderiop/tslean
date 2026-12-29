@@ -8,7 +8,7 @@ import { isEsLibraryPath } from "../src/origin.ts"
 import { GLOBALS, HARMLESS_MEMBERS, hasNoNewText, membersOfTheRealm } from "../src/lower/text-harmless.ts"
 import { TextMakers } from "../src/lower/text-makers.ts"
 import { withProject } from "../src/project.ts"
-import { SyntaxKind, bindingKind, type Node, type SourceFile } from "../src/tsapi.ts"
+import { CheckerPanicError, SyntaxKind, bindingKind, type Node, type SourceFile } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { programConfig } from "./support/program-config.ts"
 
@@ -109,9 +109,13 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a number with another base, by call": [`all.push(BigInt.prototype.toString.call(46378484775525195n, 36))`, true, "open", "toString"],
   "a number with another base, by apply": [`all.push(BigInt.prototype.toString.apply(46378484775525195n, [36]))`, true, "open", "toString"],
   "a number with another base, by a bound function": [`all.push(BigInt.prototype.toString.bind(46378484775525195n)(36))`, true, "open", "toString"],
+  "the text of a function that does not have the word": [`const f = () => 1; all.push(String(f), \`\${f}\`)`, false, "cannot"],
+  "a comment before a function": [`/** Not a constructor. */ function f() { return 1 }; all.push(String(f))`, false, "cannot"],
+  "a number with a base of a caller": [`export const f = (n: number, by: number): string => n.toString(by)`, false, "open", "toString"],
   "the kind of an object": [`all.push(Object.prototype.toString.call([]), (1).toString())`, false, "cannot"],
   "the names of a prototype": [`class C {}; all.push(Object.getOwnPropertyNames(C.prototype)[0]!)`, true, "open", "getOwnPropertyNames"],
   "a library of Node": [`all.push((await import("node:util")).format("%s%s", "con", "structor"))`, true, "open", `"node:util"`],
+  "a library of Node under a name in two parts": [`all.push((await import("node:" + "util")).format("%s%s", "con", "structor"))`, true, "open", `"node:" + "util"`],
   "a file of data": [`all.push((await import("data:application/json,%22%63onstructor%22", { with: { type: "json" } })).default)`, true, "open", `"data:application/json,%22%63onstructor%22"`],
   "a list in the language of a country": [`all.push(new Intl.ListFormat("zh", { type: "unit" }).format(["con", "structor"]))`, true, "open", "Intl"],
   "the own names of an object": [`class C {}; all.push(String(Reflect.ownKeys(C.prototype)[0]))`, true, "open", "Reflect"],
@@ -132,25 +136,32 @@ const ROWS: Readonly<Record<string, Row>> = {
   "the text of an expression": [`all.push(new RegExp("con" + "structor").source)`, true, "made", `"con" + "structor"`],
   "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
   "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, "open", "crypto"],
+  "numbers of the library": [`all.push(String(Math.max(1, 2)))`, false, "cannot"],
+  "a variable with the name of a global": [`const crypto = [all.length === 0 ? "con" : "", "structor"]; all.push(crypto.join(""))`, true, "made", "join"],
   "a global in an object": [`const o = { URLSearchParams }; all.push(new o.URLSearchParams("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
   "a member of an object of the host": [`const { aborted: a } = new AbortController().signal; all.push(String(a))`, false, "open", "AbortController"],
   "a library of Node that is handed on": [`export { format } from "node:util"`, false, "open", `"node:util"`],
-  "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "open", "URLSearchParams"],
+  "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "open", "globalThis"],
   "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "made", "atob"],
   "a global that writes bytes as letters": [String.raw`all.push(btoa("\x72\x89\xec\xb6\xbb\x9c\xb6\x8a\xec"))`, true, "made", "btoa"],
   "a global that reads bytes": [`all.push(new TextDecoder().decode(new Uint8Array([99,111,110,115,116,114,117,99,116,111,114])))`, true, "open", "TextDecoder"],
-  "a global of Node that reads bytes": [`all.push((globalThis as any).Buffer.from([99,111,110,115,116,114,117,99,116,111,114]).toString())`, true, "open", "Buffer"],
+  "a global of Node that reads bytes": [`all.push((globalThis as any).Buffer.from([99,111,110,115,116,114,117,99,116,111,114]).toString())`, true, "open", "globalThis"],
   "a global of which a harmless member is read": [`all.push(String(crypto.randomUUID().length))`, false, "cannot"],
   "a global whose other member is read": [`all.push(typeof console.Console)`, false, "open", "console"],
   "a list that a program changes": [`const xs = ["a"]; xs[0] = "structor"; const [a] = ["con"]; all.push("con" + xs[0])`, true, "made", `"con" + xs[0]`],
   "a list that a caller changes": [`export const xs = ["a"]; export const f = (): string => "con" + xs[0]`, false, "open", `"con" + xs[0]`],
+  "a list that a caller changes, given to a function": [`export const xs = ["a"]; export const f = (): string => "con".concat(xs[0]!)`, false, "open", "concat"],
+  "a member of a later library": [`export const f = (o: { ofALaterLibrary(): string }): string => o.ofALaterLibrary()`, false, "open", "ofALaterLibrary"],
+  "a name of which the checker does not say what it is": [`const notSaid = 1; void notSaid`, false, "made", "notSaid"],
   "a function that gives itself in eight ways": ["const f = (n: number): string => { switch (n) { case 1: return f(0); case 2: return f(1); case 3: return f(2); case 4: return f(3); default: return ' ' } }; const t = (a: string, b: string): string => `${a}${f(1)}${b}`; void t", false, "open", "`${a}${f(1)}${b}`"],
   "a sum of a caller": [`export const f = (a: string, b: string): string => a + b`, false, "open", "a + b"],
   "a member under a key of a caller": [`export const f = (o: { [k: string]: unknown }, k: string): unknown => o[k]`, false, "open", "o[k]"],
   "a store under a key of a caller": [`export const f = (o: { [k: string]: unknown }, k: string): void => { o[k] = 1 }`, false, "cannot"],
   "a member under a key of a caller, in a pattern": [`export const f = (o: { [k: string]: unknown }, k: string): unknown => { const { [k]: v } = o; return v }`, false, "open", "[k]: v"],
+  "the first element of a list": [`export const f = (xs: readonly string[]): string => xs[0]!`, false, "cannot"],
   "an element of a list": [`const xs = ["a", "b"]; for (let i = 0; i < 2; i++) all.push(xs[i]!)`, false, "cannot"],
   "what was thrown, by a promise": [`all.push(await Promise.reject(new Error("a")).then(() => "", (e) => String(e)))`, false, "open", "then"],
+  "what was thrown, by a promise that is given a list": [`const [a, b] = [(): string => "", (e: unknown): string => String(e)]; all.push(await Promise.reject(new Error("a")).then(...([a, b] as [typeof a, typeof b])))`, false, "open", "then"],
   "what a promise gives": [`all.push(await Promise.resolve("a").then((a) => a))`, false, "cannot"],
   "what was thrown, not named": [`try { JSON.stringify(1n) } catch { all.push("a") }`, false, "cannot"],
   "a target of a construction": [`class E extends Error { override readonly name = new.target.name }; void E`, false, "cannot"],
@@ -165,6 +176,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a function under a cut name": [String.raw`const m = ["con", "structor"]; all.push(m["to join".slice(3) as "join"](""))`, true, "made", `"to join"`],
   "a base under a name in two parts": [String.raw`all.push((46378484775525195n)[("toStr" + "ing") as "toString"](36))`, true, "made", `"toStr"`],
   "a function by Reflect.get": [String.raw`all.push(Reflect.apply(Reflect.get(Array.prototype, "jo" + "in"), ["con", "structor"], [""]))`, true, "made", `Reflect`],
+  "a function by Reflect.get, with a list": [String.raw`all.push(Reflect.apply((Reflect.get as any)(...[Array.prototype, "join"], 0), ["con", "structor"], [""]))`, true, "open", `Reflect`],
+  "a function by its description, by Reflect": [String.raw`const d: any = Reflect.getOwnPropertyDescriptor(Array.prototype, "jo" + "in"); all.push(d.value.call(["con", "structor"], ""))`, true, "made", `Reflect`],
   "a function by its description": [String.raw`const d: any = Object.getOwnPropertyDescriptor(Array.prototype, "jo" + "in"); all.push(d.value.call(["con", "structor"], ""))`, true, "made", `getOwnPropertyDescriptor`],
   "a function under a symbol": [String.raw`for (const y of Object.getOwnPropertySymbols(RegExp.prototype)) if (String(y).startsWith("Symbol(Symbol.rep")) all.push(Reflect.apply(Reflect.get(RegExp.prototype, y), /x/, ["conxstructor", ""]) as string)`, true, "open", `getOwnPropertySymbols`],
   "a class by toLocaleString": [String.raw`class D { readonly v; constructor() { this.v = 1 } }; const s = D.toLocaleString(); const i = s.indexOf("tructor(") - 4; all.push(s.slice(i, i + 11))`, true, "open", `class D`],
@@ -222,13 +235,14 @@ async function find(programs: Readonly<Record<string, string>>, folder: string, 
       return initializer?.kind === SyntaxKind.NumericLiteral ? [] : undefined
     }
     const isGlobal = (name: Node): boolean => {
+      if (name.getText() === "notSaid") throw new CheckerPanicError("getSymbolAtLocation")
       const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(name.parent) : adapter.symbolAt(name)
       const declared = symbol === undefined ? [] : adapter.declarationsOf(symbol)
       return declared.length === 0 || declared.some((at) => (at.getSourceFile() as SourceFile).isDeclarationFile)
     }
     const isOfLibrary = (name: Node): boolean => {
       const symbol = adapter.symbolAt(name)
-      return symbol !== undefined && adapter.declarationPaths(symbol).some(isEsLibraryPath)
+      return name.getText() === "ofALaterLibrary" || (symbol !== undefined && adapter.declarationPaths(symbol).some(isEsLibraryPath))
     }
     const isFunction = (node: Node): boolean => {
       const type = adapter.typeAt(node)
@@ -454,7 +468,7 @@ describe("the functions of the library", () => {
     expect([...HARMLESS_MEMBERS].filter((name) => membersOfTheRealm().has(name) && !result.tried.includes(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
   })
   it("are known by name where the engine has them", () => {
-    expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw"].filter((name) => !membersOfTheRealm().has(name))).toEqual([])
+    expect(["join", "catch", "stack", "getOwnPropertyNames", "$1", "lastMatch", "fromCharCode", "raw", "next"].filter((name) => !membersOfTheRealm().has(name))).toEqual([])
     expect(["_tag", "constructor", "someName"].filter((name) => membersOfTheRealm().has(name))).toEqual([])
   })
 })

@@ -56,7 +56,6 @@ type View = Node & {
   readonly literal?: Node
   readonly initializer?: Node
   readonly variableDeclaration?: Node
-  readonly dotDotDotToken?: Node
   readonly modifiers?: readonly Node[]
   readonly templateSpans?: readonly Node[]
 }
@@ -154,19 +153,13 @@ export class TextMakers {
     if (shown?.isSure === true && typeof shown.is !== "object") return "harmless"
     switch (at.kind) {
       case SyntaxKind.Identifier:
-        return isVariable(at) && this.#facts.isGlobal(at) ? this.#global(at, textOf(at)!) : "harmless"
-      case SyntaxKind.PropertyAccessExpression: {
-        const { expression, name } = view(at)
-        const from = strip(expression!)
-        return textOf(from) === "globalThis" && this.#facts.isGlobal(from) ? this.#global(at, textOf(name)!) : this.#access(at)
-      }
+        return isVariable(at) && this.#facts.isGlobal(at) ? this.#global(at) : "harmless"
+      case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression:
         return this.#access(at)
       case SyntaxKind.BindingElement: {
-        const { propertyName, name, dotDotDotToken } = view(at)
-        // Of a list, or the rest, which holds enumerable members only: none of the library is one.
-        if (at.parent!.kind !== SyntaxKind.ObjectBindingPattern || dotDotDotToken !== undefined) return "harmless"
-        return this.#members(this.#namesOf(propertyName ?? name!), undefined)
+        const { propertyName, name } = view(at)
+        return at.parent!.kind === SyntaxKind.ObjectBindingPattern ? this.#members(this.#namesOf(propertyName ?? name!), undefined) : "harmless"
       }
       case SyntaxKind.PropertyAssignment:
       case SyntaxKind.ShorthandPropertyAssignment:
@@ -191,18 +184,14 @@ export class TextMakers {
     }
   }
 
-  /** `at` stands for the global `name`: it is that name, or `globalThis.name`. */
-  #global(at: Node, name: string): Answer {
-    const whole = outermost(at)
-    const user = whole.parent!
-    const isUsed = same(view(user).expression, whole)
-    if (isUsed && user.kind === SyntaxKind.CallExpression && this.#computes(user)?.isSure === true) return "harmless"
+  /** `globalThis` is one that has no line in {@link GLOBALS}. */
+  #global(at: Node): Answer {
+    const name = textOf(at)!
+    const user = outermost(at).parent!
     const members = GLOBALS.get(name)
     if (members === "all") return "harmless"
     if (members?.has("*") === true) return "harmless"
-    if (!isUsed || user.kind !== SyntaxKind.PropertyAccessExpression) return "open"
-    // The access is asked itself.
-    if (name === "globalThis") return "harmless"
+    if (user.kind !== SyntaxKind.PropertyAccessExpression) return "open"
     const member = textOf(view(user).name)!
     if (members?.has(member) === true) return "harmless"
     const call = callOf(user)
@@ -290,8 +279,6 @@ export class TextMakers {
   /** The state after a text that stands twice. */
   #twice(node: Node, unknown: Unknown): State {
     const at = strip(node)
-    const { whenTrue, whenFalse } = view(at)
-    if (at.kind === SyntaxKind.ConditionalExpression) return this.#twice(whenTrue!, unknown) | this.#twice(whenFalse!, unknown)
     // Each of the values that a `const` can hold for itself: the text is the same both times.
     const held = this.#depth < DEPTH ? this.#facts.constantAt(at) : undefined
     if (held === undefined) return this.#after(this.#after(START, at, unknown), at, unknown)
@@ -359,10 +346,10 @@ export class TextMakers {
   }
 
   /** What a call of a `const` gives that is an arrow function; `undefined`: something else. (A call that ends without a `return` gives
-   * "undefined", which neither ends the word nor is a part of it.) */
+   * "undefined", and an `async` one "[object Promise]": neither ends the word nor is a part of it.) */
   #resultsOf(callee: Node): readonly Node[] | undefined {
     const values = this.#facts.constantAt(callee)?.map(strip)
-    if (values?.every((value) => value.kind === SyntaxKind.ArrowFunction && !isAsync(value)) !== true) return undefined
+    if (values?.every((value) => value.kind === SyntaxKind.ArrowFunction) !== true) return undefined
     return values.flatMap((value) => (view(value).body!.kind === SyntaxKind.Block ? returnedBy(view(value).body!) : [view(value).body!]))
   }
 
@@ -504,7 +491,6 @@ const ADDS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PlusToken, SyntaxKind.
 const isSum = (node: Node | undefined): boolean => node?.kind === SyntaxKind.BinaryExpression && view(node).operatorToken!.kind === SyntaxKind.PlusToken
 const isSpread = (node: Node): boolean => node.kind === SyntaxKind.SpreadElement
 const isField = (member: Node): boolean => member.kind === SyntaxKind.PropertyDeclaration
-const isAsync = (node: Node): boolean => (view(node).modifiers ?? []).some(({ kind }) => kind === SyntaxKind.AsyncKeyword)
 
 /** The call `x.m(…)` of the access `x.m`. */
 function callOf(access: Node): Node | undefined {

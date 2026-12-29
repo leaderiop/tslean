@@ -21,10 +21,9 @@ export function keyedReadAssumptions(module: Pick<TsirModule, "functions" | "con
 
 const LOADERS = "`process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook`"
 
-/** Who can give a read such a key. */
+/** Who can give a read such a key. (A read under a key that the source does not show is one of the places.) */
 function keysOf(keys: KeyedReads["keys"]): string {
-  const open = keys.length === 0 ? "The source shows of every place of the project that it cannot give it such a key" : `It is not known whether these places give it such a key: ${byFile(keys)}`
-  return `${open}. A caller, a package or the host can give one, too.`
+  return `It is not known whether these places give it such a key: ${byFile(keys)}. A caller, a package or the host can give one, too.`
 }
 
 /** `a.ts:1,4; b.ts:2`. */

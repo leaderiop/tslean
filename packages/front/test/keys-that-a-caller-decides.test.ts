@@ -12,11 +12,11 @@ import { programConfig } from "./support/program-config.ts"
 const root = mkdtempSync(join(tmpdir(), "tsl-caller-key-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 let folders = 0
-const verdict = async (files: Readonly<Record<string, string>>) => {
+const verdict = async (files: Readonly<Record<string, string>>, options = {}) => {
   const at = join(root, String(folders++))
   mkdirSync(at)
   for (const [name, text] of Object.entries(files)) writeFileSync(join(at, name), text)
-  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }
+  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [], ...options }
   writeFileSync(join(at, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
   const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(at, "tsconfig.json"), { repoRoot: at })
   return {
@@ -113,6 +113,8 @@ const OPEN: Readonly<Record<string, readonly [text: string, lines: string]>> = {
   "the source of an unknown value": [`class D { readonly v; constructor() { this.v = 1 } }
 export const go = (code: string): void => { const d: unknown = D; const s = String(d); run(s.slice(s.indexOf("; ") + 2, s.indexOf("; ") + 13), code) }
 `, "a.ts:5,6"],
+  "the global object, by a key": [`export const go = (code: string): void => run(new globalThis["URLSearchParams"]("a=%63onstructor").get("a")!, code)
+`, "a.ts:5,6"],
   "a global of the host": [`export const go = (code: string): void => run(new URLSearchParams("a=%63onstructor").get("a")!, code)
 `, "a.ts:5,6"],
 }
@@ -147,6 +149,11 @@ describe("a key that a caller decides", () => {
     expect(extracted).toContain("read")
     expect(notes[0]).toContain(`It is not known whether these places give it such a key: ${lines}.`)
     expect(evaluate(at, (code) => `a.go(${code})`)).toBe("2")
+  })
+
+  it("a class whose constructor the compiler may write is one of the places", async () => {
+    const { notes } = await verdict({ "a.ts": START + RUN }, { useDefineForClassFields: false })
+    expect(notes[0]).toContain("It is not known whether these places give it such a key: a.ts:3,5.")
   })
 
   it("the claim about the state carries the condition, not the function that reads, which has no model", async () => {
