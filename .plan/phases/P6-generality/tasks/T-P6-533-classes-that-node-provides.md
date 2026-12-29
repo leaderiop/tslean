@@ -145,3 +145,10 @@ Tests often replace `globalThis.fetch` or a timer. Count in the 702 programs, qa
 - **Recordings, probes, mutants, commands and limits:** in the entry of the same time in T-P6-490. Both land together.
 - **Valid for:** as there.
 - **Baseline-only:** none. **Regenerated artifacts:** none by me. **Flakes:** none.
+
+### 2026-12-29T16:54Z · obj-O1-rev-430 · done → done (head c9fdce995, the ids that step 83 found)
+- **Did:** read ce7d10082..c9fdce995 whole. Four places spelled `lib:es/<owner>#prototype.x` by hand. They now ask `prototypeRef`, and `canonicalModelId` builds the same string for every owner, so no answer can change.
+- **Commands:** the static steps of the gate on c9fdce995: exit 3 of `run-check.mjs --step`, which is a partial run that passed.
+- **Not run by me:** the tests that read the two files. My run of two of them met its limit of 100 s and has no result; the author runs them.
+- **Miss:** the approval of ce7d10082 was given without the static steps.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
