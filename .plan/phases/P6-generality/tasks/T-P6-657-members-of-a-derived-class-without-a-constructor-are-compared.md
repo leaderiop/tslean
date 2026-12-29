@@ -1,6 +1,6 @@
 ---
 id: T-P6-657
-title: "No comparison runs a member of a derived class that has no constructor of its own"
+title: "No comparison runs a member of a class that writes no constructor"
 phase: P6
 lane: drt
 status: todo
@@ -28,27 +28,28 @@ adrs: [ADR-EL-014]
 evidence: []
 ---
 
-# T-P6-657 — members of a derived class without a constructor of its own
+# T-P6-657 — members of a class that writes no constructor
 
 > **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O6, on the coordinator's order, who ranks it high: first among the normal ones. Found in the repair of `throw-free` for the landing of T-P6-610. Obj-O6 takes it after T-P6-647 and T-P6-256.
 
 ## Goal
-The members of `class D extends B { … }` without a `constructor` run on an object that Node and Lean both make, in `drt` and in `throw-free`.
+The members of `class P { … }` and of `class D extends B { … }` that write no `constructor` run on an object that Node and Lean both make, in `drt` and in `throw-free`.
 
 ## Why
-Neither compares them today: the TSIR has no constructor of such a class, so Lean has none to call. On the list `not-compared.json` 27 functions have the reason "no object: Lean has no constructor of its class": 5 of `Longer` (`drt-blind-spots`), 3 of `Wider` (`throw-free-compared`) and 19 old ones, which had "Node: not-callable" before. A fault of the translation in such a member is found by nobody.
-JavaScript gives such a class a constructor that calls the one of its base with the same arguments, and then sets the fields of the derived class. So the object can be made on both sides.
+Neither compares them today: the TSIR has no constructor of such a class, so Lean has none to call. On the list `not-compared.json` 27 functions have the reason "no object: Lean has no constructor of its class": 5 of `Longer` (`drt-blind-spots`), 3 of `Wider` (`throw-free-compared`) and 19 old ones, which had "Node: not-callable" before. By the review of T-P6-610, 17 of the 27 belong to derived classes, 9 to plain classes (`Entity`, `Point`, `Tag`, `WithGetter`, `Named`), and `AssignsMethod.m` to a class whose constructor the front end refuses. A fault of the translation in such a member is found by nobody.
+JavaScript gives a plain class a constructor without parameters, which sets the fields; a derived class gets one that calls the constructor of its base with the same arguments and then sets its own fields. So the object can be made on both sides.
 
 ## Instructions
-1. In Node: `new D(…)` with arguments drawn for the parameters of the nearest constructor among the bases.
-2. In Lean: the constructor of that base, then the field initialisers of each class between it and `D`, in the order of JavaScript. Look first whether the front end keeps these initialisers for a class without a constructor; where it does not, that is part of this task (amend `touches`).
-3. A base that is a built-in or that the source does not show stays not compared, with that as its reason and not the general one.
-4. Look at each of the 19 old entries: some may have no object for another cause (a constructor that is refused). Such an entry keeps its place, with its own reason.
-5. Until this lands, the limit is named: the report of `drt` says "none runs where the model has no constructor (a derived class)" (`run.ts`), and spec 009 says the same. Change both texts with the code.
+1. The plain classes are the easy half and may come first: `new P()` in Node, the field initialisers in Lean.
+2. For a derived class, in Node: `new D(…)` with arguments drawn for the parameters of the nearest constructor among the bases.
+3. In Lean: the constructor of that base, then the field initialisers of each class between it and `D`, in the order of JavaScript. Look first whether the front end keeps these initialisers for a class without a constructor; where it does not, that is part of this task (amend `touches`).
+4. A base that is a built-in or that the source does not show stays not compared, with that as its reason and not the general one.
+5. `AssignsMethod.m` stays on the list with a reason of its own, "constructor refused". Today `NO_OBJECT` of `throw-free.ts` is one text for both causes.
+6. Until this lands the limit is named, but with too little: the report of `drt` says "none runs where the model has no constructor (a derived class)" (`run.ts`), spec 009 says the same, and the comment at `NO_OBJECT` names inherited and refused constructors only. Correct the three texts in the first commit: a class that writes no constructor, plain or derived, and one whose constructor is refused.
 
 ## Acceptance criteria
-- [ ] The 27 functions leave the list; one that cannot is named in the handoff with its own reason.
-- [ ] Rows, in `drt` and in `throw-free`: a base whose constructor has arguments, a field of the derived class that reads a field of the base, two levels, a constructor of the base that throws.
+- [ ] The 9 functions of plain classes and the 17 of derived ones leave the list; `AssignsMethod.m` stays, with the reason that its constructor is refused.
+- [ ] Rows, in `drt` and in `throw-free`: a plain class with field initialisers, a base whose constructor has arguments, a field of the derived class that reads a field of the base, two levels, a constructor of the base that throws.
 - [ ] A row for a base that is a built-in: not compared, with that reason.
 - [ ] A fault planted in a member, in a field initialiser and in the constructor of the base is found through a member of the derived class, and was not before.
 - [ ] A function compared for the first time that gives another value than Node goes to the coordinator at once.
@@ -57,3 +58,6 @@ JavaScript gives such a class a constructor that calls the one of its base with 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T20:12Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- On the coordinator's order after the review of T-P6-610: plain classes that write no constructor are part of the task, and `AssignsMethod` gets a reason of its own.
