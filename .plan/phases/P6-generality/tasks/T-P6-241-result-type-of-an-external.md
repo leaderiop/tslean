@@ -119,3 +119,8 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
+
+### 2026-12-29T23:38Z · obj-O6 · note, the status stays done
+- Mutants by hand of the judge's answers: `never`, `always` and `no-field-answers` killed; `one-answer-each`, which keeps only the choices that answer a record field by field, survived.
+- Did: the row that was missing (fd6cb97d9). `h27own` in `src/h27.ts` gives 34 from a record whose two fields differ, so only the record that the external was given fits, and the function can throw, so the choice that raises does not. With the mutant the row is red, without it green (by hand).
+- Tests: `unsound-programs.test.ts` and `tests/unsound-programs-open-tasks.test.ts`, 28 passed. The reviewer read the row and said yes. Whole suites: not run, in the gate.
