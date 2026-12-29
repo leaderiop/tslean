@@ -39,6 +39,8 @@ T-P6-560 keeps a constant such as `K` in `s.replace(K, "")` and says in `a:unwri
 ## Amendment, 2026-12-29 (obj-O7-rev-421)
 The goal cannot be reached this way, and step 3 is not built. "The second is a place that can be looked for" is not so: 18 programs make an object a text by its type without any way of step 1, the front end records nothing of them, and each changes the constant in Node. An entry that is dropped where no such place is found would be a condition taken away wrongly. What is delivered in its place: those programs and the ones of step 1 as rows, the reason in EL-COMP-005 §2.1, and the measurement of step 4. No rule and no output changes, so nothing is recorded again.
 
+**Decided by the coordinator, 2026-12-29: the condition stays, and step 4 is closed. Do not file either again.** The calls to such places in tempo are not followed. Two reasons: no list of the ways by which an object is called a text is complete, and no declaration would become free of conditions, since `iso8601Match`, `ANY` and `ALL` stay under their entry `.1`.
+
 ## Acceptance criteria
 - [x] Each way of step 1 is a row that runs in Node, and none is extracted without its entry.
 - [x] The measured places of tempo, std-semver and qadi stand in the handoff.
