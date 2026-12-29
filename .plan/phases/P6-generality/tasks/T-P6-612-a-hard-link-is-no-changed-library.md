@@ -3,9 +3,9 @@ id: T-P6-612
 title: "A Lake that fills its artifact cache beside `verify` does not make the audit red"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: review
+owner: obj-O7
+claimed_at: 2026-12-29T08:21Z
 size: S
 priority: normal
 depends_on: []
@@ -16,6 +16,8 @@ touches:
   - "packages/cli/src/lean/compiled.ts"
   - "packages/cli/test/verify.test.ts"
   - "lakefile.toml"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-612.md"
 kpis: []
 adrs: []
 evidence: []
@@ -51,3 +53,12 @@ The result is wrong in the safe direction: `verify` refuses what is true, and cl
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T08:21Z — implementer → review [obj-O7]
+- **Head:** e520eebbd on `tsl/T-P6-612-no-links`, two commits on top of T-P6-591 (3c3bc164f), worktree `/home/yopu/Project/Perso/tsl-O7-random`.
+- **Did:** the repository's `lakefile.toml` says `enableArtifactCache = false`. Lake 4.34 asks a package's own setting first, then `LAKE_ARTIFACT_CACHE` and the package that is built (`Lake/Config/Monad.lean`). So no Lake puts our compiled files into a cache, also not one of a user. The mark of `verify` keeps the ctime.
+- **Measured:** during the cache row `Array.olean` had 2 links and a new ctime without the line; with it 1 link and the old ctime, in two runs. The cache row passes both ways, so it still shows that a changed entry is not used.
+- **Row:** the cache row compares inode, size and ctime of every compiled file of TsLean before and after. Red without the line, green with it.
+- **What the collision did on 2026-12-29:** red once each in `verify.test.ts`, `verify-shipped-build.test.ts` and `lean-wall-reach.test.ts` with the known sentence. `lean-wall.test.ts:341` was red once with an output that was cut; the same line is red with the known sentence when a program beside it makes a hard link, and the file is green alone three times.
+- **Ran:** type check of the packages; 317 tests in 7 files that read a lakefile; `check-ccr`, `check-links`, `spec-changes --check`.
+- **Not done:** `verify.test.ts` and `verify-shipped-build.test.ts` together three times; the gate. `lakefile.toml` is an input of nearly every kept result, so the gate runs nearly everything.
