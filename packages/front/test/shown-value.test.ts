@@ -77,6 +77,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "a var that gets its value after typeof": [`const f = (): void => { if (typeof v === "undefined") later = () => probe(v) }\nlet later = (): void => {}\nf()\nvar v: any = EVIL\nlater()`, "", "? | nothing", false],
   "a function that is called before typeof": [`const f = (v: any): void => { g(); if (typeof v !== "string") return; function g(): void { probe(v) } }\nf(EVIL)`, "", "?", false],
   "another variable of the name": [`const f = (v: any): void => { if (typeof v === "string") { const g = (v: any): void => probe(v); g(EVIL) } }\nf("a")`, "", "?", false],
+  "another variable of the name, in the block behind typeof": [`const f = (v: any): void => { if (typeof v === "string") { let v: any = EVIL; probe(v) } }\nf("a")`, "", "?", false],
   "typeof of another variable": [`const f = (v: any, w: any): void => { if (typeof w === "string") probe(v) }\nf(EVIL, "a")`, "", "?", false],
   "typeof of a member": [`const f = (v: any): void => { if (typeof v.v === "number") probe(v) }\nf(EVIL)`, "", "?", false],
   "behind typeof object": [`const f = (v: any): void => { if (typeof v === "object") probe(v) }\nf(EVIL)`, "", "?", false],
