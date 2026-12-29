@@ -19,6 +19,7 @@ const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = 
   "packages/cli/test/lean-judge-build.test.ts": [["is its text, and the committed hash", "it starts Lean"]],
   "packages/cli/test/verify.test.ts": [["--check on the committed corpus exits 0", "it runs the whole pipeline"]],
   "packages/drt/test/helper-ends.test.ts": [["a descendant of any depth is killed, found by", "it starts the program whose text it reads"]],
+  "packages/front/test/construct-coverage.test.ts": [["has a program, or the reason why there is none", "it extracts the program of each code"]],
   "packages/front/test/front-hygiene.test.ts": [["a rule added to the script with no planted case fails", "it runs a changed copy of the script; step 70, which every gate runs first, holds the sources against the rules"]],
   "packages/front/test/panic-survivors.test.ts": [["the default path: a member union", "it extracts, and finds its line in the source"], ["a panic at the enum's initializer read", "it extracts, and finds its line in the source"]],
   "packages/translate/test/effect-oracle.test.ts": [["answers an Effect function", "it translates the corpus"]],
