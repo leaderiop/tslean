@@ -3,9 +3,9 @@ id: T-P6-573
 title: "The functions that claim to throw nothing are compared with Node where a value can be compared"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7
+claimed_at: 2026-12-29
 size: M
 priority: normal
 depends_on: [T-P6-322]
@@ -42,3 +42,6 @@ Since T-P6-322, 646 functions of our programs say that they throw nothing. 338 o
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T00:22Z · obj-O7 · todo → in-progress
+- Branch `tsl/T-P6-573-throw-free`, worktree /home/yopu/Project/Perso/tsl-O7-573. Counted from the recordings of today: 11,432 functions of files in the repository say that they throw nothing, 8,402 of them exported and translated. The 646 and 338 above were only those whose claim T-P6-322 changed.
