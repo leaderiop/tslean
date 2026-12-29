@@ -175,3 +175,12 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **Since T-P6-564 the test workers are processes,** and vitest reads the front end in another one than the test. The notes took that for a process that had lost them. Repaired, with a row on a real test of this repository.
 - **One trial** on five test files with one comment in the front end: the extractions would have stood for four, none wrongly; the fifth takes `extract.ts` in another way. By the texts 52 files outside `packages/front` may ask; the rule about half of the run takes some of them away.
 - **Left:** the cost of the notes, the review.
+
+### 2026-12-29T00:45Z · obj-O3-rev-409 · the cost of the notes; ready for review at aab9e3a96
+- **The cost, in processor seconds, with counters around the work of the notes.** 21 test files at random (without packages/front, which makes no notes; one of the 21 was red, see below): the notes 0.36 of 175. Six heavy ones (`cross-module-ref`, `verify-project`, `compiled-fixpoint`, `verify` and two of translate): 0.19 of 828. The recorder reads the notes and makes the second key in 1 ms for a file.
+- **At the start of each Node process** the module of the notes takes 8 ms. 13 small files start 28 processes, `cross-module-ref` 9, `verify` 34.
+- **The comparison after a change** took 0.3 s for each file and was over the limit: it read every module anew for each file, and once for each rule. Repaired in aab9e3a96: 0.4 s once in a run, then about 10 ms for each file (elapsed; 9 files compared, 13 asked for).
+- **Together,** added up from these parts and not measured as one run: about 0.7 % for small files and 0.1 % for heavy ones, so under the 1 % of the criterion.
+- **A defect found by the way, repaired in 08bf4b172:** `tests/noted-extractions.test.ts` was red when the recorder ran it. Its child has the recorder's notes already, and `askAgain` left them in their place and answered nothing. A row has that case. The file stays without a record all the same: one of its tests starts the tracer, and there can be no tracer below another one.
+- **Run on 08bf4b172 or aab9e3a96:** noted-extractions 27 of 27; shadow-extractions, front-doors and test-reuse 119 of 119. Not run since: the other affected files, 21 of which were green on 438858773 (574 tests); the tests of translate, cli and drt, which the gate runs.
+- **Next:** the review. The branch is in conflict with T-P6-479 in `test-record.mjs` and `test-reuse.mjs`; I move it when that is on main, and run the affected files again then.
