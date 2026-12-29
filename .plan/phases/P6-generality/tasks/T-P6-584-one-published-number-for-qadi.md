@@ -97,3 +97,11 @@ Steps 89 and 71 cannot give the answer: 89 opens std-semver and tempo only, 71 o
 - `tests/test-tree-purity.test.ts` has a third named generator, `scripts/tsl-census.mjs`. The whole script is then out of that tripwire.
 - The lane `beside-tests` is taken from step 88-census-generality-fresh, which runs the same commands; I made no trace of the system calls.
 - Not run: `pnpm check` (the sentinel, §9.2).
+
+### 2026-12-29T00:43Z · obj-O7-rev-421 · review → review (changes asked)
+- Verdict: three changes at b7dbd9fc2. The measurement, the step, the documents and the typed-number guard are right as they are; the review of the next head is of the changed lines.
+- 1, a fault: `translateCensus` calls `settle` only when there is a census to compare. A run with `problems`, or one that throws, leaves the green record of the same inputs in place. After a red run with `TSL_CHECK_FRESH=1` the next check reads that record and is green. Every end but the green one has to drop it.
+- 2: no test runs the comparison. It becomes a function that takes the root, the measurement and the record, with a row for each end.
+- 3: the tripwire names one call of `scripts/tsl-census.mjs`, `writeFileSync(path.join(REPO_ROOT, name)` (line 432). The exception is for that call, not for the file.
+- The remembered answer of Lean: an added line changes the key in `lean/TsLean` (Array.lean), `lean/TsLean.lean`, `lean-toolchain`, `lakefile.toml`, `lake-manifest.json`, one file each of cli (two), drt, smt and tsir, and both generator scripts; so does a new `TsLeanProofs`. It does not in front, translate, `worker-result.mjs`, `qadi-snapshot.mjs` and `qadi-figure.mjs`: what the first two give is in the key as outcomes, manifest, modules, files and source maps, and the census reads nothing else of them. So it can be believed after a change of the library or the verifier, once 1 is repaired.
+- Run by me on b7dbd9fc2: `qadi-e2e-fresh`, `qadi-figure-guard` and `test-tree-purity` 48 of 48; test-tree-purity without the exception, red with that one line; the key above; the record of 1 with `openRecord` alone. Not run by me: the generator, the step, the other changed test files.
