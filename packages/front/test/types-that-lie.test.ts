@@ -185,6 +185,52 @@ const make = (): unknown => d({}, "replace", { value: h })`,
  * constant stays, and an assumption says so. */
 const OWN_REPLACE = `const K = /a/\nexport const read = (): boolean => K.test("a")\nconst f = (s: string): unknown => s.replace(K, "")\nconst h = (k: RegExp): string => { k.test = () => false; return "" }\nconst rp = ["re", "place"].join("")\n`
 
+/** An object that is a text by its type, without a cast, an `any`, a predicate, an overload or a declaration (T-P6-571). `obj` says truly what it
+ * is, and the compiler accepts each program. There are more ways than a list of forms can have, so the front end looks for none: the entry stays
+ * wherever only a type says that the receiver is a text. */
+const OBJECT = `type O = { replace(k: RegExp, by: string): string }\nconst obj: O = { replace: h }\n`
+const HIDDEN = `const x = { a: "", b: obj }\nconst y: { a: string } = x\n`
+const TEXT_MEMBER = `const x: { h: string } = { h: "" }\n`
+const CALLED_A_TEXT: Readonly<Record<string, string>> = {
+  "the values of an object with a member that its type leaves out": `${HIDDEN}export const go = (): void => { for (const v of Object.values(y)) f(v) }`,
+  "such an object as a dictionary": `type A = { a: string }\nconst x = { a: "", b: obj }\nconst y: A = x\nconst d: Record<string, string> = y\nexport const go = (): void => { for (const k in d) f(d[k] ?? "") }`,
+  "such a member that another type calls optional": `${HIDDEN}const z: { a: string; b?: string } = y\nexport const go = (): void => { if (z.b !== undefined) f(z.b) }`,
+  "a spread of such an object": `${HIDDEN}const z = { b: "", ...y }\nexport const go = (): void => { f(z.b) }`,
+  "such a member, asked by `in`": `const g = (x: { a: string } | { b: number }): void => { if ("a" in x) f(x.a) }\nconst x = { b: 1, a: obj }\nexport const go = (): void => { g(x) }`,
+  "a list that is also a list of more": `const xs: string[] = []\nconst ys: (string | O)[] = xs\nexport const go = (): void => { ys.push(obj); for (const x of xs) f(x) }`,
+  "a member that is also a member of more": `${TEXT_MEMBER}const y: { h: string | O } = x\nexport const go = (): void => { y.h = obj; f(x.h) }`,
+  "a method that is also one that takes more": `const a = { m(s: string): void { f(s) } }\nconst b: { m(s: string | O): void } = a\nexport const go = (): void => { b.m(obj) }`,
+  "a parameter that its type leaves out": `const a = (n: number, s?: string): void => { if (s !== undefined) f(s) }\nconst b: (n: number) => void = a\nconst c: (n: number, s: O) => void = b\nexport const go = (): void => { c(1, obj) }`,
+  "a member that is written after it was asked": `const x: { h: string | O } = { h: "" }\nconst set = (): void => { x.h = obj }\nexport const go = (): void => { if (typeof x.h === "string") { set(); f(x.h) } }`,
+  "an object with the members of a class that did not make it": `class C { replace(_k: RegExp, _by: string): string { return "" } }\nconst g = (x: string | C): void => { if (!(x instanceof C)) f(x) }\nexport const go = (): void => { g(obj) }`,
+  "a function, which `typeof` calls no object": `const g = (x: string | O): void => { if (typeof x !== "object") f(x) }\nexport const go = (): void => { g(Object.assign(() => 0, obj)) }`,
+  "Object.assign into a member": `${TEXT_MEMBER}export const go = (): void => { Object.assign(x, { h: obj }); f(x.h) }`,
+  "the type that Object.assign gives": `export const go = (): void => { f(Object.assign({ h: "" }, { h: obj }).h) }`,
+  "defineProperty of a member": `${TEXT_MEMBER}export const go = (): void => { Object.defineProperty(x, "h", { value: obj }); f(x.h) }`,
+  "Reflect.set of a member": `${TEXT_MEMBER}export const go = (): void => { Reflect.set(x, "h", obj); f(x.h) }`,
+  "a method on another `this`": `class C { h = ""; m(): void { f(this.h) } }\nconst x = { h: obj, m: new C().m }\nexport const go = (): void => { x.m() }`,
+  "the prototype of a dictionary": `const d: Record<string, string> = {}\nexport const go = (): void => { Object.assign(Object.prototype, { zz: obj }); f(d["zz"] ?? "") }`,
+}
+/** The same by a type that the source makes up. */
+const CLAIMED_A_TEXT: Readonly<Record<string, string>> = {
+  "`as`": `export const go = (): void => { f(obj as unknown as string) }`,
+  "`satisfies` under `as`": `export const go = (): void => { f((obj satisfies unknown) as unknown as string) }`,
+  "a type predicate": `const isText = (x: unknown): x is string => true\nconst u: unknown = obj\nexport const go = (): void => { if (isText(u)) f(u) }`,
+  "an assertion function": `function isText(x: unknown): asserts x is string { void x }\nexport const go = (): void => { const u: unknown = obj; isText(u); f(u) }`,
+  "an overload": `function text(): string\nfunction text(): unknown { return obj }\nexport const go = (): void => { f(text()) }`,
+  "`any`": `const u: any = obj\nexport const go = (): void => { f(u) }`,
+  "what is caught": `export const go = (): void => { try { throw obj } catch (e: any) { f(e) } }`,
+  "a type parameter that only the result has": `const id = <A,>(): A => obj as A\nexport const go = (): void => { f(id<string>()) }`,
+  "a comment that turns the compiler off": `export const go = (): void => {\n// @ts-expect-error\nf(obj)\n}`,
+  "a prototype that is set": `const x: { h?: string } = {}\nexport const go = (): void => { Object.setPrototypeOf(x, { h: obj }); if (x.h !== undefined) f(x.h) }`,
+}
+/** `undefined` under the type of a text has no member at all: the call throws, and nothing is written. */
+const NO_VALUE: Readonly<Record<string, string>> = {
+  "`!`": `const m: Record<string, string> = {}\nexport const go = (): void => { try { f(m["x"]!) } catch {} }`,
+  "a variable before it has a value": `let q!: string\nexport const go = (): void => { try { f(q) } catch {} }`,
+  "an element past the end": `const xs: string[] = []\nexport const go = (): void => { try { f(xs[3]!) } catch {} }`,
+}
+
 /** `put` stores a function under a type that says it is none, and `run` gives it to the library together with `K`. No code calls both, so
  * neither shows what the other does. */
 const apart = (w: string, run: string, type = "null", first = "null"): string => `const box: { g: ${type} } = { g: ${first} }\nconst w = ${w}\nexport const put = (): void => { box.g = w${type === "null" ? " as never" : ""} }\nexport const run = (): void => { ${run} }`
@@ -279,6 +325,24 @@ describe("a type that lies (T-P6-560)", () => {
     expect(after).not.toBe(before)
     expect(read).toBe(OUT_OF_SIGHT.includes(by) ? "refused" : "extracted")
     expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(OUT_OF_SIGHT.includes(by) ? [] : ["a.ts:3"])
+  })
+  it.each(Object.entries(CALLED_A_TEXT))("an object is a text without a word that says so, by %s: the assumption names the call, and nothing else tells of it", async (_, text) => {
+    const { node: [before, after], read, believed, assumptions } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
+    expect(after).not.toBe(before)
+    expect(read).toBe("extracted")
+    expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
+    expect(assumptions.filter(({ id }) => /^a:(?:cast|predicate|trust)/.test(id))).toEqual([])
+  })
+  it.each(Object.entries(CLAIMED_A_TEXT))("an object is claimed to be a text, by %s: the assumption names the call", async (_, text) => {
+    const { node: [before, after], read, believed } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
+    expect(after).not.toBe(before)
+    expect(read).toBe("extracted")
+    expect(believed.map(({ note }) => note.includes("a.ts:3:"))).toEqual([true])
+  })
+  it.each(Object.entries(NO_VALUE))("%s gives no object, so nothing is written", async (_, text) => {
+    const { node: [before, after], read } = await judged(`${OWN_REPLACE}${OBJECT}${text}`)
+    expect(after).toBe(before)
+    expect(read).toBe("extracted")
   })
   it.each([
     ["in place", `const f = (s: string): void => { const r: any = s.concat(K as never); r[0].v = 2 }\nexport const go = (): void => { f([] as never) }`],
