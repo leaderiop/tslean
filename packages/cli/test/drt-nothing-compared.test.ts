@@ -25,7 +25,7 @@ const inner = (key: string): NotRun => ({ key, exported: false, reason: "not exp
 const report = (functions: readonly FunctionReport[], notRun: readonly NotRun[], over: Partial<DrtReport> = {}): DrtReport =>
   mergeReports([{
     format: DRT_REPORT_FORMAT, modules: [], profile: "pr", seed: 7, casesPerFunction: 4, timeoutMs: 100, verdict: "pass",
-    totals: { exported: 0, compared: 0, functions: 0, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: 0, compared: 0, functions: 0, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, situations: {}, divergences: 0, flaky: 0, harness: 0 },
     functions, notRun, warnings: [], blindSpots: [], divergences: [], harness: [], ...over,
   }])
 

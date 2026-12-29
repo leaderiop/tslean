@@ -120,7 +120,7 @@ describe("the report records one evidence record per domain (DrtReport.inputDoma
     casesPerFunction: 2,
     timeoutMs: 5000,
     verdict: "pass",
-    totals: { exported: 1, compared: 1, functions: 1, cases: 2, agree: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: 1, compared: 1, functions: 1, cases: 2, agree: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, situations: {}, divergences: 0, flaky: 0, harness: 0 },
     functions: [{ key, seed: 1, cases: 2, distinctInputs: 2, ok: 2, throw: 0, outOfModel: 0, outside: {}, outOfModelRatio: 0, divergences: 0, harness: 0 }],
     notRun,
     inputDomains: domains,

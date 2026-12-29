@@ -593,9 +593,11 @@ function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {
     console.log(`drt: DIVERGENCE ${d.key} [${d.kind}] ${d.status}, ${d.occurrences} case(s), first #${d.caseIndex} (function seed ${d.functionSeed}): ${d.detail}`)
+    if (d.calledWith !== undefined) console.log(`drt:   the first input was called so: ${d.calledWith.join("; ")}`)
     if (d.shrinkEnded !== undefined) console.log(`drt:   ${d.shrinkEnded}`)
     if (d.minimal !== null) {
       console.log(`drt:   minimal input ${JSON.stringify(d.minimal.input)} after ${d.minimal.shrinks} shrink(s): ${d.minimal.detail}`)
+      if (d.minimal.calledWith !== undefined) console.log(`drt:   called so: ${d.minimal.calledWith.join("; ")}`)
       console.log(`drt:   node: ${d.minimal.node}`)
       console.log(`drt:   lean: ${d.minimal.lean}`)
     }
@@ -605,6 +607,7 @@ function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
   if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
   const drifted = pinned !== null && !pinHolds(pinned.drift)
+  console.log(`drt: situations: ${Object.entries(t.situations).map(([s, { cases, outside }]) => `${s} ${cases} case(s), ${outside} outside the model`).join("; ")}`)
   for (const line of comparedLines(report, notExtracted)) console.log(line)
   console.log(verdictLine(report, floorMet && !drifted))
 }

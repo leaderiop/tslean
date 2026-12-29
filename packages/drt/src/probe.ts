@@ -1,4 +1,5 @@
 import type { ValueCodec } from "@ts-lean/tsir"
+import { calledWith } from "./as-called.ts"
 import { openTsRunner } from "./tsrunner.ts"
 import type { TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import type { LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -191,7 +192,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
       if (closed) return closedRun()
       try {
         // The case's own encoding is what both sides receive: Node decodes it, the oracle reads its request line.
-        const tsArgs = c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => env.codec.decode(a, fn.params[i]!))
+        const tsArgs = calledWith(fn, c, env.codec).args
         return await execute(fn, c, tsArgs, null, c.request)
       } catch (failure) {
         return failed(failure)

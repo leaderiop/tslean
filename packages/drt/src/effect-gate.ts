@@ -1,6 +1,7 @@
 import * as fc from "fast-check"
 import { TslValueError, jsonText, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
+import { calledWith } from "./as-called.ts"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
 import { classify, recordClassPaths, stuckText } from "./compare.ts"
@@ -233,7 +234,7 @@ export function effectCall(fn: DrtFunction & { readonly effect: DrtEffect }, c: 
     exportName: fn.exportName ?? fn.name,
     kind: fn.kind,
     ...(fn.rest === true ? { rest: true } : {}),
-    args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
+    args: calledWith(fn, c, codec).args,
     services: { layers: [], stubs },
   }
 }

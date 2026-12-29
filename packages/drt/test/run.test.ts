@@ -364,7 +364,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect([report.verdict, report.totals.exported, report.totals.compared, report.totals.cases]).toEqual(["nothing-compared", 6, 0, 0])
     // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
     expect(report.blindSpots.filter((b) => b.startsWith("function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run"))).toHaveLength(1)
-    expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: inputs are trees"))).toHaveLength(1)
+    expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
@@ -785,7 +785,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
   const report = (functions: readonly FunctionReport[], over: Partial<DrtReport> = {}): DrtReport => ({
     format: "tsl-drt-report/2", modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("b") }],
     profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
-    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, situations: {}, divergences: 0, flaky: 0, harness: 0 },
     functions, notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [], ...over,
   })
   const pin = report([fr("v:apps/a.ts#f", {}), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 }), fr("v:apps/b.ts#h", { "none:external": 10 })])

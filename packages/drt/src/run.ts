@@ -5,6 +5,8 @@ import * as fc from "fast-check"
 import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
+import { CALL_SITUATIONS, calledWith } from "./as-called.ts"
+import type { CallSituation } from "./as-called.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
@@ -746,8 +748,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     async: fn.async,
     ...(fn.rest === true ? { rest: true } : {}),
     ...(isVoid(fn.result, codec) ? { drops: true } : {}),
-    // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
-    args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
+    args: calledWith(fn, c, codec).args,
   }
 }
 
@@ -977,6 +978,14 @@ export interface FunctionReport {
   readonly shallower?: readonly { readonly param: number; readonly depth: number }[]
   /** The same of what the ports of an Effect function give, by its name (`Db.get`, T-P6-496). Absent: none. */
   readonly shallowerReplies?: readonly { readonly of: string; readonly depth: number }[]
+  /** How many cases were in each situation, and how many of them are in {@link outside} and compare nothing (T-P6-313). Absent: none. */
+  readonly situations?: Readonly<Record<string, SituationCount>>
+}
+
+/** The cases in a situation that a defect may need (T-P6-313): when all of them are outside the model, the situation is a blind spot. */
+export interface SituationCount {
+  readonly cases: number
+  readonly outside: number
 }
 
 export interface DivergenceRecord {
@@ -987,12 +996,15 @@ export interface DivergenceRecord {
   /** How many of the function's cases diverged with this kind. */
   readonly occurrences: number
   readonly input: readonly unknown[]
+  /** How Node was called with that input and with the minimal one ({@link CALL_SITUATIONS}): neither shows it. Absent: as they stand. */
+  readonly calledWith?: readonly string[]
   readonly detail: string
   /** `confirmed`: the re-run on a fresh worker and oracle reproduced it;
    * `flaky`: it did not (a harness defect: the gate fails either way). */
   readonly status: "confirmed" | "flaky"
   readonly minimal: {
     readonly input: readonly unknown[]
+    readonly calledWith?: readonly string[]
     readonly detail: string
     readonly node: string
     readonly lean: string
@@ -1062,6 +1074,8 @@ export interface DrtReport {
     readonly dropped?: number
     readonly outOfModel: number
     readonly outside: Readonly<Record<string, number>>
+    /** The sums of `FunctionReport.situations`: every situation a run counts, one that no case was in too. */
+    readonly situations: Readonly<Record<string, SituationCount>>
     readonly divergences: number
     readonly flaky: number
     readonly harness: number
@@ -1084,11 +1098,11 @@ export interface DrtReport {
   readonly harness: readonly HarnessRecord[]
 }
 
-const sortedRecord = (m: ReadonlyMap<string, number>): Record<string, number> => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+const sortedRecord = <T>(m: ReadonlyMap<string, T>): Record<string, T> => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 
 /** The blind spots every report states (ADR-EL-014: "reports state … known
  * blind spots"), among them the two generator properties the ADR does not
- * promise since CCR-EL-284 (shared references, function-typed inputs). */
+ * promise since CCR-EL-284 (function-typed inputs; what is shared). */
 export const BLIND_SPOTS: readonly string[] = [
   "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
   "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
@@ -1105,7 +1119,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
   "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
   "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
-  "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
+  "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
   "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
   "a function or a port operation that answers two equal calls differently: no case holds one (a declaration with a function-typed parameter is not run, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
@@ -1357,6 +1371,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   let divergences = 0
   let outOfModel = 0
   let cutShort = 0
+  const situations = new Map<CallSituation, SituationCount>()
   const cut = opts.fullLimits !== true
   const budgets: CaseBudgets = { node: new CaseBudget(opts.timeoutMs, cut), lean: new CaseBudget(opts.timeoutMs, cut) }
   /** How many cases were confirmed to have no answer, by what they say. Counted in the order of the cases. */
@@ -1396,6 +1411,10 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     }
     chunk.forEach((c, i) => {
       const verdict = verdicts[i]!
+      for (const s of calledWith(fn, c, opts.codec).situations) {
+        const { cases, outside } = situations.get(s) ?? { cases: 0, outside: 0 }
+        situations.set(s, { cases: cases + 1, outside: outside + (verdict.bucket === "outside" ? 1 : 0) })
+      }
       switch (verdict.bucket) {
         case "agree":
           // An Effect run's success counts with the normal completions; its failures and defects with the throws.
@@ -1447,6 +1466,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     ...(cutShort === 0 ? {} : { cutShort }),
     ...(shallower.length === 0 ? {} : { shallower }),
     ...(shallowerReplies.length === 0 ? {} : { shallowerReplies }),
+    ...(situations.size === 0 ? {} : { situations: sortedRecord(situations) }),
   }
   return { report, inputDomains: inputDomainsOf(fn, cases, opts.codec), divergent, harness, faults }
 }
@@ -1570,13 +1590,19 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
   }
 }
 
+/** What the input of a report does not show of the call (T-P6-313). */
+function madeText(fn: DrtFunction, c: DrtCase, codec: ValueCodec): { readonly calledWith?: readonly string[] } {
+  const { situations } = calledWith(fn, c, codec)
+  return situations.length === 0 ? {} : { calledWith: situations.map((s) => CALL_SITUATIONS[s]) }
+}
+
 /** Confirm a divergence on fresh processes, then shrink it under a property
  * that fails exactly when the same divergence kind recurs. A `fault` divergence recurs when the module
  * leaves the same runner fault (`faultMessage`) on the re-run. */
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions, faultMessage: string | null): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}${opts.zone === undefined ? "" : ` --zone ${opts.zone.name}`}`
-  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail: reportedText(detail), replay }
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), ...madeText(fn, first, opts.codec), detail: reportedText(detail), replay }
   const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, ...patienceOf(opts), oracle: opts.oracle })
   const sameKind = (r: CaseRun): boolean => (kind === "fault"
     ? r.faults.some((f) => f.message === faultMessage)
@@ -1651,6 +1677,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
         status: "confirmed",
         minimal: {
           input: inputOf(fn, minimalCase),
+          ...madeText(fn, minimalCase, opts.codec),
           detail: kind === "fault" ? detail : confirmed.verdict?.bucket === "divergence" ? confirmed.verdict.detail : "",
           node: kind === "fault" ? `fault: ${faultMessage ?? ""}` : confirmed.node,
           lean: confirmed.lean,
@@ -1887,6 +1914,7 @@ function finalizeReport(
     ...(functions.some((f) => f.dropped !== undefined) ? { dropped: sum((f) => f.dropped ?? 0) } : {}),
     outOfModel: sum((f) => f.outOfModel),
     outside: sortedRecord(outside),
+    situations: Object.fromEntries(Object.keys(CALL_SITUATIONS).sort().map((s) => [s, { cases: sum((f) => f.situations?.[s]?.cases ?? 0), outside: sum((f) => f.situations?.[s]?.outside ?? 0) }])),
     divergences: sum((f) => f.divergences),
     flaky,
     harness: harness.length,

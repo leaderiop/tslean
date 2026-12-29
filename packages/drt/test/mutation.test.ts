@@ -110,7 +110,7 @@ describe("drt-mutation: judging a corpus mutant's run (T-P4-13)", () => {
   }
   const report = (functions: FunctionReport[]): DrtReport => ({
     format: "tsl-drt-report/2", modules: [{ path: "apps/s.ts", tsirHash: "a".repeat(64) }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
-    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    totals: { exported: functions.length, compared: functions.length, functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, situations: {}, divergences: 0, flaky: 0, harness: 0 },
     functions, notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [],
   })
   const baseline = report([fr("v:apps/s.ts#simplify", {}), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })])
