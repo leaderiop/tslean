@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/convert.ts"
   - "packages/translate/src/expr/landing.ts"
   - "packages/translate/src/expr/narrowing.ts"
+  - "packages/translate/src/expr/type-relations.ts"
   - "packages/translate/src/expr/element-narrowing.ts"
   - "packages/translate/test/contradicting-constants.test.ts"
   - "packages/translate/test/fixtures/contradicting-constants/**"
@@ -45,6 +46,7 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 1. The first form takes the step that a predicate takes (`variantsNarrowing`), under the assumption of the cast, also inside containers. `landingClaims` asks today for a conversion that exists without the claim.
 2. The second form checks the property of the value against the constant claimed, as `tagCheck` does for a record.
 3. A cast of a function type stays refused: nothing checks it.
+4. `takenOut` in `claimsTagOf` (`expr/type-relations.ts`) takes a target that is no tagged union for one variant taken out, which the projection of `convert.ts` checks. A union of kinds with a tagged union in it would pass there with only one member that fits. The front end refuses every such type today (TSL-E103, TSL-E117; found at the review of T-P6-572). Write that into the comment of `takenOut`, and into the refusal that would have to go before such unions are admitted.
 
 ## Acceptance criteria
 - [ ] Both forms, true and false claims, as values and inside a field, a list, a map, an option and a tuple, are rows with Node and Lean.
