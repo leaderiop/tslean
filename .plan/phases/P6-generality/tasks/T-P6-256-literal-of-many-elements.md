@@ -26,6 +26,7 @@ touches:
   - "spec/changes/CCR-EL-643.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
+  - "tests/import-layers-translate.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -83,3 +84,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-29T18:14Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` follow the change: the size of the literals has a module of its own (`literal-size.ts`), the scope says whether a declaration's lists are cut, the library has `TsLean.List.ofPieces`. `expr/flat-chains.ts` is not needed. `CCR-EL-643` is reserved: EL-COMP-008 names the old limit.
+
+### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
