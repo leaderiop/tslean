@@ -669,7 +669,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
-  "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments", "properties", "resolveAll", "symbolAt", "typeOfSymbol", "literalsAsKinds", "primitiveType"],
+  "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "unionParts", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType"],
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
 }
 

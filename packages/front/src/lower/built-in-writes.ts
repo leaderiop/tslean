@@ -470,8 +470,8 @@ export class Changes {
     this.#escape(part.owner, NODE_GLOBALS.has(part.owner) ? place.own : this.#source.typeAt(place.node), at)
   }
 
-  #isBase({ part: { owner } }: Place): void {
-    this.#bases.add(owner)
+  #isBase({ part: { owner }, isReal }: Place): void {
+    if (isReal()) this.#bases.add(owner)
   }
   /** `node` lets something inherit from `base`: a class (`heir`), or an object. `undefined`: nobody can say from what. */
   #startAtBase(node: Node): void {
@@ -481,7 +481,15 @@ export class Changes {
         if ((node.parent as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword) this.#inherits(view(node).expression, node.parent!.parent as Node)
         return
       case SyntaxKind.PropertyAssignment:
-        if (this.#source.nameOf(view(node).name) === "__proto__" && !isAssignmentTarget(node.parent as Node)) this.#inherits(view(node).initializer)
+        if (isAssignmentTarget(node.parent as Node)) {
+          if (this.#source.nameOf(view(node).name) === "constructor") this.#inherits(undefined)
+        } else if (this.#source.nameOf(view(node).name) === "__proto__") this.#inherits(view(node).initializer)
+        return
+      case SyntaxKind.ShorthandPropertyAssignment:
+        if (isAssignmentTarget(node.parent as Node) && textOf(view(node).name) === "constructor") this.#inherits(undefined)
+        return
+      case SyntaxKind.BindingElement:
+        if (this.#source.nameOf(view(node).propertyName ?? view(node).name) === "constructor") this.#inherits(undefined)
         return
       case SyntaxKind.CallExpression:
         this.#startAtCall(node)
@@ -492,10 +500,14 @@ export class Changes {
       const store = view(outermost(node).parent as Node)
       return this.#inherits(store.kind === SyntaxKind.BinaryExpression && !isAssignmentTarget(outermost(node).parent as Node) && same(store.left, outermost(node)) ? store.right : undefined)
     }
-    // `Object.create` or the like of a value that can be `Object`, whoever calls it
-    if (isAccess(node) && !isWritten(node) && !isCalled(node) && GIVES_BASE.has(this.#source.memberOf(node)) && this.#source.isUntyped(view(node).expression!) && !this.#isNoMaker(view(node).expression!)) return this.#inherits(undefined)
-    // `Object` as a value, that `Reflect` can read a function of.
-    if ((isAccess(node) || node.kind === SyntaxKind.Identifier) && !isDeclaredName(node) && !(isAccess(node.parent as Node) && same(view(node.parent as Node).name, node)) && this.#isMakerItself(node) && handedOn(node, never)) return this.#inherits(undefined)
+    if (isAccess(node) && !isWritten(node)) {
+      const of = view(node).expression!
+      const isUntyped = this.#source.isUntyped(of)
+      // `Object.create` or the like of a value that can be `Object`, whoever calls it. (The call of an `any` is asked for itself.)
+      if ((!isCalled(node) || !isUntyped) && GIVES_BASE.has(this.#source.memberOf(node)) && (isUntyped || this.#isUnderOtherType(node)) && !this.#isNoMaker(of)) return this.#inherits(undefined)
+    }
+    // `Object` as a value, that `Reflect` can read a function of, and the global object, which holds it.
+    if (this.#isValue(node) && (this.#isMakerItself(node) || this.#isGlobalObject(node)) && handedOn(node, never)) return this.#inherits(undefined)
     // `F[k] = p`: the key can be `prototype` too.
     if (isAccess(node) && isWritten(node) && this.#source.memberOf(node) === undefined && !this.#givesNoBase(node)) return this.#inherits(undefined)
     // `const make = Object.create`
@@ -583,6 +595,25 @@ export class Changes {
     const up = view(outermost(access).parent as Node)
     return (up.kind === SyntaxKind.BinaryExpression && this.#source.isPrimitive(up.right!)) || this.#source.isPrimitive(access)
   }
+  /** A name or an access that stands for its value: `{ Object }` too, and none in a type. */
+  #isValue(node: Node): boolean {
+    if (node.kind === SyntaxKind.ThisKeyword) return true
+    if (!isAccess(node) && node.kind !== SyntaxKind.Identifier) return false
+    const parent = node.parent as Node
+    if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return true
+    return !isDeclaredName(node) && !(isAccess(parent) && same(view(parent).name, node)) && parent.kind !== SyntaxKind.TypeQuery && parent.kind !== SyntaxKind.QualifiedName
+  }
+  /** `access` reads a member of a `constructor`, or of the global object or of what comes out of it, and no declaration of the library says which. */
+  #isUnderOtherType(access: Node): boolean {
+    const of = strip(view(access).expression!)
+    return this.#source.builtinOf(access) === undefined && isAccess(of) && (this.#source.memberOf(of) === "constructor" || this.#isGlobalObject(view(of).expression!))
+  }
+  #isGlobalObject(node: Node): boolean {
+    const at = strip(node)
+    if (at.kind === SyntaxKind.ThisKeyword) return isScript(fileOf(at)) && CALLED_ALONE.has(memberAround(at)?.kind)
+    if (isAccess(at)) return GLOBAL_OBJECTS.has(this.#source.memberOf(at) ?? "") && this.#isGlobalObject(view(at).expression!)
+    return at.kind === SyntaxKind.Identifier && GLOBAL_OBJECTS.has(textOf(at) ?? "") && this.#isOfNobody(at)
+  }
   #isMakerItself(node: Node): boolean {
     const name = textOf(isAccess(node) ? view(node).name : node) ?? ""
     // (`{}.constructor` is `Object`.)
@@ -632,13 +663,13 @@ export class Changes {
       if (type !== undefined) for (const each of certain(() => adapter.baseTypes(type))) if (!queue.includes(each.type)) queue.push(each.type)
     }
   }
-  #baseOf({ owner, side }: Part): Pick<BuiltInChange, "base" | "heirs"> {
+  #baseOf({ owner, side }: Part): Pick<BuiltInChange, "base"> {
     const heirs = new Set(this.#heirs.get(`${owner} ${side}`))
     // (A set grows while it is read.)
     for (const heir of heirs) if (heir !== ELSE) for (const next of this.#heirs.get(heir) ?? []) heirs.add(next)
     if (heirs.size > 0) {
-      const classes = [...heirs].filter((heir) => heir !== ELSE)
-      return classes.length < heirs.size || classes.some((of) => this.#isHandedOn(of)) ? { base: "shown" } : { base: "shown", heirs: classes }
+      // (Classes that are only called with `new`, extended, asked for or read: the object that is read is one of them only under a false type.)
+      return { base: [...heirs].some((heir) => heir === ELSE || this.#isHandedOn(heir)) ? "shown" : "maybe" }
     }
     // (The global object holds each of them, and `SOME` has escaped where code of the project can get any as its `this`.)
     const isMaybe = this.#hasUnknownBase || [owner, GLOBAL_OWNER].some((one) => this.#bases.has(one)) || [owner, SOME].some((one) => this.#escaped.has(one))

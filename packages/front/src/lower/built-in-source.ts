@@ -36,10 +36,8 @@ export interface BuiltInChange extends Part {
   /** Where the project hands the object on, if `at` writes to a value that can be it. */
   readonly from?: SourceSpan
   /** Can another object of the program inherit from this one? `shown`: the source shows that one does. `maybe`: it goes where nobody follows it, or
-   * something inherits from what the source does not show. */
+   * something inherits from what the source does not show, or only classes of the program do, which go nowhere as values. */
   readonly base?: "shown" | "maybe"
-  /** All that inherit from it, where they are classes of the program that go nowhere: only a value whose type a class has can be one. */
-  readonly heirs?: readonly Node[]
 }
 
 /** The answer of `read`, or `instead` where the checker fails to give one: what is safe to say then. */

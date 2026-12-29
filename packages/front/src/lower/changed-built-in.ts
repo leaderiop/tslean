@@ -362,7 +362,7 @@ class Users {
 
   #uses(node: Node, change: BuiltInChange): boolean {
     const name = this.#nameRead(node)
-    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (change.base === "shown" && this.#isInherited(node, change) && this.#canBeHeir(node, change)) || (isReadUnnamed(change) && this.#isUnnamedRead(node))
+    return (name !== undefined && this.#isMember(node, name, change)) || this.#isGlobal(node, change) || this.#isKeyed(node, change) || (change.base === "shown" && this.#isInherited(node, change)) || (isReadUnnamed(change) && this.#isUnnamedRead(node))
   }
 
   #isUnnamedRead(node: Node): boolean {
@@ -419,19 +419,6 @@ class Users {
     const name = this.#nameRead(node)
     if (name !== undefined) return change.member === undefined && !(isAccess(node) && this.#source.builtinOf(node) !== undefined)
     return this.#keyOf(node, change) !== undefined
-  }
-  /** Where all that inherit are classes of the program that go nowhere, the object is one only if its type has the class too. */
-  #canBeHeir(node: Node, { heirs }: BuiltInChange): boolean {
-    const { adapter } = this.#source
-    const of = isAccess(node) ? view(node).expression! : isIn(node) ? view(node).right! : undefined
-    const type = of === undefined ? undefined : this.#source.typeAt(of)
-    if (heirs === undefined || type === undefined) return true
-    const target = adapter.typeFacts(type).has("typeParameter") ? certain(() => adapter.baseConstraint(type)) : type
-    return target === undefined || heirs.some((heir) => {
-      const symbol = heir.kind === SyntaxKind.ClassExpression ? undefined : certain(() => adapter.symbolAt(view(heir).name!))
-      const own = symbol === undefined ? this.#source.typeAt(heir) : certain(() => adapter.typeOfSymbol(symbol))
-      return own === undefined || certain(() => adapter.isAssignable(own, target)) !== false
-    })
   }
   /** The key of a read, where nobody knows it and it can be the changed member. */
   #keyOf(node: Node, { member }: BuiltInChange): Node | undefined {
@@ -542,7 +529,7 @@ export function builtInWrites(inputs: ChangeInputs): Writes & { readonly unshown
   const loads = unshown.filter(({ member }) => member === undefined || !(isIndex(member) || member === "length")).map(({ at }) => at)
   return {
     changes: inFileOrder(changes), handedOut: inFileOrder(handedOut), receiving, loading,
-    unshown: { inherited: inFileOrder(changes.filter(({ base, heirs }) => base === "maybe" || heirs !== undefined)), changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, loading: loads, runs: new Set([...running, ...loads].map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
+    unshown: { inherited: inFileOrder(changes.filter(({ base }) => base === "maybe")), changes: inFileOrder(unshown.flatMap((write) => changesOf(write, spanAt(write.at)))), receiving: running, loading: loads, runs: new Set([...running, ...loads].map((node) => placeInFile(spanAt(node)))), keys: unshown.flatMap(({ key }) => key ?? []) },
   }
 }
 /** It can be a member of any object, and a name of the global one. */

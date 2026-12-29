@@ -589,6 +589,57 @@ describe("a read through an object that can inherit from a changed built-in obje
     expect([inNode([KEY, made, USE], CALL), inNode([KEY, made, change, USE], CALL)]).toEqual(["undefined,0,undefined,0", "7,1,7,1"])
     expect((await outcome(`${made}\n${change}`)).filter((_, i) => i % 2 === 0)).toEqual(["entry", "entry"])
   })
+  /** T-P6-664: under a type of the program neither the global object nor a `constructor` says what it is. */
+  it.each([
+    ["the global object under a type of the program", "const g: { Object: { create: (x: object) => any } } = globalThis as any; const made: any = g.Object.create(new Map())"],
+    ["a pattern of the global object", "const { Object: o }: { Object: { create: (x: object) => any } } = globalThis as any; const made: any = o.create(new Map())"],
+    ["a pattern with `constructor` in a parameter", "const mk = ({ constructor: { create } }: { constructor: { create: (x: object) => any } }): any => create(new Map()); const made: any = mk({} as any)"],
+    ["a pattern with `constructor` under another name", "const { constructor: c }: { constructor: { create: (x: object) => any } } = {} as any; const made: any = c.create(new Map())"],
+    ["a pattern with `constructor` as a text", "const { ['constructor']: c }: { constructor: { create: (x: object) => any } } = {} as any; const made: any = c.create(new Map())"],
+    ["an assignment that takes `constructor`", "let c: { create: (x: object) => any }; ({ constructor: c } = {} as any); const made: any = c!.create(new Map())"],
+    ["an assignment that takes `constructor` by its own name", "let constructor: { create: (x: object) => any }; ({ constructor } = {} as any); const made: any = constructor!.create(new Map())"],
+    ["`constructor` under a type of the program", "const o: { constructor: { create: (x: object) => any } } = {} as any; const made: any = o.constructor.create(new Map())"],
+    ["`constructor` under a type of the program, whose function is a value", "const o: { constructor: { create: (x: object) => any } } = {} as any; const make = o.constructor.create; const made: any = make(new Map())"],
+    ["a function of `constructor` by a pattern", "const o: { constructor: { create: (x: object) => any } } = {} as any; const { create } = o.constructor; const made: any = create(new Map())"],
+    ["`constructor` under a type of the program, whose function is called by `call`", "const o: { constructor: { create: (x: object) => any } } = {} as any; const made: any = o.constructor.create.call(null, new Map())"],
+    ["`constructor` with a key that nobody knows", "const o: { constructor: Record<string, (x: object) => any> } = {} as any; const made: any = o.constructor[['cre', 'ate'].join('')]!(new Map())"],
+    ["the global object under a cast", "const made: any = (globalThis as unknown as { Object: { create: (x: object) => any } }).Object.create(new Map())"],
+    ["the global object in itself", "const g: { Object: { create: (x: object) => any } } = (globalThis as any).globalThis; const made: any = g.Object.create(new Map())"],
+    ["the global object given to a function", "const mk = (g: { Object: { create: (x: object) => any } }): any => g.Object.create(new Map()); const made: any = mk(globalThis as any)"],
+    ["a member of the global object that a condition gives", "const o: { create: (x: object) => any } = [1].length === 1 ? (globalThis as any).Object : null; const made: any = o.create(new Map())"],
+    ["Object in an object literal", "const h: { Object: { create: (x: object) => any } } = { Object }; const made: any = h.Object.create(new Map())"],
+    ["the global object in an object literal", "const h: { globalThis: { Object: { create: (x: object) => any } } } = { globalThis } as any; const made: any = h.globalThis.Object.create(new Map())"],
+    ["the global object of Node", "declare const global: any; const g: { Object: { create: (x: object) => any } } = global; const made: any = g.Object.create(new Map())"],
+  ])("%s can hold a function that gives a base: an entry", async (_, made) => {
+    const change = ";(Map.prototype as any)[k] = 7"
+    expect([inNode([KEY, made, USE], CALL), inNode([KEY, made, change, USE], CALL)]).toEqual(["undefined,0,undefined,0", "7,1,7,1"])
+    expect((await outcome(`${made}\n${change}`)).filter((_, i) => i % 2 === 0)).toEqual(["entry", "entry"])
+  })
+  it("the global object under a key that nobody knows can hold a function that gives a base: refused", async () => {
+    const made = "const made: any = (globalThis as unknown as Record<string, { create: (x: object) => any }>)[['Ob', 'ject'].join('')]!.create(new Map())"
+    expect(inNode([KEY, made, ";(Map.prototype as any)[k] = 7", USE], CALL)).toBe("7,1,7,1")
+    expect((await outcome(`${made}\n;(Map.prototype as any)[k] = 7`)).filter((_, i) => i % 2 === 0)).toEqual(["refused", "refused"])
+  })
+  it("`this` of a script is the global object", async () => {
+    const of = async (b: string) => {
+      const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${USE}\n`, "b.ts": `${b}\n;(Map.prototype as any)[["a"].join("")] = 7\n` }) })
+      return realmEntries(program).filter(({ id, note }) => id === "a:realm.1.byKey.unshown" && note.includes("inherits from it")).length
+    }
+    expect([await of("const made: any = [this as any].length"), await of("const made: any = [1].length"), await of("class C { all(): number { return [this].length } }")]).toEqual([1, 0, 0])
+  })
+  it.each([
+    ["the name of a constructor", "const made: any = [5].map((x) => x.constructor.name).length"],
+    ["the global object, read by a known name", "const made: any = globalThis.parseInt('1') + globalThis.Math.abs(1)"],
+    ["the global object, asked for its type", "const made: any = typeof globalThis"],
+    ["the type of the global object", "type G = typeof globalThis; const made: any = ((g?: G): number => 1)()"],
+    ["a constant of the program called `self`", "const self = { n: 1 }; const made: any = [self].length"],
+    ["the global object in the name of an import", "import M = globalThis.Math; const made: any = M.abs(1)"],
+    ["another member of a `constructor` under a type of the program", "const o: { constructor: { name: string } } = {} as any; const made: any = o.constructor.name.length"],
+    ["`this` of a module", "const made: any = [this as any].length"],
+    ["a class with a constructor", "class C { n: number; constructor() { this.n = 1 } }; const made: any = new C().n"],
+  ])("%s gives no base", async (_, made) => {
+    expect((await outcome(`${made}\n;(Map.prototype as any)[k] = 7`)).filter((_, i) => i % 2 === 0)).toEqual(["untouched", "untouched"])
+  })
   /** Code that nobody shows can be `Object.create`. */
   it.each([
     ["of the type any", "declare const give: any; const made: any = give(new Map())"],

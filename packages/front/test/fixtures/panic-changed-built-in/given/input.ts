@@ -9,7 +9,6 @@ export const patch = (): void => {
   call(Number)
   keep(String)
   keep(TextDecoder)
-  ;(Error as any).stackTraceLimit = 10
 }
 export const stored = [Number]
 export function onAnyType<T extends object>(o: T): void { (o as any).isInteger = 1 }
@@ -22,13 +21,6 @@ export const inLists = (xs: number[], pair: readonly [number, number]): boolean 
 export const shorthand = (): void => { const isFinite = 1; Object.assign(Number, { isFinite }) }
 // The checker cannot write the type of `1e999`, nor the union with it.
 export const infinite = (n: number): string => String(n > 1 ? 1e999 : undefined) + String(1e999)
-// T-P6-653: only classes of the program inherit from `Error`, and each is only thrown, so a read under a key is asked whether its object can be one.
-class Fault extends Error {}
-const Slip = class extends Error {}
-export const fault = (): never => { throw new Fault("no") }
-export const slip = (): never => { throw new Slip("no") }
-export const ofRecord = (r: Readonly<Record<string, any>>, k: string): boolean => r[k] === 1
-export const ofEach = <T extends Readonly<Record<string, number>>>(r: T, k: string): boolean => r[k] === 1
 
 // Refused: what each uses is changed above.
 export const whole = (n: number): boolean => Number.isInteger(n)

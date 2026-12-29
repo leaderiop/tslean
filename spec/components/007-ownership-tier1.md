@@ -1370,11 +1370,14 @@ extracted, or whether anybody seems to call it.
   - A function that neither the source nor its type shows (`any`, `Function`, what comes out of such a value) can be `Object.create`: a call that gives it anything but primitives
     is such a place, also through `call`, `apply` and `Reflect.apply`, or where a function of the library gets it as a callback. So is `constructor` as a value: `{}.constructor` is `Object`.
   - *Limit.* What is a primitive is read from its type. A value under a false type (`const v: number = new Map() as any; F[k] = v`) counts as one, and no entry says so.
-  - *Limit.* The global object under a type of the program (`const g: { Object: … } = globalThis as any; g.Object.create(p)`), and `constructor` that a pattern with such a type takes
-    out, are not seen as `Object`. No entry says so (T-P6-664).
+  - No type says what the global object holds, nor what a `constructor` is: `const g: { Object: … } = globalThis as any`. So the global object as a value (`globalThis`, `window`,
+    `self`, `global`, `this` of a script), and a pattern that takes `constructor` out, are such places whatever type stands there, and so is `create` or the like read out of
+    `x.constructor` or of `globalThis.Object` under a type of the program. A read by a known name of the library's own type (`globalThis.Math.abs`, `x.constructor.name`) is none (T-P6-664).
+  - *Limit.* A `constructor` that is read under a key that nobody knows, with a type of the program (`const o: Record<string, { create: … }>`; `o[k].create(p)`), is taken for data of
+    the program. No entry says so.
   - An object of the program can inherit from a built-in object that goes out of sight too, as the global object with all its members does. Such a read has an entry (below).
   - `class E extends Error` with `Error.stackTraceLimit = 10`: where only classes of the program inherit from the changed constructor, and these are only called with `new`,
-    extended, asked for with `instanceof` or read, a read is refused only if the class has the type of the object (`Record<string, any>`); the others have the entry.
+    extended, asked for with `instanceof` or read, a read has the entry and is not refused for what inherits.
   - An object that is itself a built-in one under a false type (`const o: any = new Map()`) is not asked for: that a member which a type declares is the object's own is an assumption of
     each program, `a:realm.6`, and `o[k]` has the entry of a key that nobody knows.
 
