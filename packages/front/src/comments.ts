@@ -1,0 +1,52 @@
+import type { Node, SourceFile } from "./tsapi.ts"
+import { createScanner, skipTrivia, SyntaxKind } from "./tsapi.ts"
+
+/* The comments of a file (T-P6-357). A text can hold `//@ requires x > 0` and `@ts-ignore` too, and only the syntax tree says what is a text. */
+
+/** Where the `//` comments of each module of a program begin, by its path. Of one whose text has no `//@` and no `@ts-` it is empty. */
+export type LineComments = ReadonlyMap<string, ReadonlySet<number>>
+
+export interface Comments {
+  /** Where a `//` comment begins. */
+  readonly lines: ReadonlySet<number>
+  /** The end of each comment that suppresses an error (`@ts-ignore`, `@ts-expect-error`). */
+  readonly suppressions: readonly number[]
+}
+
+/** What can hold a comment's text and is none. The pieces of a template stand apart, so the code between them is read. */
+const TEXTS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateHead, SyntaxKind.TemplateMiddle, SyntaxKind.TemplateTail,
+  SyntaxKind.RegularExpressionLiteral, SyntaxKind.JsxText,
+])
+
+/** What a comment that suppresses an error begins with, or the last line of a block comment. That is the rule of the checker; the scanner of
+ * TypeScript's client does not know `//// @ts-ignore`. */
+const LINE_SUPPRESSES = /^\/\/+[ \t]*@ts-(?:ignore|expect-error)/
+const BLOCK_SUPPRESSES = /^[ \t]*[/*]*[ \t]*@ts-(?:ignore|expect-error)/
+
+/** The comments of `file`. Outside of its texts every token is read as the parser reads it, so TypeScript's scanner finds them. */
+export function commentsOf(file: SourceFile): Comments {
+  const { text } = file
+  const lines = new Set<number>()
+  const suppressions: number[] = []
+  if (!/\/\/@|@ts-/.test(text)) return { lines, suppressions }
+  const read = (from: number, to: number): void => {
+    const scanner = createScanner(false, file.languageVariant, text, from, to - from)
+    for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
+      const isLine = token === SyntaxKind.SingleLineCommentTrivia
+      if (!isLine && token !== SyntaxKind.MultiLineCommentTrivia) continue
+      if (isLine) lines.add(scanner.getTokenStart())
+      const last = scanner.getTokenText().split(/[\n\r\u2028\u2029]/).at(-1)!
+      if ((isLine ? LINE_SUPPRESSES : BLOCK_SUPPRESSES).test(last)) suppressions.push(scanner.getTokenEnd())
+    }
+  }
+  let at = 0
+  file.forEachChild(function visit(node: Node): void {
+    if (!TEXTS.has(node.kind)) return void node.forEachChild(visit)
+    // The space around a JSX text belongs to it. Before any other text there can be a comment.
+    read(at, node.kind === SyntaxKind.JsxText ? node.pos : skipTrivia(text, node.pos))
+    at = node.end
+  })
+  read(at, text.length)
+  return { lines, suppressions }
+}

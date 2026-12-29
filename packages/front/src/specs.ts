@@ -10,6 +10,7 @@ import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
+import type { LineComments } from "./comments.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { MAX_SYNTAX_DEPTH } from "./nesting.ts"
@@ -312,8 +313,9 @@ function isSpecLine(trimmed: string): boolean {
   return name === undefined || SPEC_TAGS.some((tag) => name.startsWith(tag) || editDistance(name, tag) <= Math.floor(tag.length / 3))
 }
 
-/** Scan one module's source text for annotation blocks (exported for tests). */
-export function scanSpecAnnotations(file: string, text: string): readonly AnnotationBlock[] {
+/** Scan one module's source text for annotation blocks (exported for tests). `isComment` says whether a `//` comment begins at a place: a
+ * line of a text can look like one (T-P6-357). */
+export function scanSpecAnnotations(file: string, text: string, isComment: (at: number) => boolean): readonly AnnotationBlock[] {
   const blocks: AnnotationBlock[] = []
   const lines: { text: string; start: number }[] = []
   // The line ends of TypeScript, which begins a comment after each of them.
@@ -321,7 +323,7 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
   let index = 0
   while (index < lines.length) {
     const first = lines[index]!
-    if (!isSpecLine(first.text.trim())) {
+    if (!isSpecLine(first.text.trim()) || !isComment(first.start + first.text.indexOf("//@"))) {
       index += 1
       continue
     }
@@ -418,19 +420,27 @@ export interface ExactBoundaries {
   readonly diagnostics: readonly Diagnostic[]
 }
 
+/** The annotation blocks of a module. `comments` has where its `//` comments begin. */
+function annotationsOf(module: TsirModule, root: string, comments: LineComments): readonly AnnotationBlock[] {
+  const text = readFileSync(join(root, module.path), "utf8")
+  if (!text.includes("//@")) return []
+  const lines = comments.get(module.path) ?? bug(`no comments of ${module.path}`)
+  // TypeScript leaves a byte order mark out of its text.
+  const mark = text.startsWith("\uFEFF") ? 1 : 0
+  return scanSpecAnnotations(module.path, text, (at) => lines.has(at - mark))
+}
+
 /** Scan every module for `//@ exact <param>` lines (before the ownership
  * passes, which need them). A block that is malformed or not above an
  * extracted function is reported once, by `attachSpecAnnotations`
  * (`TSL-E260`/`TSL-E261`); a malformed block declares no boundary. */
-export function collectExactBoundaries(program: TsirProgram, repoRoot: string): ExactBoundaries {
+export function collectExactBoundaries(program: TsirProgram, repoRoot: string, comments: LineComments): ExactBoundaries {
   const root = resolve(repoRoot)
   const paramNames = new Map<DeclId, string[]>()
   const assumptions = new Map<DeclId, Assumption[]>()
   const diagnostics: Diagnostic[] = []
   for (const module of program.modules) {
-    const text = readFileSync(join(root, module.path), "utf8")
-    if (!text.includes("//@")) continue
-    for (const block of scanSpecAnnotations(module.path, text)) {
+    for (const block of annotationsOf(module, root, comments)) {
       if (block.exact.length === 0 || block.malformed.length > 0) continue
       const fn = annotatedFunction(module, block)
       if (fn === undefined) continue
@@ -624,9 +634,7 @@ export async function attachSpecAnnotations(
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
   for (const module of result.program.modules) {
-    const text = readFileSync(join(root, module.path), "utf8")
-    if (!text.includes("//@")) continue
-    for (const block of scanSpecAnnotations(module.path, text)) {
+    for (const block of annotationsOf(module, root, result.comments)) {
       pushAll(diagnostics, block.malformed)
       const fn = annotatedFunction(module, block)
       if (fn === undefined) {

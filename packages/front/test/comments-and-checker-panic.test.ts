@@ -22,7 +22,7 @@ async function outcomesOf(file: string): Promise<Record<string, string>> {
 
 describe("only the documented tags are read as a specification", () => {
   const read = (line: string): string => {
-    const blocks = scanSpecAnnotations("f.ts", `${line}\nexport function f(x: number): number { return x }\n`)
+    const blocks = scanSpecAnnotations("f.ts", `${line}\nexport function f(x: number): number { return x }\n`, () => true)
     return blocks.length === 0 ? "comment" : blocks[0]!.malformed.length > 0 ? "malformed" : "specification"
   }
 
@@ -50,7 +50,7 @@ describe("only the documented tags are read as a specification", () => {
   })
 
   it("a comment between two annotations and one below them leave the block whole", () => {
-    const [block, ...rest] = scanSpecAnnotations("f.ts", "//@ requires x > 0\n//@ts-ignore\n//@ ensures __result > 0\n//@internal\nexport function f(x: number): number { return x }\n")
+    const [block, ...rest] = scanSpecAnnotations("f.ts", "//@ requires x > 0\n//@ts-ignore\n//@ ensures __result > 0\n//@internal\nexport function f(x: number): number { return x }\n", () => true)
     expect(rest).toEqual([])
     expect(block?.lines.map((l) => [l.kind, l.line])).toEqual([["requires", 1], ["ensures", 3]])
     expect([block?.declName, block?.declLines, block?.span.line]).toEqual(["f", [5], 1])

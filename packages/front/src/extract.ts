@@ -37,6 +37,7 @@ import type { KeyedReads } from "./lower/module-init.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { predicateAssumptions } from "./type-predicates.ts"
+import { commentsOf, type LineComments } from "./comments.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -89,6 +90,8 @@ export interface ExtractResult {
    * that rely on realm assumption 7, by declaration then position (T-P6-52), then those that rely on realm assumption 8
    * (T-P6-54), likewise. */
   readonly realmReliances: readonly RealmRelianceRecord[]
+  /** Of the modules of the lowered program: `attachSpecAnnotations` asks it what is a comment. */
+  readonly comments: LineComments
 }
 
 export interface FrontExtractOptions {
@@ -145,6 +148,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   let types: readonly string[] | undefined
+  let comments: LineComments = new Map()
   const lowered = await extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     // Census plumbing (T-P0-13): the per-file workers restrict lowering to
@@ -205,7 +209,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
       refuseAfterLowering(program, outcomes, noPrototypeRefusals(program))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
-      const boundaries = collectExactBoundaries(program, options.repoRoot)
+      comments = lineCommentsOf(program, project, options.repoRoot)
+      const boundaries = collectExactBoundaries(program, options.repoRoot, comments)
       // The ownership passes (T-P3-08, spec 007): refusing a declaration can
       // change another's verdict (a call site disappears), so to a fixpoint;
       // the set of functions only shrinks.
@@ -337,7 +342,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions): Prom
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, comments },
     tsconfigPath,
     options.repoRoot,
     registry,
@@ -469,6 +474,11 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
   return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed } : result
+}
+
+function lineCommentsOf(program: TsirProgram, project: LoadedProject, repoRoot: string): LineComments {
+  const modules = new Set<string>(program.modules.map(({ path }) => path))
+  return new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file] as const).filter(([path]) => modules.has(path)).map(([path, file]) => [path, commentsOf(file).lines]))
 }
 
 /** The `any` walk of every module of the program (by module path). */

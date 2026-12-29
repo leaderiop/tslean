@@ -1,6 +1,7 @@
 import type { Assumption, AssumptionId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, VariableDeclaration, VariableDeclarationList } from "./tsapi.ts"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
+import { commentsOf } from "./comments.ts"
 import { spanOf } from "./span.ts"
 
 /** Trust annotator (T-P0-10, TSL-S4): every silent trust point becomes an
@@ -25,21 +26,20 @@ function nextAssumptionId(): AssumptionId {
   return `a:trust-${assumptionCounter}`
 }
 
-/** Scan the source text for `@ts-ignore` / `@ts-expect-error` markers — a
- * line scan over the whole file, since a marker may sit before any statement
- * or deep inside a function body. `@ts-expect-error` on an error-free line
- * is a compile error the loader refuses already, so nothing is double
- * reported here. */
+/** The lines with a comment that suppresses an error (`@ts-ignore`, `@ts-expect-error`), which may sit before any
+ * statement or deep inside a function body. A text that mentions one suppresses nothing (T-P6-357). `@ts-expect-error`
+ * on an error-free line is a compile error the loader refuses already, so nothing is double reported here. */
 export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): Assumption[] {
   void adapter
   const file = relPathOf(repoRoot, sourceFile.fileName)
   const assumptions: Assumption[] = []
+  const { suppressions } = commentsOf(sourceFile)
   const lines = sourceFile.text.split("\n")
   let offset = 0
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]
     if (line === undefined) continue
-    if (!line.includes("@ts-ignore") && !line.includes("@ts-expect-error")) {
+    if (!suppressions.some((end) => offset < end && end <= offset + line.length)) {
       offset += line.length + 1
       continue
     }

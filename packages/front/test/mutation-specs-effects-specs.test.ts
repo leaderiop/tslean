@@ -380,7 +380,7 @@ describe("an annotation that is not read, and an error that is none of an annota
 
   it("each line end of TypeScript begins an annotation, and ends it", async () => {
     for (const end of ["\r", "\r\n", "\u2028", "\u2029"]) expect(await read(["const a = 1", ...f("n > 0").split("\n")].join(end) + g), JSON.stringify(end)).toEqual({ kept: ["f", "g"], said: [] })
-    expect(scanSpecAnnotations("m.ts", "a\r//@ requires x\r\nfunction f() {}\u2028").map((b) => [b.declName, b.declLines, b.span.line, b.span.start, b.span.end])).toEqual([["f", [3], 2, 2, 16]])
+    expect(scanSpecAnnotations("m.ts", "a\r//@ requires x\r\nfunction f() {}\u2028", () => true).map((b) => [b.declName, b.declLines, b.span.line, b.span.start, b.span.end])).toEqual([["f", [3], 2, 2, 16]])
   }, 60_000)
 
   it("settings that say how to emit keep no annotation from being read", async () => {
@@ -560,7 +560,7 @@ describe("the spec directory sweep (in process)", () => {
 describe("scanSpecAnnotations: blocks, spans and messages", () => {
   it("one block: parsed lines with their offsets, the declaration name and line", () => {
     const text = "const a = 1\n  //@ requires  n > 0  \n// a plain comment\n\n//@ensures __result>0\nexport async function f(n: number) { return n }\n"
-    const [block, ...rest] = scanSpecAnnotations("m.ts", text)
+    const [block, ...rest] = scanSpecAnnotations("m.ts", text, () => true)
     expect(rest).toEqual([])
     expect(block?.declName).toBe("f")
     expect(block?.declLines).toEqual([6])
@@ -575,7 +575,7 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
   })
 
   it("the declaration forms a block names, and a declaration split after `=`", () => {
-    const names = (decl: string): readonly unknown[] => scanSpecAnnotations("m.ts", `//@ requires x > 0\n${decl}\n`).map((b) => [b.declName, b.declLines])
+    const names = (decl: string): readonly unknown[] => scanSpecAnnotations("m.ts", `//@ requires x > 0\n${decl}\n`, () => true).map((b) => [b.declName, b.declLines])
     expect(names("function g(x: number) {}")).toEqual([["g", [2]]])
     expect(names("export default function g(x: number) {}")).toEqual([["g", [2]]])
     expect(names("export function* gen(x: number) {}")).toEqual([["gen", [2]]])
@@ -584,12 +584,12 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
     expect(names("export const k =")).toEqual([["k", [2, 3]]])
     expect(names("export const k =   ")).toEqual([["k", [2, 3]]])
     expect(names("class C {}")).toEqual([[undefined, [2]]])
-    expect(scanSpecAnnotations("m.ts", "//@ requires x > 0").map((b) => [b.declName, b.declLines])).toEqual([[undefined, []]])
+    expect(scanSpecAnnotations("m.ts", "//@ requires x > 0", () => true).map((b) => [b.declName, b.declLines])).toEqual([[undefined, []]])
   })
 
   it("malformed lines: keyword, empty expression and `//@ exact` shapes, each located on its line", () => {
     const text = "//@ ensure x\n//@\n//@ requires\n//@ exact a b\n//@ exact\n//@ exact $ok_1\n//@ ensures   \nfunction f(a: number) {}\n"
-    const [block] = scanSpecAnnotations("m.ts", text)
+    const [block] = scanSpecAnnotations("m.ts", text, () => true)
     expect(block?.malformed.map((d) => [d.code, d.message, d.span.line, d.span.column, d.span.start, d.span.end])).toEqual([
       ["TSL-E260", "Malformed spec annotation: `//@ ensure x` — the keyword must be `requires`, `ensures` or `exact`, not `ensure`", 1, 1, 0, 12],
       ["TSL-E260", "Malformed spec annotation: `//@` — the keyword must be `requires`, `ensures` or `exact`", 2, 1, 13, 16],
@@ -612,14 +612,14 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
   })
 
   it("a keyword that also occurs in the expression locates the expression after the keyword", () => {
-    const [block] = scanSpecAnnotations("m.ts", "//@ requires requires > 0\n//@ exact exact\nfunction f(requires: number, exact: object) {}\n")
+    const [block] = scanSpecAnnotations("m.ts", "//@ requires requires > 0\n//@ exact exact\nfunction f(requires: number, exact: object) {}\n", () => true)
     expect(block?.lines[0]).toMatchObject({ expression: "requires > 0", exprStart: 13, exprEnd: 25 })
     expect(block?.exact[0]?.span).toMatchObject({ start: 36, end: 41, column: 11 })
   })
 
   it("two blocks separated by code are two blocks; lines that are not `//@` end a block", () => {
-    const blocks = scanSpecAnnotations("m.ts", "//@ requires a > 0\nfunction f(a: number) {}\nconst z = 0\n  //@ ensures __result\n  const g = (b: number) => b\n")
+    const blocks = scanSpecAnnotations("m.ts", "//@ requires a > 0\nfunction f(a: number) {}\nconst z = 0\n  //@ ensures __result\n  const g = (b: number) => b\n", () => true)
     expect(blocks.map((b) => [b.declName, b.lines.map((l) => l.line), b.span.line, b.span.column])).toEqual([["f", [1], 1, 1], ["g", [4], 4, 3]])
-    expect(scanSpecAnnotations("m.ts", "// //@ requires a\nconst a = 1 //@ requires a\n")).toEqual([])
+    expect(scanSpecAnnotations("m.ts", "// //@ requires a\nconst a = 1 //@ requires a\n", () => true)).toEqual([])
   })
 })
