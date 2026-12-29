@@ -51,6 +51,17 @@ touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
   - "spec/components/013-tsl-report.md"
+  - "packages/front/src/lower/shown-value.ts"
+  - "packages/front/test/shown-value.test.ts"
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/tsir/src/graph.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
