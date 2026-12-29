@@ -3,7 +3,7 @@ id: T-P6-615
 title: "verify compares each compiled file of TsLean that it loads with what the build of that file wrote down"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T15:03Z
 size: S
@@ -71,3 +71,11 @@ Lake does not look at a compiled file again. One byte of an `.olean` changed aft
 - **4:** a trace that does not name the `.olean` itself is refused; a row with two cases, both red without the line.
 - **The PROVEN line beside a failed audit** is T-P6-635, claimed, on top of this branch.
 - **Commands:** `lean-compiled-files` 13 of 13 with real Lean (320 s).
+
+### 2026-12-29T16:17Z · obj-O1-rev-262 · review → done
+- Read: what stands on 0054a3e26 (T-P6-614 has its own reviewer), up to 64f421587. The four findings of 608110a93 are repaired.
+- No way round the comparison was found in `verify`: the modules come from the imports that Lean read, each one outside the toolchain; the auditing program has its own SHA-256 (`judge-build.ts`); the key of the store has the bytes of our compiled files in it, so a generated library that was built on a wrong file is not taken again when that file is right.
+- Tried on `alteredModules`: a trace that is missing, unreadable, a folder, without outputs, with an empty list, with a text, with names that end no `.olean`: all refused. A link with other bytes: refused. No file at all: `misplacedModules` names it.
+- The limits were measured with real Lake on a small project: a module built from a wrong file that stayed after only that file was put right (a theorem that is false by the sources is accepted, nothing is reported), and a compiled program that `lake build` leaves as it is. Both now stand in the documents; the second is T-P6-636.
+- Ran: `lean-compiled-files` 11 of 11 on 608110a93; on 64f421587 the types, and its four rows about traces. No mistakes by hand of my own; the author's eight are in his entry.
+- Not run: the other test files, `pnpm check` (sentinel).
