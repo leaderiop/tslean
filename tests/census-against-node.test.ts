@@ -53,7 +53,7 @@ describe("the end-to-end values compared with Node", () => {
 })
 
 describe("the guard", () => {
-  const violations = (lib: object, expected: object) => againstNodeViolations(censusOf(lib), expected)
+  const violations = (lib: object, expected: Readonly<Record<string, { readonly functions: number; readonly constants: number }>>) => againstNodeViolations(censusOf(lib), expected)
   const equal = { ...LIB, againstNode: { ...LIB.againstNode, declarations: LIB.againstNode.declarations.filter((d) => d.verdict !== "different") } }
 
   it("the numbers as written are no violation; one less, or one more, of either kind is", () => {

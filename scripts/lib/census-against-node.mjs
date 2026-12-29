@@ -44,7 +44,8 @@ export function againstNodeOf(lib) {
 
 const measured = (census) => census.libraries.filter((l) => l.problem === null)
 
-/** The hard failures of the comparison; the census exits 1 on any. */
+/** The hard failures of the comparison; the census exits 1 on any.
+ * @param {any} census @param {Readonly<Record<string, { readonly functions: number, readonly constants: number }>>} [expected] */
 export function againstNodeViolations(census, expected = COMPARED_WITH_NODE) {
   const out = []
   for (const l of measured(census)) {
