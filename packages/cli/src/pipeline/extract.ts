@@ -28,6 +28,7 @@ export type CliExtractResult = ExtractResult & {
   readonly schemaDomains: readonly SchemaInputDomain[]
   readonly listedExports: ReadonlyMap<string, ReadonlyMap<string, string>>
   readonly plainTypes: ReadonlySet<string>
+  readonly notEs?: readonly string[]
 }
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for

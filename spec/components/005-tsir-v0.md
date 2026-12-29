@@ -1275,6 +1275,11 @@ other producer or consumer names them through it.
   producer writes the key on every manifest. A manifest without it is of an earlier version, and a
   reader has the name `self` alone. `verify` reads it (EL-COMP-013 §4, *The caller*); as with
   `schemaDomains`, no version step.
+- **The golden manifest's files that are no ES modules (T-P6-626).** The optional key `notEs` lists the
+  files of the program that TypeScript takes for CommonJS modules, or of which nobody can say it
+  (§2.1, *Which file is a CommonJS module*), in code-unit order, by their paths from the root of the
+  project, also those outside the scope of the manifest. The producer leaves the key out when there is
+  none. DRT reads it (EL-COMP-009 §8.6); no version step.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container

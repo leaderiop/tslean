@@ -60,6 +60,9 @@ export interface GoldenManifest {
    * module documents name it `self`, as they name a parameter that the program calls so. Absent in an older manifest: a
    * reader then has only the name `self`. */
   readonly receivers?: readonly string[]
+  /** The files of the program that TypeScript does not take for ES modules, or not surely (EL-COMP-005 §2.1), sorted (T-P6-626): the comparison with
+   * Node names those that Node ran as ES modules. Absent: none, or an older manifest. */
+  readonly notEs?: readonly string[]
 }
 
 /** One schema input domain of the manifest: the parameter `param` (named `paramName`) of the function `decl` is
@@ -104,7 +107,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -140,6 +143,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     span(`${p}.span`, o.span)
   })
   if (m.receivers !== undefined) arr("receivers", m.receivers, str)
+  if (m.notEs !== undefined) arr("notEs", m.notEs, str)
   return m as unknown as GoldenManifest
 }
 

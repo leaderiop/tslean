@@ -160,6 +160,9 @@ export interface TsRunnerOptions {
    * `Date.now()`, and a call's outcome says whether it made one (`clockRead`). `Date` keeps its behaviour and its
    * identity for the module (`instanceof`, `d.constructor === Date`, subclasses). Absent: `Date` is the engine's own. */
   readonly observeClock?: boolean
+  /** Files, by their real paths, of which the caller asks whether Node runs them as ES modules (`TsRunner.ranAsEs`, T-P6-626). Absent or empty: nobody asks,
+   * and Node loads the module as it always does. */
+  readonly watched?: readonly string[]
   /** The declarations that the arguments of the functions that are handed in mention ({@link declsOf}, T-P6-610). Absent: no call hands one in. */
   readonly handed?: readonly TsirTypeDecl[]
 }
@@ -217,6 +220,8 @@ export interface TsRunner {
   /** The largest number of timers or requests the module still held when a settle reached its bound (0: every settle ended
    * because nothing was pending; what Node does not list counts as one, T-P6-616). Those are the resources whose later fault is NOT observable. */
   pendingAtBound(): number
+  /** Which of `TsRunnerOptions.watched` a worker has loaded as an ES module so far. */
+  ranAsEs(): readonly string[]
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
@@ -260,6 +265,23 @@ const listenersOf = process.listeners.bind(process)
 const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
+// In which form Node runs a file (T-P6-626). \`registerHooks\` came with Node 22.15: an older one says it of no file, and then each one asked about counts.
+if (workerData.watched.length > 0) {
+  const { registerHooks } = require("node:module")
+  const { fileURLToPath } = require("node:url")
+  const watched = new Set(workerData.watched)
+  if (registerHooks === undefined) post({ asEs: workerData.watched })
+  else registerHooks({
+    load(url, context, next) {
+      const loaded = next(url, context)
+      if (loaded.format === "module" || loaded.format === "module-typescript") {
+        const path = url.startsWith("file:") ? fileURLToPath(url) : url
+        if (watched.has(path)) post({ asEs: [path] })
+      }
+      return loaded
+    },
+  })
+}
 // Which call a fault comes from (T-P6-604): Node hands the store on to every timer, promise and request that a call leaves behind. Without the flag of
 // \`originFlags\` it is not asked: Node 22 then runs code of its own at every promise, and an async recursion without end stops there and ends the worker.
 const { AsyncLocalStorage } = require("node:async_hooks")
@@ -773,6 +795,8 @@ interface WorkerReply {
   /** The call that a `fault` comes from. */
   readonly call?: number
   readonly ready?: boolean
+  /** Files that this worker runs as ES modules (`TsRunnerOptions.watched`). */
+  readonly asEs?: readonly string[]
   /** The call that was sent could not be read: its arguments are too deep. */
   readonly unread?: boolean
   readonly runner?: "load" | "not-callable" | "uncloneable" | "not-effect" | "async-effect" | "effect-runtime"
@@ -879,6 +903,8 @@ class Runner implements TsRunner {
   private readonly patienceMs: number
   private readonly observeClock: boolean
   private readonly handed: { readonly handed?: { readonly url: string; readonly decls: readonly TsirTypeDecl[] } }
+  private readonly watched: readonly string[]
+  private readonly asEs = new Set<string>()
   private nextSettleId = -1
   /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
   private held: AnyOutcome | null = null
@@ -900,7 +926,12 @@ class Runner implements TsRunner {
     this.settleMs = options.settleMs ?? DEFAULT_SETTLE_MS
     this.patienceMs = options.patienceMs ?? DEFAULT_PATIENCE_MS
     this.observeClock = options.observeClock === true
+    this.watched = options.watched ?? []
     this.handed = options.handed === undefined ? {} : { handed: { url: new URL("./handed.ts", import.meta.url).href, decls: options.handed } }
+  }
+
+  ranAsEs(): readonly string[] {
+    return [...this.asEs]
   }
 
   faults(): readonly TsFault[] {
@@ -938,7 +969,7 @@ class Runner implements TsRunner {
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
-    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, ledger: this.ledger, ...this.handed } })
+    const start = (flags: readonly string[] | null): Worker => new Worker(WORKER_SOURCE, { eval: true, ...(flags === null || flags.length === 0 ? {} : { execArgv: [...self.execArgv, ...flags] }), workerData: { origins: flags !== null, moduleUrl: this.moduleUrl, cache: holdCompileCache(this), first: gen === 1, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock, watched: this.watched, ledger: this.ledger, ...this.handed } })
     try {
       try {
         worker = start(originFlags())
@@ -968,6 +999,10 @@ class Runner implements TsRunner {
         if (gen !== this.generation) return
         const said = (payload ?? {}) as WorkerReply
         const reply: WorkerReply = said.unread === true ? { ...(this.queue[0] === undefined ? {} : { id: this.queue[0].id }), stack: true, ...(said.held === true ? { held: true } : {}) } : said
+        if (reply.asEs !== undefined) {
+          for (const path of reply.asEs) this.asEs.add(path)
+          return
+        }
         if (reply.ready === true) {
           this.ready = true
           this.sendHead()

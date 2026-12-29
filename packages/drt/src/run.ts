@@ -221,6 +221,9 @@ export interface DrtOptions {
   /** The zone the run is in (realm.8): checked against the process's environment ({@link zoneProblem}; a mismatch
    * throws before anything runs) and recorded in the report. Absent: the run states no zone. */
   readonly zone?: DrtZone
+  /** The files that TypeScript does not take for ES modules, by their real paths, with their names (EL-COMP-005 §2.1, `filesNotEs` of the front end). The
+   * report names those that Node ran as ES modules (T-P6-626). Absent: the caller knows of none. */
+  readonly notEs?: ReadonlyMap<string, string>
   /** Progress lines (stderr in the CLI); never part of the report. */
   readonly log?: (line: string) => void
 }
@@ -1121,6 +1124,8 @@ export interface DrtReport {
    * `UTC` for a run that states no zone of a program that reads local time (admitted only in UTC, `zonelessProblem`).
    * Absent: the run stated none and the program reads no local time. */
   readonly zone?: string
+  /** The files of `DrtOptions.notEs` that this run loaded as ES modules, sorted; `blindSpots` says what that hides (T-P6-626). Absent: none. */
+  readonly ranAsEs?: readonly string[]
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]
   readonly divergences: readonly DivergenceRecord[]
@@ -1153,6 +1158,10 @@ export const BLIND_SPOTS: readonly string[] = [
   "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by its arguments, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
+
+/** What a run does not show of files that Node ran as ES modules and TypeScript takes for CommonJS modules, or for either (T-P6-626). */
+export const otherFormBlindSpot = (files: readonly string[]): string =>
+  `the module form: TypeScript does not take these files for ES modules, and this run has loaded them as such: ${files.join(", ")}. Nobody can write the exports of an ES module, so an agreement says nothing about code that writes an export of one of them, which an entry a:unwritten excludes`
 
 /* ---------------- the run ---------------- */
 
@@ -1191,7 +1200,7 @@ const laneWorker = (lane: Lane, fn: DrtFunction, opts: DrtOptions, isolateModule
   let w = lane.workers.get(fn.module)
   if (w === undefined) {
     const observeClock = opts.functions.some((f) => f.module === fn.module && f.readsClock === true)
-    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock, ...handedIn(opts.functions.filter((f) => f.module === fn.module), opts.codec), ...patienceOf(opts) })
+    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock, ...handedIn(opts.functions.filter((f) => f.module === fn.module), opts.codec), ...(opts.notEs === undefined ? {} : { watched: [...opts.notEs.keys()] }), ...patienceOf(opts) })
     lane.workers.set(fn.module, w)
   }
   return w
@@ -1854,6 +1863,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
   const pendingWarnings: string[] = []
+  const ranAsEs = new Set<string>()
   const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs, opts.patienceMs), workers: new Map(), ledgers: new Map() }))
   try {
     await Promise.all(lanes.map(async (lane, li) => {
@@ -1902,6 +1912,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
                 if (run !== undefined && run.faults.length === 0 && fault !== undefined) runs.set(key, notJudged(run, fault))
               }
             }
+            for (const path of runner?.ranAsEs() ?? []) ranAsEs.add(opts.notEs!.get(path)!)
             runner?.close()
             lane.workers.delete(fn.module)
           }
@@ -1948,7 +1959,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
   const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
-  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains), zone)
+  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains, ranAsEs), zone)
 }
 
 /** The report with its zone recorded after `inputDomains` (none when the run stated none). */
@@ -1978,7 +1989,9 @@ function finalizeReport(
   harness: readonly HarnessRecord[],
   faultWarnings: readonly string[] = [],
   inputDomains: readonly DrtInputDomain[] = [],
+  otherForm: Iterable<string> = [],
 ): DrtReport {
+  const ranAsEs = [...new Set(otherForm)].sort()
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
@@ -2024,8 +2037,9 @@ function finalizeReport(
     functions,
     notRun,
     inputDomains: [...inputDomains].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param)),
+    ...(ranAsEs.length === 0 ? {} : { ranAsEs }),
     warnings,
-    blindSpots: BLIND_SPOTS,
+    blindSpots: ranAsEs.length === 0 ? BLIND_SPOTS : [...BLIND_SPOTS, otherFormBlindSpot(ranAsEs)],
     divergences,
     harness,
   }
@@ -2048,7 +2062,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
   // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
   const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
-  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains), first.zone)
+  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? [])), first.zone)
 }
 
 /* ---------------- the outside pin (T-P4-13) ---------------- */

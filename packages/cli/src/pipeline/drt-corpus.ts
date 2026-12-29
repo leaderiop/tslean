@@ -3,6 +3,7 @@
  * oracle table, and ADR-EL-002 forbids `drt -> translate`, so it lives here
  * and not in `@ts-lean/drt`. */
 
+import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
@@ -90,6 +91,17 @@ function assumedOfFunctions(keys: readonly string[], byId: ReadonlyMap<string, T
   for (const id of reached) for (const [, other] of JSON.stringify(byId.get(id)?.body ?? []).matchAll(/"(v:[^"]+)"/g)) if (byId.has(other!)) reached.add(other!)
   const said = [...reached].map((id) => notes.get(id) ?? "").join()
   return { writes: said.includes("to write nothing it is handed"), reads: said.includes("to read none of the arguments past") }
+}
+
+/** The files `names` below `sourceRoot` by their real paths, under which Node loads them (`DrtOptions.notEs`, T-P6-626). One that is gone is loaded by nobody. */
+export function realFiles(sourceRoot: string, names: readonly string[]): ReadonlyMap<string, string> {
+  return new Map(names.flatMap((name) => {
+    try {
+      return [[realpathSync(resolve(sourceRoot, name)), name] as const]
+    } catch {
+      return []
+    }
+  }))
 }
 
 /** The functions with their schema input domains (T-P5-12, EL-COMP-011 §6): each domain the manifest records

@@ -30,6 +30,8 @@ import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { callbackArguments } from "./callback-arguments.ts"
 import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
+import { fileKinds } from "./lower/file-kind.ts"
+import { projectCode } from "./lower/project-code.ts"
 import { listedExports, type ListedExports } from "./export-names.ts"
 import { plainTypes } from "./types/plain-types.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
@@ -454,12 +456,15 @@ interface WithSchemaDomains {
   readonly listedExports: ListedExports
   readonly plainTypes: ReadonlySet<string>
   readonly schemaDomains: readonly SchemaInputDomain[]
+  /** The files of the program that TypeScript does not take for ES modules, or not surely (EL-COMP-005 §2.1), sorted (T-P6-626). Absent: none. */
+  readonly notEs?: readonly string[]
 }
 
 async function extractValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }, observe: (project: LoadedProject) => void): Promise<ExtractResult & Partial<WithSchemaDomains>> {
   let schemaDomains: readonly SchemaInputDomain[] = []
   let listed: ListedExports = new Map()
   let plain: ReadonlySet<string> = new Set()
+  let notEs: readonly string[] = []
   const result = await extract(tsconfigPath, {
     ...options,
     onLoaded: (project) => {
@@ -468,6 +473,8 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
       // The recognizer reads syntax only.
       if (options.schemaDomains === true) {
         schemaDomains = schemaInputDomains(project.sourceFiles, options.repoRoot)
+        const kindOf = fileKinds(project.program.getCompilerOptions().module)
+        notEs = projectCode(project.sourceFiles).filter((file) => kindOf(file) !== "es").map((file) => relPathOf(options.repoRoot, file.fileName)).sort()
         listed = listedExports(project.sourceFiles, (file) => relPathOf(options.repoRoot, file.fileName))
       }
       options.onLoaded?.(project)
@@ -477,7 +484,7 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
   // project, TSL-E003) comes back as a program with no modules and the located refusal.
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
-  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, plainTypes: plain } : result
+  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, plainTypes: plain, ...(notEs.length === 0 ? {} : { notEs }) } : result
 }
 
 /** The `any` walk of every module of the program (by module path). */

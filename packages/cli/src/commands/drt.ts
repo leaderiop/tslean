@@ -8,7 +8,7 @@ import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
 import { DRT_REPORT_FORMAT, ZONES, ZONE_ENV, helperEnded, helperStarted, hostZoneName, isObservabilityWarning, keepCompileCacheIn, leaveExitCodeIn, leftEnded, mergeReports, modulesNotCompared, outsideDrift, runDrt, wasCompared, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
-import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
+import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { outsideScopeLines } from "../lean-comparison.ts"
 import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
@@ -277,11 +277,13 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   let modules: readonly TsirModule[]
   let schemaDomains: readonly GoldenSchemaDomain[]
   let refusedByFrontEnd: readonly string[]
+  let notEs: readonly string[]
   try {
     const goldens = readTsirGoldens(resolve(root, args.tsir))
     modules = goldens.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
     if (args.shard === null) for (const line of outsideScopeLines("drt", "NOT COMPARED", CORPUS.scopePrefix, goldens.modules.filter((m) => !modules.includes(m)).map((m) => m.path))) console.log(line)
     schemaDomains = goldens.manifest.schemaDomains ?? []
+    notEs = goldens.manifest.notEs ?? []
     refusedByFrontEnd = goldens.manifest.refused.map((r) => r.decl).filter((id) => id.startsWith(`v:${CORPUS.scopePrefix}`))
   } catch (error) {
     console.error(`drt: TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
@@ -370,6 +372,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     casesPerFunction,
     timeoutMs: args.timeoutMs,
     fullLimits: args.fullLimits,
+    ...(notEs.length === 0 ? {} : { notEs: realFiles(join(root, CORPUS.sourceRoot), notEs) }),
     profile: args.profile,
     ...(args.verbose ? { log: (line: string) => console.error(`drt: ${line}`) } : {}),
   }

@@ -1142,7 +1142,11 @@ stubs, never the module's own Layers; each port operation answers one reply per 
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
 made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
 operation that answers two equal calls differently", since a function that is handed in answers by its arguments and a
-port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262); `divergences.json` lists each
+port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262). One blind spot is of the project and not of every run (T-P6-626): Node takes a `.ts` file with `import` or `export`
+for an ES module when no `package.json` states a type, where TypeScript takes it for a CommonJS module (EL-COMP-005 §2.1). Nobody can write the exports of an ES module, so
+such a run cannot refute the entry `a:unwritten` of an export. The report names each file that the run loaded in that form and that the manifest lists in `notEs`
+(EL-COMP-005 §8.2), in `ranAsEs` and in a last entry of the blind spots; without such a file it has neither. What decides is the form in which Node loaded the file, also when
+only a call loads it. A Node before 22.15 does not say it, and then each listed file is named. `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are

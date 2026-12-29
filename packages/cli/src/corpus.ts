@@ -72,7 +72,7 @@ const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, star
  * outcomes the TSIR does not (front-end refusals, type statement spans, error
  * diagnostics, realm-assumption-6 reliances, schema input domains). */
 export function tsirGoldenFiles(
-  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances"> & { readonly schemaDomains?: readonly SchemaInputDomain[] },
+  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances"> & { readonly schemaDomains?: readonly SchemaInputDomain[]; readonly notEs?: readonly string[] },
   options: { readonly prefix: string; readonly source: string; readonly scope: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly manifest: GoldenManifest } {
   const inScope = (decl: string): boolean => (idModule(decl) ?? "").startsWith(options.prefix)
@@ -141,6 +141,7 @@ export function tsirGoldenFiles(
     realmReliances,
     schemaDomains,
     receivers,
+    ...(result.notEs === undefined ? {} : { notEs: result.notEs }),
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.
