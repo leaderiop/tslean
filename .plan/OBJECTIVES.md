@@ -23,6 +23,7 @@ Cases:
 - T-P6-302 — A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused
 - T-P6-303 — A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads
 - T-P6-308 — A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()`
+- T-P6-640 — A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so (after T-P6-554, before T-P6-311)
 - T-P6-311 — Each assumption text has a counterexample test: the text must be false of the program that breaks the claim
 - T-P6-313 — The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write
 - T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
