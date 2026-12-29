@@ -1,6 +1,14 @@
+import type { Diagnostic } from "@ts-lean/tsir"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 import { NoResult } from "./defects.ts"
+
+/** The spec-annotation diagnostics (EL-COMP-008, CCR-EL-157). */
+const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E262", "TSL-E263"])
+
+/** The `//@` annotations of a program that the front end could not read or attach, each with its reason. None of the annotations of
+ * a function with one of them counts: a part of a specification would read as the whole. */
+export const unreadAnnotations = (program: ExtractResult["program"]): readonly Diagnostic[] => program.diagnostics.filter((d) => SPEC_CODES.has(d.code))
 
 /** An extraction as the CLI reads it: the front's result, plus the candidate schema input domains of the project's
  * functions (`schemaInputDomains`, T-P5-07), read from the same opened project (T-P5-12). `tsirGoldenFiles` keeps

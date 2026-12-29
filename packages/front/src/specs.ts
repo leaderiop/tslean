@@ -8,12 +8,14 @@ import { tmpdir } from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
-import { CheckerEndedError, SyntaxKind } from "./tsapi.ts"
+import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
-import { withProject } from "./project.ts"
-import { collectTypeDecls, createTypeMapContext } from "./types.ts"
+import { MAX_SYNTAX_DEPTH } from "./nesting.ts"
+import { ProjectRefusal, withProject } from "./project.ts"
+import type { ProjectError } from "./project.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, rollbackTypeMap, type TypeMapContext } from "./types.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 import type { ExtractResult } from "./extract.ts"
 
@@ -89,6 +91,18 @@ export function materializeSpecFile(
     }
   }
   return { fileName, content: lines.join("\n"), functions }
+}
+
+/** `lower`, or a refusal when the checker panics on the annotation; any other error is a defect and goes through. */
+function checkerPanicRefused(types: TypeMapContext, lower: () => ReturnType<typeof lowerSpecExpression>): ReturnType<typeof lowerSpecExpression> {
+  const before = checkpointTypeMap(types)
+  try {
+    return lower()
+  } catch (error) {
+    if (!(error instanceof CheckerPanicError)) throw error
+    rollbackTypeMap(types, before)
+    return { refusal: { code: error instanceof InfiniteLiteralTypeError ? "TSL-E218" : "TSL-E241", message: error.message } }
+  }
 }
 
 /** Lower one returned spec expression (the body expression of a synthetic
@@ -417,12 +431,7 @@ export function collectExactBoundaries(program: TsirProgram, repoRoot: string): 
   const assumptions = new Map<DeclId, Assumption[]>()
   const diagnostics: Diagnostic[] = []
   for (const module of program.modules) {
-    let text: string
-    try {
-      text = readFileSync(join(root, module.path), "utf8")
-    } catch {
-      continue
-    }
+    const text = readFileSync(join(root, module.path), "utf8")
     if (!text.includes("//@")) continue
     for (const block of scanSpecAnnotations(module.path, text)) {
       if (block.exact.length === 0 || block.malformed.length > 0) continue
@@ -583,27 +592,20 @@ function relocate(value: unknown, synthetic: string, wrapper: Wrapper): unknown 
   return out
 }
 
-/** The returned expression of the wrapper at `index`: wrappers are the
- * synthetic file's top-level statements, in order (located by position, not
- * by name — front hygiene: no identifier-text comparison). */
-function findWrapperExpression(sf: SourceFile, index: number, start: number): Node | undefined {
-  const statement = (sf as unknown as { statements?: readonly Node[] }).statements?.[index]
-  if (statement === undefined || statement.getStart(sf) !== start) return undefined
-  const statements = (statement as unknown as { body?: { statements?: readonly Node[] } }).body?.statements ?? []
-  let found = (statements[0] as unknown as { expression?: Node } | undefined)?.expression
+/** What the wrapper `w` declares: the expression it returns and the names of its parameters (`__result`, then the annotated
+ * function's, in order). `absent`: no statement starts where it does. `open`: the one that does is not the wrapper as it was
+ * written, for the text of the annotation closes it, or reaches out of it. Located by position, not by name (front hygiene: no
+ * identifier-text comparison). */
+function wrapperOf(sf: SourceFile, w: Wrapper): { readonly expression: Node; readonly parameterNames: readonly Node[] } | "absent" | "open" {
+  const statement = (sf as unknown as { readonly statements: readonly Node[] }).statements.find((each) => each.getStart(sf) === w.start)
+  if (statement === undefined) return "absent"
+  const { body, parameters = [] } = statement as unknown as { readonly body?: { readonly statements: readonly Node[] }; readonly parameters?: readonly { readonly name: Node }[] }
+  // The wrapper's text ends with "}" and a line end.
+  const only = body?.statements.length === 1 && statement.end === w.end - 1 ? body.statements[0]! : undefined
+  let expression = only?.kind === SyntaxKind.ReturnStatement ? (only as unknown as { readonly expression?: Node }).expression : undefined
   // Unwrap the parentheses the wrapper puts around the user's text.
-  while (found !== undefined && found.kind === SyntaxKind.ParenthesizedExpression) {
-    found = (found as unknown as { expression: Node }).expression
-  }
-  return found
-}
-
-/** The parameter name nodes of the `index`-th wrapper function
- * (`__result`, then the annotated function's parameters, in order). */
-function wrapperParameterNames(sf: SourceFile, index: number): readonly Node[] {
-  const statement = (sf as unknown as { statements?: readonly Node[] }).statements?.[index]
-  const parameters = (statement as unknown as { parameters?: readonly { readonly name: Node }[] } | undefined)?.parameters ?? []
-  return parameters.map((p) => p.name)
+  while (expression?.kind === SyntaxKind.ParenthesizedExpression) expression = (expression as unknown as { readonly expression: Node }).expression
+  return expression === undefined ? "open" : { expression, parameterNames: parameters.map((p) => p.name) }
 }
 
 /** Attach the `//@` specs of every annotated function of an extracted
@@ -622,12 +624,7 @@ export async function attachSpecAnnotations(
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
   for (const module of result.program.modules) {
-    let text: string
-    try {
-      text = readFileSync(join(root, module.path), "utf8")
-    } catch {
-      continue
-    }
+    const text = readFileSync(join(root, module.path), "utf8")
     if (!text.includes("//@")) continue
     for (const block of scanSpecAnnotations(module.path, text)) {
       pushAll(diagnostics, block.malformed)
@@ -692,57 +689,80 @@ export async function attachSpecAnnotations(
       }
       const annotationSpan = (w: Wrapper): SourceSpan =>
         lineSpan(w.module.path, w.annotation.line, w.annotation.lineStart, w.annotation.exprStart, w.annotation.exprEnd)
+      const broken = new Set<Wrapper>()
+      const notRead = (w: Wrapper, why: string): void => {
+        broken.add(w)
+        fail(w.fn)
+        diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${why}`, annotationSpan(w), "Repair the other annotation, then re-run."))
+      }
+      const reported = (errors: readonly ProjectError[]): void => {
+        for (const error of errors) {
+          const owner = error.span.file === synthetic ? wrappers.find((w) => error.span.start >= w.start && error.span.start < w.end) : undefined
+          const tsCode = (error as { typescriptCode?: number }).typescriptCode
+          const detail = error.message.replace(/^Ill-typed file: /, "")
+          if (owner === undefined) {
+            for (const w of wrappers) {
+              if (broken.has(w)) continue
+              broken.add(w)
+              fail(w.fn)
+              diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: the spec project reported ${detail}`, annotationSpan(w), "Fix the project configuration error, then re-run."))
+            }
+            continue
+          }
+          if (broken.has(owner)) continue
+          broken.add(owner)
+          fail(owner.fn)
+          if (error.code === "TSL-E006") {
+            diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation on \`${owner.fn.name}\` could not be checked: it nests deeper than ${MAX_SYNTAX_DEPTH} levels`, annotationSpan(owner), "Split the annotation: several `//@` lines of one function hold together."))
+            continue
+          }
+          const syntactic = tsCode !== undefined && tsCode < 2000
+          diagnostics.push(specDiagnostic(
+            syntactic ? "TSL-E260" : "TSL-E262",
+            syntactic
+              ? `Malformed spec annotation on \`${owner.fn.name}\`: \`${owner.annotation.expression}\` does not parse as an expression (${detail})`
+              : `Spec annotation on \`${owner.fn.name}\` does not type-check: \`${owner.annotation.expression}\` (${detail})`,
+            annotationSpan(owner),
+            "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
+          ))
+        }
+      }
+      // Whatever is thrown in here is no fault of an annotation, and goes through (T-P6-578): what an annotation can be at fault
+      // for is told apart below, each with its diagnostic.
+      const projectDir = linkNodeModules(dir, dirname(userConfig))
+      const syntheticPath = join(projectDir, "specs.ts")
+      synthetic = syntheticPath.slice(projectRoot.length).replaceAll("\\", "/")
+      writeFileSync(syntheticPath, content)
+      // An ES module whatever the user's package says: the wrappers are
+      // `export`ed, and a CommonJS file may not do that under a node module
+      // kind with `verbatimModuleSyntax`.
+      writeFileSync(join(projectDir, "package.json"), `${JSON.stringify({ type: "module" })}\n`)
+      writeFileSync(join(projectDir, "tsconfig.json"), `${JSON.stringify({
+        extends: userConfig,
+        compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
+        files: ["specs.ts"],
+        include: [],
+      }, null, 2)}\n`)
       try {
-        const projectDir = linkNodeModules(dir, dirname(userConfig))
-        const syntheticPath = join(projectDir, "specs.ts")
-        synthetic = syntheticPath.slice(projectRoot.length).replaceAll("\\", "/")
-        writeFileSync(syntheticPath, content)
-        // An ES module whatever the user's package says: the wrappers are
-        // `export`ed, and a CommonJS file may not do that under a node module
-        // kind with `verbatimModuleSyntax`.
-        writeFileSync(join(projectDir, "package.json"), `${JSON.stringify({ type: "module" })}\n`)
-        writeFileSync(join(projectDir, "tsconfig.json"), `${JSON.stringify({
-          extends: userConfig,
-          compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
-          files: ["specs.ts"],
-          include: [],
-        }, null, 2)}\n`)
         withProject({ repoRoot: projectRoot, tsconfig: join(projectDir, "tsconfig.json") }, (project) => {
           const sf = project.sourceFiles.find((file) => file.fileName.replaceAll("\\", "/").endsWith(`${synthetic}`))
-          if (sf === undefined) throw new Error("the synthetic spec file was not loaded")
-          const broken = new Set<Wrapper>()
-          for (const error of project.errors) {
-            const owner = error.span.file === synthetic ? wrappers.find((w) => error.span.start >= w.start && error.span.start < w.end) : undefined
-            const tsCode = (error as { typescriptCode?: number }).typescriptCode
-            const detail = error.message.replace(/^Ill-typed file: /, "")
-            if (owner === undefined) {
-              for (const w of wrappers) {
-                if (broken.has(w)) continue
-                broken.add(w)
-                fail(w.fn)
-                diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: the spec project reported ${detail}`, annotationSpan(w), "Fix the project configuration error, then re-run."))
-              }
-              continue
-            }
-            if (broken.has(owner)) continue
-            broken.add(owner)
-            fail(owner.fn)
-            const syntactic = tsCode !== undefined && tsCode < 2000
-            diagnostics.push(specDiagnostic(
-              syntactic ? "TSL-E260" : "TSL-E262",
-              syntactic
-                ? `Malformed spec annotation on \`${owner.fn.name}\`: \`${owner.annotation.expression}\` does not parse as an expression (${detail})`
-                : `Spec annotation on \`${owner.fn.name}\` does not type-check: \`${owner.annotation.expression}\` (${detail})`,
-              annotationSpan(owner),
-              "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
-            ))
-          }
+          if (sf === undefined) bug("the synthetic spec file was not loaded")
+          reported(project.errors)
           const types = createTypeMapContext({ adapter: project.adapter, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: projectRoot })
           collectTypeDecls(types, [sf])
           for (const w of wrappers) {
             if (broken.has(w)) continue
-            const node = findWrapperExpression(sf, wrappers.indexOf(w), w.start)
-            if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
+            const own = wrapperOf(sf, w)
+            if (own === "absent") {
+              notRead(w, "the text of another annotation reaches over it")
+              continue
+            }
+            if (own === "open") {
+              fail(w.fn)
+              diagnostics.push(specDiagnostic("TSL-E260", `Malformed spec annotation on \`${w.fn.name}\`: \`${w.annotation.expression}\` is not one expression`, annotationSpan(w), "A spec is a Boolean TypeScript expression over `__result` and the function's parameters."))
+              continue
+            }
+            const { expression: node, parameterNames } = own
             const assumptions: Assumption[] = []
             const ctx = makeLowerContext({
               adapter: project.adapter,
@@ -759,9 +779,8 @@ export async function attachSpecAnnotations(
             // The wrapper's parameters are the spec's bindings, bound by the
             // checker's symbol like any local (T-P0-54): `__result`, then the
             // function's parameters, under the ids the function body uses.
-            const parameterNames = wrapperParameterNames(sf, wrappers.indexOf(w))
             if (parameterNames.length !== w.fn.params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${w.fn.params.length + 1}`)
-            const lowered = withLocalScope(ctx, () => {
+            const lowered = checkerPanicRefused(types, () => withLocalScope(ctx, () => {
               parameterNames.forEach((nameNode, i) => {
                 const param = i === 0 ? undefined : w.fn.params[i - 1]!
                 const expected = param === undefined ? RESULT_LOCAL : param.id
@@ -769,7 +788,7 @@ export async function attachSpecAnnotations(
                 if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
               })
               return lowerSpecExpression(ctx, node)
-            })
+            }))
             if ("refusal" in lowered) {
               fail(w.fn)
               diagnostics.push(specDiagnostic(
@@ -797,13 +816,10 @@ export async function attachSpecAnnotations(
           }
         })
       } catch (error) {
-        // The specs have a process of their own. When it was ended, no annotation is at fault, and the program without them is no result.
-        if (error instanceof CheckerEndedError) throw error
-        for (const w of wrappers) {
-          if (specs.get(w.fn)?.failed === true) continue
-          fail(w.fn)
-          diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${error instanceof Error ? error.message : String(error)}`, annotationSpan(w), "Report this with the annotated source."))
-        }
+        // The project is refused as a whole: for its configuration, or for one annotation; then none of the others was looked at.
+        if (!(error instanceof ProjectRefusal)) throw error
+        reported([error.refusal])
+        for (const w of wrappers) if (!broken.has(w)) notRead(w, "another annotation of the program stopped the reading of all")
       }
     })
   }

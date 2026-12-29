@@ -9,8 +9,9 @@ import { prepareProofs, prepareWorkspace, proofsWorkspace, checkWorkspace, empty
 import type { WorkspaceProblem } from "../lean/index.ts"
 import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
 import type { ProofBuild } from "../lean/package-copy.ts"
-import { NoResult, TranslatorFailure, defectLine } from "./defects.ts"
-import { extractTypeValid } from "./extract.ts"
+import { NoResult, TranslatorFailure, defectLine, failureOf } from "./defects.ts"
+import { extractTypeValid, unreadAnnotations } from "./extract.ts"
+import type { CliExtractResult } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
 import { fileExists, relative, tsPath } from "./locate.ts"
@@ -82,17 +83,30 @@ export interface VerifyTarget {
   readonly pathsToRelativize: readonly string[]
 }
 
-/** The failures of a refused project: each located diagnostic, at its
+/** The failures of a refused project, or of its annotations: each located diagnostic, at its
  * TypeScript location (relative to the report's source root). */
-const refusalFailures = (error: ProjectRefused, sourceRoot: string): ReportFailure[] =>
+const refusalFailures = (error: Pick<ProjectRefused, "diagnostics">, sourceRoot: string): ReportFailure[] =>
   error.diagnostics.map((d) => ({ message: formatDiagnostic(d, sourceRoot), lean: null, theorem: null, ts: [] }))
 
 const refusedExtract = (error: unknown, sourceRoot: string): StepOutcome<ExtractedTsir> => {
   if (error instanceof NoResult) throw error
   return error instanceof ProjectRefused
     ? step("extract", "fail", `${error.what}: ${error.diagnostics.length} error diagnostic(s)`, refusalFailures(error, sourceRoot))
-    : step("extract", "fail", `project refused: ${error instanceof Error ? error.message : String(error)}`)
+    : step("extract", "fail", error instanceof TranslatorFailure ? error.message : `project refused: ${error instanceof Error ? error.message : String(error)}`)
 }
+
+/** {@link extractTypeValid}; an error that is no answer about the project is one of ts-lean, and the command says so (T-P6-578). */
+async function extracted(tsconfig: string, projectDir: string): Promise<CliExtractResult> {
+  try {
+    return await extractTypeValid(tsconfig, projectDir)
+  } catch (error) {
+    throw error instanceof ProjectRefused || error instanceof NoResult ? error : failureOf(error)
+  }
+}
+
+/** A run that could not read an annotation does not pass: who wrote it takes a `pass` for a word about it (T-P6-578). */
+const unreadDetail = (unread: ReturnType<typeof unreadAnnotations>): string =>
+  unread.length === 0 ? "" : `; ${unread.length} \`//@\` annotation(s) not read, and a function with one of them is taken without any of its annotations`
 
 const sourceMaps = (files: Readonly<Record<string, string>>): ModuleSourceMap[] =>
   Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
@@ -134,16 +148,18 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
     translateNeedsExtract: false,
     async extract() {
       try {
-        const result = await extractTypeValid(relative(CORPUS.sourceRoot, CORPUS.tsconfig), resolve(root, CORPUS.sourceRoot))
+        const result = await extracted(relative(CORPUS.sourceRoot, CORPUS.tsconfig), resolve(root, CORPUS.sourceRoot))
         const fresh = tsirGoldenFiles(result, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope })
         const diff = compareTree(goldens, fresh.files, [""])
-        const failures = [
+        const unread = unreadAnnotations(result.program)
+        const stale = [
           ...diff.stale.map((f) => `stale TSIR golden ${CORPUS.goldens}/${f}: the TS source no longer extracts to it (regenerate: node --experimental-strip-types scripts/gen-tsir-goldens.mjs)`),
           ...diff.missing.map((f) => `missing TSIR golden ${CORPUS.goldens}/${f}`),
           ...diff.orphan.map((f) => `orphan TSIR golden ${CORPUS.goldens}/${f}: no module extracts to it`),
         ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
+        const failures = [...stale, ...refusalFailures({ diagnostics: unread }, CORPUS.sourceRoot)]
         const refused = result.outcomes.filter((o) => o.status === "refused").length
-        return step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${failures.length === 0 ? "identical" : "STALE"}`, failures, { tsirDir: goldens })
+        return step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${stale.length === 0 ? "identical" : "STALE"}${unreadDetail(unread)}`, failures, { tsirDir: goldens })
       } catch (error) {
         return refusedExtract(error, CORPUS.sourceRoot)
       }
@@ -237,7 +253,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
       // The project type-checks and extracts; its TSIR and manifest go to
       // <workspace>/tsir (what `ts-lean extract --out` writes).
       try {
-        const result = await extractTypeValid(tsconfigRel, projectDir)
+        const result = await extracted(tsconfigRel, projectDir)
         const golden = tsirGoldenFiles(result, { prefix: "", source: tsconfigRel, scope: "." })
         // Here, and not in `prepare`: a run extracts once, and may translate and build again. A refused project leaves all as it was.
         const filled = emptyWorkspace(workspace, root, leanRoot)
@@ -247,7 +263,8 @@ export function projectTarget(root: string, tsconfig: string, options: {
         for (const f of stale) rmSync(join(tsirDir, f))
         for (const [f, text] of Object.entries(golden.files)) writeFileSync(join(tsirDir, f), text, "utf8")
         const refusedDecls = result.outcomes.filter((o) => o.status === "refused").length
-        return step("extract", "pass", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace`, [], { tsirDir })
+        const unread = unreadAnnotations(result.program)
+        return step("extract", unread.length === 0 ? "pass" : "fail", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace${unreadDetail(unread)}`, refusalFailures({ diagnostics: unread }, layout.sourceRoot), { tsirDir })
       } catch (error) {
         return refusedExtract(error, layout.sourceRoot)
       }

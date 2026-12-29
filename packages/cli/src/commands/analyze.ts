@@ -16,16 +16,13 @@ import { leanComparisonLines, notAnalyzedLines, outsideScopeLines, readFromTsirL
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { DEFECT_HELP, NO_RESULT_HELP, NoResult, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
 import type { TranslatorFailure } from "../pipeline/defects.ts"
-import { extractTypeValid } from "../pipeline/extract.ts"
+import { extractTypeValid, unreadAnnotations } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes: 0 report written; 2 usage/project problems; 4 a defect of ts-lean met while the replay's table or oracle was made; 5 the TypeScript process was ended. */
-
-/** The spec-annotation diagnostics (EL-COMP-008, CCR-EL-157). */
-const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E262", "TSL-E263"])
 
 export interface AnalyzeArgs {
   bench: boolean
@@ -926,8 +923,7 @@ async function analyzeRun(
   })()
   // `//@` annotations that could not be attached (T-PS-12): reported, never
   // silently dropped — the function is then analyzed without its spec.
-  for (const d of program.diagnostics) {
-    if (!SPEC_CODES.has(d.code)) continue
+  for (const d of unreadAnnotations(program)) {
     specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
   }
   let bench: Record<string, unknown> | undefined

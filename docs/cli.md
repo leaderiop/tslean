@@ -106,11 +106,20 @@ the translator meets an error of its own in a function or a constant, it refuses
 that declaration with `TSL-E599`, prints `ts-lean internal error: TSL-E599
 <declaration>: <what happened>` on standard error, and goes on. The command then
 exits **4**, also where a refusal would let it pass: `verify` fails its translation step and
-writes its report, `drt` compares nothing. More than 20 such declarations, or an error
+writes its report, `drt` compares nothing. An error of the front end during `verify` ends the
+same way. More than 20 such declarations, or an error
 outside of any declaration, end the translation: the command prints `ts-lean internal
 error: <what happened>` and exits **4** too. This is a defect of ts-lean, so please report
 it. Where the message says that the stack ran out, a larger stack (`node
 --stack-size=<KB>`) can help.
+
+**An annotation that is not read (`verify`).** A `//@` line that `ts-lean` cannot read
+or attach (`TSL-E260` to `TSL-E263`: it does not parse or type-check, it calls a
+function, it stands above a declaration that was refused) says nothing about your
+program. `verify` names each one in its output and in the report, fails its extraction step
+and exits **1**, also when every theorem is PROVEN; the steps after it still run. A
+function with one such line is taken without any of its annotations. A comment that does
+not begin its line (`f() //@ ensures …`) is no annotation, and nothing is said about it.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, or runs out of

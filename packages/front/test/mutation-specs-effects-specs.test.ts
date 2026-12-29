@@ -345,6 +345,58 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
   }, 120_000)
 })
 
+describe("an annotation that is not read, and an error that is none of an annotation (T-P6-578)", () => {
+  const f = (expression: string, name = "f"): string => `//@ ensures ${expression}\nexport function ${name}(n: number): number { return n }\n`
+  const g = f("n > 0", "g")
+  /** The names of the functions that kept their specification, and what is said of the others. */
+  const read = async (source: string): Promise<{ readonly kept: readonly string[]; readonly said: readonly (readonly [number, string, string])[] }> => {
+    const program = await extract(project(source))
+    return { kept: program.modules.flatMap((m) => m.functions).filter((each) => each.specs !== null).map((each) => each.name), said: specDiagnostics(program).map((d) => [d.span.line, d.code, d.message]) }
+  }
+
+  it("one bad annotation names itself and leaves the other functions their own", async () => {
+    // Its text closes the wrapper, or the body of it: the whole line is no expression, and what stands before the break is not taken for it.
+    for (const text of ["true) } export function h(): boolean { return (true", "true); return (false"]) {
+      expect(await read(f(text) + g)).toEqual({ kept: ["g"], said: [[1, "TSL-E260", `Malformed spec annotation on \`f\`: \`${text}\` is not one expression`]] })
+    }
+    // The checker cannot read it.
+    const { kept, said } = await read(f("__result !== 1e999") + g)
+    expect([kept, said.map(([line, code]) => [line, code])]).toEqual([["g"], [[1, "TSL-E262"]]])
+    expect(said[0]![2]).toMatch(/^Spec annotation on `f` is refused: `__result !== 1e999` — TSL-E218: /)
+  }, 60_000)
+
+  it("an annotation that keeps the others from being read is named, and each of them too", async () => {
+    expect(await read(f("n > 0 /*") + g + f("*/ n > 0", "k"))).toEqual({
+      kept: [],
+      said: [
+        [5, "TSL-E260", "Malformed spec annotation on `k`: `*/ n > 0` does not parse as an expression (TS1005: ')' expected.)"],
+        [1, "TSL-E260", "Malformed spec annotation on `f`: `n > 0 /*` is not one expression"],
+        [3, "TSL-E262", "Spec annotation of `g` could not be checked: the text of another annotation reaches over it"],
+      ],
+    })
+    expect(await read(f(`${"(".repeat(300)}n${")".repeat(300)} > 0`) + g)).toEqual({
+      kept: [],
+      said: [
+        [1, "TSL-E262", "Spec annotation on `f` could not be checked: it nests deeper than 256 levels"],
+        [3, "TSL-E262", "Spec annotation of `g` could not be checked: another annotation of the program stopped the reading of all"],
+      ],
+    })
+  }, 60_000)
+
+  it("an error of the lowering goes through and is not told of the annotation", async () => {
+    const dir = project(f("n > 0"))
+    const { attachSpecAnnotations } = await import("../src/specs.ts")
+    const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const registry = new Proxy({}, { get: () => { throw new Error("a defect of the lowering") } }) as Parameters<typeof attachSpecAnnotations>[3]
+    writeFileSync(join(dir, "index.ts"), f("Math.abs(n) > 0"))
+    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
+    // A source that was there and is gone: its annotations are not passed over in silence.
+    rmSync(join(dir, "index.ts"))
+    await expect(attachSpecAnnotations(result, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("ENOENT")
+    expect(specDirs(dir)).toEqual([])
+  }, 60_000)
+})
+
 describe("the spec directory sweep (in process)", () => {
   it("an extraction sweeps a dead owner's directory an earlier version left in the root and keeps a live one, a foreign host's and a user's", async () => {
     const dir = project("//@ requires n > 0\nexport function f(n: number): number { return n }\n")

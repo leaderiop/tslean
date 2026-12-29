@@ -27,7 +27,7 @@ export const NO_RESULT_HELP = `  ${NO_RESULT_EXIT}  no result: the TypeScript pr
 const met = new Map<string, Defect>()
 const INTERNAL = "ts-lean internal error: "
 
-/** An error of the translator that no declaration is refused for: there is no translation. */
+/** An error of the translator, or of the front end under `verify`, that no declaration is refused for: there is no translation. */
 export class TranslatorFailure extends Error {
   override readonly name = "TranslatorFailure"
   /** What happened, without the words that say whose error it is. */
