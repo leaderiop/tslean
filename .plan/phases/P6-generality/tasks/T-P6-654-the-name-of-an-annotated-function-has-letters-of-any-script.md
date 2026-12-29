@@ -3,9 +3,9 @@ id: T-P6-654
 title: "An annotation above a function whose name has a letter outside ASCII is refused, naming a part of the name"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T22:10Z
 size: S
 priority: normal
 depends_on: []
