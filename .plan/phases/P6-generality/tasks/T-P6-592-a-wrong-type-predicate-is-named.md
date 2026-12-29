@@ -34,6 +34,8 @@ touches:
   - ".plan/mutation-scope.json"
   - "fixtures/golden/tsir/**"
   - ".reports/tsl/drt/pr.json"
+  - "tests/random-numbers.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
