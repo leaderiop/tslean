@@ -3,7 +3,7 @@ id: T-P6-573
 title: "The functions that claim to throw nothing are compared with Node where a value can be compared"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -49,9 +49,9 @@ Since T-P6-322, 646 functions of our programs say that they throw nothing. 338 o
 4. A function that has neither is listed with its reason, and the list may only get shorter.
 
 ## Acceptance criteria
-- [ ] The number compared by value, compared for the throw alone, and listed adds up to the number of step 1.
-- [ ] A function that is made to throw in the model or in Node fails the test.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The number compared by value, compared for the throw alone, and listed adds up to the number of step 1.
+- [x] A function that is made to throw in the model or in Node fails the test.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -90,3 +90,13 @@ Since T-P6-322, 646 functions of our programs say that they throw nothing. 338 o
 - **Ran:** types; 103 rows in the 11 files it touches and the guards; `source-readers`, `guards`, `static-steps`, `source-rows`, `test-lists`, `plan-state` of the gate. `recorded-tsir` was green before the last commit, which renames one recording.
 - **Not done:** mistakes made by hand in the rules added since the last review (the longer limit, the group of the greatest size, the table of the rules); the gate.
 - **Load:** with a load of 30 and the old list the whole run was red with one thing only, the 147 names that had to leave the list. With the new list it ran once, green, with a load of 6; not yet under load. A function that ends only on a quiet machine gets 10 s once before it is a fault.
+
+### 2026-12-29T10:33Z · obj-O1-rev-262 · review → done
+- Approved: 2c5a24722. The review began at ab15b15ff.
+- **Findings, all repaired by the author.** 1: a throw whose value has no copy was silent as soon as another call answered; now every call without an answer needs its place on the list, but for one that does not end. 2: "Invalid array length" was always taken for the greatest size, though `Array.from` throws it as an ordinary error; only the list excuses it now, function by function (`upTo` alone). 3: the gate did not ask for the comparison on a change of `packages/front/src/registry/`. 4: the example `grown` was not on the list, so the whole run on 35f9d4bf8 was red. 5: `--write` took off what only the load had changed.
+- **Whole runs of mine**, Lean answers kept. ab15b15ff, quiet: 8,890 = 5,990 + 264 + 1,532 + 1,104, no fault. 35f9d4bf8, load 41 to 61: 8,892 = 5,990 + 264 + 1,533 + 1,105, the one fault of finding 4; besides the two new examples only `upTo` answered differently. So the shorter list holds under load. On 2c5a24722 I ran the programs of the two fixtures (39 functions, no fault), not the whole again.
+- **The rules:** 30 functions of mine that throw without a call of the program (a default value, a getter, a frozen list, `new Array(n)`, a bigint divided, a late constant and others) are each refused, say that they throw, or are compared.
+- **Mistakes by hand:** 7 of mine on 35f9d4bf8 (6 red; `gone` beside another reason lives and is harmless, since `wrong` names it) and 8 on 2c5a24722 (7 red). "Throws taken as model" lives: a function that says it throws nothing and has a `throw` in Lean does not build, which is a fault by itself. The author's other 5 of the last round that I saw end are red. "The text limit is a throw" was not finished: Lean builds the text of 2 ** 30 letters and held 11 GiB.
+- **The conditions of the coordinator** are met: a sample with each rule in every suite, the whole in the daily run, the row in the gate.
+- **Ran on 2c5a24722:** the 9 files `throw-free-*` and `gate-table`, 61 green; types 0. Not run: the gate, `pnpm check` (the sentinel's, PROTOCOL §9.2).
+- **To know:** a change of the front end elsewhere (`lower/`) does not start the check; the daily run finds a false claim from there.
