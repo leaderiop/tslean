@@ -3,7 +3,7 @@ id: T-P6-554
 title: "A type that a declaration file states falsely is believed, and no entry of the report says so"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T15:10Z
 size: M
@@ -74,3 +74,14 @@ A declaration file can be older than its source, built with other options, or wr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T16:33Z · obj-O9 · claimed → review
+- Head: 60f10dc01 on `tsl/T-P6-554`, seven commits on 1cb0dcd50 (place 1 included). CCR-EL-554.
+- **The question of instruction 1**: no program was found in which a false declaration file gives another result than Node's. Values stay refused: a predicate, also as a callback, `asserts`, a narrowing overload, an enum, a constant, a class, a function given one of the program's. Types are believed: `keyof`, indexed and conditional types, a merged interface, a literal, a full `switch`, `typeof`, a namespace, an extended interface. They differ from Node only for a value outside the declared type. Each is a row with Node's answer.
+- **One gap, now refused** (`TSL-E214`): a `for…of` over a value whose iterator a package or the program adds anew. Rows: an array (read-only and mutable), a Set and a string, by a package, by a declaration file of the program and by the module itself, each with Node's answer. On the old code I evaluated such loops in Lean beside Node: array, Set and string with a claimed literal, and `T & "a"`, `T & true`, `NonNullable<T>`, `T & undefined` on arrays. Lean gave Node's value, or stopped (`unsupported`). So main made no wrong statement in these, and the task stays `normal`.
+- **The entry** (instruction 3, and the coordinator's three conditions): `a:declared-types.1`, one for the program, on every module. Its text names each package with five files and counts the rest. The report's entry has all of them in `files`, from the manifest's new key `declaredTypes`; a report whose entry has none is refused. Names in a refused declaration, in an import or in a re-export do not count. A type of the library that a package only adds a member to is not named.
+- **A package installed twice** (instruction 5): the checker reads one copy for both, so a value of the other copy can be outside its type (Node answers 7 for `1 | 2`). The entry says so, and there is a row.
+- **Price**: 74 of 734 programs get the entry; no declaration changes its outcome, no Lean text changes. zod, std-semver, luxon, compare-versions and tempo: no entry. qadi, all 10 projects: `effect@4.1.2` alone, and no loop refused. The four libraries besides zod were not in the coordinator's list; they are among the 734.
+- **Recorded again**: 53 goldens with the manifest, 34 recordings, the DRT record (only the hashes of the modules differ), the verify report (pass, 941 theorems) and its digest. Place 2 changes some of them too, so they are made again after a rebase.
+- Mutants by hand: 17, all killed; four of them only after rows were added.
+- Checks at the head: `tsc` 0; the task's own checks and `affected-tests` exit 0, but for the three listed known failures. Run by hand: 69 files of the front (6,278 tests), 80 files that read the goldens or look at assumptions (3,892 tests) and 31 more (661 tests). In the 80 files 21 tests were red: 20 listed the entries of a program with a package, and are repaired (five files, 125 of 125); one, `lean-wall-reach`, read a file while it was still being written, and passed alone. Not run: the rest of the suites of the front, the translator and the CLI, and no full check (§9.2).
