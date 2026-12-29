@@ -335,10 +335,13 @@ only these break it, and each is a place that makes the word:
   text, but for a text in the source, a conditional, a sum and a template of such, a `const` that holds one and what a `const` arrow function returns;
 - a function of the library that can give the word where nothing it is given has it, wherever its name stands: `join`, `concat`, `padStart`, `padEnd`,
   `repeat`, `replace`, `replaceAll`, `raw`, `toString`, `normalize`, `fromCharCode`, `fromCodePoint`, `getOwnPropertyNames`, `getOwnPropertyDescriptors`,
-  `ownKeys`, `decodeURI`, `decodeURIComponent`, `unescape`, `atob`, `btoa`, `TextDecoder`, `Buffer`. Not a call of `join` with a text that the word cannot
+  `ownKeys`, `decodeURI`, `decodeURIComponent`, `unescape`, `atob`, `btoa`, `TextDecoder`, `Buffer`, `ListFormat`. Not a call of `join` with a text that the word cannot
   stand across, of `toString` without an argument, and of `repeat` in a project with neither half of the word in a text;
-- an import of a module of Node, and the global object under a name that §2.1 does not refuse already: `global`, `frames`, `top`, `parent`, `opener`,
-  `defaultView`, `contentWindow`.
+- an import of a module of Node or of a file of data, and each global that is not of the language, but for a short list of harmless ones
+  (`console`, `crypto`, the timers): it can read letters out of another writing (`URLSearchParams`) or be the global object (`global`, `frames`).
+
+`packages/front/test/text-makers.test.ts` calls every function of the language's library with parts of the word, and compares what it called with what
+TypeScript declares, so a function that a new version brings is not missed. The global object under `globalThis`, `window` and `self` is refused above.
 
 *Not seen*: two texts that the engine writes and a program can cut the word out of, the source of a function (`String(C)`) and the message of an error.
 Such a program is accepted under the entry, and the entry names both. What a package puts together out of texts that the project gives it is the package's.

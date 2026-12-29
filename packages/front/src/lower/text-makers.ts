@@ -23,16 +23,19 @@ const WORD = "constructor"
  * are among them, but for the calls that {@link TextMakers.isHarmless} knows. */
 export const MAKERS: ReadonlySet<string> = new Set([
   // They put texts together.
-  "join", "concat", "padStart", "padEnd", "repeat", "replace", "replaceAll", "raw",
+  "join", "concat", "ListFormat", "padStart", "padEnd", "repeat", "replace", "replaceAll", "raw",
   // They read a text as the writing of another one, or a number as letters.
   "toString", "normalize", "fromCharCode", "fromCodePoint", "decodeURI", "decodeURIComponent", "unescape", "atob", "btoa", "TextDecoder", "Buffer",
   // They give the names of what the library holds.
   "getOwnPropertyNames", "getOwnPropertyDescriptors", "ownKeys",
 ])
 
-/** The names of the global object that nothing else refuses: out of it a name that the source shows somewhere (`eval`) is enough. */
-const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["global", "frames", "top", "parent", "opener"])
-const GIVE_A_WINDOW: ReadonlySet<string> = new Set(["defaultView", "contentWindow"])
+/** The globals of the host that give no text made of what they are given, and not the global object, out of which a name that the source
+ * shows somewhere (`eval`) is enough. Every other global that is not of the language counts. */
+const HARMLESS_OF_HOST: ReadonlySet<string> = new Set([
+  "console", "crypto", "performance", "setTimeout", "setInterval", "setImmediate", "clearTimeout", "clearInterval", "clearImmediate", "queueMicrotask", "structuredClone",
+  "AbortController", "AbortSignal", "TextEncoder",
+])
 
 /** How far into the word a text can have come at its end, one bit for each number of letters. */
 type State = number
@@ -68,6 +71,7 @@ type View = Node & {
   readonly whenTrue?: Node
   readonly whenFalse?: Node
   readonly head?: Node
+  readonly attributes?: Node
   readonly literal?: Node
   readonly templateSpans?: readonly Node[]
 }
@@ -78,7 +82,7 @@ const DEPTH = 50
 export interface MakerFacts {
   /** What the `const` holds that a name names; `undefined`: it names something else. */
   readonly constantAt: (name: Node) => readonly Node[] | undefined
-  /** The name is one of the host, and none of the program. */
+  /** The name is a global that neither the program nor the library of the language declares. */
   readonly isOfHost: (name: Node) => boolean
 }
 
@@ -116,8 +120,8 @@ export class TextMakers {
     // `x.constructor` reads under the name and gives nobody the name.
     if (text !== undefined && (fold(text).includes(WORD) || hasEscape(text))) return !isAccessed(at)
     if (text !== undefined && MAKERS.has(text) && isMember(at, text)) return !this.#isHarmless(at, text)
-    if (text !== undefined && isOfNode(text) && isLoaded(at)) return true
-    if (text !== undefined && at.kind === SyntaxKind.Identifier) return isAccessed(at) ? GIVE_A_WINDOW.has(text) : GLOBAL_OBJECTS.has(text) && !isNameOfMember(at) && this.#facts.isOfHost(at)
+    if (text !== undefined && isLoaded(at)) return isOfNode(text) || /\.json$|^data:/i.test(text) || view(at.parent!).attributes !== undefined || (view(at.parent!).arguments?.length ?? 0) > 1
+    if (text !== undefined && at.kind === SyntaxKind.Identifier) return isGlobalName(at) && !HARMLESS_OF_HOST.has(text) && this.#facts.isOfHost(at)
     if (at.kind === SyntaxKind.TemplateExpression) return (this.#after(START, at) & DONE) !== 0
     // A sum in a sum is judged with it.
     const whole = at.kind === SyntaxKind.BinaryExpression && ADDS.has(view(at).operatorToken!.kind) && !isSum(outermost(at).parent)
@@ -263,10 +267,16 @@ function textIn(at: Node): string | undefined {
 
 /** `x.name`. */
 const isAccessed = (name: Node): boolean => name.parent?.kind === SyntaxKind.PropertyAccessExpression && same(view(name.parent).name, name)
-/** `{ name: 1 }`, `class { name = 1 }`. */
-const isNameOfMember = (name: Node): boolean => name.parent?.kind !== SyntaxKind.ShorthandPropertyAssignment && same(view(name.parent!).name, name)
+/** The name stands for a variable, or for a member of the global object. (`window` counts itself.) */
+function isGlobalName(name: Node): boolean {
+  const { parent } = name
+  if (isAccessed(name)) return textOf(strip(view(parent!).expression!)) === "globalThis"
+  // What is declared here is named here, too, and `{ name: 1 }` names a member.
+  return parent?.kind === SyntaxKind.ShorthandPropertyAssignment || !(same(view(parent!).name, name) || same(view(parent!).propertyName, name))
+}
 
-/** The text names a module that an import, an `import()` or a `require` loads: the library of Node puts texts together in many ways. */
+/** The text names a module that an import, an `import()` or a `require` loads: the library of Node puts texts together in many ways, and a file of data
+ * can have the word. */
 function isLoaded(text: Node): boolean {
   const { parent } = text
   const { expression } = view(parent!)

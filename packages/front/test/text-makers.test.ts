@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { MAKERS, TextMakers } from "../src/lower/text-makers.ts"
@@ -73,6 +74,27 @@ const ROWS: Readonly<Record<string, Row>> = {
   "the kind of an object": [`all.push(Object.prototype.toString.call([]), (1).toString())`, false, undefined],
   "the names of a prototype": [`class C {}; all.push(Object.getOwnPropertyNames(C.prototype)[0]!)`, true, "getOwnPropertyNames"],
   "a library of Node": [`all.push((await import("node:util")).format("%s%s", "con", "structor"))`, true, `"node:util"`],
+  "a file of data": [`all.push((await import("data:application/json,%22%63onstructor%22", { with: { type: "json" } })).default)`, true, `"data:application/json,%22%63onstructor%22"`],
+  "a list in the language of a country": [`all.push(new Intl.ListFormat("zh", { type: "unit" }).format(["con", "structor"]))`, true, "ListFormat"],
+  "the own names of an object": [`class C {}; all.push(String(Reflect.ownKeys(C.prototype)[0]))`, true, "ownKeys"],
+  "the descriptions of an object": [`class C {}; all.push(Object.entries(Object.getOwnPropertyDescriptors(C.prototype))[0]![0])`, true, "getOwnPropertyDescriptors"],
+  "a text of the source with an escape": [String.raw`all.push("\u0063onstructor")`, true, String.raw`"\u0063onstructor"`],
+  "a name of the source with an escape": [String.raw`const o = { \u0063onstructor: 1 }; all.push(Object.keys(o)[0]!)`, true, String.raw`\u0063onstructor`],
+  "a name by a text in brackets": [String.raw`const o = { ["\x63onstructor"]: 1 }; all.push(Object.keys(o)[0]!)`, true, String.raw`"\x63onstructor"`],
+  "the raw text of a template": ["all.push(String.raw`con${'structor'}`)", true, "raw"],
+  "a tag of the program": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + x; all.push(t`con${'structor'}`)", true, "s[0]! + x"],
+  "a tag of the program that puts a text between, refused too": ["const t = (s: TemplateStringsArray, x: string): string => s[0]! + ', ' + x; all.push(t`con${'structor'}`)", false, "`con${'structor'}`"],
+  "letters in the other order": [`all.push([..."rotcurtsnoc"].reverse().join(""))`, true, "join"],
+  "letters in order": [`all.push([..."1r2o"].sort().join(""), [..."constructor"].sort().join(""))`, false, "join"],
+  "a text of wide letters": [`all.push("\uff43onstructor".normalize("NFKC"))`, true, "normalize"],
+  "a text of an address": [`all.push(decodeURIComponent("%63onstructor"))`, true, "decodeURIComponent"],
+  "a text of codes": [`all.push(String.fromCharCode(99) + ", ", String.fromCharCode(99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114))`, true, "fromCharCode"],
+  "what a symbol says": [`all.push(Symbol("constructor").description!)`, true, `"constructor"`],
+  "the name of a class": [`const o = { constructor: class {} }; all.push(o.constructor.name)`, true, "constructor"],
+  "the text of an expression": [`all.push(new RegExp("con" + "structor").source)`, true, `"con" + "structor"`],
+  "a query of an address": [`all.push(new URLSearchParams("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
+  "a global that gives no text": [`console.assert(true); setTimeout(() => {}, 0); all.push(String(crypto.subtle === undefined))`, false, undefined],
+  "a global by the global object": [`all.push(new ((globalThis as any).URLSearchParams)("a=%63onstructor").get("a")!)`, true, "URLSearchParams"],
   "a global by its name": [`all.push(atob("Y29uc3RydWN0b3I="))`, true, "atob"],
   "a global that writes bytes as letters": [String.raw`all.push(btoa("\x72\x89\xec\xb6\xbb\x9c\xb6\x8a\xec"))`, true, "btoa"],
   "a global that reads bytes": [`all.push(new TextDecoder().decode(new Uint8Array([99,111,110,115,116,114,117,99,116,111,114])))`, true, "TextDecoder"],
@@ -97,7 +119,11 @@ async function both(programs: Readonly<Record<string, string>>, folder: string):
       const { initializer } = (declaration ?? {}) as { readonly initializer?: Node }
       return declaration?.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent!) === "const" && initializer !== undefined ? [initializer] : undefined
     }
-    return [name, new TextMakers([file], { constantAt, isOfHost: () => false }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
+    const isOfHost = (name: Node): boolean => {
+      const symbol = adapter.symbolAt(name)
+      return symbol === undefined || adapter.declarationsOf(symbol).some((at) => /\/lib\.dom\b/.test(at.getSourceFile().fileName))
+    }
+    return [name, new TextMakers([file], { constantAt, isOfHost }).find().map((node) => file.text.slice(node.pos, node.end).trim())]
   })))
   const script = `const out = []; for (let i = 0; i < ${names.length}; i++) out.push((await import(${JSON.stringify(pathToFileURL(at).href)} + "/p" + i + ".ts")).all.map(String)); console.log(JSON.stringify(out))`
   const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", script], { maxBuffer: 1 << 28 })
@@ -184,6 +210,17 @@ describe("programs that a generator writes", () => {
   }, 120_000)
 })
 
+const PARAMETER = "a parameter, which has a line of its own"
+/** The names of the library that are not run below, and why none gives a text made of others. TypeScript declares more names than Node has;
+ * a name that a new version brings is run by itself, or is missing here, and the test fails. */
+const NOT_RUN: Readonly<Record<string, string>> = {
+  callback: PARAMETER, containing: PARAMETER, keySelector: PARAMETER, newTarget: PARAMETER, predicate: PARAMETER, target: PARAMETER,
+  eval: "it builds code, and refuses the state by itself",
+  revocable: "it makes a proxy: the assumption of the realm says that there is none",
+  wait: "it stops the thread, and gives one of three words",
+  waitAsync: "it gives one of three words",
+}
+
 /** Every function of the library, called with parts of the word. */
 const LIBRARY = `
 const word = ${JSON.stringify(WORD)}
@@ -191,41 +228,79 @@ const texts = ["con", "structor", "constr", "uctor", "", "s", ", ", "ructorconst
 const lists = [["con", "structor"], ["con", "tructor"], [["con", "structor"], 1], { raw: ["con", "structor"] }, { raw: ["con", "tructor"] }]
 const codes = [...word].map((c) => c.charCodeAt(0))
 class C { m() {} }
-const values = [...texts, ...lists, 0, 1, 2, 3, 36, 11, codes, null, undefined, {}, C, C.prototype, /s/, /(con)(structor)?/g, () => "structor", new Map([["con", "structor"]]), new Set(["con", "structor"]), Symbol.iterator, new Date(0), 1n]
 const second = [...texts, ...lists, 2, 36]
+const values = [...second, 0, 1, 3, 11, codes, null, undefined, {}, C, C.prototype, /s/, /(con)(structor)?/g, () => "structor", new Map([["con", "structor"]]), new Set(["con", "structor"]), Symbol.iterator, new Date(0), 1n]
 const has = (x, depth = 0) => typeof x === "string" ? x.includes(word) : typeof x === "object" && x !== null && depth < 3 && (Array.isArray(x) ? x.some((y) => has(y, depth + 1)) : Object.entries(x).some(([k, v]) => k.includes(word) || has(v, depth + 1)))
 const found = new Set()
-const isTried = new Set()
-const tryIt = (name, f, self, args) => { isTried.add(name); try { let r = Reflect.apply(f, self, args); if (typeof r?.next === "function") r = [...r]; if (has(r)) found.add(name) } catch {} }
-const skip = new Set(["eval", "Function", "constructor", "fetch", "gc", "print", "queueMicrotask", "structuredClone"])
-const owners = Object.getOwnPropertyNames(globalThis).filter((n) => /^[A-Z]/.test(n) && !skip.has(n) && !["Atomics", "WebAssembly", "Iterator", "Promise"].includes(n)).flatMap((n) => { try { return [globalThis[n], globalThis[n]?.prototype] } catch { return [] } }).filter((o) => o != null)
-const own = (o) => Object.getOwnPropertyNames(o).filter((n) => !skip.has(n))
-const isEs = (n) => ["String", "Array", "Object", "Number", "BigInt", "Boolean", "Symbol", "RegExp", "Date", "Map", "Set", "JSON", "Reflect", "Math", "Error", "Intl"].some((o) => globalThis[o] === n || globalThis[o].prototype === n)
+const tried = new Set()
+const tryIt = (name, f, self, args) => { try { let r = Reflect.apply(f, self, args); if (typeof r?.next === "function") r = [...r.take(9)]; if (has(r)) found.add(name) } catch {} }
+const locale = (name, ...options) => ["en", "zh", "ja", "tr"].flatMap((l) => options.map((o) => () => new Intl[name](l, o)))
 // What a method runs on, new for each call; a static one gets its class.
-const selves = [...["con", "ructorconst", "\\uff43onstructor"].map((t) => () => t), ...lists.map((l) => () => Array.isArray(l) ? [...l] : { ...l }), () => 36, () => 1n, () => class { m() {} }, () => ({}), () => /(con)(structor)?/g, () => new Map([["con", "structor"]]), () => new Set(["con", "structor"])]
-for (const owner of owners.filter(isEs)) for (const name of own(owner)) {
-  const f = Object.getOwnPropertyDescriptor(owner, name).value
-  if (typeof f !== "function" || /^(set|define|freeze|seal|prevent|assign|delete)/.test(name)) continue
-  for (const self of typeof owner === "function" || owner === JSON || owner === Reflect || owner === Math || owner === Intl ? [() => owner] : selves) {
-    tryIt(name, f, self(), [])
-    for (const a of values) { tryIt(name, f, self(), [a]); for (const b of second) tryIt(name, f, self(), [a, b]) }
-  }
-  tryIt(name, f, owner, codes); tryIt(name, f, owner, [["x"], null, "constructor".slice(0, 0)])
+const selves = {
+  String: ["con", "ructorconst", "\\uff43onstructor", "%63onstructor"].map((t) => () => t), Number: [() => 36], BigInt: [() => 1n], Boolean: [() => true], Date: [() => new Date(0)],
+  Symbol: [() => Symbol("con")], RegExp: [() => /(con)(structor)?/g], Function: [() => class { m() {} }, () => () => "con"], Error: [() => new Error("con", { cause: "structor" })],
+  Map: [() => new Map([["con", "structor"]])], Set: [() => new Set(["con", "structor"])], WeakMap: [() => new WeakMap()], WeakSet: [() => new WeakSet()], WeakRef: [() => new WeakRef({})],
+  Array: lists.map((l) => () => Array.isArray(l) ? [...l] : { length: 2, 0: "con", 1: "structor" }), Object: [() => ({}), () => new C(), () => ["con", "structor"], () => C.prototype],
+  Iterator: [() => ["con", "structor"].values()], Promise: [() => Promise.resolve("con")], ArrayBuffer: [() => new ArrayBuffer(8)], SharedArrayBuffer: [() => new SharedArrayBuffer(8)], DataView: [() => new DataView(new ArrayBuffer(8))],
+  FinalizationRegistry: [() => new FinalizationRegistry(() => {})], DisposableStack: [() => new DisposableStack()], AsyncDisposableStack: [() => new AsyncDisposableStack()],
+  ListFormat: locale("ListFormat", { type: "unit" }, { type: "conjunction" }), DisplayNames: locale("DisplayNames", { type: "language" }, { type: "region" }, { type: "currency" }), NumberFormat: locale("NumberFormat", {}, { style: "currency", currency: "USD", currencyDisplay: "name" }),
+  DateTimeFormat: locale("DateTimeFormat", { dateStyle: "full", timeStyle: "full", timeZone: "UTC" }), RelativeTimeFormat: locale("RelativeTimeFormat", {}), PluralRules: locale("PluralRules", {}), Collator: locale("Collator", {}), Segmenter: locale("Segmenter", { granularity: "word" }),
+  Locale: [() => new Intl.Locale("en-Latn-US")], DurationFormat: Intl.DurationFormat === undefined ? [] : locale("DurationFormat", {}),
 }
-for (const name of ["atob", "btoa", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape", "parseInt", "parseFloat", "String", "Number"]) for (const a of values) tryIt(name, globalThis[name], undefined, [a])
-console.log(JSON.stringify({ found: [...found].sort(), tried: isTried.size }))
+for (const t of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"]) selves[t] = t.startsWith("Big") ? [() => new globalThis[t](2)] : [() => globalThis[t].from([99, 111])]
+const others = { Generator: [Object.getPrototypeOf(function* () {}), () => (function* () { yield "con"; return "structor" })()] }
+if (typeof Temporal === "object") {
+  const at = Temporal.Instant.fromEpochMilliseconds(0)
+  const zoned = at.toZonedDateTimeISO("UTC")
+  Object.assign(others, Object.fromEntries([at, zoned, zoned.toPlainDate(), zoned.toPlainTime(), zoned.toPlainDateTime(), zoned.toPlainDate().toPlainYearMonth(), zoned.toPlainDate().toPlainMonthDay(), Temporal.Duration.from({ hours: 1 })].map((x) => [x[Symbol.toStringTag], [x.constructor, () => x]])))
+  others.Now = [Temporal.Now, () => Temporal.Now]
+}
+const skip = new Set(["constructor", "wait", "waitAsync", "caller", "callee", "arguments", "__proto__"])
+const run = (owner, list, isStatic) => {
+  for (let at = owner; at !== null && at !== undefined; at = isStatic ? null : Object.getPrototypeOf(at)) for (const name of Object.getOwnPropertyNames(at)) {
+    if (skip.has(name) || (at === Object.prototype && owner !== at)) continue
+    const { value, get } = Object.getOwnPropertyDescriptor(at, name)
+    tried.add(name)
+    if (get !== undefined) for (const self of list) tryIt(name, get, self(), [])
+    if (typeof value !== "function") { if (has(value)) found.add(name); continue }
+    for (const self of list) {
+      tryIt(name, value, self(), [])
+      for (const a of values) { tryIt(name, value, self(), [a]); for (const b of second) tryIt(name, value, self(), [a, b]) }
+    }
+    tryIt(name, value, owner, codes)
+  }
+}
+for (const [name, list] of Object.entries(selves)) {
+  const type = globalThis[name] ?? Intl[name]
+  if (type === undefined) continue
+  tried.add(name)
+  run(type, [() => type], true)
+  run(type.prototype, list, false)
+}
+for (const [type, self] of Object.values(others)) { run(type, [() => type], true); if (type.prototype !== undefined) run(type.prototype, [self], false) }
+for (const name of ["JSON", "Reflect", "Math", "Intl", "Atomics"]) { tried.add(name); run(globalThis[name], [() => globalThis[name]], true) }
+for (const name of ["atob", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape", "parseInt", "parseFloat", "isNaN", "isFinite", "String", "Number", "BigInt", "Boolean", "Symbol", "Date", "RegExp", "Error"]) { tried.add(name); for (const a of values) tryIt(name, globalThis[name], undefined, [a]) }
+console.log(JSON.stringify({ found: [...found].sort(), tried: [...tried].sort() }))
 process.exit(0)
 `
+
+/** The names of the functions that TypeScript's library for the language declares, that of the browser left out. */
+function declaredByLibrary(): readonly string[] {
+  const { platform, arch } = process as unknown as { readonly platform: string; readonly arch: string }
+  const folder = join(dirname(createRequire(createRequire(import.meta.url).resolve("typescript/package.json")).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)), "lib")
+  const files = readdirSync(folder).filter((name) => /^lib\.(?:es\d*|esnext)\b.*\.d\.ts$/.test(name))
+  return [...new Set(files.flatMap((name) => [...readFileSync(join(folder, name), "utf8").matchAll(/^(?: {4,}(?:readonly |get |set |static )*|declare (?:var|let|const|function|class) )(\w+)\??(?:<.*?>)?(?:: (?:new )?)?\(/gm)].map((m) => m[1]!)))]
+}
 
 describe("the functions of the library", () => {
   it("that give the word where they are given none are all in the list", () => {
     const { stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "--eval", LIBRARY])
     if (stdout === "") throw new Error(stderr)
-    const { found, tried } = JSON.parse(stdout) as { readonly found: readonly string[]; readonly tried: number }
-    expect(tried).toBeGreaterThan(200)
-    // What `JSON.parse` can read as a letter stands in a text of the source, which is found itself.
-    expect(found.filter((name) => !MAKERS.has(name))).toEqual(["parse"])
+    const { found, tried } = JSON.parse(stdout) as { readonly found: readonly string[]; readonly tried: readonly string[] }
+    // `ListFormat` is needed to have a `format` that puts texts together. What `JSON.parse` can read as a letter stands in a text of the source, which is found itself.
+    expect(found.filter((name) => !MAKERS.has(name))).toEqual(["format", "parse"])
     // These have rows of their own.
-    expect([...MAKERS].filter((name) => !found.includes(name)).sort()).toEqual(["Buffer", "TextDecoder", "btoa", "toString"])
+    expect([...MAKERS].filter((name) => !found.includes(name)).sort()).toEqual(["Buffer", "ListFormat", "TextDecoder", "btoa", "toString"])
+    expect(declaredByLibrary().filter((name) => !tried.includes(name) && !MAKERS.has(name)).sort()).toEqual(Object.keys(NOT_RUN).sort())
   }, 120_000)
 })

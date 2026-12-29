@@ -2658,7 +2658,15 @@ class ModuleInitAnalysis {
   private textMakers(): readonly Node[] {
     return new TextMakers([...this.files.values()], {
       constantAt: (name) => this.constValues(name),
-      isOfHost: (name) => this.isGlobal(name) || this.declarationsAt(name).some(isAmbient),
+      isOfHost: (name) => {
+        const symbol = certain(() => (name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.adapter.shorthandValueSymbol(name.parent) : this.adapter.symbolAt(name)))
+        if (symbol === undefined) return true
+        // An import is a package's, or the project's.
+        if (this.adapter.symbolFacts(symbol).has("alias")) return false
+        const declared = certain(() => this.adapter.declarationsOf(symbol))
+        // `undefined`, `arguments` and `globalThis` have no declaration.
+        return declared.some(isAmbient) && !declared.some((at) => /\/lib\.(?:es\d*|esnext)\b[^/]*$/.test((at.getSourceFile() as SourceFile).fileName))
+      },
     }).find()
   }
 
