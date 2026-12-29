@@ -74,12 +74,12 @@ const isDeferred = (node: Node): boolean => FUNCTIONS.has(node.kind) || (node.ki
 /** A member that can run without a call that the source shows: `o.size`, `${o}`. */
 const holdsMethod = (node: Node): boolean => node.kind === SyntaxKind.GetAccessor || node.kind === SyntaxKind.MethodDeclaration || children(node).some(holdsMethod)
 
-/** `ES2015` to `ESNext`, and `Preserve`, write ES modules, but a `.cts` file is a CommonJS module under each option, and so is one that writes its
- * `exports` by hand. `Node16` to `NodeNext` go by the kind of each file, which is not looked up here. */
-function kindsOf(module: number | undefined, files: ReadonlyMap<string, SourceFile>, imports: ReadonlyMap<string, Imports>): Kinds {
+/** `ES2015` to `ESNext`, and `Preserve`, write ES modules, but a `.cts` file is a CommonJS module under each option. `Node16`
+ * to `NodeNext` go by the kind of each file, which is not looked up here. */
+function kindsOf(module: number | undefined, files: ReadonlyMap<string, SourceFile>): Kinds {
   const hasFile = (ending: RegExp): boolean => [...files.keys()].some((path) => ending.test(path))
   const isEs = module !== undefined && ((module >= 5 && module < 100) || module === 200)
-  return { areEs: isEs && !hasFile(/\.c[jt]s$/) && ![...imports.values()].some(({ isReplaced }) => isReplaced), areCommonJs: module === 1 && !hasFile(/\.m[jt]s$/) }
+  return { areEs: isEs && !hasFile(/\.c[jt]s$/), areCommonJs: module === 1 && !hasFile(/\.m[jt]s$/) }
 }
 
 interface Load {
@@ -104,6 +104,8 @@ interface Imports {
   readonly loads: readonly Load[]
   /** Where the last import stands, one of a package too. A `require` gives its value to a variable that has its place in this file. */
   readonly lastAt: number
+  /** Where the last `import x = A.x` stands. Code above it finds no `x`. */
+  readonly copiesUntil: number
   /** The file that the import of a name asks for. */
   readonly names: ReadonlyMap<string, Handed>
   /** The names of other files that it hands on, by the name that it gives them. */
@@ -128,7 +130,7 @@ interface ImportView {
 export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, EarlyRead> {
   const found = new Map<string, EarlyRead>()
   const imports = new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
-  const kinds = kindsOf(program.options.module, program.files, imports)
+  const kinds = kindsOf(program.options.module, program.files)
   const hoists = kinds.areEs
   const handedOn = handedOnByValue(program)
   const cycles = stronglyConnected(imports.keys(), (key) => imports.get(key)!.loads.map(({ path }) => path))
@@ -136,9 +138,11 @@ export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): Rea
     const lateFor = lateFiles(cycle, imports, hoists)
     for (const key of cycle) {
       for (const unit of program.unitsOf(program.files.get(key)!)) {
-        // A file can import itself. Outside of a cycle only an import that stands below the code comes too late, and only CommonJS loads it there.
-        if (cycle.length < 2 && !imports.get(key)!.loads.some(({ path }) => path === key) && (hoists || imports.get(key)!.lastAt < unit.node.pos)) continue
-        const read = new Loading(program, kinds, imports, new Set(cycle), lateFor(key, unit.node.pos), handedOn, unit).read()
+        const { loads, lastAt, copiesUntil } = imports.get(key)!
+        // Outside of a cycle only an import that stands below the code comes too late, and only CommonJS loads it there. A file can import itself.
+        const hasAll = cycle.length < 2 && !loads.some(({ path }) => path === key) && (hoists || lastAt < unit.node.pos)
+        if (hasAll && copiesUntil < unit.node.pos) continue
+        const read = new Loading(program, kinds, imports, new Set(cycle), hasAll ? () => false : lateFor(key, unit.node.pos), handedOn, unit).read()
         if (read !== undefined) found.set(unit.key, read)
       }
     }
@@ -198,9 +202,10 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   const loads: Load[] = []
   const names = new Map<string, Handed>()
   const handed = new Map<string, Handed>()
-  const own: { readonly name: string; readonly local: string; readonly copiedBy?: Node }[] = []
+  const own: { readonly name: string; readonly local: string }[] = []
+  /** The statements that copy: `import x = A.x` gives the name to this file, `export default A.x` to the others. */
+  const copies: { readonly by: Node; readonly from: readonly string[]; readonly alias?: string }[] = []
   const stars: Load[] = []
-  const aliases: Node[] = []
   let isReplaced = false
   let isUnread = false
   let lastAt = -1
@@ -234,7 +239,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
     if (statement.kind === SyntaxKind.ExportAssignment) {
       const { isExportEquals, expression } = statement as unknown as { readonly isExportEquals?: boolean; readonly expression: Node }
       if (isExportEquals === true) isReplaced = true
-      else own.push({ name: "default", local: textOf(innerOf(expression)) ?? "", copiedBy: statement })
+      else copies.push({ by: statement, from: namesOf(innerOf(expression)) })
     }
     if (isTypeOnly === true || clause?.isTypeOnly === true || clause?.phaseModifier === SyntaxKind.TypeKeyword) continue
     if (statement.kind === SyntaxKind.ImportDeclaration) {
@@ -246,7 +251,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
     } else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) {
       if (has(statement, SyntaxKind.ExportKeyword)) own.push({ name: textOf(nameOf(statement))!, local: textOf(nameOf(statement))! })
       if (moduleReference?.kind !== SyntaxKind.ExternalModuleReference) {
-        aliases.push(statement)
+        copies.push({ by: statement, from: namesOf(moduleReference!), alias: textOf(nameOf(statement))! })
         continue
       }
       const found = load(moduleReference.expression!, at, isKept || usesOf(statement).some((use) => isValueOf(adapter, statement, use)))
@@ -262,15 +267,21 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
       for (const node of exportClause?.elements ?? []) own.push({ name: textOf(nameOf(node))!, local: originalOf(node) })
     }
   }
-  for (const alias of aliases) {
-    const [first, member, ...more] = namesOf((alias as unknown as ImportView).moduleReference!)
-    const from = names.get(first!)
-    if (from !== undefined) names.set(textOf(nameOf(alias))!, { ...from, at: Math.max(from.at, alias.pos), copiedBy: alias, ...(more.length > 0 ? { path: ANY } : from.name === undefined && member !== undefined ? { name: member } : {}) })
+  // A default can copy the name of an `import x = A.x`, wherever that stands.
+  copies.sort((a, b) => Number(a.alias === undefined) - Number(b.alias === undefined))
+  for (const { by, from: [first, member, ...more], alias } of copies) {
+    const from = names.get(first ?? "")
+    if (from === undefined) continue
+    // The way of a member of what has a name itself is not followed: it can be any.
+    const way = member === undefined ? {} : more.length > 0 || from.name !== undefined ? { path: ANY } : { name: member }
+    const copy = { ...from, ...way, at: Math.max(from.at, by.pos), copiedBy: by }
+    if (alias === undefined) handed.set("default", copy)
+    else names.set(alias, copy)
   }
-  // TypeScript hands an imported name on where the import stands, and the value of `export default` at that statement.
-  for (const { name, local, copiedBy } of own) {
+  // TypeScript hands an imported name on where the import stands.
+  for (const { name, local } of own) {
     const from = names.get(local)
-    if (from !== undefined) handed.set(name, copiedBy === undefined ? from : { ...from, at: Math.max(from.at, copiedBy.pos), copiedBy })
+    if (from !== undefined) handed.set(name, from)
   }
   const { asked, waits } = requiresOf(file)
   for (const { argument, at } of asked) {
@@ -281,13 +292,17 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
     if (isOfProgram) pushAll(loads, [...files.keys()].filter((key) => path === undefined || withoutEnding(key) === withoutEnding(path) || withoutEnding(key) === `${path}/index`).map((key) => ({ path: key, at, isCertain: false })))
   }
   if (writesExports(adapter, file)) isReplaced = true
-  return { loads, lastAt, names, handed, stars, isReplaced, waits: waits || isUnread }
+  const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
+  return { loads, lastAt, copiesUntil, names, handed, stars, isReplaced, waits: waits || isUnread }
 }
 
-/** `["A", "b", "c"]` of `A.b.c`, as an `import x = A.b.c` has it. */
+/** `["A", "b", "c"]` of `A.b.c`, in an `import x = A.b.c` or an `export default A.b.c`; none of any other code. */
 function namesOf(node: Node): readonly string[] {
-  const { left, right } = node as unknown as { readonly left?: Node; readonly right?: Node }
-  return left === undefined ? [textOf(node)!] : [...namesOf(left), textOf(right)!]
+  if (node.kind === SyntaxKind.Identifier) return [textOf(node)!]
+  const { left, right, expression, name } = node as unknown as { readonly left?: Node; readonly right?: Node; readonly expression?: Node; readonly name?: Node }
+  const [before, last] = node.kind === SyntaxKind.QualifiedName ? [left!, right!] : node.kind === SyntaxKind.PropertyAccessExpression ? [innerOf(expression!), name!] : []
+  const names = before === undefined ? [] : namesOf(before)
+  return names.length === 0 ? [] : [...names, textOf(last)!]
 }
 
 /** What stands before `.x`, where the name `x` is the member of something. */
