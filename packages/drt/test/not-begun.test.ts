@@ -41,17 +41,18 @@ describe("a call that was sent and not begun (T-P6-405)", () => {
     try {
       const asyncCall = { ...call("waits", 100), async: true } as TsCall
       expect(await runner.run([call("later", 30, "blocks"), asyncCall, call("value", 1)])).toMatchObject([{ value: 7 }, { k: "returned", value: 8 }, { value: 1 }])
-      expect(runner.faults()).toEqual([blocked(0)])
+      // What was open in the stopped worker is said too (T-P6-604): the runner does not know which timer blocked it.
+      expect(runner.faults()).toEqual([expect.objectContaining({ since: 0, call: null, undecided: true }), blocked(0)])
     } finally {
       runner.close()
     }
   })
-  it("a call that blocks by itself is a timeout and no fault, also where an earlier call left a timer behind", { timeout: 60000 }, async () => {
+  it("a call that blocks by itself is a timeout and no fault of its own; what an earlier call left behind is open for ever", { timeout: 60000 }, async () => {
     const runner = openTsRunner(join(dir, "p.ts"), { timeoutMs: 400, isolation: "per-module" })
     try {
       const asyncCall = { ...call("hangs", 1), async: true } as TsCall
       expect(await runner.run([call("later", 60000, "is harmless"), asyncCall, call("value", 1)])).toMatchObject([{ value: 7 }, { k: "timeout", ms: 400 }, { value: 1 }])
-      expect(runner.faults()).toEqual([])
+      expect(runner.faults()).toEqual([expect.objectContaining({ since: 0, call: null, undecided: true })])
     } finally {
       runner.close()
     }
@@ -83,7 +84,8 @@ export ${async ? "async " : ""}function endless(file: string): ${async ? "Promis
       if (first) expect(await runner.run([call("value", 1)])).toMatchObject([{ value: 1 }])
       expect(await runner.run([{ ...call("endless", file), async } as TsCall, call("value", 2)])).toMatchObject([{ k: "timeout", ms: 400 }, { value: 2 }])
       expect(readFileSync(file, "utf8")).toBe("x".repeat(times))
-      expect(runner.faults()).toEqual([])
+      // The timer of the module may be that of a call of the stopped worker.
+      expect(runner.faults()).toEqual(first && atLoad !== "" ? [expect.objectContaining({ since: 0, call: null, undecided: true })] : [])
     } finally {
       runner.close()
     }
@@ -98,7 +100,7 @@ export ${async ? "async " : ""}function endless(file: string): ${async ? "Promis
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(await runner.run([call("value", 1)])).toMatchObject([{ k: "returned", value: 1 }])
       expect(await runner.run([call("later", 30, "blocks"), { ...call("waits", 100), async: true } as TsCall])).toMatchObject([{ value: 7 }, { value: 8 }])
-      expect(runner.faults().map((f) => f.undecided)).toEqual([true, true])
+      expect(runner.faults().map((f) => f.undecided)).toEqual([true, true, true])
     } finally {
       runner.close()
       if (reading !== undefined) Object.defineProperty(proto, "cpuUsage", reading)
