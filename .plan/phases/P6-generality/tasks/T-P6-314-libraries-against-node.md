@@ -103,3 +103,10 @@ Every end-to-end value of the three libraries is run in Node and in Lean. **No v
 - **Trouble of the harness** is one line for each value, with the count and the first cause.
 - Rows: a rejected promise, `export *` beside equal inner names, a default export, a refused and a missing library.
 - The numbers did not move: `--check` is green.
+
+### 2026-12-29T17:38Z · obj-O7-rev-421 · rebased over T-P6-610 (100b7e41c, not yet on `main`)
+- **What moved:** `exportInner` gives a class a name in the private copy, and its members the name `<class>.<member>`, because T-P6-610 runs the members of a class. Without it the members of a class that is a default export, or that its module does not export, would be `not-run`. A new row compares both kinds, and the row of the copy now expects the member to be found.
+- §8.8 says that members are compared, and that those of a derived class stay `not-run`.
+- `gate-rules.mjs`: one conflict with the new row `qadi-e2e`; both rows stand.
+- **The census was run again and no committed file of it changed:** 41 of 112, 0 differ. So T-P6-610 adds no compared value in the three libraries.
+- `libraries-against-node.test.ts` 14 of 14. Gate parts `static-steps`, `source-readers`, `source-rows`, `guards` and `test-lists` green on 79e2f2142.
