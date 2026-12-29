@@ -649,6 +649,19 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       expect(gone.none).toContain("looks behind mounts at a file whose place here is not known (/data)")
     })
 
+    it("no key: a mounted file that is gone, on a tmpfs that is here too: nothing says that the run made it", () => {
+      const memory = realpathSync(mkdtempSync("/dev/shm/tsl-test-record-"))
+      try {
+        expect(statfsSync(memory).type, "/dev/shm is a tmpfs").toBe(0x01021994)
+        writeFileSync(path.join(memory, "f"), "of before\n")
+        const { stdout, none } = behind(`--bind ${memory} ${memory} --ro-bind ${memory}/f /data`, `rm ${memory}/f; cat /data`)
+        expect(stdout).toBe("of before\n")
+        expect(none).toContain("looks behind mounts at a file whose place here is not known (/data)")
+      } finally {
+        rmSync(memory, { recursive: true, force: true })
+      }
+    })
+
     it("no key: a file system that is not known, as an overlay", () => {
       const { stdout, none } = trace(`unshare -rm sh -c 'mount -t tmpfs none /mnt; mkdir /mnt/up /mnt/work /mnt/all; mount -t overlay none -o lowerdir=${root}/a,upperdir=/mnt/up,workdir=/mnt/work /mnt/all && cat /mnt/all/one.txt'`)
       if (stdout !== "") expect([stdout, none]).toEqual(["1\n", expect.stringContaining("(/mnt/all/one.txt)")])
@@ -730,9 +743,11 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       copyFileSync(realpathSync("/bin/sh"), path.join(root, "a/shell"))
       chmodSync(path.join(root, "a/shell"), 0o755)
       put("a/near", "#!/data/shell\n", 0o755)
-      const { status, looks, none } = behind(`--ro-bind ${root}/a /data`, "exec 40</data/near; env /proc/self/fd/40")
-      expect([status, none]).toEqual([0, null])
-      expect(looks).toContain("a/shell")
+      for (const own of ["self", "thread-self"]) {
+        const { status, looks, none } = behind(`--ro-bind ${root}/a /data`, `exec 40</data/near; env /proc/${own}/fd/40`)
+        expect([status, none], own).toEqual([0, null])
+        expect(looks, own).toContain("a/shell")
+      }
     })
 
     it("a local socket by its place here", () => {
