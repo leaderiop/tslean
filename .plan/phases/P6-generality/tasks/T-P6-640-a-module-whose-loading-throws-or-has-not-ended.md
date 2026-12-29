@@ -3,7 +3,7 @@ id: T-P6-640
 title: "A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T16:35Z
 size: M
@@ -31,6 +31,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-640.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -85,3 +86,16 @@ The statement (`TSL-E242`) or the constant that throws is refused; `g` stays.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T19:11Z · obj-O9 · claimed → review
+- Head: 6d6fc49d2 on `tsl/T-P6-640`, four commits on 1c0d0dd1b (place 1 included), without T-P6-554. CCR-EL-640.
+- **Form.** On the coordinator's order instructions 5 and 6 are replaced: not each module that can throw has an entry, but each function that somebody can have before a value it reads is there: `a:held-early.<name>.1`, kind `external`. It names the first such value and the code that can have the function. A `throw` that stands bare at module level refuses the module and those that surely load it, `TSL-E242`. An imported package that throws gives no entry of its own: without one of the two ways nobody gets the function.
+- **The false results**: six programs were proven on main against Node's answer; with the change each lists the entry. These six `ts-lean verify` runs were made before the rebase and not again after it. On this head `function-input-register.test.ts` has one of them in the report.
+- **Rows**: 106 in `held-early.test.ts`, each with Node's answer, for both module kinds: a hoisted function, a method or accessor that is handed out, a function in a list or a returned closure, a default argument, a third file that exports it again, an `import()` that failed and was caught, a function reached through another.
+- **The module kind** takes away one case only: a file of the same cycle that keeps the function after a throw. It counts only where the ending or the nearest `package.json` that was read says ES module; missing, unreadable or unknown is CommonJS. With `module: esnext` or `preserve` TypeScript does not read the `package.json`, so only the ending counts there (EL-COMP-007 §9). `record-tsir.test.ts` changes only `"type"`, in the program and above it, and the recording's name changes.
+- **Limits.** `TSL-E249` and the older ordering rules do not look the module kind up; they go by the option. A function in `Effect.fnUntraced` gets the entry, for the source does not show when it runs.
+- **Price**: 17 of 739 programs, 20 declarations when they were counted before the rebase; no outcome and no Lean text changes. 16 of the 17 are `constant-calls-function/*` and `constant-initialiser-16/*`, the other is `unsound-programs`. zod, std-semver, compare-versions, tempo and the 10 projects of qadi: none. luxon was not counted: as a project it is refused (`TSL-E007`).
+- **Mistakes of mine, found by mutants and rows and repaired**: a value in a file beside the cycle had no entry when it was imported after another one (a gap in soundness); type keywords counted as running code; an `exports` that the program declares was not recognised.
+- Mutants by hand: all killed in the end, before the rebase; the rules have not changed since.
+- **Checks.** `compare-outputs` ran on 6e648c7dd; after it only a line of the panic sweep, one recording and a line of `vitest.config.ts` changed. Goldens `--check` 0, so the DRT record and the verify report stay. The four panic files: 542 of 543 on 6e648c7dd, the red one a missing pair; on f4b607254 it is listed, and the two files that sweep fixtures and queries pass. `source-rows`, `static-steps`, `guards`, `gate-readers` 0 on f4b607254. `affected-tests` there had two red files, a recording that was missing and the list of tests that start programs; both are repaired and pass on 6d6fc49d2, as do `source-readers` and the types of the tests. `affected-tests` as a whole was not run again. Not run: the complete suites of the front, the translator and the CLI, and a full check (§9.2). `record-tsir --check` on the last head was stopped to free the processor; every recording was made from this source.
+- For the landing: T-P6-554 touches `extract.ts`, `verify.ts`, EL-COMP-007 §9 and the recordings too, and comes after this one.
