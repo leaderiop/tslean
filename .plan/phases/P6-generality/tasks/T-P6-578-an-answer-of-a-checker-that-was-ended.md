@@ -3,7 +3,7 @@ id: T-P6-578
 title: "An answer of a TypeScript process that was ended from outside is no answer"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O3-375
 claimed_at: 2026-12-28T23:50Z
 size: M
@@ -14,8 +14,9 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/index.ts"
   - "packages/front/test/ended-checker.test.ts"
+  - "packages/front/test/support/ended-checker.ts"
   - "packages/front/test/support/kept-checker.ts"
-  - "packages/front/test/sweep-program-reuse.test.ts"
+  - "packages/cli/src/pipeline/defects.ts"
   - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/commands/verify.ts"
@@ -64,3 +65,23 @@ When we close the process ourselves, no question is open: the client waits for e
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T00:08Z · obj-O3-375 · ready for review
+- **Head** 907e745b5 on `tsl/T-P6-578-ended`, one commit on 12ce84df6 (the joint gate of T-P6-545, 544 and others), worktree /home/yopu/Project/Perso/tsl-O3-ended.
+- **The base, from the source of 7.0.2** (tag typescript/v7.0.2, `cmd/tsgo/api.go`, `internal/api/conn_sync.go`): SIGTERM and SIGINT cancel one context. The loop looks at it before it reads a question. So a process that waits for a question answers one more, a process at work finishes that one, and no second answer follows. SIGHUP is not caught.
+- **Tried** (the process is a child of the measuring script, ended through its handle; each answer compared with an undisturbed run):
+
+| Program | Signal | When | Runs | A wrong result without an error |
+|---|---|---|---|---|
+| 534 questions | SIGTERM | ahead of each question | 534 | 0 |
+| 7,201 questions | SIGTERM, SIGINT | ahead of each of the last 121 | 242 | 0 |
+| 79 questions, one type error | SIGTERM, SIGINT, SIGHUP | ahead of each question | 237 | 0; the diagnostics were wrong in 2 runs, both ended with an error |
+| `verify`, 534 questions | SIGTERM | 4 moments ahead of the last question that matters | 4 | 0 (exit 2, "project refused: EPIPE") |
+| `verify`, the same | SIGINT, SIGHUP, SIGKILL | ahead of the last question that matters | 3 | 0 (the same) |
+
+- **What changed.** `withApi` asks `echo` with a new text after `use`, also when `use` threw, and compares the answer. Otherwise it throws `CheckerEndedError`. `extract`, `verify` and `analyze` print "error: no result: the TypeScript process was ended from outside, or ran out of memory; run it again", exit 5 (new) and write nothing. "Or ran out of memory" is mine: the system then ends the process too, and we cannot tell the two apart.
+- **Stores.** `withApi` is the only place that opens a program in the front end, and a result leaves it only after the question; so the extract cache, the reports and the records come after it. The kept process of the tests is asked too. It also did not recover from a process that was really ended (closing it threw); it does now.
+- **The other places that start TypeScript.** `scripts/lib/module-loads.mjs`, `scripts/mutation-equivalents.mjs`, `scripts/mutation-guard-census.mjs`, `scripts/mutation-incremental.mjs` and `src/parseTree.ts` each close their process at the end, which asks `release` and throws when it was ended: safe by reading, not tried. `tsc` on the command line (`typecheck:packages`, `check-fixture-types`, `tsl-census-generality`, `check-doc-examples`, `ts-canary.sh`) does not use the mark: SIGTERM and SIGINT at 6 moments each gave the whole right answer and exit 1; SIGHUP ended it with a signal and no exit code. The build of the DRT and its runners start no TypeScript. There is no language service.
+- **Rows.** 13 in `packages/front/test/ended-checker.test.ts`, 7 in `packages/cli/test/ended-checker.test.ts`. Seen red with a part taken out: the question (5 rows), the comparison, the new text, the two turns for a Ctrl-C, the way out of `verify` (3 rows). Two rows hold what we rest on: no second answer after the mark, and `release` at the close. The first gets up to four tries with more patience, for a busy machine.
+- **Cost:** one question takes 0.01 ms.
+- **Run:** both files; tsapi, front-hygiene, sweep-program-reuse, kept-checker-panic-runs, extract-cache, project, diagnostics, pipeline and verify-interrupt, 879 of 879; vitest-projects; types. Not run: the full check, the gate, the whole front and cli suites.
