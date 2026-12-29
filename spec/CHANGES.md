@@ -9,6 +9,10 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.553 | 2026-12-29 | [CCR-EL-642](changes/CCR-EL-642.md) | T-P6-639 | components/010-smt-analyzer | |
+| 1.552 | 2026-12-29 | [CCR-EL-641](changes/CCR-EL-641.md) | T-P6-643 | components/005-tsir-v0, components/009-drt-encoding, components/010-smt-analyzer | |
+| 1.551 | 2026-12-29 | [CCR-EL-634](changes/CCR-EL-634.md) | T-P6-628 | components/010-smt-analyzer | |
+| 1.550 | 2026-12-29 | [CCR-EL-610](changes/CCR-EL-610.md) | T-P6-610 | components/009-drt-encoding, behaviors/006-p4-drt, behaviors/007-p5-library-adapters, decisions/014-differential-random-testing-gate | |
 | 1.549 | 2026-12-29 | [CCR-EL-630](changes/CCR-EL-630.md) | T-P6-571 | components/005-tsir-v0 | |
 | 1.548 | 2026-12-29 | [CCR-EL-629](changes/CCR-EL-629.md) | T-P6-615 | components/013-tsl-report | |
 | 1.547 | 2026-12-29 | [CCR-EL-614](changes/CCR-EL-614.md) | T-P6-614 | components/013-tsl-report | |
