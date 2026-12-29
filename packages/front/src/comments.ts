@@ -13,10 +13,10 @@ export interface Comments {
   readonly suppressions: readonly number[]
 }
 
-/** What can hold a comment's text and is none. The pieces of a template stand apart, so the code between them is read. */
+/** The texts that the scanner takes for something else where no parser tells it: a string can be the value of a JSX attribute, in which `\` is
+ * no escape. The end of a template without code in it, and of the first piece of one, it finds itself. */
 const TEXTS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateHead, SyntaxKind.TemplateMiddle, SyntaxKind.TemplateTail,
-  SyntaxKind.RegularExpressionLiteral, SyntaxKind.JsxText,
+  SyntaxKind.StringLiteral, SyntaxKind.TemplateMiddle, SyntaxKind.TemplateTail, SyntaxKind.RegularExpressionLiteral, SyntaxKind.JsxText,
 ])
 
 /** What a comment that suppresses an error begins with, or the last line of a block comment. That is the rule of the checker; the scanner of

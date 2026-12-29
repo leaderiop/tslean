@@ -49,6 +49,7 @@ describe("a specification is a comment", () => {
     ["a block comment, also one of a declaration", "/*\n//@ one\n*/\n/**\n//@ two\n */\nexport const a = 1 //@ three\n", ["//@ three"]],
     ["a string and a regular expression", "export const a = ['//@ one', \"//@ two\", /[//@ three]/.source, /\\/\\/@/] //@ four\n", ["//@ four"]],
     ["a division", "export const a = (n: number) => n / 2 /n //@ one\n", ["//@ one"]],
+    ["a comparison", "export const a = (n: number) => n <//@ one\n2\n", ["//@ one"]],
     ["an empty body, list and object", "export const a = () => {\n//@ one\n}\nexport const b = [\n//@ two\n], c = {\n//@ three\n}\n", ["//@ one", "//@ two", "//@ three"]],
     ["the first and the last line", "//@ one\nexport const a = 1\n//@ two", ["//@ one", "//@ two"]],
     ["the line behind `#!`", "#!/usr/bin/env node //@ one\n//@ two\nexport const a = 1\n", ["//@ two"]],
@@ -67,6 +68,16 @@ export const a = (n: number) => <p t="//@ one" //@ two
 > //@ eight
 `
     expect(read("a.tsx", text).lines).toEqual(["//@ two", "//@ four", "//@ six", "//@ seven", "//@ eight"])
+  })
+
+  it("in JSX, behind a string that ends with a backslash and in a closing tag", () => {
+    const text = `declare namespace JSX { interface IntrinsicElements { p: { readonly t?: string } } }
+export const a = <p t="\\" //@ one
+></p>
+export const b = <p><///@ two
+p>
+`
+    expect(read("a.tsx", text).lines).toEqual(["//@ one", "//@ two"])
   })
 
   it("a file with a byte order mark keeps its specification", async () => {
