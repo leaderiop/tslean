@@ -25,7 +25,7 @@ export const FILES = Object.freeze([
   "scripts/qadi-pin.json",
   "scripts/tsl-census.mjs",
   "scripts/tsl-census-e2e.mjs",
-  ...["qadi-figure", "qadi-snapshot", "step-record", "worker-result"].map((name) => `scripts/lib/${name}.mjs`),
+  ...["qadi-figure", "qadi-publish", "qadi-snapshot", "step-record", "worker-result"].map((name) => `scripts/lib/${name}.mjs`),
 ])
 
 /** What the result depends on (scripts/lib/step-record.mjs). Throws where the step would skip. */

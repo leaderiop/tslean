@@ -535,8 +535,28 @@ function importedNames(source: string): readonly string[] {
 const SCRIPT_ALLOWED: readonly { file: string; reason: string; checkMode: RegExp }[] = [
   { file: "scripts/gen-lean-tokens.mjs", reason: "writes a generated artifact by design, D-11 (packages/translate/src/lean-tokens.ts; no flag writes it, --check is the staleness gate)", checkMode: /process\.argv\.includes\("--check"\)/ },
   { file: "scripts/lean-scenarios.mjs", reason: "writes a generated artifact by design, D-11 (--write re-records packages/cli/test/fixtures/lean/*.json; --check replays them)", checkMode: /mode === "--check"/ },
-  { file: "scripts/tsl-census.mjs", reason: "writes a generated artifact by design, D-11 (--translate writes .reports/tsl/census/qadi-e2e.json and the marked sentence of the documents that print it; --translate --check compares them, check-step 88-qadi-e2e-fresh)", checkMode: /const check = args\.includes\("--check"\)/ },
 ]
+
+/**
+ * One write of a script that is no generator as a whole: this call, once. Any other write in the file is refused, the same call a
+ * second time too. The `--check` mode is what keeps the output honest, as above.
+ */
+const CALL_ALLOWED: readonly { file: string; call: string; reason: string; checkMode: RegExp }[] = [
+  {
+    file: "scripts/tsl-census.mjs", call: ["writeFileSync(path.join(", "REPO_ROOT, name)"].join(""), // in pieces, so this file does not match itself
+    reason: "writes a generated artifact by design, D-11: --translate writes the published number of qadi and the documents that print it (scripts/lib/qadi-publish.mjs gives the names), --translate --check compares them",
+    checkMode: /check: args\.includes\("--check"\)/,
+  },
+]
+/** `offenders` of `rel` (`file:line  call`) without the first of each call that is allowed there. */
+function beyondAllowed(rel: string, offenders: readonly string[]): readonly string[] {
+  const left = [...offenders]
+  for (const { call } of CALL_ALLOWED.filter(({ file }) => file === rel)) {
+    const at = left.findIndex((offender) => offender.slice(offender.indexOf("  ") + 2) === call)
+    if (at >= 0) left.splice(at, 1)
+  }
+  return left
+}
 
 describe("no script writes a repository-relative path (static tripwire over scripts/** and spec/scripts/**; T-TRK-08)", () => {
   // The pre-fix scripts/mutation-demo.mjs shape (FIXTURE and its in-place rewrite), built from pieces so this file does not match itself.
@@ -576,16 +596,31 @@ describe("no script writes a repository-relative path (static tripwire over scri
       const rel = path.relative(REPO, file)
       if (allowedFiles.includes(rel)) continue
       const source = readFileSync(file, "utf8")
-      offenders.push(...fileOffenders(rel, source, shared.filter((name) => importedNames(source).includes(name))))
+      offenders.push(...beyondAllowed(rel, fileOffenders(rel, source, shared.filter((name) => importedNames(source).includes(name)))))
     }
     expect(offenders).toEqual([])
   })
 
-  it("the ALLOWED set is exactly the three named generators, each with a reason and the code of its --check mode", () => {
-    expect(SCRIPT_ALLOWED.map((entry) => entry.file).sort()).toEqual(["scripts/gen-lean-tokens.mjs", "scripts/lean-scenarios.mjs", "scripts/tsl-census.mjs"])
+  it("the ALLOWED set is exactly the two named generators, each with a reason and the code of its --check mode", () => {
+    expect(SCRIPT_ALLOWED.map((entry) => entry.file).sort()).toEqual(["scripts/gen-lean-tokens.mjs", "scripts/lean-scenarios.mjs"])
     for (const entry of SCRIPT_ALLOWED) {
       expect(entry.reason, entry.file).toMatch(/generated artifact by design, D-11/)
       expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} lost the code of its --check mode`).toMatch(entry.checkMode)
+    }
+  })
+
+  it("a single write is allowed by its call: it is there, and every other write in that file is refused", () => {
+    for (const { file, call, reason, checkMode } of CALL_ALLOWED) {
+      expect(reason, file).toMatch(/generated artifact by design, D-11/)
+      const source = readFileSync(path.join(REPO, file), "utf8")
+      expect(source, `${file} lost the code of its --check mode`).toMatch(checkMode)
+      const offenders = fileOffenders(file, source, [])
+      expect(offenders.map((offender) => offender.slice(offender.indexOf("  ") + 2)), file).toEqual([call])
+      expect(beyondAllowed(file, offenders)).toEqual([])
+      for (const more of [`fs.${call}, "")`, `fs.${call.replace("name", '"docs", "x.md"')}, "")`, `fs.rmSync("${REPO_PREFIXES[1]}x.mjs")`]) {
+        expect(beyondAllowed(file, fileOffenders(file, `${source}\n${more}\n`, [])), more).toHaveLength(1)
+      }
+      expect(beyondAllowed("scripts/other.mjs", fileOffenders("scripts/other.mjs", source, []))).toHaveLength(1)
     }
   })
 

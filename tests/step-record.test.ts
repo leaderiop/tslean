@@ -663,7 +663,7 @@ describe("the steps that declare their inputs", () => {
       optional: LOOKUPS, tools: ["lean"],
     },
     "88-qadi-e2e-fresh": {
-      files: [...TS_LEAN, ...TSLEAN, ".reports/tsl/census/qadi-e2e.json", ".github/README.md", ".plan/KPI-GATES.md", "scripts/qadi-pin.json", ...["tsl-census", "tsl-census-e2e", "lib/qadi-figure", "lib/qadi-snapshot", "lib/step-record", "lib/worker-result"].map((name) => `scripts/${name}.mjs`), "<qadi>/node_modules/.pnpm/effect@1"],
+      files: [...TS_LEAN, ...TSLEAN, ".reports/tsl/census/qadi-e2e.json", ".github/README.md", ".plan/KPI-GATES.md", "scripts/qadi-pin.json", ...["tsl-census", "tsl-census-e2e", "lib/qadi-figure", "lib/qadi-publish", "lib/qadi-snapshot", "lib/step-record", "lib/worker-result"].map((name) => `scripts/${name}.mjs`), "<qadi>/node_modules/.pnpm/effect@1"],
       optional: LOOKUPS, tools: ["git", "lean"], values: ["archive", "installed"],
     },
     "89-generality-proofs": {
