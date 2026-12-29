@@ -12,6 +12,8 @@ depends_on: [T-P6-340]
 human_gate: null
 touches:
   - "packages/translate/src/print.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/test/mutation-emit-oracle.test.ts"
   - "packages/translate/test/line-break-in-a-doc-comment.test.ts"
   - "packages/translate/test/mutation-emit-print.test.ts"
   - "packages/translate/test/fixtures/line-break-in-a-doc-comment/**"
