@@ -164,7 +164,7 @@ export class PredicateUses {
     if (isOwn && this.#isOutside(symbol)) return this.#given(type)
     const members = certain(() => this.#adapter.properties(type)).filter((member) => !isOwn || !this.#isOutside(member)).map((member) => [this.#adapter.symbolName(member), certain(() => this.#adapter.typeOfSymbol(member))] as const)
     const indexed = isOwn ? this.#given(type) : certain(() => this.#adapter.indexInfos(type)).map(({ value }) => ["[…]", value] as const)
-    const results = certain(() => this.#adapter.callSignatures(type)).map((signature) => ["()", this.#adapter.signatureShape(signature).returnType] as const)
+    const results = certain(() => this.#adapter.callSignatures(type)).map((signature) => ["()", certain(() => this.#adapter.signatureShape(signature).returnType)] as const)
     const all = [...members, ...indexed, ...results]
     return all.some(([, part]) => part === undefined) ? undefined : (all as [string, TypeRef][])
   }
