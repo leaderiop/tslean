@@ -83,6 +83,11 @@ const ROWS: Readonly<Record<string, Row>> = {
   "behind typeof object": [`const f = (v: any): void => { if (typeof v === "object") probe(v) }\nf(EVIL)`, "", "?", false],
   "behind another kind": [`const f = (v: any): void => { if (typeof v !== "string") probe(v) }\nf(EVIL)`, "", "?", false],
   "behind one of two": [`const f = (v: any): void => { if (v || typeof v === "string") probe(v) }\nf(EVIL)`, "", "?", false],
+  "in the question that tests": [`const f = (v: any): void => { probe(v) || typeof v !== "string" ? 0 : 1 }\nf(EVIL)`, "", "?", false],
+  "in the if that tests": [`const f = (v: any): void => { if (probe(v) || typeof v !== "string") return }\nf(EVIL)`, "", "?", false],
+  "before the test, on the left of or": [`const f = (v: any): void => { (probe(v) || typeof v !== "string") || 0 }\nf(EVIL)`, "", "?", false],
+  "beside a test that is compared": [`const f = (v: any): void => { (typeof v !== "string") === probe(v) }\nf(EVIL)`, "", "?", false],
+  "between two that leave": [`const f = (v: any): void => { if (typeof v !== "string") return; probe(v); if (typeof v !== "string") return }\nf("a"); f(EVIL)`, "", "text", true],
   "after an if that goes on": [`const f = (v: any): void => { if (typeof v !== "string") { v.w = 1 }; probe(v) }\nf(EVIL)`, "", "?", false],
   // Operands.
   "either": [`const b = Math.random() > 2`, `b ? "a" : [1]`, "text a | made list", true],

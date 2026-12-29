@@ -17,7 +17,7 @@ export class TypeofTests {
       let kind: string | undefined
       const view = parent as unknown as { readonly condition: Node; readonly whenTrue?: Node; readonly thenStatement?: Node; readonly expression: Node; readonly left: Node; readonly right: Node; readonly operatorToken: Node }
       // A function declaration can be called before the line that tests.
-      if (parent.kind === SyntaxKind.FunctionDeclaration && !same(parent, scope)) return undefined
+      if (parent.kind === SyntaxKind.FunctionDeclaration) return undefined
       if (parent.kind === SyntaxKind.ConditionalExpression && !same(view.condition, at)) {
         kind = testedBy(view.condition, same(view.whenTrue, at)).get(name)
       } else if (parent.kind === SyntaxKind.IfStatement && !same(view.expression, at)) {
