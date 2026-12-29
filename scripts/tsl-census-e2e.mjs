@@ -16,9 +16,9 @@
  *      attributed to TypeScript declarations through the source maps
  *      (`locateLean`: the declaration whose Lean text holds the error line).
  *   3. `lake build --no-build <Root>.<M>` per generated module — whether that
- *      module (and every module it imports) is built and up to date. The
- *      workspace persists between runs, so Lake's content-hash traces are the
- *      cache: an unchanged module (same TSIR → same Lean text) is not rebuilt.
+ *      module (and every module it imports) is built and up to date. `verify`
+ *      makes the workspace anew in every run (T-P6-513), so Lean is paid for
+ *      each time; {@link sameForLean} is what can spare it.
  *
  * Lean status of a translated declaration (never optimistic):
  *   - `lean-failed`: a build error is attributed to it; or its module did not
@@ -45,15 +45,18 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { requireEnded } from "./lib/worker-result.mjs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { decodeTsirModule, idModule } from "../packages/tsir/src/index.ts"
+import { leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "./lib/step-record.mjs"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
 const CLI = path.join(REPO_ROOT, "packages/cli/src/main.ts")
-export const E2E_CENSUS_VERSION = "tsl-census-e2e/0"
+export const E2E_CENSUS_VERSION = "tsl-census-e2e/1"
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -307,6 +310,7 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
       ...header,
       definitions: {
         e2e: "extraction outcome `extracted` (a function or value; not a type, not a re-export), translated by the translator, and lean-checked",
+        proven: "theorems of a proof library that Lean accepted on allowed axioms; without one there are none",
         e2eRate: "e2e / every declaration outcome of the project (the front census's denominator)",
         "lean-checked": "Lean elaborated the declaration and the kernel accepted it, with no build error attributed to it or to any declaration it refers to (transitively)",
         "lean-failed": "a build error is attributed to the declaration through the source map, or its module failed with an error no declaration can be given, or (after a passing build) it is missing from the built environment or an audit finding is located at it",
@@ -327,6 +331,7 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
         values: stageOf(values),
         types: stageOf(types),
         e2e,
+        proven: count(report.theorems ?? [], (t) => t.status === "PROVEN"),
         e2eRate: declarations.length === 0 ? 0 : Number((e2e / declarations.length).toFixed(4)),
         synthesizedTypes: stageOf(synthesized),
         leanModules: {
@@ -354,13 +359,45 @@ function leanImports(file, root) {
 }
 
 /**
+ * What the answer of Lean depends on, as the inputs of a step (scripts/lib/step-record.mjs), given one extraction and its translation.
+ * With the same of all this, `verify` finds the same: `front` counts by what it extracted (the outcomes, the manifest and the TSIR)
+ * and `translate` by all that `translate()` returned and the source maps. `verify` reads `declarationsAt` of `translate` too, for a
+ * failure or the oracle, so only a run whose verdict is `pass` may be recorded. The packages that `verify` runs count whole.
+ */
+export function sameForLean({ extracted, header }) {
+  const asJson = (value) => JSON.stringify(value, (_, x) => (x instanceof Map ? { map: [...x] } : x instanceof Set ? { set: [...x] } : x))
+  return {
+    files: [
+      ...TS_LEAN_FILES.filter((file) => file !== "packages/*/src"),
+      ...["cli", "drt", "smt", "tsir"].map((name) => `packages/${name}/src`),
+      ...TSLEAN_FILES,
+      "scripts/tsl-census-e2e.mjs",
+    ],
+    optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
+    tools: ["lean"],
+    values: { header, extracted: createHash("sha256").update(asJson(extracted)).digest("hex") },
+  }
+}
+
+/** What `extract` gave and its translation, or `null` when it cannot be translated (then only `verify` says what happens). */
+function translated(outcomes, dir, namespace) {
+  try {
+    const { manifest, modules } = readTsirGoldens(dir)
+    return { outcomes, manifest, modules, ...leanCorpusTranslation(manifest, modules, { prefix: "", root: namespace }) }
+  } catch {
+    return null
+  }
+}
+
+/**
  * Run the end-to-end census on a project (the real CLI) and return the census
- * document. `cacheDir` holds the extract output, the generated workspace (its
- * `.lake` is the build cache) and the verify report. `runCli` runs the CLI
+ * document. `cacheDir` holds the extract output, the generated workspace and the verify report. `known`, when given, is
+ * asked after the extraction whether Lean's answer for it is known already;
+ * then `verify` does not run and there is no document. `runCli` runs the CLI
  * (the real one; a test substitutes a failing run). Throws when lake is missing
  * or cannot run: a module that could not be asked about is not a measured "not built".
  */
-export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun }) {
+export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun, known = null }) {
   const toolchain = processToolchain(resolveLake())
   const { translate } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/translate/src/index.ts")).href)
   fs.mkdirSync(cacheDir, { recursive: true })
@@ -371,6 +408,10 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const jsonEnd = extract.stdout.lastIndexOf("\nextract: ")
   const { outcomes } = JSON.parse(extract.stdout.slice(0, jsonEnd))
   log.push(extract.stdout.slice(jsonEnd + 1).trim())
+  if (known !== null) {
+    const extracted = translated(outcomes, path.join(cacheDir, "extract"), namespace)
+    if (extracted !== null && known(sameForLean({ extracted, header }))) return { census: null, problems: [], log, known: true }
+  }
   const workspace = path.join(cacheDir, "workspace")
   const reportFile = path.join(cacheDir, "report.json")
   // The cache keeps the previous run's report: never read it as this run's

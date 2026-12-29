@@ -166,6 +166,17 @@ To show that this is not limited to hand-picked code, the
 [generality corpus](../fixtures/generality) measures it on five open-source
 libraries: compare-versions, luxon, std-semver, tempo and zod.
 
+Of a larger program, an authorization library written with Effect:
+
+<!-- qadi-figure: made by `node scripts/tsl-census.mjs --translate`, do not edit -->
+qadi at commit `e0365e0d`, its core opened as one project
+(`packages/core/tsconfig.src.json`): of 995 declarations, 115 functions and
+values are extracted, 115 of them translated to Lean and 115 accepted by Lean,
+and nothing is proven about them, because no proof was written. 509 declarations
+are refused. The others are 312 types, 111 of them accepted by Lean, and 59
+re-exports.
+<!-- /qadi-figure -->
+
 The specifications are the authority:
 [construct coverage](../spec/components/016-construct-coverage.md) gives the
 status of every TypeScript construct,

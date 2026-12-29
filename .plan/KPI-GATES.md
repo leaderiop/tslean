@@ -79,6 +79,17 @@ A row that reads the nightly differential report (TSL-S3) also names its age: `n
 
 > The ≥ 80 Stryker attestations of tsir, translate and front-core (scoped to `.plan/mutation-scope.json#front-core`) are DoD merge-gate 45/52 ([D-15](../.tasks/decisions/D-15-mutation-ledger.md), D-16), not KPI rows; front-rest is advisory. Later exits apply row 11 through their exit tasks (step 67 enforces it). P4 row 2 (DRT harness mutation) is unchanged.
 
+Row 6 today:
+
+<!-- qadi-figure: made by `node scripts/tsl-census.mjs --translate`, do not edit -->
+qadi at commit `e0365e0d`, its core opened as one project
+(`packages/core/tsconfig.src.json`): of 995 declarations, 115 functions and
+values are extracted, 115 of them translated to Lean and 115 accepted by Lean,
+and nothing is proven about them, because no proof was written. 509 declarations
+are refused. The others are 312 types, 111 of them accepted by Lean, and 59
+re-exports.
+<!-- /qadi-figure -->
+
 ## P3 exit: ownership
 
 | # | KPI | Target | Hard? | Command |

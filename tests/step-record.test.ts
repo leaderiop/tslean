@@ -592,7 +592,7 @@ export function run() {
 })
 
 describe("the steps that declare their inputs", () => {
-  const DECLARING = ["14-determinism", "51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
+  const DECLARING = ["14-determinism", "51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "88-qadi-e2e-fresh", "89-generality-proofs", "90-report-claims"]
   const load = async (name: string) => {
     const file = path.join(ROOT, "scripts/check-steps", `${name}.mjs`)
     return { file: `${name}.mjs`, path: file, inputs: ((await import(file)) as { inputs?: unknown }).inputs }
@@ -662,6 +662,10 @@ describe("the steps that declare their inputs", () => {
       files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot", "lib/worker-result"].map((name) => `scripts/${name}.mjs`)],
       optional: LOOKUPS, tools: ["lean"],
     },
+    "88-qadi-e2e-fresh": {
+      files: [...TS_LEAN, ...TSLEAN, ".reports/tsl/census/qadi-e2e.json", ".github/README.md", ".plan/KPI-GATES.md", "scripts/qadi-pin.json", ...["tsl-census", "tsl-census-e2e", "lib/qadi-figure", "lib/qadi-snapshot", "lib/step-record", "lib/worker-result"].map((name) => `scripts/${name}.mjs`), "<qadi>/node_modules/.pnpm/effect@1"],
+      optional: LOOKUPS, tools: ["git", "lean"], values: ["archive", "installed"],
+    },
     "89-generality-proofs": {
       files: [...TS_LEAN, ...TSLEAN, "lean", "proof", "fixtures/generality"],
       optional: [...LOOKUPS, "SemverProofs", "SemverProofs.lean", "TempoProofs", "TempoProofs.lean", ".lake/package-overrides.json"],
@@ -716,6 +720,13 @@ describe("the steps that declare their inputs", () => {
   }
   /** The same for one step alone: another step that reads the variable needs a reason of its own. */
   const ANSWERED_IN: Record<string, Record<string, string>> = {
+    // The generator reads them in step-record.mjs, for the record of Lean's part: whether one is read or written, never what it holds.
+    "88-qadi-e2e-fresh": {
+      TSL_CHECK_FRESH: "with 1 Lean is asked whatever is recorded, and a green answer is the same",
+      TSL_CHECK_PROFILE: "with local Lean is asked whatever is recorded, and a green answer is the same",
+      GITHUB_ACTIONS: "there Lean is always asked",
+      XDG_CACHE_HOME: "the place of the records",
+    },
     "90-report-claims": {
       TSL_CHECK_FRESH: "with 1 no record is read, so none stands for the comparison it adds; and it only adds one, so a green record made with it holds for a check without it",
     },

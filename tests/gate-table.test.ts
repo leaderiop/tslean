@@ -55,9 +55,11 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {
-    const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
+    const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "88-qadi-e2e-fresh", "89-generality-proofs", "90-report-claims"]
     for (const step of declared) {
-      const { inputs } = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] } }
+      const module = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] }; FILES?: string[] }
+      // A step that asks for the pinned qadi states its inputs in a function, and those of this repository in FILES.
+      const inputs = module.FILES === undefined ? module.inputs : { files: module.FILES }
       const files = spawnSync("git", ["ls-files", "-z", "--", ...inputs.files.filter((file) => !file.includes("node_modules")).map((file) => `:(glob)${file}`), ...inputs.files.map((file) => `:(glob)${file}/**`)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.split("\0").filter(Boolean)
       expect(files.length, step).toBeGreaterThan(5)
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))

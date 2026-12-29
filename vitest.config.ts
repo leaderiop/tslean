@@ -588,6 +588,8 @@ export const SPAWNING_TESTS = [
   "tests/suite-record.test.ts",
   "tests/test-time-budget.test.ts",
   "tests/tsl-census-e2e.test.ts",
+  "tests/qadi-e2e-fresh.test.ts",
+  "tests/qadi-figure.test.ts",
   "tests/tsl-census-readonly.test.ts",
   "tests/v0-non-null-index-read.test.ts",
   "tests/worker-result.test.ts",
