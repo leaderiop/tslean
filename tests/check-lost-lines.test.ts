@@ -2,15 +2,24 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { firstBases, hashOf, hunksOf, isJudged, judgeFile, lostIn, main, namedIn, rowsOf, tasksOf } from "../scripts/check-lost-lines.mjs"
-import { outputOf } from "./support/run-command.mjs"
+import { goneFrom, hashOf, hunksOf, isJudged, madeByHand, main, namedIn } from "../scripts/check-lost-lines.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
-// T-P6-599: what a rebase or a join lost of main. The two losses of 2026-12-29 stand here with their shape: one line of T-P6-455 in `module-init.ts`,
-// lost in the rebase of T-P6-461 and T-P6-497, and three test files cut to a few lines in the stack of a gate.
+// T-P6-599: where a commit is not what git's own merge gives. The two losses of 2026-12-29 stand here with their shape: one line of T-P6-455 in
+// `module-init.ts`, lost in the rebase of T-P6-461 and T-P6-497, and three test files cut to a few lines in the stack of a gate.
 
 let root: string
-const git = (...args: string[]): string =>
-  outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "merge.conflictstyle=merge", ...args], { cwd: root }).trim()
+/** Each command of git runs a second after the one before, so that the order of the versions is that of their dates. `still`: all in one second. */
+let clock = 1_800_000_000
+let still = false
+const environment = () => {
+  if (!still) clock++
+  return { ...process.env, GIT_AUTHOR_DATE: `${clock} +0000`, GIT_COMMITTER_DATE: `${clock} +0000`, GIT_EDITOR: "true", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" }
+}
+const SETTINGS = ["user.name=t", "user.email=t@example.invalid", "commit.gpgsign=false", "core.hooksPath=/dev/null", "rerere.enabled=false"].flatMap((each) => ["-c", each])
+const git = (...args: string[]): string => outputOf("git", [...SETTINGS, ...args], { cwd: root, env: environment() }).trim()
+/** The same for a command that ends with a conflict. */
+const conflicts = (...args: string[]) => expect(runCommand("git", [...SETTINGS, ...args], { cwd: root, env: environment() }).code, args.join(" ")).toBe(1)
 const put = (file: string, text: string) => {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
   writeFileSync(path.join(root, file), text)
@@ -25,26 +34,23 @@ const change = (file: string, from: string, to: string) => {
   expect(read(file)).toContain(from)
   put(file, read(file).replace(from, () => to))
 }
+/** What the check finds, short. */
+const found = () => madeByHand(root).items.map(({ kind, title, hunks }) => ({ kind, title, hunks: hunks.map(({ file, minus, plus }) => ({ file, minus, plus })) }))
+const kinds = () => found().map(({ kind, title }) => `${kind} ${title}`)
+/** The lines of the first side of every hunk. */
+const minus = () => found().flatMap(({ hunks }) => hunks.flatMap((hunk) => hunk.minus.map((line) => line.trim())))
+const QUIET: never[] = []
 
-const INIT = "packages/front/src/lower/module-init.ts"
-const CODE = `export function readsAny(access: Node): void {
-  const member = nameOf(access)
-  const every = member === "get"
-  if (!every && !readsByName(member)) return
-  out.writes.add("any")
-}
-`
-/** What T-P6-455 landed: a second reader, in the line below it too. */
-const REFLECT = '  const reflect = member === "get" && textOf(base.name) === "Reflect"\n'
-const ROWS = Array.from({ length: 6 }, (_, i) => `  it("row ${i} of the list", () => {\n    expect(sorted(${i})).toEqual(js.sorted(${i}))\n  })\n`).join("")
-const TEST = "packages/translate/test/array-sort.test.ts"
-const TESTS = `import { expect, it } from "vitest"\nimport { numberTerm } from "./support/value-printer.ts"\n\ndescribe("sort", () => {\n${ROWS}})\n`
+const F = "packages/front/src/a.ts"
+const body = (...lines: string[]) => `export function f(a, b) {\n  const one = start(a)\n${lines.map((line) => `  ${line}\n`).join("")}  const two = end(b)\n  return two\n}\n`
+const GUARD = "if (a === undefined) return undefined"
+const MINE = "T-P6-1: mine"
 
 beforeEach(() => {
+  still = false
   root = mkdtempSync(path.join(os.tmpdir(), "tsl-lost-"))
   git("init", "-q", "-b", "main")
-  put(INIT, CODE)
-  put(TEST, TESTS)
+  put(F, body("const x = 1"))
   put("notes.md", "one\ntwo\n")
   commit("first")
 })
@@ -53,238 +59,404 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-/** main gets the line of T-P6-455. */
-const landReflect = () => {
-  git("switch", "-q", "main")
-  change(INIT, '  if (!every && !readsByName(member)) return\n', `${REFLECT}  if (!every && !reflect && !readsByName(member)) return\n`)
-  return commit("T-P6-455: a key is known by its value")
-}
-/** The branch of T-P6-461 changes the line beside it, from the first commit of main on. */
-const branch = (title = "T-P6-461: what a key reads out") => {
+/** The branch `work` gets a commit, and main another one; `work` is the branch that is checked out then. */
+const both = (mine: () => void, theirs: () => void, title = MINE) => {
   git("switch", "-q", "-c", "work")
-  change(INIT, "  if (!every && !readsByName(member)) return\n", "  if (!every && !readsByName(member) && !calls(access)) return\n")
-  return commit(title)
-}
-/** The conflict of the two, resolved with the side of the branch: so the line of main is gone. */
-const rebaseWrongly = () => {
-  expect(() => git("rebase", "main")).toThrow()
-  const both = read(INIT)
-  expect(both).toContain("<<<<<<<")
-  put(INIT, both.replace(/<<<<<<<[^]*?=======\n([^]*?)>>>>>>> [^\n]*\n/, "$1"))
-  git("add", "-A")
-  git("-c", "core.editor=true", "rebase", "--continue")
-}
-const SAID = "  if (!every && !reflect && !readsByName(member)) return"
-
-describe("a line of main that a rebase lost", () => {
-  it("is found, with the lines beside it, also when the title of the commit changed and after another rebase", () => {
-    branch()
-    landReflect()
-    git("switch", "-q", "work")
-    rebaseWrongly()
-    const rows = () => lostIn(root, ["T-P6-461"]).lines.map(({ file, tasks, lost, back }) => ({ file, tasks, lost, back }))
-    const found = [{ file: INIT, tasks: ["T-P6-461"], lost: [REFLECT.trim(), SAID.trim()], back: [] }]
-    expect(rows()).toEqual(found)
-    // From here on the base of the branch holds the line, and its commit looks as if its author had deleted it.
-    git("commit", "-q", "--amend", "-m", "T-P6-461, T-P6-497: another title")
-    git("switch", "-q", "main")
-    put("other.md", "x\n")
-    commit("T-P6-1: other")
-    git("switch", "-q", "work")
-    git("rebase", "-q", "main")
-    expect(rows()).toEqual([{ ...found[0], tasks: ["T-P6-461"] }])
-    expect(lostIn(root, ["T-P6-497"]).lines, "this task knows no older base than one with the line").toEqual([])
-  })
-
-  it("is not named when the rebase was right", () => {
-    branch()
-    landReflect()
-    git("switch", "-q", "work")
-    expect(() => git("rebase", "main")).toThrow()
-    put(INIT, CODE.replace("  if (!every && !readsByName(member)) return\n", `${REFLECT}  if (!every && !reflect && !readsByName(member) && !calls(access)) return\n`))
-    git("add", "-A")
-    git("-c", "core.editor=true", "rebase", "--continue")
-    expect(lostIn(root, ["T-P6-461"])).toMatchObject({ lines: [], tests: [], named: 0 })
-  })
-
-  it("is red with what to write, and green once a commit says so; a line that is lost later is red again", () => {
-    const [log, error] = [vi.spyOn(console, "log").mockReturnValue(), vi.spyOn(console, "error").mockReturnValue()]
-    branch()
-    landReflect()
-    git("switch", "-q", "work")
-    rebaseWrongly()
-    expect(main(["T-P6-461"], root)).toBe(1)
-    const said = log.mock.calls.flat().join("\n")
-    expect(said).toContain(`  LOST  ${REFLECT.trim()}`)
-    expect(error.mock.calls.flat().join("\n")).toContain("2 line(s) in 1 file(s), 0 test file(s) (T-P6-461 since ")
-    const names = /Removes-lines: .*/.exec(said)![0]
-    expect(names).toBe(`Removes-lines: ${INIT} ${hashOf(REFLECT.trim())} ${hashOf(SAID.trim())}`)
-    commit(`T-P6-461: the reader is another one\n\n${names}`)
-    log.mockClear()
-    expect(main(["T-P6-461"], root)).toBe(0)
-    expect(log.mock.calls.flat().join("\n")).toMatch(/nothing of main is lost \(T-P6-461 since \w{9}; 2 named by a commit\)/)
-    git("switch", "-q", "main")
-    put("notes.md", "one\nthe third thing to remember\ntwo\n")
-    commit("T-P6-2: a note")
-    git("switch", "-q", "work")
-    git("rebase", "-q", "main")
-    put("notes.md", "one\ntwo\n")
-    commit("T-P6-461: resolved")
-    expect(lostIn(root, ["T-P6-461"]).lines.map(({ lost }) => lost)).toEqual([["the third thing to remember"]])
-    // The word for two lines of a file is none for a third one of it.
-    git("switch", "-q", "main")
-    change(INIT, "export function", "/** Who reads it under any name. */\nexport function")
-    commit("T-P6-4: a word")
-    git("switch", "-q", "work")
-    git("rebase", "-q", "main")
-    change(INIT, "/** Who reads it under any name. */\n", "")
-    commit("T-P6-461: resolved")
-    expect(lostIn(root, ["T-P6-461"]).lines.map(({ lost }) => lost)).toContainEqual(["/** Who reads it under any name. */"])
-  })
-
-  it("a line that main deleted, and that comes back, is named", () => {
-    git("switch", "-q", "-c", "work")
-    change("notes.md", "two\n", "two\nthree\n")
-    commit("T-P6-461: a note")
-    git("switch", "-q", "main")
-    change(INIT, '  const every = member === "get"\n', "")
-    commit("T-P6-3: nobody asks for it")
-    git("switch", "-q", "work")
-    git("rebase", "-q", "main")
-    put(INIT, CODE)
-    commit("T-P6-461: resolved")
-    expect(lostIn(root, ["T-P6-461"]).lines).toMatchObject([{ file: INIT, lost: [], back: ['const every = member === "get"'] }])
-  })
-
-  it("the joined tree of two branches is judged like one, and needs no word that the branches do not have", () => {
-    branch()
-    landReflect()
-    git("switch", "-q", "work")
-    rebaseWrongly()
-    commit(`T-P6-461: said\n\nRemoves-lines: ${INIT} ${hashOf(REFLECT.trim())}`)
-    commit(`T-P6-500: said too\n\nRemoves-lines: ${INIT} ${hashOf(SAID.trim())}`)
-    expect(lostIn(root, ["T-P6-461", "T-P6-500"])).toMatchObject({ lines: [], named: 2 })
-  })
-})
-
-it("a file that two tasks changed is judged from the older of their two bases", () => {
-  git("switch", "-q", "-c", "work")
-  put("a.md", "a\n")
-  const old = commit("T-P6-8: begun early")
+  mine()
+  commit(title)
   git("switch", "-q", "main")
-  change("notes.md", "two\n", "the second thing\ntwo\n")
-  commit("T-P6-2: a note")
+  theirs()
+  commit("T-P6-9: main")
   git("switch", "-q", "work")
-  git("rebase", "-q", "main")
-  for (const task of ["T-P6-7", "T-P6-8"]) {
-    change("notes.md", task === "T-P6-7" ? "the second thing\n" : "one\n", "")
-    commit(`${task}: a note less`)
-  }
-  expect(git("rev-parse", "HEAD~2")).not.toBe(old)
-  for (const tasks of [["T-P6-7", "T-P6-8"], ["T-P6-8", "T-P6-7"]]) expect(lostIn(root, tasks).lines).toMatchObject([{ tasks: ["T-P6-7", "T-P6-8"], lost: ["the second thing"] }])
-})
+}
+/** `work` is laid on main with a conflict, and `result` is what a hand makes of it. */
+const rebaseTo = (result: () => void) => {
+  conflicts("rebase", "main")
+  result()
+  git("add", "-A")
+  git("rebase", "--continue")
+}
 
-describe("a test that a join lost", () => {
-  /** As the helper cut it: everything behind the closing mark of the conflict was gone. */
-  const cut = () => put(TEST, 'import { expect, it } from "vitest"\nimport { numberTerm } from "./support/value-printer.ts"\nimport { below } from "../../../tests/support/random.ts"\n')
-
-  it("is found in the joined tree, and when the branch came with it", () => {
-    git("switch", "-q", "-c", "work")
-    cut()
-    commit("T-P6-555: random numbers from one place")
-    const lost = [{ file: TEST, was: 6, left: 0, there: true }]
-    expect(lostIn(root, ["T-P6-555"]).tests).toEqual(lost)
+describe("a commit that is laid on another base", () => {
+  it("is quiet where it is what git's own merge gives, whatever its author takes out", () => {
+    both(() => put(F, body("const x = 1").replace("  const two = end(b)\n  return two\n", "  return end(b)\n")), () => put(F, `// main\n${body("const x = 1")}`))
+    git("rebase", "main")
+    expect(found()).toEqual(QUIET)
+    // Once more, and with another title.
     git("switch", "-q", "main")
     put("other.md", "x\n")
-    commit("T-P6-1: other")
-    git("switch", "-q", "-c", "joined")
-    git("cherry-pick", "work")
-    commit("T-P6-600: a branch above it")
-    expect(lostIn(root, ["T-P6-555", "T-P6-600"]).tests).toEqual(lost)
-    // It had these lines at the first base, so only the rows show it.
-    expect(lostIn(root, ["T-P6-555"]).lines).toEqual([])
+    commit("T-P6-8: other")
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    git("commit", "-q", "--amend", "-m", "T-P6-1, T-P6-2: another title")
+    expect(found()).toEqual(QUIET)
   })
 
-  it("a file that is gone, one with fewer rows and a renamed one; a commit names how many rows go, and no more may go", () => {
-    git("switch", "-q", "-c", "work")
-    change(TEST, '  it("row 5 of the list"', '  void ("row 5 of the list"')
-    commit("T-P6-555: one row less")
-    const tests = () => lostIn(root, ["T-P6-555"]).tests
-    expect(tests()).toEqual([{ file: TEST, was: 6, left: 5, there: true }])
-    commit(`T-P6-555: said\n\nRemoves-tests: ${TEST} 1`)
-    expect(tests()).toEqual([])
-    const renamed = "packages/translate/test/sort-of-an-array.test.ts"
-    renameSync(path.join(root, TEST), path.join(root, renamed))
-    commit("T-P6-555: renamed")
-    expect(tests(), "the name says nothing of the rows").toEqual([{ file: renamed, was: 6, left: 5, there: true }])
-    commit(`T-P6-555: said\n\nRemoves-tests: ${renamed} 1`)
-    expect(tests()).toEqual([])
-    rmSync(path.join(root, renamed))
-    commit("T-P6-555: gone")
-    expect(tests()).toEqual([{ file: TEST, was: 6, left: 0, there: false }])
-    commit(`T-P6-555: said\n\nRemoves-tests: ${TEST} 5`)
-    expect(tests(), "one and five").toEqual([])
+  it("a dropped line of main is printed with both sides, also after another rebase, under another title and on another branch", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    rebaseTo(() => put(F, body("const x = 2")))
+    const hand = [{ file: F, minus: [expect.stringMatching(/^<{7} /), "  const x = 1", `  ${GUARD}`, "======="], plus: [] }, { file: F, minus: [expect.stringMatching(/^>{7} /)], plus: [] }]
+    expect(found()).toEqual([{ kind: "HAND", title: MINE, hunks: hand }])
+    git("commit", "-q", "--amend", "-m", "fix(front): mine (T-P6-1)")
+    git("switch", "-q", "main")
+    put("other.md", "x\n")
+    commit("T-P6-8: other")
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    const again = [{ kind: "HAND", title: "fix(front): mine (T-P6-1)", hunks: hand }]
+    expect(found()).toEqual(again)
+    git("switch", "-q", "-c", "joined", "main")
+    git("cherry-pick", "work")
+    expect(found()).toEqual(again)
   })
+
+  it("the known case: the line of T-P6-455 that fell out when T-P6-461 was laid on it", () => {
+    const init = "packages/front/src/lower/module-init.ts"
+    const reads = (reflect: string, condition: string) => `export function readsAny(access: Node): void {\n  const member = nameOf(access)\n  const every = member === "get"\n${reflect}  if (${condition}) return\n  out.writes.add("any")\n}\n`
+    put(init, reads("", "!every && !readsByName(member)"))
+    commit("T-P6-400: the reader")
+    both(() => put(init, reads("", "!every && !readsByName(member) && !calls(access)")), () => put(init, reads('  const reflect = member === "get" && textOf(base.name) === "Reflect"\n', "!every && !reflect && !readsByName(member)")))
+    rebaseTo(() => put(init, reads("", "!every && !readsByName(member) && !calls(access)")))
+    expect(minus()).toContain('const reflect = member === "get" && textOf(base.name) === "Reflect"')
+  })
+
+  it.each<[string, () => void, () => void, () => void, string]>([
+    ["main took a condition out, and the side of the branch won", () => put(F, body("if (known(a) && old(b) && mine(b)) return a")), () => put(F, body("if (known(a)) return a")), () => put(F, body("if (known(a) && old(b) && mine(b)) return a")), "if (known(a)) return a"],
+    ["a guard is gone, and a block with all its words stands there", () => put(F, body("if (blocked.length > 9) {", "  log(a)", "  return", "}")), () => put(F, body("if (blocked) return", "const x = 1")), () => put(F, body("if (blocked.length > 9) {", "  log(a)", "  return", "}")), "if (blocked) return"],
+    ["the same guard is new in another file", () => put(F, body("const x = 2")), () => put(F, body(GUARD, "const x = 1")), () => { put(F, body("const x = 2")); put("tests/other.test.ts", `  ${GUARD}\n`) }, GUARD],
+    ["the same guard is new elsewhere in the file", () => put(F, body("const x = 2")), () => put(F, body(GUARD, "const x = 1")), () => put(F, `${body("const x = 2")}function g(a) {\n  ${GUARD}\n}\n`), GUARD],
+    ["a line of a workflow", () => put(".github/workflows/ci.yml", "a: 2\n"), () => put(".github/workflows/ci.yml", "a: 1\nrun: pnpm check\n"), () => put(".github/workflows/ci.yml", "a: 2\n"), "run: pnpm check"],
+  ])("%s: no excuse", (_what, mine, theirs, result, line) => {
+    put(".github/workflows/ci.yml", "a: 1\n")
+    if (_what.startsWith("main took")) put(F, body("if (known(a) && old(b)) return a"))
+    commit("T-P6-3: before")
+    both(mine, theirs)
+    rebaseTo(result)
+    expect(minus()).toContain(line)
+  })
+
+  const table = (n: number) => `it.each([\n${Array.from({ length: n }, (_, i) => `  ["case ${i}", ${i}],\n`).join("")}])("%s", (_, i) => expect(f(i)).toBe(i))\n`
+  const rows = (name: string, n: number) => Array.from({ length: n }, (_, i) => `it("${name} ${i}", () => expect(${name}(${i})).toBe(${i}))\n`).join("")
+  const page = (n: number) => Array.from({ length: n }, (_, i) => `Rule ${i} says that it holds.\n`).join("")
+  it.each<[string, string, string, string]>([
+    ["the table of an it.each cut from 200 cases to 2", "packages/front/test/a.test.ts", table(200), table(2)],
+    ["six rows of main for six others", "packages/front/test/a.test.ts", rows("old", 6), rows("mine", 6)],
+    ["a page of the spec cut from 400 lines to 3", "spec/a.md", page(400), page(3)],
+    ["a whole file", "packages/translate/test/array-sort.test.ts", rows("sort", 16), ""],
+  ])("%s: red in the join, and the author's own business in his first version", (_what, file, was, is) => {
+    put(file, was)
+    commit("T-P6-3: before")
+    both(() => put(file, is), () => put(F, body("const x = 7")))
+    git("rebase", "main")
+    expect(found(), "he did it, and git laid it on main").toEqual(QUIET)
+    git("switch", "-q", "main")
+    git("branch", "-q", "-D", "work")
+    both(() => put(F, body("const x = 8"), ), () => put(F, body("const x = 9")), "T-P6-2: another")
+    rebaseTo(() => {
+      put(F, body("const x = 8"))
+      put(file, is)
+    })
+    expect(minus()).toEqual(expect.arrayContaining(was.trimEnd().split("\n").filter((line) => !is.includes(line)).map((line) => line.trim())))
+  })
+
+  it("a resolution that git remembered is one made by hand, and settings of git hide nothing", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    rebaseTo(() => put(F, body("const x = 2")))
+    const plain = found()
+    for (const setting of ["rerere.enabled", "diff.noprefix", "diff.mnemonicPrefix", "log.showSignature"]) git("config", setting, "true")
+    git("config", "merge.conflictStyle", "zdiff3")
+    git("config", "color.ui", "always")
+    expect(minus()).toContain(GUARD)
+    expect(found()).toEqual(plain)
+  })
+
+  it("of two ways the one with the least to read counts, and a wrong one on the way to a right one is not printed", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, `// main\n${body("const x = 1")}`))
+    const first = git("rev-parse", "HEAD")
+    git("switch", "-q", "-c", "wrong", "main")
+    git("cherry-pick", "--no-commit", first)
+    put(F, body("const x = 2"))
+    git("add", "-A")
+    git("commit", "-q", "-C", first)
+    expect(minus()).toEqual(["// main"])
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    expect(found()).toEqual(QUIET)
+  })
+})
+
+describe("a commit that is changed in place", () => {
+  const laid = () => {
+    both(() => put(F, body("const x = 1", "const y = 2")), () => put(F, `// main\n${body("const x = 1")}`))
+    git("rebase", "main")
+  }
+  const amend = () => {
+    git("add", "-A")
+    git("commit", "-q", "--amend", "--no-edit")
+  }
+
+  it("is red when a line of its parent goes that its version before still had", () => {
+    laid()
+    change(F, "// main\n", "")
+    amend()
+    expect(found()).toEqual([{ kind: "HAND", title: MINE, hunks: [{ file: F, minus: ["// main"], plus: [] }] }])
+  })
+
+  it("is quiet for what it adds, for its own lines, and before the branch was laid on another base", () => {
+    laid()
+    change(F, "const y = 2", "const y = 3\n  const z = 4")
+    amend()
+    expect(found()).toEqual(QUIET)
+    git("switch", "-q", "-c", "new", "main")
+    put("notes.md", "one\n")
+    commit("T-P6-5: a note less")
+    put("notes.md", "")
+    amend()
+    expect(found()).toEqual(QUIET)
+  })
+})
+
+describe("a commit without an earlier version", () => {
+  it("made after a rebase, it is named with each line that it takes out and the new base had brought, or brings back", () => {
+    put(F, body("const x = 1", "old(a)"))
+    commit("T-P6-3: before")
+    both(() => put("mine.ts", "export const m = 1\n"), () => put(F, body(GUARD, "const x = 1")))
+    git("rebase", "main")
+    put(F, body("const x = 1"))
+    commit("T-P6-1: resolved")
+    put(F, body("const x = 1", "old(a)"))
+    commit("T-P6-1: resolved again")
+    const items = [
+      { kind: "NOT JUDGED", title: "T-P6-1: resolved", hunks: [{ file: F, minus: [`  ${GUARD}`], plus: [] }] },
+      { kind: "NOT JUDGED", title: "T-P6-1: resolved again", hunks: [{ file: F, minus: [], plus: ["  old(a)"] }] },
+    ]
+    expect(found()).toEqual(items)
+    // Another rebase does not make it one that was compared.
+    git("switch", "-q", "main")
+    put("other.md", "x\n")
+    commit("T-P6-8: other")
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    expect(found()).toEqual(items)
+  })
+
+  it("in a file where a hand worked, every line that it takes out is named; what it adds or does elsewhere is quiet, and counted", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 3")))
+    rebaseTo(() => put(F, body("const x = 5")))
+    change(F, "  const one = start(a)\n", "")
+    commit("T-P6-1: resolved")
+    change(F, "  return two\n", "  log(two)\n  return two\n")
+    put("notes.md", "one\n")
+    commit("T-P6-1: more")
+    expect(kinds()).toEqual([`HAND ${MINE}`, "NOT JUDGED T-P6-1: resolved"])
+    expect(madeByHand(root)).toMatchObject({ commits: 3, later: [{ title: "T-P6-1: more", out: 1 }] })
+  })
+
+  it("the same cut in a commit of its own is no line of a new base: it is named with its size, not red", () => {
+    const log = vi.spyOn(console, "log").mockReturnValue()
+    put("a.test.ts", Array.from({ length: 200 }, (_, i) => `row(${i})\n`).join(""))
+    commit("T-P6-3: before")
+    both(() => put("mine.ts", "export const m = 1\n"), () => put("notes.md", "one\n"))
+    git("rebase", "main")
+    put("a.test.ts", "row(0)\n")
+    commit("T-P6-1: resolved")
+    expect(main([], root)).toBe(0)
+    expect(log.mock.calls.flat().join("\n")).toMatch(/^ {2}\w{9} takes out 199 line\(s\) {2}T-P6-1: resolved$/m)
+    expect(log.mock.calls.flat()).toContain("Without an earlier version, and not compared; they take out nothing that a new base brought:")
+  })
+
+  it("on a branch that never moved, it is its author's business", () => {
+    git("switch", "-q", "-c", "work")
+    commit(MINE)
+    put(F, "")
+    commit("T-P6-1: all gone")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("made anew on another base, all in one second: its title finds the version before", () => {
+    still = true
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)), "T-P6-2: names a task that nobody asked for")
+    git("reset", "-q", "--hard", "main")
+    put(F, body("const x = 2"))
+    commit("T-P6-2: names a task that nobody asked for")
+    expect(minus()).toContain(GUARD)
+  })
+
+  it("several commits in one second under one name: another task and other files are no version of it", () => {
+    still = true
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)), "T-P6-7: another agent")
+    git("switch", "-q", "-c", "third", "main~1")
+    put("third.md", "x\n")
+    commit("a note without a task")
+    git("switch", "-q", "-c", "new", "main")
+    put(F, body("const x = 5", GUARD))
+    commit("T-P6-5: mine")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("two commits of a branch in one second: the version of the one is none of the other", () => {
+    still = true
+    both(() => put(F, body("const x = 2")), () => put("notes.md", "one\n"), "the first half")
+    put(F, body("const x = 2", "const y = 3"))
+    commit("the second half")
+    git("rebase", "main")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("made anew at another time, its title finds the version before", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    git("switch", "-q", "-c", "new", "main")
+    put(F, body("const x = 2"))
+    commit(MINE)
+    expect(kinds()).toEqual([`HAND ${MINE}`])
+  })
+
+  it("a version of the same second: the one that stands on less is the first", () => {
+    still = true
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    rebaseTo(() => put(F, body("const x = 2")))
+    git("commit", "-q", "--amend", "--allow-empty", "-m", "T-P6-1: another title")
+    expect(kinds()).toEqual(["HAND T-P6-1: another title"])
+  })
+
+  it("the same title on other files is no version of it", () => {
+    both(() => put("mine.ts", "export const m = 1\n"), () => put(F, body(GUARD)), "review, done")
+    git("switch", "-q", "-c", "new", "main")
+    put("notes.md", "one\n")
+    commit("review, done")
+    expect(found()).toEqual(QUIET)
+  })
+
+  it("that is not the first one, but git knows no other: it is printed whole", () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    const old = git("rev-parse", "HEAD")
+    git("switch", "-q", "-c", "new", "main")
+    conflicts("cherry-pick", old)
+    put(F, body("const x = 2"))
+    git("add", "-A")
+    git("cherry-pick", "--continue")
+    git("branch", "-D", "work")
+    git("reflog", "expire", "--expire=now", "--all")
+    expect(found()).toEqual([{ kind: "NOT JUDGED", title: MINE, hunks: [{ file: F, minus: ["  const x = 1", `  ${GUARD}`], plus: ["  const x = 2"] }] }])
+  })
+})
+
+describe("a merge commit", () => {
+  const merge = (result: () => void) => {
+    both(() => put("mine.ts", "export const m = 1\n"), () => put(F, body("const x = 1", GUARD)))
+    git("merge", "-q", "--no-commit", "--no-ff", "main")
+    result()
+    git("add", "-A")
+    git("commit", "-q", "-m", "Merge main")
+    // main is in it, so it is judged against main as it was.
+    return madeByHand(root, { main: "main~1" }).items.filter(({ title }) => title === "Merge main")
+  }
+  it("is compared with git's own merge of its parents, in a file that the branch never changed too", () => {
+    expect(merge(() => put(F, body("const x = 1")))).toMatchObject([{ kind: "HAND", hunks: [{ file: F, minus: [`  ${GUARD}`], plus: [] }] }])
+  })
+  it("is quiet where it is that", () => {
+    expect(merge(() => {})).toEqual(QUIET)
+  })
+})
+
+describe("a commit says that a hunk was read", () => {
+  const lose = () => {
+    both(() => put(F, body("const x = 2")), () => put(F, body("const x = 1", GUARD)))
+    rebaseTo(() => put(F, body("const x = 2")))
+  }
+
+  it("is red with what to write, and green once a commit says so", () => {
+    const [log, error] = [vi.spyOn(console, "log").mockReturnValue(), vi.spyOn(console, "error").mockReturnValue()]
+    lose()
+    expect(main([], root)).toBe(1)
+    const said = log.mock.calls.flat().join("\n")
+    expect(said).toContain(`      -  ${GUARD}`)
+    expect(said).toMatch(/^HAND {2}\w{9} T-P6-1: mine$/m)
+    expect(error.mock.calls.flat().join("\n")).toContain("2 hunk(s) to read in 1 commit(s) (1 commits)")
+    const word = /Read-by-hand: .*/.exec(said)![0]
+    commit(`T-P6-1: read\n\n${word}`)
+    log.mockClear()
+    expect(main([], root)).toBe(0)
+    expect(log.mock.calls.flat()).toEqual(["check-lost-lines: every commit is what git's own merge gives (2 commits, 2 hunks that a commit says were read)"])
+    // The marks of a conflict name other commits after the next rebase; the hash is the same.
+    git("switch", "-q", "main")
+    put("other.md", "x\n")
+    commit("T-P6-8: other")
+    git("switch", "-q", "work")
+    git("rebase", "main")
+    expect(main([], root)).toBe(0)
+  })
+
+  it("a word counts once: the same text lost a second time is red, and a word for nothing is said", () => {
+    const log = vi.spyOn(console, "log").mockReturnValue()
+    both(() => put("mine.ts", "export const m = 1\n"), () => put(F, body(GUARD, "const x = 1", GUARD)))
+    git("rebase", "main")
+    put(F, body("const x = 1", GUARD))
+    commit("T-P6-1: resolved")
+    const [hunk] = madeByHand(root).items[0]!.hunks
+    commit(`T-P6-1: read\n\nRead-by-hand: ${hashOf(hunk!)} 0011223344`)
+    expect(madeByHand(root)).toMatchObject({ items: [], named: 1, unused: ["0011223344"] })
+    main([], root)
+    expect(log.mock.calls.flat()).toContain("check-lost-lines: Read-by-hand names what is not there: 0011223344")
+    put(F, body("const x = 1"))
+    commit("T-P6-1: resolved once more")
+    expect(kinds()).toEqual(["NOT JUDGED T-P6-1: resolved once more"])
+  })
+})
+
+it("files that are made again, those of the plan and those that are no text are counted, not judged", () => {
+  const log = vi.spyOn(console, "log").mockReturnValue()
+  put("lean/TsLeanCorpus/A.lean", "def a := 1\n")
+  put("pnpm-lock.yaml", "a: 1\n")
+  put("a.bin", "\0one")
+  commit("T-P6-3: before")
+  both(() => put("mine.ts", "export const m = 1\n"), () => put("lean/TsLeanCorpus/A.lean", "def a := 2\n"))
+  git("rebase", "main")
+  for (const file of ["lean/TsLeanCorpus/A.lean", "pnpm-lock.yaml", ".plan/a.md"]) put(file, "")
+  put("a.bin", "\0two")
+  commit("T-P6-1: made again")
+  expect(main([], root)).toBe(0)
+  expect(log.mock.calls.flat().join("\n")).toMatch(/not looked at: 1 of \.plan\/, 1 of files that are no text, 1 of lean\/TsLeanCorpus\/, 1 of pnpm-lock\.yaml\)$/)
+  expect(["a.ts", "a.sh", "a.yml", "Makefile", "lean/TsLean/Num.lean", "spec/a.md"].filter((file) => !isJudged(file))).toEqual([])
 })
 
 describe("the parts", () => {
-  it.each<[string, readonly string[], readonly string[], readonly string[]]>([
-    ["was extended", ["import { a, b } from './x.ts'"], ["import { a, aa, b } from './x.ts'"], []],
-    ["was extended over two lines", ["call(first, second)"], ["call(first,", "more, second)"], []],
-    ["lost a sign", ["if (!known(a)) return"], ["if (known(a)) return"], ["if (!known(a)) return"]],
-    ["lost a word", ["return seen || asked || open"], ["return seen || open"], ["return seen || asked || open"]],
-    ["has its words in another order", ["a(b)"], ["b(a)"], ["a(b)"]],
-    ["has its words far from each other", ["return at"], ["return", "x", "y", "z", "at"], ["return at"]],
-    ["is only a bracket", ["})"], [], []],
-    ["is gone", ["return false"], [], ["return false"]],
-  ])("a line that %s", (_what, minus, plus, lost) => {
-    const main = `${minus.join("\n")}\n`
-    expect(judgeFile({ hunks: [{ minus, plus }], base: "", main, tree: plus.join("\n"), added: new Map() }).lost).toEqual(lost)
-  })
-
-  it("a line that was there at the base is the branch's to delete; a second one of the same text is not", () => {
-    const of = (base: string, main: string, tree: string) => judgeFile({ hunks: [{ minus: ["return false"], plus: [] }], base, main, tree, added: new Map() }).lost
-    expect(of("return false", "return false", "")).toEqual([])
-    expect(of("return false", "return false\nreturn false", "return false")).toEqual(["return false"])
-  })
-
-  it("a long line that stands elsewhere now has moved; a short one is in many places", () => {
-    const of = (line: string) => judgeFile({ hunks: [{ minus: [line], plus: [] }], base: null, main: line, tree: "", added: new Map([[line, 1]]) }).lost
-    expect(of("const quoted = (name) => name")).toEqual([])
-    expect(of("return false")).toEqual(["return false"])
-  })
-
-  it("reads the hunks of a diff: a renamed file, one that is gone, and a line that looks like a header", () => {
-    const diff = ["diff --git a/x.ts b/y.ts", "similarity index 90%", "--- a/x.ts", "+++ b/y.ts", "@@ -1 +1 @@", "--- a", "+++ b", "diff --git a/z.ts b/z.ts", "--- a/z.ts", "+++ /dev/null", "@@ -1,2 +0,0 @@", "-  one", "-two"]
+  it("reads the hunks of a diff: a renamed file, one that is gone, a line that looks like a header, and one with no line at its end", () => {
+    const diff = ["diff --git a/x.ts b/y.ts", "similarity index 90%", "--- a/x.ts", "+++ b/y.ts", "@@ -1 +1 @@", "--- a", "\\ No newline at end of file", "+++ b", "diff --git a/z.ts b/z.ts", "--- a/z.ts", "+++ /dev/null", "@@ -1,2 +0,0 @@", "-  one", "-two", "diff --git a/b.gz b/b.gz", "Binary files a/b.gz and b/b.gz differ"]
     expect(hunksOf(diff.join("\n"))).toEqual([
-      { file: "y.ts", was: "x.ts", minus: ["-- a"], plus: ["++ b"] },
-      { file: "z.ts", was: "z.ts", minus: ["one", "two"], plus: [] },
+      { file: "y.ts", minus: ["-- a"], plus: ["++ b"] },
+      { file: "z.ts", minus: ["  one", "two"], plus: [] },
+      { file: "b.gz", minus: [], plus: [], binary: true },
     ])
   })
 
-  it("the name of a lost line is not that of the same line when it is back", () => {
-    expect(hashOf("return false")).toMatch(/^[\da-f]{8}$/)
-    expect(hashOf("return false", "back")).not.toBe(hashOf("return false"))
+  it("counts how often a line is gone", () => {
+    expect(goneFrom("a\na\nb\nc\n\n", "a\na\nb\n", "a\n")).toEqual(["a", "b"])
+    expect(goneFrom("a\n", "x\n", "")).toEqual([])
   })
 
-  it("counts rows, reads titles and messages, and leaves out what is made again", () => {
-    expect(rowsOf('it("a", f)\n  it.each([1])("b", f)\ntest.skipIf(x)("c", f)\nit.each`x`("d", f)\nwait("no")\nsplit(it)\nx.test("no")')).toBe(4)
-    expect([tasksOf("T-P6-565, T-P6-529: both"), tasksOf("plan(file): T-P6-599"), tasksOf("T-P6-1 without")]).toEqual([["T-P6-565", "T-P6-529"], [], []])
-    expect(namedIn("title\n\nRemoves-lines: a.ts 0011aabb 22334455\nRemoves-tests: a.test.ts 2\nRemoves-lines: a.ts 66778899 \nRemoves-tests: a.test.ts 1\n Removes-lines: b.ts 00112233\nRemoves-tests: b.test.ts ab")).toEqual({
-      lines: new Map([["a.ts", new Set(["0011aabb", "22334455", "66778899"])]]),
-      tests: new Map([["a.test.ts", 3]]),
-    })
-    expect(["a.ts", "a.test.ts", "scripts/a.mjs", "spec/a.md", "lean/TsLean/Num.lean"].filter((file) => !isJudged(file))).toEqual([])
-    expect([".plan/a.md", "lean/TsLeanCorpus/A.lean", "packages/translate/test/recorded/requests/a.json", "a.gz", ".reports/a.json"].filter(isJudged)).toEqual([])
+  it("a hash is that of the file, the lines and their side, not of the commits in the marks", () => {
+    const of = (file: string, was: string[], is: string[]) => hashOf({ file, minus: was, plus: is })
+    expect(of("a", ["<<<<<<< 0011"], [])).toBe(of("a", ["<<<<<<< 2233"], []))
+    expect(new Set([of("a", ["x"], []), of("a", [], ["x"]), of("b", ["x"], []), of("a", ["x", "y"], []), of("a", ["x y"], [])]).size).toBe(5)
   })
 
-  it("a task without a commit outside of main has no base, and nothing is judged for it", () => {
-    expect(firstBases(root, ["T-P6-9"], "main").bases).toEqual(new Map())
-    expect(lostIn(root, ["T-P6-9"])).toMatchObject({ lines: [], tests: [], named: 0 })
+  it("reads the words of all messages together", () => {
+    expect(namedIn("title\n\nRead-by-hand: 0011223344 aabbccddee\nRead-by-hand: 0011223344 \n Read-by-hand: 1111111111\nRead-by-hand: 22\n")).toEqual(new Map([["0011223344", 2], ["aabbccddee", 1]]))
   })
 
-  it("refuses to run without a task or with a word it does not know", () => {
+  it("a failure of git is no green: a commit that is not there, a tree that cannot be read", () => {
+    expect(() => madeByHand(root, { main: "nowhere" })).toThrow(/git merge-base nowhere/)
+    both(() => put(F, body("const x = 1", "const y = 2")), () => put(F, `// main\n${body("const x = 1")}`))
+    const blob = git("rev-parse", `HEAD:${F}`)
+    git("rebase", "main")
+    const place = path.join(root, ".git/objects", blob.slice(0, 2), blob.slice(2))
+    renameSync(place, `${place}.away`)
+    expect(() => madeByHand(root)).toThrow(/^git /)
+  })
+
+  it("refuses a word that it does not know", () => {
     vi.spyOn(console, "error").mockReturnValue()
-    expect([main([], root), main(["--all"], root)]).toEqual([2, 2])
+    expect([main(["T-P6-1"], root), main(["--main"], root)]).toEqual([2, 2])
   })
 })

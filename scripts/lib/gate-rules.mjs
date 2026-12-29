@@ -248,9 +248,9 @@ export const CHECKS = [
     why: "The diff stays inside the touches of its tasks; no list of open false results, and no canary, names a closed one (red 38d7bd4b3: T-P6-296 had closed).",
   },
   {
-    name: "lost-lines", first: true, seconds: 10, when: ALWAYS,
-    run: ({ tasks }) => [["node", "scripts/check-lost-lines.mjs", ...tasks]],
-    why: "What a rebase or a join lost of main: a line that main got since the task began, a test file or its rows (T-P6-599: three test files cut by 817 lines, and a line of T-P6-455 without which a refused program was accepted).",
+    name: "lost-lines", first: true, seconds: 50, when: ALWAYS,
+    run: [["node", "scripts/check-lost-lines.mjs"]],
+    why: "Where a commit is not what git's own merge gives, so a hand or a helper made it: only there can a rebase or a join lose a line (T-P6-599: three test files cut by 817 lines, and a line of T-P6-455 without which a refused program was accepted).",
   },
   {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,
