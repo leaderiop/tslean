@@ -544,6 +544,7 @@ int main(void) {
     it("every link on the paths of a call that changes the mounts", () => {
       symlinkSync("../b", path.join(root, "a/link"))
       writeFileSync(path.join(dir, "links.c"), `#define _GNU_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <sched.h>
 #include <string.h>
@@ -567,8 +568,11 @@ int main(int count, char **v) {
     return tree < 0 || syscall(429, tree, "", AT_FDCWD, "a/link", 0x14) != 0;
   case 'a':
     tree = TREE(467, wide, 32);
+    /* Linux has it since 6.15. */
+    if (tree < 0 && errno == ENOSYS) return 4;
     return tree < 0 || openat(tree, "one.txt", O_RDONLY) < 0;
-  case 'p': return syscall(SYS_pivot_root, "a/link", "a/link") == 0;
+  case 'p': return syscall(SYS_pivot_root, "a/link", "a") == 0;
+  case 'b': return syscall(SYS_pivot_root, "a", "a/link") == 0;
   case 'c': return chroot("a/link") != 0;
   case 's': return syscall(442, AT_FDCWD, "a/link", 0, wide, 32) && 0;
   }
@@ -576,12 +580,14 @@ int main(int count, char **v) {
 }
 `)
       expect(runCommand("cc", ["-o", path.join(dir, "links"), path.join(dir, "links.c")]).code).toBe(0)
-      for (const way of ["target", "umount", "open", "move", "attr", "pivot", "chroot", "set"]) {
-        const { looks, none, status } = trace(`${dir}/links ${way}`)
+      for (const way of ["target", "umount", "open", "move", "attr", "pivot", "before the pivot", "chroot", "set"]) {
+        const { looks, none, status } = trace(`${dir}/links ${way[0]}`)
+        expect(looks, way).toContain("a/link")
+        if (way === "attr" && status === 4) continue
         expect(status, way).toBe(0)
         // Nobody can say where a file in a tree lies that is mounted nowhere.
         if (way === "attr") expect(none, way).toContain("whose place here is not known")
-        else expect([looks.includes("a/link"), none], way).toEqual([true, null])
+        else expect(none, way).toBeNull()
       }
     })
 
