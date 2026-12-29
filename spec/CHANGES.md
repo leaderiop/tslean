@@ -9,6 +9,10 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.530 | 2026-12-28 | [CCR-EL-509](changes/CCR-EL-509.md) | T-P6-498 | components/005-tsir-v0 | |
+| 1.529 | 2026-12-28 | [CCR-EL-508](changes/CCR-EL-508.md) | T-P6-498 | components/005-tsir-v0, components/013-tsl-report | |
+| 1.528 | 2026-12-28 | [CCR-EL-507](changes/CCR-EL-507.md) | T-P6-497 | components/005-tsir-v0 | |
+| 1.527 | 2026-12-28 | [CCR-EL-486](changes/CCR-EL-486.md) | T-P6-461 | components/005-tsir-v0 | |
 | 1.526 | 2026-12-29 | [CCR-EL-576](changes/CCR-EL-576.md) | T-P6-576 | components/008-tsl-diagnostics, components/009-discriminated-unions | |
 | 1.525 | 2026-12-29 | [CCR-EL-587](changes/CCR-EL-587.md) | T-P6-496 | components/009-drt-encoding | |
 | 1.524 | 2026-12-28 | [CCR-EL-529](changes/CCR-EL-529.md) | T-P6-529 | components/009-discriminated-unions | |

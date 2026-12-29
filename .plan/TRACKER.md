@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 27 |
+| `claimed` | 24 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 15 |
-| `done` | 844 |
+| `done` | 847 |
 | `dropped` | 28 |
 | **total** | **1136** |
 
@@ -934,7 +934,7 @@ Sizes: S = 523, M = 457, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `claimed` | obj-O5 |
 | [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `claimed` | obj-O6 |
+| [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `done` | obj-O6 |
 | [T-P6-462](phases/P6-generality/tasks/T-P6-462-literal-at-a-union.md) | An object literal whose conditional spread decides which member of a union it is stops the translator, and with it the whole program | front | S |  | T-P6-438 |  | `done` | obj-O5 |
 | [T-P6-463](phases/P6-generality/tasks/T-P6-463-names-in-the-solvers-model.md) | `reify` does not read a name in the solver's model: a counterexample with two equal longer texts, or a record of eight levels, is lost and called an encoder bug | smt | S |  | T-P6-448 |  | `done` | obj-O7 |
 | [T-P6-464](phases/P6-generality/tasks/T-P6-464-a-defect-refuses-one-declaration.md) | A defect of the translator in one declaration ends the run for the whole program | translate | M |  | T-P6-462, T-P6-459 |  | `done` | obj-O5 |
@@ -970,8 +970,8 @@ Sizes: S = 523, M = 457, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `done` | obj-O1-rev-262 |
 | [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 64 calls in 25 test files still start a command without a limit | process | M |  | T-P6-486, T-P6-506, T-P6-507 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-496](phases/P6-generality/tasks/T-P6-496-one-depth-for-test-values.md) | How deep a test value may be depends on the free stack of the engine, so the same program and seed can give two reports | drt | S |  | T-P6-484 |  | `done` | obj-O2 |
-| [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `claimed` | obj-O6 |
-| [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M | ★ | T-P6-461, T-P6-497 |  | `claimed` | obj-O6 |
+| [T-P6-497](phases/P6-generality/tasks/T-P6-497-a-keyed-read-written-as-a-call.md) | `Reflect.get(o, k)` and `Object.getOwnPropertyDescriptor(o, k)` with a key nobody knows can give Function, where the type of `o` hides a class | front | S | ★ | T-P6-461 |  | `done` | obj-O6 |
+| [T-P6-498](phases/P6-generality/tasks/T-P6-498-keyed-reads-that-give-no-function.md) | A read under a key nobody knows is accepted where the run shows that it is no Function: `Object.hasOwn(o, k)`, and a table that the source writes | front | M | ★ | T-P6-461, T-P6-497 |  | `done` | obj-O6 |
 | [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |
 | [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `done` | obj-O1-rev-401 |
