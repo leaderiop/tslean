@@ -217,8 +217,10 @@ describe("only a contained checker panic is set aside; a defect of the lowering 
 /** The trust analysis (`module-init.ts`, reviewer T-CHK-13): a contained panic widens its reading, a defect is thrown. */
 describe("the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13)", () => {
   const MODULE_STATEMENTS = "packages/front/test/fixtures/module-statements/tsconfig.json"
-  const load = memoInTests(async () => {
-    const extracted = await extractProgram(MODULE_STATEMENTS, { repoRoot: root })
+  /** Asks the queries that `module-statements` does not: a shorthand, a member of `globalThis`, an overloaded call. */
+  const OTHER_QUESTIONS = "packages/front/test/fixtures/panic-trust-analysis/tsconfig.json"
+  const loadOf = (tsconfig: string) => memoInTests(async () => {
+    const extracted = await onKeptChecker(() => extractProgram(tsconfig, { repoRoot: root }))
     // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
     const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
     const lowered: ReadonlySet<string> = new Set(extracted.program.modules.map((m) => m.path))
@@ -226,22 +228,25 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
     const SUBSET: ReadonlySet<string> = new Set([...lowered].filter((rel) => /\/(clean|victim)\.ts$/.test(rel)))
     const bases = new Map<ReadonlySet<string>, readonly string[]>()
-    await inProject((loaded) => {
-      for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, which, undefined, -1, () => new Error("never"), { outcomes, present }).refusals)
+    const facts = { tsconfig, outcomes, lowered, present, SUBSET, bases }
+    await inProject(facts, (loaded) => {
+      for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, facts, which, undefined, -1, () => new Error("never")).refusals)
     })
-    return { outcomes, lowered, present, SUBSET, bases }
+    return facts
   })
-  type Analysed = Awaited<ReturnType<typeof load>>
-  let outcomes!: Analysed["outcomes"], lowered!: Analysed["lowered"], present!: Analysed["present"], SUBSET!: Analysed["SUBSET"], bases!: Analysed["bases"]
-  beforeEach(async () => {
-    ;({ outcomes, lowered, present, SUBSET, bases } = await load())
-  })
+  interface Facts {
+    readonly tsconfig: string
+    readonly outcomes: readonly { readonly decl: string; readonly status: "refused" | "extracted" }[]
+    readonly present: ReadonlySet<string>
+  }
+  const statements = loadOf(MODULE_STATEMENTS)
+  const otherQuestions = loadOf(OTHER_QUESTIONS)
 
   type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
   /** One loaded project for a whole loop of faults. Each fault runs the analysis again over the same nodes, so an answer of the checker
    * about one node, symbol or type is asked once and remembered for the loop (T-P6-383): below the injection of the faults, which
    * counts every call as before. */
-  const inProject = (use: (loaded: Loaded) => void): Promise<void> => onKeptChecker(() => withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, (loaded) => use({ ...loaded, adapter: remembering(loaded.adapter) })))
+  const inProject = ({ tsconfig }: Facts, use: (loaded: Loaded) => void): Promise<void> => onKeptChecker(() => withProject({ repoRoot: root, tsconfig }, (loaded) => use({ ...loaded, adapter: remembering(loaded.adapter) })))
   function remembering(adapter: CheckerAdapter): CheckerAdapter {
     const answers = new Map<PropertyKey, (...args: readonly unknown[]) => unknown>()
     return new Proxy(adapter, {
@@ -267,11 +272,11 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
   function analyse(
     { adapter, program, sourceFiles }: Loaded,
+    { outcomes, present }: Facts,
     which: ReadonlySet<string>,
     method: string | undefined,
     n: number,
     error: () => Error,
-    facts: { readonly outcomes: typeof outcomes; readonly present: ReadonlySet<string> } = { outcomes, present },
   ): { readonly refusals: readonly string[]; readonly faulted: boolean } {
     let calls = 0
     let faulted = false
@@ -288,32 +293,66 @@ describe("the trust analysis reads a contained panic as the widest answer and th
         }
       },
     }) as CheckerAdapter
-    const { refusals } = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, absent: new Set(), outcomes: facts.outcomes }, facts.present)
+    const { refusals } = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, absent: new Set(), outcomes }, present)
     return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
   }
 
-  it("control: the unfaulted analysis refuses something, over all modules and over two (the cases below compare against it)", () => {
+  it("control: the unfaulted analysis refuses something in each case (the cases below compare against it)", async () => {
+    const { bases, lowered, SUBSET } = await statements()
     expect(bases.get(lowered)!.length).toBeGreaterThan(0)
     expect(SUBSET.size).toBe(2)
     expect(bases.get(SUBSET)!.length).toBeGreaterThan(0)
+    const other = await otherQuestions()
+    expect(other.bases.get(other.lowered)!.length).toBeGreaterThan(0)
   })
 
-  // Every adapter query the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare).
-  const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "declarationsOf", "sourceFileOf", "primaryDeclaration", "shorthandValueSymbol", "literalValue", "callSignatures", "constructSignatures", "unionParts"]
-  for (const [label, modules] of [["all modules", () => lowered], ["two modules", () => SUBSET]] as const) {
-    for (const method of METHODS) {
+  // The adapter queries that the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare), and the cases that
+  // ask each: a row for a case that never asks would compare nothing (T-P6-606).
+  const CASES = {
+    "all modules": async () => { const facts = await statements(); return { facts, which: facts.lowered } },
+    "two modules": async () => { const facts = await statements(); return { facts, which: facts.SUBSET } },
+    "the other questions": async () => { const facts = await otherQuestions(); return { facts, which: facts.lowered } },
+  }
+  const [ALL, TWO, OTHER] = ["all modules", "two modules", "the other questions"] as const
+  const ASKED_IN: Readonly<Record<string, readonly (keyof typeof CASES)[]>> = {
+    symbolAt: [ALL, TWO, OTHER],
+    canonicalSymbol: [ALL, TWO, OTHER],
+    typesAt: [ALL, TWO, OTHER],
+    declarationsOf: [ALL, TWO, OTHER],
+    sourceFileOf: [ALL, TWO, OTHER],
+    primaryDeclaration: [ALL, TWO, OTHER],
+    shorthandValueSymbol: [OTHER],
+    callSignatures: [ALL, TWO, OTHER],
+    constructSignatures: [ALL, TWO],
+    unionParts: [ALL, OTHER],
+    typeArguments: [ALL, OTHER],
+    properties: [ALL, TWO, OTHER],
+    propertyNamed: [OTHER],
+    typeAt: [OTHER],
+  }
+
+  it("each query that the analysis wraps in `certain` has a case", () => {
+    const source = readFileSync(`${root}/packages/front/src/lower/module-init.ts`, "utf8")
+    const wrapped = [...source.matchAll(/certain\(.*/g)].flatMap(([line]) => [...line.matchAll(/this\.adapter\.(\w+)\(/g)].map(([, name]) => name!))
+    // The rest of such a line may ask bare queries too; none does today.
+    expect(Object.keys(ASKED_IN).sort()).toEqual([...new Set(wrapped)].sort())
+  })
+
+  for (const [method, cases] of Object.entries(ASKED_IN)) {
+    for (const label of cases) {
       it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, async () => {
-        const which = modules()
-        const base = bases.get(which)!
-        await inProject((loaded) => {
+        const { facts, which } = await CASES[label]()
+        const base = facts.bases.get(which)!
+        await inProject(facts, (loaded) => {
           for (let n = 0; n < 400; n++) {
-            const { refusals, faulted } = analyse(loaded, which, method, n, () => new CheckerPanicError(method))
+            const { refusals, faulted } = analyse(loaded, facts, which, method, n, () => new CheckerPanicError(method))
+            if (n === 0) expect(faulted, `the analysis of this case asks no ${method}`).toBe(true)
             if (!faulted) break
             // Every declaration the unfaulted analysis refuses is still refused (the code may name another root: a reader of an unreadable
             // unit names the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only.
             for (const refusal of base) {
               const decl = refusal.slice(0, refusal.lastIndexOf(":"))
-              if (!present.has(decl)) continue
+              if (!facts.present.has(decl)) continue
               expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
             }
           }
@@ -322,7 +361,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
             let faulted = false
             let thrown: unknown
             try {
-              faulted = analyse(loaded, which, method, n, () => new TypeError("a defect of the analysis")).faulted
+              faulted = analyse(loaded, facts, which, method, n, () => new TypeError("a defect of the analysis")).faulted
             } catch (error) {
               thrown = error
               faulted = true
