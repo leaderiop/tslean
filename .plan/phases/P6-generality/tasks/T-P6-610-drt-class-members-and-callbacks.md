@@ -46,7 +46,7 @@ Every declaration of the two kinds stands under `notRun`, so no case can find a 
 2. Callbacks: a finite table from arguments to answers, the same in Node and in Lean, with one answer for everything else. In Node the same table also writes an object that it can reach, returns a value where the type says `void`, or reads one argument more, by the number of the case.
 3. One commit for each, with a seeded defect that only the new cases find. Land class members first.
 4. Count both in `situations`.
-5. From instruction 5 of T-P6-313, which that task did not do: an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. Draw one member, then its keys. The TSIR does not say which keys a member has: read T-P6-298 first.
+5. **A drawn value that belongs to no member of a union** (from instruction 5 of T-P6-313, which that task did not do): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. Draw one member, then its keys. The TSIR does not say which keys a member has: read T-P6-298 first.
 
 ## Acceptance criteria
 - [ ] for each situation, a seeded defect is found with the new generator and not with the old one

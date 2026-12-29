@@ -129,3 +129,9 @@ The generator creates each of the seven situations, and the gate finds the S fam
 ### 2026-12-29T09:54Z · obj-O6 · review (amendment)
 - The first criterion says five of seven now and names T-P6-610. The numbers with a fraction and the other numbers count as two situations, as instruction 1 lists them. `-0`, subnormal and unsafe numbers were drawn before, so they got counts, not a new defect.
 - Reviewer: af5dd0310fcfda82d, on c683003ec.
+
+### 2026-12-29T10:16Z · obj-O6 · note (two open points of the review)
+- Approved and done at b79246cc1 (`tsl/T-P6-313-reviewed`, now also `tsl/T-P6-313`); the status on main follows with the merge.
+- `.reports/tsl/drt/mutation.json` is from before this change: its numbers were measured with the old generator. Whether a mutant lives with the new one is not measured, since mutation runs wait until development is done (D-21).
+- "A drawn value that belongs to no member of a union" (instruction 5) is instruction 5 and a criterion of T-P6-610 now.
+- It lands after gate E, in the round that a6787355dd8cca3ec leads: one rebase, then `pr.json` and the recordings again.
