@@ -6,7 +6,8 @@ import { extractProgram } from "../src/index.ts"
 import { children, placeOf, same, sameFile, within } from "../src/lower/syntax-shape.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
-import { apart, meetings, met, numbersOf } from "./support/moved-files.ts"
+import { below } from "../../../tests/support/random.ts"
+import { apart, meetings, met } from "./support/moved-files.ts"
 import type { Files } from "./support/moved-files.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -120,9 +121,9 @@ const recorded = (): readonly { readonly name: string; readonly files: Files }[]
     return Object.keys(files).length > 1 && length < 12_000 && meetings(files).length > 0 ? [{ name, files }] : []
   })
 /** `count` of `all`, chosen by `next`. */
-const some = <A>(all: readonly A[], count: number, next: () => number): readonly A[] => {
+const some = <A>(all: readonly A[], count: number, next: (n: number) => number): readonly A[] => {
   const left = [...all]
-  return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(next() * left.length), 1)[0]!)
+  return Array.from({ length: Math.min(count, left.length) }, () => left.splice(next(left.length), 1)[0]!)
 }
 
 describe("the answers do not depend on the positions, where a declaration and a use in another file meet", () => {
@@ -134,7 +135,7 @@ describe("the answers do not depend on the positions, where a declaration and a 
     for (const { word, at, files: met } of found) expect(await answers(met(), options), `${word}: ${at}`).toEqual(expected)
   })
 
-  const next = numbersOf(660)
+  const next = below(660)
   const programs = some(recorded(), 12, next).map(({ name, files }) => ({ name, files, found: some(meetings(files), 3, next) }))
   it("finds the recorded programs", () => void expect(programs).toHaveLength(12))
   it.each(programs)("three meetings in $name", async ({ name, files, found }) => {

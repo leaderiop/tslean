@@ -20,17 +20,6 @@ const DECLARES = /(?<![\w$.])(?:const|let|var|function|class|interface|type|enum
 const wordsOf = (text: string): readonly Word[] =>
   [...text.matchAll(/\s*[A-Za-z_$][\w$]*/g)].map((found) => ({ text: found[0], at: found.index, isDeclared: DECLARES.test(text.slice(Math.max(0, found.index - 12), found.index)) }))
 
-/** A sequence of numbers from 0 to 1 that a seed gives (mulberry32). */
-export function numbersOf(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let x = Math.imul(state ^ (state >>> 15), state | 1)
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** The files where no position of one is a position of another. */
 export function apart(files: Files, start = 5): Files {
   let end = start
