@@ -3,7 +3,7 @@ id: T-P6-609
 title: "A value that is read through the exports object of a CommonJS file is refused, or its claim says so, when code can write that object"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T11:39Z
 size: M
@@ -138,3 +138,16 @@ All on a4fe30ce2, or on add59b8cb, which differs from it in this file only; the 
 - **Whole suites: in the gate.**
 
 `tests/builtin-facts-guard.test.ts` has one row more, for `MAKES_PRIMITIVE`: the catalogue has a row for a member, none for who runs it without a name in the source.
+
+### 2026-12-29T23:16Z · obj-O1-rev-430 · review → done (head 204fdfa81)
+- **Did:** read the code whole in three rounds; each finding was a program that Node ran with another value and that the claim did not name. All are closed in the task, the `eval` rule for every object of the program included. After 441530e97 only one `EXEMPT` row and this file change.
+- **Acceptance:** met but for `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate itself is the whole run for this task.
+- **Tree:** 204fdfa81 on `tsl/O1-exports-object`.
+- **Probes:** 189 programs of my own beside Node on 441530e97: none is silent. Three writes that the source shows have the entry and not the refusal, as the coordinator agreed: another `Object` on `globalThis`, a field of a class whose base returns its argument, a getter run by `Reflect.get(C.prototype, "q", r)`. EL-COMP-007 §10 names each.
+- **Mutants:** eight by hand on 441530e97 in `lower/exports-object.ts`, each against `exports-object.test.ts`, stopped at the first red row: the gifts settle after one round, unseen writes are left out, an instance is not taken, a gift that is replaced, `this` as a parameter, whole names, the variable of a statement, a file open to all. All eight killed.
+- **Commands:** by me on 441530e97: `exports-object`, `program-config`, `same-node-guard`, `source-rows-guard` green, static steps passed; on 204fdfa81 `builtin-facts-guard` 44 of 44.
+- **By the author, not repeated by me:** the touched files 807, the guards 472, the four lower-panic files 553, `record-tsir --check` 505 recordings, static steps and test lists.
+- **Not run by me:** the whole suites, the price on 741 programs, the author's 121 mutants, the DRT and verify reports, a full check.
+- **Limits:** the three entries above; harmless programs that are refused (`exports = {}` at the end of a file, `require.main`, `process.mainModule`); a `.ts` file with `import` or `export` in Node (T-P6-626, T-P6-627).
+- **Recordings, regenerated artifacts, flakes, baseline-only:** nothing moved after 441530e97. No flakes. Baseline-only: no.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
