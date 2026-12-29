@@ -23,14 +23,14 @@ type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 /* The record an object literal is: its own type, or the one its position demands. */
 
 /** The record an object literal is lowered at, with a spread or without (T-P6-263): the checker's own type of it, unless that
- * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member) or one that names no record (`{}`), when it
- * holds records with no tag that only inference wrote (T-P6-160), or when a part of the literal is lowered at the type its
+ * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member) or one that names no record (`{}`, or the union the
+ * checker makes of `{ a: 1, ...(x ? { b: x } : { b: false }) }`, a member for each side, T-P6-287), when it holds records with no tag that only inference wrote (T-P6-160), or when a part of the literal is lowered at the type its
  * position demands ({@link LANDED}). The literal is then the record its own position demands, `demanded`; `undefined` where
  * the position demands none that these sources make. What holds a literal of a demanded type is typed by its position too. */
 export function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined } {
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
-  const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
+  const built = "type" in typed && recordOf(typed.type, declarations(ctx.types)) !== undefined && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
   return { typed, demanded: built ? undefined : demandedRecord(ctx, literalPlace(ctx, node), sources) }
 }
 
@@ -103,25 +103,34 @@ function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: 
 /** The most literals that one object literal is written as. A conditional whose arms each give the tag on one side only doubles them. */
 const MOST_LITERALS = 64
 
-/** The object literal with these sources at the tagged union `at`: the variant it is, or, where a conditional spread decides which one
+/** The tagged union of `at`, also under a nil. */
+export function unionAt(ctx: LowerContext, at: TsirType): { readonly type: TsirType; readonly decl: UnionDecl } | undefined {
+  const type = presentType(ctx, at)
+  const decl = type.k === "ref" ? declarations(ctx.types).get(type.decl) : undefined
+  return decl?.k === "union" ? { type, decl } : undefined
+}
+
+/** The object literal with these sources at the tagged union of `place`: the variant it is, or, where a conditional spread decides which one
  * (T-P6-462), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
  * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, and then the one
  * before it in each arm that leaves the tag as it was: at most {@link MOST_LITERALS} literals. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
- * `undefined` where that is not so. */
-export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly ObjectSource[], at: TsirType, union: UnionDecl): TsirExpr | undefined {
+ * `undefined` where that is not so, and where `place` is no such union. */
+export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly ObjectSource[], place: TsirType | undefined): TsirExpr | undefined {
+  const at = place === undefined ? undefined : unionAt(ctx, place)
+  if (at === undefined) return undefined
   const span = ctxSpan(ctx, node)
   let literals = 0
   const build = (all: readonly ObjectSource[]): TsirExpr | undefined => {
-    const variant = demandedRecord(ctx, at, all)
+    const variant = demandedRecord(ctx, at.type, all)
     if (variant !== undefined) return ++literals > MOST_LITERALS ? undefined : { k: "spreadMerge", sources: all, type: variant, span }
-    const i = all.findLastIndex((source) => source.k === "when" && writtenTag(ctx, [source], union) !== undefined)
+    const i = all.findLastIndex((source) => source.k === "when" && writtenTag(ctx, [source], at.decl) !== undefined)
     const when = all[i]
     if (when?.k !== "when") return undefined
     const [before, after] = [all.slice(0, i), all.slice(i + 1)]
     if (![...before, ...after].every(isPlainSource) || (before.length > 0 && !isPlainRead(when.test))) return undefined
     const then = build([...before, ...when.then, ...after])
     const other = then === undefined ? undefined : build([...before.map(copyOf), ...when.else, ...after.map(copyOf)])
-    return then === undefined || other === undefined ? undefined : { k: "cond", test: when.test, then, else: other, type: at, span }
+    return then === undefined || other === undefined ? undefined : { k: "cond", test: when.test, then, else: other, type: at.type, span }
   }
   return build(sources)
 }

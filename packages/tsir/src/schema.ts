@@ -760,6 +760,32 @@ function validateUnionTags(modules: ReadonlyArray<TsirModule>, version: Accepted
   }
 }
 
+/** What is wrong with a list of fields of this node that gives a name twice (T-P6-283). In every version an `object`, a
+ * `spreadUpdate` and each `props` group of a `spreadMerge` give a field one value: a field given again is in a later group
+ * (EL-COMP-005 §6). */
+function repeatedField(node: TsirExpr): string | undefined {
+  const groups = (sources: ReadonlyArray<ObjectSource>): ReadonlyArray<ReadonlyArray<ExprField>> =>
+    sources.flatMap((source) => (source.k === "props" ? [source.fields] : source.k === "when" ? [...groups(source.then), ...groups(source.else)] : []))
+  const lists = node.k === "object" || node.k === "spreadUpdate" ? [node.fields] : node.k === "spreadMerge" ? groups(node.sources) : []
+  for (const fields of lists) {
+    const names = new Set<string>()
+    for (const { name } of fields) {
+      if (names.has(name)) return `the ${node.k} at ${node.span.file}:${node.span.line}:${node.span.column} gives the field ${JSON.stringify(name)} twice in one list of fields`
+      names.add(name)
+    }
+  }
+  return undefined
+}
+
+function validateFields(modules: ReadonlyArray<TsirModule>): void {
+  for (const module of modules) {
+    forEachExprNode(module, (node) => {
+      const problem = repeatedField(node)
+      if (problem !== undefined) throw new Error(`ts-lean/tsir: ${module.path}: ${problem}`)
+    })
+  }
+}
+
 /** `validateForms(document, version)`: runs after the strict decode, over the decoded (fresh) tree. */
 function validateForms(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, extraTypes: Iterable<TsirTypeDecl> = []): void {
   let resolver: ReturnType<typeof declResolver> | undefined
@@ -771,16 +797,17 @@ function validateForms(modules: ReadonlyArray<TsirModule>, version: AcceptedSche
  * `validateForms` over every `libCall` of the expression, nested ones included. A standalone expression carries no
  * envelope, so it is read under the current spelling (`SCHEMA_VERSION`): `form` is required, an ES model's form belongs
  * to its row with the argument count inside the form's bounds, every other model's form is `null`. A refusal names the
- * call's model. */
+ * call's model. A list of fields that gives a name twice is refused as in a document ({@link repeatedField}). */
 export const TsirExpr: Schema.Codec<TsirExpr> = TsirExprUnion.check(Schema.makeFilter((expr: TsirExpr) => {
   const noTypes = (): ReturnType<typeof declResolver> => declResolver(new Map())
+  let repeated: string | undefined
   try {
-    walkExpr(expr, { expr: (node) => { if (node.k === "libCall") validateLibCall(node, SCHEMA_VERSION, noTypes) } })
+    walkExpr(expr, { expr: (node) => { if (node.k === "libCall") validateLibCall(node, SCHEMA_VERSION, noTypes); repeated ??= repeatedField(node) } })
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
-  return undefined
-}, { title: "TSIR expression with valid libCall forms" }))
+  return repeated
+}, { title: "TSIR expression with valid libCall forms and field lists" }))
 
 /** Decode a TSIR program (EL-COMP-005 §8): a version outside
  * `ACCEPTED_SCHEMA_VERSIONS` and a key the schema does not declare, at any
@@ -801,6 +828,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateDefaultExport(program.modules, program.schemaVersion)
   validateRel(program.modules, program.schemaVersion)
   validateInstanceofTests(program.modules, program.schemaVersion)
+  validateFields(program.modules)
   validatePlainMaps(program.modules, program.schemaVersion)
   validateAdmitsUndefined(program.modules, program.schemaVersion)
   validateConstants(program.modules, program.schemaVersion)
@@ -829,6 +857,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateDefaultExport([module], schemaVersion)
   validateRel([module], schemaVersion)
   validateInstanceofTests([module], schemaVersion)
+  validateFields([module])
   validatePlainMaps([module], schemaVersion)
   validateAdmitsUndefined([module], schemaVersion)
   validateConstants([module], schemaVersion)

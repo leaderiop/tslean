@@ -1,4 +1,4 @@
-import { allFields, pushAll, recordOf } from "@ts-lean/tsir"
+import { allFields, pushAll, recordOf, typeKey } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, ExprField, ObjectSource, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../../tsapi.ts"
@@ -15,7 +15,7 @@ import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, updatedRecord } from "./object-type.ts"
+import { literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, unionAt, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
 import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, childOf } from "./syntax.ts"
 import { isTotalPure } from "./total-pure.ts"
@@ -127,24 +127,84 @@ function spreadSources(
   return [{ k: "spread", value }]
 }
 
+/** `sources` with the properties that follow each other in one `props` group, whichever of the spread literals writes them, and each
+ * name once in a group (T-P6-283). A name written again has the last value in the place of the first (CreateDataPropertyOrThrow,
+ * ECMA-262 §7.3.7): the order of the fields is that of the keys and that of the evaluation. Where the two differ, or the value
+ * replaced may fail, the field begins another group, and the merge evaluates both values. TypeScript refuses a name written twice in
+ * one literal, so only nested literals reach it. */
+function joinedProps(sources: readonly ObjectSource[]): ObjectSource[] {
+  const joined: ObjectSource[] = []
+  let group: ExprField[] = []
+  const places = new Map<string, number>()
+  const begin = (): void => {
+    if (group.length > 0) joined.push({ k: "props", fields: group })
+    group = []
+    places.clear()
+  }
+  for (const source of sources) {
+    if (source.k !== "props") {
+      begin()
+      joined.push(source.k === "when" ? { ...source, then: joinedProps(source.then), else: joinedProps(source.else) } : source)
+      continue
+    }
+    for (const field of source.fields) {
+      const at = places.get(field.name)
+      if (at !== undefined && isTotalPure(group[at]!.value) && (isTotalPure(field.value) || group.slice(at + 1).every((each) => isTotalPure(each.value)))) {
+        group[at] = field
+        continue
+      }
+      if (at !== undefined) begin()
+      places.set(field.name, group.length)
+      group.push(field)
+    }
+  }
+  begin()
+  return joined
+}
+
+/** `sources` without each value that a later property replaces in every run, when nobody can tell that it was evaluated
+ * ({@link isTotalPure}): it need not fit the field (`{ ...{ b: "x" }, ...(c ? { b: true } : { b: false }) }`). `later` are the keys
+ * written after these sources, `written` those and the keys these write in every run. A value that only a spread value replaces
+ * stays: nothing but its type says that it has the key. */
+function withoutReplaced(sources: readonly ObjectSource[], later: ReadonlySet<string> = new Set()): { readonly kept: readonly ObjectSource[]; readonly written: ReadonlySet<string> } {
+  const written = new Set(later)
+  const kept: ObjectSource[] = []
+  for (const source of sources.toReversed()) {
+    if (source.k === "spread") kept.push(source)
+    else if (source.k === "props") {
+      const fields = source.fields.filter((field) => !written.has(field.name) || !isTotalPure(field.value))
+      for (const field of source.fields) written.add(field.name)
+      if (fields.length > 0) kept.push({ k: "props", fields })
+    } else {
+      const then = withoutReplaced(source.then, written)
+      const other = withoutReplaced(source.else, written)
+      kept.push({ ...source, then: then.kept, else: other.kept })
+      for (const key of then.written) if (other.written.has(key)) written.add(key)
+    }
+  }
+  return { kept: kept.reverse(), written }
+}
+
 export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const spreads: { readonly node: Node; readonly value: TsirExpr }[] = []
-  const sources = collectSources(ctx, node, spreads)
-  if (isRefusal(sources)) return sources
-  const memberOwnProperty = recordClassMemberProperty(ctx, node, sources)
+  const collected = collectSources(ctx, node, spreads)
+  if (isRefusal(collected)) return collected
+  const joined = joinedProps(collected)
+  const memberOwnProperty = recordClassMemberProperty(ctx, node, joined)
   if (memberOwnProperty !== undefined) return memberOwnProperty
   // T-P6-67: a spread gives the literal the keys of its value's type (`{ ...o }` with `o: { x; y; z }` at a `Pt`).
   const widerSpread = spreads.length === 0 ? undefined : widerRecordClassValue(ctx, node)
   if (widerSpread !== undefined) return widerSpread
   const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
-  const valueSources = sources.filter((source) => source.k !== "props")
-  if (valueSources.length === 0) {
-    // The properties of a literal spread into this one are defined in their turn, as its own are.
-    const fields = sources.flatMap(fieldsOf)
+  if (joined.every((source) => source.k === "props")) {
+    // The list of entries may give a key twice, as the literal does: the last value stays, at the first place.
+    const fields = joined.flatMap(fieldsOf)
     const keyed = stringKeyedLiteral(ctx, node, fields)
     if (keyed !== undefined) return keyed
-    if (sources.length <= 1) return plainObject(ctx, node, fields)
+    if (joined.length <= 1) return plainObject(ctx, node, fields)
   }
+  const sources = withoutReplaced(joined).kept
+  const valueSources = sources.filter((source) => source.k !== "props")
   // `spreadUpdate` (one base, then the explicit fields over it) is exact for
   // one spread source whose value is not overridden by an earlier property
   // and whose earlier properties cannot observe the reordering.
@@ -156,13 +216,18 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const after = sources.slice(spreadIndex + 1).flatMap(fieldsOf)
     if (before.every((f) => isTotalPure(f.value)) && (before.length === 0 || !spreadMayOverride(ctx, base.type, before.map((f) => f.name)))) {
       const fields = [...before, ...after]
-      const { typed, demanded } = literalRecordType(ctx, node, sources)
-      const span = ctxSpan(ctx, node)
-      if (demanded === undefined || recordOf(base.type, declarations(ctx.types)) === undefined) return { k: "spreadUpdate", base, fields, type: deferredType(typed), span }
-      const type = updatedRecord(ctx, base.type, demanded, fields)
-      // Where a copied field has another type in the demanded record, the merge converts each one. No earlier property has a key
-      // of the spread value, so a key that holds `undefined` overrides nothing ({@link checkMergeSource}).
-      return landsIf(true, type !== undefined ? { k: "spreadUpdate", base, fields, type, span } : { k: "spreadMerge", sources, type: demanded, span })
+      const isRecord = recordOf(base.type, declarations(ctx.types)) !== undefined
+      // An update writes each field once. A value that is replaced and may fail is evaluated by the merge, which needs a record.
+      const once = new Set(fields.map((f) => f.name)).size === fields.length
+      if (once || isRecord) {
+        const { typed, demanded } = literalRecordType(ctx, node, sources)
+        const span = ctxSpan(ctx, node)
+        if (once && (demanded === undefined || !isRecord)) return { k: "spreadUpdate", base, fields, type: deferredType(typed), span }
+        const type = once && demanded !== undefined ? updatedRecord(ctx, base.type, demanded, fields) : undefined
+        // Where a copied field has another type in the demanded record, the merge converts each one. No earlier property has a key
+        // of the spread value, so a key that holds `undefined` overrides nothing ({@link checkMergeSource}).
+        return landsIf(demanded !== undefined, type !== undefined ? { k: "spreadUpdate", base, fields, type, span } : { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span })
+      }
     }
   }
   for (const source of spreads) {
@@ -171,14 +236,13 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   }
   const { typed, demanded } = literalRecordType(ctx, node, sources)
   if (demanded === undefined) {
-    const at = "type" in typed ? typed.type : literalPlace(ctx, node)
-    const present = at === undefined ? undefined : presentType(ctx, at)
-    const union = present?.k === "ref" ? declarations(ctx.types).get(present.decl) : undefined
-    if (present !== undefined && union?.k === "union") {
-      const literal = literalAtUnion(ctx, node, sources, present, union)
-      if (literal !== undefined) return landsIf("refusal" in typed, literal)
-      if ("type" in typed) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function, the program does not fix the member of each side, or the sides are too many — write the conditional outside: `c ? { … } : { … }`")
-    }
+    const own = "type" in typed ? typed.type : undefined
+    // The union its position demands first (T-P6-287): the one the checker makes of the sides has only the keys the literal writes.
+    const placed = literalAtUnion(ctx, node, sources, literalPlace(ctx, node))
+    if (placed?.k === "cond") return landsIf(own === undefined || typeKey(placed.type) !== typeKey(own), placed)
+    const literal = literalAtUnion(ctx, node, sources, own)
+    if (literal !== undefined) return literal
+    if (own !== undefined && unionAt(ctx, own) !== undefined) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function, the program does not fix the member of each side, or the sides are too many — write the conditional outside: `c ? { … } : { … }`")
     if ("refusal" in typed) return refuseType(ctx, typed)
   }
   return landsIf(demanded !== undefined, { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span: ctxSpan(ctx, node) })

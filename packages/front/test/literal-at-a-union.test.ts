@@ -37,7 +37,7 @@ describe("an object literal at a union (T-P6-462)", () => {
   it.each(Object.entries({
     sameTag: "UC{...u (x | k)}",
     twoMembers: "? UC{...u x} : UD{...u k y}",
-    after: "? UC{...u x x} : UD{...u k y x}",
+    after: "? UC{...u x} : UD{...u k y x}",
     twoConditionals: "? UC{...u x (x | )} : UD{...u k y (x | )}",
     // Only the conditional that gives the tag is split.
     many: "? UC{...u (x | ) x (x | ) (x | )} : UD{...u (x | ) k y (x | ) (x | )}",

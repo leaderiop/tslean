@@ -806,7 +806,7 @@ Every expression carries `type: TsirType` from the checker and a `span`.
 | `logic` | `op`, `l`, `r` | Short-circuit `and`, `or`, or `nullish`. <!-- k:logic --> |
 | `not` | `arg` | Boolean negation. <!-- k:not --> |
 | `cond` | `test`, `then`, `else` | Conditional expression. <!-- k:cond --> |
-| `object` | `decl`, `fields` | Record construction in declaration order. <!-- k:object --> |
+| `object` | `decl`, `fields` | Record construction, the fields in the order of the literal; see below. <!-- k:object --> |
 | `spreadUpdate` | `base`, `fields` | Record update: one spread base, then explicit fields over it. <!-- k:spreadUpdate --> |
 | `spreadMerge` | `sources` | Object literal with several sources in JavaScript order; see below. <!-- k:spreadMerge --> |
 | `array` | `items` | Array construction. |
@@ -862,6 +862,19 @@ wins:
 
 The front-end emits `spreadUpdate` when it is exact (one spread, with no
 overriding property before it) and `spreadMerge` otherwise.
+
+A list of fields (`object.fields`, `spreadUpdate.fields`, the `fields` of one
+`props` group) gives a name once, in every version: a decoder refuses a document
+that gives one twice. The order of the fields is the order of their evaluation,
+and in an `object` that of the keys too. TypeScript refuses a name written twice in
+one literal (TS1117), so a field is given again only by the literals an object
+literal spreads (`{ ...{ ...o, b: x }, b: y }`). It then has the last value, in the
+place of the first (ECMA-262 §7.3.7 CreateDataPropertyOrThrow), and the front-end
+drops the value replaced when evaluating it is unobservable. When that value may
+fail, or when the place of the first would move the evaluation of the last one before
+another value that may fail, the field is given again in a later `props` group: the
+node is a `spreadMerge`, which evaluates both and keeps the last. A value that is
+replaced and kept must still convert to the field's type (`TSL-E512`).
 
 Array items are `item` or `spread`. <!-- k:item --> <!-- k:spread -->
 Numeric operations are `add`, `sub`, `mul`, `div`, `mod`, `neg`, comparisons,
