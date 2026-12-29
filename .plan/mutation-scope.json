@@ -36,6 +36,7 @@
     "packages/front/src/lower/text-harmless.ts",
     "packages/front/src/lower/text-makers.ts",
     "packages/front/src/lower/unknown-uses.ts",
+    "packages/front/src/lower/typeof-test.ts",
     "packages/front/src/lower/visible-calls.ts",
     "packages/front/src/lower/visited-set.ts",
     "packages/front/src/no-prototype.ts",

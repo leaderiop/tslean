@@ -436,7 +436,8 @@ the table; *code built at run time* below says when such code does.
 (`JSON.stringify(T, w as never)`). What a constant gives out is judged by the type of its declaration, never by a cast or a narrowing where it
 is used: a constant matters only where it is extracted, and extracted code makes up no type. Of every other value the source has to show that it
 is no object: a literal, an operator that makes a number, a text or a truth value, a member of the library called by its own name whose result
-the library declares to be none (`String(x)`, and not `Object.freeze<null>(x)`), a variable that is given only such values. The library's own is
+the library declares to be none (`String(x)`, and not `Object.freeze<null>(x)`), a variable that is given only such values,
+a parameter or a variable that nothing writes after it got its value, where `typeof v === "string"`, or that it is another kind of primitive, came out true on the way (T-P6-574). The library's own is
 a function that the program names without a cast, and whose signature stands in a file that TypeScript itself ships for the chosen `lib`: not
 `(Object.freeze as typeof isNaN)(x)`, and not an overload that the program or a package adds by `declare global`. What a package declares is a claim
 like any other. One module answers what the source shows about a value (`shown-value.ts`), and what it has no answer for is *not shown*. It gives

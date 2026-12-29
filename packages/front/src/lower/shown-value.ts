@@ -6,6 +6,7 @@ import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isFunctionLike, isModule, isWrapper, outermost, runsIt, same, sameFile, strip, textOf } from "./syntax-shape.ts"
+import { testedKind } from "./typeof-test.ts"
 
 /**
  * What the source shows about a value (T-P6-560, T-P6-490; EL-COMP-005 §2.1).
@@ -67,6 +68,7 @@ const BIGINT: Shown = { k: "primitive", of: "bigint" }
 const BOOLEAN: Shown = { k: "primitive", of: "boolean" }
 const SYMBOL: Shown = { k: "primitive", of: "symbol" }
 const NOTHING: Shown = { k: "primitive", of: "nothing" }
+const BY_TYPEOF: ReadonlyMap<string, Shown> = new Map([["string", TEXT], ["number", NUMBER], ["bigint", BIGINT], ["boolean", BOOLEAN], ["symbol", SYMBOL], ["undefined", NOTHING]])
 const NUMERIC: readonly Shown[] = [NUMBER, BIGINT]
 const SUM: readonly Shown[] = [TEXT, NUMBER, BIGINT]
 const PRIMITIVE_OWNERS = { text: "String", number: "Number", bigint: "BigInt", boolean: "Boolean", symbol: "Symbol", nothing: "" } as const
@@ -374,7 +376,22 @@ export class ShownValues {
     const [declaration, more] = values.filter((d) => d.kind !== SyntaxKind.FunctionDeclaration || view(d).body !== undefined)
     if (declaration === undefined || more !== undefined || !this.#files.has(fileOf(declaration).fileName) || isInNamespace(declaration)) return none
     if (declaration.kind === SyntaxKind.Parameter) none = { nodes: [], more: [{ k: "notShown", at: declaration }] }
-    return this.#givenTo(declaration) ?? none
+    const tested = this.#tested(name, declaration)
+    return tested === undefined ? this.#givenTo(declaration) ?? none : { nodes: [], more: [tested] }
+  }
+
+  /** What `typeof v === "string"` showed of `v` on the way here. Any write to the name, wherever it stands, leaves it unknown. */
+  #tested(name: Node, declaration: Node): Shown | undefined {
+    let root = declaration
+    while (root.kind === SyntaxKind.BindingElement) root = root.parent!.parent!
+    const list = root.kind === SyntaxKind.VariableDeclaration && root.parent?.kind === SyntaxKind.VariableDeclarationList ? root.parent : undefined
+    if (list === undefined ? root.kind !== SyntaxKind.Parameter : bindingKind(list) === "var") return undefined
+    const holder = list === undefined ? root.parent! : list.parent!
+    const kind = testedKind(name, holder.kind === SyntaxKind.VariableStatement ? holder.parent! : holder)
+    if (kind === undefined || (list !== undefined && bindingKind(list) === "const")) return kind === undefined ? undefined : BY_TYPEOF.get(kind)
+    // (`arguments[0] = v` writes a parameter where the code is not strict.)
+    const isElsewhere = this.#isOfScript(root) || this.#hasEval(name) || (list === undefined && this.#namesOf(name).has("arguments"))
+    return isElsewhere || this.#usesOf(declaration).some(isStoredInto) ? undefined : BY_TYPEOF.get(kind)
   }
 
   /** What a name of the global object holds. */
@@ -426,7 +443,7 @@ export class ShownValues {
     // Another file can assign what a script declares, and no other name; and the text that `eval` runs each name around it.
     if (!isConstant && (this.#isOfScript(declaration) || this.#hasEval(declaration))) return undefined
     for (const use of this.#usesOf(declaration)) {
-      if (use.parent?.kind === SyntaxKind.ShorthandPropertyAssignment && isAssignmentTarget(use.parent)) return undefined
+      if (isShortTarget(use)) return undefined
       const target = outermost(use)
       const { parent } = target
       if (parent !== undefined && isUpdate(parent)) pushAll(more, [...NUMERIC])
@@ -801,6 +818,10 @@ export class ShownValues {
 
 const isNumeric = (value: Shown): value is Shown & { readonly k: "primitive" } => value.k === "primitive" && value.of !== "text" && value.of !== "symbol"
 const isUpdate = (node: Node): boolean => [SyntaxKind.PlusPlusToken, SyntaxKind.MinusMinusToken].includes(view(node).operator as SyntaxKind.PlusPlusToken)
+/** `({ v } = o)` */
+const isShortTarget = (use: Node): boolean => use.parent?.kind === SyntaxKind.ShorthandPropertyAssignment && isAssignmentTarget(use.parent)
+/** The name gets a value here. */
+const isStoredInto = (use: Node): boolean => isShortTarget(use) || isAssignmentTarget(outermost(use)) || (outermost(use).parent !== undefined && isUpdate(outermost(use).parent!))
 const isDecorated = (node: Node): boolean => hasModifier(node, SyntaxKind.Decorator)
 
 /** The function that is called, constructed or run as a tag. */
