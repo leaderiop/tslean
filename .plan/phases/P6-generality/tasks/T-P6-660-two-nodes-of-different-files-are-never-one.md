@@ -3,7 +3,7 @@ id: T-P6-660
 title: "Two nodes of different files are never taken for one node"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T20:53Z
 size: M
@@ -113,3 +113,15 @@ So the recorded programs alone do not find this kind. In the committed test they
 - `tsc -p packages/tsconfig.json`, `check-test-types.mjs`: exit 0
 - After the rebase on main bbf75c7fd: both same-node files, `program-config`, `tests/random-numbers` and all `tests/*guard*`: 415 passed. What place 1 brought with it compares no positions in `packages/front/src`
 - **Open:** the front, translate and cli suites whole. By the coordinator's order the gate of landing place 2 runs them, and that counts as the whole run.
+
+### 2026-12-29T21:50Z · obj-O1-rev-430 · review → done (head 8ecaca6c7)
+- **Did:** read the four commits of 3530b287d whole, and the three after the review: they change the tests and the handoff only. By range-diff the commits below are the same patches, but for one line of `touches`.
+- **Acceptance:** the rows, the moved programs and the guard are there. Whole suites: in the gate. By the coordinator's order (2026-12-29) the gate of landing place 2 is the one whole run of front, translate and cli, so that box stays open here and is decided there.
+- **Tree:** 8ecaca6c7 on main bbf75c7fd, in a worktree of the reviewer.
+- **Probes:** two programs of the reviewer lost an `a:realm.1` entry with the old comparison where a use and a declaration in another file stand at one place; both have it now at both positions. Keys that are made of positions without a file (`foreign-writes.ts`, `trust.ts`, `type-predicates.ts`) were read: none joins two files.
+- **Mutants:** `same` without the file, repeated on 3530b287d: 18 tests red, all nine rows among them. The other eight are the author's.
+- **Commands:** both same-node files, `program-config` and `tests/mutation-scope`: 77 passed. Static steps: exit 3 of the partial run, no step red. `check-test-types`: ok.
+- **Not run by me:** the wrong PROVEN of the `eval` program with `verify`, the search over the split programs, and any whole suite.
+- **Limits:** the recorded programs do not find this kind, the nine rows do. The guard finds comparisons and no keys, line by line. T-P6-640 and T-P6-554 have to use the helpers or be listed when they meet it.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 8ecaca6c7, and for one move if range-diff shows only "=".
