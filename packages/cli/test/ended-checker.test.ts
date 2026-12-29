@@ -17,8 +17,8 @@ const LINE = "error: no result: the TypeScript process was ended from outside, o
 let root: string
 let config: string
 let out: string
-/** The number of the last question that matters. */
-let last: number
+/** Of each process that a run starts (the annotations have the second), the number of the last question that matters. */
+let last: readonly number[]
 
 beforeAll(async () => {
   mkdirSync(join(REPO, ".tmp"), { recursive: true })
@@ -27,8 +27,9 @@ beforeAll(async () => {
   config = join(root, "p", "tsconfig.json")
   out = join(root, "out")
   writeFileSync(config, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
-  writeFileSync(join(root, "p", "index.ts"), "export const total = (xs: readonly number[]): number => xs.length\n")
-  last = lastThatMatters(await withCheckerEnded(async () => void (await said(() => runExtract(["--project", config, "--out", join(root, "whole")])))))
+  writeFileSync(join(root, "p", "index.ts"), "//@ ensures __result >= 0\nexport const total = (xs: readonly number[]): number => xs.length\n")
+  last = (await withCheckerEnded(async () => void (await said(() => runExtract(["--project", config, "--out", join(root, "whole")]))))).map(lastThatMatters)
+  expect(last).toHaveLength(2)
 })
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -54,11 +55,11 @@ describe("a command whose TypeScript process was ended", () => {
     ["analyze", () => runAnalyzeCommand(["--root", REPO, "--project", config, "--out", join(out, "analyze.json"), "--lean-replay", "off"])],
   ]
   it.each(commands)("%s says so, ends with 5 and writes nothing", async (_name, run) => {
-    for (const at of [last, 2]) {
+    for (const [which, at] of last.flatMap((number, which) => [[which, number], [which, 2]] as const)) {
       rmSync(out, { recursive: true, force: true })
       mkdirSync(out)
       let result: Awaited<ReturnType<typeof said>> | undefined
-      await withCheckerEnded(async () => void (result = await said(run)), "SIGTERM", at)
+      await withCheckerEnded(async () => void (result = await said(run)), "SIGTERM", at, which)
       expect(result).toEqual({ code: 5, err: [LINE], out: [] })
       expect(readdirSync(out)).toEqual([])
     }
@@ -83,7 +84,7 @@ import { runVerify } from ${url("packages/cli/src/commands/verify.ts")}
 const toolchain = { id: "recorded:none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
 await withCheckerEnded(async () => {
   process.exit(await runVerify(${JSON.stringify(["--root", REPO, "--project", config, "--workspace", join(root, "both-ws"), "--report", join(root, "both.json")])}, { toolchain: () => (process.kill(process.pid, "SIGINT"), toolchain) }))
-}, "SIGINT", ${last})
+}, "SIGINT", ${last[0]})
 `,
     )
     const ended = spawnSync(process.execPath, ["--experimental-strip-types", script], { cwd: REPO, encoding: "utf8", timeout: 60_000 }) as { readonly status: number | null; readonly signal?: string | null; readonly stderr: string }

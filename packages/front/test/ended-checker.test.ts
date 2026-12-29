@@ -33,7 +33,7 @@ beforeAll(async () => {
   config = join(dir, "tsconfig.json")
   writeFileSync(config, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
   writeFileSync(join(dir, "index.ts"), "export const total = (xs: readonly number[]): number => xs.length\n")
-  last = lastThatMatters(await withCheckerEnded(extract))
+  last = lastThatMatters((await withCheckerEnded(extract))[0]!)
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -47,7 +47,7 @@ describe("an extraction whose TypeScript process was ended", () => {
   })
 
   it("asks once for a program, after the last question that matters", async () => {
-    const asked = await withCheckerEnded(extract)
+    const [asked] = (await withCheckerEnded(extract)) as [string[]]
     expect(asked.filter((method) => method === "echo")).toHaveLength(1)
     expect(asked.indexOf("echo")).toBe(last)
   })

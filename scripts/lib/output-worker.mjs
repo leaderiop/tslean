@@ -182,6 +182,11 @@ process.on("message", async (job) => {
   try {
     answer = await stages[stage](job)
   } catch (error) {
+    // No answer of the program, and the same words each time: with this process ended the job is asked once more, and never stored (T-P6-578).
+    if (error?.name === "CheckerEndedError") {
+      console.error(error.message)
+      process.exit(1)
+    }
     answer = failure(error)
   }
   process.send({ ...answer, code: [...loaded[stage]] })

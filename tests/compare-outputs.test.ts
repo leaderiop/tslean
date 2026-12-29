@@ -44,6 +44,7 @@ export async function extractProgram(tsconfig, { repoRoot, onLoaded }) {
   if (asked("throw")) throw new TypeError("no answer in " + repoRoot)
   if (asked("flaky")) throw new Error("process " + process.pid)
   if (asked("raise")) throw given("raise")
+  if (asked("ended")) throw Object.assign(new Error("ended from outside"), { name: "CheckerEndedError" })
   if (asked("alternate")) {
     // One error, then another one, on each side.
     appendFileSync(process.env.TMPDIR + "/asked", "x")
@@ -216,6 +217,7 @@ describe("what is reported", () => {
 
   it.each([
     ["dies", "die", 2, "front ends its process (its process ended with 7: )"],
+    ["had its TypeScript process ended", "ended", 2, "front ends its process (its process ended with 1: ended from outside)"],
     ["has an error of the translator beside its result", "defect", 2, 'translate gives an error of its own beside its result: Error {"name":"Error","message":"a defect"}'],
     ["has no end", "loop", 3, "front does not end within 0.5 s of processor time"],
     ["throws", "throw", 0, 'front throws TypeError {"name":"TypeError","message":"no answer in <root>"}'],

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
-import { SyntaxKind } from "./tsapi.ts"
+import { CheckerEndedError, SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
@@ -797,6 +797,8 @@ export async function attachSpecAnnotations(
           }
         })
       } catch (error) {
+        // The specs have a process of their own. When it was ended, no annotation is at fault, and the program without them is no result.
+        if (error instanceof CheckerEndedError) throw error
         for (const w of wrappers) {
           if (specs.get(w.fn)?.failed === true) continue
           fail(w.fn)

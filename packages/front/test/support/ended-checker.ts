@@ -29,17 +29,20 @@ export function questionsOf(process: CheckerProcess, before: (count: number) => 
   return asked
 }
 
-/** `use`, with the first checker process that it starts ended by `signal` ahead of its question number `at`. The signal goes to the child
- * that was started here, through its handle. Without `at` nothing is ended. Gives the questions that were asked. */
-export async function withCheckerEnded(use: () => unknown, signal?: Signal, at?: number): Promise<string[]> {
-  let asked: string[] | undefined
+/** `use`, with the checker process number `which` that it starts ended by `signal` ahead of its question number `at`. The signal goes to the
+ * child that was started here, through its handle. Without `at` nothing is ended. Gives the questions that each process was asked. */
+export async function withCheckerEnded(use: () => unknown, signal?: Signal, at?: number, which = 0): Promise<string[][]> {
+  const asked: string[][] = []
   startCheckersWith((_cwd, start) => {
     const process = start()
-    asked ??= questionsOf(process, (count) => {
-      if (signal === undefined || count !== at) return
-      channelOf(process).child.kill(signal)
-      nap(50)
-    })
+    const number = asked.length
+    asked.push(
+      questionsOf(process, (count) => {
+        if (signal === undefined || count !== at || number !== which) return
+        channelOf(process).child.kill(signal)
+        nap(50)
+      }),
+    )
     return process
   })
   try {
@@ -47,7 +50,7 @@ export async function withCheckerEnded(use: () => unknown, signal?: Signal, at?:
   } finally {
     startCheckersWith(undefined)
   }
-  return asked ?? []
+  return asked
 }
 
 /** The number of the last question whose answer a run uses: what comes after it only ends the process. */
