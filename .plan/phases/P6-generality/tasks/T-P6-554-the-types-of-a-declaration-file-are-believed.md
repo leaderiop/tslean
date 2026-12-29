@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/declared-types.ts"
   - ".plan/mutation-scope.json"
   - "vitest.config.ts"
+  - "tests/builtin-facts-guard.test.ts"
   - "scripts/lib/gate-rules.mjs"
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/expr.ts"
@@ -86,3 +87,14 @@ A declaration file can be older than its source, built with other options, or wr
 - **Recorded again**: 53 goldens with the manifest, 34 recordings, the DRT record (only the hashes of the modules differ), the verify report (pass, 941 theorems) and its digest. Place 2 changes some of them too, so they are made again after a rebase.
 - Mutants by hand: 17, all killed; four of them only after rows were added.
 - Checks at the head: `tsc` 0; the task's own checks and `affected-tests` exit 0, but for the three listed known failures. Run by hand: 69 files of the front (6,278 tests), 80 files that read the goldens or look at assumptions (3,892 tests) and 31 more (661 tests). In the 80 files 21 tests were red: 20 listed the entries of a program with a package, and are repaired (five files, 125 of 125); one, `lean-wall-reach`, read a file while it was still being written, and passed alone. Not run: the rest of the suites of the front, the translator and the CLI, and no full check (§9.2).
+
+### 2026-12-29T18:35Z · obj-O9 · review → review, the points of a868d9042a7000864
+- New head: f8adb712c on `tsl/T-P6-554`, seven commits after 60f10dc01.
+- **Types reached through refused declarations** (7 programs, and one with `g` in another module): the list follows what a kept declaration names, statement by statement, through refused ones too. Each is a row.
+- **A member that a package adds to a library type**: repaired, not filed. The list has the file when a type that a kept declaration rests on has such a member. Rows: 13 types, 15 values, the 5 keywords, a union that only a declaration file writes, two packages.
+- **Packages that ship sources**: a sentence in EL-COMP-007 §9.
+- **Two mistakes of mine, found and repaired before this head.** The first form of the repair (600d2aaa3) let a question that the checker cannot answer end the whole extraction: `merged-enum-refused-part` and `numeric-literal-range` threw. Now the entry lists every declaration file that the program has loaded in that case, and the program is extracted. And additions to `boolean` were missed, because the library's `Boolean` declares no `toString`.
+- **Price**: 77 of 734 programs, three more than before (`library-member-by-key`, `numeric-literal-range`, `own-nested-class-types/data`); no Lean text changes; no program throws. qadi: `effect@4.1.2` alone, no loop refused (counted at 600d2aaa3).
+- **For the reviewer to judge**: `tests/builtin-facts-guard.test.ts` has one more exemption, for the three names `toString`, `valueOf`, `hasOwnProperty`. They are asked of a type to find the interfaces it has its members from.
+- Mutants by hand on the new lines: all killed at the end. Those that lived at first got rows, or showed code without use, which is gone (three places).
+- Goldens, recordings, the DRT record, the verify report and its digest are made again. Checks at the head: `tsc` 0, the four own gates 0, `gate-readers` and `touches` 0. `affected-tests` exit 0 at 6dab43dad, with the three known failures of the qadi differential; after it only a test row and the exemption changed, and both files pass. The panic sweep passes (four files, 525 tests, the list of pairs with four more). Not run: a full check (§9.2). The complete suite of the front was stopped after 40 minutes at a load of 90; files changed under it. Its red tests: the panic sweep and the hygiene test (repaired, green since), three rows for `boolean` (repaired), and one test of `keyed-reads-of-the-project` over its 30 s, which passes alone (14 of 14).
