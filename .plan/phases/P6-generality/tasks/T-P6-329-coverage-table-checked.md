@@ -54,6 +54,7 @@ touches:
   - "spec/decisions/010-loop-lowering.md"
   - "spec/process/definitions-of-done.md"
   - "tests/gate-table.test.ts"
+  - "tests/source-rows-guard.test.ts"
   - "tests/step-lanes.test.ts"
 kpis: []
 adrs: []

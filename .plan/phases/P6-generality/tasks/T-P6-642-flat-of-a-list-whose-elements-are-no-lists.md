@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/flat-of-no-lists.test.ts"
   - "packages/translate/test/fixtures/flat-of-no-lists/**"
   - "packages/translate/test/recorded/**"
+  - "tests/import-layers-translate.test.ts"
   - "fixtures/README.md"
   - "vitest.config.ts"
 kpis: [TSL-C3]
