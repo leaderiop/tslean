@@ -21,6 +21,8 @@ The test part of the check of main fell from 27 to 15 minutes in the middle, and
 | Processor seconds | A gate runs a check that the same agent had run within six hours, mostly after a rebase and an edit | 57 % of the gates, 38 % of gates and checks of main together | [T-P6-620](../phases/P6-generality/tasks/T-P6-620-a-landing-pays-its-gate-once.md), new |
 | First answer | The tests' own time, not the start. Asking for one row does not help: 12.1 s against 12.4 s for a whole file | 97 % of vitest's time; the start is 1.3 s | [T-P6-621](../phases/P6-generality/tasks/T-P6-621-one-row-prepares-only-its-own-work.md), new |
 
+**The repeats of the gates are not waste.** T-P6-620 looked at the test files that ran again, on 29 December: for 92 % of their time, something that the file reads had changed. No check can be left out there. Fewer seconds per landing have to come from shorter files and from fewer files behind each change (T-P6-614, 517, 580).
+
 **T-P6-614 alone does not bring 3 minutes.** The files that ran in a middle check with records took 3,634 s together. With 8 at a time that is 7.6 min, even if they fill all places to the end. For 3 min it may be 1,440 s at most. What makes files run is a change of what they read. By share of the test time (one file can have several reasons, so this does not add up to 100 %): sources of `tsir` 27 %, of the front end 25 %, of `cli` 16 %, `scripts/lib` 15 %. T-P6-520 and T-P6-580 work on the second, T-P6-478 on a small part of the first.
 
 **In 10 of the 52 checks nothing was used again**, and they took 48 % of all test seconds of the checks. Five ran before the records of single files counted. Four were the daily check without reuse, which is wanted; it is repeated when it is red. One ran while the reuse was switched off. Two more used 4 files each: the first one with records, and 214a9c092, where new versions of installed packages had landed and every test must run.
@@ -67,7 +69,7 @@ Three numbers got worse or need a word:
 - **The processor has room, but not for twice as many.** With those 5 to 8 agents it was 44 % idle over ten minutes, and 32 % over the next ten (17 % at the lowest), with no check of main in the first ten. On 26 December 12 to 15 agents left 21 % idle.
 - **Memory has less room than it seems.** 48 to 65 GB of 93 GB were free, but 31 GB lay in swap.
 
-More agents would mostly wait for their own tests. What brings more work out of this machine is T-P6-620 and T-P6-614. The estimate of 26 December, twice the work with 24 agents, is neither shown nor refuted: 24 agents were never at work. These are twenty minutes of one noon; a new limit would need a longer measurement.
+More agents would mostly wait for their own tests. What brings more work out of this machine is shorter tests: T-P6-614, 517 and 580. The estimate of 26 December, twice the work with 24 agents, is neither shown nor refuted: 24 agents were never at work. These are twenty minutes of one noon; a new limit would need a longer measurement.
 
 ## How it was measured
 
