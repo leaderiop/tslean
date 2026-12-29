@@ -3,7 +3,7 @@ id: T-P6-599
 title: "A test, or a line of main, that a join or a rebase loses makes the gate red"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T04:23Z
 size: M
@@ -17,6 +17,9 @@ touches:
   - "tests/check-lost-tests.test.ts"
   - "tests/gate-table.test.ts"
   - ".plan/PROTOCOL.md"
+  - "scripts/check-lost-lines.mjs"
+  - "tests/check-lost-lines.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -145,3 +148,13 @@ for k,v in tally.items(): print(v,"lines deleted by",k)
 print(len(miss),"lines of main missing,",sum(tally.values()),"deleted by the commit on the author's own branch")
 ```
 - Next: obj-O7 takes it before T-P6-573 goes on.
+
+### 2026-12-29T04:35Z · obj-O7 · ready for review (branch `tsl/T-P6-599-lost-lines`)
+- Did: `scripts/check-lost-lines.mjs <task>...`, the first check `lost-lines` of the gate (about 9 s), so it judges one branch and a joined tree alike, and `gate-together.mjs` needs no change. It replaces the script above.
+- LOST: a line that main got after the first base of the task (sought by the task's number, reflogs included) and that the tree lacks. It is quiet only when it moved whole, or when its words and signs stand in order in at most four lines beside each other of what replaces it. BACK: a line that main deleted since, and that is there again. TESTS: a file or rows less than on main.
+- On purpose: `Removes-lines: <file> <hash>...` with a hash of each line, not one sum over all, since two branches of a join can change one file; `Removes-tests: <file> <rows>`. A line that is lost later is red again.
+- Known cases: 54dde4384 (the line `const reflect = ... === "Reflect"` of T-P6-455) is red and prints it; my broken stack of gate B is red with the three files, 0 of 4, 6 and 16 rows. Both stand as small copies in the tests, in the join and already on the branch, with a changed title too.
+- False alarms: of the last 28 landings on main 7 have a list, 75 lines in all; the longest is the joined landing of ten tasks (54852dab4), 53 lines in 10 files. Gate A: 38 lines, gate B: 30, against 72 and 156 without the rule for extended lines.
+- Not seen: a line of main that the tree has and that no longer does what it did, since other lines around it changed; a loss in a file that is made again; a task whose first commits git no longer knows (its base is then a later one); a commit whose title names no task.
+- Tests: 23 rows; 19 mistakes made by hand, 16 found at first, a row for each of the other three. check-plan, gate-table, gate-merge, gate-together, vitest-projects: green (381).
+- Next: an independent reviewer; it can land by itself.
