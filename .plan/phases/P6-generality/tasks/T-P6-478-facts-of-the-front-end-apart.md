@@ -3,7 +3,7 @@ id: T-P6-478
 title: "A fact that only the front end reads makes the tests of every other package run again"
 phase: P6
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -61,3 +61,6 @@ A new fact about a built-in that only the front end reads makes no test of `tran
 - **What the other tasks take of it:** nothing. T-P6-520 is on main as a shadow mode and skips nothing; the skipping (T-P6-580) is for tests that extract, and these do not load the front end. T-P6-604 is about faults of the runner. T-P6-614 is not on main; it makes the longest files shorter, not the number of files that run.
 - **Method:** the newest kept list of inputs of each test file on main (1,145 files, 672 of them read no source of the front end), and the files that each landing changed; commits at most 2 minutes apart are one landing. For the five landings everything under `packages/tsir/src/builtins` was taken out, more than the task would move, so this is an upper bound. No test was run.
 - **Limits:** the seconds are the shortest kept duration of each file, not processor time, which the records do not have; they are lower than those of the entry before this one, so compare the shares. The inputs are those of today, also for older landings. Runs of authors and reviewers are not counted. The entry before this one says 3.5 % since the 27th for 72 landings; that was an upper bound by another count.
+
+### 2026-12-29T18:12Z · obj-O7 · todo → dropped
+- **Decision:** coordinator, 2026-12-29: 0.3 % of the test time since 28 December. No code was written, and no task depends on it.

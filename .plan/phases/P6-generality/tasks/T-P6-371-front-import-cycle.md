@@ -4,7 +4,7 @@ title: "Break the import cycle of 19 files in the front end, and keep it broken"
 phase: P6
 lane: front
 status: claimed
-owner: obj-O2
+owner: obj-O7
 claimed_at: 2026-12-27T10:12Z
 size: M
 priority: critical-path
@@ -166,3 +166,9 @@ types ← ownership and adapters' facts ← lower ← module: one direction only
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T18:12Z · obj-O7 · taken over from obj-O2 (coordinator's order); still claimed
+- The slice of obj-O2 that had it does not run any more. Nothing of it is on main.
+- **What there is:** three commits, last on `tsl/T-P6-371-dry3` (23c40d566, of 29 December 09:26, on b620b75ed): declarations move to their layer by a script with their text unchanged; the recursions of the type mapper and of the lowering go through their contexts; the layers are a test, with ADR-EL-025. Older tries: `tsl/T-P6-371-dry`, `-dry2`, `-on-461`, `-on-499`, `-carry-try`.
+- **The amendments of 28 December stand:** the modules that came to the front end since it was filed are in `touches`; `collect.ts`, `map-type.ts` and `structural.ts` belong to T-P6-504 until that is on main.
+- **Waits** for T-P6-283 and T-P6-287, which change `object.ts` and `object-type.ts` (coordinator). Then the script runs again on that main.

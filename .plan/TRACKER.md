@@ -6,14 +6,14 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 196 |
+| `todo` | 195 |
 | `claimed` | 46 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 4 |
 | `done` | 877 |
-| `dropped` | 29 |
+| `dropped` | 30 |
 | **total** | **1168** |
 
 Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -844,7 +844,7 @@ Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-368](phases/P6-generality/tasks/T-P6-368-recorded-tsir-batch-5.md) | Move translator tests onto recorded TSIR, batch 5 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-368 |
 | [T-P6-369](phases/P6-generality/tasks/T-P6-369-recorded-tsir-batch-6.md) | Move translator tests onto recorded TSIR, batch 6 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-369 |
 | [T-P6-370](phases/P6-generality/tasks/T-P6-370-cli-drt-recorded-tsir.md) | CLI and DRT tests that only need TSIR read the recording | evidence | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-370 |
-| [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `claimed` | obj-O2 |
+| [T-P6-371](phases/P6-generality/tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | ★ | T-P6-361 |  | `claimed` | obj-O7 |
 | [T-P6-372](phases/P6-generality/tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | ★ | T-P6-360, T-P6-362 |  | `done` | obj-O2 |
 | [T-P6-373](phases/P6-generality/tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M |  | T-P6-371, T-P6-372 |  | `dropped` | — |
 | [T-P6-374](phases/P6-generality/tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | ★ | — |  | `done` | wf198-impl-T-P6-374 |
@@ -951,7 +951,7 @@ Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
 | [T-P6-476](phases/P6-generality/tasks/T-P6-476-a-chain-of-types-needs-no-stack.md) | A long chain of types that name each other ends in a stack overflow, or in 4 GB of comments | translate | M |  | T-P6-435, T-P6-475 |  | `done` | obj-O7 |
 | [T-P6-477](phases/P6-generality/tasks/T-P6-477-small-programs-share-the-library.md) | Every small program of a test pays for the check of TypeScript's own library, and for a checker process of its own | front | M | ★ | T-P6-393 |  | `done` | obj-O3-375 |
-| [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M |  | — |  | `todo` | — |
+| [T-P6-478](phases/P6-generality/tasks/T-P6-478-facts-of-the-front-end-apart.md) | A fact that only the front end reads makes the tests of every other package run again | front | M |  | — |  | `dropped` | — |
 | [T-P6-479](phases/P6-generality/tasks/T-P6-479-one-module-cache-for-one-gate.md) | Each test file that runs alone translates the same modules to JavaScript again; one gate does it once | process | M | ★ | T-P6-477 |  | `done` | obj-O3-375 |
 | [T-P6-480](phases/P6-generality/tasks/T-P6-480-data-files-the-gate-knows.md) | The gate knows no rule for the goldens and other data files, so one changed golden asks for every check | process | S |  | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-481](phases/P6-generality/tasks/T-P6-481-library-files-are-not-fetched.md) | Opening a project fetches the syntax tree of every library file and throws it away | front | S | ★ | T-P6-477 |  | `done` | obj-O3-375 |
