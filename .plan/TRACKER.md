@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 195 |
-| `claimed` | 49 |
+| `todo` | 194 |
+| `claimed` | 50 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1097,7 +1097,7 @@ Sizes: S = 555, M = 480, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-622](phases/P6-generality/tasks/T-P6-622-tests-that-ran-twice-or-for-nothing.md) | Three test files are green when they run alone, and ten ask only for the scripts that they load | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-624](phases/P6-generality/tasks/T-P6-624-the-age-of-a-file-by-the-clock-of-files.md) | Two stores of kept results measure the age of a file by the clock of the files, not by that of the process | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-625](phases/P6-generality/tasks/T-P6-625-a-server-that-ended-stops-the-generality-census.md) | the generality census stops when the TypeScript server of a library was ended, and writes no row for it | evidence | S |  | T-P6-602 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-626](phases/P6-generality/tasks/T-P6-626-the-report-names-files-of-another-module-form.md) | The DRT report names the files that Node runs as ES modules though the project says CommonJS | drt | S | ★ | T-P6-609 |  | `todo` | — |
+| [T-P6-626](phases/P6-generality/tasks/T-P6-626-the-report-names-files-of-another-module-form.md) | The DRT report names the files that Node runs as ES modules though the project says CommonJS | drt | S | ★ | T-P6-609 |  | `claimed` | obj-O1 |
 | [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `todo` | — |
 | [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `done` | obj-O7-rev-421 |

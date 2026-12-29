@@ -3,17 +3,26 @@ id: T-P6-626
 title: "The DRT report names the files that Node runs as ES modules though the project says CommonJS"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-29T23:16Z
 size: S
 priority: critical-path
 depends_on: [T-P6-609]
 human_gate: null
 touches:
   - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/tsir/src/goldens.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/pipeline/extract.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/src/commands/drt.ts"
-  - "packages/cli/test/written-export.test.ts"
+  - "packages/drt/test/module-form.test.ts"
+  - "packages/cli/test/drt-module-form.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/changes/CCR-EL-626.md"
 kpis: [TSL-S2]
