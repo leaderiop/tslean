@@ -3,9 +3,9 @@ id: T-P6-658
 title: "The arguments of a call are checked for optional fields in a time that grows with their number"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-29T23:17Z
 size: S
 priority: normal
 depends_on: [T-P6-652]

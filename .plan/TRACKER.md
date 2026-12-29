@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 194 |
-| `claimed` | 50 |
+| `todo` | 193 |
+| `claimed` | 51 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1129,7 +1129,7 @@ Sizes: S = 555, M = 480, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-655](phases/P6-generality/tasks/T-P6-655-the-killed-run-waits-for-its-trap.md) | The test of the killed run waits until its command ignores TERM, and says its first error | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `todo` | — |
 | [T-P6-657](phases/P6-generality/tasks/T-P6-657-members-of-a-derived-class-without-a-constructor-are-compared.md) | No comparison runs a member of a class that writes no constructor | drt | M |  | T-P6-610 |  | `claimed` | obj-O6 |
-| [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `todo` | — |
+| [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `claimed` | obj-O7 |
 | [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657 |  | `todo` | — |
 | [T-P6-660](phases/P6-generality/tasks/T-P6-660-two-nodes-of-different-files-are-never-one.md) | Two nodes of different files are never taken for one node | front | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-661](phases/P6-generality/tasks/T-P6-661-a-row-of-lean-compiled-files-takes-no-11-gib.md) | A row of lean-compiled-files makes no module that imports itself, which took Lean 11 GiB | process | S | ★ | T-P6-615 |  | `done` | obj-O2 |
