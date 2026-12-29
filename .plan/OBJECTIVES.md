@@ -112,6 +112,7 @@ Cases:
 - T-P6-577 — A row about the reuse has the reuse in the daily check too
 - T-P6-579 — The gate runs the tests of the reuse once more without it
 - T-P6-590 — The reader of imports misses no import that TypeScript sees (critical path)
+- T-P6-600 — An interrupted run answers when all that it was told to end has ended, not only its first process (critical path)
 - T-P6-378 — Measure the development speed again, and decide the number of agents
 - T-P6-379 — The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker
 - T-P6-383 — The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once
