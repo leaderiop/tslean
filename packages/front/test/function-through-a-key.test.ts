@@ -28,7 +28,7 @@ const restore = () => {
 }
 for (const [file, expected] of JSON.parse(process.argv[1])) {
   const program = await import(file)
-  try { program.evil(file, class { static n = 1 }) } catch {}
+  try { program.evil(file, class { static n = 1 }, Function.prototype) } catch {}
   // The import of the text that a program runs takes a moment, longer on a busy machine.
   for (let turn = 0; turn < 100 && (turn < 1 || program.read() !== expected); turn++) await new Promise((done) => setTimeout(done, 10))
   given.push(program.read())

@@ -247,6 +247,11 @@ describe("code on a built-in object can be called on Function", () => {
     expect(outcomes.filter((o) => o.decl === "v:a.ts#read" || o.decl === "v:a.ts#S").map((o) => o.status)).toEqual(["refused", "refused"])
     expect(program.diagnostics.map((d) => d.message).join("\n")).toMatch(/S holds module state .*(?:(?:puts code on a built-in object|it may build code at run time) \(a\.ts:|it uses `defineProperty` \(a\.ts:\S+, which decides which members an object shows)/)
   })
+  it("the refusal says that code was put on a built-in object, and where", async () => {
+    const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": stateAnd("(Object.prototype as any).valueOf = function (this: any) { return this }") }) })
+    const messages = program.diagnostics.map((d) => d.message).filter((m) => m.includes("S holds module state"))
+    expect(messages).toEqual([expect.stringMatching(/, and the model does not run that code: it puts code on a built-in object \(a\.ts:\d+:\d+\)\. Such code can get any object, the built-in Function too/)])
+  })
   it("a program that also builds code is refused for that: a change of the built-in would not help it", async () => {
     const both = "(Object.prototype as any).valueOf = function (this: any) { return this }; new Function(code)()"
     const { program } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": stateAnd(both) }) })

@@ -6,7 +6,8 @@ export interface Giver {
   readonly function: "yes" | "no"
   readonly why: string
   /** Bodies of `evil`. `box.d` inherits from a class and `box.p` is `Function.prototype`, both of type `object`; `run` calls a function
-   * with the text, `find` each function called Function. */
+   * with the text, `find` each function called Function. (`evil` is given `Function.prototype`: a program that takes it from a class and hands
+ * it on can change it, and is refused for that, T-P6-490. So what `getPrototypeOf` gives is only asked for its name.) */
   readonly programs?: Readonly<Record<string, string>>
 }
 
@@ -27,7 +28,7 @@ export const ACCEPTED: Readonly<Record<string, string>> = {
   aFunctionCalledGet: `const o = { get: (_: object, k: string): unknown => k }; run(o.get(box.d, c))`,
 }
 
-export const SETTING = `const box: { d: object; p: object } = { d: Object.create(C), p: Object.getPrototypeOf(C) }; const run = (f: unknown): void => { if (typeof f === "function") f(code)() }; const find = (fs: readonly unknown[]): void => { for (const f of fs) if (typeof f === "function" && f.name === "Fun" + "ction") f(code)() }; type P = { [k: string]: { value?: unknown } }; type U = { [k: string]: unknown }; `
+export const SETTING = `const box: { d: object; p: object } = { d: Object.create(C), p: ofFunction }; const run = (f: unknown): void => { if (typeof f === "function") f(code)() }; const find = (fs: readonly unknown[]): void => { for (const f of fs) if (typeof f === "function" && f.name === "Fun" + "ction") f(code)() }; type P = { [k: string]: { value?: unknown } }; type U = { [k: string]: unknown }; `
 
 const yes = (why: string, programs: Readonly<Record<string, string>>): Giver => ({ function: "yes", why, programs })
 const no = (why: string, programs?: Readonly<Record<string, string>>): Giver => ({ function: "no", why, ...(programs === undefined ? {} : { programs }) })
@@ -62,7 +63,7 @@ export const BUILT_INS: Readonly<Record<"Object" | "Reflect" | "JSON" | "Proxy",
     entries: no(ENUMERABLE, { prototype: `find(Object.entries(box.p).map(([, v]) => v))` }),
     fromEntries: no("an object of what it is given", { prototype: `find(Object.values(Object.fromEntries(Object.entries(box.p))))` }),
     groupBy: no("lists of what it is given", { key: `find(Object.values(Object.groupBy([1], () => c)))` }),
-    getPrototypeOf: no("the prototype: Function only of an async or a generator function's own class, which is code out of a text already", { instance: `find([Object.getPrototypeOf(box.d), Object.getPrototypeOf(box.p)])` }),
+    getPrototypeOf: no("the prototype: Function only of an async or a generator function's own class, which is code out of a text already", { instance: `run([box.d, box.p].some((o) => (Object.getPrototypeOf(o) as { name?: unknown } | null)?.name === "Function"))` }),
     create: no("a new object; what it inherits is read elsewhere"),
     defineProperty: yes("the object that it is given, with a hidden member made visible: then no \"no\" of this table holds for it", {
       aFlag: `Object.defineProperty(box.p, "constructor", { enumerable: true }); find(Object.values(box.p))`,
@@ -105,7 +106,7 @@ export const BUILT_INS: Readonly<Record<"Object" | "Reflect" | "JSON" | "Proxy",
       spread: `const xs: [object, string] = [box.d, c]; run(Reflect.get(...xs))`,
     }),
     getOwnPropertyDescriptor: yes("own members, enumerable or not", { value: `run(Reflect.getOwnPropertyDescriptor(box.p, c)!.value)` }),
-    getPrototypeOf: no("as that of Object", { instance: `find([Reflect.getPrototypeOf(box.d), Reflect.getPrototypeOf(box.p)])` }),
+    getPrototypeOf: no("as that of Object", { instance: `run([box.d, box.p].some((o) => (Reflect.getPrototypeOf(o) as { name?: unknown } | null)?.name === "Function"))` }),
     apply: no(CALLS), construct: no(CALLS),
     ownKeys: no(NAMES),
     defineProperty: yes("as `Object.defineProperty`", { aFlag: `Reflect.defineProperty(box.p, c, { enumerable: true }); find(Object.values(box.p))` }),

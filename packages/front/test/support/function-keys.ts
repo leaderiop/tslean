@@ -26,6 +26,7 @@ export const evil = (at: string): void => { const code = "import(" + JSON.string
 export const read = (): number => S.v
 `
 
+const programOnMembers = (body: string): string => program(SETTING + body).replace("evil = (at: string)", "evil = (at: string, _: unknown, ofFunction: object)")
 const NAME = 'const c: string = ["con", "structor"].join("")\n'
 const withoutName = (body: string): string => program(body).replace(NAME, "")
 
@@ -603,7 +604,7 @@ const inBox = (body: string): string => program(`const box: { d: D } = { d: C as
 
 /** T-P6-497: a "yes" of the table changes `S` and is refused, a "no" finds no Function and is accepted. */
 const given = (name: string, giver: Giver): readonly Program[] =>
-  rows(giver.programs ?? {}, (body) => program(SETTING + body), `${name}, ${giver.function}`, giver.function === "yes" ? 2 : 1, giver.function === "yes" ? "refused" : "extracted")
+  rows(giver.programs ?? {}, programOnMembers, `${name}, ${giver.function}`, giver.function === "yes" ? 2 : 1, giver.function === "yes" ? "refused" : "extracted")
 
 export const PROGRAMS: readonly Program[] = [
   ...rows(BUILDS, program, "Function", 2, "refused"),
@@ -632,7 +633,7 @@ export const PROGRAMS: readonly Program[] = [
   ...rows(GAPS, program, "false under the condition", 2, "conditional"),
   { name: "no Function, under the condition: a table of tables", text: program(TABLES), node: 1, status: "conditional" },
   ...rows(NOT_OWN, owned, "a key of Object.keys", 2, "refused"),
-  ...rows(ACCEPTED, (body) => program(SETTING + body), "read by a call, accepted", 1, "extracted"),
+  ...rows(ACCEPTED, programOnMembers, "read by a call, accepted", 1, "extracted"),
   ...Object.entries(BUILT_INS).flatMap(([owner, members]) => Object.entries(members).flatMap(([name, giver]) => given(`${owner}.${name}`, giver))),
   ...Object.entries(SYNTAX).flatMap(([name, giver]) => given(name, giver)),
 ]

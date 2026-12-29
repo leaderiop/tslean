@@ -563,7 +563,7 @@ describe("the declarations that use a member", () => {
 })
 
 describe("a checker that fails to answer one question", () => {
-  const LINES = ["(x: number) => Math.max(x, 1)", "() => N", "() => new Map<string, number>()", "(d: Date) => d.getTime()", "(x: number) => x"]
+  const LINES = ["(x: number) => Math.max(x, 1)", "() => N", "() => new Map<string, number>()", "(d: Date) => d.getTime()", "(x: number) => x", "(s: string) => parseInt(s, 10)"]
   const text = `const N = Math.max(1, 2)\n${LINES.map(declared).join("")}export {}\n`
   const PACKAGE = {
     "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "types": "index.d.ts" }',
@@ -598,6 +598,8 @@ describe("a checker that fails to answer one question", () => {
   it.each([
     ["a name and a package", 'import { run } from "pkg"\nconst m: any = Math; m.max = () => 7\nrun(Map)', { f0: "refused", f1: "refused", f2: "assumed" }],
     ["an object that is not shown", "export const put = (o: Date): void => { (o as any).getTime = () => 1 }", { f3: "assumed" }],
+    ["a name of the global object", "(globalThis as any).parseInt = 1", { f5: "refused" }],
+    ["code behind another name", "const all: any = globalThis; const p = all.Date.prototype; p.mine = function (this: any) { this.v = 2 }", {}],
     ["code on a prototype", "(Date.prototype as any).mine = function (this: any) { this.v = 2 }", {}],
   ])("leaves out nothing that is said with it, whichever question it is: %s", (_, writes, expected) => {
     const whole = saidOf(writes, -1)
