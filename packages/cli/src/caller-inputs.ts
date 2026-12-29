@@ -13,7 +13,7 @@ import { servicesOf } from "@ts-lean/translate"
 import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 
 export const CALLERS_ID = "c:callers"
-export const CALLERS_KIND = "caller-input"
+export const CALLERS_KIND = "caller-input" as const
 export const CALLERS_STATEMENT =
   "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
 
