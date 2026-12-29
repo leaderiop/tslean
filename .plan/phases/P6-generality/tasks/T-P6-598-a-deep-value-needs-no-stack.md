@@ -3,7 +3,7 @@ id: T-P6-598
 title: "A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-29T03:22Z
 size: M
@@ -78,3 +78,14 @@ The comparison with Node takes a value whatever its depth, on Node 22 as on Node
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T04:55Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-598-deep-values`, head 921f0dd1e. `messageerror` on both sides of the worker ends the call at once (`tsrunner.ts`). The codec, `fromJson`, `toJson`, `resolveShared`, `valueText`, the numbering and `cmp` are `Walk`s; `textOf` and `jsonText` write a text without a stack. What Node cannot pass on is `node-stack`; what Lean writes as a bare `null` at its own limit of 10,000 levels is the new outside reason `lean-depth`. EL-COMP-009 §7.4 and §8.1, EL-BEH-006, CCR-EL-598.
+- Acceptance: `build` and `chain` at 700, 900, 1,100, 1,500, 1,900, 3,000 and 10,000 with the real oracle, 4 cases each, on Node 26.13.0 and 22.23.1: each agrees or is outside with its reason; 0 divergences, 0 harness, each under 0.7 s. `reported-value.test.ts` is green on 22.23.1.
+- Cost: `drt --profile pr --jobs 1` over the corpus, 4 alternating pairs: 39.6 s of processor time on main, 41.1 s here (+3.7 %); the same bytes in `pr.json` and `divergences.json`. Measured before the last two commits, which change the listener of a lost answer, a comment and tests.
+- Tests at low weight. Node 26: 28 drt files 659 of 660 (the red row expected the codec to fail on a deep sample; corrected, its file 50 of 50), 9 more drt files 157, 13 tsir files 283, 11 of translate and cli 234, 8 guards 182. Node 22.23.1: 7 of 8 files green; `tsrunner.test.ts` has 20 red rows, the same 20 by name on main (d344b8551).
+- Probes: the recursion put back at each `deeper`: all that recurse are red; ten that a value enters once stay green. 14 mistakes by hand, all red; "no listener for a lost answer" is red by the time limit of the run.
+- Tree: bb8fc9cca48240e42e220670ffb275a5e149882a; base 5f5fc15b0.
+- Not run: the pinned Node 22.22.0, whole suites, `pnpm check` (sentinel). `spec-changes --check` misses only the row that the landing makes.
+- Open: (1) on Node 22.23.1 a fault that a timer raises is listed twice, on main too: the 20 rows above; no task filed. (2) `erasedIn`, `recordParts` and `bigintPaths` look 64 levels deep, as before: an instance or an undeclared field below that is not seen. (3) A request deeper than Lean's 10,000 levels is outside, not compared.
+- Next: a review by another agent.

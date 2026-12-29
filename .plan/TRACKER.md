@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 203 |
-| `claimed` | 34 |
+| `claimed` | 33 |
 | `in-progress` | 7 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 12 |
+| `review` | 13 |
 | `done` | 826 |
 | `dropped` | 28 |
 | **total** | **1125** |
@@ -1070,7 +1070,7 @@ Sizes: S = 518, M = 452, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `todo` | — |
 | [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `todo` | — |
 | [T-P6-597](phases/P6-generality/tasks/T-P6-597-results-that-are-records-compared.md) | A function whose result is a record is compared with Node by its value, not only for whether it throws | drt | S |  | T-P6-573 |  | `todo` | — |
-| [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `claimed` | obj-O2 |
+| [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `review` | obj-O2 |
 | [T-P6-599](phases/P6-generality/tasks/T-P6-599-no-test-is-lost-in-a-join.md) | A test, or a line of main, that a join or a rebase loses makes the gate red | process | M | ★ | — |  | `in-progress` | obj-O7 |
 | [T-P6-600](phases/P6-generality/tasks/T-P6-600-the-answer-waits-for-the-whole-tree.md) | An interrupted run answers when all that it was told to end has ended, not only its first process | process | S | ★ | T-P6-589 |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-601](phases/P6-generality/tasks/T-P6-601-a-plan-push-runs-the-plan-checks.md) | On GitHub a push that changes only task files runs the plan checks, not the whole check | process | S |  | — |  | `claimed` | obj-O3-rev-409 |
