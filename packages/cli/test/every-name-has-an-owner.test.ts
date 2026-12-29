@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest"
 import { buildSourceMap, translate } from "@ts-lean/translate"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import { recordedPrograms } from "../../translate/test/support/recorded-programs.ts"
-import { runCommand } from "../../../tests/support/run-command.mjs"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { JUDGE } from "../src/lean/judge.ts"
 import { indexMaps, unknownNames } from "../src/pipeline/locate.ts"
 import type { SourceIndex } from "../src/pipeline/locate.ts"
-import { ENV, REPO, removeScratch, runCli, tempDir } from "./support/verify-run.ts"
+import { REPO, removeScratch, runCli, tempDir } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
 /* T-P6-635: a theorem that rests on a name of no declaration of the program is not PROVEN. So whatever Lean can name in a generated file
@@ -16,6 +16,7 @@ import type { Report } from "./support/verify-run.ts"
  * program, and from Lean's own list of what it made of two of them. */
 
 removeScratch()
+const lean = processToolchain(resolveLake())
 
 /** A declaration of a generated file, and its name with the marks of quotation. */
 const DECLARATION = /^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|nonrec|partial|unsafe|scoped|local)\s+)*(theorem|lemma|def|abbrev|instance|structure|inductive|class|opaque|axiom)\b\s*((?:«[^»]*»|[^\s«:({[])*)/
@@ -41,7 +42,7 @@ describe("every name that Lean can give of a generated file", () => {
       const translation = translate(modules)
       const paths = [...translation.modules.keys()]
       const maps = paths.map((path) => buildSourceMap(translation, path, { refused: [] }))
-      const index = indexMaps(maps, new Map([...translation.modules].map(([path, { lean }]) => [path, lean])))
+      const index = indexMaps(maps, new Map([...translation.modules].map(([path, module]) => [path, module.lean])))
       for (const name of maps.flatMap((map) => map.made ?? [])) made.add(name)
       for (const [file, text] of Object.entries(translation.files)) {
         // The programs that are compared with Node are not in the library that a proof imports.
@@ -62,21 +63,20 @@ describe("every name that Lean can give of a generated file", () => {
 
   /** Each constant of the library `root` that was built in `workspace`, by what it is: also what Lean made for itself. */
   function constantsOf(workspace: string, root: string): readonly (readonly [kind: string, name: string])[] {
-    const file = join(tempDir("tsl-names-"), "Names.lean")
-    writeFileSync(file, `import Lean
-open Lean
-def main (args : List String) : IO Unit := do
-  initSearchPath (← findSysroot) ((← IO.getEnv "LEAN_PATH").getD "" |> System.SearchPath.parse)
-  let root := args[0]!.toName
-  let env ← importModules #[{ module := root }] {}
+    const text = `#eval TslInspect.reporting fun report => do
+  let root := ${JSON.stringify(root)}.toName
+  let env ← TslInspect.libraries #[root]
   for (n, ci) in env.constants.toList do
     if let some i := env.getModuleIdxFor? n then
       if root.isPrefixOf env.header.moduleNames[i.toNat]! then
-        IO.println s!"{match ci with | .inductInfo _ => "inductive" | .ctorInfo _ => "constructor" | .recInfo _ => "recursor" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque" | _ => "definition"}\\t{n}"
-`)
-    const run = runCommand(resolveLake().path, ["env", "lean", "--run", file, root], { cwd: workspace, env: ENV, limitMs: 300_000 })
-    expect(run.code, run.stdout + run.stderr).toBe(0)
-    return run.stdout.trimEnd().split("\n").map((line) => line.split("\t") as unknown as readonly [string, string])
+        report s!"NAME {match ci with | .inductInfo _ => "inductive" | .ctorInfo _ => "constructor" | .recInfo _ => "recursor" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque" | _ => "definition"} {n}"
+`
+    const run = lean.inspect(workspace, { name: "names", file: "Names.lean", text, library: JUDGE })
+    expect([run.exit, run.diagnostics], run.lines.join("\n")).toEqual([0, []])
+    return run.report!.filter((line) => line.startsWith("NAME ")).map((line) => {
+      const [, kind, name] = /^NAME (\w+) (.+)$/.exec(line)!
+      return [kind!, name!]
+    })
   }
   const indexOf = (folder: string): SourceIndex => {
     const below = (at: string): readonly string[] => readdirSync(join(folder, at), { withFileTypes: true }).flatMap((each) => (each.isDirectory() ? (each.name === ".lake" ? [] : below(join(at, each.name))) : [join(at, each.name)]))
@@ -92,7 +92,6 @@ def main (args : List String) : IO Unit := do
   }
 
   it("the same of what Lean made of the corpus: constructors, recursors, matchers, equations, instances", { timeout: 900_000 }, () => {
-    const lean = processToolchain(resolveLake())
     expect(lean.build(REPO, ["TsLeanCorpus"]).exit).toBe(0)
     const constants = constantsOf(REPO, "TsLeanCorpus")
     expect(constants.length).toBeGreaterThan(3000)
@@ -113,7 +112,7 @@ def main (args : List String) : IO Unit := do
     expect(unknownIn(constants, index)).toEqual([])
     expect(constants.filter(([, name]) => index.made.has(name.replaceAll(".", "\0"))).length).toBeGreaterThan(20)
 
-    const about = [...index.byId.values()].filter(({ kind }) => kind !== "type").map(({ lean }) => lean)
+    const about = [...index.byId.values()].filter(({ kind }) => kind !== "type").map((entry) => entry.lean)
     mkdirSync(proofs)
     writeFileSync(join(proofs, "P.lean"), `import TsLeanProject\n${about.map((name, i) => `theorem P.t${i} : @${name} = @${name} := rfl`).join("\n")}\n`)
     const second = verify("--proofs", "P", "--proof-dir", proofs)
