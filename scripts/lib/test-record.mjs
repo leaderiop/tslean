@@ -794,6 +794,10 @@ const PATIENCE_MS = 5_000
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
  * interrupted check exits right after it. The answer is never green then, and comes when what was told to end has ended too. `limitMs` and `kill`: other ones, for the tests.
+ * @param {string} command
+ * @param {readonly string[]} args
+ * @param {Omit<import("node:child_process").ExecFileOptions, "signal"> & { signal?: AbortSignal | undefined, limitMs?: number, kill?: (pid: number) => ReadonlyMap<number, string | null | undefined> }} options
+ * @returns {Promise<{ status: number, output: string, memory: number }>}
  */
 export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill = killTree, ...options }) =>
   new Promise((resolve) => {

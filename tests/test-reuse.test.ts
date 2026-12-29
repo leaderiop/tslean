@@ -350,7 +350,7 @@ describe.runIf(linux)("the end of a command", () => {
   }
 
   it("a command that has ended is not signalled, since its number can be that of another program; the answer does not wait for what holds the output", async () => {
-    const [own, held] = ["own", "held"].map((name) => path.join(dir, name))
+    const [own, held] = [path.join(dir, "own"), path.join(dir, "held")]
     const interrupt = new AbortController()
     const { killed, answer } = command(`
       const { spawn } = require("node:child_process"), { writeFileSync } = require("node:fs")
@@ -376,7 +376,7 @@ describe.runIf(linux)("the end of a command", () => {
     ["does not wait for another program that has the number now", () => "1", true],
     ["does not wait for ever", startOf, true],
   ])("the answer %s", async (_, start, goesOn) => {
-    const [own, below] = ["own", "below"].map((name) => path.join(dir, name))
+    const [own, below] = [path.join(dir, "own"), path.join(dir, "below")]
     const interrupt = new AbortController()
     let pid = 0
     // Our way to kill leaves the process below alone: it ends later, as a large one does.
@@ -530,7 +530,7 @@ if (how === "one more") it("one more", () => {})
       return start({ fresh: "--fresh", loadNow })
     }
     /** LEAF was red in the whole run, and another file for a real reason; `then` comes before LEAF runs again. */
-    const judged = async ({ load = BUSY as number, during = undefined as [number, number] | undefined, leaf = RED as Parameters<typeof green>[0][string] | null, then = () => {} }) => {
+    const judged = async ({ load = BUSY as number, during = undefined as [number, number] | undefined, leaf = RED as NonNullable<Parameters<typeof green>[0]>[string] | null, then = () => {} }) => {
       const { settle } = await whole(() => load)
       const now = Date.now()
       then()

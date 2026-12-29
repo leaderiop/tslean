@@ -7,6 +7,5 @@
   "tests/step-record.test.ts": 1,
   "tests/test-record.test.ts": 44,
   "tests/test-reuse-modules.test.ts": 2,
-  "tests/test-reuse.test.ts": 6,
   "tests/tsl-census-e2e.test.ts": 20
 }

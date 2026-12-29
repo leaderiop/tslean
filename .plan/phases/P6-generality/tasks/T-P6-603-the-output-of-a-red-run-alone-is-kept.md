@@ -67,3 +67,8 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 - **`tests/test-record.test.ts`:** the import in the text of the made-up tests is back as it was.
 - **Mistakes planted, 9 more, all found:** one output or the folder without a limit; only the beginning kept; the sizes not added up; the file or the folder open to all; not kept ends the check; written over; the number not looked at.
 - **Commands:** `test-record`, `test-reuse` and `gate-readers.test.ts` on the head that stands on the repaired T-P6-595; the static steps on the commit.
+
+### 2026-12-29T22:04Z · obj-O7 · rebased, and the type errors of one test file
+- **Rebased** onto T-P6-595 on main. In `test-reuse.mjs` main had changed the same lines (T-P6-580: a file whose extractions do not say runs again; the time of a file). Both stand: the whole output is kept for the red run, and the time and the loads are those of that run, not of the runs after it.
+- **Types:** the 6 errors of `tests/test-reuse.test.ts` are gone from `tests/type-errors-open.json`. `finished` (`test-record.mjs`) says what it takes and gives. A comment and tests only.
+- **Commands:** `node scripts/check-test-types.mjs` ok, 9 files open with 130 errors; `test-reuse`, `test-record`, `gate-readers` and `shadow-extractions.test.ts` 358 of 358.
