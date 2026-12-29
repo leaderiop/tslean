@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/index.ts"
   - "packages/front/src/specs.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/ended-checker.test.ts"
   - "packages/front/test/support/ended-checker.ts"
   - "packages/front/test/support/kept-checker.ts"
