@@ -11,13 +11,15 @@ priority: critical-path
 depends_on: [T-P6-614]
 human_gate: null
 touches:
-  - "packages/cli/src/lean/judge-build.ts"
+  - "packages/cli/src/lean/judge.ts"
   - "packages/cli/src/lean/compiled.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/lean-compiled-files.test.ts"
+  - "spec/changes/CCR-EL-629.md"
   - "spec/components/013-tsl-report.md"
 kpis: []
 adrs: []
+ccr: CCR-EL-629
 evidence: []
 ---
 
