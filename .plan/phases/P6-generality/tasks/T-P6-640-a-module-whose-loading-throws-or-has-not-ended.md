@@ -11,12 +11,24 @@ priority: critical-path
 depends_on: [T-P6-554]
 human_gate: null
 touches:
-  - "packages/front/src/module-loads.ts"
+  - "packages/front/src/held-early.ts"
+  - "packages/front/src/lower/load-order.ts"
+  - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/extract.ts"
-  - "packages/front/test/module-loads.test.ts"
+  - "packages/front/test/held-early.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/cli/src/commands/verify.ts"
-  - "packages/cli/test/module-loads-report.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/translate/test/recorded/**"
+  - "tests/record-tsir.test.ts"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - ".plan/mutation-scope.json"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-640.md"
 kpis: [TSL-S2]

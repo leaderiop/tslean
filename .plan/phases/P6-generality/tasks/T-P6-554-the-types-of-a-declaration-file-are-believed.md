@@ -19,6 +19,7 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/declared-types.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/tsir/src/goldens.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/src/commands/verify.ts"
