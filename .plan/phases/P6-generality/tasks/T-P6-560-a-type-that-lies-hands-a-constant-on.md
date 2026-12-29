@@ -39,6 +39,8 @@ touches:
   - "vitest.config.ts"
   - "packages/translate/test/recorded/**"
   - ".plan/mutation-scope.json"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/test/claims.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
