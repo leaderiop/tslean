@@ -19,6 +19,8 @@ touches:
   - "packages/front/test/specification-text.test.ts"
   - "packages/front/test/comments-and-checker-panic.test.ts"
   - "packages/front/test/mutation-specs-effects-specs.test.ts"
+  - "packages/front/test/alias-chains.test.ts"
+  - "packages/front/test/support/annotations-in.ts"
   - "packages/front/test/fixtures/specification-text/**"
   - "fixtures/README.md"
   - ".plan/mutation-scope.json"
