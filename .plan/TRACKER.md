@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 204 |
-| `claimed` | 32 |
-| `in-progress` | 7 |
+| `claimed` | 31 |
+| `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 15 |
-| `done` | 827 |
+| `done` | 830 |
 | `dropped` | 28 |
 | **total** | **1128** |
 
@@ -945,7 +945,7 @@ Sizes: S = 520, M = 453, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-469](phases/P6-generality/tasks/T-P6-469-what-a-statement-does-not-show.md) | A reader of the report sees what a PROVEN does not cover: a caller that passes other values than the declared types, a function that Node never confirmed, and an instance of the proof library that the statement does not show | process | M |  | T-P6-465 |  | `done` | obj-O9 |
 | [T-P6-470](phases/P6-generality/tasks/T-P6-470-the-solver-keeps-its-memory.md) | `analyze` takes 8 GB for 100 small functions: the memory of a retired solver is never given back | smt | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-471](phases/P6-generality/tasks/T-P6-471-stacked-branches-land-together.md) | One gate for several branches takes a branch that stands on another of them for a conflict as soon as main has moved, and then judges the rest for an hour | process | S | ★ | T-P6-443 |  | `done` | obj-O3-375 |
-| [T-P6-472](phases/P6-generality/tasks/T-P6-472-the-build-of-a-proof-library-is-shut-off.md) | The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find | process | L | ★ | T-P6-465, T-P6-513, T-P6-515 |  | `claimed` | obj-O1 |
+| [T-P6-472](phases/P6-generality/tasks/T-P6-472-the-build-of-a-proof-library-is-shut-off.md) | The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find | process | L | ★ | T-P6-465, T-P6-513, T-P6-515 |  | `done` | obj-O1 |
 | [T-P6-473](phases/P6-generality/tasks/T-P6-473-a-name-that-looks-like-another.md) | A name or a text in a printed statement that looks like another one shows which characters it has | process | S |  | T-P6-469 |  | `done` | obj-O9 |
 | [T-P6-474](phases/P6-generality/tasks/T-P6-474-compiled-files-are-read-behind-a-wall.md) | The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved | process | L | ★ | T-P6-472 |  | `todo` | — |
 | [T-P6-475](phases/P6-generality/tasks/T-P6-475-a-check-that-fills-the-memory-is-unknown.md) | A check that fills the memory of the solver ends the whole program: it is unknown, and the rest goes on | smt | S |  | T-P6-470 |  | `done` | obj-O7 |
@@ -964,7 +964,7 @@ Sizes: S = 520, M = 453, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `claimed` | obj-O5 |
-| [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472, T-P6-515 |  | `in-progress` | obj-O1 |
+| [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472, T-P6-515 |  | `done` | obj-O1 |
 | [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `todo` | — |
 | [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `done` | obj-O3-rev-409 |
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `done` | obj-O1-rev-262 |
@@ -1060,7 +1060,7 @@ Sizes: S = 520, M = 453, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498 |  | `review` | obj-O6 |
 | [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `done` | obj-O2 |
 | [T-P6-587](phases/P6-generality/tasks/T-P6-587-large-test-files-never-meet.md) | A test file starts only when its known memory fits beside those that run, so the large ones never meet | process | M |  | T-P6-479, T-P6-583 |  | `claimed` | obj-O2 |
-| [T-P6-588](phases/P6-generality/tasks/T-P6-588-lake-is-the-first-process-behind-the-wall.md) | Lake is the first process behind the wall, so nothing writes any more once its end is told | process | S | ★ | T-P6-472 |  | `in-progress` | obj-O1 |
+| [T-P6-588](phases/P6-generality/tasks/T-P6-588-lake-is-the-first-process-behind-the-wall.md) | Lake is the first process behind the wall, so nothing writes any more once its end is told | process | S | ★ | T-P6-472 |  | `done` | obj-O1 |
 | [T-P6-589](phases/P6-generality/tasks/T-P6-589-a-record-goes-before-the-run.md) | A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only | process | M | ★ | — |  | `claimed` | obj-O3-rev-409 |
 | [T-P6-590](phases/P6-generality/tasks/T-P6-590-the-import-reader-misses-no-import.md) | The reader of imports misses no import that TypeScript sees | process | S | ★ | — |  | `claimed` | obj-O3-375 |
 | [T-P6-591](phases/P6-generality/tasks/T-P6-591-open-security-notices.md) | The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean | process | S | ★ | — |  | `review` | obj-O7-rev-421 |
