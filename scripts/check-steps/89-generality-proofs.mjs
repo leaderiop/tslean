@@ -47,7 +47,12 @@ export const inputs = {
 /** The work root of a run: one subdirectory per library, removed before its verify. */
 export const WORK_DIR = ".tmp/check-89-generality-proofs"
 
-/** The verify jobs for the libraries under `proofDir` (absolute), and the problems that stop the step before any run. */
+/** The rows by the name of their directory.
+ * @typedef {Readonly<Record<string, Readonly<{ lib: string, tsconfig: string }>>>} Table */
+
+/** The verify jobs for the libraries under `proofDir` (absolute), and the problems that stop the step before any run.
+ * @param {string} proofDir @param {Table} [table]
+ * @returns {{ jobs: { name: string, lib: string, tsconfig: string, dir: string }[], problems: string[] }} */
 export function plan(proofDir, table = LIBRARIES) {
   const problems = []
   const jobs = []
@@ -118,7 +123,8 @@ export function verifyArgv(job, root, work) {
 }
 
 /** Options are injectable for tests/generality-proofs-step.test.ts: `proofDir` (absolute) points at a probe copy,
- * `workDir` (absolute) at a scratch directory, `log` collects the step's own lines. */
+ * `workDir` (absolute) at a scratch directory, `log` collects the step's own lines.
+ * @param {{ root?: string, proofDir?: string, table?: Table, workDir?: string, spawn?: (command: string, args: string[], options: { cwd: string, stdio?: import("node:child_process").StdioOptions }) => { status: number | null, error?: Error | undefined }, log?: (line: string) => unknown }} [options] */
 export function run({ root = REPO_ROOT, proofDir = path.join(root, PROOF_ROOT), table = LIBRARIES, workDir = path.join(root, WORK_DIR), spawn = spawnSync, log = (line) => console.error(line) } = {}) {
   const { jobs, problems } = plan(proofDir, table)
   if (problems.length > 0) {

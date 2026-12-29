@@ -37,6 +37,8 @@ function shortIn(folder, statfs, minFree) {
  * What is short, or null. The folder of the run is not the only one: programs write to /tmp whatever TMPDIR says.
  * `TSL_MIN_FREE_GB` is another amount of space, as in scripts/run-check.mjs; 0 asks for none. When it cannot be told, that is the answer:
  * whoever asks starts nothing, and does not end like a red test.
+ * @param {{ folders?: readonly string[], statfs?: (folder: string) => { bsize: number, blocks: number, bavail: number, files: number, ffree: number }, env?: Record<string, string | undefined> }} [options]
+ * @returns {string | null}
  */
 export function noRoom({ folders = [os.tmpdir(), "/tmp"], statfs = statfsSync, env = process.env } = {}) {
   const unknown = (why) => `it cannot be told whether there is room for temporary files, nothing was started: ${why}`

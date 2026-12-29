@@ -346,6 +346,8 @@ function measureLibraries(libraries) {
     return groups.get(key)
   }
   const codeRows = new Map()
+  /** The row of a refused project ends after `problem`.
+   * @type {{ name: string, project: string, problem: string | null, declarations?: number, extracted?: number, tslC3?: import("../../packages/cli/src/tsl-c3.ts").TslC3 | null, realmReliance?: import("../../packages/cli/src/tsl-c3.ts").RealmReliance, verifyAgrees?: boolean | null, unattributedDiagnostics?: number, translation?: { values: Record<string, number>, types: Record<string, number>, valueRate: number } | null, [figure: string]: unknown }[]} */
   const libraryRows = []
   const namesByLib = new Map()
   const totals = { declarations: 0, extracted: 0, typeOnly: 0, reexport: 0, refused: 0, values: { extracted: 0, emitted: 0, refused: 0 }, types: { typeOnly: 0, emitted: 0, refused: 0 } }
@@ -569,7 +571,7 @@ export function typeInputOf(lib, group) {
  * both fail {@link censusViolations}.
  *
  * @param {object} input
- * @param {readonly object[]} input.libraries  the measurements (see measureLibraries), each with
+ * @param {readonly { name: string, [measured: string]: unknown }[]} input.libraries  the measurements (see measureLibraries), each with
  *   `typeInput: {compilerOptions, tscErrors}` and, for a refused project, `projectErrors: {code}[]`
  * @param {{scored: readonly string[], controls: readonly string[]}} input.groups
  * @param {object} input.header  identification fields copied to the document

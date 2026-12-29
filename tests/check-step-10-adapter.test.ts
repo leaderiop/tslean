@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { present } from "./support/present.ts"
 import { loadPlan, main as checkPlanMain, STATUS_ORDER, validatePlan } from "../scripts/check-plan.mjs"
 import { run } from "../scripts/check-steps/10-plan-lint.mjs"
 import { defaultGit, defaultRunNode } from "../scripts/lib/plan-lint-spawn.mjs"
@@ -65,7 +66,7 @@ function scratchRepo(name: string, from?: string): string {
 /** Break one task with a status the loader's own STATUS_ORDER does not contain, and confirm the loader rejects it. */
 function breakOneTask(root: string): void {
   const dir = path.join(root, ".tasks", "epics", "TRK", "tasks")
-  const file = path.join(dir, readdirSync(dir).filter((name) => name.endsWith(".md")).sort()[0])
+  const file = path.join(dir, present(readdirSync(dir).filter((name) => name.endsWith(".md")).sort()[0]))
   const invalid = `${STATUS_ORDER.join("-")}-not-a-status`
   const text = readFileSync(file, "utf8")
   const next = text.replace(/^status: .*$/m, `status: ${invalid}`)

@@ -81,7 +81,8 @@ function scratchRepo(dir) {
   }
 }
 
-/** What a replay printed of each module it lost: the line of the module and the indented stderr of its worker below it. */
+/** What a replay printed of each module it lost: the line of the module and the indented stderr of its worker below it.
+ * @param {string} stdout @returns {string[]} */
 export const degradedOf = (stdout) => stdout.match(/^.* degraded \(.*(?:\n {4}.*)*/gm)?.flatMap((entry) => entry.split("\n")) ?? []
 
 function moduleDelta(committed, replay) {

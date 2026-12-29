@@ -7,6 +7,7 @@ import * as builtinIds from "../scripts/check-builtin-ids.mjs"
 import { assembledStats, catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, ownerAliasFindings, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
 import { builtinRef } from "../packages/tsir/src/builtins/ref.ts"
 import { run as runStep83, title as step83Title } from "../scripts/check-steps/83-builtin-ids.mjs"
+import { present } from "./support/present.ts"
 
 const REPO = resolve(import.meta.dirname, "..")
 const FRONT_FILE = "packages/front/src/registry/index.ts"
@@ -687,11 +688,11 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       expect(n1, name).toBeGreaterThan(tokens / 4)
       expect(n1, name).toBeLessThan(tokens * 6)
       // doubling the input at most about doubles the work, quadrupling at most about quadruples it
-      expect(n2 / n1, `${name}: 2n / n`).toBeLessThan(2.5)
-      expect(n4 / n1, `${name}: 4n / n`).toBeLessThan(5)
+      expect(present(n2) / present(n1), `${name}: 2n / n`).toBeLessThan(2.5)
+      expect(present(n4) / present(n1), `${name}: 4n / n`).toBeLessThan(5)
     }
     // the work per token does not grow with the nesting depth either: 6000 levels cost no more per token than 1500
-    const per = (n: number) => assembledStats(shapes['nested "a" + ('](n)).steps / n
+    const per = (n: number) => assembledStats(present(shapes['nested "a" + ('])(n)).steps / n
     expect(per(6000) / per(1500)).toBeLessThan(1.5)
   })
 

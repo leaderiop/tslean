@@ -24,6 +24,7 @@ import yaml from "js-yaml"
 import { afterEach, describe, expect, it } from "vitest"
 import { HEARTBEAT_FORMAT, STALE_DAYS } from "../scripts/mutation-runner.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const WORKFLOW = path.join(REPO, ".github/workflows/nightly.yml")
@@ -42,14 +43,14 @@ describe("nightly.yml: shape", () => {
     expect(Object.keys(wf.on).sort()).toEqual(["schedule", "workflow_dispatch"])
     const schedule = wf.on.schedule as Array<{ cron: string }>
     expect(schedule).toHaveLength(1)
-    expect(schedule[0].cron.split(" ")).toHaveLength(5)
+    expect(present(schedule[0]).cron.split(" ")).toHaveLength(5)
     expect(wf.permissions).toEqual({ contents: "read" })
     expect(Object.keys(wf.jobs).sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "record", "ts-canary"])
     for (const [name, job] of Object.entries(wf.jobs)) expect(job["timeout-minutes"], `${name} has no timeout`).toBeTypeOf("number")
   })
 
   it("the DRT job runs the nightly profile (>= 10^6 cases, TSL-S3) with a recorded seed and uploads its report", () => {
-    const job = workflow().jobs.drt
+    const job = present(workflow().jobs.drt)
     const text = runText(job)
     expect(text).toMatch(/pnpm ts-lean drt --profile nightly\b/)
     expect(text).toMatch(/--seed "?\$SEED"?/)
@@ -59,9 +60,9 @@ describe("nightly.yml: shape", () => {
 
   it("each canary job runs its script and fails on a `skipped` result (network is expected in CI)", () => {
     const jobs = workflow().jobs
-    expect(runText(jobs["ts-canary"])).toMatch(/sh scripts\/ts-canary\.sh\b/)
-    expect(runText(jobs["lean-canary"])).toMatch(/sh scripts\/lean-canary\.sh\b/)
-    for (const name of ["ts-canary", "lean-canary"]) expect(runText(jobs[name]), name).toMatch(/grep -qF ": skipped \(" [a-z-]+\.log/)
+    expect(runText(present(jobs["ts-canary"]))).toMatch(/sh scripts\/ts-canary\.sh\b/)
+    expect(runText(present(jobs["lean-canary"]))).toMatch(/sh scripts\/lean-canary\.sh\b/)
+    for (const name of ["ts-canary", "lean-canary"]) expect(runText(present(jobs[name])), name).toMatch(/grep -qF ": skipped \(" [a-z-]+\.log/)
   })
 
   it("each canary step, run with a stub canary, fails on a skip or a break and passes a measured result", () => {
@@ -79,7 +80,7 @@ describe("nightly.yml: shape", () => {
       ["canary: build fail", 1, 1],
     ]
     for (const name of ["ts-canary", "lean-canary"]) {
-      const step = workflow().jobs[name].steps.find((candidate) => candidate.run?.includes(`scripts/${name}.sh`))
+      const step = present(workflow().jobs[name]).steps.find((candidate) => candidate.run?.includes(`scripts/${name}.sh`))
       if (step?.run === undefined) throw new Error(`no ${name} step`)
       for (const [line, exit, expected] of cases) {
         const result = runCommand("bash", ["-e", "-c", step.run], { cwd: bin, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, CANARY_EXIT: String(exit) } })
@@ -92,7 +93,7 @@ describe("nightly.yml: shape", () => {
     const bin = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-known-"))
     temps.push(bin)
     writeFileSync(path.join(bin, "sh"), '#!/bin/bash\nprintf "%s\\n" "$CANARY_LINE"\n', { mode: 0o755 })
-    const run = workflow().jobs[name].steps.find((step) => step.id === "canary")?.run ?? ""
+    const run = present(workflow().jobs[name]).steps.find((step) => step.id === "canary")?.run ?? ""
     const step = (line: string) => {
       writeFileSync(path.join(bin, "outputs"), "")
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, GITHUB_OUTPUT: path.join(bin, "outputs") }
@@ -106,7 +107,7 @@ describe("nightly.yml: shape", () => {
   })
 
   it("the record job runs after every other job, also when one failed", () => {
-    const job = workflow().jobs.record
+    const job = present(workflow().jobs.record)
     expect([...(job.needs ?? [])].sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "ts-canary"])
     expect(job.if).toBe("${{ always() }}")
   })
@@ -114,7 +115,7 @@ describe("nightly.yml: shape", () => {
 
 describe("nightly.yml: the mutation job is a runner liveness check only (D-15)", () => {
   it("fetches mutation-ledger and never runs Stryker or step 65's TSL_MUTATION modes", () => {
-    const job = workflow().jobs["mutation-liveness"]
+    const job = present(workflow().jobs["mutation-liveness"])
     const text = runText(job)
     expect(text).toMatch(/git fetch --no-tags origin \+refs\/heads\/mutation-ledger:refs\/heads\/mutation-ledger/)
     // No Stryker entry point: the CLI, the core API, the ledger's run/attest functions, the runner's run command,
@@ -124,8 +125,8 @@ describe("nightly.yml: the mutation job is a runner liveness check only (D-15)",
   })
 
   it("the liveness script imports only the runner's read-only liveness check (scripts/mutation-runner.mjs)", () => {
-    const run = workflow().jobs["mutation-liveness"].steps.find((step) => step.id === "liveness")?.run ?? ""
-    const imported = [...run.matchAll(/^\s*import \{([^}]*)\} from "([^"]+)"/gm)].flatMap(([, names, from]) => names.split(",").map((name) => `${from}#${name.trim()}`)).sort()
+    const run = present(workflow().jobs["mutation-liveness"]).steps.find((step) => step.id === "liveness")?.run ?? ""
+    const imported = [...run.matchAll(/^\s*import \{([^}]*)\} from "([^"]+)"/gm)].flatMap(([, names, from]) => present(names).split(",").map((name) => `${from}#${name.trim()}`)).sort()
     expect(imported).toEqual(["./scripts/lib/check-profile.mjs#MUTATION_DEFERRED", "./scripts/mutation-runner.mjs#liveness", "node:fs#appendFileSync"].sort())
     expect(run).not.toMatch(/execFileSync|spawn/)
   })
@@ -185,7 +186,7 @@ function fixtureLedger(attestations: Array<{ pkg: string; date: string; scope?: 
  * scripts/lib/check-profile.mjs that says whether mutation testing is deferred. By default it is not: the state after D-21.
  */
 function liveness(ledgerRoot: string, { deferred = false } = {}): { status: number | null; out: string; note: string } {
-  const step = workflow().jobs["mutation-liveness"].steps.find((candidate) => candidate.id === "liveness")
+  const step = present(workflow().jobs["mutation-liveness"]).steps.find((candidate) => candidate.id === "liveness")
   if (step?.run === undefined) throw new Error("no liveness step")
   const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-profile-"))
   temps.push(dir)
@@ -365,7 +366,7 @@ describe("nightly.yml: the liveness step accepts the runner's heartbeat (T-P4-16
 
 /** Runs the record step's own `run` script (extracted from the YAML) in bash, as GitHub would, with the given job results. */
 function record(env: Record<string, string>): { status: number | null; out: string; summary: string } {
-  const step = workflow().jobs.record.steps.find((candidate) => candidate.run?.includes("verdict="))
+  const step = present(workflow().jobs.record).steps.find((candidate) => candidate.run?.includes("verdict="))
   if (step?.run === undefined) throw new Error("no record step")
   const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-record-"))
   temps.push(dir)

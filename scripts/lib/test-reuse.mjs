@@ -184,6 +184,17 @@ export async function eachOf(items, jobs, work) {
  *   calls that run red, for whatever reason; `excused` that every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
  *
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
+ *
+ * @typedef {{ passed: number, failed: number, skipped: number }} Counts
+ * @param {{
+ *   root: string, directory: string | null, jobs: number, env?: NodeJS.ProcessEnv, select?: (file: string, project: string) => boolean, fresh?: string | null,
+ *   ofMain?: boolean, always?: Set<string>, signal?: AbortSignal, now?: number, log?: (line: string) => unknown, sayMs?: number, loadNow?: () => number,
+ *   declared?: typeof DECLARED, kills?: () => { group: string, count: number } | null, leastForModules?: number,
+ * }} options
+ * @returns {Promise<{
+ *   vitest: string[] | null, env: Record<string, string>, reused: Map<string, Counts>, alone: Map<string, Counts>,
+ *   settle: (results: Map<string, { green: boolean, counts: Counts }> | null, how?: { excused?: boolean, red?: boolean }) => Promise<string[]>,
+ * }>}
  */
 export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit

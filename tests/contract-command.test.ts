@@ -30,9 +30,10 @@ interface ContractReport {
     witnesses: ReadonlyArray<{ present: boolean }>
     linked: boolean
   }>
+  readonly diagnostics: ReadonlyArray<string>
 }
 
-const contractOn = (fixture: string): { code: number; report?: ContractReport } => {
+const contractOn = (fixture: string): { code: number; report: ContractReport | undefined } => {
   const { code, stdout } = runCommand("node", [...CLI, "contract", fixture])
   return { code, report: code === 0 || stdout !== "" ? (JSON.parse(stdout) as ContractReport) : undefined }
 }

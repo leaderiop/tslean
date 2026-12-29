@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { openQadi } from "../scripts/lib/qadi-snapshot.mjs"
 import { childrenOf } from "../packages/drt/test/support/children.ts"
 import { LIMIT_MS, outputOf, runCommand } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 /**
  * T-TRK-29 (D-01, finding T29). Every census run reads ONE pinned qadi commit, exported from the checkout's git
@@ -473,7 +474,7 @@ describe("an interrupted census writes nothing and leaves no export (T-TRK-29)",
     const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]
     const snapshot = openQadi({ repoRoot: path.join(scratch, "sig-repo"), env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })
     expect(snapshot.kind).toBe("pinned")
-    expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]).toEqual([before[0] + 1, before[1] + 1])
+    expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]).toEqual([present(before[0]) + 1, present(before[1]) + 1])
     if (snapshot.kind !== "skipped") snapshot.dispose()
     expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]).toEqual(before)
   })

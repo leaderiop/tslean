@@ -210,6 +210,9 @@ function explicitRoot(srcDir) {
   return root
 }
 
+/** The commit pinned, or the sources that the caller or `QADI_SRC` names (see the top of this file).
+ * @param {{ repoRoot: string, env?: NodeJS.ProcessEnv, qadiSrcOverride?: string }} [options]
+ * @returns {{ kind: "skipped", reason: string } | { kind: "explicit", root: string, srcDir: string, sha: string | null, notes: string[], dispose(): void } | { kind: "pinned", root: string, srcDir: string, sha: string, tree: string, notes: string[], dispose(): void }} */
 export function openQadi({ repoRoot, env = process.env, qadiSrcOverride } = {}) {
   const explicitSrc = qadiSrcOverride ?? env.QADI_SRC
   if (explicitSrc !== undefined && explicitSrc !== "") {

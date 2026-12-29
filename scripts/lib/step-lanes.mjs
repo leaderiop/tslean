@@ -53,7 +53,10 @@ export async function runApart(file) {
   }
 }
 
-/** The test files with a test that ran and that a full check found green: from a record, alone, or in vitest. `flakes`: every red one was green when it ran again alone. */
+/** @typedef {{ passed: number, failed: number, skipped: number }} Counts */
+
+/** The test files with a test that ran and that a full check found green: from a record, alone, or in vitest. `flakes`: every red one was green when it ran again alone.
+ * @param {{ reused: Map<string, Counts>, alone: Map<string, Counts>, results: Map<string, { green: boolean, counts: Counts }>, flakes?: boolean }} seen */
 export const greenFiles = ({ reused, alone, results, flakes = false }) =>
   new Set([...reused, ...alone, ...[...results].filter(([, { green }]) => green || flakes).map(([file, { counts }]) => [file, counts])].filter(([, { passed }]) => passed > 0).map(([file]) => file))
 

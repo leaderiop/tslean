@@ -186,6 +186,11 @@ const fmtLoad = (load) => (Math.round(load * 100) / 100).toString()
  *   vitest    (pkg, root, filters) => vitest JSON report | null: one run of the mutation-run config of `pkg`
  *   runSuite  (pkg, root) => report | null                    runAlone (pkg, file, pattern, root) => report | null
  *   loadavg   () => the 1-minute load                         log      (line) => void
+ * @param {{
+ *   root?: string, budgets?: unknown, loadavg?: () => number, log?: (line: string) => unknown,
+ *   vitest?: (pkg: string, root: string, filters: string[]) => unknown,
+ *   runSuite?: (pkg: string, root: string) => unknown, runAlone?: (pkg: string, file: string, pattern: string, root: string) => unknown,
+ * }} [options]
  */
 export async function run({
   root = process.cwd(),

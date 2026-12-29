@@ -24,6 +24,7 @@ import {
 import { checkedFilesOf } from "../scripts/tsl-census-generality.mjs"
 import { realmReliance, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
 import { outputOf } from "./support/run-command.mjs"
+import { present } from "./support/present.ts"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -34,11 +35,12 @@ const extracted = (decl: string, file: string, start: number) => ({ decl, status
 const diag = (code: string, message: string, file: string, start: number, category = "error") => ({ code, category, message, span: { file, start } })
 
 /** The T-P6-02 tests measure one group: every library scored (the group split has its own tests below). */
-const gc = ({ libraries, header }: { libraries: { name: string }[]; header: object }) => generalityCensus({ libraries, header, groups: { scored: libraries.map((l) => l.name), controls: [] } })
+const gc = ({ libraries, header }: { libraries: { name: string; [measured: string]: unknown }[]; header: object }) => generalityCensus({ libraries, header, groups: { scored: libraries.map((l) => l.name), controls: [] } })
 
 type Outcome = { decl: string; status: string }
 type Translated = { id: string; status: string }
 type Reliance = { decl: string; assumption: string }
+type Row = Parameters<typeof reportDeclarations>[1][number] & { translation: { status: string }; build: string }
 
 /**
  * What `ts-lean verify --project` reports for a library whose build passes
@@ -49,9 +51,9 @@ type Reliance = { decl: string; assumption: string }
  * those rows (a getter, so a test that edits them keeps it in step), and
  * `printedRealm` its `verify: realm reliances` line for `reliances` (T-P6-59).
  */
-function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: object[] = [], reliances: readonly Reliance[] = []) {
+function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: Row[] = [], reliances: readonly Reliance[] = []) {
   const tr = new Map(translation.map((t) => [t.id, t.status]))
-  const row = (id: string, extraction: string, status: string | undefined) => ({
+  const row = (id: string, extraction: string, status: string | undefined): Row => ({
     id,
     extraction: { status: extraction },
     translation: { status: status === "emitted" ? "translated" : status === "refused" ? "refused" : extraction === "refused" ? "not-reached" : "missing" },
@@ -223,8 +225,8 @@ describe("generalityCensus", () => {
     const [a, b] = census.libraries
     // a@1: f is extracted, translated and built; g is extracted but refused by the translator, so it does not count (H-15 item 3).
     expect(a).toMatchObject({ declarations: 5, extracted: 2, refused: 3, tslC3: { endToEnd: 1, declarations: 5, rate: 0.2 }, verifyAgrees: true })
-    expect(a.tslC3.values).toEqual({ declarations: 5, extracted: 2, translated: 1, endToEnd: 1, frontRefused: 3, translatorRefused: 1 })
-    expect(a.translation).toMatchObject({ values: { extracted: 2, emitted: 1, refused: 1 }, valueRate: 0.5 })
+    expect(present(present(a).tslC3).values).toEqual({ declarations: 5, extracted: 2, translated: 1, endToEnd: 1, frontRefused: 3, translatorRefused: 1 })
+    expect(present(a).translation).toMatchObject({ values: { extracted: 2, emitted: 1, refused: 1 }, valueRate: 0.5 })
     expect(b).toMatchObject({ declarations: 3, extracted: 1, tslC3: { endToEnd: 1, declarations: 3, rate: 0.3333 } })
     expect(census.summary).toMatchObject({ declarations: 8, extracted: 3, tslC3: { endToEnd: 2, declarations: 8, rate: 0.25 }, endToEndLibraries: 2, valueTranslationRate: 0.6667 })
     expect(census.summary).not.toHaveProperty("extractionRate")
@@ -249,7 +251,7 @@ describe("generalityCensus", () => {
     expect(byKey.get("TSL-E502 its initialiser calls an external library operation that has no model")).toMatchObject({ stage: "translate", class: "construct" })
     expect(census.gaps.some((g: { class: string }) => g.class === "idiom")).toBe(false)
     // A diagnostic outside every refused declaration is counted, and its declaration is unattributed.
-    expect(census.libraries[0].unattributedDiagnostics).toBe(1)
+    expect(present(census.libraries[0]).unattributedDiagnostics).toBe(1)
   })
 
   it("ranks construct gaps by declarations, then breadth, then diagnostics, then code", () => {
@@ -353,7 +355,7 @@ describe("generalityCensus", () => {
         diagnostics: [diag("TSL-E208", REGEX, "src/c.ts", 15)],
       })
     const doc = gc({ libraries: [nested("x@1"), nested("y@2")], header: {} })
-    expect(doc.gaps[0].examples).toEqual({ "x@1": { decl: "v:src/c.ts#C.m", message: REGEX }, "y@2": { decl: "v:src/c.ts#C.m", message: REGEX } })
+    expect(present(doc.gaps[0]).examples).toEqual({ "x@1": { decl: "v:src/c.ts#C.m", message: REGEX }, "y@2": { decl: "v:src/c.ts#C.m", message: REGEX } })
   })
 
   it("renders the three gap tables, each with its rows, and marks an empty one", () => {
@@ -398,7 +400,7 @@ describe("TSL-C3 counting definition (H-15)", () => {
 
   it("re-exports are not in the denominator, and type-only outcomes are a line of their own", () => {
     const doc = one(verifyOf(outcomes, translation))
-    const [row] = doc.libraries
+    const row = present(doc.libraries[0])
     // 8 outcomes, 2 re-exports: the denominator is 6 (values f, g, x; types T, U, C), never 8.
     expect(row).toMatchObject({ declarations: 8, reexport: 2, verifyAgrees: true })
     expect(row.tslC3).toEqual({
@@ -423,11 +425,11 @@ describe("TSL-C3 counting definition (H-15)", () => {
     at("v:h.ts#f").build = "missing"
     at("t:h.ts#T").translation.status = "refused"
     at("t:h.ts#T").build = "not-reached"
-    expect(one(v).libraries[0].tslC3).toMatchObject({ declarations: 6, endToEnd: 1, values: { endToEnd: 1, translated: 2 }, types: { endToEnd: 0, translated: 0 } })
+    expect(present(one(v).libraries[0]).tslC3).toMatchObject({ declarations: 6, endToEnd: 1, values: { endToEnd: 1, translated: 2 }, types: { endToEnd: 0, translated: 0 } })
     // A failed build determines nothing: no declaration of the library counts.
     const failed = verifyOf(outcomes, translation)
     for (const d of failed.declarations) if (d.build === "built") d.build = "not-determined"
-    expect(one(failed).libraries[0].tslC3).toMatchObject({ declarations: 6, endToEnd: 0, rate: 0 })
+    expect(present(one(failed).libraries[0]).tslC3).toMatchObject({ declarations: 6, endToEnd: 0, rate: 0 })
   })
 
   it("agrees with verify's own count, where a synthesized type is not a declaration (the compare-versions 1/21 vs 7/21 split)", () => {
@@ -536,12 +538,12 @@ describe("the realm-reliance column (T-P6-59)", () => {
   ]
   const translation = ["six", "many", "none", "eight"].map((n) => ({ id: `v:r.ts#${n}`, kind: "function", status: "emitted" }))
   const measured = (realmReliances: Reliance[]) => lib("r@1", { outcomes, diagnostics: [], translation, realmReliances })
-  const doc = (l: object) => generalityCensus({ libraries: [l as { name: string }], groups: { scored: ["r@1"], controls: [] }, header: {} })
+  const doc = (l: { name: string; [measured: string]: unknown }) => generalityCensus({ libraries: [l], groups: { scored: ["r@1"], controls: [] }, header: {} })
   const figure = "3/4 (realm.6: 1, realm.7: 1, realm.8: 2)"
 
   it("counts declarations, not reliances: once per realm and once in the total, over the extracted values", () => {
     const census = doc(measured(reliances))
-    expect(census.libraries[0].realmReliance).toEqual({ extracted: 4, reliant: 3, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 2 } })
+    expect(present(census.libraries[0]).realmReliance).toEqual({ extracted: 4, reliant: 3, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 2 } })
     expect(census.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
     expect(censusViolations(census)).toEqual([])
     const report = renderGeneralityReport(census).split("\n")
@@ -555,8 +557,8 @@ describe("the realm-reliance column (T-P6-59)", () => {
 
   it("adds the column and never moves the score: the TSL-C3 count is the same with and without reliances", () => {
     const [withThem, without] = [doc(measured(reliances)), doc(measured([]))]
-    expect(without.libraries[0].realmReliance).toMatchObject({ extracted: 4, reliant: 0 })
-    expect(withThem.libraries[0].tslC3).toEqual(without.libraries[0].tslC3)
+    expect(present(without.libraries[0]).realmReliance).toMatchObject({ extracted: 4, reliant: 0 })
+    expect(present(withThem.libraries[0]).tslC3).toEqual(present(without.libraries[0]).tslC3)
     expect(withThem.summary).toEqual(without.summary)
   })
 
@@ -660,7 +662,7 @@ describe("groups: scored vs controls (membership is data)", () => {
     expect(renderGeneralityReport(d)).toContain("Controls line: **2 declarations extracted from unchecked input** (expected 0 declarations extracted from unchecked input (D-13 §7)): FAILS.")
     const jsScored = withInput(lib("s@1", { outcomes: [extracted("v:src/a.js#f", "src/a.js", 0)], diagnostics: [] }), { strict: true, allowJs: true })
     const e = generalityCensus({ libraries: [jsScored, controlLib], groups, header: {} })
-    expect(e.typeInput.find((t: { name: string }) => t.name === "s@1").uncheckedExtracted).toBe(1)
+    expect(present(e.typeInput.find((t: { name: string }) => t.name === "s@1")).uncheckedExtracted).toBe(1)
     expect(e.controls).toMatchObject({ uncheckedExtracted: 0, holds: true })
   })
 })

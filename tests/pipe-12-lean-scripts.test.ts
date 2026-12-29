@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { measureE2e } from "../scripts/tsl-census-e2e.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { present } from "./support/present.ts"
 import { runCommand } from "./support/run-command.mjs"
 import { withLean } from "../packages/cli/test/support/fake-lake.ts"
 
@@ -155,14 +156,14 @@ describe("tsl-census-e2e: lake build --no-build through the port", () => {
 
   it("asks lake about every generated module in the workspace, and a module whose build fails is `failed`, never `built`", async () => {
     const clean = await measure({})
-    const built = statuses((await clean.result).census)
+    const built = statuses(present((await clean.result).census))
     const names = Object.keys(built)
     expect(names).toHaveLength(3)
     expect(new Set(Object.values(built))).toEqual(new Set(["built"]))
     expect(lines(clean.log).sort()).toEqual(names.map((lean) => `${clean.workspace} build --no-build ${lean}`).sort())
     for (const fails of names) {
       const r = await measure({ fails })
-      expect(statuses((await r.result).census), fails).toEqual({ ...built, [fails]: "failed" })
+      expect(statuses(present((await r.result).census)), fails).toEqual({ ...built, [fails]: "failed" })
     }
   })
   it("a lake that cannot run is an error, not a module that is not built", async () => {

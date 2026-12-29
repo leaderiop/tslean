@@ -40,7 +40,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 /** The generator's argv (after `node`), run from the repository root. */
 export const CENSUS_ARGV = Object.freeze(["scripts/tsl-census.mjs", "--corpus", "generality", "--check"])
 
-/** `spawn` is injectable for tests/census-generality-fresh.test.ts (the default is the real `spawnSync`). */
+/** `spawn` is injectable for tests/census-generality-fresh.test.ts (the default is the real `spawnSync`).
+ * @param {{ spawn?: (command: string, args: string[], options: { cwd: string, stdio?: import("node:child_process").StdioOptions }) => { status: number | null, error?: Error | undefined } }} [options] */
 export function run({ spawn = spawnSync } = {}) {
   const result = spawn(process.execPath, [...CENSUS_ARGV], { cwd: REPO_ROOT, stdio: ["ignore", "inherit", "inherit"] })
   if (result.error !== undefined) throw result.error

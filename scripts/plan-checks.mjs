@@ -12,7 +12,8 @@ import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { PLAN_READERS } from "./lib/gate-rules.mjs"
 
-/** The commands; `tasks` are those of a branch, null on `main`. */
+/** The commands; `tasks` are those of a branch, null on `main`.
+ * @param {readonly string[] | null} [tasks] */
 export const planChecks = (tasks = null) => [
   ["node", "scripts/check-plan.mjs", ...(tasks === null ? ["--check-trackers"] : ["--touches-diff", ...tasks])],
   ["npx", "vitest", "run", ...PLAN_READERS],

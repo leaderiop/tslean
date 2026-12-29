@@ -492,7 +492,8 @@ const partsText = (parts) => Object.entries(parts).map(([name, value]) => `${nam
 /** The names of the parts that are not the same in two texts of `sharedPart`. */
 export const changedParts = (before, after) => after.split("\n").filter((line) => !before.split("\n").includes(line)).map((line) => `the ${line.split(" ")[0]}`)
 
-/** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time. */
+/** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time.
+ * @returns {[file: string, text: string | null][]} */
 export const settingsOf = (tree) => sharedSettings(tree).map((file) => [file, tree.text(file)])
 
 /** Characters of the mark of one input. */

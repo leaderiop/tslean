@@ -21,7 +21,7 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
-type Assertion = { ancestorTitles: string[]; title: string; duration?: number; status?: string }
+type Assertion = { ancestorTitles: string[]; title: string; duration?: number | undefined; status?: string }
 type Report = { testResults: { name: string; assertionResults: Assertion[] }[] }
 
 /** A vitest JSON report: one entry per test file (absolute name, as vitest writes it), tests as [describe…, title, ms]. */

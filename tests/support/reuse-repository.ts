@@ -133,7 +133,7 @@ export const start = async (options: Options = {}) => {
 export const names = (part: Map<string, unknown> | string[] | null) => (part === null ? null : [...(part instanceof Map ? part.keys() : part)].sort())
 export const shape = ({ vitest, reused, alone }: Awaited<ReturnType<typeof start>>) => ({ vitest: names(vitest), reused: names(reused), alone: names(alone) })
 /** What vitest would say when every file is green, with the changes of a row. */
-export const green = (over: Record<string, { green?: boolean; counts?: Record<string, number>; during?: number[] } | undefined> = {}) =>
+export const green = (over: Record<string, { green?: boolean; counts?: { passed: number; failed: number; skipped: number }; during?: number[] } | undefined> = {}) =>
   new Map(ALL.filter((file) => !(file in over) || over[file] !== undefined).map((file) => [file, { green: true, counts: { passed: 1, failed: 0, skipped: 0 }, ...over[file] }]))
 
 /** The row begins after a first run of every file: the repository has built, and the records are there. */

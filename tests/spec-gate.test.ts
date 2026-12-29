@@ -28,7 +28,7 @@ interface CheckReport {
   readonly diagnostics: ReadonlyArray<string>
 }
 
-const checkWith = (proofText: string): { code: number; report?: CheckReport; stderr: string } => {
+const checkWith = (proofText: string): { code: number; report: CheckReport | undefined; stderr: string } => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-gate-"))
   const proofPath = path.join(dir, "Probe.lean")
   fs.writeFileSync(proofPath, proofText)
