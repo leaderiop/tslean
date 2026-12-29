@@ -14,6 +14,11 @@ import { holdsPrimitiveOnly, isTypeDiagnostic, mayHoldDate, optionPayload } from
 
 /* Type assertions and `!`. */
 
+/** What the entry of a cast assumes of the program: a sentence that a program can make false (T-P6-311). */
+const CAST_NOTE = "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
+/** `as const` asserts nothing: the literal has the type of what is written there. */
+const CONST_NOTE = "no assumption, a note: `as const` gives the value the type of what is written there"
+
 export function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; type: Node }
   const inner = lowerExpr(ctx, view.expression)
@@ -36,7 +41,7 @@ export function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   if (intoDate || (mayHoldDate(ctx, mapped) && !mayHoldDate(ctx, inner.type) && !holdsPrimitiveOnly(ctx, inner.type))) {
     return refuseExpr(ctx, "TSL-E305", node, "a cast into `Date` of a value that is not a `Date`: realm assumption 7 speaks of ES-lib `Date` values only (spec 007 §10)")
   }
-  const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")
+  const assumption = freshAssumption(ctx, node, "cast", isConstAssertion(ctx, node) ? CONST_NOTE : CAST_NOTE)
   return { k: "assumeCast", arg: inner, to: mapped, assumption, type: mapped, span: ctxSpan(ctx, node) }
 }
 
@@ -44,7 +49,7 @@ export function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
   const operand = underNonNull(node)
   const inner = lowerExpr(ctx, operand)
   if (isDiagnostic(inner)) return inner
-  const assumption = freshAssumption(ctx, node, "nonNull", "`!` non-null assertion recorded for TSL-S4")
+  const assumption = freshAssumption(ctx, node, "nonNull", "the value before the `!` is assumed to be neither `null` nor `undefined`: nothing checks it, neither the compiler nor the program when it runs")
   const nonNull = mapType(ctx.types, typeAtHandle(ctx, node), node, 0)
   const mapped = placeReadType(ctx, node, "code" in nonNull ? { refusal: nonNull } : { type: nonNull }, isTypeDiagnostic(inner.type) ? undefined : declaredRead(inner.type, false))
   const asserted = (arg: TsirExpr, to: TsirType): TsirExpr => ({ k: "assumeCast", arg, to, assumption, type: to, span: ctxSpan(ctx, node) })

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { DECLARED_TYPES_ID, familyOf, isModuleWide, isOfTheProgram, namedBy, UNREAD_DEBUGGER_ID } from "../assumption-families.ts"
 import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
 import type { ModelFault, ModelStop } from "../model-stops.ts"
 import type { ModuleSourceMap, SourceMapEntry, SourceOperation } from "@ts-lean/translate"
@@ -385,40 +386,19 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** A module-wide assumption, `a:realm.<n>`, `a:files.1` (T-P6-546), `a:declared-types.1` (T-P6-554) or `a:unread-code.debugger` (T-P6-521): every module carries it, and it is located nowhere. Every other
- * assumption is one trust point of one module, `a:realm.4.<name>` included. */
-const MODULE_WIDE_ID = /^a:(?:realm\.\d+|(?:files|declared-types)\.1|unread-code\.debugger)$/
-const UNREAD_DEBUGGER_ID = "a:unread-code.debugger"
+/** Every entry is of a family that the table has, so that a program is known which makes its text false (T-P6-311). */
+function familyProblems(report: Record<string, unknown>): string[] {
+  return (Array.isArray(report.assumptions) ? report.assumptions : []).flatMap((a: { readonly id?: unknown; readonly kind?: unknown } | null, i) =>
+    familyOf(String(a?.id), String(a?.kind)) === undefined ? [`report.assumptions[${i}].id: no family of assumptions has ${String(a?.id)} (${String(a?.kind)})`] : [])
+}
 
-/** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
-const DECLARED_TYPES_ID = "a:declared-types.1"
-
-/** That entry lists every file, and no other entry has files. */
+/** The entry on the types of declaration files lists every file, and no other entry has files. */
 function declaredTypesProblems(report: Record<string, unknown>): string[] {
   return (Array.isArray(report.assumptions) ? report.assumptions : []).flatMap((a: { readonly id?: unknown; readonly files?: unknown } | null, i) => {
     const isFull = Array.isArray(a?.files) && a.files.length > 0 && a.files.every((x: { readonly files?: unknown } | null) => Array.isArray(x?.files) && x.files.length > 0)
     if (a?.id === DECLARED_TYPES_ID) return isFull ? [] : [`report.assumptions[${i}].files: missing`]
     return a?.files === undefined ? [] : [`report.assumptions[${i}].files: not for the entry ${String(a.id)}`]
   })
-}
-
-/** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
- * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.1`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
- * their span, and so do the assumptions located in it (T-P6-91). */
-const namedDeclaration = (id: string): string | null => {
-  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|held-early|prototype|keyed-reads)\.(.+)\.\d+)$/.exec(id)
-  return m === null ? null : (m[1] ?? m[2]!)
-}
-
-/** The assumptions that a program states once (T-P6-574, T-P6-521), and how the declarations that rest on one name it in the TSIR: each has a short entry that says
- * what it uses. The register holds the one entry, with those texts in `uses`, and every row and theorem names it. */
-const OF_THE_PROGRAM: ReadonlyMap<string, RegExp> = new Map([["a:realm.1.unshown", /^a:realm\.1\.(.+)\.unshown$/], ["a:unread-code", /^a:unread-code\.(.+)\.1$/]])
-function programEntry(id: string): { readonly id: string; readonly name: string } | undefined {
-  for (const [entry, own] of OF_THE_PROGRAM) {
-    const name = own.exec(id)?.[1]
-    if (name !== undefined) return { id: entry, name }
-  }
-  return undefined
 }
 
 /** The declarations of a module whose TSIR holds the `assumeCast` node of each cast and non-null assertion, by the
@@ -457,7 +437,7 @@ function registerIds(modules: readonly TsirModule[]): (module: string, id: strin
     const paths = carriers.get(a.id) ?? new Set<string>()
     carriers.set(a.id, paths.add(mod.path))
   }
-  return (module, id) => (!MODULE_WIDE_ID.test(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
+  return (module, id) => (!isModuleWide(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
 }
 
 export interface BuildContext {
@@ -596,30 +576,30 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     const holders = castHolders(mod)
     for (const a of mod.assumptions) {
       // (Its declarations follow, with their own entries.)
-      if (OF_THE_PROGRAM.has(a.id)) {
+      if (isOfTheProgram(a.id)) {
         addRegister({ id: a.id, kind: a.k, statement: a.note, scope: "declaration", source: null, uses: [] }, null, [])
         continue
       }
-      const shared = programEntry(a.id)
-      if (shared !== undefined) {
-        const row = rowById.get(owners.find((o) => idName(o.id as DeclId) === shared.name)!.id)!
-        const entry = register.get(shared.id)!
+      const by = namedBy(a.id)
+      if (by?.entry !== undefined) {
+        const row = rowById.get(owners.find((o) => idName(o.id as DeclId) === by.decl)!.id)!
+        const entry = register.get(by.entry)!
         addRegister(entry, mod.path, [row.id])
         entry.uses!.push({ decl: row.id, what: a.note })
-        row.assumptions.push(shared.id)
+        row.assumptions.push(by.entry)
         continue
       }
       const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
-      const moduleWide = MODULE_WIDE_ID.test(a.id)
-      const exact = /^a:exact\.([^.]+)\./.exec(a.id)
-      const name = namedDeclaration(a.id)
-      const named = reliance?.decl ?? (exact !== null ? `v:${mod.path}#${exact[1]}` : owners.find((o) => o.name === name)?.id)
+      const moduleWide = isModuleWide(a.id)
+      const isExact = by?.family === "exact"
+      const name = isExact ? undefined : by?.decl
+      const named = reliance?.decl ?? (isExact ? `v:${mod.path}#${by.decl}` : owners.find((o) => o.name === name)?.id)
       // `a:unwritten.C.1` of a class: its members, but for the construction, which runs what the source shows (EL-COMP-007 §9).
-      const members = named !== undefined || name === null ? [] : owners.filter((o) => o.name.startsWith(`${name}.`) && o.name !== `${name}.constructor`).map((o) => o.id)
+      const members = named !== undefined || name === undefined ? [] : owners.filter((o) => o.name.startsWith(`${name}.`) && o.name !== `${name}.constructor`).map((o) => o.id)
       const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
-      const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
+      const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : isExact ? "exact-boundary" : a.k
       const files = a.id === DECLARED_TYPES_ID ? { files: ctx.manifest.declaredTypes ?? [] } : {}
-      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
+      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `no assumption, a limit: ${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)
@@ -897,7 +877,7 @@ function programEntryProblems(report: Record<string, unknown>): string[] {
   return list(report.assumptions).flatMap((a, i) => {
     const at = `report.assumptions[${i}]`
     const id = String(a.id)
-    if (!OF_THE_PROGRAM.has(id)) return a.uses === undefined ? [] : [`${at}.uses: not for ${id}`]
+    if (!isOfTheProgram(id)) return a.uses === undefined ? [] : [`${at}.uses: not for ${id}`]
     const uses = list(a.uses)
     const naming = list(report.declarations).filter((d) => texts(d.assumptions).includes(id)).map((d) => String(d.id))
     return [
@@ -1069,6 +1049,7 @@ export function validateReport(report: unknown): string[] {
     })
   })
   pushAll(problems, callerProblems(report))
+  pushAll(problems, familyProblems(report))
   pushAll(problems, programEntryProblems(report))
   pushAll(problems, declaredTypesProblems(report))
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
@@ -1162,7 +1143,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (constants.length > 0) lines.push(`verify: a wrong value could also change ${constants.length} constants that hold an object (${constants.map(idName).join(", ")}). It could come through ${through.length} declarations, and every theorem that reads such a constant assumes ${CALLERS_ID} of all of them: ${through.map(idName).join(", ")}`)
   }
   // What the program is assumed not to do, told once (T-P6-490, T-P6-574).
-  for (const a of report.assumptions as readonly RegisterEntry[]) if (OF_THE_PROGRAM.has(a.id)) lines.push(`verify: assumed of ${a.decls.length} declarations (${a.id}): ${entryText(a.statement)}`)
+  for (const a of report.assumptions as readonly RegisterEntry[]) if (isOfTheProgram(a.id)) lines.push(`verify: assumed of ${a.decls.length} declarations (${a.id}): ${entryText(a.statement)}`)
   // Every program is assumed the other module-wide ones; this one only where it runs code that nobody read (T-P6-521).
   for (const a of report.assumptions as readonly RegisterEntry[]) if (a.id === UNREAD_DEBUGGER_ID) lines.push(`verify: assumed of every declaration (${a.id}): ${entryText(a.statement)}`)
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.

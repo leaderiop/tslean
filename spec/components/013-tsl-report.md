@@ -563,7 +563,7 @@ answers every input or does not end.
 
 **Numbers.** The `numberInput` entry of the register (`a:trust-<n>`) has the note
 of the TSIR, that a caller may give any JavaScript number, and after it what the
-model holds of them: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
+model holds of them. It says that it is no assumption but a limit: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
 -0 as 0, and every fraction as one value.
 
 **The printed line.** The row of a declaration in the text summary has
@@ -1261,6 +1261,16 @@ A TSIR module assumption's `source` is `null` only for the module-wide
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
 two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>` and `a:keyed-reads.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
+
+**What an entry says can be false (T-P6-311).** The text of an entry is false of each program that breaks a claim resting on it, or it protects
+nobody. `ASSUMPTION_FAMILIES` (`packages/cli/src/assumption-families.ts`) is the one table of the entries that a report can hold. The report reads
+from it to whom an entry belongs, and `validateReport` refuses an entry that no family has. For each family `assumption-texts.test.ts` has a
+program that is accepted, a run in Node where the claim holds, one where it does not, and the words of the entry that are false there; a family
+without one, and without a reason in the table why there is none, fails the test. An entry that no program makes false starts "no assumption, a
+note" or "no assumption, a limit": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused; `as const`;
+and the numbers that the model holds (§2.2). An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
+itself where it is one of types. What is assumed is that Node runs the file: `import { gone } from "./b.js"` under such a comment, where `b.js`
+exports no `gone`, loads nothing.
 
 **Declarations that share a span (T-P6-101).** The instances of one generic
 share a span, and so do the names of one `const` statement, so a span does not

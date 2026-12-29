@@ -50,7 +50,7 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAda
       id: nextAssumptionId(),
       k: "tsIgnore",
       span: { file, start: offset, end: offset + line.length, line: index + 1, column: 1 },
-      note: "type checking suppressed with a @ts-ignore/@ts-expect-error comment",
+      note: "an error of TypeScript that the `@ts-ignore` or `@ts-expect-error` here silences is assumed not to stop the program: for some, such as an import of a name that the other file does not export, Node loads nothing of the file. What the types say there is not assumed, the tool judges them itself",
     })
     offset += line.length + 1
   }
@@ -164,7 +164,7 @@ export function anyAssumptions(scan: AnyScan): Assumption[] {
     id: nextAssumptionId(),
     k: "any",
     span,
-    note: "value is typed any — its behavior is unverified",
+    note: "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
   }))
 }
 
