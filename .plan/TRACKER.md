@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 192 |
-| `claimed` | 52 |
+| `claimed` | 51 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 5 |
-| `done` | 897 |
+| `done` | 898 |
 | `dropped` | 30 |
 | **total** | **1192** |
 
@@ -1138,7 +1138,7 @@ Sizes: S = 555, M = 480, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-664](phases/P6-generality/tasks/T-P6-664-the-global-object-under-another-type.md) | The global object and a `constructor` under another type can hold a function that gives a base | front | S | ★ | T-P6-653 |  | `claimed` | obj-O5 |
 | [T-P6-665](phases/P6-generality/tasks/T-P6-665-the-name-of-an-instance-does-not-double-with-each-level.md) | The name of an instance of a generic record does not double with each level, and two instances never share one | front | M |  | T-P6-649 |  | `todo` | — |
 | [T-P6-666](phases/P6-generality/tasks/T-P6-666-sixteen-more-test-files-start-no-command-without-a-limit.md) | Sixteen more test files start no command without a limit | process | S |  | T-P6-507 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-667](phases/P6-generality/tasks/T-P6-667-a-noted-extraction-holds-maps-and-sets.md) | A noted extraction can hold a map and a set | process | S | ★ | T-P6-643 |  | `claimed` | obj-O6 |
+| [T-P6-667](phases/P6-generality/tasks/T-P6-667-a-noted-extraction-holds-maps-and-sets.md) | A noted extraction can hold a map and a set | process | S | ★ | T-P6-643 |  | `done` | obj-O6 |
 | [T-P6-668](phases/P6-generality/tasks/T-P6-668-the-gate-asks-for-the-tests-of-tests-that-load-packages.md) | The gate asks for a test in tests/ when the code of packages/ that it loads or reads changes | process | M | ★ | T-P6-595 |  | `claimed` | obj-O6 |
 | [T-P6-669](phases/P6-generality/tasks/T-P6-669-an-overload-set-without-a-name-is-one-declaration.md) | Signatures of a default function without a name and an implementation with one are one overload set, with one outcome | front | S |  | — |  | `todo` | — |
 | [T-P6-670](phases/P6-generality/tasks/T-P6-670-the-generators-of-a-stack-hold-one-slot-together.md) | The generators that a stack asks for hold one slot together, from the first to the last | process | S | ★ | T-P6-662 |  | `claimed` | obj-O3 |
