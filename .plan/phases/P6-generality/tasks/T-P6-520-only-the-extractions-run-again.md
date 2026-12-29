@@ -198,3 +198,11 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **Not run:** the tests of translate, cli and drt, which the gate runs.
 - **Conflicts to come:** with `tsl/O7-B3` in `packages/cli/src/pipeline/extract.ts` and `scripts/lib/test-record.mjs`. I move the branch again when gate B is on main.
 - **Nothing is skipped by this task.** That is T-P6-580, after the shadow mode has seen its changes.
+
+### 2026-12-29T04:30Z · obj-O3-rev-409 · after the second look of af5dd0310fcfda82d; code at 8f934b23f
+- **Two rows more:** a word that makes the file run stands before or between the imports of the front end; TypeScript read a file that the name of the request does not hold. Each is red with the mistake that the reviewer planted.
+- **More words:** `new Date()`, `console.time`, `uptime`; `getHeap…`, `gc`; `import.meta.glob`, whatever it finds; and a rule for a replaced part of `globalThis`, `global`, `process`, `fs`, `os` or `path`, `process.env.X =` too. By the texts 29 test files may ask, as before: none falls away by it.
+- **Limit:** the rule about replaced parts goes by these names. An object that got another name first is not seen, nor another module.
+- **z3 or lake missing** ends a check in the local profile too, on purpose: the tests that need them would be red at the end anyway.
+- **With T-P6-594:** a program behind mounts goes through `leave_there`, where `loads` has to be called with the translated place. Who lands second does it, with a row.
+- **Run on 8f934b23f:** front-doors and noted-extractions, green, and the typecheck; shadow-extractions was green just before the last edit of a test.
