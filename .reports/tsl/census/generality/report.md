@@ -4,7 +4,7 @@
 
 **TSL-C3 (H-15): 26.48 %** across 3 of 3 scored libraries (112 re-exports left out): 139/525 declarations end to end (26.48 %): extracted, translated and Lean-typechecked, re-exports out of the denominator; values 112/296 (113 extracted, 112 translated; 183 refused by the front end, 1 by the translator); type-only 27/141 end to end (27 translated), 88 type declarations refused; 51 of them only under the condition of the keyed reads (a:keyed-reads), 88/525 (16.76 %) without it. End to end = extracted, translated to a Lean declaration of its own id, and in the Lean build of `ts-lean verify --project` (the definition: `.plan/KPI-GATES.md` § "TSL-C3 counting definition (H-15)"); the census and `ts-lean verify` count it through the one `tslC3` (`packages/cli/src/tsl-c3.ts`) and the census fails when they differ. P6 exit: ≥ 60 %, hard.
 
-**Of these, compared with Node: 41 of the 112 values end to end (15 of 75 functions, 26 of 37 constants); 0 differ, 1 only threw, 10 ran with every case outside the model, 60 were not run** (T-P6-314). What "compared" says of each, by name: [against-node.md](against-node.md).
+**Of these, compared with Node: 89 of the 112 values end to end (63 of 75 functions, 26 of 37 constants); the functions among them gave an equal value in 7279 of 15488 cases; 0 differ, 2 only threw, 9 ran with every case outside the model, 12 were not run** (T-P6-314). What "compared" says of each, by name: [against-node.md](against-node.md).
 
 Scored: `std-semver@f834d02`, `tempo@e80e7f2`, `zod@ca42965` (the D-13 corpus). Controls, measured and never scored: `compare-versions@497a7e0`, `luxon@4262a38`. The groups are data (`GENERALITY_GROUPS` in `scripts/lib/census-generality.mjs`); a vendored tree in neither group fails the census.
 

@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.amountField",
-      "leanLine": 43,
+      "leanLine": 55,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.auditEntry",
-      "leanLine": 47,
+      "leanLine": 59,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.countOrNull",
-      "leanLine": 52,
+      "leanLine": 64,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -87,7 +87,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.groupingKey",
-      "leanLine": 56,
+      "leanLine": 68,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -101,7 +101,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.labelledScores",
-      "leanLine": 60,
+      "leanLine": 72,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -115,7 +115,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.namePairs",
-      "leanLine": 65,
+      "leanLine": 77,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -129,7 +129,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.noteLine",
-      "leanLine": 69,
+      "leanLine": 81,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.pointLine",
-      "leanLine": 73,
+      "leanLine": 85,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.pointLineYFirst",
-      "leanLine": 77,
+      "leanLine": 89,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.quotedLabel",
-      "leanLine": 81,
+      "leanLine": 93,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.scoresLine",
-      "leanLine": 85,
+      "leanLine": 97,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.settingsLine",
-      "leanLine": 90,
+      "leanLine": 102,
       "spanSource": "tsir",
       "ts": {
         "column": 29,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonKeys.tabbedLabel",
-      "leanLine": 95,
+      "leanLine": 107,
       "spanSource": "tsir",
       "ts": {
         "column": 28,

@@ -19,7 +19,6 @@ end TsLeanCorpus.Apps.JsonParse
 
 namespace TsLeanCorpus.Apps.JsonParse.Codec
   -- codecs of apps/json-parse.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for RecordScore-34a24b1df08d: field score: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)
   /-- `Settings` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Settings (x : TsLeanCorpus.Apps.JsonParse.Record_Settings) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("retries", TsLean.Oracle.encNum x.retries)] ++ [("label", TsLean.Oracle.encStr x.label)] ++ TsLean.Oracle.optEnc "verbose" TsLean.Oracle.encBool x.verbose)
@@ -37,6 +36,14 @@ namespace TsLeanCorpus.Apps.JsonParse.Codec
   def dec_Record_Recordᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.JsonParse.Record_Recordᵤ002D2d9b305be449 := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.JsonParse.Record_Recordᵤ002D2d9b305be449)
+  /-- `RecordScore-34a24b1df08d` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordScoreᵤ002D34a24b1df08d (x : TsLeanCorpus.Apps.JsonParse.Record_RecordScoreᵤ002D34a24b1df08d) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("score", (TsLean.Oracle.encNullable TsLean.Oracle.encNum) x.score)])
+  /-- `{rec}` → `RecordScore-34a24b1df08d`: declared fields only, required fields present. -/
+  def dec_Record_RecordScoreᵤ002D34a24b1df08d (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.JsonParse.Record_RecordScoreᵤ002D34a24b1df08d := do
+    let fields ← TsLean.Oracle.recFields ["score"] v
+    let f0 ← TsLean.Oracle.reqField fields "score" (TsLean.Oracle.decNullable TsLean.Oracle.decNum)
+    pure ({ score := f0 } : TsLeanCorpus.Apps.JsonParse.Record_RecordScoreᵤ002D34a24b1df08d)
 end TsLeanCorpus.Apps.JsonParse.Codec
 
 namespace TsLeanCorpus.Apps.JsonParse

@@ -59,7 +59,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.JsonParse.SAMPLE_TEXTS",
-      "leanLine": 44,
+      "leanLine": 51,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.entryCount",
-      "leanLine": 45,
+      "leanLine": 52,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -87,7 +87,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.isObjectText",
-      "leanLine": 71,
+      "leanLine": 78,
       "spanSource": "tsir",
       "ts": {
         "column": 29,
@@ -101,7 +101,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.retryCount",
-      "leanLine": 87,
+      "leanLine": 94,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -115,7 +115,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.scoreOf",
-      "leanLine": 110,
+      "leanLine": 117,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -129,7 +129,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.settingsLabel",
-      "leanLine": 128,
+      "leanLine": 135,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.settingsRetries",
-      "leanLine": 145,
+      "leanLine": 152,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonParse.tagCount",
-      "leanLine": 163,
+      "leanLine": 170,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

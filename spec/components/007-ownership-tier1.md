@@ -1590,7 +1590,7 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   are `.1`, `.2` and `.3`. A `typeof` test on a union with a `Date` member relies on nothing, and
   neither does `new Date(d)`, which reads `d`'s slot directly. These calls and tests are the
   assumption's whole trusted surface: realm.7 is not falsifiable by the DRT (a generator only
-  produces real Dates, and a `Date` has no tsl-value/0 codec), so they are kept exact.
+  produces real Dates, and `tsl-value/0` carries one as its time value), so they are kept exact.
 - *Coercion.* Date's `valueOf` and `[Symbol.toPrimitive]` are ES-lib declarations, so `TSL-E310`'s
   user-type rule already skips them (1.8). Only number-hint coercion is modelled: unary `+` and
   `-`, the relational operators and every arithmetic operator but binary `+` read the time value

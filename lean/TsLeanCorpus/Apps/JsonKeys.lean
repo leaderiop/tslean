@@ -17,7 +17,6 @@ end TsLeanCorpus.Apps.JsonKeys
 
 namespace TsLeanCorpus.Apps.JsonKeys.Codec
   -- codecs of apps/json-keys.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for Record102ActorAtNoteReviewer-365621ec807f: field reviewer: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)
   /-- `RecordXY-5b5a22a736cd` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordXYᵤ002D5b5a22a736cd (x : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("x", TsLean.Oracle.encNum x.x)] ++ [("y", TsLean.Oracle.encNum x.y)])
@@ -27,6 +26,19 @@ namespace TsLeanCorpus.Apps.JsonKeys.Codec
     let f0 ← TsLean.Oracle.reqField fields "x" TsLean.Oracle.decNum
     let f1 ← TsLean.Oracle.reqField fields "y" TsLean.Oracle.decNum
     pure ({ x := f0, y := f1 } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd)
+  /-- `Record102ActorAtNoteReviewer-365621ec807f` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f (x : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("actor", TsLean.Oracle.encStr x.actor)] ++ [("at", TsLeanCorpus.Apps.JsonKeys.Codec.enc_Record_RecordXYᵤ002D5b5a22a736cd x.«at»)] ++ [("note", (TsLean.Oracle.encOption TsLean.Oracle.encStr) x.note)] ++ [("reviewer", (TsLean.Oracle.encNullable TsLean.Oracle.encStr) x.reviewer)] ++ [("10", TsLean.Oracle.encNum x.«10»)] ++ [("2", TsLean.Oracle.encStr x.«2»)])
+  /-- `{rec}` → `Record102ActorAtNoteReviewer-365621ec807f`: declared fields only, required fields present. -/
+  def dec_Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f := do
+    let fields ← TsLean.Oracle.recFields ["actor", "at", "note", "reviewer", "10", "2"] v
+    let f0 ← TsLean.Oracle.reqField fields "actor" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "at" TsLeanCorpus.Apps.JsonKeys.Codec.dec_Record_RecordXYᵤ002D5b5a22a736cd
+    let f2 ← TsLean.Oracle.reqField fields "note" (TsLean.Oracle.decOption TsLean.Oracle.decStr)
+    let f3 ← TsLean.Oracle.reqField fields "reviewer" (TsLean.Oracle.decNullable TsLean.Oracle.decStr)
+    let f4 ← TsLean.Oracle.reqField fields "10" TsLean.Oracle.decNum
+    let f5 ← TsLean.Oracle.reqField fields "2" TsLean.Oracle.decStr
+    pure ({ actor := f0, «at» := f1, note := f2, reviewer := f3, «10» := f4, «2» := f5 } : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f)
   /-- `RecordLabelScore-167c032cb223` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordLabelScoreᵤ002D167c032cb223 (x : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("score", TsLean.Oracle.encNum x.score)] ++ [("label", TsLean.Oracle.encStr x.label)])

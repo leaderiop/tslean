@@ -31,7 +31,8 @@ A canonical encoding is exactly one of:
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
 | `{ "undef": true }` | `undefined` (the payload is exactly `true`) |
-| `{ "null": true }` | `null` (the payload is exactly `true`), a value only as a nil of a `T \| null \| undefined` value (the TSIR option whose `none` is `both`, rev 1.25, T-P6-56), or a value typed `unknown` (§4) |
+| `{ "null": true }` | `null` (the payload is exactly `true`), where a type names it: `null`, `T \| null`, `T \| null \| undefined` (T-P6-56, T-P6-632), or a value typed `unknown` (§4) |
+| `{ "date": "<digits>" }` | a `Date` by its time value (T-P6-632): canonical digits (§6) of an integer of at most 8.64e15 in magnitude, the milliseconds since the epoch; `{ "date": "NaN" }` is the invalid date |
 | a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
 | `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units — a wire form of a string, not a separate value (§3) |
 | `{ "arr": [v…] }` | an array / list |
@@ -44,8 +45,12 @@ A canonical encoding is exactly one of:
 
 JSON `null`, bare JSON numbers, and bare JSON arrays are not modeled values and
 MUST be rejected by both decoders. The value `null` travels as `{ "null": true }`
-and inhabits only an option whose `none` is `both` (a `T | null | undefined`)
-and the type `unknown`; at any other type it has no encoding. JSON numbers occur only for UTF-16 code
+and inhabits the type `null`, an option whose `none` is `null` or `both`, and
+the type `unknown`; at any other type it has no encoding. `null` and `undefined` are two values in every place:
+an option whose `none` is `undef` holds no `null`, and one whose `none` is `null` holds no `undefined`.
+A `Date` has its time value and nothing else (EL-COMP-007 §10): two dates of one moment are one value, and a
+property that a program put on the object is an erased fact (§8.3). An object of another class, or with the
+prototype of `Date` and no time value, is no `Date`. JSON numbers occur only for UTF-16 code
 units and slot indices — never for modeled values — so no encoding depends on
 float precision. A tagged object MUST hold exactly one key; an unknown tag is
 rejected.
@@ -383,8 +388,8 @@ entry with the form's refusal text, like any other parameter (below). The Node
 side encodes `argsAfter[i]` (the structured clone of the argument after the
 call, on the return and on the throw path alike) at the same type.
 
-A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
-function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
+A declaration whose type has no `tsl-value/0` form (`bigint`, a union of primitive members with a `bigint` member,
+function values, a regular expression, an alias-only cycle, a
 refused declaration, `unknown` where no codec reaches it) has no oracle (a parameter that is itself a function has answers, §8.7): its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason. `unknown` has a
 codec alone, in a list, a tuple, an option, a record and a union, and as the
@@ -403,6 +408,7 @@ at its type both are `{map}`. Lean holds a name with a lone surrogate in `TslVal
 object with no such name is always a `recV`, so one value has one term. The typed encoder and the decoder have the fields only: the type says the
 constants. Where two unions give one record two tags in one field, the union puts its own back
 (`TsLean.Oracle.encTagged`, `encTaggedWith` for a boolean). A type with no form is `TSL-E509`,
+so is one that holds a `null` of a `T | null` or a `Date` (T-P6-632): Node's encoder without a type reads neither, and the model of a caught value knows no nil but `undefined`,
 and so is one that holds an `unknown`: `TsLean.Oracle.encUnknown` writes a plain object as `{map}`, and Node's encoder without a type as `{rec}`.
 
 ### 7.4 What the model cannot represent
@@ -1320,6 +1326,13 @@ failure, §8.1):
   warning. So the free stack of the engine does not decide which values are
   drawn, encoded or shrunk. If it is full all the same, the report says so: in
   the reason under `notRun`, or in `shrinkEnded` of the divergence.
+- **Dates and `null`** (T-P6-632). One drawn `Date` in eight is the invalid one. Others are the
+  two ends of the range and the values beside them, days around the epoch, a
+  change of the year, a leap day and both changes of the clock in Europe and in
+  America, to the millisecond on either side of a day, any moment from 1970 to 2040, and any moment
+  at all. Two dates of a case are made the same moment, or one millisecond apart, as two numbers are made equal
+  or adjacent. In every second case dates of the same moment are one object in Node, as equal
+  objects are; the model has no identity of a `Date`. An absent `T | null` is `null`.
 - **Directed literal pools.** For every comparison in a declaration's
   module of a record field or a parameter with a literal (`self.tag ===
   "compare"`, `op === "Eq"`, `t.level >= 3`), the literal joins that field's
@@ -1559,6 +1572,17 @@ each module-level name that its module does not export, under the name
 not its module exports it. The copy exports a class so too, for its members (§8.6);
 a member of a class whose constructor the model does not have (a derived class) stays `not-run`, with that reason.
 
+**The library's own calls** (T-P6-632). A drawn string is hardly ever an offset or a version, so a
+function that wants one would only throw. The library's own tests say what it is
+given: `ownCalls` (`packages/cli/src/pipeline/own-calls.ts`) runs every test file
+(`*.test.ts`, `*.spec.ts`, `*_test.ts`) once over an instrumented copy, in a
+process of its own with a fixed clock and a test framework that only calls what
+it is given. It keeps the arguments of each call of a module-level function, by the
+test or by another function of the library: the first 200 different lists, in the order of the files
+and of the calls. Nobody chooses among them, and what a test expects is not
+read. The run takes them as cases beside the drawn ones (`DrtOptions.given`); a list that does not
+have the types of the parameters is no case. A test file that cannot be loaded to its end is named in the report.
+
 Each end-to-end value has one verdict:
 
 | Verdict | Meaning |
@@ -1570,7 +1594,8 @@ Each end-to-end value has one verdict:
 | `not-run` | It cannot be run, with the reason: a type without a form (§1, §7.3) or no oracle entry |
 
 - **`equal` is a comparison of some inputs and no proof.** So the report gives for
-  each function the cases, how many gave an equal value, how many threw the
+  each function the cases, how many gave an equal value, how many of the
+  library's own calls did, how many threw the
   same on both sides, and how many are outside the model.
 - **Functions and constants are counted apart.** A constant has one case.
 - **A type has nothing to run.** Type-only declarations are in the end-to-end

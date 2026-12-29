@@ -64,12 +64,16 @@
       "againstNode": {
         "seed": 1592606800,
         "casesPerFunction": 200,
+        "tests": {
+          "files": 24,
+          "unread": []
+        },
         "functions": {
           "endToEnd": 13,
-          "equal": 9,
+          "equal": 10,
           "onlyThrew": 0,
           "different": 0,
-          "outside": 4,
+          "outside": 3,
           "notRun": 0
         },
         "constants": {
@@ -246,9 +250,13 @@
             "id": "v:semver/_shared.ts#checkIdentifier",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 263,
+            "returned": 263,
             "threw": 0,
+            "own": {
+              "cases": 63,
+              "returned": 63
+            },
             "outside": {},
             "differing": 0
           },
@@ -256,9 +264,13 @@
             "id": "v:semver/_shared.ts#compareIdentifier",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 191,
+            "cases": 241,
+            "returned": 232,
             "threw": 0,
+            "own": {
+              "cases": 41,
+              "returned": 41
+            },
             "outside": {
               "fail:nonIntegral": 9
             },
@@ -268,9 +280,13 @@
             "id": "v:semver/_shared.ts#compareNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 142,
-            "threw": 8,
+            "cases": 258,
+            "returned": 198,
+            "threw": 10,
+            "own": {
+              "cases": 58,
+              "returned": 56
+            },
             "outside": {
               "fail:nonIntegral": 50
             },
@@ -280,9 +296,13 @@
             "id": "v:semver/_shared.ts#isValidNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 197,
+            "cases": 221,
+            "returned": 218,
             "threw": 0,
+            "own": {
+              "cases": 21,
+              "returned": 21
+            },
             "outside": {
               "fail:nonIntegral": 3
             },
@@ -302,9 +322,13 @@
             "id": "v:semver/_shared.ts#isWildcardComparator",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 299,
+            "returned": 299,
             "threw": 0,
+            "own": {
+              "cases": 99,
+              "returned": 99
+            },
             "outside": {},
             "differing": 0
           },
@@ -312,19 +336,29 @@
             "id": "v:semver/_shared.ts#parseNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 7,
+            "cases": 400,
+            "returned": 206,
             "threw": 193,
-            "outside": {},
+            "own": {
+              "cases": 200,
+              "returned": 199
+            },
+            "outside": {
+              "fail:unsafeNumber": 1
+            },
             "differing": 0
           },
           {
             "id": "v:semver/difference.ts#difference",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 165,
+            "cases": 212,
+            "returned": 177,
             "threw": 0,
+            "own": {
+              "cases": 12,
+              "returned": 12
+            },
             "outside": {
               "fail:nonIntegral": 35
             },
@@ -334,12 +368,16 @@
             "id": "v:semver/format.ts#format",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 367,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 167,
+              "returned": 0
+            },
             "outside": {
               "fail:nonIntegral": 51,
-              "none:external": 149
+              "none:external": 316
             },
             "differing": 0
           },
@@ -347,25 +385,33 @@
             "id": "v:semver/format.ts#formatNumber",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 205,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 5,
+              "returned": 0
+            },
             "outside": {
               "fail:nonIntegral": 58,
-              "none:external": 142
+              "none:external": 147
             },
             "differing": 0
           },
           {
             "id": "v:semver/format_range.ts#formatComparator",
             "kind": "function",
-            "verdict": "outside",
-            "cases": 200,
-            "returned": 0,
+            "verdict": "equal",
+            "cases": 265,
+            "returned": 1,
             "threw": 0,
+            "own": {
+              "cases": 65,
+              "returned": 1
+            },
             "outside": {
               "fail:nonIntegral": 42,
-              "none:external": 158
+              "none:external": 222
             },
             "differing": 0
           },
@@ -373,12 +419,16 @@
             "id": "v:semver/format_range.ts#formatRange",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 253,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 53,
+              "returned": 0
+            },
             "outside": {
               "fail:nonIntegral": 26,
-              "none:external": 174
+              "none:external": 227
             },
             "differing": 0
           },
@@ -386,11 +436,15 @@
             "id": "v:semver/parse_range.ts#isWildcard",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
+            "cases": 214,
             "returned": 128,
             "threw": 0,
+            "own": {
+              "cases": 14,
+              "returned": 0
+            },
             "outside": {
-              "none:external": 72
+              "none:external": 86
             },
             "differing": 0
           }
@@ -457,13 +511,17 @@
       "againstNode": {
         "seed": 1592606800,
         "casesPerFunction": 200,
+        "tests": {
+          "files": 70,
+          "unread": []
+        },
         "functions": {
           "endToEnd": 58,
-          "equal": 3,
-          "onlyThrew": 1,
+          "equal": 49,
+          "onlyThrew": 2,
           "different": 0,
           "outside": 6,
-          "notRun": 48
+          "notRun": 1
         },
         "constants": {
           "endToEnd": 9,
@@ -478,57 +536,92 @@
           {
             "id": "v:src/addDay.ts#addDay",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 400,
+            "returned": 241,
+            "threw": 59,
+            "own": {
+              "cases": 200,
+              "returned": 199
+            },
+            "outside": {
+              "clock-read": 78,
+              "fail:nonIntegral": 16,
+              "fail:unsafeNumber": 6
+            },
+            "differing": 0
           },
           {
             "id": "v:src/addHour.ts#addHour",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 211,
+            "returned": 50,
+            "threw": 63,
+            "own": {
+              "cases": 11,
+              "returned": 10
+            },
+            "outside": {
+              "clock-read": 77,
+              "fail:nonIntegral": 9,
+              "fail:unsafeNumber": 12
+            },
+            "differing": 0
           },
           {
             "id": "v:src/addMillisecond.ts#addMillisecond",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 206,
+            "returned": 50,
+            "threw": 70,
+            "own": {
+              "cases": 6,
+              "returned": 6
+            },
+            "outside": {
+              "clock-read": 67,
+              "fail:nonIntegral": 14,
+              "fail:unsafeNumber": 5
+            },
+            "differing": 0
           },
           {
             "id": "v:src/addMinute.ts#addMinute",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 210,
+            "returned": 52,
+            "threw": 71,
+            "own": {
+              "cases": 10,
+              "returned": 10
+            },
+            "outside": {
+              "clock-read": 65,
+              "fail:nonIntegral": 13,
+              "fail:unsafeNumber": 9
+            },
+            "differing": 0
           },
           {
             "id": "v:src/addSecond.ts#addSecond",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 210,
+            "returned": 47,
+            "threw": 72,
+            "own": {
+              "cases": 10,
+              "returned": 9
+            },
+            "outside": {
+              "clock-read": 76,
+              "fail:nonIntegral": 10,
+              "fail:unsafeNumber": 5
+            },
+            "differing": 0
           },
           {
             "id": "v:src/common.ts#fixedLength",
@@ -543,10 +636,14 @@
           {
             "id": "v:src/common.ts#fixedLengthByOffset",
             "kind": "function",
-            "verdict": "threw",
-            "cases": 200,
-            "returned": 0,
+            "verdict": "equal",
+            "cases": 226,
+            "returned": 26,
             "threw": 200,
+            "own": {
+              "cases": 26,
+              "returned": 26
+            },
             "outside": {},
             "differing": 0
           },
@@ -554,13 +651,17 @@
             "id": "v:src/common.ts#four",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 214,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 14,
+              "returned": 0
+            },
             "outside": {
               "fail:nonIntegral": 55,
               "fail:unsafeNumber": 27,
-              "none:external": 118
+              "none:external": 132
             },
             "differing": 0
           },
@@ -578,9 +679,13 @@
             "id": "v:src/common.ts#getOffsetFormat",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 221,
+            "returned": 221,
             "threw": 0,
+            "own": {
+              "cases": 21,
+              "returned": 21
+            },
             "outside": {},
             "differing": 0
           },
@@ -613,13 +718,17 @@
             "id": "v:src/common.ts#secsToOffset",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 233,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 33,
+              "returned": 0
+            },
             "outside": {
-              "fail:nonIntegral": 148,
+              "fail:nonIntegral": 157,
               "fail:unsafeNumber": 1,
-              "none:external": 51
+              "none:external": 75
             },
             "differing": 0
           },
@@ -657,181 +766,264 @@
             "id": "v:src/common.ts#two",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 213,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 13,
+              "returned": 0
+            },
             "outside": {
               "fail:nonIntegral": 44,
               "fail:unsafeNumber": 31,
-              "none:external": 125
+              "none:external": 138
             },
             "differing": 0
           },
           {
             "id": "v:src/date.ts#date",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 398,
+            "returned": 267,
+            "threw": 63,
+            "own": {
+              "cases": 198,
+              "returned": 197
+            },
+            "outside": {
+              "clock-read": 67,
+              "fail:unsupported": 1
+            },
+            "differing": 0
           },
           {
             "id": "v:src/date.ts#fromISO",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
+            "verdict": "equal",
+            "cases": 400,
+            "returned": 198,
             "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0 codec (the wire format has no `Date` value; T-P6-52)"
+            "own": {
+              "cases": 200,
+              "returned": 198
+            },
+            "outside": {
+              "fail:unsupported": 202
+            },
+            "differing": 0
           },
           {
             "id": "v:src/dayEnd.ts#dayEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 201,
+            "returned": 57,
+            "threw": 67,
+            "own": {
+              "cases": 1,
+              "returned": 1
+            },
+            "outside": {
+              "clock-read": 77
+            },
+            "differing": 0
           },
           {
             "id": "v:src/dayOfYear.ts#dayOfYear",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 209,
+            "returned": 84,
+            "threw": 62,
+            "own": {
+              "cases": 9,
+              "returned": 9
+            },
+            "outside": {
+              "clock-read": 63
+            },
+            "differing": 0
           },
           {
             "id": "v:src/dayStart.ts#dayStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 201,
+            "returned": 60,
+            "threw": 68,
+            "own": {
+              "cases": 1,
+              "returned": 1
+            },
+            "outside": {
+              "clock-read": 73
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffDays.ts#diffDays",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 215,
+            "returned": 19,
+            "threw": 89,
+            "own": {
+              "cases": 15,
+              "returned": 5
+            },
+            "outside": {
+              "clock-read": 92,
+              "fail:nonIntegral": 15
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffHours.ts#diffHours",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 207,
+            "returned": 16,
+            "threw": 84,
+            "own": {
+              "cases": 7,
+              "returned": 1
+            },
+            "outside": {
+              "clock-read": 93,
+              "fail:nonIntegral": 14
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffMilliseconds.ts#diffMilliseconds",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 219,
+            "returned": 39,
+            "threw": 86,
+            "own": {
+              "cases": 19,
+              "returned": 17
+            },
+            "outside": {
+              "clock-read": 94
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffMinutes.ts#diffMinutes",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 209,
+            "returned": 16,
+            "threw": 92,
+            "own": {
+              "cases": 9,
+              "returned": 5
+            },
+            "outside": {
+              "clock-read": 84,
+              "fail:nonIntegral": 17
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffMonths.ts#diffMonths",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 400,
+            "returned": 216,
+            "threw": 83,
+            "own": {
+              "cases": 200,
+              "returned": 198
+            },
+            "outside": {
+              "clock-read": 101
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffMonths.ts#timeOfDay",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
+            "verdict": "equal",
+            "cases": 400,
+            "returned": 400,
             "threw": 0,
+            "own": {
+              "cases": 200,
+              "returned": 200
+            },
             "outside": {},
-            "differing": 0,
-            "reason": "no oracle: a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0 codec (the wire format has no `Date` value; T-P6-52)"
+            "differing": 0
           },
           {
             "id": "v:src/diffRound.ts#diffRound",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 154,
+            "cases": 234,
+            "returned": 161,
             "threw": 0,
+            "own": {
+              "cases": 34,
+              "returned": 7
+            },
             "outside": {
-              "fail:nonIntegral": 46
+              "fail:nonIntegral": 73
             },
             "differing": 0
           },
           {
             "id": "v:src/diffSeconds.ts#diffSeconds",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 207,
+            "returned": 18,
+            "threw": 83,
+            "own": {
+              "cases": 7,
+              "returned": 5
+            },
+            "outside": {
+              "clock-read": 94,
+              "fail:nonIntegral": 12
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffWeeks.ts#diffWeeks",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 210,
+            "returned": 16,
+            "threw": 86,
+            "own": {
+              "cases": 10,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 98,
+              "fail:nonIntegral": 10
+            },
+            "differing": 0
           },
           {
             "id": "v:src/diffYears.ts#diffYears",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 400,
+            "returned": 73,
+            "threw": 81,
+            "own": {
+              "cases": 200,
+              "returned": 51
+            },
+            "outside": {
+              "clock-read": 92,
+              "fail:nonIntegral": 154
+            },
+            "differing": 0
           },
           {
             "id": "v:src/formatDuration.ts#msUnits",
@@ -857,98 +1049,141 @@
             "id": "v:src/fourDigitYear.ts#fourDigitYear",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 203,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 3,
+              "returned": 0
+            },
             "outside": {
-              "clock-read": 200
+              "clock-read": 203
             },
             "differing": 0
           },
           {
             "id": "v:src/hourEnd.ts#hourEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 70,
+            "threw": 58,
+            "own": {
+              "cases": 4,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 76
+            },
+            "differing": 0
           },
           {
             "id": "v:src/hourStart.ts#hourStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 75,
+            "threw": 63,
+            "own": {
+              "cases": 4,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 66
+            },
+            "differing": 0
           },
           {
             "id": "v:src/isAfter.ts#isAfter",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 209,
+            "returned": 25,
+            "threw": 92,
+            "own": {
+              "cases": 9,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 92
+            },
+            "differing": 0
           },
           {
             "id": "v:src/isBefore.ts#isBefore",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 209,
+            "returned": 29,
+            "threw": 92,
+            "own": {
+              "cases": 9,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 88
+            },
+            "differing": 0
           },
           {
             "id": "v:src/isEqual.ts#isEqual",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 27,
+            "threw": 88,
+            "own": {
+              "cases": 5,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 90
+            },
+            "differing": 0
           },
           {
             "id": "v:src/isFuture.ts#isFuture",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
+            "verdict": "threw",
+            "cases": 202,
             "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "threw": 100,
+            "own": {
+              "cases": 2,
+              "returned": 0
+            },
+            "outside": {
+              "clock-read": 102
+            },
+            "differing": 0
           },
           {
             "id": "v:src/isPast.ts#isPast",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
+            "verdict": "threw",
+            "cases": 201,
             "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "threw": 90,
+            "own": {
+              "cases": 1,
+              "returned": 0
+            },
+            "outside": {
+              "clock-read": 111
+            },
+            "differing": 0
           },
           {
             "id": "v:src/iso8601.ts#iso8601",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 400,
+            "returned": 400,
             "threw": 0,
+            "own": {
+              "cases": 200,
+              "returned": 200
+            },
             "outside": {},
             "differing": 0
           },
@@ -966,190 +1201,282 @@
           {
             "id": "v:src/minuteEnd.ts#minuteEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 202,
+            "returned": 78,
+            "threw": 56,
+            "own": {
+              "cases": 2,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 68
+            },
+            "differing": 0
           },
           {
             "id": "v:src/minuteStart.ts#minuteStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 202,
+            "returned": 77,
+            "threw": 65,
+            "own": {
+              "cases": 2,
+              "returned": 2
+            },
+            "outside": {
+              "clock-read": 60
+            },
+            "differing": 0
           },
           {
             "id": "v:src/monthDays.ts#monthDays",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 399,
+            "returned": 276,
+            "threw": 59,
+            "own": {
+              "cases": 199,
+              "returned": 199
+            },
+            "outside": {
+              "clock-read": 64
+            },
+            "differing": 0
           },
           {
             "id": "v:src/monthEnd.ts#monthEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 398,
+            "returned": 264,
+            "threw": 85,
+            "own": {
+              "cases": 198,
+              "returned": 198
+            },
+            "outside": {
+              "clock-read": 49
+            },
+            "differing": 0
           },
           {
             "id": "v:src/monthStart.ts#monthStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 203,
+            "returned": 71,
+            "threw": 64,
+            "own": {
+              "cases": 3,
+              "returned": 3
+            },
+            "outside": {
+              "clock-read": 68
+            },
+            "differing": 0
           },
           {
             "id": "v:src/parse.ts#normalizeLiteral",
             "kind": "function",
             "verdict": "outside",
-            "cases": 200,
+            "cases": 282,
             "returned": 0,
             "threw": 0,
+            "own": {
+              "cases": 82,
+              "returned": 0
+            },
             "outside": {
-              "none:external": 200
+              "none:external": 282
             },
             "differing": 0
           },
           {
             "id": "v:src/sameDay.ts#sameDay",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 206,
+            "returned": 31,
+            "threw": 84,
+            "own": {
+              "cases": 6,
+              "returned": 5
+            },
+            "outside": {
+              "clock-read": 91
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameHour.ts#sameHour",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 29,
+            "threw": 86,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 90
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameMillisecond.ts#sameMillisecond",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 17,
+            "threw": 94,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 94
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameMinute.ts#sameMinute",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 17,
+            "threw": 89,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 99
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameMonth.ts#sameMonth",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 22,
+            "threw": 85,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 98
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameSecond.ts#sameSecond",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 23,
+            "threw": 82,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 100
+            },
+            "differing": 0
           },
           {
             "id": "v:src/sameYear.ts#sameYear",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 205,
+            "returned": 24,
+            "threw": 88,
+            "own": {
+              "cases": 5,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 93
+            },
+            "differing": 0
           },
           {
             "id": "v:src/setHour.ts#setHour",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 203,
+            "returned": 36,
+            "threw": 71,
+            "own": {
+              "cases": 3,
+              "returned": 3
+            },
+            "outside": {
+              "clock-read": 69,
+              "fail:nonIntegral": 17,
+              "fail:unsafeNumber": 10
+            },
+            "differing": 0
           },
           {
             "id": "v:src/setMilliseconds.ts#setMilliseconds",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 43,
+            "threw": 69,
+            "own": {
+              "cases": 4,
+              "returned": 3
+            },
+            "outside": {
+              "clock-read": 67,
+              "fail:nonIntegral": 17,
+              "fail:unsafeNumber": 8
+            },
+            "differing": 0
           },
           {
             "id": "v:src/setMinutes.ts#setMinutes",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 38,
+            "threw": 59,
+            "own": {
+              "cases": 4,
+              "returned": 3
+            },
+            "outside": {
+              "clock-read": 79,
+              "fail:nonIntegral": 16,
+              "fail:unsafeNumber": 12
+            },
+            "differing": 0
           },
           {
             "id": "v:src/setSeconds.ts#setSeconds",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: an option whose none is null has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 41,
+            "threw": 69,
+            "own": {
+              "cases": 4,
+              "returned": 3
+            },
+            "outside": {
+              "clock-read": 67,
+              "fail:nonIntegral": 18,
+              "fail:unsafeNumber": 9
+            },
+            "differing": 0
           },
           {
             "id": "v:src/tzDate.ts#DAY",
@@ -1164,57 +1491,86 @@
           {
             "id": "v:src/weekEnd.ts#weekEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 204,
+            "returned": 49,
+            "threw": 70,
+            "own": {
+              "cases": 4,
+              "returned": 4
+            },
+            "outside": {
+              "clock-read": 65,
+              "fail:nonIntegral": 13,
+              "fail:unsafeNumber": 7
+            },
+            "differing": 0
           },
           {
             "id": "v:src/weekStart.ts#weekStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 399,
+            "returned": 240,
+            "threw": 73,
+            "own": {
+              "cases": 199,
+              "returned": 199
+            },
+            "outside": {
+              "clock-read": 76,
+              "fail:nonIntegral": 5,
+              "fail:unsafeNumber": 5
+            },
+            "differing": 0
           },
           {
             "id": "v:src/yearDays.ts#yearDays",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 209,
+            "returned": 65,
+            "threw": 70,
+            "own": {
+              "cases": 9,
+              "returned": 9
+            },
+            "outside": {
+              "clock-read": 74
+            },
+            "differing": 0
           },
           {
             "id": "v:src/yearEnd.ts#yearEnd",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 201,
+            "returned": 67,
+            "threw": 63,
+            "own": {
+              "cases": 1,
+              "returned": 1
+            },
+            "outside": {
+              "clock-read": 71
+            },
+            "differing": 0
           },
           {
             "id": "v:src/yearStart.ts#yearStart",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
-            "threw": 0,
-            "outside": {},
-            "differing": 0,
-            "reason": "no oracle: type StringOrDate has no codec: member object: a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)"
+            "verdict": "equal",
+            "cases": 201,
+            "returned": 75,
+            "threw": 55,
+            "own": {
+              "cases": 1,
+              "returned": 1
+            },
+            "outside": {
+              "clock-read": 71
+            },
+            "differing": 0
           }
         ]
       },
@@ -1278,13 +1634,17 @@
       "againstNode": {
         "seed": 1592606800,
         "casesPerFunction": 200,
+        "tests": {
+          "files": 58,
+          "unread": []
+        },
         "functions": {
           "endToEnd": 4,
-          "equal": 3,
+          "equal": 4,
           "onlyThrew": 0,
           "different": 0,
           "outside": 0,
-          "notRun": 1
+          "notRun": 0
         },
         "constants": {
           "endToEnd": 12,
@@ -1299,13 +1659,12 @@
           {
             "id": "v:src/helpers/parseUtil.ts#OK__null",
             "kind": "function",
-            "verdict": "not-run",
-            "cases": 0,
-            "returned": 0,
+            "verdict": "equal",
+            "cases": 200,
+            "returned": 200,
             "threw": 0,
             "outside": {},
-            "differing": 0,
-            "reason": "no oracle: `null` is not a tsl-value/0 value (EL-COMP-009 §1)"
+            "differing": 0
           },
           {
             "id": "v:src/helpers/parseUtil.ts#OK__str",
@@ -1428,9 +1787,13 @@
             "id": "v:src/types.ts#isValidIP",
             "kind": "function",
             "verdict": "equal",
-            "cases": 200,
-            "returned": 200,
+            "cases": 221,
+            "returned": 221,
             "threw": 0,
+            "own": {
+              "cases": 21,
+              "returned": 21
+            },
             "outside": {},
             "differing": 0
           },
