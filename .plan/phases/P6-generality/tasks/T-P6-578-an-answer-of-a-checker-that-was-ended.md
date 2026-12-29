@@ -32,6 +32,8 @@ touches:
   - "vitest.config.ts"
   - "scripts/lib/output-worker.mjs"
   - "tests/compare-outputs.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
+  - "tests/translate-front-free-guard.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
