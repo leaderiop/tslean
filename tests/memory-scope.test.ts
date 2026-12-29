@@ -239,7 +239,7 @@ describe.runIf(process.platform === "linux").each([["in a scope", true], ["witho
       expect(marked(mark)).toEqual([])
       expect(beside.map((one) => alive(one.pid!))).toEqual([true, true])
       // Not the kernel, for the memory of the scope.
-      if (scope !== null) expect(spawnSync("systemctl", ["--user", "show", scope.unit, "-p", "Result"], { encoding: "utf8" }).stdout).toBe("Result=success\n")
+      if (scope !== null) expect(spawnSync("systemctl", ["--user", "show", scope.unit, "-p", "Result"], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }).stdout).toBe("Result=success\n")
     } finally {
       for (let left = marked(mark); left.length > 0; left = marked(mark)) for (const pid of left) if (alive(pid)) process.kill(pid, "SIGKILL")
     }
