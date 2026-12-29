@@ -17,6 +17,7 @@ touches:
   - "features/step-definitions/DrtSteps.ts"
   - "features/step-definitions/SharedWorld.ts"
   - "features/step-definitions/TransferSteps.ts"
+  - "scripts/check-lost-lines.mjs"
   - "scripts/check-steps/67-mutation-policy.mjs"
   - "scripts/check-steps/68-test-time-budget.mjs"
   - "scripts/check-steps/71-census-freshness.mjs"
@@ -101,7 +102,7 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 **Cut in two 2026-12-29T14:12Z** on the coordinator's order, since only a task that is `done` can land: the 12 files that other open tasks hold are T-P6-630.
 
 ## Acceptance criteria
-- [x] The list names 12 files with 174 errors, each in the `touches` of another open task
+- [x] The list names 12 files with 155 errors (174 before the entry of 14:55Z), each in the `touches` of another open task
 - [x] `evaluate-decision.differential` passes without an entry in `tests/known-failures.json`, and the list is empty
 - [x] Every changed test file was run, or the handoff names what kept it from running
 - [x] The handoff names each test that did not test what it says, or that there was none
@@ -137,3 +138,10 @@ T-P6-606 holds the types of the tests against a list of 61 files with 719 errors
 - **Ran:** evaluate-decision, run-check-known-failures and check-plan, 304 rows green; before that check-test-types, both widening tests, tagged-data-union, policy-trees and policy-relationship-signature; `check-test-types`: 12 files, 174 errors.
 - **Not run by me:** the gate; mutation-ledger, mutation-runner and mutation-timeouts, which start Stryker (D-21). They have to run when its runs begin again.
 - **For the landing:** after T-P6-606. This file is on main too, since the task was filed there: the branch's text is the right one.
+
+### 2026-12-29T14:55Z · obj-O7-rev-421 · done, and types for what came to main meanwhile
+**Why.** On main 2912afda7 the check of the types was red: `check-lost-lines` (T-P6-599) had 14 errors and `drt-mutation-survivors` (T-P6-411) one. No gate had run on it.
+**Did.** `madeByHand` says what it finds. `readLog`, `runAlone` and `writeRecord` say what they take, which ends 19 errors that the list still held: test-record has 44 (62), test-reuse 6 (7). A report in `drt-mutation-survivors` has `situations`. Comments and that one field; no script does another thing.
+**Beside it.** `tsl/T-P6-629-types-beside` has one commit, 1149a2734, with the same for T-P6-520 and T-P6-584 (front-doors, noted-extractions, qadi-e2e-fresh, qadi-figure-guard). It is picked once both are on main. In a trial tree with all of them the check is green with the same list.
+**No test** was found that did not test what it said.
+**Ran, green.** check-lost-lines, drt-mutation-survivors, check-test-types: 97 rows. In the trial tree front-doors, noted-extractions, qadi-e2e-fresh, qadi-figure-guard: 125. The gate did not run on this commit.
