@@ -304,6 +304,10 @@ export const NOT_SHOWN = programs([
   ["numKeyR", "const k: number = [\"Math\"][0] as any; const m = Reflect.get(globalThis, k); m.abs = () => 7", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   ["lookup", "const k: string & \"a\" = [\"__proto__\"][0] as any; const g: any = ([] as any).__lookupGetter__(k); g.call([]).at = () => 7", "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0", "f([1])"],
   ["litKeyDef", "const k: \"toString\" = [\"__defineGetter__\"][0] as any; (Math as any)[k](\"abs\", () => () => 7)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
+  // (The object is of a class of the program, which somebody gave another prototype.)
+  ["the constructor of a class that lost its own", "class Y {}; Object.setPrototypeOf(Y.prototype, Array.prototype); delete (Y.prototype as any).constructor; (new Y() as any).constructor.prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
+  ["the same by Reflect", "class Y {}; Reflect.deleteProperty(Y.prototype, 'constructor'); Object.setPrototypeOf(Y.prototype, Array.prototype); (new Y().constructor as any).prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
+  ["the prototype of an object that got another one", "class Y {}; const y = new Y(); const to = (o: any): void => { Object.setPrototypeOf(y, o) }; to([]); (Object.getPrototypeOf(Object.getPrototypeOf(y)) as any).at = () => 7", "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0", "f([1])"],
 ])
 /** Ways to use one that is written to. */
 export const WAYS_TO_USE = programs([
@@ -380,8 +384,6 @@ export const WAYS_TO_USE = programs([
   ["a constant from a pattern that a script puts on the global object", "", ...pi, S(`const { g } = { g: Object.prototype.valueOf };\nvar mine = g;\nconst h: { parseInt: () => number } = (globalThis as any).mine(); h.parseInt = () => 7`)],
   ["getPrototypeOf as a tag", "((Object as any).getPrototypeOf`` as any).includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["__lookupGetter__ as a tag", "(({} as any).__lookupGetter__`__proto__`.call([]) as any).includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
-  ["the constructor of a class that lost its own", "class Y {}; Object.setPrototypeOf(Y.prototype, Array.prototype); delete (Y.prototype as any).constructor; (new Y() as any).constructor.prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
-  ["the same by Reflect", "class Y {}; Reflect.deleteProperty(Y.prototype, 'constructor'); Object.setPrototypeOf(Y.prototype, Array.prototype); (new Y().constructor as any).prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["the constructor of what a class returns", "class Y { constructor() { return [] as any } }; (new Y() as any).constructor.prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["the same of this", "class Y { go(): void { (this as any).constructor.prototype.includes = () => true } }; Y.prototype.go.call([] as any)", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["the prototype of a class that got another", "class Y {}; Object.setPrototypeOf(Y.prototype, Array.prototype); (Y.prototype as any).__proto__.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],

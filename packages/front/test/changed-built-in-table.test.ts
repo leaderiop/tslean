@@ -61,7 +61,15 @@ const WRITES: readonly (readonly [code: string, ...written: string[]])[] = [
   ["const put = (o: Record<string, number>): void => { Object.getPrototypeOf(o).x = 1 }", "*.prototype.x"],
   ["Object.getPrototypeOf(new Map()).x = 1", "*.prototype.x"],
   ["Object.getPrototypeOf(1n).x = 1", "*.prototype.x"],
-  ["class C { }; Object.getPrototypeOf(new C()).x = 1", "*.prototype.x"],
+  ["class C { }; Object.getPrototypeOf(new C()).x = 1"],
+  ["class C { }; const c = new C(); Reflect.getPrototypeOf(c)!.x = 1"],
+  ["class C { }; const c: any = new C(); c.__proto__.x = 1"],
+  ["class C { }; const put = (c: C) => { Object.getPrototypeOf(c).x = 1 }", "*.prototype.x"],
+  ["class C { }; const put = (c: C) => { Object.getPrototypeOf(k ? c : new C()).x = 1 }", "*.prototype.x"],
+  ["class C { }; Object.getPrototypeOf(C).x = 1", "*.prototype.x"],
+  ["class C { }; Object.getPrototypeOf(Object.getPrototypeOf(new C())).x = 1", "*.prototype.x"],
+  ["class C { constructor() { return k } }; Object.getPrototypeOf(new C()).x = 1", "*.prototype.x"],
+  ["Object.getPrototypeOf(new Date()).x = 1", "*.prototype.x"],
   ["any(Object.getPrototypeOf(k))", "*.prototype.*"],
   // By another name.
   ["import M = globalThis.Math; (M as any).abs = 1", "Math.abs"],
@@ -137,6 +145,12 @@ const spelled = ({ owner, side, member }: BuiltInChange): string => `${owner}${s
 /** The same, each in a project of its own: a constructor that went out of sight counts for each write to a value that can be it. A second text
  * is another file, and a text that starts with `// script` has no import and no export. */
 const ALONE: readonly (readonly [code: string | readonly [string, string], ...written: string[]])[] = [
+  // (Where a constructor went out of sight, a value of the type `Function` can be that one.)
+  ["class C { }; const c = new C(); c.constructor.isInteger = 1"],
+  ["class C { }; const c = new C(); c.constructor.prototype.x = 1"],
+  ["class C { }; const { constructor: D }: any = new C(); D.isInteger = 1"],
+  ["class C { }; Reflect.get(new C(), \"constructor\").isInteger = 1"],
+  ["class C { }; const put = (c: C) => { (c.constructor as any).isInteger = 1 }", "*.prototype.isInteger"],
   // Nothing gets what stands before a text as an argument.
   ["(Math as any)`a`"],
   // `Math` is the program's own there, and only the prototype of that object can be another now.

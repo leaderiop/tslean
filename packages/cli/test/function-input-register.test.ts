@@ -68,7 +68,7 @@ const SOURCE = [
 
 type Report = {
   declarations: { id: string; assumptions: string[] }[]
-  assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null; uses?: { decl: string; what: string }[] }[]
+  assumptions: { id: string; kind: string; level: string; statement: string; scope: string; modules: string[]; decls: string[]; source: { line: number; column: number } | null; uses?: { decl: string; what: string }[] }[]
   theorems: { name: string; about: string[]; assumptions: string[]; callers: string[]; reads: string[] }[]
 }
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
@@ -206,7 +206,7 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     const PROGRAM = "a:realm.1.unshown"
     const lines = (of: unknown): string[][] => {
       const counted = reportDeclarations({ refused: [], typeSpans: [] }, (of as Report).declarations as unknown as Parameters<typeof reportDeclarations>[1])
-      return [false, true].map((gate) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: ") && line.includes(PROGRAM)))
+      return [false, true].map((gate) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: assumed of ") && !line.includes("(c:callers)")))
     }
     const entry = (): Report["assumptions"][number] => report.assumptions.find((a) => a.id === PROGRAM)!
     const withEntry = (change: object): unknown => ({ ...report, assumptions: report.assumptions.map((a) => (a.id === PROGRAM ? { ...a, ...change } : a)) })
@@ -215,6 +215,7 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       const resting = report.declarations.filter((d) => d.assumptions.includes(PROGRAM)).map((d) => d.id)
       expect(resting.length).toBeGreaterThan(3)
       expect(entry().decls).toEqual(resting.toSorted())
+      expect(entry().modules).toEqual(["input.ts"])
       expect(entry().uses!.map(({ decl }) => decl)).toEqual(entry().decls)
       for (const { decl, what } of entry().uses!) expect(what).toMatch(new RegExp(`^${decl.replace(".", "\\.")} (?:uses .* in line \\d+|holds or reads module state), which a place in ${PROGRAM} could change`))
       expect(report.assumptions.filter((a) => a.id.endsWith(".unshown"))).toEqual([entry()])

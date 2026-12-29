@@ -10,6 +10,7 @@ import { staticPropertyKey } from "./literal-text.ts"
 import { isAmbientStatement } from "./module-init.ts"
 import { NODE_GLOBALS } from "./node-globals.ts"
 import { projectCode } from "./project-code.ts"
+import { ShownValues } from "./shown-value.ts"
 import { children, isAssignmentTarget, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 /** What the two halves of T-P6-490 ask of a name, a key and a type: `built-in-writes.ts` (who writes to a built-in) and
@@ -165,10 +166,12 @@ export class Source {
   readonly #values = new Map<Node, Value>()
   readonly #builtIns = new Map<Node, BuiltinRef | undefined>()
   readonly inputs: ChangeInputs
+  readonly values: ShownValues
   #files: ReadonlySet<string> | undefined
 
   constructor(inputs: ChangeInputs) {
     this.inputs = { ...inputs, sourceFiles: projectCode(inputs.sourceFiles) }
+    this.values = new ShownValues(inputs.adapter, inputs.program, this.inputs.sourceFiles)
   }
 
   get adapter(): CheckerAdapter {
@@ -370,6 +373,12 @@ export class Source {
       }
     }
     return this.valueAt(node).prototypes
+  }
+
+  /** Whatever object `node` can be, `new C()` made it, where `C` is a class of the program: its prototype and its constructor are of the program. (Where
+   * somebody gave it others, no write to them is shown: `built-in-unshown.ts` has it.) */
+  isOfProgramClass(node: Node): boolean {
+    return this.values.shown(node).every((value) => value.k === "made" && value.shape === "instance" && value.owner === undefined)
   }
 
   /** What `node.prototype` can be. */

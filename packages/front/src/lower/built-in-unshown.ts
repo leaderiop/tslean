@@ -3,8 +3,7 @@ import type { Node } from "../tsapi.ts"
 import { HANDLERS, NAMESPACES, fileOf, isAccess, isClass, isWritten, view } from "./built-in-source.ts"
 import type { Source } from "./built-in-source.ts"
 import { staticPropertyKey } from "./literal-text.ts"
-import { ShownValues } from "./shown-value.ts"
-import type { LibraryFunction, Shown } from "./shown-value.ts"
+import type { LibraryFunction, Shown, ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, runsIt, same, strip, textOf } from "./syntax-shape.ts"
 
 /** The second half of T-P6-490 (EL-COMP-007 §10). `built-in-writes.ts` finds the built-in objects that the project is seen to write to. Here is
@@ -64,8 +63,7 @@ class Unshown {
     this.#source = source
     this.#isAltered = isAltered
     this.#isSeen = isSeen
-    const { adapter, program, sourceFiles } = source.inputs
-    this.#values = new ShownValues(adapter, program, sourceFiles)
+    this.#values = source.values
   }
 
   all(): readonly UnshownWrite[] {

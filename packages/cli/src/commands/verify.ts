@@ -576,7 +576,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     for (const a of mod.assumptions) {
       // (Its declarations follow, with their own entries.)
       if (OF_THE_PROGRAM.has(a.id)) {
-        if (!register.has(a.id)) addRegister({ id: a.id, kind: a.k, statement: a.note, scope: "declaration", source: null, uses: [] }, null, [])
+        addRegister({ id: a.id, kind: a.k, statement: a.note, scope: "declaration", source: null, uses: [] }, null, [])
         continue
       }
       const shared = programEntry(a.id)
@@ -877,9 +877,9 @@ function programEntryProblems(report: Record<string, unknown>): string[] {
     const id = String(a.id)
     if (!OF_THE_PROGRAM.has(id)) return a.uses === undefined ? [] : [`${at}.uses: not for ${id}`]
     const uses = list(a.uses)
-    const naming = list(report.declarations).filter((d) => texts(d.assumptions).includes(id)).map((d) => String(d.id)).sort(byString)
+    const naming = list(report.declarations).filter((d) => texts(d.assumptions).includes(id)).map((d) => String(d.id))
     return [
-      ...(uses.length === 0 || uses.some(({ decl, what }) => typeof decl !== "string" || typeof what !== "string") ? [`${at}.uses: missing, or not what each declaration uses`] : []),
+      ...(uses.length === 0 || uses.some(({ what }) => typeof what !== "string") ? [`${at}.uses: missing, or not what each declaration uses`] : []),
       ...(same(uses.map(({ decl }) => String(decl)), texts(a.decls)) ? [] : [`${at}.uses: not the declarations of the entry`]),
       ...(same(naming, texts(a.decls)) ? [] : [`${at}.decls: not the declarations that name ${id}`]),
     ]
@@ -1060,14 +1060,13 @@ function stopMark(d: DeclRow): string {
   return d.modelFault === "not-determined" && d.translation.status === "translated" ? " · may stop: not determined" : ""
 }
 
-/** Where the places of an entry begin in its text, and how many the summary prints. */
-const PLACES = /^(.*: )([^:]*:\d+:\d+ .*)$/s
+/** How many places of an entry the summary prints. */
 const MOST_PLACES = 5
+/** The places stand at the end of the text. */
 function entryText(statement: string): string {
-  const [, text, places] = PLACES.exec(statement) ?? []
-  if (text === undefined) return statement
-  const all = places!.split("; ")
-  return `${text}${all.slice(0, MOST_PLACES).join("; ")}${all.length > MOST_PLACES ? `; and ${all.length - MOST_PLACES} more, which the report lists` : ""}`
+  const at = statement.lastIndexOf(": ") + 2
+  const places = statement.slice(at).split("; ")
+  return `${statement.slice(0, at)}${places.slice(0, MOST_PLACES).join("; ")}${places.length > MOST_PLACES ? `; and ${places.length - MOST_PLACES} more, which the report lists` : ""}`
 }
 
 export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {

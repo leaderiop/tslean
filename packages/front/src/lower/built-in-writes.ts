@@ -334,9 +334,9 @@ export class Changes {
       case "prototype":
         return this.#source.prototypesHeldBy(of)
       case "__proto__":
-        return [ANY_PROTOTYPE]
+        return this.#source.isOfProgramClass(of) ? [] : [ANY_PROTOTYPE]
       case "constructor":
-        return [{ owner: SOME, side: "static" }]
+        return this.#source.isOfProgramClass(of) ? [] : [{ owner: SOME, side: "static" }]
       case undefined: {
         const known = this.#source.prototypesOf(of).filter((part) => part.owner !== SOME && part.owner !== "Object")
         return known.length === 0 ? [] : [...known, ...known.map(({ owner }): Part => ({ owner, side: "static" })), ...this.#source.prototypesHeldBy(of)]
@@ -571,7 +571,7 @@ export class Changes {
     if (of === undefined) return
     const isSpread = args.slice(0, 2).some((arg) => arg.kind === SyntaxKind.SpreadElement)
     if (handler === "getPrototypeOf") {
-      this.#go({ node: call, part: ANY_PROTOTYPE, isReal: always })
+      if (!this.#source.isOfProgramClass(of)) this.#go({ node: call, part: ANY_PROTOTYPE, isReal: always })
     } else if (handler === "get") {
       if (!isSpread) for (const name of this.#source.namesOfKey(key)) for (const part of this.#stepsOf(of, name)) this.#go({ node: call, part, of, isReal: always })
     } else if (isSpread) this.#addWhole({ node: call, part: { owner: ESCAPED, side: "static" }, isReal: always }, call)

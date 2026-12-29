@@ -1306,7 +1306,9 @@ extracted, or whether anybody seems to call it.
   that is handed on) counts for all.
 - *An unknown prototype.* `Object.getPrototypeOf(o)`, `o.__proto__` and `o.constructor`, in any form, are a prototype that nobody
   knows, whatever the type of `o` says: `new C()` can get another prototype, and the constructor of `C` can return any object. What is written there counts for
-  this member of every built-in, and an unknown prototype that is handed on, for every member of every one.
+  this member of every built-in, and an unknown prototype that is handed on, for every member of every one. Where the source shows that
+  `new C()` made `o`, with `C` a class of the program, they are of the program. The object can have got another prototype, so such a write is still one whose
+  target is not shown (below): it refuses nothing, and the assumption has it.
 - *An unknown key*, that of a `for…in` too, can be `__proto__`, `constructor` or `prototype` where the object is a value of the library. An object of the project
   is taken to hold data under it: that no key holds `"__proto__"` at run time is an assumption (see "A type is no evidence"). (`o[k].includes = f`, where nobody knows the
   type of `o[k]`, counts for `includes` of every built-in.)
