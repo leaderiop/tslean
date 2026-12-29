@@ -9,7 +9,7 @@ import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { programConfig } from "./support/program-config.ts"
 
-/** T-P6-570 (ADR-EL-006): which files belong to the program is decided by their real paths, never by the order in which TypeScript loads them. */
+/** T-P6-570 (ADR-EL-006): which files belong to the program is decided by their paths, with links and without, never by the order in which TypeScript loads them. */
 
 const directories: string[] = []
 afterEach(() => {
@@ -46,6 +46,12 @@ const readOf = (repoRoot: string): { readonly files: ReadonlyArray<string>; read
     errors: errors.map(({ code, span, message }) => `${code} ${span.file} ${message}`),
   }))
 
+/** The `x` of `app/a.ts` when Node runs it. */
+const nodeSays = (root: string): string => {
+  const script = `const { x } = await import(${JSON.stringify(pathToFileURL(join(root, "app/a.ts")).href)}); console.log(x)`
+  return runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script]).stdout.trim()
+}
+
 const manifest = (name: string, file: string): string => JSON.stringify({ name, type: "module", exports: file })
 const PKG = { "node_modules/pkg": "../packages/pkg" }
 /** `pkg` is a package of the workspace, linked, and writes what `read` gives. */
@@ -60,8 +66,7 @@ const BY_PATH = { "app/b.ts": 'import "../packages/pkg/index.ts"\nexport {}\n' }
 describe("the files of the program", () => {
   it("holds a linked package of the workspace: what it writes is seen", async () => {
     const root = folderOf(WRITER, PKG)
-    const script = `const { x } = await import(${JSON.stringify(pathToFileURL(join(root, "app/a.ts")).href)}); console.log(x)`
-    expect(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script]).stdout.trim()).toBe("2")
+    expect(nodeSays(root)).toBe("2")
     const { outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
     expect(outcomes.find(({ decl }) => decl.endsWith("state/s.ts#read"))?.status).toBe("refused")
   })
@@ -128,6 +133,31 @@ describe("the files of the program", () => {
     expect(readOf(root).files).toEqual(["node_modules/pkg/index.ts", "app/a.ts"])
   })
 
+  it("holds what a link of the project shows of an installed package: what it writes is seen", async () => {
+    const root = folderOf({
+      ...WRITER,
+      "tsconfig.json": config({ allowJs: true, checkJs: true }, { files: ["app/a.ts"] }),
+      "node_modules/pkg/package.json": manifest("pkg", "./index.js"),
+      "node_modules/pkg/index.js": 'import { S } from "../../state/s.ts"\nexport const evil = () => { S.v = 2 }\n',
+      "app/a.ts": 'import { evil } from "./vendor/index.js"\nimport { read } from "../state/s.ts"\nevil()\nexport const x = read()\n',
+    }, { "app/vendor": "../node_modules/pkg" })
+    expect(nodeSays(root)).toBe("2")
+    expect([...readOf(root).files].sort()).toEqual(["app/a.ts", "app/vendor/index.js", "state/s.ts"])
+    const { outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+    expect(outcomes.find(({ decl }) => decl.endsWith("state/s.ts#read"))?.status).toBe("refused")
+  })
+
+  it("holds one file that a link of the project shows of an installed package, with its errors", () => {
+    const { files, errors } = readOf(folderOf({
+      ...WRITER, "tsconfig.json": config({}, { files: ["app/a.ts"] }),
+      "node_modules/pkg/index.ts": 'import { S } from "../../state/s.ts"\nexport const evil = (): void => { S.v = 2 }\n',
+      "app/a.ts": 'export { evil } from "./e.ts"\n',
+    }, { "app/e.ts": "../node_modules/pkg/index.ts" }))
+    expect(files).toEqual(["app/e.ts", "app/a.ts"])
+    // The checker looks beside the link, and Node beside the file.
+    expect(errors.map((error) => error.split(" ").slice(0, 2).join(" "))).toEqual(["TSL-E010 app/e.ts", "TSL-E001 app/e.ts"])
+  })
+
   it("leaves out a package that is linked to a store", () => {
     const store = "node_modules/.pnpm/pkg@1.0.0/node_modules/pkg"
     const root = folderOf({ [`${store}/package.json`]: manifest("pkg", "./index.ts"), [`${store}/index.ts`]: "export const n = 1\n", "app/a.ts": 'export { n } from "pkg"\n' }, { "node_modules/pkg": ".pnpm/pkg@1.0.0/node_modules/pkg" })
@@ -143,6 +173,21 @@ describe("the files of the program", () => {
     const at = "node_modules/own"
     const root = folderOf({ [`${at}/package.json`]: '{"type":"module"}', [`${at}/tsconfig.json`]: config({}, { files: ["a.ts"] }), [`${at}/a.ts`]: 'export { n } from "./n.ts"\n', [`${at}/n.ts`]: "export const n = 1\n" })
     expect(readOf(join(root, at)).files).toEqual(["n.ts", "a.ts"])
+  })
+
+  it("nor the folders of the root when that is a link in node_modules", () => {
+    const root = folderOf(
+      { "real/package.json": '{"type":"module"}', "real/tsconfig.json": config({}, { files: ["a.ts"] }), "real/a.ts": 'export { n } from "./vendor/n.ts"\n', "real/node_modules/pkg/n.ts": "export const n = 1\n" },
+      { "real/vendor": "node_modules/pkg", "node_modules/own": "../real" },
+    )
+    expect(readOf(join(root, "node_modules/own")).files).toEqual(["vendor/n.ts", "a.ts"])
+  })
+
+  it("says so when the root is itself a link and a package is linked in it: TypeScript gives that one its real path", () => {
+    const at = "node_modules/own"
+    const files = Object.fromEntries(Object.entries({ ...WRITER, "package.json": '{"type":"module"}', "tsconfig.json": config() }).map(([name, text]) => [`${at}/${name}`, text]))
+    const root = folderOf(files, { [`${at}/node_modules/pkg`]: "../packages/pkg", link: at })
+    expect(readOf(join(root, "link")).errors.map((error) => error.split(" ")[0])).toEqual(["TSL-E005", "TSL-E009"])
   })
 
   it.each([["by its name", "lib"], ["by a path", "../../lib/index.js"]])("a declaration file outside the root, reached %s, is a package's", async (_, text) => {

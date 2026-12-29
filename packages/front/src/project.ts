@@ -283,20 +283,22 @@ function realPath(path: string): string {
   }
 }
 
-/** Which files are the project's own (T-P6-570): the ones that its tsconfig names, and each other one whose real path has no folder
- * `node_modules`, below the repository root where it is in there. A linked package of the same workspace is read like the rest: what
- * its code writes, it writes to the state that the project reads. TypeScript's own answer (`isFromExternalLibrary`) must not be asked:
- * it loads files side by side, and a file reached by a package name and by a path is external or not by which came first.
- * A declaration file outside the root is a package's, linked or built next to the project: it only says types. */
+/** Which files are the project's own (T-P6-570): the ones that its tsconfig names, and each other one that is not installed. A file is
+ * installed when a folder `node_modules` is in the path that the program has for it and in its real one, below the repository root where
+ * it is in there. So a linked package of the same workspace is read like the rest, and so is what a link of the project shows of an
+ * installed package: what their code writes, it writes to the state that the project reads. TypeScript's own answer
+ * (`isFromExternalLibrary`) must not be asked: it loads files side by side, and a file reached by a package name and by a path is
+ * external or not by which came first. A declaration file outside the root is a package's, linked or built next to the project: it only
+ * says types. */
 function ownFiles(program: Program, rootFiles: ReadonlyArray<string>, repoRoot: string): (file: string) => boolean {
   const named = new Set(rootFiles.map(slash))
-  const root = realPath(repoRoot)
+  const [root, realRoot] = [slash(repoRoot), realPath(repoRoot)]
+  const installed = (path: string): boolean => (relativeToRoot(path, root) ?? relativeToRoot(path, realRoot) ?? path).split("/").includes("node_modules")
   return (file) => {
     if (named.has(slash(file))) return true
     if (program.getSourceFileMetadata(file)?.isDefaultLibrary === true) return false
-    if (DECLARATION_FILE.test(file) && relativeToRoot(slash(file), slash(repoRoot)) === undefined) return false
-    const real = realPath(file)
-    return !(relativeToRoot(real, root) ?? real).split("/").includes("node_modules")
+    if (DECLARATION_FILE.test(file) && relativeToRoot(slash(file), root) === undefined) return false
+    return !(installed(slash(file)) && installed(realPath(file)))
   }
 }
 
