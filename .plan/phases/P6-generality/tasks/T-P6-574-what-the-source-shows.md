@@ -147,3 +147,43 @@ A program the extraction refuses as a whole has no reader to compare, so the com
 - **19 failed by my script** (TS5097: its `tsconfig.json` had no `allowImportingTsExtensions`, which the tests have). Run again with it, by both versions: **the same answer for every reader in all 19**. They are 17 of WAYS_TO_A_WRITE (`f` is refused in each) and the targets "default export" (`rAbs`, `rLen`, `rX` refused) and "default export ctor" (`rInt` refused).
 - **30 are refused as a whole for every user too**: 29 rows of `changed-built-in-table.test.ts` have a type error of their own (TSL-E001), and `// script var Math: any = 1, …` declares a name that another file uses (TSL-E011). A `@ts-nocheck` does not help (TSL-E008). No verdict of a declaration exists for them in either version, and this comparison stays silent there.
 - What covers the 30 is the table itself, which asks the rule for the writes and needs no well-typed program. 28 have the same expected writes in both versions, and the table passes in both. The other two are new rows of this task, so the old version has no row to compare: `class C { }; const c = new C(); Reflect.getPrototypeOf(c)!.x = 1` and `class C { }; const c = new C(); c.constructor.isInteger = 1`; no write to a built-in is expected of either. Their well-typed forms (`Object.getPrototypeOf(new C())`, `Reflect.get(new C(), "constructor")`) are in the list above, refused before and assumed now.
+
+### 2026-12-29 · obj-O5 · the numbers of the acceptance criteria, on T-P6-490/533 rebased over 9e90f02b9
+"Before" is T-P6-490/533 (a0add5d24), "after" is this task on top of it; both read the same sources.
+
+**One assumption, the same declarations.** In the corpus report 174 entries `a:realm.1.<name>.unshown` become the one `a:realm.1.unshown` (353 assumptions, now 180). The set of (declaration, entry) is equal: compared for all 470 declarations and all 956 theorems, none differs; 174 and 683 of them rest on it, before and after. The rest of the diff of `.reports/tsl/verify/report.json` and of the digest is the hash of the 48 modules that carry the entry, and so is every line of `.reports/tsl/drt/pr.json` (227 of 227 functions, 44007 cases, no divergence).
+
+**Libraries.** Declarations extracted, and those that rest on the shared entry:
+
+| project | extracted before / after | with an entry before / after | `a:unwritten.*` before / after |
+| --- | --- | --- | --- |
+| tempo | 67 / 67 | 64 / 64 | 7 / 7 |
+| luxon | 33 / 33 | 10 / 10 | 8 / 8 |
+| std-semver | 29 / 29 | 0 / 0 | 5 / 5 |
+| compare-versions | 5 / 5 | 2 / 2 | 2 / 1 |
+| zod (`tsconfig.ts-lean.json`) | 18 / 18 | 12 / 12 | 8 / 8 |
+| zod (its own `tsconfig.json`) | 14 / **29** | 0 / 15 | 0 / 12 |
+| qadi (the pinned commit) | 115 / 115 | 69 / 69 | 18 / 18 |
+
+The 15 new entries of zod are the 15 declarations that were refused before (TSL-E244). In no project does a declaration lose its entry, or get one that had none and was extracted.
+
+**Places of tempo that could write any member: 22, now 15** (they reach all 64 declarations; in all 28 places, now 21). Gone are `common.ts:445`, `formatDuration.ts:74`, `:91`, `:94`, `:127`, `parse.ts:236` and `relative.ts:121`. What stays:
+- Written under a key that is no literal, or by `Object.assign`, on an object that the source does not show to be one of the program: `ap.ts:25`, `common.ts:184`, `:282`, `:314`, `:324`, `parts.ts:252`, `:269`, `:274` (two). At `common.ts:314` and `parts.ts:269` only the type says that the key is a number.
+- `common.ts:170`, `part.value = …`: the name is known, the object is a parameter.
+- Read under a key that is no literal, and the value goes on to where it could be called or read further: `ap.ts:10` (returned), `common.ts:214` (`value.replace`), `parts.ts:64` and `:144` (put into a record), `parts.ts:283` (a second step, `formats[part][value]`).
+
+The six others write an index or an unnamed member of a list whose origin is not shown, and reach 51: `common.ts:411`, `range.ts:18`, `:46`, `:47`, `parts.ts:36`, `:147`.
+
+**`iso8601Match` keeps its entry**, by 52 places (53 before: `tzDate.ts:23`, behind `typeof`, is gone). All of them, from the rule itself and not from the shortened note:
+- 35 are a method of `d`, a `Date` (`d.setDate(…)` in `addDay.ts` and 26 files like it). `d` is what a function of the program gives (`date(…)`, `weekStart(…)`) or a parameter (`handleDateOverflow.ts` and the functions handed to it), and only the declared type says that it is a `Date`.
+- 8 are the library's own method only by the type of what it is called on: `ap.ts:9` and `:23` (`dayPeriodMap`), `parts.ts:280` (`memoParts`), `parts.ts:37` (`pattern[2]`), `parts.ts:249` (`new Intl.DateTimeFormat(…)`), `range.ts:18` (`Array(n)`), `:46` and `:47` (`ranges`).
+- 1 more of that kind is `common.ts:411`, `clockAgnostic.concat(…).concat(…)`.
+- 7 are a text only by its type: a parameter or what comes from one, `date.ts:13`, `iso8601.ts:14`, `parse.ts:226`, `:230`, `:254`, `:261`, `parts.ts:91`.
+- 1 is `common.ts:139`, `format[0]`.
+The reads under a computed key that the task names (`l[ampm]`, `partMap[partName]`, `d[u]`) are no longer among them. What takes the rest away is T-P6-571: nobody claims a false type.
+
+**`PRIMITIVE_KINDS` in `typeof-test.ts` stays a closed list** and takes no other text: `function-through-a-key.ts` takes any answer but `undefined` as "no function", so `typeof x === "function"` or `"object"` must give none.
+
+**Theorems (step 89), both libraries pass.** std-semver: 27 theorems PROVEN, none rests on an entry, before and after. tempo: 82 PROVEN; 21 rest on the shared entry and 20 on `iso8601Match`, before and after, and the set of each theorem is the same. The other libraries have no theorems of their own.
+
+**Goldens, recordings, censuses.** The 54 goldens, 161 files of the Lean corpus, 504 recordings and both censuses are unchanged on this base.
