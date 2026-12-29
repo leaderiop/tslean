@@ -3,7 +3,7 @@ id: T-P6-604
 title: "A runner fault belongs to the function of its call, once, on every Node we allow; where nobody knows whose it is, no function of the module is judged"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O2
 claimed_at: 2026-12-29T05:17Z
 size: M
@@ -75,3 +75,17 @@ Fedora builds Node without the start-up snapshot (`node_use_node_snapshot: false
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T07:15Z · obj-O2 · claimed → review
+- Did: branch `tsl/T-P6-604-one-throw`, c35054932, daa3d7379, 26d9d1e4d on e1902bfbd (T-P6-598). The same three commits on the joined gate E are `tsl/O2-F5` (5b1c46f1e); no line lost by the join. (1) A throw that Node 22 without a start-up snapshot reports twice in a worker is one fault. (2) A fault belongs to the function whose call made it, also when it comes while another function runs (`AsyncLocalStorage`). A fault of no known call leaves no function of the module judged, with the reason. (3) The limits are per call, and what a limit drops makes the function "not judged", never "agree". (4) The import begins from a message of a `MessageChannel`: the trial throw made Node finish its queue of immediates, so a module's own ran after the first call.
+- What was wrong before: with 100 faults of `f` (40 on Fedora) a real fault of `g` was lost and `g` was "agree". With a `setInterval` at the top level of the module `g` was refuted for the module's fault and `h` had 2,000 false cases. Functions that the translator accepts cannot leave such a fault; other code of the module can.
+- Acceptance: six drt test files on Fedora's 22.23.1, 22.22.0, 22.22.0 with `--no-node-snapshot` 279 of 279 each, Node 26 278 and one skipped (it is for Node 22). The rows of the task are in `one-throw.test.ts` and `tsrunner.test.ts`. The corpus (`drt --profile pr`, one job) writes the same bytes before and after in every pair. Its cost on 22.22.0: 2.6 % less processor time (four pairs). On Node 26, last commit, 16 pairs at a load of 55 to 80: about 4 % more processor time, seen in each round (3.9, 4.0 and 4.9 %), so under the 5 % but not by much; 1.6 % more instructions. The wall time is not settled: 5.8 % more over 12 of these pairs, with a standard error of about 2 points. An earlier round of four on daa3d7379 gave 0.3 % processor time and 4.8 % less wall time. If the 5 % is meant for wall time, it needs a quiet machine. `pnpm check` is left to the sentinel (§9.2).
+- Tree: clean
+- Baseline-only: none
+- Probes: 21 mistakes, each red: 6 for the doubled throw, 11 for whose fault, 4 for the option on Node 22.
+- Regenerated artifacts: none
+- Flakes: `not-begun.test.ts` was red in 11 of 24 runs with my first version of (2); the cause is (4), repaired.
+- Evidence: eleven other test files that name what changed, 264 of 264; types clean.
+- Deviations: on Node 22 `AsyncLocalStorage` hooks promises, and an async recursion without end then ended the worker. The worker is therefore asked for with `--experimental-async-context-frame` where Node allows it. When Node refuses the options of the process for a worker (`--max-old-space-size` in execArgv), it runs without origins, and a late fault then leaves the module not judged.
+- Open: a module that adds its own `uncaughtException` listener is called twice by Node (out of scope).
+- Next: review; then T-P6-607 on top of it (`tsl/T-P6-607-on-604`).
