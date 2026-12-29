@@ -62,6 +62,8 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
