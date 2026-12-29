@@ -1384,7 +1384,9 @@ them to the document. What a document alone CANNOT bind, stated exactly: (1)
 the `external-hypothesis` ids of a theorem, because the document does not embed
 the theorem's Lean hypotheses (an id can be added or dropped without
 detection by the path mode; the no-argument gate compares them with verify's
-`assumptions`); (2) verify's own record: `about`, `deps`, `modelFault`, `stops`,
+`assumptions`), and the same holds for the `constants` of `c:callers`: a document
+that drops one of them, and `c:callers` from each theorem that reaches it, passes
+the path mode, and the no-argument gate sees it by the theorem's `assumptions`; (2) verify's own record: `about`, `deps`, `modelFault`, `stops`,
 `kernelChecked`, `axioms`, a row without any property and the verify report's
 row list are as recorded; only the gate's no-argument mode compares them with
 the freshly produced verify report (`rowViolations`: statuses, `modelFault`,
