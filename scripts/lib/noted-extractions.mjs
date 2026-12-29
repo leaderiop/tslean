@@ -208,7 +208,7 @@ export async function askAgain(request) {
   const scratch = request.program === undefined ? undefined : mkdtempSync(path.join(os.tmpdir(), "tsl-ask-"))
   const root = scratch === undefined ? path.join(REPO, request.in) : path.join(scratch, "program")
   try {
-    if (scratch !== undefined) (await import("../record-tsir.mjs")).writeProgram(request.program, root)
+    if (scratch !== undefined) (await import("./written-program.mjs")).writeProgram(request.program, root)
     await (request.door === "extractProgram" ? doors.extractProgram : doors.extractTypeValid)(request.program?.tsconfig ?? request.tsconfig, { repoRoot: root, ...request.options }).catch(() => {})
     return last
   } finally {

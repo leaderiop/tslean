@@ -25,7 +25,7 @@ const why = (files: Record<string, string>, changed = [CHANGED]) => seenBeside(t
 describe("the extractions stand for a test that takes nothing else of the front end (T-P6-520)", () => {
   it.each([
     ["the door", 'import { extractTypeValid } from "../../front/src/extract.ts"'],
-    ["more than one name of it", 'import {\n  ProjectErrors,\n  extractTypeValid as extract,\n} from "../../front/src/extract.ts"'],
+    ["more than one name of it", 'import {\n  CheckerEndedError,\n  ProjectErrors,\n  extractTypeValid as extract,\n} from "../../front/src/extract.ts"'],
     ["the door by the name of the package, when it is needed", 'const { extractTypeValid: front, ProjectErrors } = await import("@ts-lean/front")'],
     ["types", 'import type { Lower } from "../../front/src/lower/call.ts"\nimport { type Result, extractTypeValid } from "@ts-lean/front"'],
     ["the front end in a comment", '// import { lower } from "../../front/src/lower/call.ts"\n/* packages/front/src */'],

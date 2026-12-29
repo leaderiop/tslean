@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { askedOf, canonicalText, noteInto, readNotes } from "../scripts/lib/noted-extractions.mjs"
@@ -12,8 +13,7 @@ import { outputOf } from "./support/run-command.mjs"
 vi.setConfig({ testTimeout: 120_000 })
 
 const REPO = path.resolve(import.meta.dirname, "..")
-mkdirSync(path.join(REPO, ".tmp"), { recursive: true })
-const dir = mkdtempSync(path.join(REPO, ".tmp/tsl-noted-"))
+const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "tsl-noted-")))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 interface Event {

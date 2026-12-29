@@ -288,7 +288,7 @@ export const CHECKS = [
     why: "The tests that hold a sentence or a table of spec/ against the code (from the records of what each test reads).",
   },
   {
-    name: "recorded-tsir", seconds: 80, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs"], reads: ["packages/translate/test/"],
+    name: "recorded-tsir", seconds: 80, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs", "scripts/lib/written-program.mjs"], reads: ["packages/translate/test/"],
     run: [queued(["node", "scripts/record-tsir.mjs", "--check"])],
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },

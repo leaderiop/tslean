@@ -10,9 +10,9 @@ export const FRONT = "packages/front/src/"
 /** The part of the list of a record that is no source of the front end. A folder of its sources that the test lists stays in it. */
 export const besidesFront = ({ file, looks, lists }) => ({ file, looks: looks.filter((name) => !name.startsWith(FRONT)), lists })
 
-/** The modules whose extractions make a note, and the names that give no more than one: `extract.ts` notes what goes through them. */
+/** The modules whose extractions make a note, and the names that give no more than one: `extract.ts` notes what goes through them. The two errors tell how one ended. */
 const DOORS = new Set([`${FRONT}extract.ts`, `${FRONT}index.ts`])
-const NOTED = new Set(["extractTypeValid", "extractProgram", "ProjectErrors"])
+const NOTED = new Set(["extractTypeValid", "extractProgram", "ProjectErrors", "CheckerEndedError"])
 
 /**
  * The modules that may start a thread. The tracer tells processes apart and not threads, so one that lost the option of `noteInto` would extract without a note

@@ -21,12 +21,13 @@
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
 import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, packRecording, packageHolding, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
+import { writeProgram } from "./lib/written-program.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
 
@@ -54,21 +55,6 @@ export function emptyPlace(...candidates) {
   const place = candidates.filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir)).find((dir) => !found(dir))
   if (place === undefined) throw new Error(`each of ${candidates.join(", ")} has a node_modules or a package.json in it or above it, and a program recorded there would read it: set TMPDIR to a directory without`)
   return place
-}
-
-/** Writes a program that is not in the repository to `root`, with its links to the installed packages. */
-export function writeProgram({ tsconfig, files, installed }, root) {
-  mkdirSync(root)
-  const place = (file) => {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
-    return path.join(root, file)
-  }
-  for (const [file, text] of Object.entries(files)) writeFileSync(place(file), text)
-  if (installed === undefined) return
-  for (const [link, target] of Object.entries(installed.links)) symlinkSync(path.join(REPO, target), place(link))
-  const now = programInputs(tsconfig, root).packages
-  const changed = [...now.filter((name) => !installed.packages.includes(name)), ...installed.packages.filter((name) => !now.includes(name))]
-  if (changed.length > 0) throw new Error(`${tsconfig} was recorded with other installed packages: ${changed.join(", ")}`)
 }
 
 /** Runs the front end on `request` and gives the text of its recording. Throws when the recording would not be faithful.
