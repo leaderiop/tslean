@@ -12,7 +12,7 @@ import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { withLean } from "./support/fake-lake.ts"
-import { PROJECT_TSCONFIG, runCli } from "./support/verify-run.ts"
+import { PROJECT_TSCONFIG, exists, runCli } from "./support/verify-run.ts"
 
 const recordedTsir = recordings(import.meta.url)
 
@@ -606,13 +606,14 @@ describe("`--root` defaults to the repository that this program belongs to (T-RU
     ["analyze", ["analyze", "--project", "app/tsconfig.json", "--out", "out"]],
     ["verify of a project", ["verify", "--project", "app/tsconfig.json"]],
     ["verify", ["verify"]],
-    ["drt", ["drt"]],
+    ["drt", ["drt", "--tsir", join(REPO, "fixtures/golden/tsir")]],
   ])("%s in a folder of others calls no Lake there: its `lakefile.lean` and `lean-toolchain` are programs", (_name, argv) => {
     const theirs = temp("tsl-theirs-")
+    const mark = join(temp("tsl-mark-"), "their-code-ran")
     mkdirSync(join(theirs, "app"))
     for (const [name, text] of Object.entries({
       "lakefile.toml": 'name = "effect-lean"\n[[lean_lib]]\nname = "TsLean"\n[[lean_lib]]\nname = "TsLeanCorpus"\n[[lean_lib]]\nname = "TsLeanProofs"\n',
-      "lakefile.lean": "import Lake\n",
+      "lakefile.lean": `import Lake\nopen Lake DSL\npackage theirs\nrun_cmd IO.FS.writeFile ${JSON.stringify(mark)} ""\n`,
       "lean-toolchain": readFileSync(join(REPO, "lean-toolchain"), "utf8"),
       "app/tsconfig.json": PROJECT_TSCONFIG,
       // Lean is asked about it, since there is a counterexample.
@@ -621,13 +622,22 @@ describe("`--root` defaults to the repository that this program belongs to (T-RU
     // Says where it was called, and which folders the lakefile there requires.
     const dir = temp("tsl-lake-")
     const said = join(dir, "said")
-    writeFileSync(join(dir, "lake"), `#!/bin/sh\npwd >> '${said}'\ngrep '^path' lakefile.toml >> '${said}'\n[ "$1" = env ] && { echo "Lean (version ${toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; }\nexit 1\n`)
+    const version = `Lean (version ${toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))}, x86_64-unknown-linux-gnu, commit 0, Release)`
+    writeFileSync(join(dir, "lake"), `#!/bin/sh
+pwd >> '${said}'
+grep '^path' lakefile.toml >> '${said}'
+[ "$1" = env ] && { echo "${version}"; exit 0; }
+exit 1
+`)
     chmodSync(join(dir, "lake"), 0o755)
     const run = runCli(argv, theirs, { ...ENV, TSL_LAKE: withLean(join(dir, "lake")) })
-    const calls = readFileSync(said, "utf8")
-    expect(calls.split("\n").some((line) => line === REPO || line.includes(`"${REPO}"`)), run.stdout + run.stderr).toBe(true)
+    const calls = exists(said) ? readFileSync(said, "utf8") : ""
     // The workspace that we write lies there with the report; it requires our repository.
     expect(calls.split("\n").filter((line) => line === theirs || line.includes(`"${theirs}"`))).toEqual([])
+    expect(calls.split("\n").some((line) => line === REPO || line.includes(`"${REPO}"`)), run.stdout + run.stderr).toBe(true)
+    // What the real one does there with the rights of the user, whatever it is asked.
+    processToolchain(resolveLake()).build(theirs, ["TsLean"])
+    expect(exists(mark)).toBe(true)
   })
 
   it("a root that holds no lakefile is named, flag first, as the reason of the corpus oracle and of a program oracle (the exact failure text)", async () => {
