@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { chmodSync, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { userInfo } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -13,10 +13,11 @@ import { ENV, REPO, exists, removeScratch, runCli, runTrusting, tempDir, trustin
 
 removeScratch()
 
-/** Changes when a run marks or empties the store of the user (`storeFolder` would make it). A build that is kept there does not change it. */
-const usersStore = (): string => {
+/** The marks in the store of the user and the text of its last removal: a run that marks or empties it changes them, and no other one does. */
+const usersStore = (): readonly string[] => {
   const at = join(userInfo().homedir, ".cache/ts-lean/builds/.lake")
-  return exists(at) ? String(lstatSync(at).mtimeMs) : "none"
+  const [marks, last] = [join(at, "ts-lean-trusted"), join(at, "ts-lean-trusted-last")]
+  return [...(exists(marks) ? readdirSync(marks).sort() : []), exists(last) ? readFileSync(last, "utf8") : "none"]
 }
 const usersStoreBefore = usersStore()
 
@@ -296,6 +297,6 @@ describe("a compiled file of the library that the build of another project chang
 })
 
 it("no row above touched the store of the user, and none can start the command with the flag against it", () => {
-  expect(usersStore()).toBe(usersStoreBefore)
+  expect(usersStore()).toEqual(usersStoreBefore)
   expect(() => runCli(["verify", "--trust-proof-build"])).toThrow("runTrusting")
 })

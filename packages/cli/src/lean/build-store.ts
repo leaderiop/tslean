@@ -155,7 +155,7 @@ export interface BuildStore {
   readonly drop: (key: string) => void
 }
 
-/** The store in `dir`, which {@link storeFolder} made, or `null` while a run without a wall is at work: its code can write here. */
+/** The store in `dir`, which {@link storeFolder} made, or `null`: while a run without a wall is at work, whose code can write here, or when there can be no folder for the entries. */
 export function buildStore(dir: string, bound = BOUND): BuildStore | null {
   const kept = settleKeptLibrary(dir)
   if ("problem" in kept) return null
@@ -212,7 +212,7 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
         makeRoom(entries, bound - size)
         writeFileSync(join(made, LIST), `${JSON.stringify({ form: FORM, key, files })}\n`, "utf8")
         // The code of a run without a wall could change what was built here too, wherever it lies.
-        if (kept.disturbed() !== null) return "another run with --trust-proof-build came in"
+        if (kept.disturbed() !== null) return "a run with --trust-proof-build, or one that cleans up after it, came in"
         renameSync(made, entry)
         return null
       } catch (error) {

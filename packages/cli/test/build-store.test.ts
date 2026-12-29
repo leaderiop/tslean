@@ -209,7 +209,7 @@ describe("the store beside a run without a wall, whose code can write there", ()
     end()
     expect(buildStore(dir)!.take(KEY, target(), belongs)).toBe(false)
     // Nor does it keep what it built meanwhile: that code could change it. The folder is there again by now.
-    expect(kept.put(KEY, built(), belongs)).toBe("another run with --trust-proof-build came in")
+    expect(kept.put(KEY, built(), belongs)).toBe("a run with --trust-proof-build, or one that cleans up after it, came in")
     expect(readdirSync(join(dir, ENTRIES))).toEqual([])
   })
 

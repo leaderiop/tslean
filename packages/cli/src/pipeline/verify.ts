@@ -188,7 +188,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           wall = offered
           const store = deps.store == null ? null : buildStore(deps.store)
           const release = store === null ? null : toolchain.releaseOf?.(repository) ?? null
-          if (deps.store != null && store === null) nothingKept = "another run with --trust-proof-build is at work"
+          if (deps.store != null && store === null) nothingKept = "another run with --trust-proof-build is at work, or the folder for it cannot be made"
           else if (store !== null && release === null) nothingKept = "this Lean is no release as elan installs it"
           builds = walledBuilds({ wall, repository, store, release, run: (dir, targets, behind) => toolchain.buildAsync!(dir, targets, { ...(signal === undefined ? {} : { signal }), behind }) })
         } else if (foreign !== null && deps.trustProofBuild !== true) {
