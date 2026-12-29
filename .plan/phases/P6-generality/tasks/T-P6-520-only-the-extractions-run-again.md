@@ -3,7 +3,7 @@ id: T-P6-520
 title: "After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T15:58Z
 size: L
@@ -188,3 +188,13 @@ A patch that does not land (branch `tsl/T-P6-520-count`) noted each call of `ext
 - **A defect found by the way, repaired in 08bf4b172:** `tests/noted-extractions.test.ts` was red when the recorder ran it. Its child has the recorder's notes already, and `askAgain` left them in their place and answered nothing. A row has that case. The file stays without a record all the same: one of its tests starts the tracer, and there can be no tracer below another one.
 - **Run on 08bf4b172 or aab9e3a96:** noted-extractions 27 of 27; shadow-extractions, front-doors and test-reuse 119 of 119. Not run since: the other affected files, 21 of which were green on 438858773 (574 tests); the tests of translate, cli and drt, which the gate runs.
 - **Next:** the review. The branch is in conflict with T-P6-479 in `test-record.mjs` and `test-reuse.mjs`; I move it when that is on main, and run the affected files again then.
+
+### 2026-12-29T04:10Z · obj-O3-rev-409 · on T-P6-589 and T-P6-590; ready for the last look at d0463b61e
+- **The branch is `tsl/T-P6-520-on-589c`:** T-P6-589 (b4dc3ac97), the three commits of T-P6-590 unchanged, then this task. It lands after both. `takenBy` asks the reader of T-P6-590 (`importsOf`) and has none of its own any more.
+- **One limit more:** what an extraction leaves behind beside its result (files in the folder of the program, listeners for signals) is in no note. A change of only that would be said to stand.
+- **Run on 8f434a64e,** the same code but for one expression: 16 test files, 658 of 659 green, the typecheck too. The red row is `test-reuse.test.ts`, "a run that is interrupted has ended when the answer comes", of T-P6-479: green in 10 of 10 repeats, cause not known.
+- **Run on d0463b61e:** front-doors, shadow-extractions, import-reader and the typecheck, green.
+- **Mistakes by hand** in how `front-doors.mjs` uses the new reader: 9, of which 8 are caught. The ninth showed a maximum without effect, which is gone.
+- **Not run:** the tests of translate, cli and drt, which the gate runs.
+- **Conflicts to come:** with `tsl/O7-B3` in `packages/cli/src/pipeline/extract.ts` and `scripts/lib/test-record.mjs`. I move the branch again when gate B is on main.
+- **Nothing is skipped by this task.** That is T-P6-580, after the shadow mode has seen its changes.
