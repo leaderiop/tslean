@@ -35,6 +35,7 @@ touches:
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/verify-project.test.ts"
   - "packages/cli/test/verify.test.ts"
+  - "packages/translate/src/index.ts"
   - ".reports/tsl/verify/report.json"
   - "spec/behaviors/003-claim-levels.md"
   - "spec/changes/CCR-EL-635.md"
