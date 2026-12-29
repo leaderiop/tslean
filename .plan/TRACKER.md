@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 205 |
-| `claimed` | 27 |
+| `claimed` | 26 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 13 |
+| `review` | 14 |
 | `done` | 861 |
 | `dropped` | 29 |
 | **total** | **1152** |
@@ -1001,7 +1001,7 @@ Sizes: S = 532, M = 464, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-525](phases/P6-generality/tasks/T-P6-525-two-drt-rows-under-load.md) | Two DRT rows about waiting processes are right on a loaded machine too | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-526](phases/P6-generality/tasks/T-P6-526-more-test-files-at-a-time.md) | A check takes more than 8 test files at a time while the machine is idle, if that costs no flake and no processor seconds | process | M | ★ | T-P6-519 |  | `dropped` | obj-O3-rev-409 |
 | [T-P6-527](phases/P6-generality/tasks/T-P6-527-the-start-of-the-oracle-is-no-verdict.md) | An oracle that starts slowly is not reported as a program without an end | drt | S | ★ | — |  | `done` | obj-O2 |
-| [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `claimed` | obj-O9 |
+| [T-P6-528](phases/P6-generality/tasks/T-P6-528-the-guard-refuses-a-failure-without-a-name.md) | The guard refuses a test row that takes any failure of the model; the last three files name theirs | translate | S |  | T-P6-518, T-P6-503, T-P6-498, T-P6-350, T-P6-351, T-P6-353 |  | `review` | obj-O9 |
 | [T-P6-529](phases/P6-generality/tasks/T-P6-529-the-list-of-types-is-ours-not-the-checkers.md) | The sequence of a module's types, and the fault a refused type names first, do not follow the checker's order | front | S |  | T-P6-504 |  | `done` | obj-O1-rev-401 |
 | [T-P6-530](phases/P6-generality/tasks/T-P6-530-ranks-of-a-chain-of-types.md) | The generator of test values goes over all types once for each type of a chain, so a long chain of types takes minutes and turns gates red | drt | S | ★ | T-P6-484 |  | `done` | obj-O7 |
 | [T-P6-531](phases/P6-generality/tasks/T-P6-531-two-long-files-without-repeated-work.md) | The unsound suite keeps Lean's answers, and the replay tests start the command line once for each question | process | M | ★ | — |  | `done` | obj-O3-rev-409 |
