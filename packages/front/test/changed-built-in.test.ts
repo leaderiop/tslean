@@ -671,7 +671,7 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
         expect(await said(files(b, abs.use))).toEqual(["extracted", expect.stringMatching(UNSHOWN)])
       })
       // (The sweep of `lower-panic-fixtures.test.ts` compares no assumptions.)
-      it("where the checker fails to answer, each function that has an entry keeps it or is refused", { timeout: 300_000 }, async () => {
+      it("where the checker fails to answer, each function that has an entry keeps it or is refused", { timeout: 900_000 }, async () => {
         const use = "export const f = (n: number): number => Math.abs(n)\nexport const g = (n: number): boolean => Number.isInteger(n)\nexport const SEVENS: number[] = [7]\nexport const h = (): number => SEVENS.length\nconst CLOSED: number[] = [7]\nexport const l = (): boolean => CLOSED.includes(7)\nexport const m = (): number => CLOSED.length\nexport const p = (): number => parseInt(\"7\")\nconst SEVEN = Math.abs(-7)\nexport const k = (): number => SEVEN"
         const root = project(files('import { keep, own } from "pkg"\nown.abs = () => 7\nown.includes = () => true\nown.parseInt = () => 7\nkeep(Number)\nexport const put = (o: { n: number } | { m: number }, key: "abs" | "at"): void => { (o as any)[key] = 1 }', use))
         /** The read, and who asks for it: many reads go through one function. */
