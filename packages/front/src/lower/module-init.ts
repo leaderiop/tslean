@@ -1,4 +1,4 @@
-import { addReaching, idName, pushAll, settle } from "@ts-lean/tsir"
+import { addReaching, idModule, idName, pushAll, settle } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
@@ -12,7 +12,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
-import { earlyReads, type EarlyRead } from "./load-order.ts"
+import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
@@ -381,6 +381,25 @@ export interface GivenExports {
 }
 
 export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {
+  const judgement = judgeState(inputs, present)
+  const never = neverLoaded(inputs, present)
+  return { ...judgement, refusals: [...judgement.refusals, ...never].sort((a, b) => a.decl.localeCompare(b.decl) || a.code.localeCompare(b.code)) }
+}
+
+/** The declarations of the files whose loading surely throws (T-P6-640): none of them has a value in Node, or can be called when it is over. */
+function neverLoaded({ adapter, program, sourceFiles, repoRoot }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+  const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
+  const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined })].map(([key, at]) => [relPath(repoRoot, files.get(key)!.fileName), at] as const))
+  if (never.size === 0) return []
+  return [...present].flatMap((decl): readonly ModuleInitRefusal[] => {
+    const at = never.get(idModule(decl) ?? "")
+    if (at === undefined) return []
+    const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
+    return [{ decl: decl as DeclId, code: "TSL-E242", message: `the \`throw\` at module level (${place.file}:${place.line}:${place.column}) always ends the loading of ${idModule(decl)}, so ${idName(decl)} is never there for anybody` }]
+  })
+}
+
+function judgeState(inputs: ModuleInitInputs, present: ReadonlySet<string>): ModuleInitJudgement {
   const analysis = new ModuleInitAnalysis(inputs)
   const { refusals, reads, underReads } = analysis.verdict(present)
   const refused = new Set(refusals.map(({ decl }) => decl))

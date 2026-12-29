@@ -608,7 +608,8 @@ including a computed key that reads it at compile time and leaves no reference
 in the TSIR — is refused `TSL-E217`. The rule does not depend on which module
 loads first: every write that can run at any time is counted.
 
-The statement itself is refused `TSL-E242`, located. An ambient declaration
+The statement itself is refused `TSL-E242`, located. A `throw` there always ends the loading, so it refuses every declaration of
+its module, and of each module that surely loads it, as well (T-P6-640, EL-COMP-007 §9). An ambient declaration
 (`declare …`, `declare module "m"`, `declare global`) has no run-time code; a
 value it declares has no value in the program and is refused `TSL-E243`, its
 readers `TSL-E217`.

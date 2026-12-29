@@ -119,6 +119,8 @@ interface Imports {
   readonly isReplaced: boolean
   /** It waits, or it loads code that nobody read and that may wait. A module that waits lets the modules beside it run. */
   readonly waits: boolean
+  /** It loads code that nobody read: of a package, or what no file was found for. */
+  readonly isUnread: boolean
 }
 
 interface ImportView {
@@ -132,7 +134,7 @@ interface ImportView {
 /** The units whose value at load can depend on a value that does not exist yet, by key. */
 export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, EarlyRead> {
   const found = new Map<string, EarlyRead>()
-  const imports = new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
+  const imports = importsOfAll(program)
   const kinds = kindsOf(program.options.module, program.files)
   const hoists = kinds.areEs
   const handedOn = handedOnByValue(program)
@@ -157,6 +159,67 @@ export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): Rea
 }
 
 type IsLate = (file: string) => boolean
+
+/** What is known of the order in which the files of a program run. Files are named by their path in lower case. */
+export interface LoadOrder {
+  /** All files are ES modules, by the options: every import comes before the code. */
+  readonly areEs: boolean
+  /** The files whose imports lead back to `file`, itself with them; none when it is on no cycle. */
+  readonly cycleOf: (file: string) => ReadonlySet<string>
+  /** Whether `file` can be without its values when the code at `pos` of `reader`, a file on a cycle, runs. `file` need not be on it. */
+  readonly isLate: (reader: string, pos: number, file: string) => boolean
+  /** Where the last import of the file stands, one of a package too; -1 without one. */
+  readonly lastImportAt: (file: string) => number
+  /** The files of the program that `file` can load, by any way, itself with them. */
+  readonly loadedBy: (file: string) => readonly string[]
+  /** Whether `file` itself loads code that is not of the program, nor a module of Node. */
+  readonly loadsUnread: (file: string) => boolean
+}
+
+export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): LoadOrder {
+  const imports = importsOfAll(program)
+  const { areEs } = kindsOf(program.options.module, program.files)
+  const none: ReadonlySet<string> = new Set()
+  const cycles = new Map<string, { readonly members: ReadonlySet<string>; readonly lateFor: (reader: string, pos: number) => IsLate }>()
+  for (const cycle of stronglyConnected(imports.keys(), (key) => imports.get(key)!.loads.map(({ path }) => path))) {
+    if (cycle.length < 2 && !imports.get(cycle[0]!)!.loads.some(({ path }) => path === cycle[0])) continue
+    const found = { members: new Set(cycle), lateFor: lateFiles(cycle, imports, areEs) }
+    for (const key of cycle) cycles.set(key, found)
+  }
+  return {
+    areEs,
+    cycleOf: (file) => cycles.get(file)?.members ?? none,
+    isLate: (reader, pos, file) => cycles.get(reader)?.lateFor(reader, pos)(file) === true,
+    lastImportAt: (file) => imports.get(file)!.lastAt,
+    loadedBy: (file) => runOrder(file, (key) => imports.get(key)!.loads.map(({ path }) => path)),
+    loadsUnread: (file) => imports.get(file)!.isUnread,
+  }
+}
+
+const importsOfAll = <U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, Imports> => new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
+
+/** The files whose loading surely throws, each with the `throw` that does it (T-P6-640): one that stands bare at module level, or in a
+ * block there, in the file or in one that it surely loads. */
+export function filesThatNeverLoad<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, Node> {
+  const never = new Map<string, Node>()
+  const thrown = (statements: readonly Node[]): Node | undefined => {
+    for (const statement of statements) {
+      const at = statement.kind === SyntaxKind.ThrowStatement ? statement : statement.kind === SyntaxKind.Block ? thrown(children(statement)) : undefined
+      if (at !== undefined) return at
+    }
+    return undefined
+  }
+  for (const [key, file] of program.files) {
+    const at = thrown(children(file))
+    if (at !== undefined) never.set(key, at)
+  }
+  if (never.size === 0) return never
+  const loaders = new Map<string, string[]>()
+  for (const [key, { loads }] of importsOfAll(program)) for (const { path, isCertain } of loads) if (isCertain) loaders.set(path, [...(loaders.get(path) ?? []), key])
+  // A map grows while it is walked.
+  for (const [key, at] of never) for (const loader of loaders.get(key) ?? []) if (!never.has(loader)) never.set(loader, at)
+  return never
+}
 
 /** Whether a file can still be without its values when the code at `pos` of the file `reader` runs. */
 function lateFiles(cycle: readonly string[], imports: ReadonlyMap<string, Imports>, hoists: boolean): (reader: string, pos: number) => IsLate {
@@ -294,7 +357,7 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
   }
   if (writesExports(adapter, file)) isReplaced = true
   const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
-  return { loads, lastAt, copiesUntil, names, handed, stars, isReplaced, waits: waits || isUnread }
+  return { loads, lastAt, copiesUntil, names, handed, stars, isReplaced, waits: waits || isUnread, isUnread }
 }
 
 /** `["A", "b", "c"]` of `A.b.c`, in an `import x = A.b.c` or an `export default A.b.c`; none of any other code. */

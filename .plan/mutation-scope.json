@@ -11,6 +11,7 @@
     "packages/front/src/external-reads.ts",
     "packages/front/src/foreign-reach.ts",
     "packages/front/src/foreign-writes.ts",
+    "packages/front/src/held-early.ts",
     "packages/front/src/imported-files.ts",
     "packages/front/src/keyed-reads.ts",
     "packages/front/src/lower/built-in-source.ts",

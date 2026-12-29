@@ -33,6 +33,26 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     expect(await record(program(own)())).toContain('"v:input.ts#a"')
   })
 
+  it("whether a file is an ES module decides an entry, and the package.json that says so is in the name (T-P6-640)", async () => {
+    const own = {
+      "tsconfig.json": CONFIG_TEXT,
+      "input.ts": `import { one } from "./b.js"\nexport const g = (): number => limit\nexport const k = (): number => one\nconst boom = (n: number): number => { if (n > 0) throw new Error("x"); return n }\nexport const bad: number = boom(1)\nexport const limit: number = 2\n`,
+      "b.ts": `import * as input from "./input.js"\nexport const one: number = 1\nexport const h = (): number => input.g()\n`,
+    }
+    const kinds = [["module", false], ["commonjs", true]] as const
+    // A program of its own files, and one of a repository, whose package.json stands above it.
+    const names = new Set<string>()
+    for (const [type, isHeld] of kinds) {
+      const request = program({ ...own, "package.json": `{ "type": "${type}" }` })()
+      names.add(recordingName(request))
+      expect((await record(request)).includes("a:held-early.g.1")).toBe(isHeld)
+      program({ "package.json": `{ "type": "${type}" }`, ...Object.fromEntries(Object.entries(own).map(([name, text]) => [`in/${name}`, text])) })
+      names.add(recordingName({ tsconfig: "in/tsconfig.json" }, dirs.at(-1)!))
+      expect((await record({ tsconfig: "in/tsconfig.json" }, dirs.at(-1)!)).includes("a:held-early.g.1")).toBe(isHeld)
+    }
+    expect(names.size).toBe(4)
+  })
+
   /** The recording of the same program of a repository at two places, one with a longer path. */
   const inTwoPlaces = async (files: Readonly<Record<string, string>>) => {
     const texts: string[] = []

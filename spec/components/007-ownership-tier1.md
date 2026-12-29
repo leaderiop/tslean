@@ -1149,6 +1149,37 @@ no part of the contract (§2).
 > console.log(JSON.stringify(box)) // JS: {"v":2}
 > ```
 
+*A function that runs before a value it reads is there (T-P6-640, `packages/front/src/held-early.ts`).* The model reads a constant of a module as
+its value, at any time. In Node a function can be called before the line of the constant has run. It finds `undefined`, or it throws a
+`ReferenceError`. A constant whose own value needs the missing one is refused (`TSL-E502`, `TSL-E249`), but a function is not: it is
+wrong only for a caller that comes too soon. So a function, and a constant or a class that holds one, has an `external` assumption,
+`a:held-early.<name>.1`, when it reads, itself or through a function that it names, a value at module level that can come later than the
+function, and somebody can have the function by then:
+
+- code that runs before the line of the value names the function, itself or through what it names or calls: a statement, the value of a
+  constant, a static member, a decorator or a heritage clause, in this module or in one that it loads. What that code does with it is not followed;
+- or a file of the same import cycle keeps it after the loading has thrown. Under CommonJS a file that has ended stays loaded when the one that
+  asked for it fails. Of ES modules every file of the cycle fails with it, so this way counts unless every file of the cycle is surely an ES
+  module: its ending is `.mts` or `.mjs`, or it is not `.cts` or `.cjs` and the nearest `package.json` says `"type": "module"`, and
+  `module` is not `CommonJS`. A `package.json` that is missing, cannot be read or says anything else leaves it a CommonJS file. So does a `module` for
+  which TypeScript does not read it (`ESNext`, `Preserve`): there only the ending says it.
+
+A `function` declaration exists before the first line of its module, so a value above it can be missing as well. The entry names the first
+such value and the code that can have the function. A module that merely can throw while it loads gives no entry: without one of the two ways
+nobody gets the function.
+
+A `throw` that stands at module level, itself or in a bare block, always ends the loading. Every declaration of that module, and of each
+module that surely loads it, is refused `TSL-E242`: nobody ever has it.
+
+> Counterexample: JS prints `undefined`, or throws a `ReferenceError` as an ES module; the model proves that `g` answers `2`.
+>
+> ```ts
+> const show = (f: () => number): void => { console.log(f()) }
+> export const g = (): number => limit
+> show(g) // the program breaks a:held-early.g.1
+> export const limit: number = 2
+> ```
+
 *A value read after code outside (T-P6-302, CCR-EL-436, `packages/front/src/foreign-writes.ts`, `packages/front/src/foreign-reach.ts`).* The rules above judge what the
 program writes and what it hands over. They say nothing of code outside the program that already holds a value: the caller that
 passes `o` and `f` to an export can write `o.v` in `f`. The model holds `o` as the value the declaration got, so

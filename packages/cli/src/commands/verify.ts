@@ -388,10 +388,10 @@ export function fixtureDeviations(root: string, file: string): { module: string;
 const MODULE_WIDE_ID = /^a:(?:realm\.\d+|files\.1)$/
 
 /** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
- * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
+ * `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.1`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
  * their span, and so do the assumptions located in it (T-P6-91). */
 const namedDeclaration = (id: string): string | null => {
-  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|prototype|keyed-reads)\.(.+)\.\d+)$/.exec(id)
+  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|(?:function-input|unwritten|held-early|prototype|keyed-reads)\.(.+)\.\d+)$/.exec(id)
   return m === null ? null : (m[1] ?? m[2]!)
 }
 

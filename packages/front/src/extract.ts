@@ -33,6 +33,7 @@ import { externalReadRefusals, functionInputAssumptions, functionSources } from 
 import { fileKinds } from "./lower/file-kind.ts"
 import { projectCode } from "./lower/project-code.ts"
 import { callableMembers, listedExports, type CallableMembers, type ListedExports } from "./export-names.ts"
+import { heldEarlyAssumptions } from "./held-early.ts"
 import { typesByLiteral, type TypesByLiteral } from "./types/plain-types.ts"
 import { foreignWriteAssumptions } from "./foreign-writes.ts"
 import { keyedReadAssumptions } from "./keyed-reads.ts"
@@ -319,6 +320,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const { unshown } = builtIns
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
       const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, new Set(stateful.map(({ decl }) => decl)))
+      // Every function that can run before a value it reads is there (T-P6-640).
+      const early = heldEarlyAssumptions(program, project, options.repoRoot)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -334,6 +337,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, functionInputs.get(module.path) ?? [])
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, prototypes.get(module.path) ?? [])
+        pushAll(assumptions, early.get(module.path) ?? [])
         pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
         pushAll(assumptions, ofBuiltIns.filter((assumption) => assumption.span.file === module.path))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
