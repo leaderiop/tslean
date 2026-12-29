@@ -452,6 +452,7 @@ Cases:
 - T-P6-558 — A gate that ran nothing says so, with an exit code that is not green
 - T-P6-567 — A proven name that looks like a refused one is named too, and each such pair is said once (after T-P6-473)
 - T-P6-593 — The screen of `verify` leaves out that the model may have stopped where Node goes on (critical path)
+- T-P6-635 — `verify` prints `PROVEN` beside a failed audit: a theorem is PROVEN only in a run whose five steps all passed (critical path; after T-P6-615)
 - T-P6-628 — `ts-lean analyze` calls a counterexample of a method a fault of ts-lean, where Node only has no object to call it on (after T-P6-610)
 
 Found on the way (one line each: the program, what happens, what should happen):
