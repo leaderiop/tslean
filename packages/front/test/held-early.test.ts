@@ -4,9 +4,9 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
-import { heldEarlyAssumptions } from "../src/held-early.ts"
+import { heldEarlyAssumptions, running, RUNS_NOTHING } from "../src/held-early.ts"
 import { withProject } from "../src/project.ts"
-import { CheckerPanicError } from "../src/tsapi.ts"
+import { CheckerPanicError, SyntaxKind, type Node } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-640: the model reads a module's constant as its value; in Node a function that is called before the line of the constant has run, or
@@ -30,7 +30,7 @@ const at = (kind: Kind, files: Files): string => write(files, KINDS[kind][0], KI
 function write(files: Files, options: object, manifest: string): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-held-early-"))
   scratch.push(dir)
-  const compilerOptions = { target: "es2024", lib: ["ES2024"], strict: true, types: [], outDir: "out", allowImportingTsExtensions: true, rewriteRelativeImportExtensions: true, ...options }
+  const compilerOptions = { target: "es2024", lib: ["ES2024", "ESNext.Disposable"], strict: true, types: [], outDir: "out", allowImportingTsExtensions: true, rewriteRelativeImportExtensions: true, ...options }
   const config = { "tsconfig.json": programConfig({ compilerOptions, include: ["**/*.ts", "**/*.mts", "**/*.cts"] }), "package.json": manifest }
   for (const [name, text] of Object.entries({ ...config, ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
@@ -121,6 +121,17 @@ const HELD: Readonly<Record<string, Row>> = {
   "a static block": { files: one(`${G}class K { static { call(g) } }\n${LIMIT}`), run: SEEN, node: BOTH },
   "a class that is extended": { files: one(`const base = (f: () => number) => { call(f); return class {} }\n${G}class K extends base(g) {}\n${LIMIT}`), run: SEEN, node: BOTH },
   "an accessor that is read": { files: one(`${G}const o = { get v(): number { call(g); return 1 } }\nexport const w = o.v\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an accessor behind a member that a type says to be a field": { files: one(`${G}const o: { readonly v: number } = { get v(): number { call(g); return 1 } }\nexport const w: number = o.v\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an accessor behind a field, read with `?.` in an object": { files: one(`${G}const o: { readonly v: number } | undefined = { get v(): number { call(g); return 1 } }\nexport const w = { v: o?.v }\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an accessor whose name is computed": { files: one(`const KEY = "v"\n${G}const o: { readonly v: number } = { get [KEY](): number { call(g); return 1 } }\nexport const w: number = o.v\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an accessor whose name is a text": { files: one(`${G}const o: { readonly v: number } = { get "v"(): number { call(g); return 1 } }\nexport const w: number = o.v\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an accessor that a pattern reads": { files: one(`${G}const o = { get v(): number { call(g); return 1 } }\nconst { v } = o\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an iterator that a pattern reads": { files: one(`${G}const o = { *[Symbol.iterator](): Generator<number> { call(g); yield 1 } }\nconst [v] = o\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an object that becomes a key": { files: one(`${G}const o = { toString(): string { call(g); return "k" } }\nexport const w = { [o as unknown as string]: 1 }\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an object that becomes the key of a method": { files: one(`const KEY = "k"\n${G}const o = { toString(): string { call(g); return "k" } }\nclass K { [o as unknown as typeof KEY](): number { return 1 } }\n${LIMIT}`), run: SEEN, node: BOTH },
+  "an object that is a member of an enum": { files: one(`${G}const o = { toString(): string { call(g); return "k" } }\nenum E { A = o as unknown as number }\n${LIMIT}`), run: SEEN, node: BOTH },
+  "the clean-up of a `using`, after a throw": { files: one(`${G}using d = { [Symbol.dispose](): void { call(g) } }\n${THROWS}export const bad: number = boom(1)\n${LIMIT}`), run: SEEN, node: { commonjs: "undefined", es: "undefined" } },
+  "a default export without a name": { files: one(`export default function (): number { return limit }\nimport own from "./a.ts"\ncall(own)\n${LIMIT}`), run: SEEN, node: BOTH, held: ["a.ts#<anonymous>"] },
   "an object that becomes a text": { files: one(`${G}const o = { toString(): string { call(g); return "" } }\nexport const w = "x" + o\n${LIMIT}`), run: SEEN, node: BOTH },
   "the module as a whole": { files: { "holder.ts": HOLDER, "a.ts": `import "./b.ts"\nexport function g(): number { return limit }\n${LIMIT}`, "b.ts": 'import * as a from "./a.ts"\nimport { call } from "./holder.ts"\nconst use = (m: { readonly g: () => number }): void => call(() => m.g())\nuse(a)\n' }, run: SEEN, node: BOTH },
   "a value that is no constant but a class": { files: { "a.ts": "const use = (f: () => number): number => f()\nexport const g = (): number => new K(2).n\nexport const early: number = use(g)\nexport class K { readonly n: number\nconstructor(n: number) { this.n = n } }\n" }, run: EARLY, node: { commonjs: "does not load", es: "does not load" } },
@@ -195,7 +206,7 @@ describe("which declarations have it", () => {
     expect(outcomes.filter(({ status }) => status === "extracted")).not.toEqual([])
     const names = (fails: boolean): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => {
       const adapter = new Proxy(project.adapter, { get: (target, key, receiver) => (fails && key === "symbolsAt" ? () => { throw new CheckerPanicError("symbolsAt") } : (Reflect.get(target, key, receiver) as unknown)) })
-      return [...heldEarlyAssumptions(program, { ...project, adapter }, dir).values()].flat().map(({ id }) => id)
+      return [...heldEarlyAssumptions(program, outcomes, { ...project, adapter }, dir).values()].flat().map(({ id }) => id)
     })
     expect(names(false)).toEqual([])
     expect(names(true)).toEqual(expect.arrayContaining(["a:held-early.g.1", "a:held-early.h.1"]))
@@ -276,4 +287,58 @@ describe("a module whose loading always throws is refused", () => {
     const { extracted } = await judged(dir)
     expect(extracted).toEqual(expect.arrayContaining(["a.ts#g", ...("b.ts" in files ? ["b.ts#h"] : [])]))
   })
+})
+
+describe("only what surely runs nothing is left out", () => {
+  // Every kind that the list has, with a line that has it and `g`, and that calls nobody.
+  const SURE: Readonly<Partial<Record<keyof typeof SyntaxKind, string>>> = {
+    Identifier: "const x = g", StringLiteral: 'const x = ["a", g]', NoSubstitutionTemplateLiteral: "const x = [`a`, g]", NumericLiteral: "const x = [1, g]", BigIntLiteral: "const x = [1n, g]", RegularExpressionLiteral: "const x = [/a/, g]",
+    TrueKeyword: "const x = [true, g]", FalseKeyword: "const x = [false, g]", NullKeyword: "const x = [null, g]",
+    ObjectLiteralExpression: "const x = {}\nconst y = g", PropertyAssignment: "const x = { a: g }", ShorthandPropertyAssignment: "const x = { g }", ArrayLiteralExpression: "const x = [g]", OmittedExpression: "const x = [, g]",
+    ComputedPropertyName: 'const x = { ["a"]: g }', FunctionDeclaration: "function x(): number { return g() }", FunctionExpression: "const x = function (): number { return g() }", ArrowFunction: "const x = (): number => g()",
+    MethodDeclaration: "const x = { m(): number { return g() } }", GetAccessor: "const x = { get m(): number { return g() } }", SetAccessor: "const x = { set m(_: number) { g() } }", Constructor: "class X { constructor() { g() } }",
+    ClassDeclaration: "class X { m(): number { return g() } }", ClassExpression: "const x = class { m(): number { return g() } }", PropertyDeclaration: "class X { static readonly s = g; readonly n = g() }", SemicolonClassElement: "class X { m(): number { return g() }; }",
+    EnumDeclaration: "enum E { A }\nconst x = [E, g]", EnumMember: "enum E { A = -1, B = 1 << 2 }\nconst x = [E, g]", VariableDeclaration: "let x = g", ExportAssignment: "export default g", EmptyStatement: "const x = g;;",
+    ParenthesizedExpression: "const x = (g)", AsExpression: "const x = g as () => number", SatisfiesExpression: "const x = g satisfies () => number", TypeAssertionExpression: "const x = <() => number>g", NonNullExpression: "const x = g!",
+    PropertyAccessExpression: "const o = { a: { b: g } }\nconst x = o.a.b", ConditionalExpression: 'const x = typeof g === "function" ? g : 1', TypeOfExpression: "const x = typeof g", VoidExpression: "const x = void g",
+    BinaryExpression: "const x = [g === undefined, g ?? 1, 1 + 2]", PrefixUnaryExpression: "const x = [!g, -1, -1n]",
+  }
+  const kinds = Object.entries(SyntaxKind).filter(([name, kind]) => typeof kind === "number" && !/^(?:First|Last)/.test(name)) as [keyof typeof SyntaxKind, SyntaxKind][]
+  it("of TypeScript's own kinds each is in the list, or a type or a modifier, or it counts, and so does one that TypeScript has not yet", () => {
+    const counts = (kind: number): boolean => running({ kind, forEachChild: () => undefined } as unknown as Node, () => true).length === 1
+    expect(counts(100_000)).toBe(true)
+    const notCounted = kinds.filter(([, kind]) => !RUNS_NOTHING.has(kind) && !counts(kind)).map(([name]) => name)
+    const typesAndModifiers = /^(?:(?:Any|Unknown|Never|Void|Undefined|Object|String|Number|Boolean|BigInt|Symbol)Keyword|(?:Export|Default|Declare|Abstract|Async|Static|Readonly|Const|Public|Private|Protected|Override|Accessor)Keyword|InterfaceDeclaration|TypeAliasDeclaration)$/
+    expect(notCounted.filter((name) => !typesAndModifiers.test(name) && !(SyntaxKind[name] >= SyntaxKind.FirstTypeNode && SyntaxKind[name] <= SyntaxKind.LastTypeNode))).toEqual([])
+    expect(kinds.filter(([, kind]) => RUNS_NOTHING.has(kind)).map(([name]) => name).filter((name) => SURE[name] === undefined)).toEqual([])
+  })
+  it.each(Object.entries(SURE))("%s", async (name, line) => {
+    const dir = at("commonjs", one(`${G}${line}\n${LIMIT}`))
+    expect(node(dir, SEEN)).toBe("")
+    withProject({ repoRoot: dir, tsconfig: join(dir, "tsconfig.json") }, ({ sourceFiles }) => {
+      const found = new Set<SyntaxKind>()
+      const visit = (at: Node): void => { found.add(at.kind); at.forEachChild(visit) }
+      sourceFiles.forEach(visit)
+      expect(found).toContain(SyntaxKind[name as keyof typeof SyntaxKind])
+    })
+    const { entries, extracted } = await judged(dir)
+    expect(extracted).toContain("a.ts#g")
+    expect(entries).toEqual({})
+  })
+  it("a static field that a setter of the class below sees, where a field is an assignment", async () => {
+    const options = { ...KINDS.es[0], useDefineForClassFields: false }
+    const dir = write(one(`${G}class B { static set x(_: number) { call(g) } }\nclass K extends (B as unknown as new () => object) { static x = 1 }\n${LIMIT}`), options, KINDS.es[1])
+    expect(node(dir, SEEN)).toBe("ReferenceError")
+    expect(Object.keys((await judged(dir)).entries)).toEqual(["a.ts#g"])
+  })
+})
+
+it("a function that can run too early and that is neither extracted nor refused is an error, and is not left out in silence", async () => {
+  const dir = at("es", one(`${G}call(g)\n${LIMIT}`))
+  const tsconfig = join(dir, "tsconfig.json")
+  const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
+  const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => name !== "g") })) }
+  const ids = (given: typeof outcomes): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(without, given, project, dir).values()].flat().map(({ id }) => id))
+  expect(() => ids(outcomes)).toThrow(/a\.ts:3:14 can run before a value it reads is there, and nothing says what became of it/)
+  expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
 })

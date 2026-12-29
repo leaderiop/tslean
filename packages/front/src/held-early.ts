@@ -1,12 +1,13 @@
-import type { Assumption, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 
 import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "./lower/load-order.ts"
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
+import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { children, hasModifier, isFunctionLike, isWrapper, same, textOf } from "./lower/syntax-shape.ts"
+import { children, hasModifier, isFunctionLike, same, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
-import { CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
+import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
 
 /**
  * Who can call a function before the values it reads are there (T-P6-640, EL-COMP-007 §9)?
@@ -50,40 +51,66 @@ const TYPE_KEYWORDS: ReadonlySet<SyntaxKind> = new Set([
 const isType = (node: Node): boolean =>
   TYPE_KEYWORDS.has(node.kind) || (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration
 
-/** What only makes a value: nothing of the program or of anybody else runs. */
-const MAKES: ReadonlySet<SyntaxKind> = new Set([
+/** The forms that surely run nothing when their line does, neither code of the program nor of anybody else; `running` says of some what else has to
+ * hold. Every other kind counts as code that can call something and can throw, one that TypeScript adds with them. */
+export const RUNS_NOTHING: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.Identifier, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.RegularExpressionLiteral,
-  SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword, SyntaxKind.ObjectLiteralExpression, SyntaxKind.ArrayLiteralExpression, SyntaxKind.PropertyAssignment,
-  SyntaxKind.ShorthandPropertyAssignment, SyntaxKind.OmittedExpression, SyntaxKind.EnumDeclaration, SyntaxKind.EnumMember, SyntaxKind.VariableDeclaration, SyntaxKind.ExportAssignment,
-  SyntaxKind.ConditionalExpression, SyntaxKind.TypeOfExpression, SyntaxKind.VoidExpression,
+  SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword, SyntaxKind.ObjectLiteralExpression, SyntaxKind.PropertyAssignment, SyntaxKind.ShorthandPropertyAssignment,
+  SyntaxKind.ArrayLiteralExpression, SyntaxKind.OmittedExpression, SyntaxKind.ComputedPropertyName,
+  SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction, SyntaxKind.MethodDeclaration, SyntaxKind.GetAccessor, SyntaxKind.SetAccessor, SyntaxKind.Constructor,
+  SyntaxKind.ClassDeclaration, SyntaxKind.ClassExpression, SyntaxKind.PropertyDeclaration, SyntaxKind.SemicolonClassElement, SyntaxKind.EnumDeclaration, SyntaxKind.EnumMember,
+  SyntaxKind.VariableDeclaration, SyntaxKind.ExportAssignment, SyntaxKind.EmptyStatement,
+  SyntaxKind.ParenthesizedExpression, SyntaxKind.AsExpression, SyntaxKind.SatisfiesExpression, SyntaxKind.TypeAssertionExpression, SyntaxKind.NonNullExpression,
+  SyntaxKind.PropertyAccessExpression, SyntaxKind.ConditionalExpression, SyntaxKind.TypeOfExpression, SyntaxKind.VoidExpression, SyntaxKind.BinaryExpression, SyntaxKind.PrefixUnaryExpression,
 ])
+/** The operators that look at a value and do not ask an object for its primitive value. */
 const ASKS_NOTHING: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken, SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken])
-/** Whether the value of an expression can be anything but what its literals and operators make. */
-const holdsName = (node: Node): boolean => node.kind === SyntaxKind.Identifier || node.kind === SyntaxKind.PropertyAccessExpression || node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.ObjectLiteralExpression || children(node).some(holdsName)
-/** The outermost pieces of `node` that run when its line does. `readsField`: whether a member is no accessor, so that reading it runs nothing. */
-function running(node: Node, readsField: (member: Node) => boolean): readonly Node[] {
-  if (isType(node) || node.kind === SyntaxKind.EmptyStatement || isModifier(node)) return []
-  const inside = (parts: readonly Node[]): readonly Node[] => parts.flatMap((part) => running(part, readsField))
-  if (node.kind === SyntaxKind.ComputedPropertyName) return inside(children(node))
+const PRIMITIVES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword])
+type Operands = Node & { readonly expression: Node; readonly left: Node; readonly right: Node; readonly operatorToken: Node; readonly operand: Node; readonly operator: SyntaxKind }
+/** Literals, and operators on them: the values of an enum. A division of `bigint` literals can throw. */
+const isPrimitive = (node: Node): boolean => {
+  const { left, right, operand } = node as Operands
+  return PRIMITIVES.has(node.kind) || (node.kind === SyntaxKind.BinaryExpression ? isPrimitive(left) && isPrimitive(right) : node.kind === SyntaxKind.PrefixUnaryExpression && (operand.kind === SyntaxKind.BigIntLiteral || isPrimitive(operand)))
+}
+/** The outermost pieces of `node` that can run something when its line does. `isField`: whether a member of this name is surely no accessor. */
+export function running(node: Node, isField: (member: Node) => boolean): readonly Node[] {
+  if (isType(node) || isModifier(node)) return []
   // A decorator is handed what it decorates.
-  if (children(node).some(({ kind }) => kind === SyntaxKind.Decorator)) return [node]
-  if (isFunctionLike(node)) return inside(children(node).filter(({ kind }) => kind === SyntaxKind.ComputedPropertyName))
-  if (node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression) {
-    return children(node).flatMap((part) => {
-      if (part.kind === SyntaxKind.HeritageClause) return isImplements(part) ? [] : inside(children(part).map((base) => (base as unknown as { readonly expression: Node }).expression))
-      if (part.kind === SyntaxKind.ClassStaticBlockDeclaration) return [part]
-      if (part.kind !== SyntaxKind.PropertyDeclaration || hasModifier(part, SyntaxKind.StaticKeyword)) return children(part).some(({ kind }) => kind === SyntaxKind.Decorator) ? [node] : isFunctionLike(part) || part.kind === SyntaxKind.PropertyDeclaration ? inside(isFunctionLike(part) ? [part] : children(part)) : []
-      return inside(children(part).filter(({ kind }) => kind === SyntaxKind.ComputedPropertyName))
-    })
+  if (!RUNS_NOTHING.has(node.kind) || children(node).some(({ kind }) => kind === SyntaxKind.Decorator)) return [node]
+  const inside = (parts: readonly (Node | undefined)[]): readonly Node[] => parts.flatMap((part) => (part === undefined ? [] : running(part, isField)))
+  const { name, initializer } = node as Node & { readonly name?: Node; readonly initializer?: Node }
+  const { expression, left, right, operatorToken, operator } = node as Operands
+  if (isFunctionLike(node)) return inside([name])
+  switch (node.kind) {
+    // An object that is a key gives its text.
+    case SyntaxKind.ComputedPropertyName:
+      return isPrimitive(expression) ? [] : [node]
+    case SyntaxKind.ClassDeclaration:
+    case SyntaxKind.ClassExpression:
+      return children(node).flatMap((part) => (part.kind === SyntaxKind.HeritageClause ? (isImplements(part) ? [] : inside(children(part).map((base) => (base as Operands).expression))) : running(part, isField)))
+    case SyntaxKind.PropertyDeclaration:
+      if (!hasModifier(node, SyntaxKind.StaticKeyword) || initializer === undefined) return inside([name])
+      // Without `useDefineForClassFields` it is an assignment, which a setter of the class below it sees: the class names that one.
+      return isField(name!) ? inside([name, initializer]) : [node.parent]
+    // As a pattern reads members and iterators; what a `using` holds is cleaned up when the loading ends, by a throw too.
+    case SyntaxKind.VariableDeclaration:
+      return name!.kind === SyntaxKind.Identifier && (node.parent.kind !== SyntaxKind.VariableDeclarationList || !/using/i.test(bindingKind(node.parent))) ? inside([initializer]) : [node]
+    // `E[E.A = value] = "A"`: the value becomes a key.
+    case SyntaxKind.EnumMember:
+      return initializer === undefined || isPrimitive(initializer) ? [] : [node]
+    case SyntaxKind.PropertyAccessExpression:
+      return isField(name!) ? inside([expression]) : [node]
+    case SyntaxKind.BinaryExpression:
+      return ASKS_NOTHING.has(operatorToken.kind) ? inside([left, right]) : isPrimitive(node) ? [] : [node]
+    case SyntaxKind.PrefixUnaryExpression:
+      return operator === SyntaxKind.ExclamationToken ? inside(children(node)) : isPrimitive(node) ? [] : [node]
+    case SyntaxKind.ConditionalExpression: {
+      const { condition, whenTrue, whenFalse } = node as Node & { readonly condition: Node; readonly whenTrue: Node; readonly whenFalse: Node }
+      return inside([condition, whenTrue, whenFalse])
+    }
+    default:
+      return inside(children(node))
   }
-  if (node.kind === SyntaxKind.PropertyAccessExpression && readsField((node as unknown as { readonly name: Node }).name)) return inside([(node as unknown as { readonly expression: Node }).expression])
-  if (node.kind === SyntaxKind.BinaryExpression) {
-    const { left, operatorToken, right } = node as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
-    // The other operators ask an object for its primitive value.
-    if (ASKS_NOTHING.has(operatorToken.kind) || !holdsName(node)) return inside([left, right])
-  }
-  if (node.kind === SyntaxKind.PrefixUnaryExpression && ((node as unknown as { readonly operator: SyntaxKind }).operator === SyntaxKind.ExclamationToken || !holdsName(node))) return inside(children(node))
-  return MAKES.has(node.kind) || isWrapper(node) ? inside(children(node)) : [node]
 }
 const MODIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExportKeyword, SyntaxKind.DefaultKeyword, SyntaxKind.DeclareKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.AsyncKeyword, SyntaxKind.StaticKeyword, SyntaxKind.ReadonlyKeyword, SyntaxKind.ConstKeyword])
 const isModifier = (node: Node): boolean => MODIFIERS.has(node.kind)
@@ -96,7 +123,7 @@ function hasFunction(node: Node): boolean {
 const isImport = ({ kind }: Node): boolean => kind === SyntaxKind.ImportDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ImportEqualsDeclaration
 const VALUES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.VariableStatement, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.ExportAssignment, SyntaxKind.ImportEqualsDeclaration])
 
-function unitsOf(path: string, file: SourceFile, readsField: (member: Node) => boolean): Unit[] {
+function unitsOf(path: string, file: SourceFile, isField: (member: Node) => boolean): Unit[] {
   const units: Unit[] = []
   for (const statement of file.statements) {
     if (isType(statement) || isAmbientStatement(statement) || statement.kind === SyntaxKind.ModuleDeclaration && !isInstantiatedNamespace(statement)) continue
@@ -104,10 +131,26 @@ function unitsOf(path: string, file: SourceFile, readsField: (member: Node) => b
     const nodes = statement.kind === SyntaxKind.VariableStatement ? (statement as VariableStatement).declarationList.declarations : [statement]
     for (const node of nodes) {
       const isHoisted = statement.kind === SyntaxKind.FunctionDeclaration
-      units.push({ key: `${path}:${node.pos}`, path, file, statement, node, isHoisted, isValue: VALUES.has(statement.kind), running: isImport(statement) ? [] : running(node, readsField) })
+      units.push({ key: `${path}:${node.pos}`, path, file, statement, node, isHoisted, isValue: VALUES.has(statement.kind), running: isImport(statement) ? [] : running(node, isField) })
     }
   }
   return units
+}
+
+function accessorNames(files: Iterable<SourceFile>): ReadonlySet<string> | undefined {
+  const names = new Set<string>()
+  let isKnown = true
+  const visit = (node: Node): void => {
+    if (node.kind === SyntaxKind.GetAccessor || node.kind === SyntaxKind.SetAccessor) {
+      const { name } = node as Node & { readonly name: Node }
+      const text = textOf(name)
+      if (text === undefined || name.kind === SyntaxKind.ComputedPropertyName) isKnown = false
+      else names.add(text)
+    }
+    node.forEachChild(visit)
+  }
+  for (const file of files) visit(file)
+  return isKnown ? names : undefined
 }
 
 class Holders {
@@ -119,16 +162,22 @@ class Holders {
   private readonly adapter: CheckerAdapter
   private readonly files: ReadonlyMap<string, SourceFile>
   private readonly isEsModule: (file: string) => boolean
+  /** The names of the accessors of the program; `undefined`: one of them can have any name. */
+  private readonly accessors: ReadonlySet<string> | undefined
 
   constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean) {
     this.adapter = adapter
     this.isEsModule = isEsModule
     this.files = files
+    this.accessors = accessorNames(files.values())
     for (const [path, file] of files) this.units.set(path, unitsOf(path, file, (member) => this.isField(member)))
     this.order = loadOrder<Unit>({ adapter, options, files, unitsOf: (file) => this.units.get(file.fileName.toLowerCase()) ?? [], unitOf: (file, declaration) => this.unitAt(file.fileName.toLowerCase(), declaration) })
   }
 
+  /** Whether reading `member` runs nothing: every declaration of it is the program's, and no accessor of the program has its name, whatever a
+   * type says. An accessor that a call makes (`Object.defineProperty`) is no gap: that call runs, and it names what the accessor calls. */
   private isField(member: Node): boolean {
+    if (this.accessors === undefined || this.accessors.has(textOf(member) ?? "")) return false
     try {
       const symbol = certain(() => this.adapter.symbolAt(member))
       const declarations = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol), (path) => this.files.has(path.toLowerCase())))
@@ -255,7 +304,7 @@ class Holders {
 
 /** The functions, and the constants and classes with one, that can run before a value they read is there: one assumption for each, by the
  * path of its module. */
-export function heldEarlyAssumptions(program: TsirProgram, { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string): ReadonlyMap<string, readonly Assumption[]> {
+export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string): ReadonlyMap<string, readonly Assumption[]> {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
   const options = checked.getCompilerOptions()
   // Node takes a file for an ES module by its ending or by the nearest package.json, unless TypeScript writes CommonJS. The checker says it only
@@ -272,8 +321,14 @@ export function heldEarlyAssumptions(program: TsirProgram, { adapter, program: c
       const { file: path, line, column } = spanOf(node, file, repoRoot)
       return `${path}:${line}:${column}`
     }
-    for (const decl of [...module.functions, ...module.constants]) {
-      if (decl.name !== name && !decl.name.startsWith(`${name}__`) && !(unit.statement.kind === SyntaxKind.ClassDeclaration && decl.name.startsWith(`${name}.`))) continue
+    const isOne = unit.statement.kind !== SyntaxKind.VariableStatement
+    const isWithin = (inner: SourceSpan | undefined): boolean => inner !== undefined && inner.file === span.file && span.start <= inner.start && inner.end <= span.end
+    // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
+    const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? isWithin(decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
+    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && isWithin(outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
+      throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
+    }
+    for (const decl of declarations) {
       const missing = `\`${nameOf(value)}\` (${placeOf(value.node, value.file)}) has none until its line has run`
       const held = holder !== undefined ? `, and the code at ${placeOf(holder, holder.getSourceFile() as SourceFile)} can run before that and has a way to \`${decl.name}\`` : `, and never has one when the loading throws before that; a file whose imports lead back to ${span.file} still has a way to \`${decl.name}\` then`
       const note = `no code of \`${decl.name}\` runs before each value that it reads at module level is there (EL-COMP-007 §9, ASSUMED): ${missing}${held}. In Node such a run finds \`undefined\`, or throws a \`ReferenceError\``
@@ -283,4 +338,6 @@ export function heldEarlyAssumptions(program: TsirProgram, { adapter, program: c
   return out
 }
 
+/** Whether it has a name of its own, and is no pattern. */
+const isNamed = ({ node }: Unit): boolean => (node as unknown as { readonly name?: Node }).name?.kind === SyntaxKind.Identifier
 const nameOf = ({ node, statement }: Unit): string => textOf((node as unknown as { readonly name?: Node }).name) ?? (statement.kind === SyntaxKind.ExportAssignment || statement.kind === SyntaxKind.FunctionDeclaration || statement.kind === SyntaxKind.ClassDeclaration ? "default" : "a destructured name")

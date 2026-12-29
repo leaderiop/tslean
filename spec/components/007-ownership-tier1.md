@@ -1157,7 +1157,10 @@ wrong only for a caller that comes too soon. So a function, and a constant or a 
 function, and somebody can have the function by then:
 
 - code that runs before the line of the value names the function, itself or through what it names or calls: a statement, the value of a
-  constant, a static member, a decorator or a heritage clause, in this module or in one that it loads. What that code does with it is not followed;
+  constant, a static member, a decorator or a heritage clause, in this module or in one that it loads. What that code does with it is not followed.
+  Everything in such a line counts as code that runs, except the forms that surely run nothing: a literal, a name, a function or a class, an object or
+  a list of these without a spread, a key that is a literal, `===`, `!`, `&&`, `||`, `??`, `?:`, `typeof`, and a read of a member that the program
+  declares and that no accessor of the program shares its name with, whatever its type says. So a pattern, a `using` and a key that is a value count;
 - or a file of the same import cycle keeps it after the loading has thrown. Under CommonJS a file that has ended stays loaded when the one that
   asked for it fails. Of ES modules every file of the cycle fails with it, so this way counts unless every file of the cycle is surely an ES
   module: its ending is `.mts` or `.mjs`, or it is not `.cts` or `.cjs` and the nearest `package.json` says `"type": "module"`, and

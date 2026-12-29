@@ -321,7 +321,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
       const ofBuiltIns = builtInAssumptions(program, inputs, builtIns, new Set(stateful.map(({ decl }) => decl)))
       // Every function that can run before a value it reads is there (T-P6-640).
-      const early = heldEarlyAssumptions(program, project, options.repoRoot)
+      const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
