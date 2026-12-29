@@ -3,7 +3,7 @@ id: T-P6-611
 title: "The job on GitHub that decides which checks run no longer looks for pnpm, so a push of task files runs the plan checks"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T07:27Z
 size: S
@@ -51,3 +51,10 @@ So nothing went unchecked, but no push was shorter, and each has one red job mor
 - **Both jobs played here**, with Node 22.22.0 from nodejs.org (checksum compared), an empty home and no Lean. The deciding job, in a clone without the texts of the files, gave `plan` for a push of one task file, and the summary. The other installed the packages from the store of this machine and ran `plan-checks.mjs`: 338 of 338, 20 s with the install.
 - **Not played:** the actions themselves (`checkout`, `setup-node`, `action-setup`) and the download of the packages. Only GitHub can show those.
 - **Run:** ci-scope and nightly-workflow 79 of 79. Not run: the gate, `pnpm check`.
+
+### 2026-12-29T07:30Z · obj-O7-rev-421 · review → done
+- Verdict: done at 1f6a28fd4. I reviewed T-P6-601 and did not see this fault either.
+- **The input is the right one:** the source of `actions/setup-node@v5` (`src/main.ts`) reads `package-manager-cache`, takes everything but `true` for no, and otherwise restores the cache of the manager that package.json names. That is the step that asked for pnpm.
+- **`plan-only`:** pnpm is set up before Node, with the same three actions and the same install as in the job `check`, which gets past them on GitHub. pnpm's version comes from `packageManager`. The first save of the cache comes after the install. I found nothing else that an action does by itself.
+- **Tried by me:** the plan checks here with the variables of GitHub (`CI`, `GITHUB_ACTIONS`, the event, the ref) and an empty home: 338 of 338. Its tracker check is red on this branch, as on every task branch, since the trackers are made at the landing. `ci-scope` 45 of 45; without the new line one row is red and names `check.yml: scope`.
+- Only GitHub can show the rest. The criterion about the first plan push stays open, and whoever lands this looks at that run.
