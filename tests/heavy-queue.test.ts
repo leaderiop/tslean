@@ -299,6 +299,8 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     await until(() => expect(log()).toEqual(["in task"]))
     const made = waits(61, { low: true, generator: true })
     await until(() => expect(names("wait-")).toHaveLength(2))
+    await settle()
+    expect(log(), "it does not start again while the generator waits").toEqual(["in task"])
     expect(names("slot-")).toEqual([])
     made()
     await until(() => expect(log()).toEqual(["in task", "in task"]))
@@ -351,6 +353,16 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     expect(child.exitCode).toBe(143)
     expect(names("wait-")).toEqual(["wait-made-up"])
     expect(log()).toEqual(["in task"])
+  }, 60_000)
+
+  it("told to end for a landing and then from outside, it does not end green, whatever its command says", async () => {
+    const { child } = suite(["sh", "-c", `trap 'echo "told slow" >> "${dir}/log"; sleep 1; exit 0' TERM; ${step("slow")[2]}`])
+    await until(() => expect(log()).toEqual(["in slow"]))
+    waits(61)
+    await until(() => expect(log()).toContain("told slow"))
+    child.kill("SIGTERM")
+    await exited(child)
+    expect(child.exitCode).toBe(143)
   }, 60_000)
 
   it("a second one waits while a landing runs, and says why", async () => {

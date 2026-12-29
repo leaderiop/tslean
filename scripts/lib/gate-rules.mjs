@@ -30,6 +30,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
+import { QUEUED_GENERATORS } from "./generators.mjs"
 
 /** The TSIR of the corpus programs. */
 const GOLDENS = "fixtures/golden/tsir/"
@@ -585,9 +586,9 @@ export const MAKERS = [
   { check: "library", reads: ["scripts/grids/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
   { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
   { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
-  { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(["node", "scripts/record-tsir.mjs", "--all"]) },
-  { check: "generality-census", reads: ["fixtures/generality/"], writes: [[".reports/tsl/census/generality/", null]], run: queued(["node", "scripts/tsl-census.mjs", "--corpus", "generality"]) },
-  { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(["pnpm", "ts-lean", "verify", "--gate", "--report", ".reports/tsl/verify/report.json", "--digest", "packages/cli/test/golden/corpus.report.digest.json"]) },
+  { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(QUEUED_GENERATORS.recordedTsir) },
+  { check: "generality-census", reads: ["fixtures/generality/"], writes: [[".reports/tsl/census/generality/", null]], run: queued(QUEUED_GENERATORS.census) },
+  { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(QUEUED_GENERATORS.digest) },
 ]
 
 /** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */

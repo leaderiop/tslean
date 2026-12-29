@@ -47,7 +47,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
-import { MAKERS } from "./lib/gate-rules.mjs"
+import { QUEUED_GENERATORS } from "./lib/generators.mjs"
 import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
@@ -298,11 +298,11 @@ if (before !== null && !everyFile) {
 requireRoom()
 
 let child
-let interrupted = false
+let interrupted = null // the signal from outside, once there was one
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     if (child === undefined) process.exit(128 + os.constants.signals[signal]) // still waiting: the exit handler removes the ticket
-    interrupted = true
+    interrupted = signal
     try {
       process.kill(-child.pid, signal)
     } catch {
@@ -324,7 +324,7 @@ const live = path.join(dir, `.tmp-${process.pid}-live`)
 process.on("exit", () => rmSync(live, { recursive: true, force: true }))
 
 /** The generators, which a landing place runs before its gate, beside the gate of the other place (PROTOCOL §9.2): a suite of a task gives way to them too. */
-const generates = MAKERS.some(({ run: maker }) => maker.slice(maker.indexOf("--") + 1).join("\0") === command.join("\0"))
+const generates = Object.values(QUEUED_GENERATORS).some((maker) => maker.join("\0") === command.join("\0"))
 /** A suite of a task gives way (T-P6-662). One that a gate or the watcher of main has started does not, whatever its flags are. */
 const givesWay = !waits(kind, train) && !generates && !belowLanding()
 const YIELD_LOOK_MS = 5000
@@ -417,7 +417,8 @@ async function queueAndRun(again) {
     slot.update({ group: running.pid, groupStart: processStart(running.pid) })
     const stopYielding = givesWay ? yieldToLandings(running.pid) : () => false
     running.on("exit", async (status, signal) => {
-      const gaveWay = stopYielding() && !interrupted // whatever its exit code says: some programs end with 0 after a signal
+      const told = stopYielding()
+      const gaveWay = told && !interrupted // whatever its exit code says: some programs end with 0 after a signal
       stopWatchdog()
       const seen = stopWatch()
       const use = stopUse()
@@ -452,7 +453,8 @@ async function queueAndRun(again) {
         if (signal === null && !interrupted) keep(suite, startedAt, status, output)
       }
       slot.release()
-      if (signal === null) process.exit(status)
+      // Told to end for a landing, and then from outside too: 0 would say that the suite is green.
+      if (signal === null) process.exit(told && status === 0 ? 128 + os.constants.signals[interrupted] : status)
       process.removeAllListeners(signal)
       process.kill(process.pid, signal)
       await setTimeout(1000) // a signal this process cannot die of

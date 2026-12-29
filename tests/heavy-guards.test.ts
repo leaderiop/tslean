@@ -140,6 +140,9 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     expect(next([], maker("maker"), maker("other"))).toEqual(["maker"])
     expect(next([live, ...others(3)], landing), "it holds no place of the landing").toEqual(["landing"])
     expect(next([live], low("task", 1)), "beside it no suite of a task starts").toEqual([])
+    const waiting = low("maker", 2, { generator: true })
+    expect(next([], low("task", 10), waiting), "nor does one that came first, while it waits").toEqual(["maker"])
+    expect(next([], low("task", LOW_YIELD_MS / 60_000), waiting), "one that has waited long does").toEqual(["task", "maker"])
   })
   it("after a time it starts beside landings that follow one another for hours", () => {
     const waited = LOW_YIELD_MS / 60_000

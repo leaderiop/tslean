@@ -483,6 +483,8 @@ export function mayStart(run, live, waiting, now = Date.now(), limits = RUN_LIMI
   if (run.generator === true) return !live.some((other) => other.generator) && waiting.find((other) => other.generator === true)?.token === run.token
   if (!lowFits(live, limits.together) || oneIsEnough(live, waiting) || waiting.find((other) => other.low === true)?.token !== run.token) return false
   if (now - run.startedAt >= LOW_YIELD_MS) return true
+  // What gave way to a generator would else take the memory back that the generator waits for.
+  if (waiting.some((other) => other.generator === true)) return false
   // As for the other suites: a full check that waits for a live full check holds nothing back.
   const before = waiting.slice(0, waiting.findIndex((other) => other.token === run.token))
   return before.every((other) => other.kind === "full" && other.train !== true && kinds.includes("full"))
