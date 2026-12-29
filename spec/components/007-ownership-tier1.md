@@ -1168,7 +1168,7 @@ function, and somebody can have the function by then:
   value, `eval`, `Function`; the list is that of the module state, EL-COMP-005 §2.1). A CommonJS file that has not ended is then handed out as far as it is, and the loader goes
   from hand to hand, so neither the order of the lines nor the imports are asked: every function has the entry that reads a value below it, or any value of
   another file, a `function` declaration also one above it, in a file that is not surely an ES module (below). Node never hands out an ES module that has not ended. The entry names the first place
-  that asks. A package can look into the cache of `require` too: that no code outside the program does so and calls such a function is assumed of every package, without an entry;
+  that asks. A package can look into the cache of `require` too: that no code outside the program does so and calls such a function or hands one out is assumed of every package, without an entry;
 - or a file of the same import cycle keeps it after the loading has thrown. Here a line is harmless only when it cannot throw either: a name, a
   read of a member and an `extends` call nothing, but they throw when what they ask for is not there yet, so they count. Under CommonJS a file that has ended stays loaded when the one that
   asked for it fails. Of ES modules every file of the cycle fails with it, so this way counts unless every file of the cycle is surely an ES
