@@ -29,7 +29,7 @@ const verdicts = (r: { readonly declarations: readonly ComparedWithNode[] }): Re
 function run(zone?: { readonly name: string; readonly table: string }): Result {
   const out = join(dir, "out.json")
   const { status, stderr } = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(REPO, "scripts/tsl-census-against-node.mjs"), tsconfig, out, ...(zone === undefined ? [] : [zone.name])], {
-    encoding: "utf8", timeout: 280_000, env: { ...process.env, TZ: zone?.name ?? "UTC", ...(zone === undefined ? {} : { [ZONE_ENV]: zone.table }) },
+    encoding: "utf8", timeout: 280_000, killSignal: "SIGKILL", env: { ...process.env, TZ: zone?.name ?? "UTC", ...(zone === undefined ? {} : { [ZONE_ENV]: zone.table }) },
   })
   if (status !== 0) throw new Error(stderr)
   return JSON.parse(readFileSync(out, "utf8")) as Result

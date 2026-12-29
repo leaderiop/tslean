@@ -105,13 +105,13 @@ In the trial run of T-P6-314, 47 of the 67 values of tempo that go end to end we
 9. Run the three libraries again, and raise the guarded numbers of T-P6-314.
 
 ## Acceptance criteria
-- [ ] An invalid `Date` crosses in both directions, and a model that takes it for a valid one is found
-- [ ] A model that gives `undefined` for `null`, and the reverse, is found
-- [ ] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own
-- [ ] A model without summer time, one that changes the clock an hour late, and one that is off by a half hour are found
-- [ ] The number of compared declarations per library, before and after, by name
-- [ ] Any difference from Node is told to the coordinator at once and filed before this task closes
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] An invalid `Date` crosses in both directions, and a model that takes it for a valid one is found
+- [x] A model that gives `undefined` for `null`, and the reverse, is found
+- [x] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own
+- [x] A model without summer time, one that changes the clock an hour late, and one that is off by a half hour are found
+- [x] The number of compared declarations per library, before and after, by name
+- [x] Any difference from Node is told to the coordinator at once and filed before this task closes
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -136,4 +136,5 @@ Every value is in `against-node.md` by name.
 - **DRT mutation:** the 44 results whose program changed were run again (`--scope program`): 717 mutants, 672 killed, 0 survived, 38 equivalent, 5 outside only, 2 unreachable, 0 errors. No status moved. The other 673 results were measured before this change of the harness, so the full run (`--all`) is open.
 - **Corpus:** 229 of 229 functions compared, and `pr.json` is unchanged. In `JsonKeys` and `JsonParse` the codecs for a record with a nullable field are new.
 - **Tests of others that changed:** `drt.test.ts`, `oracle.test.ts`, `no-codec-agreement.test.ts` and `value-printer.test.ts` expected that `null` is refused or named the old message; `mutation-expr-s01.test.ts` had an opaque type without `origin`.
-- **Not run:** `pnpm check`; the suites of `tsir`, `drt` and `translate` as a whole since the rebase (before it, their failures were sorted, and the files concerned are green now).
+- **Suites** of `tsir`, `drt` and `translate` on e7b339bae: 519 files, 9095 passed, 1 skipped, none failed.
+- **Not run:** `pnpm check`.
