@@ -3,9 +3,9 @@ id: T-P6-287
 title: "An object literal that spreads one of two literals (`{ a: 1, ...(x ? { b: x } : { b: false }) }`) crashes the translator"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T15:25Z
 size: S
 priority: normal
 depends_on: [T-P6-263, T-P6-361]
@@ -13,16 +13,17 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/object.ts"
   - "packages/front/src/lower/expr/object-type.ts"
-  - "packages/front/src/lower/expr/landing.ts"
   - "packages/front/test/conditional-spread-of-literals.test.ts"
-  - "packages/front/test/fixtures/conditional-spread-of-literals/**"
   - "packages/translate/test/conditional-spread-of-literals.test.ts"
   - "packages/translate/test/fixtures/conditional-spread-of-literals/**"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
+  - "spec/changes/CCR-EL-632.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-632
 ---
 
 # T-P6-287 — an object literal that spreads one of two literals
@@ -71,3 +72,7 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/object.ts`, `expr/object-type.ts`, `expr/landing.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-29T15:25Z · obj-O5 · claimed, with T-P6-283 in one branch (PROTOCOL §16)
+- On the coordinator's order while T-P6-490/533 wait. Branch `tsl/O5-literal-spreads`, worktree `../tsl-O5-changed-built-in`.
+- `object.ts` and `object-type.ts` are also in the `touches` of T-P6-371 (obj-O2), which moves imports in nearly every file of the front end. This task changes the literals only, and whichever lands second rebases.

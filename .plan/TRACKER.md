@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 201 |
-| `claimed` | 30 |
+| `todo` | 199 |
+| `claimed` | 32 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -756,11 +756,11 @@ Sizes: S = 532, M = 465, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-280](phases/P6-generality/tasks/T-P6-280-intersection-member-of-a-union.md) | A union with a member that is an intersection of object types (`type A = { k: "a" } & { n: number }`) is refused TSL-E103 | front | S |  | T-P6-208, T-P6-212, T-P11-16 |  | `todo` | — |
 | [T-P6-281](phases/P6-generality/tasks/T-P6-281-starved-worker-is-no-fault.md) | The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence | drt | S |  | — |  | `done` | wf190-impl-T-P6-281 |
 | [T-P6-282](phases/P6-generality/tasks/T-P6-282-queue-reads-memory-pressure.md) | The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits | process | S |  | — |  | `done` | wf187-impl-T-P6-282 |
-| [T-P6-283](phases/P6-generality/tasks/T-P6-283-field-given-twice-by-nested-spreads.md) | A field that nested object literals give twice (`{ ...{ ...o, b: x }, b: y }`) is emitted twice in one structure update, and the module fails in Lean | front | S |  | T-P6-263, T-P6-361 |  | `todo` | — |
+| [T-P6-283](phases/P6-generality/tasks/T-P6-283-field-given-twice-by-nested-spreads.md) | A field that nested object literals give twice (`{ ...{ ...o, b: x }, b: y }`) is emitted twice in one structure update, and the module fails in Lean | front | S |  | T-P6-263, T-P6-361 |  | `claimed` | obj-O5 |
 | [T-P6-284](phases/P6-generality/tasks/T-P6-284-plain-object-from-the-carrier-in-a-constant.md) | A constant whose computation narrows an object literal to `Record<string, unknown>` is refused TSL-E502 | translate | S |  | T-P6-218, T-P6-227, T-P13-03, T-P6-362 |  | `todo` | — |
 | [T-P6-285](phases/P6-generality/tasks/T-P6-285-spread-into-a-plain-object.md) | An object literal with a spread or a conditional spread is refused at a string-keyed plain object and at an `unknown` place | front | M |  | T-P6-218, T-P13-03, T-P6-361 |  | `todo` | — |
 | [T-P6-286](phases/P6-generality/tasks/T-P6-286-absent-unknown-receiver.md) | `v?.k` and `v?.[k]` of an `unknown` value that a test leaves an object or a nil is a model failure where Node reads `undefined` | front | M |  | T-P6-213, T-P13-03, T-P6-360, T-P6-361, T-P6-362 |  | `todo` | — |
-| [T-P6-287](phases/P6-generality/tasks/T-P6-287-conditional-spread-of-two-literals.md) | An object literal that spreads one of two literals (`{ a: 1, ...(x ? { b: x } : { b: false }) }`) crashes the translator | front | S |  | T-P6-263, T-P6-361 |  | `todo` | — |
+| [T-P6-287](phases/P6-generality/tasks/T-P6-287-conditional-spread-of-two-literals.md) | An object literal that spreads one of two literals (`{ a: 1, ...(x ? { b: x } : { b: false }) }`) crashes the translator | front | S |  | T-P6-263, T-P6-361 |  | `claimed` | obj-O5 |
 | [T-P6-288](phases/P6-generality/tasks/T-P6-288-schema-wiring-by-the-name-of-an-object.md) | A constant of the program's own object named `Schema` is taken for Effect schema wiring, so every use of it is refused; one of Effect's under another name is refused | front | S |  | — |  | `todo` | — |
 | [T-P6-289](phases/P6-generality/tasks/T-P6-289-brand-in-a-union.md) | A branded string as a member of a union (`"none" \| UserId`, `number \| UserId`) is refused TSL-E103 | front | S |  | T-P6-257, T-P11-16 |  | `todo` | — |
 | [T-P6-290](phases/P6-generality/tasks/T-P6-290-library-call-by-key.md) | A built-in method called by a string key (`xs["join"](",")`, `Math["floor"](x)`) is refused TSL-E213 | front | S |  | T-P6-235, T-P11-10, T-P6-361 |  | `todo` | — |
