@@ -159,3 +159,8 @@ Every value is in `against-node.md` by name.
 - **By the author on 7a3bf1b66:** 53 test files, 1410 passed, none failed, `throw-free-compared` with its new limit among them; census, goldens, recordings, `verify` and DRT `pr` made again, no committed file moved; `static-steps` on 8712262a4.
 - **Not run on this base, so open until the gate has run them:** `throw-free` whole, `throw-free-programs-1` to `6`, and the whole suites of `tsir`, `drt`, `translate` and `cli`.
 - Whole suites: in the gate.
+
+### 2026-12-29T23:37Z · obj-O1-rev-262 · the commit for the replay rows (fc6b6ccdc), read
+- **Lean is asked now, and agrees.** `analyze` on the fixture with the real oracle: `absent` (`y` is `null`) and `loop` (`next` is `null`) give `+Inf` in Node, and Lean agrees; for `date` (`y` is a `Date`) it agrees too, and the row stays "unconfirmed", since the clone erases the `Date`. None of the three functions reads `y`: the rows show that Lean takes such an input, not that it reads it right.
+- **No other row should have moved.** 16 rows are still skipped, and for each the replay itself did not run: no export, an object that only a constructor makes, a function as the input, or a value that replay does not make. None is skipped because Lean cannot take the value.
+- **Ran by me on fc6b6ccdc:** `analyze-lean-replay.test.ts` whole, 38 passed.
