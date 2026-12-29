@@ -111,3 +111,17 @@ The statement (`TSL-E242`) or the constant that throws is refused; `g` stays.
 - Mutants by hand, 18 on the new lines: all killed, two of them after new rows.
 - 177 rows in `held-early.test.ts`.
 - **Checks at 85e231434**: `compare-outputs`, goldens `--check` 0, the four panic files 544 of 544, `source-readers`, `source-rows`, `static-steps`, `guards`, `gate-readers`, `touches` 0, `affected-tests --run` 0. The recordings were made again at 01699a0d5 and none changed. Not run: the complete suites of the front, the translator and the CLI, and a full check (§9.2).
+
+### 2026-12-29T20:44Z · obj-O9 · review → review, the third review of a16a6959638695214
+- New head: 1937f6b90 on `tsl/T-P6-640`, still on 1c0d0dd1b.
+- **A, what is missing can be an import line**, whatever it brings: a `function`, a re-export, a name of a package. Unless the files are surely ES modules, it gives nothing before it has run. The lines that hand a name on in other files count too (`linesTo` in `load-order.ts`).
+- **B, two questions**: "can call something" and "can throw". A name, a member read and an `extends` call nothing and can throw, so they count for the way of a file of the cycle that is kept after a throw. `import x = A.x` counts as well.
+- **C, a decorator of a parameter** counts, and a decorated class counts as a whole.
+- **A class without a member that runs** is a type alone and has no function to give an entry to. The internal error first fired on it.
+- **The condition of the internal error** asks for the refusal of the statement that holds the function, and for a variable its name too. Its mutants had survived before; each half has a row now.
+- **The seven programs** have the entry; each has a row that Node runs.
+- **Price at 1937f6b90**: 17 of 739 programs, 20 entries, as before; no outcome and no Lean text changes. By form, at e18124915: all 20 by a call at module level. zod, std-semver, compare-versions, tempo and the 10 projects of qadi: none. luxon is refused as a project (TSL-E007) and shows nothing.
+- **Mutants by hand**, 24 on the new lines: 20 killed, six of them only after new rows. One line that a mutant showed to be needless was removed, and so was an exception for `undefined`. Three survive: the members of a module imported as a whole, a file with `export =`, and a way to a name that cannot be told. The programs that would show them are refused today (four rows say "refused, or it has the entry"), so these lines are not shown to be right.
+- 203 rows in `held-early.test.ts`, all green.
+- **Checks**: at 1937f6b90 `compare-outputs`, `source-readers`, `static-steps` 0; at 91acd0e4c `source-rows`, `guards` 0; at bd9f4af60 goldens `--check` 0, the four panic files 544 of 544, `gate-readers`, `touches` 0, `affected-tests --run` 0. After bd9f4af60 only the function `linesTo` and rows changed.
+- **Open before `done`** (the new rule for §9.2): front, cli, translate and drt whole, and `throw-free` in its whole mode, once on the last rebase. The six `ts-lean verify` runs were last made at 01699a0d5.
