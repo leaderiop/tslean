@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 206 |
-| `claimed` | 27 |
+| `claimed` | 25 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
-| `done` | 850 |
+| `review` | 12 |
+| `done` | 854 |
 | `dropped` | 28 |
 | **total** | **1144** |
 
@@ -1016,7 +1016,7 @@ Sizes: S = 527, M = 461, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-540](phases/P6-generality/tasks/T-P6-540-the-wait-for-a-stopped-thread-counts-that-thread.md) | The wait for a stopped thread counts the processor time of that thread, not of the whole process | drt | S |  | — |  | `done` | obj-O2 |
 | [T-P6-541](phases/P6-generality/tasks/T-P6-541-no-check-switches-the-checker-off.md) | A project with `noCheck` in its tsconfig is not type-checked, and is accepted | front | S | ★ | T-P6-538 |  | `done` | obj-O1-rev-262 |
 | [T-P6-542](phases/P6-generality/tasks/T-P6-542-every-compiler-option-has-a-class.md) | Every compiler option has a class: what it can do to types and values, and where that is handled | front | M | ★ | T-P6-541 |  | `done` | obj-O1-rev-262 |
-| [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `review` | obj-O1 |
+| [T-P6-543](phases/P6-generality/tasks/T-P6-543-a-constant-read-on-an-import-cycle.md) | A constant read on an import cycle has no value yet, and Lean gives it one | front | M | ★ | T-P6-539 |  | `done` | obj-O1 |
 | [T-P6-544](phases/P6-generality/tasks/T-P6-544-a-project-can-declare-a-library-method-anew.md) | A project can declare a library method anew, and its result type is believed | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-545](phases/P6-generality/tasks/T-P6-545-the-sources-of-a-referenced-project-are-not-checked.md) | The checker reports nothing in the sources of a referenced project, and they are extracted | front | M | ★ | T-P6-541, T-P6-542 |  | `done` | obj-O1-a091 |
 | [T-P6-546](phases/P6-generality/tasks/T-P6-546-an-import-can-name-another-file-for-node.md) | An import can name another file for the checker than for Node, and the report does not say so | front | M | ★ | T-P6-542, T-P6-548 |  | `done` | obj-O1-a091 |
@@ -1033,7 +1033,7 @@ Sizes: S = 527, M = 461, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `done` | obj-O2 |
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `done` | obj-O2 |
 | [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `done` | obj-O2 |
-| [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `claimed` | obj-O1 |
+| [T-P6-560](phases/P6-generality/tasks/T-P6-560-a-type-that-lies-hands-a-constant-on.md) | A cast, a type predicate or an `any` hands a kept constant to code that writes it, and the front end believes the type | front | M | ★ | T-P6-522 |  | `done` | obj-O1 |
 | [T-P6-561](phases/P6-generality/tasks/T-P6-561-a-numbered-member-added-to-a-library-type.md) | A member with a number for a name, added to a library type, is read as if it were there | front | S |  | T-P6-544 |  | `done` | obj-O9 |
 | [T-P6-562](phases/P6-generality/tasks/T-P6-562-a-comparison-that-skips-says-so.md) | compare-outputs says "0 changed" and exits 0 while it skips a program: two are skipped today, and one of them had changed | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-563](phases/P6-generality/tasks/T-P6-563-a-script-file-has-no-globals-for-node.md) | What a file without import and export declares is global for the checker and local for Node: another file reads a value that is not there | front | S | ★ | T-P6-546 |  | `done` | obj-O1-a091 |
@@ -1057,14 +1057,14 @@ Sizes: S = 527, M = 461, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-581](phases/P6-generality/tasks/T-P6-581-a-replaced-member-is-taken-back.md) | A test helper that replaces a member of a shared object takes it back whole | process | S | ★ | T-P6-464 |  | `done` | obj-O2 |
 | [T-P6-583](phases/P6-generality/tasks/T-P6-583-red-only-in-the-daily-run.md) | A file that is red only when its tests share no work is no wrong record: the check is red and names it, and the reuse stays on | process | S | ★ | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-584](phases/P6-generality/tasks/T-P6-584-one-published-number-for-qadi.md) | The published number of qadi is that of the whole core, made by a command, compared by a step and typed by nobody | evidence | M |  | T-P6-512 |  | `review` | obj-O9 |
-| [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498 |  | `review` | obj-O6 |
+| [T-P6-585](phases/P6-generality/tasks/T-P6-585-the-state-of-qadi-under-a-condition.md) | qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter | front | M | ★ | T-P6-498 |  | `done` | obj-O6 |
 | [T-P6-586](phases/P6-generality/tasks/T-P6-586-two-test-files-leave-nothing.md) | Two test files leave a variable and a property to the next files of their worker | process | S |  | T-P6-581 |  | `done` | obj-O2 |
 | [T-P6-587](phases/P6-generality/tasks/T-P6-587-large-test-files-never-meet.md) | A test file starts only when its known memory fits beside those that run, so the large ones never meet | process | M |  | T-P6-479, T-P6-583 |  | `claimed` | obj-O2 |
 | [T-P6-588](phases/P6-generality/tasks/T-P6-588-lake-is-the-first-process-behind-the-wall.md) | Lake is the first process behind the wall, so nothing writes any more once its end is told | process | S | ★ | T-P6-472 |  | `done` | obj-O1 |
 | [T-P6-589](phases/P6-generality/tasks/T-P6-589-a-record-goes-before-the-run.md) | A forced run that is red or broken off leaves the old green record: it goes before the run and comes back at a green end only | process | M | ★ | — |  | `done` | obj-O3-rev-409 |
 | [T-P6-590](phases/P6-generality/tasks/T-P6-590-the-import-reader-misses-no-import.md) | The reader of imports misses no import that TypeScript sees | process | S | ★ | — |  | `done` | obj-O3-375 |
 | [T-P6-591](phases/P6-generality/tasks/T-P6-591-open-security-notices.md) | The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-592](phases/P6-generality/tasks/T-P6-592-a-wrong-type-predicate-is-named.md) | A type predicate that is wrong is named by no assumption of the report | front | S | ★ | T-P6-560 |  | `claimed` | obj-O1 |
+| [T-P6-592](phases/P6-generality/tasks/T-P6-592-a-wrong-type-predicate-is-named.md) | A type predicate that is wrong is named by no assumption of the report | front | S | ★ | T-P6-560 |  | `done` | obj-O1 |
 | [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `review` | obj-O9 |
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `done` | obj-O1 |
 | [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `todo` | — |
