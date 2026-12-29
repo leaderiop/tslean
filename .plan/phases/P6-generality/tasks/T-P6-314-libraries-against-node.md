@@ -14,6 +14,7 @@ touches:
   - "packages/cli/src/pipeline/against-node.ts"
   - "packages/cli/test/libraries-against-node.test.ts"
   - "packages/cli/test/pipeline.test.ts"
+  - "packages/translate/test/throw-free-compared.test.ts"
   - "scripts/tsl-census-against-node.mjs"
   - "scripts/tsl-census-generality.mjs"
   - "scripts/lib/census-against-node.mjs"
