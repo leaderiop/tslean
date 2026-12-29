@@ -3,7 +3,7 @@ id: T-P6-657
 title: "No comparison runs a member of a class that writes no constructor"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T20:33Z
 size: M
@@ -124,3 +124,13 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 - Open: whole suites translate, cli, front, drt and `throw-free` (whole suites: open, after the yes). smt: open too, since a derived class has one function more.
 - Not ticked: `pnpm check`, deferred to the sentinel.
 - Next: review by a16a6959638695214.
+
+### 2026-12-29T22:45Z · obj-O1-rev-262 · review → done
+- **Read:** the front end's part, the reader of the classes, the judge's part and the runner, at 95e65348d; then the repair, 0cf7c95aa.
+- **One finding, repaired:** a base whose constructor has a parameter named `self` ended in "local id l:self reserved twice", and the whole derived class was refused (TSL-E241), which the front end before this task extracted.
+- **Own classes, some 30, in Node and in Lean on 0cf7c95aa, 100 cases each:** no divergence. Among them two and three levels, an abstract base, a rest and an optional parameter, initialisers that throw, closures over a base field, nested objects, names used twice, `self` as a parameter, as a rest parameter and as a field.
+- **Against the old front end on two programs of mine** (before the repair): new outcomes for `D.constructor` only, and the class with `self`.
+- **Mistakes planted on 95e65348d, 12: 9 found**, those in the constructor's clock, opaque function and error type among them. Three live and hide no wrong value: `this?.x` taken like `this.x`; the count or the names of the fields not compared in `makers` (one of the two at a time); syntax errors not asked in `classReader`.
+- **Ran:** `static-steps`, `guards` (489), `source-readers` (315), `source-rows` and the two `derived-class-constructor` files on 0cf7c95aa, green. On 95e65348d also `class-heritage`, `class-member-kinds`, `augmented-class`, `merged-class-records`, `throw-free-classes`, `throw-free-compared` and `handed`, green; not again on 0cf7c95aa, which changes one place of the lowering.
+- **Whole suites: in the gate** (PROTOCOL §9.2): translate, cli, front, drt, smt and `throw-free`. None of them has run on this head.
+- **For T-P6-640:** its rows about a derived class without a function of its own meet `D.constructor` now. Its author knows.
