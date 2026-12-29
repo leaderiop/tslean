@@ -393,19 +393,23 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(mergeReports(shards)).toEqual(report)
   }, 120000)
 
-  it("the free stack of the engine decides nothing: with a chain at the limit, drawn, encoded and shrunk, one report at three sizes of the stack (T-P6-496)", async () => {
+  it("the free stack of the engine decides nothing: with a chain at the limit, drawn, encoded and shrunk, one report at three sizes of the stack, and in a process that drew other values before (T-P6-496)", async () => {
     const script = join(fixtureDir, "one-report.mjs")
     const functions = [fn("negZero", [C0], { k: "bool" }), fn("echo", [{ k: "ref", decl: "t:fx#C1" as TypeId }, { k: "option", some: C0, none: "undef" }], { k: "bool" }), fn("quarter", [NUM], NUM)]
     const options = { functions, oracle, modules: MODULES, seed: 7, casesPerFunction: 12, timeoutMs: 20_000, profile: "test", maxShrinks: 40 }
     writeFileSync(script, `import { runDrt } from ${JSON.stringify(join(import.meta.dirname, "../src/run.ts"))}
 import { typeTable, valueCodec } from ${JSON.stringify(join(import.meta.dirname, "../../tsir/src/index.ts"))}
-const report = await runDrt({ ...${JSON.stringify(options)}, codec: valueCodec(typeTable(${JSON.stringify([...decls, ...chainOf(199)])})) })
+const options = { ...${JSON.stringify(options)}, codec: valueCodec(typeTable(${JSON.stringify([...decls, ...chainOf(199)])})) }
+// Code that has run often is compiled, and then needs less of the stack.
+if (process.argv[2] === "used") for (let seed = 8; seed < 12; seed++) await runDrt({ ...options, seed, casesPerFunction: 100 })
+const report = await runDrt(options)
 process.stdout.write(JSON.stringify(report), () => process.exit(0))
 `)
     // 984 kB is what Node gives itself.
-    const [half, usual, twice] = [492, 984, 1968].map((kilobytes) => outputOf(ENV.execPath, ["--no-warnings", `--stack-size=${kilobytes}`, script], { limitMs: 100_000 }))
+    const [half, usual, twice, used] = [[492], [984], [1968], [984, "used"]].map(([kilobytes, ...before]) => outputOf(ENV.execPath, ["--no-warnings", `--stack-size=${kilobytes}`, script, ...before.map(String)], { limitMs: 100_000 }))
     expect(half).toBe(usual)
     expect(twice).toBe(usual)
+    expect(used).toBe(usual)
     const report = JSON.parse(usual!) as DrtReport
     expect(report.notRun).toEqual([])
     expect(report.divergences.map((d) => [d.key, d.status, d.minimal !== null && d.minimal.shrinks > 0, d.shrinkEnded])).toEqual([["v:fx.ts#echo", "confirmed", true, undefined], ["v:fx.ts#negZero", "confirmed", true, undefined]])
