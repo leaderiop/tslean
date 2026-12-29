@@ -428,6 +428,7 @@ Cases:
 - T-P6-318 — The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on
 - T-P6-320 — TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)
 - T-P6-329 — The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test
+- T-P6-631 — A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them
 - T-P6-330 — Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)
 - T-P6-345 — A failed proof that names a generic instance is reported with no TypeScript declaration
 - T-P6-357 — Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261

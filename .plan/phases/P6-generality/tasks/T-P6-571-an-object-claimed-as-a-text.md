@@ -3,9 +3,9 @@ id: T-P6-571
 title: "Where a project never claims an object to be a text, a constant handed to a text's member needs no assumption"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-29T15:12Z
 size: M
 priority: critical-path
 depends_on: [T-P6-560]
