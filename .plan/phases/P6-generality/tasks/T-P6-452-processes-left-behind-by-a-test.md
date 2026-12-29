@@ -128,3 +128,9 @@ The runner starts only from the command that made this check, with the same word
 - Tests, low weight. On 7cb7ada1b: types; memory-scope 67, leftovers 4, heavy-queue 44, heavy-guards 67, test-record 190. By the reviewer on 93b9aea1d: test-reuse and declared-inputs, and on 9daa95c40 gate-table and run-check-known-failures. On b3ddcf5ac: vitest-projects, suite-record, gate, test-reuse-modules.
 - **Red on this head:** `tests/blocking-calls-guard.test.ts`, for a line of T-P6-510 (memory-scope.test.ts, a call without a limit). Its author is told.
 - **Not run:** a whole suite, a gate, and any hand mutant. The hand mutants wait for the user's answer; no `done` before it.
+
+### 2026-12-29T04:00Z · obj-O3-375 · claimed → claimed, approved; only the hand mutants are open
+- Head b7b93213d, on 9ed510cfd (T-P6-510). The range-diff to 7cb7ada1b shows only "=". blocking-calls-guard and memory-scope are green on it, 105 of 105, so the red named above is gone.
+- a16a6959638695214 approved the code at 7cb7ada1b, and for this head on the condition that both of these hold. He judged the commit about `tsl-low-…` in `killTree` by reading only; nothing was planted there.
+- Merges without a conflict with main and with the stacks of the gates A and B as they are now (463eeee23 or later, tsl/O7-B5).
+- Open: the user's answer about the hand mutants. No `done` before it.
