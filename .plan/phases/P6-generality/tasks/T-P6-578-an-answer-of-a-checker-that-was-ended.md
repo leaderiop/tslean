@@ -34,6 +34,7 @@ touches:
   - "tests/compare-outputs.test.ts"
   - "packages/front/test/src-memo-order.test.ts"
   - "tests/translate-front-free-guard.test.ts"
+  - "packages/front/test/project.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
