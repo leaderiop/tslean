@@ -3,7 +3,7 @@ id: T-P6-241
 title: "A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T16:30Z
 size: S
@@ -109,6 +109,13 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 - Tests: `unsound-programs.test.ts` 26 passed. Whole suites: not run, in the gate.
 - Mutants by hand: the result is in the message to the reviewer.
 - Next: a reviewer reads the change of the judge.
+
+### 2026-12-29T23:17Z · obj-O1-rev-262 · review → done
+- **Read:** 5feadc3de, the change of the judge; the rest was approved before (91091e2c2).
+- **The judge did not become too mild.** `recordAnswers` only adds choices, and each is a function of the external's name and its operands: equal calls get equal records, and Lean checks the type of every field. So an answer that fits Node is a real witness that the statement is not false. A field without an answer gives none, and the program stays "false statement".
+- **Ran by me on 5feadc3de:** `static-steps`, `guards` (489), `source-readers` (315), `source-rows` (74), green.
+- **By the author:** `unsound-programs.test.ts` 26 passed; `open-tasks`, `value-printer-guard`, `translate-front-free-guard` 48 passed. His four mutants were still running, without a result when I wrote this.
+- Whole suites: in the gate.
 
 ### 2026-12-29T23:11Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches`: the judge of the unsound programs had no answer for a record that an external gives, so it called the right statement of `h27.ts#h27a2` false. It gets one, and the program leaves `expected-failures.json`.
