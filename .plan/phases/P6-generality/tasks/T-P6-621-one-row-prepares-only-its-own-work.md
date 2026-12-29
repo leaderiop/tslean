@@ -3,9 +3,9 @@ id: T-P6-621
 title: "Who asks for one row of a test file waits for the preparation of that row only"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-262
+claimed_at: 2026-12-29T11:28Z
 size: M
 priority: normal
 depends_on: []
@@ -42,3 +42,7 @@ The first answer of a task's own test comes in under 10 s for the middle run (D-
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T11:28Z · obj-O1-rev-262 · todo → claimed
+- Branch `tsl/T-P6-621`, worktree /home/yopu/Project/Perso/tsl-rev-576. Reviewer: ab8aa09ce4c03d8c2. First the measurement of instruction 1; the files to change are added to `touches` when it is there.
+- Not here: the audit that Lean compiles on each run (T-P6-614), the reuse of extractions (T-P6-520).
