@@ -28,6 +28,7 @@ touches:
   - "spec/changes/CCR-EL-598.md"
   - "spec/components/009-drt-encoding.md"
   - "vitest.config.ts"
+  - "packages/drt/test/run.test.ts"
 kpis: []
 adrs: []
 evidence: []
