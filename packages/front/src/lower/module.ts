@@ -1,3 +1,6 @@
+// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
+import { isAbsolute, relative } from "node:path"
+
 import type {
   Assumption,
   DeclId,
@@ -165,7 +168,7 @@ export async function extractProgram(
       // A project whose source files leave the root has no program to build: every span is repository-relative
       // (TSL-E005), so the refusal is the whole result, not a throw from the first span.
       const unextractable = project.errors.filter((error) => error.code === "TSL-E005")
-      if (unextractable.length > 0) return refusedExtraction(tsconfigPath, project.options, unextractable)
+      if (unextractable.length > 0) return refusedExtraction(tsconfigPath, project.options, unextractable, repoRoot)
       const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
       // What code the model does not run can write is refused (T-P2-56). The
       // production wrapper does it inside `annotate`, after the ownership
@@ -181,7 +184,7 @@ export async function extractProgram(
     })
   } catch (error) {
     // The loader refused before there was a project (the tsconfig is outside the root, or TypeScript did not open it).
-    if (error instanceof ProjectRefusal) return refusedExtraction(tsconfigPath, {}, [error.refusal])
+    if (error instanceof ProjectRefusal) return refusedExtraction(tsconfigPath, {}, [error.refusal], repoRoot)
     throw error
   }
 }
@@ -192,12 +195,13 @@ function refusedExtraction(
   tsconfigPath: string,
   compilerOptions: object,
   refusals: ReadonlyArray<ProjectError>,
+  repoRoot: string,
 ): ExtractResult {
   const program: Omit<TsirProgram, "contentHash"> = {
     schemaVersion: SCHEMA_VERSION,
     project: {
       tsconfig: tsconfigPath,
-      compilerOptions: serializableOptions(compilerOptions),
+      compilerOptions: serializableOptions(compilerOptions, repoRoot),
       typescriptVersion: TYPESCRIPT_VERSION,
     },
     dependencies: {},
@@ -372,7 +376,7 @@ export function buildProgram(
     schemaVersion: SCHEMA_VERSION,
     project: {
       tsconfig: tsconfigPath,
-      compilerOptions: serializableOptions(project.options),
+      compilerOptions: serializableOptions(project.options, repoRoot),
       typescriptVersion: TYPESCRIPT_VERSION,
     },
     dependencies: {},
@@ -2662,7 +2666,15 @@ function relPath(repoRoot: string, file: { fileName: string }): string {
   return file.fileName.startsWith(root) ? file.fileName.slice(root.length) : file.fileName
 }
 
-function serializableOptions(options: object): Record<string, string | number | boolean | null> {
+/** The options that TypeScript leaves as they are written: `/src` in them is a place of whoever reads the source map. */
+const AS_WRITTEN: ReadonlySet<string> = new Set(["mapRoot", "sourceRoot"])
+
+/**
+ * The options as the document has them, the same in every copy of the repository: TypeScript resolves each other option that
+ * names a place to an absolute path, and it is written from `repoRoot`, `.` for the root and `../out` for a place outside it.
+ * Only a tsconfig that itself says an absolute path outside the root (`/opt/out`) still gives another text in another place.
+ */
+function serializableOptions(options: object, repoRoot: string): Record<string, string | number | boolean | null> {
   const out: Record<string, string | number | boolean | null> = {}
   for (const [key, value] of Object.entries(options)) {
     if (value === undefined) continue
@@ -2672,7 +2684,9 @@ function serializableOptions(options: object): Record<string, string | number | 
     // TSIR golden) differ across checkouts — discovered by the T-P0-17
     // canary, whose pin-vs-pin sanity check failed in a temp worktree.
     if (key === "configFilePath") continue
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = value
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      out[key] = typeof value === "string" && isAbsolute(value) && !AS_WRITTEN.has(key) ? relative(repoRoot, value).replaceAll("\\", "/") || "." : value
+    }
   }
   return out
 }

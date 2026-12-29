@@ -335,15 +335,14 @@ export interface Places {
 /** Finds `place` as a whole path, not the start of a longer name beside it. */
 const naming = (place: string): RegExp => new RegExp(`${place.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w-]|\\.\\w)`, "g")
 
-/** `recording` with `change` made in each text in which the front end names a place by its absolute path: the options
- * (`pathsBasePath`) and the messages. The content hash is over the options too, so it is made again. */
+/** `recording` with `change` made in each text in which the front end names a place by its absolute path: the
+ * messages. The content hash is over those of the program too, so it is made again. */
 function inTexts(recording: Recording, change: (text: string) => string): Recording {
   const inMessages = <Row extends { readonly message: string }>(rows: readonly Row[]): readonly Row[] => rows.map((row) => ({ ...row, message: change(row.message) }))
   if ("refused" in recording) return { refused: inMessages(recording.refused) }
   const { program, exactnessFindings } = recording.result
   const { contentHash: _, ...old } = program
-  const compilerOptions = Object.fromEntries(Object.entries(program.project.compilerOptions).map(([key, value]) => [key, typeof value === "string" ? change(value) : value]))
-  const changed = { ...old, project: { ...program.project, compilerOptions }, diagnostics: inMessages(program.diagnostics) }
+  const changed = { ...old, diagnostics: inMessages(program.diagnostics) }
   return { result: { ...recording.result, program: isDeepStrictEqual(changed, old) ? program : withContentHash(changed), exactnessFindings: inMessages(exactnessFindings) } }
 }
 
@@ -371,7 +370,7 @@ export function recordingText(request: ProgramRequest, recording: Recording, pla
   for (const place of [root, repository]) {
     // what is beside the place is of this machine as well
     const beside = dirname(place) === "/" ? undefined : `${dirname(place)}/`
-    if (naming(place).test(text) || (beside !== undefined && text.includes(beside))) throw new Error(`${request.tsconfig}: its recording would name ${beside ?? place}, a place of this machine, outside the options and the messages`)
+    if (naming(place).test(text) || (beside !== undefined && text.includes(beside))) throw new Error(`${request.tsconfig}: its recording would name ${beside ?? place}, a place of this machine, outside the messages`)
   }
   const again = decodeRecording(text, places)
   if (!isDeepStrictEqual({ ...again, recording: written(again.recording) }, { request, recording: written(recording) })) throw new Error(`${request.tsconfig}: the recording does not read back as what the front end gave`)

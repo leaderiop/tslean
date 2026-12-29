@@ -50,7 +50,7 @@ describe("what is recorded", { timeout: 120_000 }, () => {
 
   it("one text from two checkouts: a program with `paths`, and refusals that name a file", async () => {
     const paths = await inTwoPlaces({ "tsconfig.json": CONFIG_TEXT.replace(`"types": []`, `"types": [], "paths": { "@b": ["./b.ts"] }`), "b.ts": "export const b = 1\n", "input.ts": `import { b } from "@b"\nexport const a = b\n` })
-    expect(paths).toContain('"pathsBasePath":"<root>"')
+    expect(paths).toContain('"pathsBasePath":"."')
     expect(paths).toContain('"v:input.ts#a"')
     expect(await inTwoPlaces({ "tsconfig.json": CONFIG_TEXT.replace(`["input.ts"]`, `["input.ts", "gone.ts"]`), "input.ts": "" })).toMatch(/TS6053: File '<root>\/gone\.ts' not found/)
     const b = { "package.json": `{ "type": "module" }`, "tsconfig.json": CONFIG_TEXT, "b.ts": "export const b = 1\n" }

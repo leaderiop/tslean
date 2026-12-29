@@ -211,7 +211,7 @@ describe("a recording is the same text in every place", () => {
     return {
       result: {
         ...result.result,
-        program: withContentHash({ ...program, project: { ...program.project, compilerOptions: { ...program.project.compilerOptions, pathsBasePath: message, strict: true } }, diagnostics: [{ code: "TSL-E001", category: "error", message, span }] }),
+        program: withContentHash({ ...program, diagnostics: [{ code: "TSL-E001", category: "error", message, span }] }),
         exactnessFindings: [{ decl: "v:input.ts#a", code: "TSL-E305", message }],
       },
     } as const
@@ -236,6 +236,9 @@ describe("a recording is the same text in every place", () => {
     expect(write(at(says(places.root, places.repository)))).toThrow("would name /work/")
     expect(write({ refused: [{ code: "TSL-E001", message: "x", span: { ...span, file: "/work/here/input.ts" } }] })).toThrow("would name /work/")
     expect(write({ refused: [{ code: "TSL-E001", message: "x", span: { ...span, file: "/repo/input.ts" } }] })).toThrow("would name /repo")
+    // an option: the front end writes those from the root (T-P6-387)
+    const { program } = result.result
+    expect(write({ result: { ...result.result, program: withContentHash({ ...program, project: { ...program.project, compilerOptions: { pathsBasePath: places.root } } }) } })).toThrow("would name /work/")
     expect(write({ refused: [{ code: "TSL-E001", message: "/repository/input.ts", span }] })).not.toThrow()
     expect(write({ refused: [{ code: "TSL-E001", message: "the text <root> itself", span }] })).toThrow("does not read back")
   })
