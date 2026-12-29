@@ -3,7 +3,7 @@ id: T-P6-628
 title: "`ts-lean analyze` calls a counterexample of a method a fault of ts-lean"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T15:44Z
 size: S
@@ -110,3 +110,15 @@ Objects from the solver that a constructor makes.
 - Tree: 5b98d41bc1972720211afb5bf8c4d52986c8e6ef (3d3a71ddd)
 - Probes: 10 mutants by hand of the new lines; 9 killed, and the tenth (any failure of the runner counts as `absent`) after a row for a module that does not load.
 - Open: T-P6-637 (the arguments of the constructor) and T-P6-639 (an optional parameter or a tuple that is not read is still called an encoder bug) are filed. One limit, older than this task: `export { g as f }` beside an own `f` that is not exported makes Node run `g` for `f`.
+
+### 2026-12-29T16:39Z · obj-O1-rev-430 · review → done (head c5e19454d)
+- **Did:** read the repair 1def405b6..c5e19454d whole; the rest was read at 1def405b6. The fault that I sent back is gone: before the run only the inputs are asked about, and Node says whether the module has the function.
+- **Acceptance:** the first four boxes are met. `pnpm check` is deferred to the sentinel (§9.2).
+- **Tree:** c5e19454d, on 95476574d of T-P6-610; it lands after that task.
+- **Probes:** three programs of my own through `analyze`. `listed`, `late`, `Listed.less` (named in a list), `byDefault`, `use__str` and a static method are REFUTED again, and Lean agrees; `renamed`, `hidden` and `h` beside `export { k as h }` with a number `k` are not replayed; `Hid.get` and a function as a parameter have the reason of the input.
+- **Mutants:** one by hand, `absent` also for a declaration that says `export` itself: killed by the new row. The author's ten were not run again.
+- **Commands:** `npx tsc -p packages/tsconfig.json` exit 0; `replay-rules.test.ts` 64 of 64; the rows of this task in `analyze-lean-replay.test.ts` and `replay-rules.test.ts` 7 of 7.
+- **Not run by me:** the other rows of `analyze-lean-replay.test.ts`, the author's other eight files, `record-tsir.mjs --check`, the gate, a full check.
+- **Limits:** `export { g as f }` beside an own `f` that is not exported: Node runs `g` for `f`. By my program the report then says "encoder bug" and "translation divergence", and neither is true. A violation that `g` has and `f` has not could confirm a counterexample of `f`. It is older than this task, which does not make it worse; it needs a task of its own and a sentence in EL-COMP-010 §7. Also open: T-P6-637, T-P6-639.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and one move in which range-diff shows only "=".
