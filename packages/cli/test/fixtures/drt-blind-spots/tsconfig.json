@@ -13,6 +13,8 @@
     "erasableSyntaxOnly": false
   },
   "files": [
-    "aliases.ts"
+    "aliases.ts",
+    "numbers.ts",
+    "orders.ts"
   ]
 }

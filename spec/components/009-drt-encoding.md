@@ -1360,6 +1360,19 @@ failure, §8.1):
   a replay and the shrinker keep the number of the case, and so the way of the
   call. The input in a report does not show it, so the divergence and its
   minimal input name it (`calledWith`). What a port stub answers is not shared.
+- **Key orders (T-P6-313).** A type says nothing of the order of the keys, a
+  request has each record in the order of its declaration, and the model knows
+  no other. In two of every four cases the arguments of the Node call have every
+  second object of a declared record type (counted from the inner ones out) with
+  its own keys the other way round: the first, third and so on in one half of
+  these cases, the others in the other half. So a record stands in both orders,
+  and beside an equal one of the other order. A dictionary keeps the order that
+  the request states, which the model has too. An answer is encoded in the order
+  of the declaration, so an order in it is not compared (§8.6).
+- **What an input holds is counted (T-P6-313).** `situations` also has the cases
+  whose arguments hold a fraction, `-0`, a subnormal number, an integer that is
+  not safe, or a key that holds `undefined`. Most fractions are outside the
+  model; the counts show it.
 - **No function values.** A function value has no form (§7.3), so a declaration with a
   function-typed parameter is not run and is listed under `notRun` with the
   form's refusal; a form for function values (for instance a tabulated

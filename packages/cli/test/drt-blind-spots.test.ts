@@ -53,4 +53,20 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
     // Agreement stays where nothing asks for identity, also when the answer holds one object three times.
     expect([seen["sum"], seen["keep"]]).toEqual([none, none])
   })
+
+  it("a record whose keys are in another order than those of its type, alone and beside an equal one", { timeout: 900000 }, async () => {
+    const seen = await found("orders")
+    for (const name of ["firstKey", "sameText", "sameInside"]) {
+      expect(seen[name]!.divergences, name).toBeGreaterThan(0)
+      expect(seen[name]!.status, name).toEqual(["confirmed"])
+      expect(seen[name]!.called, name).toContain(CALL_SITUATIONS["key-order"])
+    }
+    expect([seen["sum"], seen["swap"]]).toEqual([none, none])
+  })
+
+  it("a number between two small integers", { timeout: 900000 }, async () => {
+    const seen = await found("numbers")
+    for (const name of ["between", "roundsUp", "samePart"]) expect(seen[name]!.divergences, name).toBeGreaterThan(0)
+    expect(seen["isNan"]).toEqual(none)
+  })
 })

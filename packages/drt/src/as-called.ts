@@ -1,5 +1,5 @@
 import { deeper, walked } from "@ts-lean/tsir"
-import type { ValueCodec, Walk } from "@ts-lean/tsir"
+import type { TslValue, ValueCodec, Walk } from "@ts-lean/tsir"
 import type { DrtCase, DrtFunction } from "./run.ts"
 
 /* T-P6-313: what a caller of TypeScript may do and a request cannot say. A request is a tree of values, and the model has
@@ -8,11 +8,61 @@ import type { DrtCase, DrtFunction } from "./run.ts"
  * confirmation, a replay and the shrinker keep. If Node's answer then differs, the model lost something that matters. */
 
 /** A way to make the arguments of a request, under the name it has in a report. */
-export type CallSituation = "aliases"
+export type CallSituation = "aliases" | "key-order"
 
 /** What a report says of a case whose arguments were made so: its input does not show it. */
 export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
   aliases: "equal objects of the input were one object in Node",
+  "key-order": "every second object of a record type had its own keys in the opposite order in Node",
+}
+
+/** What an input holds where a model is most often wrong. A report counts these cases too: when most of them are outside the model, the generator
+ * has drawn them and nothing was compared. */
+export const INPUT_SITUATIONS = ["fraction", "negative-zero", "subnormal", "undefined-key", "unsafe-integer"] as const
+export type InputSituation = (typeof INPUT_SITUATIONS)[number]
+
+/** Which of {@link INPUT_SITUATIONS} are in `args`. */
+export function inputSituations(args: readonly TslValue[]): ReadonlySet<InputSituation> {
+  const found = new Set<InputSituation>()
+  const left = [...args]
+  const all = (values: Iterable<TslValue>): void => { for (const value of values) left.push(value) }
+  const member = (value: TslValue): void => {
+    if (value.k === "undef") found.add("undefined-key")
+    left.push(value)
+  }
+  for (let v = left.pop(); v !== undefined; v = left.pop()) {
+    switch (v.k) {
+      case "frac":
+        found.add(Math.abs(Number(v.decimal)) < 2 ** -1022 ? "subnormal" : "fraction")
+        break
+      case "negZero":
+        found.add("negative-zero")
+        break
+      case "int":
+        if (!Number.isSafeInteger(Number(v.digits))) found.add("unsafe-integer")
+        break
+      case "arr":
+        all(v.items)
+        break
+      case "set":
+        all(v.values)
+        break
+      case "rec":
+        for (const [, value] of v.fields) member(value)
+        break
+      case "map":
+        for (const [key, value] of v.entries) {
+          left.push(key)
+          member(value)
+        }
+        break
+      case "variant":
+        left.push(v.value)
+        break
+      default:
+    }
+  }
+  return found
 }
 
 /** The arguments Node is called with, and how they were made. */
@@ -21,13 +71,27 @@ export interface CalledWith {
   readonly situations: readonly CallSituation[]
 }
 
-/** The arguments of `c`, read back from its request. In every second case the equal objects among them are one object. */
+/** The arguments of `c`, read back from its request. In every second case the equal objects among them are one object. In two of every four
+ * cases every second record has its keys in the opposite order: the first, third and so on in one of them, the others in the other. So a record
+ * alone is in both orders, and two that are equal but for the order stand side by side. */
 export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams">, c: DrtCase, codec: ValueCodec): CalledWith {
   // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
   if (c.illTyped) return { args: c.args.map(() => undefined), situations: [] }
-  const args = c.args.map((a, i) => codec.decode(a, fn.params[i]!))
+  const records: object[] = []
+  const args = c.args.map((a, i) => codec.decode(a, fn.params[i]!, records))
+  const turned = c.index % 4 < 2 ? [] : records.filter((_, i) => i % 2 === (c.index >> 2) % 2).filter(turnKeys)
   const shared = c.index % 2 === 1 && shareEqual(args, fn.mutatesParams)
-  return { args, situations: shared ? ["aliases"] : [] }
+  return { args, situations: [...(shared ? ["aliases" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : [])] }
+}
+
+/** Puts the own keys of `record` in the opposite order, and says whether that is another one: a type says nothing of the order, and Node shows it
+ * (`Object.keys`, `JSON.stringify`, `for`-`in`). Numbers stand first in any object, in their own order. */
+function turnKeys(record: object): boolean {
+  const before = Object.keys(record)
+  const entries = Object.entries(record).reverse()
+  for (const [key] of entries) delete (record as Record<string, unknown>)[key]
+  for (const [key, value] of entries) Object.defineProperty(record, key, { value, writable: true, enumerable: true, configurable: true })
+  return Object.keys(record).some((key, i) => key !== before[i])
 }
 
 const isObject = (x: unknown): x is object => x !== null && typeof x === "object"

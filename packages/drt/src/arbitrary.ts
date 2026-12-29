@@ -87,12 +87,16 @@ const isSpecialNumber = (x: number): boolean =>
  * integral, and the model compares no fraction with an integer (`fail
  * nonIntegral`, outside the model), so a comparison of two doubles was
  * compared in barely half the cases; small integers also collide, which is
- * where boundary operators differ. */
+ * where boundary operators differ. A random double is also almost never between
+ * -5 and 5 with a fraction, where the rounding functions, `%` and a text of
+ * the number differ: 5 in 10,000 of all numbers were (T-P6-313). So a part are
+ * quarters of small integers, of which two often have one integer part. */
 function numberArb(): fc.Arbitrary<number> {
   return fc.oneof(
     { weight: 30, arbitrary: fc.constantFrom(...SPECIAL_NUMBERS) },
     { weight: 30, arbitrary: fc.integer({ min: -16, max: 16 }) },
-    { weight: 40, arbitrary: fc.double() },
+    { weight: 30, arbitrary: fc.double() },
+    { weight: 10, arbitrary: fc.integer({ min: -20, max: 19 }).map((n) => (n + (n % 4 === 0 ? 0.5 : 0)) / 4) },
   )
 }
 

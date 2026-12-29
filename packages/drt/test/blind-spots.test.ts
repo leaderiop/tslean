@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
-import { calledWith, shareEqual } from "../src/as-called.ts"
+import { calledWith, inputSituations, shareEqual } from "../src/as-called.ts"
 import { makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -100,5 +100,69 @@ describe("aliases: equal objects of a case are one object in every second Node c
     }
     const [a, b] = shared(deep(), deep())
     expect(a === b).toBe(true)
+  })
+})
+
+describe("key order: every second record of a case has its keys the other way round, in half of the Node calls", () => {
+  const pairId = "t:m#Pair" as TypeId
+  const field = (name: string, type: TsirType, optional = false) => ({ name, type, optional, readonly: true })
+  const declOf = (id: TypeId, name: string, ...fields: readonly unknown[]) => ({ k: "record", id, name, fields }) as unknown as TsirTypeDecl
+  const pair: TsirType = { k: "ref", decl: pairId } as TsirType
+  const outerId = "t:m#Outer" as TypeId
+  const dict: TsirType = { k: "map", key: { k: "str" }, value: num, plain: true } as TsirType
+  const pairs = valueCodec(typeTable([declOf(pairId, "Pair", field("a", num), field("b", num)), declOf(outerId, "Outer", field("p", pair), field("m", dict))]))
+  const keys = (params: readonly TsirType[], raw: readonly unknown[], index: number) => {
+    const fn = fnOf(params)
+    const { args, situations } = calledWith(fn, makeCase(fn, raw, index, pairs), pairs)
+    return { args, situations, text: args.map((arg) => JSON.stringify(arg)) }
+  }
+  const two = [{ a: 1, b: 2 }, { a: 3, b: 4 }]
+
+  it("turns the first in some cases and the second in others, and none in the rest", () => {
+    const seen = Array.from({ length: 8 }, (_, i) => keys([pair, pair], two, i))
+    const plain = ['{"a":1,"b":2}', '{"a":3,"b":4}'], first = ['{"b":2,"a":1}', '{"a":3,"b":4}'], second = ['{"a":1,"b":2}', '{"b":4,"a":3}']
+    expect(seen.map(({ text }) => text)).toEqual([plain, plain, first, first, plain, plain, second, second])
+    expect(seen.map(({ situations }) => situations)).toEqual([[], [], ["key-order"], ["key-order"], [], [], ["key-order"], ["key-order"]])
+    expect(seen.every(({ args }) => JSON.stringify(args.map((x) => (x as { a: number }).a)) === "[1,3]")).toBe(true)
+  })
+
+  it("does not call two equal records of another order one object, and shares the others", () => {
+    const { args, situations } = keys([pair, pair], [{ a: 1, b: 2 }, { a: 1, b: 2 }], 3)
+    expect(args[0]).not.toBe(args[1])
+    expect(situations).toEqual(["key-order"])
+    const four = keys([pair, pair, pair], Array(3).fill({ a: 1, b: 2 }), 3)
+    expect(four.args[0]).toBe(four.args[2])
+    expect(four.situations).toEqual(["aliases", "key-order"])
+  })
+
+  it("leaves a dictionary as the request has it, turns a record in a record, and does not count a record of one key", () => {
+    const outer: TsirType = { k: "ref", decl: outerId } as TsirType
+    const raw = { p: { a: 1, b: 2 }, m: { x: 1, y: 2 } }
+    // The inner record is the first of the two.
+    expect(keys([outer], [raw], 2).text).toEqual(['{"p":{"b":2,"a":1},"m":{"x":1,"y":2}}'])
+    expect(keys([outer], [raw], 6).text).toEqual(['{"m":{"x":1,"y":2},"p":{"a":1,"b":2}}'])
+    expect(called(fnOf([box]), [{ n: 1 }], 2).situations).toEqual([])
+  })
+})
+
+describe("what an input holds is counted", () => {
+  const of = (...args: readonly unknown[]): readonly string[] => [...inputSituations(args.map((x) => codec.encodeUntyped(x)))].sort()
+
+  it("names each kind of number, and no other", () => {
+    expect(of(0.25)).toEqual(["fraction"])
+    expect(of(5e-324)).toEqual(["subnormal"])
+    expect(of(2 ** -1022)).toEqual(["fraction"])
+    expect(of(-0)).toEqual(["negative-zero"])
+    expect(of(2 ** 53)).toEqual(["unsafe-integer"])
+    expect(of(0, 1, 2 ** 53 - 1, Number.NaN, Infinity, -Infinity, "0.5", true, undefined, [undefined])).toEqual([])
+  })
+
+  it("looks into lists, objects, maps and sets, and counts a key that holds undefined", () => {
+    expect(of([{ a: [0.5] }])).toEqual(["fraction"])
+    expect(of(new Map([[0.5, 1]]))).toEqual(["fraction"])
+    expect(of(new Map([["a", 0.5]]), new Set([2 ** 53]))).toEqual(["fraction", "unsafe-integer"])
+    expect(of({ a: undefined })).toEqual(["undefined-key"])
+    expect(of(new Map([["a", undefined]]))).toEqual(["undefined-key"])
+    expect([...inputSituations([{ k: "variant", tag: "A", value: { k: "rec", fields: [["a", { k: "undef" }]] } }])]).toEqual(["undefined-key"])
   })
 })

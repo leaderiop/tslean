@@ -5,8 +5,8 @@ import * as fc from "fast-check"
 import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
-import { CALL_SITUATIONS, calledWith } from "./as-called.ts"
-import type { CallSituation } from "./as-called.ts"
+import { CALL_SITUATIONS, INPUT_SITUATIONS, calledWith, inputSituations } from "./as-called.ts"
+import type { CallSituation, InputSituation } from "./as-called.ts"
 import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
 import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
@@ -1104,7 +1104,7 @@ const sortedRecord = <T>(m: ReadonlyMap<string, T>): Record<string, T> => Object
  * blind spots"), among them the two generator properties the ADR does not
  * promise since CCR-EL-284 (function-typed inputs; what is shared). */
 export const BLIND_SPOTS: readonly string[] = [
-  "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
+  "record field order of an answer: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected; the arguments of a call are given in both orders, and the report counts those cases (key-order, §8.7)",
   "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
   "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
@@ -1371,7 +1371,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   let divergences = 0
   let outOfModel = 0
   let cutShort = 0
-  const situations = new Map<CallSituation, SituationCount>()
+  const situations = new Map<CallSituation | InputSituation, SituationCount>()
   const cut = opts.fullLimits !== true
   const budgets: CaseBudgets = { node: new CaseBudget(opts.timeoutMs, cut), lean: new CaseBudget(opts.timeoutMs, cut) }
   /** How many cases were confirmed to have no answer, by what they say. Counted in the order of the cases. */
@@ -1411,7 +1411,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     }
     chunk.forEach((c, i) => {
       const verdict = verdicts[i]!
-      for (const s of calledWith(fn, c, opts.codec).situations) {
+      for (const s of [...calledWith(fn, c, opts.codec).situations, ...inputSituations(c.args)]) {
         const { cases, outside } = situations.get(s) ?? { cases: 0, outside: 0 }
         situations.set(s, { cases: cases + 1, outside: outside + (verdict.bucket === "outside" ? 1 : 0) })
       }
@@ -1914,7 +1914,7 @@ function finalizeReport(
     ...(functions.some((f) => f.dropped !== undefined) ? { dropped: sum((f) => f.dropped ?? 0) } : {}),
     outOfModel: sum((f) => f.outOfModel),
     outside: sortedRecord(outside),
-    situations: Object.fromEntries(Object.keys(CALL_SITUATIONS).sort().map((s) => [s, { cases: sum((f) => f.situations?.[s]?.cases ?? 0), outside: sum((f) => f.situations?.[s]?.outside ?? 0) }])),
+    situations: Object.fromEntries([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort().map((s) => [s, { cases: sum((f) => f.situations?.[s]?.cases ?? 0), outside: sum((f) => f.situations?.[s]?.outside ?? 0) }])),
     divergences: sum((f) => f.divergences),
     flaky,
     harness: harness.length,
