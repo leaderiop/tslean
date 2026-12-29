@@ -575,6 +575,12 @@ describe("the second net and the sources of Lean", () => {
     ])
   })
 
+  it("static imports: below an exported type without a semicolon, and by each ending that Vite tries (T-P6-590)", () => {
+    put("t/a.test.ts", 'export type A = number\nimport { x } from "./x.ts"\nexport type { A }\nexport { y } from "./y"\nexport type B = { b: 1 }\nexport * from "./z"\nimport "./w.mjs"\n')
+    for (const file of ["t/x.ts", "t/y.js", "t/z/index.mjs", "t/w.mts", "t/w.ts"]) put(file, "")
+    expect([...staticImports(worktree(root), "t/a.test.ts")].sort()).toEqual(["t/a.test.ts", "t/w.mts", "t/x.ts", "t/y.js", "t/z/index.mjs"])
+  })
+
   it("an `import()` is followed only to a target that the run opened, an `import from` always; without a run each is followed (T-P6-519)", () => {
     put("t/a.test.ts", 'import "./door.ts"\nimport "./both.ts"\n')
     put("t/door.ts", 'if (process.argv[9]) await import("./lazy.ts")\nawait import("./gone.ts")\nawait import("./both.ts")\n')

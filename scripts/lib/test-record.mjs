@@ -183,8 +183,47 @@ export function committed(root, commit) {
 
 // --- static imports ---------------------------------------------------------
 
-/** `import … from "x"`, `export … from "x"`, `import "x"`, `import("x")`; an import of types only is no input of a run. */
-const IMPORT = /(?:^|[^\w$.])(?:(?:import|export)(\s+type)?\s[^"'`;]*?\bfrom\s*|import\s*(\()?\s*)["']([\w@./-]+)["']/g
+/** What may stand between two words: white space as TypeScript reads it, and comments, each of them whole: so there is one way to read a gap, also a line of a hundred slashes. */
+const GAP = String.raw`(?:[\s\u0085\u200b]|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n\r\u2028\u2029]*(?:[\n\r\u2028\u2029]|$))*`
+/**
+ * The name of a module in quotes, and the word before it. In TypeScript no import has another word there: `from`, `import`, `import(` or `require(`. The reader looks for no more, and
+ * not for where a statement begins or ends: so it takes what a comment or a text says too, which costs a run at the most. It passes over nothing but the word itself, so no quote in a
+ * comment hides the import after it (T-P6-590).
+ */
+const NAMED = new RegExp(String.raw`(?<![\w$])(from|import|require)(?=(${GAP}(?:(\()${GAP})?(["'${"`"}]))((?:\\(?:\r\n|[^])|(?!\4)[^\\\n\r])*)\4)`, "g")
+/**
+ * What stands before that name, where it is plain: it begins its line, and has no comment and no other word outside its braces, so nothing else can look like it. An import that is written
+ * in another way is one of values, and nobody says which.
+ */
+const PLAIN = [
+  /^[ \t]*(?:import|export)\s+(type)\s+(?:\{[^{}]*\}|\*(?:\s*as\s+[\w$]+)?|[\w$]+)\s*from\s*(?=["'])/gm,
+  /^[ \t]*(?:import|export)()\s*\{([^{}]*)\}\s*from\s*(?=["'])/gm,
+  /^[ \t]*(?:export\s+)?(?:const|let|var)()\s*\{([^{}=]*)\}\s*=\s*await\s+import\s*\(\s*(?=(["'])[^"'\\\n]*\3\s*\)[ \t]*(?:;|\r?\n\s*[\w$}]|\s*$(?![^])))/gm,
+]
+const ESCAPE = /\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(\r\n|[^]))/g
+const ESCAPED = { n: "\n", t: "\t", r: "\r", b: "\b", v: "\v", f: "\f", 0: "\0", "\n": "", "\r": "", "\r\n": "", "\u2028": "", "\u2029": "" }
+
+/** The names that braces take from a module, as they are called there, without those marked `type`; null when one is no plain word. */
+function bracesOf(braces) {
+  const parts = braces.replace(/\/\*[^]*?\*\/|\/\/.*/g, "").split(",").map((part) => part.trim()).filter((part) => part !== "" && !/^type\s+(?!as\s+[\w$]+$)/.test(part))
+  const names = parts.map((part) => /^([\w$]+)(?:\s+as\s+[\w$]+|\s*:\s*[\w$]+)?$/.exec(part)?.[1])
+  return names.includes(undefined) ? null : names
+}
+
+/**
+ * Each import that `text` can have, in its order: `{ specifier, types, lazy, names, start, end }`. `types`: of types only, which no run loads; `lazy`: an `import("x")`; `names`: what it takes
+ * of the module, null for the whole of it, its default, or where that is not plain (so null is always right to give); `start` and `end`: where it stands, at least from the word before the name of the module to that name.
+ * An `import(x)` whose name the program makes is not here. The tracer sees what such a run opens, and of a file without a trace the run in a spoiled worktree proves the list.
+ */
+export function importsOf(text) {
+  const plain = new Map(PLAIN.flatMap((form) => [...text.matchAll(form)]).map((match) => [match.index + match[0].length, { start: match.index, types: match[1] === "type", names: match[2] === undefined ? null : bracesOf(match[2]) }]))
+  return [...text.matchAll(NAMED)].map((match) => {
+    const [, word, between, call, , name] = match
+    const at = match.index + word.length + between.length
+    const specifier = name.replace(ESCAPE, (_, long, four, two, one) => (one === undefined ? String.fromCodePoint(Number.parseInt(long ?? four ?? two, 16)) : ESCAPED[one] ?? one))
+    return { specifier, lazy: word === "import" && call !== undefined, end: at + name.length + 1, ...(plain.get(at - 1) ?? { start: match.index, types: false, names: null }) }
+  })
+}
 
 /**
  * The files of the repository that `file` can reach by imports, itself included. With `opened`, the files that a run opened, an `import("x")`
@@ -202,10 +241,10 @@ export function staticImports(tree, file, known = new Map(), opened = null) {
     /** Each target, and whether only an `import("x")` names it. */
     const next = new Map()
     known.set(from, next)
-    for (const [, types, call, specifier] of (tree.text(from) ?? "").matchAll(IMPORT)) {
-      if (types !== undefined) continue
+    for (const { specifier, types, lazy } of importsOf(tree.text(from) ?? "")) {
+      if (types) continue
       const to = resolveImport(tree, from, specifier)
-      if (to !== null) next.set(to, call !== undefined && next.get(to) !== false)
+      if (to !== null) next.set(to, lazy && next.get(to) !== false)
     }
     return next
   }
@@ -214,11 +253,15 @@ export function staticImports(tree, file, known = new Map(), opened = null) {
   return seen
 }
 
+const ENDINGS = [".ts", ".mjs", ".js", ".mts", ".jsx", ".tsx", ".json"]
+
 function resolveImport(tree, from, specifier) {
   const isFile = (file) => /(?:^| )[0-9a-f]{40}x?$/.test(tree.state(file))
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)
-    return [base, `${base}.ts`, `${base}.mjs`, base.replace(/\.m?js$/, ".ts"), path.join(base, "index.ts")].find((file) => !file.startsWith("..") && isFile(file)) ?? null
+    // Each ending that Vite tries, for a folder too, and the source that a name in JavaScript stands for.
+    const names = [base, ...ENDINGS.map((ending) => base + ending), base.replace(/\.([mc]?)js(x?)$/, ".$1ts$2"), base.replace(/\.m?js$/, ".ts"), ...ENDINGS.map((ending) => path.join(base, `index${ending}`))]
+    return names.find((file) => !file.startsWith("..") && isFile(file)) ?? null
   }
   const [, name, rest] = /^@ts-lean\/([^/]+)(\/.*)?$/.exec(specifier) ?? []
   if (name === undefined) return null
