@@ -62,6 +62,7 @@ touches:
   - "tests/schema-alias-widening.test.ts"
   - "tests/schema-struct-widening.test.ts"
   - "tests/spec-gate.test.ts"
+  - "tests/support/js-yaml.d.ts"
   - "tests/support/present.ts"
   - "tests/support/reuse-repository.ts"
   - "tests/tagged-data-union.test.ts"
