@@ -13,7 +13,7 @@ const DIR = "packages/translate/test/fixtures/line-break-in-a-doc-comment"
 
 async function run() {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
-  expect(outcomes.filter((o) => o.status !== "extracted")).toEqual([])
+  expect(outcomes.filter((o) => o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
   const translation = translate(program.modules)
   const mod = program.modules[0]!
   const identity = translation.modules.get(mod.path)!
@@ -34,9 +34,11 @@ it("the source map agrees with the text, and no comment goes over its line", asy
   const { translation, mod, identity, text } = await run()
   const source = readFileSync(join(REPO, DIR, "input.ts"), "utf8")
   expect(verifySourceMap(buildSourceMap(translation, mod.path, { refused: [] }), { prefix: identity.lean, leanFile: text, readSource: (file) => (file === mod.path ? source : undefined) })).toEqual([])
-  const docs = text.split("\n").filter((line) => line.includes("/--"))
+  // The tag field is shown above the shared shape of the union, in a file of its own.
+  const files = Object.values(translation.files).join("\n")
+  const docs = files.split("\n").filter((line) => line.includes("/--"))
   expect(docs.filter((line) => !line.endsWith("-/"))).toEqual([])
   // Each kind of break is shown.
   for (const shown of ["a\\nb", "a\\rb", "a\\r\\nb", "k\\nd", "m\\nn", "m\\rn", "m\\r\\nn"]) expect(docs.some((line) => line.includes(shown)), shown).toBe(true)
-  expect(text).not.toContain("\r")
+  expect(files).not.toContain("\r")
 })

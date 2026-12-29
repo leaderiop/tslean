@@ -131,7 +131,9 @@ describe("doc comment text", () => {
   it("keeps ordinary text and a surrogate pair", () => {
     expect(docCommentText("plain")).toBe("plain")
     expect(docCommentText("a\uD83D\uDE00b")).toBe("a\uD83D\uDE00b")
-    expect(docCommentText("line\nbreak")).toBe("line\nbreak")
+  })
+  it("writes a line break as \\n or \\r: the comment stays on its line (T-P6-359)", () => {
+    expect(docCommentText("a\nb\rc\r\nd")).toBe("a\\nb\\rc\\r\\nd")
   })
   it("writes a lone surrogate as \\u{XXXX} in upper case", () => {
     expect(docCommentText("a\uD800b")).toBe("a\\u{D800}b")

@@ -201,11 +201,10 @@ export function leanNumLiteral(value: number): string {
   return `(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`
 }
 
-/** Source text shown inside a Lean doc comment: unchanged unless it would
- * change the comment. A lone surrogate is written `\u{D800}` (a file cannot
- * carry it; UTF-8 would write U+FFFD), and `/-` / `-/` (which open a nested
- * comment or close this one) get a space between their characters. */
-export function docCommentText(s: string): string {
+/** Source text on one line of a Lean file: a lone surrogate is written `\u{D800}` (a file cannot carry it; UTF-8 would write
+ * U+FFFD), and a line break `\n` / `\r`. A raw one would end a line comment, and in a doc comment it moves every declaration below it
+ * off its `leanLine`: an entry of the emitted lines is one line of the file. */
+function oneLine(s: string): string {
   let out = ""
   for (let i = 0; i < s.length; i++) {
     const u = s.charCodeAt(i)
@@ -216,37 +215,19 @@ export function docCommentText(s: string): string {
     } else if (u >= 0xd800 && u <= 0xdfff) {
       out += `\\u{${u.toString(16).toUpperCase()}}`
     } else {
-      out += s[i]!
-    }
-  }
-  return out.replaceAll("/-", "/ -").replaceAll("-/", "- /")
-}
-
-/** Source text shown inside a Lean LINE comment (`-- …`): a lone surrogate
- * is written `\u{D800}` (as in `docCommentText`), and a line break is
- * written `\n` / `\r` — a raw one would end the comment and put the rest of
- * the text (a synthesized record name holds its field names verbatim) into
- * the file as Lean code (T-P2-50). */
-export function lineCommentText(s: string): string {
-  let out = ""
-  for (let i = 0; i < s.length; i++) {
-    const u = s.charCodeAt(i)
-    const pair = u >= 0xd800 && u <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff
-    if (pair) {
-      out += s.slice(i, i + 2)
-      i++
-    } else if (u >= 0xd800 && u <= 0xdfff) {
-      out += `\\u{${u.toString(16).toUpperCase()}}`
-    } else if (s[i] === "\n") {
-      out += "\\n"
-    } else if (s[i] === "\r") {
-      out += "\\r"
-    } else {
-      out += s[i]!
+      out += s[i] === "\n" ? "\\n" : s[i] === "\r" ? "\\r" : s[i]!
     }
   }
   return out
 }
+
+/** Source text shown inside a Lean doc comment: unchanged unless it would change the comment or its lines ({@link oneLine}, T-P6-359).
+ * `/-` and `-/` (which open a nested comment or close this one) get a space between their characters. */
+export const docCommentText = (s: string): string => oneLine(s).replaceAll("/-", "/ -").replaceAll("-/", "- /")
+
+/** Source text shown inside a Lean LINE comment (`-- …`): a raw line break would put the rest of the text (a synthesized record name
+ * holds its field names verbatim) into the file as Lean code (T-P2-50). */
+export const lineCommentText = (s: string): string => oneLine(s)
 
 /** Escape a string literal per Lean rules: double quotes and backslashes
  * are escaped; `\n`, `\t` and `\r` use their escape sequences, other C0
