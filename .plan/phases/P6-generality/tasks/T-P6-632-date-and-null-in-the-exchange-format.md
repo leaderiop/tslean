@@ -11,19 +11,65 @@ priority: critical-path
 depends_on: [T-P6-314, T-P6-610]
 human_gate: null
 touches:
-  - "packages/tsir/src/value.ts"
-  - "packages/translate/src/codec.ts"
-  - "packages/translate/src/oracle.ts"
-  - "packages/drt/src/arbitrary.ts"
-  - "packages/drt/src/compare.ts"
-  - "packages/drt/src/tsrunner.ts"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Lib/DateOracle.lean"
   - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
+  - "lean/TsLean/Tests/Value.lean"
+  - "lean/TsLean/Value.lean"
+  - "lean/TsLeanCorpus/Apps/JsonKeys.lean"
+  - "lean/TsLeanCorpus/Apps/JsonKeys.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/JsonParse.lean"
+  - "lean/TsLeanCorpus/Apps/JsonParse.sourcemap.json"
+  - "packages/cli/src/node-cli.d.ts"
+  - "packages/cli/src/pipeline/against-node.ts"
+  - "packages/cli/src/pipeline/own-calls.ts"
   - "packages/cli/test/dates-against-node.test.ts"
+  - "packages/cli/test/libraries-against-node.test.ts"
+  - "packages/cli/test/zones-against-node.test.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/handed.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/zones.ts"
+  - "packages/drt/test/arbitrary.test.ts"
+  - "packages/drt/test/dates-and-null.test.ts"
+  - "packages/drt/test/handed.test.ts"
+  - "packages/drt/test/record-class-instances.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/date-objects.test.ts"
+  - "packages/translate/test/no-codec-agreement.test.ts"
+  - "packages/translate/test/string-or-date-union.test.ts"
+  - "packages/translate/test/throw-values.test.ts"
+  - "packages/tsir/src/reported-value.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/deep-values.test.ts"
+  - "packages/tsir/test/null-and-undefined-option.test.ts"
+  - "packages/tsir/test/record-member-form.test.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
+  - "packages/tsir/test/string-or-date-union.test.ts"
+  - "packages/tsir/test/value-cases.ts"
+  - "packages/tsir/test/value.codec.test.ts"
+  - "packages/tsir/test/value.golden.json"
+  - "scripts/lib/census-against-node.mjs"
+  - "scripts/lib/census-generality.mjs"
+  - "scripts/tsl-census-against-node.mjs"
+  - "spec/changes/CCR-EL-636.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-drt-encoding.md"
+  - "tests/census-against-node.test.ts"
+  - "tests/census-generality.test.ts"
+  - ".reports/tsl/census/generality/**"
+  - "packages/translate/src/types.ts"
 kpis: [TSL-S3, TSL-C3]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-636
 ---
 
 # T-P6-632 — `Date` and `null` in the exchange format
@@ -43,12 +89,15 @@ In the trial run of T-P6-314, 47 of the 67 values of tempo that go end to end we
 4. A regular expression stays out. The report gives the reason.
 5. **Inputs that reach the work** (coordinator, 2026-12-29). `fixedLengthByOffset` of tempo threw in all 200 cases and `parseNumber` of std-semver in 193. They get inputs that the library itself passes to them, from its tests or its callers, and not ones chosen by hand to come out equal.
 6. For every function that `Date` and `null` open, the page says how many cases gave a value. One that only threw is not counted as compared.
-7. Run the three libraries again, and raise the guarded numbers of T-P6-314.
+7. **Zones** (coordinator, 2026-12-29). A library that reads local time is compared in UTC, in a zone with summer time (around both changes of the clock) and in one with a half hour. The page names them.
+8. **The line** (same order). The page splits the cases that gave no equal value into those where both threw and those outside the model, in total and per function. A function with fewer than 30 equal values, or with one and the same answer in all of them, is weakly compared and not counted, unless its result type has one value only. The line is written before it is applied.
+9. Run the three libraries again, and raise the guarded numbers of T-P6-314.
 
 ## Acceptance criteria
 - [ ] An invalid `Date` crosses in both directions, and a model that takes it for a valid one is found
 - [ ] A model that gives `undefined` for `null`, and the reverse, is found
 - [ ] `fixedLengthByOffset` and `parseNumber` return in a good part of the cases, with inputs of the library's own
+- [ ] A model without summer time, one that changes the clock an hour late, and one that is off by a half hour are found
 - [ ] The number of compared declarations per library, before and after, by name
 - [ ] Any difference from Node is told to the coordinator at once and filed before this task closes
 - [ ] Hand-applied mutants of each changed rule are killed
