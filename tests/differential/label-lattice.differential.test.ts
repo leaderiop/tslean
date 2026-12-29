@@ -85,11 +85,7 @@ describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", (
       const qadi = qadiCompareLabels(a, b)
       const corpus = corpusCompareLabels(a as SecLabel, b as SecLabel)
       orderings.add(qadi)
-      if (qadi !== corpus) {
-        expect.fail(
-          `DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${qadi} corpus=${corpus}`,
-        )
-      }
+      expect(corpus, `DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}`).toBe(qadi)
     }
   })
 
@@ -97,11 +93,7 @@ describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", (
     for (const [a, b] of pairs) {
       const qadi = qadiLabelDominates(a, b)
       const corpus = corpusLabelDominates(a as SecLabel, b as SecLabel)
-      if (qadi !== corpus) {
-        expect.fail(
-          `DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${qadi} corpus=${corpus}`,
-        )
-      }
+      expect(corpus, `DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}`).toBe(qadi)
     }
   })
 
@@ -111,11 +103,7 @@ describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", (
       const c = corpusJoinLabel(a as SecLabel, b as SecLabel)
       // same level, and the compartment lists are set-equal — which the
       // covers-based compareLabels sees as "Equal"
-      if (q.level !== c.level || corpusCompareLabels(q as SecLabel, c as SecLabel) !== "Equal") {
-        expect.fail(
-          `JOIN DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`,
-        )
-      }
+      expect([c.level, corpusCompareLabels(q as SecLabel, c as SecLabel)], `JOIN DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`).toEqual([q.level, "Equal"])
     }
   })
 
@@ -123,11 +111,7 @@ describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", (
     for (const [a, b] of pairs) {
       const q = qadiMeet(a, b)
       const c = corpusMeetLabel(a as SecLabel, b as SecLabel)
-      if (q.level !== c.level || corpusCompareLabels(q as SecLabel, c as SecLabel) !== "Equal") {
-        expect.fail(
-          `MEET DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`,
-        )
-      }
+      expect([c.level, corpusCompareLabels(q as SecLabel, c as SecLabel)], `MEET DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`).toEqual([q.level, "Equal"])
     }
   })
 

@@ -99,17 +99,11 @@ describe("builtins/catalogue — totality and invariants", () => {
       expect(builtinRow(ref("lib:es/Array#prototype.includes")).facts.valueArgs).toEqual([])
     })
     it("every writer that stores an argument has a valueArgs entry for it", () => {
-      for (const row of catalogueRows()) {
-        if (row.facts.writes === null) continue
-        const storesArgument = row.facts.writes.operand === "receiver" ? row.ref.placement === "instance" : true
-        if (!storesArgument) continue
-        // A writer either has an explicit valueArgs entry, or its argument is
-        // opaque (no declared element type to flow into, e.g. clear/delete).
-        if (["clear", "delete", "pop", "shift", "reverse", "sort", "copyWithin"].includes(row.ref.member)) continue
-        if (row.facts.valueArgs.length === 0 && ["push", "unshift", "fill", "splice", "set", "add", "getOrInsert", "with"].includes(row.ref.member)) {
-          expect(row.facts.valueArgs.length, `${row.ref.owner}#${row.ref.member}`).toBeGreaterThan(0)
-        }
-      }
+      // Any other writer (`clear`, `delete`, `sort`) stores nothing it is given.
+      const STORES = ["push", "unshift", "fill", "splice", "set", "add", "getOrInsert", "with"]
+      const writers = catalogueRows().filter(({ facts, ref }) => facts.writes !== null && (facts.writes.operand !== "receiver" || ref.placement === "instance") && STORES.includes(ref.member))
+      expect(writers.length).toBeGreaterThan(STORES.length)
+      expect(writers.filter(({ facts }) => facts.valueArgs.length === 0).map(({ ref }) => `${ref.owner}#${ref.member}`)).toEqual([])
     })
   })
 

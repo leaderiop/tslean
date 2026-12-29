@@ -46,11 +46,7 @@ describe("INV-QD-018 differential: corpus predicate semantics vs real qadi evalu
         for (const field of FIELDS) {
           const qadi = evaluatePredicate(qadiCompare({ op, bound }) as never, { f: field })
           const corpus = evalMatcher({ op, bound }, field)
-          if (qadi !== corpus) {
-            expect.fail(
-              `LEAF DIVERGENCE op=${op} bound=${bound} field=${field}: qadi=${qadi} corpus=${corpus}`,
-            )
-          }
+          expect(corpus, `LEAF DIVERGENCE op=${op} bound=${bound} field=${field}`).toBe(qadi)
         }
       }
     }
@@ -67,9 +63,7 @@ describe("INV-QD-018 differential: corpus predicate semantics vs real qadi evalu
             { f: field },
           )
           const corpus = runAll2(compileLeaf(p), compileLeaf(q), field)
-          if (qadi !== corpus) {
-            expect.fail(`ALL2 DIVERGENCE op=${op} bound=${bound} field=${field}: qadi=${qadi} corpus=${corpus}`)
-          }
+          expect(corpus, `ALL2 DIVERGENCE op=${op} bound=${bound} field=${field}`).toBe(qadi)
         }
       }
     }
@@ -86,9 +80,7 @@ describe("INV-QD-018 differential: corpus predicate semantics vs real qadi evalu
             { f: field },
           )
           const corpus = runAny2(compileLeaf(p), compileLeaf(q), field)
-          if (qadi !== corpus) {
-            expect.fail(`ANY2 DIVERGENCE op=${op} bound=${bound} field=${field}: qadi=${qadi} corpus=${corpus}`)
-          }
+          expect(corpus, `ANY2 DIVERGENCE op=${op} bound=${bound} field=${field}`).toBe(qadi)
         }
       }
     }
@@ -104,11 +96,7 @@ describe("INV-QD-018 differential: corpus predicate semantics vs real qadi evalu
             { f: field },
           )
           const corpus = runNegate(compileLeaf(p), field)
-          if (qadi !== corpus) {
-            expect.fail(
-              `NEGATE DIVERGENCE op=${op} bound=${bound} field=${field}: qadi=${qadi} corpus=${corpus}`,
-            )
-          }
+          expect(corpus, `NEGATE DIVERGENCE op=${op} bound=${bound} field=${field}`).toBe(qadi)
         }
       }
     }

@@ -68,10 +68,8 @@ describe("strict equality in the corpus: Lean `==` agrees with `===` (T-P0-35)",
         }
       }
       const nil = (type: Type): boolean => type.k === "undef" || type.k === "null"
-      for (const node of eqNodes(module)) {
-        const ok = nil(node.l.type) || nil(node.r.type) || (reflexive(node.l.type) && reflexive(node.r.type))
-        expect(ok, JSON.stringify([node.l.type, node.r.type])).toBe(true)
-      }
+      const agrees = ({ l, r }: EqNode): boolean => nil(l.type) || nil(r.type) || (reflexive(l.type) && reflexive(r.type))
+      expect(eqNodes(module).filter((node) => !agrees(node)).map(({ l, r }) => [l.type, r.type])).toEqual([])
     })
   }
 })
