@@ -135,6 +135,14 @@ describe("key order: every second record of a case has its keys the other way ro
     expect(four.situations).toEqual(["aliases", "key-order"])
   })
 
+  it("turns a variant of a union, with its tag", () => {
+    const circleId = "t:m#Circle" as TypeId, shapeId = "t:m#Shape" as TypeId
+    const shapes = valueCodec(typeTable([declOf(circleId, "Circle", field("a", num), field("b", num)), { k: "union", id: shapeId, name: "Shape", tagField: "kind", variants: [{ tag: "circle", record: circleId }] } as unknown as TsirTypeDecl]))
+    const fn = fnOf([{ k: "ref", decl: shapeId } as TsirType])
+    const { args } = calledWith(fn, makeCase(fn, [{ kind: "circle", a: 1, b: 2 }], 2, shapes), shapes)
+    expect(Object.keys(args[0] as object)).toEqual(["kind", "b", "a"])
+  })
+
   it("leaves a dictionary as the request has it, turns a record in a record, and does not count a record of one key", () => {
     const outer: TsirType = { k: "ref", decl: outerId } as TsirType
     const raw = { p: { a: 1, b: 2 }, m: { x: 1, y: 2 } }
@@ -150,6 +158,7 @@ describe("what an input holds is counted", () => {
 
   it("names each kind of number, and no other", () => {
     expect(of(0.25)).toEqual(["fraction"])
+    expect(of(-0.25)).toEqual(["fraction"])
     expect(of(5e-324)).toEqual(["subnormal"])
     expect(of(2 ** -1022)).toEqual(["fraction"])
     expect(of(-0)).toEqual(["negative-zero"])

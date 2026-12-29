@@ -1474,11 +1474,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       const out = checked(v, ty)
       if ("path" in out) throw new TslValueError(out.reason, out.path)
       recordsMade = records
-      try {
-        return walked(decodeChecked(out.root, ty))
-      } finally {
-        recordsMade = undefined
-      }
+      return walked(decodeChecked(out.root, ty))
     },
     inhabits(v, ty) {
       const out = checked(v, ty)
