@@ -3,7 +3,7 @@ id: T-P6-485
 title: "Half of the questions to the checker are asked again within one extraction"
 phase: P6
 lane: front
-status: claimed
+status: dropped
 owner: obj-O3-rev-409
 claimed_at: 2026-12-28T16:30Z
 size: M
@@ -170,3 +170,18 @@ The three that were looked at differ in the id of the symbol or in its `checkFla
   3. The branch lands if the lower end of the 95 % interval of the mean gain over the three programs is above 2 %, and the interval of no single program lies wholly below 0.
   4. Otherwise T-P6-485 is taken back for good.
 - **How it is computed, fixed here too:** the gain of a pair is 1 - after / before. The interval of a program is the mean of its 30 gains ± 2.045 standard errors (t, 29 degrees of freedom). The mean over the three programs weighs them equally; its standard error is the root of the sum of the three squared standard errors, divided by 3, and its interval is ± 1.99 of it (t, 87 degrees of freedom).
+
+### 2026-12-29T13:17Z · obj-O3-rev-409 · measured in the second quiet window: taken back for good
+- **30 pairs a program**, the order turned round in each second pair, processor time of the process tree, all runs counted, by the rule of the entry above:
+
+| Program | Mean gain | 95 % interval |
+|---|---|---|
+| luxon | 7.60 % | 5.28 to 9.93 |
+| tempo | 2.20 % | -0.20 to 4.60 |
+| zod | -1.17 % | -2.87 to 0.53 |
+| the three together | 2.88 % | 1.66 to 4.09 |
+
+- **Decision:** the lower end is 1.66 %, not above 2 %. The change does not land, by the rule that was written before the numbers. luxon does get faster; that is one program of three.
+- **The window:** 2026-12-29, 14:02 to 14:08 local. No load of others; the whole machine was 6 to 8 % busy, and only in its first two minutes the load average was still falling from 15.
+- **Raw numbers:** `results-485b-1402.tsv` and `logs/window-out-1402.txt` in `~/.cache/tslean/t526-quiet`, on the machine of the owner. Compared were 6eb345518 and 0800c3d8f.
+- **Kept, not landed:** `tsl/T-P6-485-on-main` (454f3ebd9). Its review holds: the answers are the same. Nothing of it is on main, and no task depends on it.

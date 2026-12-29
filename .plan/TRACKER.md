@@ -7,13 +7,13 @@
 | Status | Count |
 |---|---|
 | `todo` | 207 |
-| `claimed` | 24 |
+| `claimed` | 23 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 13 |
 | `done` | 861 |
-| `dropped` | 28 |
+| `dropped` | 29 |
 | **total** | **1150** |
 
 Sizes: S = 532, M = 462, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -958,7 +958,7 @@ Sizes: S = 532, M = 462, L = 156 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-482](phases/P6-generality/tasks/T-P6-482-full-temporary-folder.md) | A full temporary folder looks like a red test | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-483](phases/P6-generality/tasks/T-P6-483-a-hanging-command-ends-red.md) | A command that hangs in a test holds the run for good: the blocking call has no limit, and the row's own limit cannot speak | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `done` | obj-O7 |
-| [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M | ★ | T-P6-481, T-P6-484 |  | `claimed` | obj-O3-rev-409 |
+| [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M | ★ | T-P6-481, T-P6-484 |  | `dropped` | obj-O3-rev-409 |
 | [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `done` | obj-O7-rev-421 |
 | [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `todo` | — |
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `done` | obj-O1-rev-262 |

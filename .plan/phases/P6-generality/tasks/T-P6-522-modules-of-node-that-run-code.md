@@ -122,3 +122,8 @@ Against main 4dec48a3a: 0 of 703 programs changed (tempo and zod among them), an
 - Regenerated artifacts: none
 - Flakes: none
 - Next: the gate.
+
+### 2026-12-29T13:17Z · obj-O3-rev-409 · done → done (what it costs, measured in a quiet window)
+- One row of the front end, three runs each in turns, processor time (user + system): without this task (0e7d26780) 37.81, 37.65 and 36.93 s; with it (50fde8ad7) 37.07, 37.10 and 37.39 s.
+- The means are 37.46 and 37.19 s. They differ by 0.28 s and the three runs without it by 0.88 s, so it costs nothing that this measure shows. No load of others.
+- Raw numbers: `logs/522-quiet-1402.log` in `~/.cache/tslean/t526-quiet`, on the machine of the owner.
