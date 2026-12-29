@@ -3,9 +3,9 @@ id: T-P6-256
 title: "A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-29T17:36Z
 size: S
 priority: normal
 depends_on: [T-P6-227, T-P6-360]
@@ -70,3 +70,6 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/array.ts`, `expr/flat-chains.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-29T17:36Z · obj-O6 · todo → claimed
+- Claimed on the coordinator's order. Branch `tsl/T-P6-256` on `main`.

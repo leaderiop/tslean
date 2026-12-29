@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 197 |
-| `claimed` | 45 |
+| `todo` | 196 |
+| `claimed` | 46 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -729,7 +729,7 @@ Sizes: S = 542, M = 469, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-253](phases/P6-generality/tasks/T-P6-253-present-by-claimed-intersection.md) | A place `T \| undefined` that a type predicate claims is `string & { … }` keeps its option: `e.length` is emitted at `Option JsNum`, and a false claim reads `undefined` where Node throws | front | S | ★ | T-P6-244 |  | `done` | wf185-impl-T-P6-253 |
 | [T-P6-254](phases/P6-generality/tasks/T-P6-254-derived-field-names.md) | A record field named like a constant Lean derives (`rec`, `casesOn`) is declared twice: Lean rejects the module | translate | S |  | T-P6-240, T-P6-242, T-P6-225, T-P6-234 |  | `done` | wf188-impl-T-P6-254 |
 | [T-P6-255](phases/P6-generality/tasks/T-P6-255-claimed-rest-parameter.md) | A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node | translate | S | ★ | T-P6-225 |  | `done` | wf186-impl-T-P6-255 |
-| [T-P6-256](phases/P6-generality/tasks/T-P6-256-literal-of-many-elements.md) | A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-227, T-P6-360 |  | `todo` | — |
+| [T-P6-256](phases/P6-generality/tasks/T-P6-256-literal-of-many-elements.md) | A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-227, T-P6-360 |  | `claimed` | obj-O6 |
 | [T-P6-257](phases/P6-generality/tasks/T-P6-257-instanceof-of-a-keyed-read.md) | `t[k] instanceof Date` with a union key, beside a field of primitives, leaves `Date \| (string & Date)`, and is refused | front | S |  | T-P6-224, T-P6-212, T-P11-14 |  | `todo` | — |
 | [T-P6-258](phases/P6-generality/tasks/T-P6-258-parameter-of-an-effect-callback.md) | The callback of an Effect row that declares another parameter type than it is given emits Lean that does not elaborate | translate | S |  | T-P6-225 |  | `done` | wf190-impl-T-P6-258 |
 | [T-P6-259](phases/P6-generality/tasks/T-P6-259-call-of-a-function-a-constant-holds.md) | A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module | translate | S |  | T-P6-232 |  | `done` | wf190-impl-T-P6-259 |
