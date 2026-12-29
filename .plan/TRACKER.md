@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 205 |
 | `claimed` | 31 |
-| `in-progress` | 7 |
+| `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 14 |
+| `review` | 15 |
 | `done` | 827 |
 | `dropped` | 28 |
 | **total** | **1127** |
@@ -1065,7 +1065,7 @@ Sizes: S = 520, M = 452, L = 155 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-590](phases/P6-generality/tasks/T-P6-590-the-import-reader-misses-no-import.md) | The reader of imports misses no import that TypeScript sees | process | S | ★ | — |  | `claimed` | obj-O3-375 |
 | [T-P6-591](phases/P6-generality/tasks/T-P6-591-open-security-notices.md) | The open security notices of our dependencies are closed in one change, and none of them reaches a user of ts-lean | process | S | ★ | — |  | `review` | obj-O7-rev-421 |
 | [T-P6-592](phases/P6-generality/tasks/T-P6-592-a-wrong-type-predicate-is-named.md) | A type predicate that is wrong is named by no assumption of the report | front | S | ★ | T-P6-560 |  | `claimed` | obj-O1 |
-| [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `in-progress` | obj-O9 |
+| [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `review` | obj-O9 |
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `claimed` | obj-O1 |
 | [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `todo` | — |
 | [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `todo` | — |
