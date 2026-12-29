@@ -122,6 +122,11 @@ describe("vitest project classification", () => {
     }
   })
 
+  it("each project but the scenarios fails a test that compares nothing (T-P6-608)", () => {
+    const resolved = (config.test?.projects ?? []) as ReadonlyArray<{ test?: { name?: string; expect?: { requireAssertions?: boolean } } }>
+    expect(resolved.filter((project) => project.test?.expect?.requireAssertions !== true).map((project) => project.test?.name), "their steps ask node:assert").toEqual(["gherkin"])
+  })
+
   it("(f) every stress test exists, and runs with the settings of a unit file", () => {
     expect(STRESS_TESTS.length).toBeGreaterThan(0)
     for (const file of STRESS_TESTS) {

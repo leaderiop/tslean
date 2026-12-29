@@ -702,6 +702,9 @@ export default defineConfig({
         exclude: [...definition.exclude, ...profileExclude],
         // A test that meets an error of the translator (`TSL-E599`) and does not ask for it fails (T-P6-464).
         setupFiles: [NO_DEFECTS],
+        // A test that compares nothing fails (T-P6-608): vitest counts each `expect` that is judged, and a row states what it found. Only the
+        // scenarios are left out: their steps ask `node:assert`, which vitest does not count.
+        expect: { requireAssertions: definition.name !== "gherkin" },
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],
         // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).
