@@ -214,7 +214,8 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       "verify: assumed of 1 declarations (a:realm.1.<name>.unshown): they use a built-in, or state of a module, which the program could change at b.ts:1:1",
     ])
     expect(lines(plain, false)).toEqual([])
-    expect(lines(report, false)).toEqual([expect.stringContaining("input.ts:17:53 (reaches 5)")])
+    // Five use `v`, and seven hold or read module state, which a write to an object of Node could change (T-P6-533).
+    expect(lines(report, false)).toEqual([expect.stringContaining("input.ts:17:53 (reaches 12)")])
   })
 
   it("the DRT report says that no case tests the reliance", () => {
