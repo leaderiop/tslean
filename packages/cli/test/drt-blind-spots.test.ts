@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { CALL_SITUATIONS, INPUT_SITUATIONS, runDrt } from "@ts-lean/drt"
+import { FORM_REFUSALS } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
@@ -48,6 +49,7 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
     })
     expect(report.notRun).toEqual(NOT_RUN[name] ?? [])
+    expect(report.harness).toEqual([])
     // Every situation has its line in the totals, also one that no case was in, and the sums are those of the functions.
     expect(Object.keys(report.totals.situations)).toEqual([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort())
     for (const [situation, { cases, outside }] of Object.entries(report.totals.situations)) {
@@ -115,15 +117,29 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       expect(seen[name]!.first, name).toContain(CALL_SITUATIONS[situation])
     }
     for (const name of Object.keys(seen).filter((n) => !(n in DEFECTS))) expect(seen[name], name).toEqual(none)
-    // `named`, `after` and `through` rest on the entries `a:function-input.named.1` and `a:function-input.after.1`: without them the function
-    // that writes is a difference. `ofList` hands on a `readonly` list, which no function of that type writes.
+    // These rest on an entry `a:function-input` of their own (`through` on that of `after`): without it the function that writes is a difference. `ofList` hands on a `readonly` list, which no function of that type writes.
     const open = await found("callbacks", false)
-    for (const name of ["after", "named", "through"]) {
+    const written = ["after", "afterList", "named", "sizes", "through"]
+    for (const name of written) {
       expect(open[name]!.divergences, name).toBeGreaterThan(0)
       expect(open[name]!.status, name).toEqual(["confirmed"])
       expect(open[name]!.called, name).toContain(CALL_SITUATIONS["callback-writes"])
     }
-    for (const name of Object.keys(open).filter((n) => !(n in DEFECTS) && !["after", "named", "through"].includes(n))) expect(open[name], name).toEqual(none)
+    expect(open["passed"]!.called).toContain(CALL_SITUATIONS["callback-reads-more"])
+    for (const name of Object.keys(open).filter((n) => !(n in DEFECTS) && !written.includes(n) && n !== "passed")) expect(open[name], name).toEqual(none)
+  })
+
+  it("the functions of the corpus for a caller with values of its own, and for the run", async () => {
+    const { program } = await recorded(`${REPO}/${DIR}/tsconfig.json`)
+    const modules = program.modules.filter((m) => /\/(?:members|callbacks)\.ts$/.test(m.path))
+      .map((m) => ({ ...m, functions: m.functions.map((f) => (f.name === "Pair.constructor" || f.name === "Span.constructor" ? { ...f, effects: { ...f.effects, mutatesCaptures: true } } : f)) }))
+    const of = (inputs: "drawn" | "given", name: string) => corpusFunctions(modules, REPO, { inputs }).functions.filter((f) => f.name === name)
+      .map((f) => [f.made?.args ?? null, f.exported, f.paramNames, f.mutatesCaptures, f.refused])
+    // What the constructor writes outside its object, a call of the member writes too.
+    expect(of("drawn", "Span.isBelow")).toEqual([[3, true, ["a", "b", "labels", "x"], true, null]])
+    expect(of("given", "Span.isBelow")).toEqual([[null, false, ["self", "x"], false, null]])
+    expect(of("drawn", "twice")).toEqual([[null, true, ["f", "x"], false, null]])
+    expect(of("given", "twice")).toEqual([[null, true, ["f", "x"], false, FORM_REFUSALS.fn]])
   })
 
   it("a number between two small integers", { timeout: 900000 }, async () => {

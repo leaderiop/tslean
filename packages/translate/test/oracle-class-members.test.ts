@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
+import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 
 /* T-P6-49, T-P6-610: the oracle entry of a class member (`Class.constructor`, a method, a get accessor, a static: the front end
@@ -12,12 +13,16 @@ const path = "apps/shapes.ts"
 const span = { file: path, start: 0, end: 1, line: 1, column: 1 }
 const NUM = { k: "num" }
 
+/** `Effect<number>`. */
+const EFFECT = { k: "lib", model: EFFECT_MODEL, args: [NUM, { k: "lib", model: NEVER_MODEL, args: [] }, { k: "lib", model: NEVER_MODEL, args: [] }] }
+/** `Effect.succeed(1)`. */
+const SUCCEED = { k: "libCall", model: "pkg:effect/Effect#succeed", receiver: null, form: null, span, type: EFFECT, args: [{ k: "lit", value: 1, type: { k: "lit", value: 1 }, span }] }
 const X = { id: "l:x", name: "x", type: NUM }
 const selfOf = (name: string) => ({ id: "l:self", name: "self", type: { k: "ref", decl: `t:${path}#${name}` } })
-const fn = (name: string, exported: boolean, params: readonly object[] = [X], extra: { readonly writes?: readonly string[]; readonly throws?: object } = {}) => ({
-  id: `v:${path}#${name}`, name, exported, typeParams: [], params, result: NUM, throws: extra.throws ?? null,
+const fn = (name: string, exported: boolean, params: readonly object[] = [X], extra: { readonly writes?: readonly string[]; readonly throws?: object; readonly result?: object; readonly value?: object } = {}) => ({
+  id: `v:${path}#${name}`, name, exported, typeParams: [], params, result: extra.result ?? NUM, throws: extra.throws ?? null,
   effects: { throws: extra.throws !== undefined, mutatesParams: extra.writes ?? [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null,
-  body: [{ k: "return", value: { k: "lit", value: 1, type: NUM, span } }], span, specs: null,
+  body: [{ k: "return", value: extra.value ?? { k: "lit", value: 1, type: NUM, span } }], span, specs: null,
 })
 
 const module = (functions: readonly ReturnType<typeof fn>[]): TsirModule =>
@@ -33,6 +38,28 @@ describe("oracle entries of class members (T-P6-49)", () => {
       ["Rect.square", "Rect.square", true, null],
       ["rectArea", "rectArea", true, null],
     ])
+  })
+
+  it("a constructor that takes an object of its class as `self`, and a static method that takes one by another name, need no object", () => {
+    const table = translate([module([fn("Rect.constructor", true, [selfOf("Rect")]), fn("Rect.same", true, [{ ...selfOf("Rect"), id: "l:other", name: "other" }])])], { root: DEFAULT_LEAN_ROOT }).oracle
+    expect(table.map((e) => [e.name, e.exported, e.made])).toEqual([["Rect.constructor", true, undefined], ["Rect.same", true, undefined]])
+  })
+
+  it("an external and the clock count for the entry, in the constructor and in the member", () => {
+    const now = { k: "libCall", model: "lib:es/DateConstructor#now", receiver: null, form: "Date.now", args: [], type: NUM, span }
+    const out = { k: "extCall", ext: "x:test#out", args: [], type: NUM, span }
+    const entries = (made: object, member: object) => {
+      const { oracle, files } = translate([module([fn("Rect.constructor", true, [X], made), fn("Rect.area", true, [selfOf("Rect")], member)])], { root: DEFAULT_LEAN_ROOT })
+      const entry = oracle.find((e) => e.made !== undefined)!
+      const text = Object.entries(files).find(([name]) => name.endsWith("Shapes/Oracle.lean"))![1]
+      return [entry.refused, entry.reachesExternal, entry.readsClock ?? false, /onMade \S+ (\w+)/.exec(text)?.[1], [...text.matchAll(/fun self =>\s+TsLean\.Oracle\.observe \S+ \S+ (\w+)/g)].at(-1)?.[1], (text.match(/Clock\.epoch/g) ?? []).length]
+    }
+    expect(entries({}, {})).toEqual([null, false, false, "false", "false", 0])
+    expect(entries({ value: out }, {})).toEqual([null, true, false, "true", "false", 0])
+    expect(entries({}, { value: out })).toEqual([null, true, false, "false", "true", 0])
+    // The entry of the constructor, and the one over a given record, have the clock too.
+    expect(entries({ value: now }, {})).toEqual([null, false, true, "false", "false", 2])
+    expect(entries({}, { value: now })).toEqual([null, false, true, "false", "false", 2])
   })
 
   it("a member of a class that is not exported, and a module function that is not exported, stay not exported", () => {
@@ -53,6 +80,7 @@ describe("oracle entries of class members (T-P6-49)", () => {
     const table = translate([module([
       fn("Bare.area", true, [selfOf("Bare")]),
       fn("Low.constructor", true, [X], { writes: ["l:x"] }), fn("Low.area", true, [selfOf("Low")]),
+      fn("Rect.constructor", true), fn("Rect.set", true, [selfOf("Rect"), X], { writes: ["l:x"] }), fn("Rect.run", true, [selfOf("Rect")], { result: EFFECT, value: SUCCEED }),
       fn("Fail.constructor", true, [X], { throws: selfOf("Low").type }), fn("Fail.area", true, [selfOf("Fail")], { throws: selfOf("Bare").type }), fn("Fail.low", true, [selfOf("Fail")]),
       fn("Rect.of", true, [selfOf("Bare")]),
     ])], { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.made !== undefined)
@@ -61,7 +89,15 @@ describe("oracle entries of class members (T-P6-49)", () => {
       ["Fail.area", true, "the constructor and the member throw values of two types, and an answer has one", selfOf("Low").type],
       ["Fail.low", true, null, selfOf("Low").type],
       ["Low.area", true, "the constructor or the member writes an object that it is given, and the answer has no post-state for that", null],
+      ["Rect.run", true, "the member gives an Effect, whose run is asked for a module function only", null],
+      ["Rect.set", true, "the constructor or the member writes an object that it is given, and the answer has no post-state for that", null],
     ])
+  })
+
+  it("what the translator refuses, in the constructor or in the member, refuses the entry", () => {
+    const refused = { value: { k: "var", ref: "l:nowhere", type: selfOf("Low").type, span } }
+    const reason = (made: object, member: object) => translate([module([fn("Rect.constructor", true, [X], made), fn("Rect.area", true, [selfOf("Rect")], member)])], { root: DEFAULT_LEAN_ROOT }).oracle.find((e) => e.made !== undefined)!.refused
+    expect([reason({}, {}), reason(refused, {}), reason({}, refused)]).toEqual([null, expect.stringContaining("the translator refused it"), expect.stringContaining("the translator refused it")])
   })
 })
 
@@ -86,6 +122,11 @@ describe("a parameter that is a function (T-P6-610)", () => {
   ] as const)("%s", (_, type, held, more) => {
     const entry = entryOf(type)
     expect([entry.refused, entry.params, entry.callbacks]).toEqual([null, [NUM, held], [{ ...plan, ...more }]])
+  })
+
+  it("no table: a function that an Effect function takes", () => {
+    const entry = translate([module([fn("run", true, [{ id: "l:f", name: "f", type: f([NUM]) }], { result: EFFECT, value: SUCCEED })])], { root: DEFAULT_LEAN_ROOT }).oracle[0]!
+    expect([entry.refused, entry.callbacks]).toEqual(["a function value cannot cross the oracle boundary", undefined])
   })
 
   it.each([

@@ -557,10 +557,10 @@ function exportOf(mod, call) {
   if (C === undefined) return undefined
   if (key === "constructor") return (...args) => new C(...args)
   let home = C.prototype
-  while (home !== null && home !== noObject && !hasOwn(home, key)) home = protoOf(home)
+  while (home !== null && !hasOwn(home, key)) home = protoOf(home)
   const ofObject = home !== null && home !== noObject
   const { made } = call
-  if (made === undefined) return ofObject || typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
+  if (made === undefined) return typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
   const make = (args) => new C(...(made.rest === true ? spreadLast(args) : args))
   // A static method whose first parameter is an object of its class.
   if (!ofObject) return typeof C[key] !== "function" ? undefined : (...args) => C[key](make(args.slice(0, made.args)), ...args.slice(made.args))

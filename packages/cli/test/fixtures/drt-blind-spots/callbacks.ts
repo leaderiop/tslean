@@ -15,6 +15,14 @@ export const once = (f: () => string): string => f()
 export const perhaps = (x: number, f?: (x: number) => number): number => (f === undefined ? x : f(x))
 export const both = (f: (a: boolean, b: string) => Item, b: string): readonly Item[] => [f(true, b), f(false, b)]
 export const ofList = (xs: readonly number[], f: (xs: readonly number[]) => boolean): boolean => !f(xs)
+/** A record whose first field may be absent: the table goes by the other. */
+export interface Sized {
+  readonly at?: number
+  readonly size: number
+}
+export const sizes = (items: readonly Sized[], f: (item: Sized) => string): readonly string[] => items.map((item) => f(item))
+/** One function takes any number of arguments, and gets more than one; the other is never given more than it shows. */
+export const mixed = (f: (x: number) => number, g: (x: number, ...more: readonly number[]) => number, x: number): number => f(x) - g(x, 1, 2)
 export class Scale {
   readonly by: (x: number) => number
   readonly base: number
@@ -50,6 +58,13 @@ export const after = (f: (c: Counter) => boolean, count: number): number => {
   const c: Counter = { count }
   const kept = f(c)
   return kept ? c.count : 0
+}
+/** The function goes to `map` in Node and in the model: the report assumes that it reads no argument past the one that its type shows. */
+export const passed = (xs: readonly number[], f: (x: number) => string): readonly string[] => xs.map(f)
+export const afterList = (f: (xs: number[]) => boolean, x: number): number => {
+  const xs = [x]
+  const kept = f(xs)
+  return kept ? xs.length : 0
 }
 /** Through a function of its own: the entry stands at `after`. */
 export const through = (f: (c: Counter) => boolean, count: number): number => after(f, count)

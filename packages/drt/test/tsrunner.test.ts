@@ -147,6 +147,14 @@ describe("openTsRunner: returned and threw", () => {
     expect(await one(call("add", 2, 3))).toEqual({ k: "returned", value: 5, argsAfter: [2, 3], erased: [] })
   })
 
+  it("a member of a class that the module does not export is not callable, also beside a default class (T-P6-610)", async () => {
+    const file = path.join(fixtureDir, "class-members.ts")
+    writeFileSync(file, "export class Shown { static one(): number { return 1 } }\nexport default class Main { static one(): number { return 2 } }\n")
+    expect(await runOnce(file, [call("Shown.one"), call("Main.one"), call("Hidden.one"), call("Shown.two")])).toMatchObject([
+      { k: "returned", value: 1 }, { k: "returned", value: 2 }, { k: "runner", cause: "not-callable" }, { k: "runner", cause: "not-callable" },
+    ])
+  })
+
   it("returns -0 and a constant", async () => {
     const out = await one(call("negZero"))
     expect(out.k === "returned" && Object.is(out.value, -0)).toBe(true)

@@ -402,8 +402,7 @@ function inputOf(type: TsirType, ctx: OracleCtx): Input {
   const fn = optional ? resolved(own.some) : own
   if (fn.k !== "fn") return { type, term: (x) => x }
   const params = fn.params.map((p) => resolved(p))
-  const fixed = fn.rest === true ? params.slice(0, -1) : params
-  const parts = fixed.flatMap((p, arg): { readonly arg: number; readonly field?: string; readonly type: TsirType }[] => p.k in PART_EQUALS ? [{ arg, type: p as TsirType }] : p.k !== "record" ? []
+  const parts = params.flatMap((p, arg): { readonly arg: number; readonly field?: string; readonly type: TsirType }[] => p.k in PART_EQUALS ? [{ arg, type: p as TsirType }] : p.k !== "record" ? []
     : p.fields.flatMap((f) => !f.optional && f.type.k in PART_EQUALS ? [{ arg, field: f.name, type: f.type }] : []))
   const drops = resolved(fn.result).k === "void"
   const part = drops ? undefined : parts[0]
@@ -420,7 +419,7 @@ function inputOf(type: TsirType, ctx: OracleCtx): Input {
       arity: fn.rest === true ? null : params.length, drops, optional,
       key: part === undefined ? null : { arg: part.arg, ...(part.field === undefined ? {} : { field: part.field }) },
       writes: params.flatMap((p, arg) => p.k === "array" ? (p.readonly ? [] : [{ arg }]) : p.k !== "record" ? []
-        : p.fields.filter((f) => f.type.k === "num" && !f.optional).slice(0, 1).map((f) => ({ arg, field: f.name }))),
+        : p.fields.filter((f) => f.type.k === "num").slice(0, 1).map((f) => ({ arg, field: f.name }))),
     },
   }
 }
