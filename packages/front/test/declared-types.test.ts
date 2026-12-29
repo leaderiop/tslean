@@ -300,6 +300,7 @@ describe("a type that a package states gives one entry, which names its files", 
     expect((await judged(write({ ...adding("interface Error { readonly extra: 2 }"), "a.ts": `import "pkg"\n${f}` }))).declaredTypes).toEqual(PKG)
     expect((await judged(write({ ...pkg('declare module "./more.js" { interface More { readonly n: 1 } }\nexport {}'), "node_modules/pkg/more.d.ts": "export interface More { readonly m: 1 }\n", "a.ts": `import "pkg"\n${f}` }))).declaredTypes).toEqual(PKG)
     expect((await judged(write({ "own.d.ts": "interface Mine { readonly n: 2 }\n", "a.ts": `/// <reference path="./own.d.ts" />\n${f}` }))).declaredTypes).toEqual([{ package: null, files: ["own.d.ts"] }])
+    expect((await judged(write({ "own.d.ts": "// nothing\n", "a.ts": `/// <reference path="./own.d.ts" />\n${f}` }))).declaredTypes).toBeUndefined()
     expect((await judged(write({ ...pkg("export declare namespace Inner { type Two = 2 }"), "a.ts": `import "pkg"\n${f}` }))).declaredTypes).toBeUndefined()
     expect((await judged(write({ ...adding("interface Error { readonly extra: 2 }"), "a.ts": 'import "pkg"\nexport const f = (n: symbol): symbol => n\n' }))).declaredTypes).toBeUndefined()
   })
