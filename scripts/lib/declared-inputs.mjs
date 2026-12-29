@@ -272,10 +272,10 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
     none.push("depends on the date")
     run = await inView({}, false)
   }
-  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms }
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)
-  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, ms: ms + gone.ms }
+  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")

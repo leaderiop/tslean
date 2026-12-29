@@ -2,7 +2,8 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { finished, readRecord, readRecords, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { unmeasured } from "../scripts/check-gate-readers.mjs"
+import { finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
@@ -70,7 +71,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     plant()
     const after = await start()
     expect(after.vitest).toContain(file)
-    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${file} runs in vitest: it was red alone after \\d+ms: FAIL .*Error: `)))
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${file} runs in vitest: it was red alone after \\d+ms, its output is in [^:]*: FAIL .*Error: `)))
     // Every test shares the installed packages, also the reason of one that has no key; of the others only this one read the file.
     expect(names(after.vitest)).toEqual((file === PACKAGE ? [file] : [file, GIT]).sort())
     if (file === PACKAGE) expect(after.reused.size).toBe(0)
@@ -130,9 +131,42 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     await one.settle(green())
     const two = await start(only)
     expect(two.vitest).toEqual([LEAF])
-    expect(out).toContain(` > |unit| ${LEAF} runs in vitest: red alone, green in vitest`)
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${LEAF} runs in vitest: red alone, green in vitest, its output is in /`)))
     test(LEAF, "  expect(1).toBe(1)")
     expect(shape(await start(only))).toEqual({ vitest: [], reused: [], alone: [LEAF] })
+  })
+
+  it("the whole output of a run alone that was red is kept in a file of its own, which the reports name (T-P6-603)", async () => {
+    const only = { select: (file: string) => file === LEAF, loadNow: () => 3.5 }
+    const kept = () => Object.fromEntries(readdirSync(redOutputsOf(store)).map((name) => [path.join(redOutputsOf(store), name), readFileSync(path.join(redOutputsOf(store), name), "utf8")]))
+    // More than the end that the log shows.
+    test(LEAF, "  console.log('the first line'.padEnd(9000, '.'))\n  expect(process.env.TSL_CHECK_PROFILE).toBe('ci')")
+    const one = await start(only)
+    const first = kept()
+    const [[place, text]] = Object.entries(first) as [[string, string]]
+    expect(path.basename(place)).toMatch(new RegExp(`^${LEAF.replaceAll("/", "__")}\\.${git("rev-parse", "HEAD").trim().slice(0, 12)}\\.\\d{4}-[^/]*\\.txt$`))
+    expect(text).toMatch(new RegExp(`^${LEAF}, red alone after \\d+ ms\\ncommit: [0-9a-f]{40} with changes\\nload of the machine during the run: 3\\.5 to 3\\.5\\n\\n[^]*the first line\\.{8000}[^]*to be 'ci'`))
+    expect(out.join("\n")).not.toContain("the first line")
+    expect(out).toContainEqual(expect.stringContaining(`, its output is in ${place}: FAIL`))
+    await one.settle(green())
+    const why = `red alone, green in vitest, its output is in ${place}`
+    const record = readRecords(store, LEAF)[0]!
+    expect(record.none).toBe(why)
+    expect(unmeasured([LEAF], [LEAF], new Map([[LEAF, { ...record, fits: true }]])).excused).toEqual([[LEAF, why]])
+    // A green run and a red one leave it as it is.
+    test(LEAF, "  expect(1).toBe(1)")
+    await start(only)
+    expect(kept()).toEqual(first)
+    test(LEAF, "  expect(1).toBe(2)")
+    await start(only)
+    expect(kept()).toMatchObject(first)
+    expect(Object.keys(kept())).toHaveLength(2)
+    // The check goes on when it cannot be kept.
+    rmSync(redOutputsOf(store), { recursive: true })
+    writeFileSync(redOutputsOf(store), "")
+    test(LEAF, "  expect(1).toBe(3)")
+    expect(shape(await start(only)).vitest).toEqual([LEAF])
+    expect(out).toContainEqual(expect.stringMatching(/red alone after \d+ms, its output is not kept \(E[A-Z]+: /))
   })
 
   it("the reason why a file has no key is in the code it runs: when that changes, the file is tried alone again and gets its key", async () => {
@@ -186,7 +220,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(await loaded.settle(null)).toEqual([])
     const one = await start(quiet)
     expect(shape(one)).toEqual({ vitest: [], reused: [], alone: [] })
-    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ × \\|unit\\| ${LEAF} RED after \\d+ms alone: FAIL [^\\n]*Error: [^\\n]*\\n[^]*expected 8 to be 7`)))
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ × \\|unit\\| ${LEAF} RED after \\d+ms alone, its output is in [^:]*: FAIL [^\\n]*Error: [^\\n]*\\n[^]*expected 8 to be 7`)))
     expect(out.at(-1)).toContain("0 run in vitest, 1 RED")
     expect(await one.settle(null)).toEqual([`${LEAF} is red: it failed alone, see above`])
     // The code may depend on the date since: then only vitest finds it green.

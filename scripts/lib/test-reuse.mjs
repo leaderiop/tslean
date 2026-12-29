@@ -51,7 +51,7 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -344,7 +344,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
-  const redAlone = []
+  /** Of each file that was red alone and goes to vitest: where its output is. */
+  const redAlone = new Map()
   const red = []
   const load = sampleLoad(loadNow)
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
@@ -404,6 +405,14 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(`test-reuse: the shadow of the extractions is not kept: ${error.message}`)
     }
   }
+  /** Says where the output is; the check does not fail when it cannot be kept. */
+  const keptOutput = (run) => {
+    try {
+      return `, its output is in ${keepRedOutput(directory, run)}`
+    } catch (error) {
+      return `, its output is not kept (${error.message})`
+    }
+  }
   let views = null
   const run = async ({ file }) => {
     running.set(file, Date.now())
@@ -415,7 +424,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     running.delete(file)
     signal?.throwIfAborted()
     times.set(file, took)
-    const row = compare(file, earlier, { ...record, red: record.red !== undefined })
+    const { output = record.red, ...rest } = record
+    const row = compare(file, earlier, { ...rest, red: record.red !== undefined })
     if (row !== null && hasToRunAgain(row)) {
       row.output = record.red
       log(`test-reuse: SHADOW: ${file} runs twice again, only to say whether it is a miss for T-P6-580`)
@@ -428,15 +438,16 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
+      const kept = keptOutput({ file, commit: commitOf(root), startedAt: since, ms: took, loads, output })
       if (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD) {
         red.push(file)
-        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone: ${failureIn(record.red)}\n${record.red}`)
+        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${failureIn(record.red)}\n${record.red}`)
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
-      redAlone.push(file)
+      redAlone.set(file, kept)
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${inView(file) ? ", with every file outside its declared list spoiled" : ""}${kept}: ${failureIn(record.red)}`)
       return
     }
     waiting.push(record)
@@ -490,10 +501,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     alone,
     settle: async (results) => {
       // Not red twice: a run alone is no measure for this file until it changes.
-      for (const file of redAlone) {
+      for (const [file, kept] of redAlone) {
         // A file whose worker died is "passed" in the report of vitest, without a test that ran.
         if (results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
-        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest", key: null, looks: [file], lists: [], ...declaredMark(file, declared) }, keyOf))
+        writeRecord(directory, withInputs({ file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, looks: [file], lists: [], ...declaredMark(file, declared) }, keyOf))
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
       return red.map((file) => `${file} is red: it failed alone, see above`)

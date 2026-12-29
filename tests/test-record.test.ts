@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { runCommand } from "./support/run-command.mjs"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, lookUp, MAX_AGE_MS, measure, pruneRecords, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
@@ -1183,6 +1183,25 @@ describe("records", () => {
     pruneRecords(path.join(dir, "none"))
   })
 
+  it("of the outputs of red runs the old ones are removed, and the oldest above the number; a new one removes none (T-P6-603)", () => {
+    const store = path.join(dir, "store")
+    const keep = (at: number) => keepRedOutput(store, { file: "tests/a.test.ts", commit: null, startedAt: at, ms: 1, loads: [], output: "x" })
+    const start = Date.now() - 1_000_000
+    const places = Array.from({ length: MAX_RED_OUTPUTS + 2 }, (_, i) => {
+      const place = keep(start + i * 1000)
+      utimesSync(place, (start + i * 1000) / 1000, (start + i * 1000) / 1000)
+      return place
+    })
+    const kept = () => readdirSync(redOutputsOf(store)).sort()
+    expect(kept()).toEqual(places.map((place) => path.basename(place)))
+    expect(readFileSync(places[0]!, "utf8")).toBe("tests/a.test.ts, red alone after 1 ms\ncommit: none\nload of the machine during the run: not known\n\nx")
+    expect(() => keep(start), "never written over").toThrow("EEXIST")
+    pruneRecords(store)
+    expect(kept()).toEqual(places.slice(2).map((place) => path.basename(place)))
+    pruneRecords(store, start + 5000 + MAX_AGE_MS + 1)
+    expect(kept()).toEqual(places.slice(6).map((place) => path.basename(place)))
+  })
+
   it("nothing is too old because the clock of the process is not that of the files (T-P6-624)", () => {
     const store = path.join(dir, "store")
     writeRecord(store, record)
@@ -1263,7 +1282,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     await new Promise((resolve) => setTimeout(resolve, 40))
     return measure({ root, file, settings, shared: "tools", tracer })
   }
-  const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
+  const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync, utimesSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
 
   beforeEach(() => {
     symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))

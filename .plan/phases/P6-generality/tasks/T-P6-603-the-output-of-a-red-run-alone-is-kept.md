@@ -3,7 +3,7 @@ id: T-P6-603
 title: "The output of a test file that was red alone is kept, and the next round does not delete it"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T18:23Z
 size: S
@@ -43,9 +43,19 @@ In the first round of gate A (2026-12-29, 04:35 to 05:00, commit 18afa1b5e) `pac
 5. Test it with files made for the purpose in a folder of the test. No planted mistakes in the wall, or in any program outside the closed box.
 
 ## Acceptance criteria
-- [ ] A row: a file that is red alone and green in vitest; its whole output is in the file that the report names.
-- [ ] A row: a second run of the same file, green or red, leaves the first output as it is.
-- [ ] A row: old outputs are removed by age and number.
+- [x] A row: a file that is red alone and green in vitest; its whole output is in the file that the report names.
+- [x] A row: a second run of the same file, green or red, leaves the first output as it is.
+- [x] A row: old outputs are removed by age and number.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-29T18:46Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-603` on `tsl/T-P6-595`. Each run alone that is red writes its whole output to `red-outputs/<test file>.<commit>.<time>.<process>.txt` beside the records, with the lowest and highest load of the machine during the run. The line of the check names it, for a red that is final too. So does the record "red alone, green in vitest", and with it the "NOT JUDGED" of `check-gate-readers.mjs`, which prints the reason of the record. `scripts/test-record.mjs`, which the gate starts for a changed test without a record, does the same.
+- **Removal:** by age, as the records, and of the rest all but the newest 200 (`pruneRecords`). An existing file is never written over. When an output cannot be kept, the line says so and the check goes on.
+- **Files outside the first list:** `declared-inputs.mjs` has red runs of its own; `scripts/test-record.mjs`; `tests/test-record.test.ts` for the row about removal. Amended on main.
+- **Commands:** `test-reuse`, `test-reuse-commands` and `test-reuse-during` 104 of 104; `test-record.test.ts` 226 of 226. The static steps are run on the commit.
+- **Note:** with TMPDIR in `/tmp`, 18 rows of `test-record.test.ts` about mounts are red, on main too: their boxes put an empty `/tmp` over the tree of the test. With TMPDIR in the worktree, as every check sets it, they are green.
+- **Mistakes planted, 12, all found:** only the end kept; one name per test file; written over; the record, the line and the final red not naming the file; not kept ends the check; the number and the age not looked at; the newest removed; a new run removing; the load left out.
+- **Not run:** no row has a file with a declared list, or the command `test-record.mjs`, that is red. No `pnpm check`.
+- **Next:** review. It lands after T-P6-595.

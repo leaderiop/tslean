@@ -672,7 +672,24 @@ export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
 /** Ends every record of a file: after a red run that may have had the inputs of one of them. */
 export const dropRecord = (dir, file) => rmSync(folderOf(dir, file), { recursive: true, force: true })
 
-/** Removes what is too old to be used. */
+/** Where the outputs of the red runs alone are, and how many of them are kept: the newest. */
+export const redOutputsOf = (dir) => path.join(dir, "red-outputs")
+export const MAX_RED_OUTPUTS = 200
+
+/**
+ * Keeps the whole output of a run alone that was red, in a file of its own, and returns its path (T-P6-603): the log of the check is written again by the
+ * next one. `loads`: those of the machine during the run.
+ */
+export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output }) {
+  const folder = redOutputsOf(dir)
+  mkdirSync(folder, { recursive: true })
+  const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
+  const load = loads.length === 0 ? "not known" : `${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)}`
+  writeFileSync(place, `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\n\n${output}`, { flag: "wx" })
+  return place
+}
+
+/** Removes what is too old to be used, and of the outputs of red runs those above the number too. */
 export function pruneRecords(dir, now = timeOfFiles(dir)) {
   if (now === null) return
   const old = (place) => now - (statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? now) > MAX_AGE_MS
@@ -683,6 +700,9 @@ export function pruneRecords(dir, now = timeOfFiles(dir)) {
     if (!/\.test\.ts$/.test(name)) continue
     for (const each of namesIn(place)) if (old(path.join(place, each))) rmSync(path.join(place, each), { force: true })
   }
+  const outputs = namesIn(redOutputsOf(dir)).map((name) => path.join(redOutputsOf(dir), name))
+  const newest = outputs.map((place) => ({ place, at: statSync(place, { throwIfNoEntry: false })?.mtimeMs ?? 0 })).sort((a, b) => b.at - a.at)
+  for (const [index, { place }] of newest.entries()) if (index >= MAX_RED_OUTPUTS || old(place)) rmSync(place, { force: true })
 }
 
 // --- a measurement ----------------------------------------------------------
@@ -929,7 +949,7 @@ export function changedDuring(root, tree, { looks, lists, installed, seen }, sta
 }
 
 /**
- * Measures `file` and returns its record, or `{ file, red }` with the end of the output. The run is made under another date;
+ * Measures `file` and returns its record, or `{ file, red, output }` with the end of the output and the whole. The run is made under another date;
  * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once, and
  * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
@@ -950,7 +970,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
   // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
   if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills })
-  if (!run.green) return { file, red: run.output.slice(-4000), ms: run.ms, counts: run.counts, ...(asked === null ? {} : { asked }) }
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ms: run.ms, counts: run.counts, ...(asked === null ? {} : { asked }) }
   // What the translation of the shared modules looked at, in place of this run. Which of them the run loaded, only its own log tells: it opens the text of each to
   // find the translation.
   const { looks, lists } = completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)

@@ -49,7 +49,7 @@ import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { beginning, countedSince, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow } from "./lib/shadow-extractions.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
-import { buildTracer, committed, dropRecord, git, judge, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
+import { buildTracer, commitOf, committed, dropRecord, git, judge, keepRedOutput, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
 import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInputs } from "./lib/test-reuse.mjs"
 
 const { values, positionals } = parseArgs({
@@ -108,11 +108,13 @@ async function measureAll() {
   const red = []
   let views = null
   const measuring = withScratch(root, () => eachOf(todo, jobs, async (file) => {
+    const since = Date.now()
     const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, views: () => (views ??= startViews(root, directory)) })
     if (record.red !== undefined) {
       dropRecord(directory, file)
       red.push(record)
-      console.log(`  RED   ${file} ${seconds(record.ms)}\n${record.red.split("\n").slice(-25).join("\n")}`)
+      const kept = keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: Date.now() - since, loads: [os.loadavg()[0]], output: record.output })
+      console.log(`  RED   ${file} ${seconds(record.ms)}, its output is in ${kept}\n${record.red.split("\n").slice(-25).join("\n")}`)
       return
     }
     writeRecord(directory, withInputs(record, keyOf))
