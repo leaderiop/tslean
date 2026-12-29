@@ -2151,6 +2151,16 @@ class ModuleInitAnalysis {
   /** Where the unit takes a debugger: it imports one, or it asks `import()`, `require` or `getBuiltinModule` for it by its name. A name that
    * nobody knows here is not one: the text of built code is not known either. */
   private takesDebugger(unit: Unit): Node | undefined {
+    try {
+      return this.takesDebuggerByName(unit)
+    } catch (error) {
+      // The name that `import()` or `require` is given could not be read: it may be one (T-P6-618).
+      if (!(error instanceof CheckerPanicError)) throw error
+      return unit.node
+    }
+  }
+
+  private takesDebuggerByName(unit: Unit): Node | undefined {
     if (this.importsLoader(unit)) {
       const { moduleSpecifier, moduleReference } = unit.statement as unknown as ImportOrExport
       return isDebugger(textOf((moduleSpecifier ?? moduleReference?.expression)!) ?? "") ? unit.statement : undefined
@@ -2645,8 +2655,16 @@ class ModuleInitAnalysis {
   /** The names that a class and its bases declare; `undefined`: also others. A member put on the class hides the one that it inherits,
    * and leaves the base as it is: nothing but the names of the class itself says that it is read under that name. */
   private membersOf(unit: Unit): ReadonlySet<string> | undefined {
-    if (!this.memberNames.has(unit.key)) this.memberNames.set(unit.key, this.readMembersOf(unit.statement))
-    return this.memberNames.get(unit.key)
+    if (this.memberNames.has(unit.key)) return this.memberNames.get(unit.key)
+    let names: ReadonlySet<string> | undefined
+    try {
+      names = this.readMembersOf(unit.statement)
+    } catch (error) {
+      // Which class it extends could not be read: that one may declare any name (T-P6-618).
+      if (!(error instanceof CheckerPanicError)) throw error
+    }
+    this.memberNames.set(unit.key, names)
+    return names
   }
 
   private readMembersOf(declaration: Node): ReadonlySet<string> | undefined {
