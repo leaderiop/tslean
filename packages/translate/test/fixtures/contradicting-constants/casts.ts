@@ -176,3 +176,8 @@ export function constRecordD(): number { return recordK.length }
 type Levels = { readonly type: "add"; readonly level: "info" } | { readonly type: "add"; readonly level: "warn" }
 const levels = (e: E2): string => { const f = e as Levels; return f.level }
 export function levelsE(): string { return levels({ type: "add", level: "warn" }) }
+// A record that can be two variants of the target: with the first one taken, a true claim about the second fails.
+type Either = { readonly type: "add" | "del"; readonly n: number }
+type Apart = { readonly type: "add"; readonly n: number } | { readonly type: "del"; readonly n: number }
+const apart = (e: Either): string => { const f = e as Apart; return f.type === "add" ? "add" : "del" }
+export function apartE(): string { return apart({ type: "del", n: 1 }) }
