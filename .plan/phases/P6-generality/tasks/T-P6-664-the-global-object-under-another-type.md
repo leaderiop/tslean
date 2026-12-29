@@ -3,9 +3,9 @@ id: T-P6-664
 title: "The global object and a `constructor` under another type can hold a function that gives a base"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-29T22:23:50Z
 size: S
 priority: critical-path
 depends_on: [T-P6-653]
