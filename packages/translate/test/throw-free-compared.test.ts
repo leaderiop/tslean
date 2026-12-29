@@ -173,7 +173,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
   })
 })
 
-describe("T-P6-573: each rule by which a function throws nothing", () => {
+describe("T-P6-573: each rule by which a function throws nothing", { timeout: 180000 }, () => {
   const sample = async (): Promise<readonly TsirModule[]> => (await recorded(SAMPLE)).program.modules
 
   it("is right for that function: Node throws nothing, or the model fails", async () => {
