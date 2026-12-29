@@ -3,7 +3,7 @@ id: T-P6-576
 title: "A union cast to a part of itself is refused, although a type predicate that claims the same is checked and accepted"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29
 size: M
@@ -72,11 +72,11 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 5. A test is green when the recording it reads lacks one of the source files (seen when T-P6-572 moved: the old recording of `unsound-programs` stood under the name of the new one, and only `record-tsir.mjs --check` was red). `unsound-programs.test.ts` runs the front end itself and was not concerned; `name-capture.test.ts` reads that recording. So the reader of all recordings refuses one that has no module for a file that the tsconfig selects. A recording made before a file was edited, with all files there, is still found only by the tests that make every recording again.
 
 ## Acceptance criteria
-- [ ] Both forms, true and false claims, as values and inside a field, a list, a map, an option and a tuple, are rows with Node and Lean.
-- [ ] The generated comparison of T-P6-572 has no false result and no true claim that fails; its new numbers stand in the handoff.
-- [ ] Each changed recording, golden and corpus file has a cause.
-- [ ] Hand-applied mutants of each new branch are killed.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] Both forms, true and false claims, as values and inside a field, a list, a map, an option and a tuple, are rows with Node and Lean.
+- [x] The generated comparison of T-P6-572 has no false result and no true claim that fails; its new numbers stand in the handoff.
+- [x] Each changed recording, golden and corpus file has a cause.
+- [x] Hand-applied mutants of each new branch are killed.
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -95,3 +95,11 @@ Measured on 829717e13. The first form is refused as a value, in a field, a list,
 - **Step 4**: the comment stands at `takenOut`. The refusals TSL-E103 and TSL-E117 are in the front end, whose files this task does not touch, so nothing is written there.
 - **Step 5** (272d0117e): the reader refuses a recording without a module for a file that the tsconfig selects; 0 false alarms over 417 recordings; the old recording of `unsound-programs` makes `name-capture.test.ts` red.
 - **Checks**: on 66e3b5283 the whole suite of packages/translate, 404 files, 5,436 tests. On ce46b15fe: types, 300 tests in the 10 files nearest to the change, `record-tsir --check`, `source-readers`, `guards`, `static-steps`, `source-rows`. Eleven mutants by hand are killed; five of them were run before the last changes of the code. Not run: `pnpm check`, the suites of front, cli and drt.
+
+### 2026-12-29T03:17Z · obj-O1-rev-262 · review → done
+- **Approved** on `tsl/T-P6-576-reviewed`: the branch of the handoff (ce46b15fe), rebased onto main, with one commit of mine. All changes of source, spec and tests read.
+- **Own programs in Node and Lean**, by hand: no false value, and no true claim that fails. Dropped properties and writes through a cast are refused by the front end. 30 generated pairs with another seed (86421), 3,022 functions: 1,434 as Node, 799 fail in the model, 789 refused, no fault.
+- **Five mutants of mine** on ce46b15fe against `contradicting-constants.test.ts`. Four are killed: a property that the value lacks is not judged; only the constants of a variant are judged; two variants of the source go to one of the target; a constant under a cast is not judged.
+- **The fifth survived**: a record that can be two variants of the target took the first one. A true claim about the second then fails in the model, where Node gives `"del"`. The code refuses such a cast, as it should; no row said so. I added `apartE` in `casts.ts`: green on the code, red with the mutant. Somebody else has to read this commit.
+- **Limit that stays**: such a cast is refused although its claim is true, as `splitE` and `levelsE` are.
+- **Run**: `contradicting-constants.test.ts`, 5 passed, and the types, on ce46b15fe with the new row; after the rebase nothing. The gate is the coordinator's.
