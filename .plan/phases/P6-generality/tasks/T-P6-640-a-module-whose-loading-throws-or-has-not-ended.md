@@ -27,6 +27,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"

@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/declared-types.ts"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
   - "tests/builtin-facts-guard.test.ts"
   - "scripts/lib/gate-rules.mjs"
