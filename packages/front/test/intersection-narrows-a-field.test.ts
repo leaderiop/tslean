@@ -6,7 +6,7 @@ import { extractCached, memoInTests } from "./support/extract-cache.ts"
 
 const DIR = "packages/translate/test/fixtures/intersection-narrows-a-field"
 const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-const REFUSED = { never: "x", overlap: "k", freer: "o", records: "r" }
+const REFUSED = { never: "x", overlap: "k", records: "r" }
 
 describe("an intersection that narrows a field (T-P6-438)", () => {
   const extracted = memoInTests(() => extractCached(`${DIR}/tsconfig.json`, ROOT))

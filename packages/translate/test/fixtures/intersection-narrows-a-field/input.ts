@@ -67,3 +67,15 @@ export function optional(n: number): number {
   const wide: { readonly q?: number | undefined } = v
   return (v.q ?? 5) * 10 + (wide.q ?? 7)
 }
+
+// The narrower type is that of an optional field, and another member says that the field is there (T-P6-492).
+export function freer(n: number): number {
+  const v: { readonly o?: 1 } & { readonly o: number } = { o: 1 }
+  const w: { readonly o: number } & { readonly o?: 1 } = v
+  return v.o * n + w.o
+}
+// Of the optional field the checker takes `undefined` with that of the other member, though a value of the first type never holds one.
+export function held(n: number): number {
+  const v: { readonly o?: 1 } & { readonly o: number | undefined } = { o: 1 }
+  return n + (v.o ?? 5)
+}

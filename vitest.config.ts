@@ -475,6 +475,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/map-of-converted-values.test.ts",
   "packages/translate/test/empty-list-at-a-union.test.ts",
   "packages/translate/test/empty-list-below-an-operator.test.ts",
+  "packages/translate/test/intersection-in-every-order.test.ts",
   "packages/translate/test/intersection-narrows-a-field.test.ts",
   "packages/translate/test/literal-at-a-union.test.ts",
   "packages/translate/test/field-given-twice.test.ts",
