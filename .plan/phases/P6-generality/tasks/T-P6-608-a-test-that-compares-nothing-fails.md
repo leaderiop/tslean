@@ -3,7 +3,7 @@ id: T-P6-608
 title: "A test that compares nothing fails, and the rows that compared nothing are repaired"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T05:55Z
 size: S
@@ -61,11 +61,25 @@ One more compared too little: "Not/Labeled/Obliged recurse into their own child,
 3. The table of `panic-survivors` is held against the queries in `module-init.ts`. T-P6-605 lands after this task (agreed with a506a7f575ffdb1ad).
 
 ## Acceptance criteria
-- [ ] Each repaired row is red on wrong code or wrong data
-- [ ] A report of another form, and a case without an input, turn the rows of `value.test.ts` red
-- [ ] Each project of the resolved configuration but `gherkin` requires assertions, and a row says so
-- [ ] Every test file ran once with the option, and the handoff says which did not
+- [x] Each repaired row is red on wrong code or wrong data
+- [x] A report of another form, and a case without an input, turn the rows of `value.test.ts` red
+- [x] Each project of the resolved configuration but `gherkin` requires assertions, and a row says so
+- [x] Every test file ran once with the option, and the handoff says which did not
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T07:30Z · obj-O7-rev-421 · ready for review at 50fab2528, on gate B (c52cc8b70)
+- **How they were found:** a scan of the syntax gave 1,004 rows whose `expect` stands in a condition, a loop or nowhere. They ran with `requireAssertions`, and each that asserted nothing was read. Then all 1,087 test files of `tests/` and `packages/` ran once with the option (30,733 rows, on the older head 2a8b3d564). That run found five rows that the scan had let pass.
+- **Compared nothing, and could not notice a fault:** the row of `service-port` and five rows of `panic-survivors`. **Nothing to compare today:** three rows of `value` and one of `drt`. **Compared too little:** the row of `simplify-policy`. No fault in the product came out of the repaired rows.
+- **`panic-survivors`:** `ASKED_IN` names each query that `module-init.ts` wraps in `certain` (14) and the cases that ask it, and one row holds it against the source. The new fixture `panic-trust-analysis` asks what `module-statements` leaves out. `shorthandValueSymbol`, `typeArguments`, `properties`, `propertyNamed` and `typeAt` are swept for the first time.
+- **`value`:** the form of each report is pinned, its counts are held against the cases found, and each case has an input.
+- **`drt`:** the row went. The row before it holds the generator against the codec for each declaration, and the row after it compares the same text with types put in on purpose.
+- **Not faults, but silent:** 33 rows asserted only on a mismatch (`label-lattice`, `predicate-agreement`, `eq-audit`, `builtins-catalogue`) or only by not throwing (`recurring-panic-reads`, `heavy-guards`, `compare`, `oracle-native`, `tsrunner`). They say now what they found.
+- **The option** is on for `unit`, `stress` and `spawning`. It is off for the scenarios: their steps ask `node:assert`, which vitest does not count. Each of the 78 `Then` steps has a check: a search found an `assert` in 77, and one asks a helper that asserts.
+- **Tried with mistakes** (none in code that ends processes): a stub that answers another user (the old row stays green, the new one is red); a lost obligation; a report of another form, one whose counts name a case that is not there, one with a case without input. All red. For `panic-survivors` the first run was the trial: three cases that never ask their query were red and left the table.
+- **Not tried with mistakes:** the 33 silent rows.
+- **Cost:** none worth a number for the option. `vitest.config.ts` changes, so every test file runs once more after the landing. `panic-survivors` has 34 rows of the sweep and its table where it had 22 and takes about 105 s at a load near 60.
+- **Run on this head:** the 27 test files that changed since the whole run, 1,106 of 1,106. In the whole run ten rows were red: five are repaired here, three are the known failures of `evaluate-decision`, two were gate B's and are repaired there. Not run: the scenarios with this configuration except `authorization`, the gate, `pnpm check`.
+- **T-P6-605** rebases on this (agreed with a506a7f575ffdb1ad). The check of the types is T-P6-606.
