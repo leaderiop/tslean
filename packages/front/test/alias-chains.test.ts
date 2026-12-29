@@ -167,7 +167,7 @@ describe("spec wrapper (T-SRC-05)", () => {
         }),
       })),
     }
-    const attached = await attachSpecAnnotations({ ...extracted, program: rewritten }, annotationsIn(dir, rewritten), tsconfig, dir, await libraryRegistry)
+    const attached = await attachSpecAnnotations({ ...extracted, program: rewritten }, await annotationsIn(dir, rewritten), tsconfig, dir, await libraryRegistry)
     expect(attached.program.diagnostics.filter((d) => /^TSL-E26/.test(d.code)).map((d) => `${d.code} ${d.message}`)).toEqual([])
     const functions = attached.program.modules.flatMap((m) => m.functions)
     expect(functions).toHaveLength(TARGETS.length * CHAIN_LENGTHS.length)
@@ -467,7 +467,7 @@ describe("spec wrapper (T-SRC-05)", () => {
       })),
     }
     expect(rewritten.modules.filter((m) => m.functions.some((fn) => chains[fn.name] !== undefined))).toHaveLength(2)
-    const attached = await attachSpecAnnotations({ ...extracted, program: rewritten }, annotationsIn(dir, rewritten), tsconfig, dir, await libraryRegistry)
+    const attached = await attachSpecAnnotations({ ...extracted, program: rewritten }, await annotationsIn(dir, rewritten), tsconfig, dir, await libraryRegistry)
     expect(attached.program.diagnostics.filter((d) => /^TSL-E26/.test(d.code)).map((d) => `${d.code} ${d.message}`)).toEqual([])
     const functions = attached.program.modules.flatMap((m) => m.functions).filter((fn) => chains[fn.name] !== undefined)
     expect(functions.map((fn) => fn.name).sort()).toEqual(["fromIndex", "fromOther"])

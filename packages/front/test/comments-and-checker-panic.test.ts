@@ -53,7 +53,7 @@ describe("only the documented tags are read as a specification", () => {
     const [block, ...rest] = scanSpecAnnotations("f.ts", "//@ requires x > 0\n//@ts-ignore\n//@ ensures __result > 0\n//@internal\nexport function f(x: number): number { return x }\n", () => true)
     expect(rest).toEqual([])
     expect(block?.lines.map((l) => [l.kind, l.line])).toEqual([["requires", 1], ["ensures", 3]])
-    expect([block?.declName, block?.declLines, block?.span.line]).toEqual(["f", [5], 1])
+    expect([block?.declLine, block?.span.line]).toEqual([5, 1])
   })
 
   it("the program has no diagnostic of a specification, keeps its one specification, and still records every use of @ts-ignore", async () => {

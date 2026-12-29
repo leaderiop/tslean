@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { scanSpecAnnotations, sweepStaleSpecDirs } from "../src/specs.ts"
-import { annotationsIn } from "./support/annotations-in.ts"
+import { annotationsIn, blocksOf } from "./support/annotations-in.ts"
 import { programConfig } from "./support/program-config.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 
@@ -381,7 +381,7 @@ describe("an annotation that is not read, and an error that is none of an annota
 
   it("each line end of TypeScript begins an annotation, and ends it", async () => {
     for (const end of ["\r", "\r\n", "\u2028", "\u2029"]) expect(await read(["const a = 1", ...f("n > 0").split("\n")].join(end) + g), JSON.stringify(end)).toEqual({ kept: ["f", "g"], said: [] })
-    expect(scanSpecAnnotations("m.ts", "a\r//@ requires x\r\nfunction f() {}\u2028", () => true).map((b) => [b.declName, b.declLines, b.span.line, b.span.start, b.span.end])).toEqual([["f", [3], 2, 2, 16]])
+    expect((await blocksOf("a\r//@ requires x\r\nfunction f() {}\u2028")).map((b) => [b.declared?.name, b.declLine, b.span.line, b.span.start, b.span.end])).toEqual([["f", 3, 2, 2, 16]])
   }, 60_000)
 
   it("settings that say how to emit keep no annotation from being read", async () => {
@@ -427,7 +427,7 @@ describe("an annotation that is not read, and an error that is none of an annota
     const dir = project(f("Math.abs(n) > 0"))
     const { attachSpecAnnotations } = await import("../src/specs.ts")
     const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
-    const annotations = annotationsIn(dir, result.program)
+    const annotations = await annotationsIn(dir, result.program)
     const registry = new Proxy({}, { get: () => { throw new Error("a defect of the lowering") } }) as Parameters<typeof attachSpecAnnotations>[4]
     await expect(attachSpecAnnotations(result, annotations, join(dir, "tsconfig.json"), dir, registry)).rejects.toThrow("a defect of the lowering")
     // A source that was there and is gone: its annotations are those of the text that was extracted, and are not passed over in silence.
@@ -559,12 +559,12 @@ describe("the spec directory sweep (in process)", () => {
 })
 
 describe("scanSpecAnnotations: blocks, spans and messages", () => {
-  it("one block: parsed lines with their offsets, the declaration name and line", () => {
+  it("one block: parsed lines with their offsets, the declaration name and line", async () => {
     const text = "const a = 1\n  //@ requires  n > 0  \n// a plain comment\n\n//@ensures __result>0\nexport async function f(n: number) { return n }\n"
-    const [block, ...rest] = scanSpecAnnotations("m.ts", text, () => true)
+    const [block, ...rest] = await blocksOf(text)
     expect(rest).toEqual([])
-    expect(block?.declName).toBe("f")
-    expect(block?.declLines).toEqual([6])
+    expect(block?.declared).toMatchObject({ name: "f", annotates: true })
+    expect(block?.declLine).toBe(6)
     expect(block?.malformed).toEqual([])
     expect(block?.exact).toEqual([])
     expect(block?.lines).toEqual([
@@ -575,18 +575,21 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
     expect(block?.span).toEqual({ file: "m.ts", start: 14, end: 77, line: 2, column: 3 })
   })
 
-  it("the declaration forms a block names, and a declaration split after `=`", () => {
-    const names = (decl: string): readonly unknown[] => scanSpecAnnotations("m.ts", `//@ requires x > 0\n${decl}\n`, () => true).map((b) => [b.declName, b.declLines])
-    expect(names("function g(x: number) {}")).toEqual([["g", [2]]])
-    expect(names("export default function g(x: number) {}")).toEqual([["g", [2]]])
-    expect(names("export function* gen(x: number) {}")).toEqual([["gen", [2]]])
-    expect(names("let $v = (x: number) => x")).toEqual([["$v", [2]]])
-    expect(names("var _w = (x: number) => x")).toEqual([["_w", [2]]])
-    expect(names("export const k =")).toEqual([["k", [2, 3]]])
-    expect(names("export const k =   ")).toEqual([["k", [2, 3]]])
-    expect(names("class C {}")).toEqual([[undefined, [2]]])
-    expect(scanSpecAnnotations("m.ts", "//@ requires x > 0", () => true).map((b) => [b.declName, b.declLines])).toEqual([[undefined, []]])
-  })
+  it("the declaration that a block names, by the syntax tree", async () => {
+    const names = async (decl: string): Promise<unknown> => (await blocksOf(`//@ requires x > 0\n${decl}\n`)).map((b) => [b.declLine, b.declared?.name, b.declared?.annotates])
+    const forms: readonly (readonly [string, string])[] = [
+      ["function g(x: number) {}", "g"], ["export default function g(x: number) {}", "g"], ["export default async function g(x: number) {}", "g"], ["export function* gen(x: number) {}", "gen"],
+      ["let $v = (x: number) => x", "$v"], ["var _w = (x: number) => x", "_w"], ["export const k =\n(x: number) => x", "k"], ["export const k: (\nx: number\n) => number = (x) => x", "k"], ["export const k = 1, l = 2", "k"],
+      ["export function größe(x: number) {}", "größe"], ["export const 大きさ = (x: number) => x", "大きさ"], ["export function \\u0061b(x: number) {}", "ab"], ["export function\ng(x: number) {}", "g"],
+      ["/* why */ export function g(x: number) {}", "g"], ["export const a = 1; export const b = 2", "a"],
+    ]
+    for (const [decl, name] of forms) expect(await names(decl), decl).toEqual([[2, name, true]])
+    for (const decl of ["class C {}", "g(1)", "const { a } = { a: 1 }", "export default function (x: number) {}", "/** Of g.\n */\nfunction g(x: number) {}"]) expect(await names(decl), decl).toEqual([[2, undefined, undefined]])
+    // Another function of this name can stand in the module.
+    for (const decl of ["export function g(x: number): void\nexport function g(x: number) {}"]) expect(await names(decl), decl).toEqual([[2, "g", false]])
+    expect((await blocksOf("export const h = () => {\n//@ requires x > 0\nconst g = 1\nreturn g }\n")).map((b) => b.declared)).toMatchObject([{ name: "g", annotates: false }])
+    expect((await blocksOf("export const a = 1\n//@ requires x > 0")).map((b) => b.declared)).toEqual([undefined])
+  }, 60_000)
 
   it("malformed lines: keyword, empty expression and `//@ exact` shapes, each located on its line", () => {
     const text = "//@ ensure x\n//@\n//@ requires\n//@ exact a b\n//@ exact\n//@ exact $ok_1\n//@ ensures   \nfunction f(a: number) {}\n"
@@ -609,7 +612,6 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
     ])
     expect(block?.exact).toEqual([{ param: "$ok_1", span: { file: "m.ts", start: 64, end: 69, line: 6, column: 11 } }])
     expect(block?.lines).toEqual([])
-    expect(block?.declName).toBe("f")
   })
 
   it("a keyword that also occurs in the expression locates the expression after the keyword", () => {
@@ -618,9 +620,9 @@ describe("scanSpecAnnotations: blocks, spans and messages", () => {
     expect(block?.exact[0]?.span).toMatchObject({ start: 36, end: 41, column: 11 })
   })
 
-  it("two blocks separated by code are two blocks; lines that are not `//@` end a block", () => {
-    const blocks = scanSpecAnnotations("m.ts", "//@ requires a > 0\nfunction f(a: number) {}\nconst z = 0\n  //@ ensures __result\n  const g = (b: number) => b\n", () => true)
-    expect(blocks.map((b) => [b.declName, b.lines.map((l) => l.line), b.span.line, b.span.column])).toEqual([["f", [1], 1, 1], ["g", [4], 4, 3]])
+  it("two blocks separated by code are two blocks; lines that are not `//@` end a block", async () => {
+    const blocks = await blocksOf("//@ requires a > 0\nfunction f(a: number) {}\nconst z = 0\n  //@ ensures __result\n  const g = (b: number) => b\n")
+    expect(blocks.map((b) => [b.declared?.name, b.lines.map((l) => l.line), b.span.line, b.span.column])).toEqual([["f", [1], 1, 1], ["g", [4], 4, 3]])
     expect(scanSpecAnnotations("m.ts", "// //@ requires a\nconst a = 1 //@ requires a\n", () => true)).toEqual([])
   })
 })

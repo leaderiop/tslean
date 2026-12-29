@@ -145,6 +145,20 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
   }, 60_000)
 
+  it("belongs to the function below it whatever letters its name and its parameters have, and however they are written (T-P6-654)", async () => {
+    const source = [
+      "//@ requires höhe > 0", "//@ exact höhe", "export function größe(höhe: number): number { return höhe }",
+      "//@ ensures __result === 値", "export const 大きさ: (", "  値: number", ") => number = (値) => 値",
+      "//@ ensures __result === n", "export default async function", "  \\u0061b(n: number): Promise<number> { return n }",
+      "//@ ensures __result > 0", "export function weiß(n: string): any { return JSON.parse(n) }", // refused for another cause
+      "export function twice(n: number): number", "export function twice(n: string): string", "//@ ensures true", "export function twice(n: any): any { return n }", "",
+    ].join("\n")
+    const dir = project(source)
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(program.modules[0]!.functions.map((f) => [f.name, f.specs?.requires.length, f.specs?.ensures.length])).toEqual([["ab", 0, 1], ["größe", 1, 0], ["大きさ", 0, 1]])
+    expect(program.diagnostics.filter((d) => d.code.startsWith("TSL-E26")).map((d) => [d.code, /`(.*)` on line (\d+)/.exec(d.message)?.slice(1)])).toEqual([["TSL-E261", ["weiß", "12"]], ["TSL-E261", ["twice", "16"]]])
+  }, 60_000)
+
   it("is deterministic: two extractions attach byte-identical specs", async () => {
     const dir = project("//@ requires a >= 0\n//@ ensures __result > 0\nexport function score(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
     const first = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })

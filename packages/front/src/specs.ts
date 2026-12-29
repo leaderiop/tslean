@@ -260,16 +260,21 @@ export interface ExactAnnotationLine {
   readonly span: SourceSpan
 }
 
+/** A function or the first variable of a statement, as the syntax tree has it. */
+interface Declared {
+  readonly name: string
+  /** A block can annotate it: it is a statement of the module, and a function has its body. No two of them have one name. */
+  readonly annotates: boolean
+}
+
 interface AnnotationBlock {
   readonly lines: readonly SpecAnnotationLine[]
   readonly exact: readonly ExactAnnotationLine[]
   readonly malformed: readonly Diagnostic[]
-  /** The name the declaration after the block binds, if it declares one. */
-  readonly declName: string | undefined
-  /** The 1-based lines where the declared function may start: the line
-   * after the block, and the next one when that line ends with `=`
-   * (`export const f =` / `  (x: number) => …`). */
-  readonly declLines: readonly number[]
+  /** The declaration that begins on the line after the block, if one does. */
+  readonly declared: Declared | undefined
+  /** That line, from 1. */
+  readonly declLine: number
   readonly span: SourceSpan
 }
 
@@ -314,8 +319,8 @@ function isSpecLine(trimmed: string): boolean {
 }
 
 /** Scan one module's source text for annotation blocks (exported for tests). `isComment` says whether a `//` comment begins at a place: a
- * line of a text can look like one (T-P6-357). */
-export function scanSpecAnnotations(file: string, text: string, isComment: (at: number) => boolean): readonly AnnotationBlock[] {
+ * line of a text can look like one (T-P6-357). `declaration` gives what is declared from a place on that is in a line. */
+export function scanSpecAnnotations(file: string, text: string, isComment: (at: number) => boolean, declaration: (from: number, to: number) => Declared | undefined = () => undefined): readonly AnnotationBlock[] {
   const blocks: AnnotationBlock[] = []
   const lines: { text: string; start: number }[] = []
   // The line ends of TypeScript, which begins a comment after each of them.
@@ -356,7 +361,7 @@ export function scanSpecAnnotations(file: string, text: string, isComment: (at: 
       if (keyword === "exact") {
         // T-P3-11: `//@ exact <param>` declares an exact boundary (spec 007
         // §6): one parameter name, nothing else.
-        if (!/^[A-Za-z_$][\w$]*$/.test(expression)) {
+        if (!/^[\p{ID_Start}_$][\p{ID_Continue}$\u200c\u200d]*$/u.test(expression)) {
           malformed.push(specDiagnostic(
             "TSL-E260",
             `Malformed spec annotation: \`${trimmed}\` — \`//@ exact\` takes exactly one parameter name`,
@@ -382,15 +387,12 @@ export function scanSpecAnnotations(file: string, text: string, isComment: (at: 
       parsed.push({ kind: keyword, expression, line: lineNo, lineStart: start, exprStart, exprEnd: exprStart + expression.length })
     }
     const next = lines[cursor]
-    const declName = next === undefined
-      ? undefined
-      : /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/.exec(next.text)?.[1]
     blocks.push({
       lines: parsed,
       exact,
       malformed,
-      declName,
-      declLines: next === undefined ? [] : next.text.trimEnd().endsWith("=") ? [cursor + 1, cursor + 2] : [cursor + 1],
+      declared: next === undefined ? undefined : declaration(next.start, next.start + next.text.length),
+      declLine: cursor + 1,
       span: lineSpan(file, index + 1, first.start, blockStart, blockEnd),
     })
     index = cursor
@@ -403,9 +405,8 @@ export function scanSpecAnnotations(file: string, text: string, isComment: (at: 
  * nested `const g = …` inside another body attached to a top-level `g`,
  * reviewer finding on T-PS-12). */
 function annotatedFunction(module: TsirModule, block: AnnotationBlock): TsirFunction | undefined {
-  return block.declName === undefined
-    ? undefined
-    : module.functions.find((f) => f.name === block.declName && block.declLines.includes(f.span.line))
+  const { declared } = block
+  return declared?.annotates === true ? module.functions.find((f) => f.name === declared.name) : undefined
 }
 
 /** The declared exact boundaries of a program (T-P3-11, spec 007 §6). */
@@ -432,11 +433,35 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
   for (const { path } of program.modules) {
     const source = file(path) ?? bug(`no source of ${path}`)
     if (!source.text.includes("//@")) continue
-    const { lines } = commentsOf(source)
-    const blocks = scanSpecAnnotations(path, source.text, (at) => lines.has(at))
+    const blocks = annotationBlocks(path, source)
     if (blocks.length > 0) annotations.set(path, blocks)
   }
   return annotations
+}
+
+/** The annotation blocks of one file, each with the declaration below it (exported for tests). */
+export function annotationBlocks(path: string, source: SourceFile): readonly AnnotationBlock[] {
+  const { lines } = commentsOf(source)
+  let declarations: readonly (Declared & { readonly start: number })[] | undefined
+  return scanSpecAnnotations(path, source.text, (at) => lines.has(at), (from, to) => {
+    declarations ??= declarationsOf(source)
+    return declarations.find(({ start }) => from <= start && start <= to)
+  })
+}
+
+/** The functions and the variable statements of a file, at any depth, with the place of their first word: `export`, `async` or `const`. The name
+ * is the one that the program has, whatever its letters and however they are written (`\u0061`, T-P6-654). */
+function declarationsOf(source: SourceFile): readonly (Declared & { readonly start: number })[] {
+  const found: (Declared & { readonly start: number })[] = []
+  const visit = (node: Node, top: boolean): void => {
+    const { name, body, declarationList } = node as unknown as { readonly name?: Node; readonly body?: Node; readonly declarationList?: { readonly declarations: readonly { readonly name: Node }[] } }
+    const isFunction = node.kind === SyntaxKind.FunctionDeclaration
+    const named = isFunction ? name : node.kind === SyntaxKind.VariableStatement ? declarationList!.declarations[0]?.name : undefined
+    if (named?.kind === SyntaxKind.Identifier) found.push({ name: (named as unknown as { readonly text: string }).text, annotates: top && (!isFunction || body !== undefined), start: node.getStart(source) })
+    node.forEachChild((child) => visit(child, false))
+  }
+  source.forEachChild((statement) => visit(statement, true))
+  return found
 }
 
 /** Scan every module for `//@ exact <param>` lines (before the ownership
@@ -649,9 +674,9 @@ export async function attachSpecAnnotations(
       if (fn === undefined) {
         diagnostics.push(specDiagnostic(
           "TSL-E261",
-          block.declName === undefined
+          block.declared === undefined
             ? "Spec annotation is not attached to a function: no declaration follows the `//@` block"
-            : `Spec annotation is not attached to an extracted function: \`${block.declName}\` on line ${String(block.declLines[0])} is not a function the front-end extracted (refused, nested in another body, or not a function)`,
+            : `Spec annotation is not attached to an extracted function: \`${block.declared.name}\` on line ${String(block.declLine)} is not a function the front-end extracted (refused, nested in another body, or not a function)`,
           block.span,
           "Put the `//@` lines directly above the function they specify, and make sure that function extracts.",
         ))
