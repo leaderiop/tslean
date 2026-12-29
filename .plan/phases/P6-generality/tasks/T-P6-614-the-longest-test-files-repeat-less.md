@@ -18,10 +18,15 @@ touches:
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/fixtures/lean/**"
+  - "packages/cli/test/kept-library.test.ts"
   - "packages/cli/test/lean-judge-build.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/cli/test/library-takes-no-part.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/verdict.test.ts"
   - "packages/cli/test/verify-matcher-deps.test.ts"
+  - "packages/cli/test/verify-project.test.ts"
   - "packages/cli/test/verify-shipped-build.test.ts"
   - "scripts/check-lean-axioms.mjs"
   - "scripts/check-lean-seam.mjs"
@@ -29,6 +34,7 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "spec/changes/CCR-EL-614.md"
   - "spec/components/013-tsl-report.md"
+  - "tests/gate-table.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
