@@ -3,7 +3,7 @@ id: T-P6-664
 title: "The global object and a `constructor` under another type can hold a function that gives a base"
 phase: P6
 lane: front
-status: ready
+status: todo
 owner: null
 claimed_at: null
 size: S
@@ -55,4 +55,4 @@ What other entries say, looked up in the first and the third program for `f = (p
 - [ ] Hand-applied mutants, one for each condition, are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
-## Handoff
+## Handoff log
