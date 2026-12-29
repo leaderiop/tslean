@@ -12,6 +12,8 @@
  *   another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
  *   Such a reason counts for the inputs it was found with; after a change of one of them the file is tried alone again.
  *
+ * Of the files that run alone, the next one starts only when the memory it took the last time fits beside that of those that run (`file-memory.mjs`, T-P6-587).
+ *
  * The test files of the tools have a key by a declaration (`declared-inputs.mjs`).
  *
  * A file that was red alone is RED, and does not run a second time, when none of these can be the reason: with the same text it was green
@@ -42,6 +44,7 @@ import os from "node:os"
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
+import { fitsBeside, limitHere, nextOf, roomOf, sizes, workersFor } from "./file-memory.mjs"
 import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
@@ -188,37 +191,62 @@ const failureIn = ({ red: output, ending = "" }) => {
   return [...(ending.includes("BROKE OFF") || said.length === 0 ? [ending] : []), ...said].join(" | ")
 }
 
-/** Runs `work` over `items`, `jobs` at a time. */
-export async function eachOf(items, jobs, work) {
-  const waiting = [...items]
-  await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
-    while (waiting.length > 0) await work(waiting.shift())
-  }))
+/**
+ * Runs `work` over `items`, `jobs` at a time. `fits(item, running)` says whether an item may start now beside those that run; it must say yes when none runs. The first that
+ * fits starts, and one that waited long enough goes before all others (file-memory.mjs). Rejects with the first error, and starts nothing after it.
+ *
+ * @template T
+ * @param {Iterable<T>} items @param {number} jobs @param {(item: T) => unknown} work @param {(item: T, running: T[]) => boolean} [fits]
+ */
+export async function eachOf(items, jobs, work, fits = () => true) {
+  const waiting = [...items].map((item) => ({ item, passed: 0 }))
+  const running = new Set()
+  await new Promise((resolve, reject) => {
+    let failed = false
+    const fail = (error) => {
+      failed = true
+      reject(error)
+    }
+    const next = () => {
+      while (!failed && waiting.length > 0 && running.size < jobs) {
+        const at = nextOf(waiting, (item) => fits(item, [...running]))
+        if (at === -1) return
+        const [{ item }] = waiting.splice(at, 1)
+        running.add(item)
+        Promise.resolve().then(() => work(item)).then(() => {
+          running.delete(item)
+          next()
+        }).catch(fail)
+      }
+      if (!failed && running.size === 0 && waiting.length === 0) resolve()
+    }
+    next()
+  })
 }
 
 /**
  * Decides over the test files of `root` that `select(file, project)` takes, and runs those that go alone. Resolves to
  *
  * - `vitest`: the files for the ordinary run of vitest, or null for all of them, without a list;
- * - `env`: the variables that run of vitest gets beside those of the caller;
+ * - `env`: the variables that run of vitest gets beside those of the caller, with a smaller number of workers when its largest files do not fit together (T-P6-587);
  * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
  * - `settle(results, { excused, red })`: to call with what vitest did (`resultsOf`, or null when it left no report). `red` says that the caller
  *   calls that run red, for whatever reason; `excused` that every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
  *
- * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
+ * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `memoryLimit`: the GiB this run may take, or null. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  *
  * @typedef {{ passed: number, failed: number, skipped: number }} Counts
  * @param {{
  *   root: string, directory: string | null, jobs: number, env?: NodeJS.ProcessEnv, select?: (file: string, project: string) => boolean, fresh?: string | null,
  *   ofMain?: boolean, always?: Set<string>, signal?: AbortSignal, now?: number, log?: (line: string) => unknown, sayMs?: number, loadNow?: () => number,
- *   declared?: typeof DECLARED, kills?: () => { group: string, count: number } | null, leastForModules?: number,
+ *   declared?: typeof DECLARED, kills?: () => { group: string, count: number } | null, leastForModules?: number, memoryLimit?: number | null,
  * }} options
  * @returns {Promise<{
  *   vitest: string[] | null, env: Record<string, string>, reused: Map<string, Counts>, alone: Map<string, Counts>,
  *   settle: (results: Map<string, { green: boolean, counts: Counts }> | null, how?: { excused?: boolean, red?: boolean }) => Promise<string[]>,
  * }>}
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere() }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
   const everything = (reason, more = {}, settle = async () => []) => {
@@ -230,6 +258,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const off = offReason(directory)
   if (off !== null) return everything(`THE REUSE IS OFF, tell the owner. It was ${off}`)
   let files, tree, shared, keyOf, texts, tracer
+  const room = roomOf(memoryLimit)
+  const size = sizes()
+  /** The variables that keep the vitest of these files under the limit. */
+  const fewer = (names) => {
+    const workers = workersFor(names.map(size.of), jobs, memoryLimit)
+    return workers < jobs ? { TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SPAWN_WORKERS: String(workers) } : {}
+  }
   try {
     texts = settingsOf(worktree(root))
     files = new Map([...(await testFiles(root))].filter(([file, { project }]) => select(file, project)))
@@ -246,6 +281,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     return everything(`no key can be made: ${error.message}`)
   }
   const found = new Map([...files.keys()].map((file) => [file, always.has(file) ? { none: "it is in the list of known failures" } : findRecord(directory, file, tree, keyOf, now)]))
+  const peakOf = (file) => readRecords(directory, file, now).filter(({ memory }) => memory !== undefined).sort((a, b) => b.endedAt - a.endedAt)[0]?.memory
+  for (const file of files.keys()) size.learn(file, peakOf(file))
   const known = [...found].filter(([, { record }]) => record !== undefined)
   /** Of each file without a record that counts, and without a reason to have none. */
   const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(directory, newest, keyOf)]))
@@ -268,7 +305,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       places: (file) => markable(directory, file, tree, keyOf),
       suites: greenSuites(suites, root).map((suite) => ({ ...suite, marks: marksOfSuites(suites) })),
     })
-    return everything(fresh ?? ONCE_A_DAY, { ...FRESH_TESTS, [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
+    return everything(fresh ?? ONCE_A_DAY, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
       load.stop()
       // An answer of Lean ends the reuse also when the run left no report.
       const answers = wrongAnswers(directory)
@@ -472,7 +509,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     waiting.push(record)
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
-    const before = readRecords(directory, file).filter(({ memory }) => memory !== undefined).sort((a, b) => b.endedAt - a.endedAt)[0]?.memory
+    const before = peakOf(file)
+    size.learn(file, record.memory)
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
     line(file, record.counts, `${Math.round(record.ms)}ms alone${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
@@ -495,7 +533,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     await withScratch(root, async () => {
       if (todo.length >= leastForModules) await prepare()
       try {
-        await eachOf(todo, jobs, run)
+        await eachOf(todo, jobs, run, ({ file }, beside) => fitsBeside(beside.map((one) => size.of(one.file)), size.of(file), room))
         spoiled()
       } finally {
         modules?.remove()
@@ -515,7 +553,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
   return {
     vitest,
-    env: {},
+    env: fewer(vitest),
     reused,
     alone,
     settle: async (results) => {

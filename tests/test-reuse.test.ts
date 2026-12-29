@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from "vitest"
 import { endingOf, finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
+import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
-import { DAILY_MS, dailyReason, isOfMain, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { DAILY_MS, dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
@@ -868,4 +869,144 @@ it("the results of a report: a file with a failed test or a failed hook is red; 
     ["b", { green: false, counts: { passed: 1, failed: 1, skipped: 0 } }],
     ["c", { green: false, counts: { passed: 1, failed: 0, skipped: 0 } }],
   ])
+})
+
+type Planted = { readonly name: string; readonly gib: number; readonly ms: number }
+
+/** Runs planted files through `eachOf` on a clock of its own: which start in which order, and what ran together. */
+async function played(files: readonly Planted[], jobs: number, limit: number | null) {
+  const running = new Map<Planted, () => void>()
+  const ends = new Map<Planted, number>()
+  const started: string[] = []
+  const together: string[][] = []
+  let now = 0
+  const all = eachOf(files, jobs, (file: Planted) => {
+    ends.set(file, now + file.ms)
+    started.push(file.name)
+    return new Promise<void>((resolve) => running.set(file, resolve))
+  }, (file: Planted, beside: Planted[]) => fitsBeside(beside.map(({ gib }) => gib), file.gib, roomOf(limit)))
+  for (;;) {
+    await new Promise(setImmediate) // all that can start has started
+    if (running.size === 0) break
+    together.push([...running.keys()].map(({ name }) => name))
+    const [first] = [...running.keys()].sort((a, b) => ends.get(a)! - ends.get(b)!)
+    now = ends.get(first!)!
+    running.get(first!)!()
+    running.delete(first!)
+  }
+  await all
+  const gib = new Map(files.map((file) => [file.name, file.gib]))
+  return { started, together, ms: now, most: Math.max(...together.map((names) => names.reduce((sum, name) => sum + gib.get(name)!, 0))) }
+}
+
+describe("a file starts only when its known memory fits beside those that run (T-P6-587)", () => {
+  /** The four largest files of the cli suite on 2026-12-29, and small ones. */
+  const LARGE = [["wall", 4.7, 400], ["library", 4.5, 390], ["verdict", 4.5, 380], ["axioms", 4.2, 370]].map(([name, gib, ms]) => ({ name, gib, ms }) as Planted)
+  const small = (count: number, ms = 100) => Array.from({ length: count }, (_, at) => ({ name: `small ${at}`, gib: 0.5, ms }))
+
+  it("of four large files never three run together, small ones pass them, and the run is no longer than without the rule", async () => {
+    const files = [...LARGE, ...small(20)]
+    const free = await played(files, 4, null)
+    expect(free.together[0]).toEqual(LARGE.map(({ name }) => name))
+    const kept = await played(files, 4, 16)
+    expect(kept.started.toSorted()).toEqual(files.map(({ name }) => name).toSorted())
+    for (const names of kept.together) expect(names.filter((name) => !name.startsWith("small")).length).toBeLessThan(3)
+    expect(kept.most).toBeLessThanOrEqual(12)
+    expect(kept.started.slice(0, 4)).toEqual(["wall", "library", "small 0", "small 1"])
+    expect(kept.ms).toBeLessThanOrEqual(free.ms * 1.05)
+  })
+
+  it("a file larger than the limit runs, by itself, and what waits for it runs too", async () => {
+    const { started, together } = await played([{ name: "huge", gib: 20, ms: 50 }, ...small(3), { name: "huge too", gib: 13, ms: 10 }], 4, 16)
+    expect(together[0]).toEqual(["huge"])
+    expect(together).toContainEqual(["huge too"])
+    expect(started).toHaveLength(5)
+  })
+
+  it("a file that was passed often enough goes next: the small ones no longer keep its room taken", async () => {
+    // Two at a time, and one always runs on: without an end the large file would never find the room.
+    const steady = Array.from({ length: 3 * MOST_PASSED }, (_, at) => ({ name: `small ${at}`, gib: 5, ms: at === 0 ? 50 : 100 }))
+    const { started } = await played([{ name: "first", gib: 5, ms: 100 }, { name: "large", gib: 11, ms: 10 }, ...steady], 2, 16)
+    expect(started.indexOf("large")).toBe(MOST_PASSED + 1)
+  })
+
+  it("the first error ends it at once, and nothing starts after it", async () => {
+    const started: number[] = []
+    const run = eachOf([1, 2, 3, 4], 2, async (item: number) => {
+      started.push(item)
+      if (item === 1) throw new Error("red")
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await expect(run).rejects.toThrow("red")
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(started).toEqual([1, 2])
+    await eachOf([], 2, () => expect.unreachable())
+  })
+
+  it("a file without a known peak counts as the largest known one; nothing known takes no room", () => {
+    const size = sizes()
+    expect(size.of("new")).toBe(0)
+    size.learn("a", 2048)
+    size.learn("b", 512)
+    size.learn("new", undefined)
+    expect(["a", "b", "new"].map(size.of)).toEqual([2, 0.5, 2])
+  })
+
+  it.each<readonly [string, number[], number, number | null, number]>([
+    ["the eight largest do not fit", [2, 2, 2, 2, 2, 2, 2, 2, 1], 8, 16, 6],
+    ["never fewer than vitest.config.ts takes", [9, 9, 9, 9, 9, 9, 9, 9], 8, 16, LEAST_WORKERS],
+    ["a smaller number of the caller stays", [9, 9, 9, 9], 2, 16, 2],
+    ["they fit", [2, 2, 2, 2, 2], 4, 16, 4],
+    ["there is no limit", [9, 9, 9, 9], 4, null, 4],
+    ["the eight largest of a full check", [4.8, 4.5, 4.4, 4.4, 4.2, 2.9, 2.7, 2.6], 8, 40, 8],
+    ["in a full check only as many fewer as it takes", [6, 6, 6, 6, 6, 6, 6, 6], 8, 40, 5],
+  ])("the workers of a vitest, which nobody can steer: %s", (_, all, given, limit, workers) => {
+    expect(workersFor(all, given, limit)).toBe(workers)
+  })
+
+  it("the limit is that of the group this process is in; none, or one that nobody can read, is null", () => {
+    const membership = path.join(dir, "cgroup")
+    writeFileSync(membership, "0::/a/run.scope\n")
+    mkdirSync(path.join(dir, "groups/a/run.scope"), { recursive: true })
+    const says = (max: string) => (writeFileSync(path.join(dir, "groups/a/run.scope/memory.max"), max), limitHere(membership, path.join(dir, "groups")))
+    expect(says(`${16 * 2 ** 30}\n`)).toBe(16)
+    expect(says("max\n")).toBeNull()
+    expect(limitHere(membership, path.join(dir, "nowhere"))).toBeNull()
+    expect(limitHere(path.join(dir, "nothing"))).toBeNull()
+  })
+
+  /** Gives the newest records of these files a peak, and makes the files run again. */
+  const plant = async (mib: Record<string, number | undefined>) => {
+    await recorded()
+    for (const [file, memory] of Object.entries(mib)) {
+      const { memory: _, ...record } = readRecord(store, file) as Record<string, unknown>
+      writeRecord(store, { ...record, ...(memory === undefined ? {} : { memory }) } as never)
+      test(file, "  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500)")
+    }
+  }
+  const meet = (a: string, b: string) => {
+    const [one, two] = [a, b].map((file) => readRecord(store, file) as unknown as { startedAt: number; endedAt: number })
+    return one!.startedAt < two!.endedAt && two!.startedAt < one!.endedAt
+  }
+  const only = { select: (file: string) => file === LEAF || file === DATA, jobs: 2 }
+
+  it.runIf(linux).each<readonly [string, number | undefined, number | null, boolean]>([
+    ["both fit", 1024, 16, true],
+    ["they do not fit", 3072, 6, false],
+    ["the other one is not known", undefined, 6, false],
+    ["the run has no limit", 3072, null, true],
+  ])("the runner takes the peaks from the records: %s", async (_, other, memoryLimit, together) => {
+    await plant({ [LEAF]: 3072, [DATA]: other })
+    expect(shape(await start({ ...only, memoryLimit })).alone).toEqual([DATA, LEAF])
+    expect(meet(LEAF, DATA)).toBe(together)
+  })
+
+  it.runIf(linux)("a vitest whose largest files do not fit together is told a smaller number, also the one of the day", async () => {
+    await plant(Object.fromEntries(ALL.map((file) => [file, 3072])))
+    const said = { TSL_VITEST_WORKERS: "4", TSL_VITEST_SPAWN_WORKERS: "4" }
+    const fresh = { ...FRESH_TESTS, TSL_TEST_MARKS: expect.any(String) }
+    expect((await start({ fresh: "--fresh", jobs: 8, memoryLimit: 12 })).env).toEqual({ ...fresh, ...said })
+    expect((await start({ fresh: "--fresh", jobs: 8, memoryLimit: 100 })).env).toEqual(fresh)
+    expect((await start({ always: new Set(ALL), jobs: 8, memoryLimit: 12 })).env).toEqual(said)
+  })
 })
