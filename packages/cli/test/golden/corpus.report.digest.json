@@ -37,6 +37,15 @@
     "a:function-input.activate.1": "external",
     "a:function-input.activate.2": "external",
     "a:function-input.checkout.1": "external",
+    "a:keyed-reads.Directory.findUser.1": "external",
+    "a:keyed-reads.ERROR_CODES.1": "external",
+    "a:keyed-reads.SAMPLE_TEXTS.1": "external",
+    "a:keyed-reads.SignatureHistory.signaturesFor.1": "external",
+    "a:keyed-reads.activate.1": "external",
+    "a:keyed-reads.checkout.1": "external",
+    "a:keyed-reads.initialPaymentState.1": "external",
+    "a:keyed-reads.lookupName.1": "external",
+    "a:keyed-reads.signatureCount.1": "external",
     "a:nonNull.1@apps/json-get-by-path.ts": "nonNull",
     "a:nonNull.1@apps/simplify-policy.ts": "nonNull",
     "a:nonNull.2": "nonNull",
@@ -166,9 +175,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2119483,
+    "bytes": 2132511,
     "format": "tsl-report/1",
-    "sha256": "241454f5ed24dea0ef0893c279718dfd76bcd4835d0eb82a04d0ca02669a743c"
+    "sha256": "ff6133406037c2bf0e279696f7a33d8681ec0cacb01d824b0eb237fc3a954d8e"
   },
   "steps": {
     "audit": "pass",
@@ -185,7 +194,7 @@
     "extractionRefused": 8,
     "proven": 956,
     "provenNotCompared": 0,
-    "provenUnderKeyedReads": 0,
+    "provenUnderKeyedReads": 15,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,

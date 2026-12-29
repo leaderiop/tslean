@@ -648,6 +648,168 @@
     },
     {
       "decls": [
+        "v:apps/class-service-port.ts#Directory.findUser"
+      ],
+      "id": "a:keyed-reads.Directory.findUser.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/class-service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 30,
+        "file": "fixtures/apps/class-service-port.ts",
+        "line": 26
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/evaluator-kernels.ts#ERROR_CODES"
+      ],
+      "id": "a:keyed-reads.ERROR_CODES.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/evaluator-kernels.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 1,
+        "file": "fixtures/apps/evaluator-kernels.ts",
+        "line": 94
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/json-parse.ts#SAMPLE_TEXTS"
+      ],
+      "id": "a:keyed-reads.SAMPLE_TEXTS.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-parse.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 1,
+        "file": "fixtures/apps/json-parse.ts",
+        "line": 9
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
+      ],
+      "id": "a:keyed-reads.SignatureHistory.signaturesFor.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 35,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 40
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/service-port.ts#activate"
+      ],
+      "id": "a:keyed-reads.activate.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/service-port.ts",
+        "line": 44
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/payment-port.ts#checkout"
+      ],
+      "id": "a:keyed-reads.checkout.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/payment-port.ts",
+        "line": 63
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/payment-service.ts#initialPaymentState"
+      ],
+      "id": "a:keyed-reads.initialPaymentState.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 1,
+        "file": "fixtures/apps/payment-service.ts",
+        "line": 42
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/class-service-port.ts#lookupName"
+      ],
+      "id": "a:keyed-reads.lookupName.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/class-service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/class-service-port.ts",
+        "line": 29
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#signatureCount"
+      ],
+      "id": "a:keyed-reads.signatureCount.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 82
+      },
+      "statement": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect"
+    },
+    {
+      "decls": [
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "id": "a:nonNull.1@apps/json-get-by-path.ts",
@@ -9377,7 +9539,7 @@
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
+      "id": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/payment-service.ts",
@@ -9388,7 +9550,7 @@
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionChargedStoredᵤ002Dc3947ec4757a",
+        "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f",
         "status": "translated"
       }
     },
@@ -16167,6 +16329,7 @@
       "assumptions": [
         "a:effect.sequential.Directory.findUser",
         "a:function-input.Directory.findUser.1",
+        "a:keyed-reads.Directory.findUser.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -16226,6 +16389,7 @@
     {
       "assumptions": [
         "a:effect.sequential.lookupName",
+        "a:keyed-reads.lookupName.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17154,6 +17318,7 @@
     },
     {
       "assumptions": [
+        "a:keyed-reads.ERROR_CODES.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -20615,6 +20780,7 @@
     },
     {
       "assumptions": [
+        "a:keyed-reads.SAMPLE_TEXTS.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23859,6 +24025,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24083,6 +24250,7 @@
     },
     {
       "assumptions": [
+        "a:keyed-reads.initialPaymentState.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -24204,7 +24372,7 @@
         "t:apps/payment-service.ts#PaymentOutcome",
         "t:apps/payment-service.ts#PaymentRecord",
         "t:apps/payment-service.ts#PaymentState",
-        "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
+        "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
         "v:apps/payment-service.ts#findReceipt",
         "v:apps/payment-service.ts#makeReceipt"
       ],
@@ -29040,6 +29208,7 @@
         "a:effect.sequential.activate",
         "a:function-input.activate.1",
         "a:function-input.activate.2",
+        "a:keyed-reads.activate.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -29169,6 +29338,7 @@
         "a:effect.sequential.SignatureHistory.signaturesFor",
         "a:external.1",
         "a:function-input.SignatureHistory.signaturesFor.1",
+        "a:keyed-reads.SignatureHistory.signaturesFor.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -29270,6 +29440,7 @@
     {
       "assumptions": [
         "a:effect.sequential.signatureCount",
+        "a:keyed-reads.signatureCount.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -34757,7 +34928,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "1c8bbed162012b23c9d44e4c26b34c9ce1d3ddfe30efd39e16f0898a687ad2df"
+        "tsirHash": "f225b1b34670e4afaf469e285c24da22b319ef02b2c8a0641f423ae890d9194a"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -34777,7 +34948,7 @@
       },
       {
         "path": "apps/evaluator-kernels.ts",
-        "tsirHash": "59ce9e0844076cb62352653915c8f3014314d255db59ce77a72ffd52518cb21a"
+        "tsirHash": "0a92de2f52278c86702ace8a2a4f3faa206f25e57f6cf599301b84106509eba0"
       },
       {
         "path": "apps/field-path-project.ts",
@@ -34821,7 +34992,7 @@
       },
       {
         "path": "apps/json-parse.ts",
-        "tsirHash": "51351068e156ec93b447eb4944153c948b2fa546a189284cc2aa7db44bb5b974"
+        "tsirHash": "6dec21467b7d30dd7e122b5ac3381ad96ac7065875c8e761c667ae46d19cc28b"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -34845,7 +35016,7 @@
       },
       {
         "path": "apps/matcher-union.ts",
-        "tsirHash": "009a6ed8053abe0665ce1bfbc6d5201322136210faefcb9cb7b032855ea06db8"
+        "tsirHash": "2d84dd6a7fbb1ebb790a848c8f21dad841f5eb6c827017891cf30fecdea92d90"
       },
       {
         "path": "apps/number-guard-erasure.ts",
@@ -34853,11 +35024,11 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "7823ffdb69a308dec47e655e7cd46e20feb2443dc23b87645f3a983920465a8b"
+        "tsirHash": "12bd4ff9f6edbb4aceb0c0d68f2d76444ad8681fcc97c391bc0c8c0f6de181ca"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "f09deb544ec0935e48d9a68eff1588900e21a004b59617e36cc26e54c55bc12e"
+        "tsirHash": "f53c1a72b7f8b760802d42d16c2fd8266027205144eeb8743898177b030f9dd8"
       },
       {
         "path": "apps/permission-key.ts",
@@ -34877,11 +35048,11 @@
       },
       {
         "path": "apps/policy-history-options.ts",
-        "tsirHash": "a6c8fd6764fb4c405cc48c31a8f139b02b93a82898d52fa20353d6a04ee526d3"
+        "tsirHash": "b834c4bce619d4acd37b3202a7e9fcf29fef916e0c86bc5e5200418228e07d07"
       },
       {
         "path": "apps/policy-relationship-signature.ts",
-        "tsirHash": "601d5d358bfc15c1c30a357c74b37e132493e60d4027af307d9ed1bac5814b77"
+        "tsirHash": "3d5869530c1e1d54c8efdc33924346989677c83485549270eab93f4a33e255f5"
       },
       {
         "path": "apps/policy-trees.ts",
@@ -34917,7 +35088,7 @@
       },
       {
         "path": "apps/schema-union-widening.ts",
-        "tsirHash": "a578411d92248a5ed480f4705b4c51e44f5fbb99e09501a9be200ba165964c0a"
+        "tsirHash": "183a3f4d31b5cb14e72e6d17efe9fc166b75ab39d2142a311502e67ff5b532c0"
       },
       {
         "path": "apps/security-label.ts",
@@ -34925,11 +35096,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "48c508a336c2ec8a451a6b0ac10ef7c1b2cb0f8b8edd1bd6ae439e5cc872d412"
+        "tsirHash": "7938bf255a96a641fd453427a81868c7b8a33c7dfec0dbf3d2968b30cc07b84d"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "bea4388aca8f1a054fe3cf395141223908a564129831c98bdfd928c15761987a"
+        "tsirHash": "993159dad4b0885a62c26e47c5770f682f580a1015616bb9ac1953ae82e2b7ab"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -34941,7 +35112,7 @@
       },
       {
         "path": "apps/tagged-data-union.ts",
-        "tsirHash": "cadd129e74f95ed6d4dfc7235d835230e47e0f94dc58cea5cb920af588e4f031"
+        "tsirHash": "3dff07cff294b41a6ef4c0c123543ccae6bd77a7fddd1b1f95a5c33a62ebd425"
       },
       {
         "path": "apps/unknown-questions.ts",
@@ -34957,7 +35128,7 @@
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "a029d65c683b612ebe723290453261ab0ebbaa74d6d5d047b68135c79593a65b"
+        "tsirHash": "3e8b1c4afa43f7373ea6b9b4718769d5ab614d43cfa9ea419f792f6d63fd77a8"
       },
       {
         "path": "apps/workflow-effect-rows.ts",
@@ -35011,6 +35182,7 @@
     "extractionRefused": 8,
     "proven": 956,
     "provenNotCompared": 0,
+    "provenUnderKeyedReads": 15,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
@@ -36241,6 +36413,8 @@
         "a:effect.sequential.Directory.findUser",
         "a:effect.sequential.lookupName",
         "a:function-input.Directory.findUser.1",
+        "a:keyed-reads.Directory.findUser.1",
+        "a:keyed-reads.lookupName.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36302,6 +36476,8 @@
         "a:effect.sequential.Directory.findUser",
         "a:effect.sequential.lookupName",
         "a:function-input.Directory.findUser.1",
+        "a:keyed-reads.Directory.findUser.1",
+        "a:keyed-reads.lookupName.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -39678,6 +39854,7 @@
         "v:apps/evaluator-kernels.ts#ERROR_CODES"
       ],
       "assumptions": [
+        "a:keyed-reads.ERROR_CODES.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -39709,6 +39886,7 @@
         "v:apps/evaluator-kernels.ts#ERROR_CODES"
       ],
       "assumptions": [
+        "a:keyed-reads.ERROR_CODES.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -57329,6 +57507,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -57383,6 +57562,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -57445,6 +57625,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -57490,6 +57671,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -57561,6 +57743,7 @@
       "assumptions": [
         "a:effect.sequential.checkout",
         "a:function-input.checkout.1",
+        "a:keyed-reads.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69405,6 +69588,7 @@
         "a:effect.sequential.activate",
         "a:function-input.activate.1",
         "a:function-input.activate.2",
+        "a:keyed-reads.activate.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69467,6 +69651,7 @@
         "a:effect.sequential.activate",
         "a:function-input.activate.1",
         "a:function-input.activate.2",
+        "a:keyed-reads.activate.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69511,6 +69696,7 @@
         "a:effect.sequential.activate",
         "a:function-input.activate.1",
         "a:function-input.activate.2",
+        "a:keyed-reads.activate.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69555,6 +69741,7 @@
         "a:effect.sequential.activate",
         "a:function-input.activate.1",
         "a:function-input.activate.2",
+        "a:keyed-reads.activate.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69841,6 +70028,8 @@
         "a:effect.sequential.signatureCount",
         "a:external.1",
         "a:function-input.SignatureHistory.signaturesFor.1",
+        "a:keyed-reads.SignatureHistory.signaturesFor.1",
+        "a:keyed-reads.signatureCount.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -69898,6 +70087,8 @@
         "a:effect.sequential.signatureCount",
         "a:external.1",
         "a:function-input.SignatureHistory.signaturesFor.1",
+        "a:keyed-reads.SignatureHistory.signaturesFor.1",
+        "a:keyed-reads.signatureCount.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
