@@ -217,6 +217,16 @@ describe("the table (T-P6-385)", () => {
     // The kept process is used by two of them, and the switch by all.
     expect(files("packages/front/test/support/kept-checker.ts")).toEqual(expect.arrayContaining([sweep, panics]))
     expect(files("packages/front/test/support/reuse.ts")).toEqual(expect.arrayContaining([sweep, panics, cache]))
+    // A fixture that two of them open, by its folder; one that the third opens; and one that none does.
+    expect(files("packages/front/test/fixtures/panic-collect/ports.ts")).toEqual([panics, sweep])
+    expect(files("packages/front/test/fixtures/identity/input.ts")).toContain(cache)
+    expect(files("packages/front/test/fixtures/no-such-folder/no-such-file.ts")).toEqual([])
+    // What every test loads: this one file, so far.
+    const setUp = "packages/translate/test/support/no-defects.ts"
+    const settings = readFileSync(path.join(ROOT, "vitest.config.ts"), "utf8")
+    expect(settings).toContain(`const NO_DEFECTS = path.join(import.meta.dirname, "${setUp}")`)
+    expect(settings.match(/setupFiles.*/g)).toEqual(["setupFiles: [NO_DEFECTS],"])
+    expect(files(setUp)).toEqual(expect.arrayContaining([sweep, panics, cache]))
     // Not a test that is about something else, or that is gone.
     expect(files("packages/front/test/tsapi.test.ts", "packages/front/test/none.test.ts")).toEqual([])
     expect(aboutTheReuse(null)).toEqual(expect.arrayContaining([sweep, panics, cache]))

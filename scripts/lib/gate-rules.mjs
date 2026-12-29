@@ -204,16 +204,21 @@ export function testsThatName(files, through = () => true) {
 /** Those and the tests that read the whole of scripts/, for the gate. */
 export const testsNaming = (files) => [...new Set([...READ_THE_FOLDER, ...testsThatName(files)])].sort()
 
+/** What vitest loads before each test file (`setupFiles` in vitest.config.ts): no test names it. */
+const SET_UP = "packages/translate/test/support/no-defects.ts"
+
 /**
  * The test files of the packages that set `TSL_TEST_FRESH` themselves, because they are about what tests share: of these, the changed ones and
- * those that reach a changed helper. All of them for `null`.
+ * those that reach a changed helper or fixture. All of them for `null`, and for the file that every test loads.
  */
 export function aboutTheReuse(paths) {
   const about = globSync("packages/*/test/**/*.test.ts").filter((file) => /\bstubEnv\(\s*["']TSL_TEST_FRESH["']/.test(readFileSync(file, "utf8"))).sort()
-  if (paths === null || about.length === 0) return about
+  if (paths === null || paths.includes(SET_UP)) return about
   const helpers = paths.filter((file) => !file.endsWith(".test.ts"))
-  const reached = new Set([...paths, ...(helpers.length === 0 ? [] : testsThatName(helpers))])
-  return about.filter((file) => reached.has(file))
+  const reached = new Set([...paths, ...(about.length === 0 || helpers.length === 0 ? [] : testsThatName(helpers))])
+  // A test names the folder of a fixture, not its files.
+  const fixtures = [...new Set(paths.map((file) => /^packages\/[^/]+\/test\/fixtures\/([^/]+)/.exec(file)?.[1]).filter((name) => name !== undefined))]
+  return about.filter((file) => reached.has(file) || (fixtures.length > 0 && fixtures.some((name) => readFileSync(file, "utf8").includes(name))))
 }
 
 export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
