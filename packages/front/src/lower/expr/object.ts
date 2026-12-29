@@ -1,4 +1,4 @@
-import { allFields, pushAll, recordOf, typeKey } from "@ts-lean/tsir"
+import { allFields, pushAll, recordOf } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, ExprField, ObjectSource, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../../tsapi.ts"
@@ -15,7 +15,7 @@ import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
 import { lowerExpr } from "./lower.ts"
 import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, unionAt, updatedRecord } from "./object-type.ts"
+import { isDemanded, literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, unionAt, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
 import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, SHORTHAND_PROPERTY_ASSIGNMENT, childOf } from "./syntax.ts"
 import { isTotalPure } from "./total-pure.ts"
@@ -237,9 +237,10 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const { typed, demanded } = literalRecordType(ctx, node, sources)
   if (demanded === undefined) {
     const own = "type" in typed ? typed.type : undefined
-    // The union its position demands first (T-P6-287): the one the checker makes of the sides has only the keys the literal writes.
-    const placed = literalAtUnion(ctx, node, sources, literalPlace(ctx, node))
-    if (placed?.k === "cond") return landsIf(own === undefined || typeKey(placed.type) !== typeKey(own), placed)
+    // The union its position demands first (T-P6-287): the one the checker makes of the sides has only the keys the literal writes. A
+    // `satisfies` demands nothing.
+    const placed = own !== undefined && !isDemanded(ctx, node) ? undefined : literalAtUnion(ctx, node, sources, literalPlace(ctx, node))
+    if (placed !== undefined) return landsIf(true, placed)
     const literal = literalAtUnion(ctx, node, sources, own)
     if (literal !== undefined) return literal
     if (own !== undefined && unionAt(ctx, own) !== undefined) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function, the program does not fix the member of each side, or the sides are too many — write the conditional outside: `c ? { … } : { … }`")

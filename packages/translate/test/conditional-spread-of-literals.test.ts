@@ -8,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-287: an object literal that spreads one of two literals is the record, or the member of a tagged union, its place demands.
  * Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, in
@@ -28,7 +28,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("returned assigned reassigned argument listed held arrow satisfied cast toOptional toWide toNil toKinds parenthesized", ...BOTH),
   ...each("noPlace noPlaceTag inferred inferredFlows inferredText tagWhole tagBoolean tagEmptyList tagSidesEmpty", ...BOTH),
   ...each("branch nested addsOne twice", ...FOUR),
-  ...each("overridden tagFirst tagLast tagFixed tagOver tagUnderNil tagListed tagInferred tagInferredFlows tagRecord tagHeld tagHeldListed", ...COUNTED),
+  ...each("overridden tagFirst tagLast tagFixed tagOver tagUnderNil tagListed tagInferred tagInferredFlows tagRecord tagHeld tagHeldListed satisfiedTag satisfiedRecord satisfiedFixed", ...COUNTED),
   ["mayFail", [...COUNTED, [0, true]]],
   ["orElse", [[undefined, true], [undefined, false], [{ a: 5, b: true }, false]]],
   ["overBase", [[{ a: 5, b: true }, true], [{ a: 5, b: true }, false], [{ a: 5, b: false }, true]]],
@@ -60,13 +60,13 @@ const probe = (e: Emitted, guards: readonly string[]): string => {
   return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", compared, e.text), ...guards].join("\n")
 }
 
-type Outcome = { readonly value: unknown } | { readonly thrown: string }
+type Outcome = { readonly value: unknown } | { readonly thrown: unknown }
 
 function run(fn: (...args: Args) => unknown, args: Args): Outcome {
   try {
     return { value: fn(...args) }
   } catch (error) {
-    return { thrown: (error as Error).message }
+    return { thrown: error }
   }
 }
 
@@ -74,8 +74,8 @@ function guardFor(name: string, args: Args, node: Outcome, e: Emitted): string {
   const fn = e.mod.functions.find((each) => each.name === name)!
   const error = e.text.includes(`def ${name} {ε : Type}`) ? " (ε := Empty)" : ""
   const call = `(${name}${error} ${fn.params.map((p, i) => leanTerm(args[i], p.type, e.mod)).join(" ")})`
-  const arm = "thrown" in node ? `.error (.thrown error)) => reprStr error == reprStr (TsLean.JsError.construct (TsLean.JsString.ofUtf16 "Error") (TsLean.JsString.ofUtf16 ${JSON.stringify(node.thrown)}))` : `.ok v) => v == (${leanTerm(node.value, fn.result, e.mod)} : type_of% v)`
-  return `-- ${name}(${JSON.stringify(args)}) Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (${arm} | _ => false)`
+  return `-- ${name}(${JSON.stringify(args)}) Node: ${"thrown" in node ? String(node.thrown) : JSON.stringify(node.value)}
+${"thrown" in node ? throwGuard(call, node.thrown, fn.throws, e.mod) : resultGuard(call, node.value, fn.result, e.mod)}`
 }
 
 describe("an object literal that spreads one of two literals (T-P6-287)", () => {
@@ -94,7 +94,7 @@ describe("an object literal that spreads one of two literals (T-P6-287)", () => 
     const wrong = [
       guardFor("returned", [true], { value: { a: 1, b: false } }, e),
       guardFor("tagLast", [7, true], { value: { k: "b", n: 7 } }, e),
-      guardFor("mayFail", [0, true], { thrown: "not zero" }, e),
+      guardFor("mayFail", [0, true], { thrown: new Error("not zero") }, e),
     ]
     const outcome = await lean(probe(e, wrong), { name: "ConditionalSpreadOfLiteralsControl", runTimeoutMs: 600000 })
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(wrong.length)

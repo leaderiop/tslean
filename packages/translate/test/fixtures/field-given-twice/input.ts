@@ -1,6 +1,7 @@
 /** T-P6-283: object literals whose spread literals give a field again. */
 type R = { readonly a: number; readonly b: boolean }
 type P = { readonly a?: number; readonly b?: boolean }
+type K = { readonly a: number; readonly kids: readonly number[] }
 type A = { readonly a: number }
 type T = { readonly s: string; readonly a: number }
 type Und = { readonly a?: number | undefined; readonly b: boolean }
@@ -68,3 +69,8 @@ export function otherTypeInElse(o: R, x: string, c: boolean): R { return { ...o,
 export function replacedByCall(n: number): R { return { ...{ a: 1, b: true }, a: boom(n, 1) } }
 export function replacedBeforeCall(n: number, x: number): T { return { ...{ a: 1, s: text(n) }, a: x } }
 export function dictFirstPlaces(n: number): Record<string, number> { return { ...{ c: 1, a: boom(n, 1) }, ...{ a: 2, c: 3 } } }
+export function joinedInElse(o: R, x: boolean): R { return { ...o, ...(x ? {} : { ...{ a: 1 }, b: false }) } }
+/** The empty list has no type of its own, so the literal is the record its place demands. */
+export function failsDemanded(o: K, n: number): K { return { ...o, kids: [], ...{ a: boom(n, 1) }, a: 7 } }
+/** What holds a merge keeps its own type. */
+export function failsHeld(o: R, n: number): number { const h = { r: { ...o, ...{ a: boom(n, 1) }, a: 7 } }; return h.r.a }

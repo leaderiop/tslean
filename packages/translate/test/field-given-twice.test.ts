@@ -1,7 +1,6 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
@@ -9,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-283: a field that nested object literals give twice has the last value, and the value it replaces is evaluated when it
  * may fail. Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the
@@ -24,7 +23,7 @@ const each = (names: string, ...rows: readonly Args[]): readonly (readonly [stri
 
 /** The arguments of every function of the fixture. An argument that makes a call of the literal throw is among the numbers. */
 const CASES = new Map<string, readonly Args[]>([
-  ...each("nested beside thrice deep computed computedLast reassigned branch inBranch joinedInBranch undef inField", [o, true], [o, false]),
+  ...each("nested beside thrice deep computed computedLast reassigned branch inBranch joinedInBranch joinedInElse undef inField", [o, true], [o, false]),
   ["aroundAbsent", [[{ a: 5 }, true], [{ a: 5 }, false]]],
   ...each("around before noSpread noSpreadBeside computedPlain mergedAround spreadBetween", [7, true], [7, false]),
   ["merged", [[o, 7, true], [o, 7, false]]],
@@ -33,7 +32,8 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("otherTypeInBranches otherTypeInElse", [o, "x", true], [o, "y", true], [o, "x", false], [o, "y", false]),
   ["otherTypeKept", [[1, "x"], [2, "x"], [3, "x"], [4, "x"]]],
   ["oneBranch", [[o, true, true], [o, true, false]]],
-  ...each("fails failsUndef", [o, 1], [o, 2]),
+  ...each("fails failsUndef failsHeld", [o, 1], [o, 2]),
+  ["failsDemanded", [[{ a: 5, kids: [1] }, 1], [{ a: 5, kids: [1] }, 2]]],
   ["failsInOrder", [1, 2, 3, 4].map((n) => [{ s: "s", a: 5 }, n])],
   ["orderKept", [[{ s: "s", a: 5 }, 1, 9], [{ s: "s", a: 5 }, 2, 9]]],
   ...each("swapped replacedBeforeCall", [1, 9], [2, 9]),
@@ -65,7 +65,6 @@ const probe = (e: Emitted, guards: readonly string[]): string => {
   return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for TsLean.JsMap", derivingInstance("BEq", unions, e.text), ...guards].join("\n")
 }
 
-const codec = valueCodec(typeTable([]))
 
 function run(f: (...args: Args) => unknown, args: Args): { readonly threw: boolean; readonly value: unknown } {
   try {
@@ -79,8 +78,8 @@ function guardFor(name: string, args: Args, node: ReturnType<typeof run>, e: Emi
   const fn = e.mod.functions.find((each) => each.name === name)!
   const error = e.text.includes(`def ${name} {ε : Type}`) ? " (ε := Empty)" : ""
   const call = `(${name}${error} ${fn.params.map((p, i) => leanTerm(args[i], p.type, e.mod)).join(" ")})`
-  if (node.threw) return `-- ${name}(${JSON.stringify(args)}) Node throws ${JSON.stringify(node.value)}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(JSON.stringify(toJson(codec.encodeUntyped(node.value))))} | _ => false)`
-  return `-- ${name}(${JSON.stringify(args)}) Node: ${JSON.stringify(node.value)}\n#guard (match ${call}.run with | some (.ok v) => v == (${leanTerm(node.value, fn.result, e.mod)} : type_of% v) | _ => false)`
+  return `-- ${name}(${JSON.stringify(args)}) Node ${node.threw ? "throws" : "gives"} ${JSON.stringify(node.value)}
+${node.threw ? throwGuard(call, node.value, fn.throws, e.mod) : resultGuard(call, node.value, fn.result, e.mod)}`
 }
 
 describe("a field that nested object literals give twice (T-P6-283)", () => {
@@ -90,7 +89,7 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
     expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
     const runs = [...CASES].flatMap(([name, rows]) => rows.map((args) => ({ name, args, outcome: run(node[name]!, args) })))
     // Each value that is replaced and may fail does so in a row.
-    expect(new Set(runs.filter((row) => row.outcome.threw).map((row) => row.name))).toEqual(new Set("fails failsUndef failsInOrder orderKept swapped failsBefore failsPlain failsInBranch failsAfterBranch otherTypeKept dict dictPlaces dictFirstPlaces replacedByCall replacedBeforeCall".split(" ")))
+    expect(new Set(runs.filter((row) => row.outcome.threw).map((row) => row.name))).toEqual(new Set("fails failsUndef failsDemanded failsHeld failsInOrder orderKept swapped failsBefore failsPlain failsInBranch failsAfterBranch otherTypeKept dict dictPlaces dictFirstPlaces replacedByCall replacedBeforeCall".split(" ")))
     const outcome = await lean(probe(e, runs.map((row) => guardFor(row.name, row.args, row.outcome, e))), { name: "FieldGivenTwice", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

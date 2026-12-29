@@ -58,6 +58,7 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
     ["branch", "spreadMerge ...(|)[b]"],
     ["inBranch", "spreadMerge ...([b]|)"],
     ["joinedInBranch", "spreadMerge ...([a b]|)"],
+    ["joinedInElse", "spreadMerge ...(|[a b])"],
     ["otherTypeInElse", "spreadMerge ...([a]|)[b]"],
     ["otherTypeInBranches", "spreadMerge ...([b]|[b])"],
     // One branch gives it, or a value spread may have it: it is not replaced in every run.
@@ -65,6 +66,7 @@ describe("a field that nested object literals give twice (T-P6-283)", () => {
     ["spreadBetween", "spreadMerge [b]...[a]"],
     // The value may fail: both are evaluated, in order.
     ["fails", "spreadMerge ...[a!][a]"],
+    ["failsDemanded", "spreadMerge ...[kids a!][a]"],
     ["failsUndef", "spreadMerge ...[a!][a]"],
     ["failsInOrder", "spreadMerge ...[a! s!][a!]"],
     ["failsPlain", "spreadMerge [a! b][a!]"],

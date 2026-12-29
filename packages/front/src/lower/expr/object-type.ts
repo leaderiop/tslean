@@ -10,7 +10,7 @@ import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { staticPropertyKey } from "../literal-text.ts"
 import { suppliedElementType } from "./checker-types.ts"
-import { checkerContextualType, contextualType } from "./demanded-type.ts"
+import { checkerContextualType, contextualType, demandingSite } from "./demanded-type.ts"
 import { holdsLanded } from "./landing.ts"
 import { ctxSpan, typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
@@ -30,8 +30,16 @@ type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 export function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined } {
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
-  const built = "type" in typed && recordOf(typed.type, declarations(ctx.types)) !== undefined && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
+  // Below a `satisfies` a literal with a type of the checker's own keeps it, a union of its sides too: what holds the literal has that type.
+  const kept = "type" in typed && typed.type.k === "ref" && (recordOf(typed.type, declarations(ctx.types)) !== undefined || !isDemanded(ctx, node))
+  const built = kept && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
   return { typed, demanded: built ? undefined : demandedRecord(ctx, literalPlace(ctx, node), sources) }
+}
+
+/** Does the place the literal `node` lands at demand a type? A `satisfies` around it only checks. */
+export function isDemanded(ctx: LowerContext, node: Node): boolean {
+  const site = demandingSite(ctx, node)
+  return site !== undefined && checkerContextualType(ctx, site) !== undefined
 }
 
 /** The type that the position of an object literal demands of it. */

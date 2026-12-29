@@ -73,3 +73,7 @@ export function tagEmptyOverBase(o: { readonly n: number }, x: boolean): L { ret
 export function tagEmptyOverVariant(v: LA, x: boolean): L { return { ...v, f: [], ...(x ? { k: "b" } : {}) } }
 export function tagSidesEmpty(x: boolean): S { return { ...(x ? { k: "a", ks: [] } : { k: "b", m: 1 }) } }
 export function tagRecord(n: number, x: boolean): H { return { r: { a: n, b: x }, ...(x ? { k: "a" } : { k: "b" }) } }
+// `satisfies` checks the literal and demands nothing: the local keeps the type of the literal.
+export function satisfiedTag(n: number, x: boolean): number { const v = { n, ...(x ? { k: "a" } : { k: "b" }) } satisfies V; return v.k === "a" ? v.n : 0 }
+export function satisfiedRecord(n: number, x: boolean): number { const v = { a: n, ...(x ? { b: x } : { b: false }) } satisfies R; return v.b ? v.a : 0 }
+export function satisfiedFixed(n: number, x: boolean): number { const v = { k: "a", ...(x ? { n } : { n: 2 }) } satisfies V; return v.n }
