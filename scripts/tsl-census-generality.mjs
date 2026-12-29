@@ -36,19 +36,22 @@
  * `--check` writes nothing and exits 1 when any is stale. Both modes exit 1
  * when a hard check of the census fails (`censusViolations`: a control
  * extracted a declaration from unchecked input, or the vendored trees and the
- * groups disagree).
+ * groups disagree). A command that gave no result, as its TypeScript server
+ * was ended or a signal, the memory or the time limit ended it, stops the
+ * census with exit 1, and no file is written (T-P6-625).
  */
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { ProjectRefused, leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
+import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
 import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 import { againstNodeLine, renderAgainstNode } from "./lib/census-against-node.mjs"
-import { WorkerStopped, requireEnded } from "./lib/worker-result.mjs"
+import { WorkerStopped, requireEnded, requireResult } from "./lib/worker-result.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
@@ -73,7 +76,7 @@ function verifyLibrary(repoRoot, name, project, scratch) {
     maxBuffer: 256 * 1024 * 1024,
     timeout: VERIFY_TIMEOUT_MS,
   })
-  requireEnded(run, `${name}, verify`, VERIFY_TIMEOUT_MS)
+  requireResult(run, `${name}, verify`, NO_RESULT_EXIT, VERIFY_TIMEOUT_MS)
   const printed = (start) => (run.stdout ?? "").split("\n").find((l) => l.startsWith(start))
   const line = printed("verify: TSL-C3")
   if ((run.status !== 0 && run.status !== 1) || !fs.existsSync(report)) {
@@ -155,7 +158,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     maxBuffer: 512 * 1024 * 1024,
     timeout: EXTRACT_TIMEOUT_MS,
   })
-  requireEnded(run, `${name}, extract`, EXTRACT_TIMEOUT_MS)
+  requireResult(run, `${name}, extract`, NO_RESULT_EXIT, EXTRACT_TIMEOUT_MS)
   const stdout = run.stdout ?? ""
   const jsonEnd = stdout.lastIndexOf("\nextract: ")
   // Exit 0 (all extracted) and 1 (some refused) both print the JSON; anything

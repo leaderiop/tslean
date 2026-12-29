@@ -43,6 +43,14 @@ export function requireEnded(child, name, limitMs) {
   if (stop !== undefined) throw new WorkerStopped(`${name}: ${stop}; ${logOf(child)}`)
 }
 
+/** `requireEnded` for a command of `ts-lean`, which ends with `noResult` when the TypeScript server was ended under it (T-P6-625): that
+ * says nothing of the program either.
+ * @param {import("node:child_process").SpawnSyncReturns<string>} child @param {string} name @param {number} noResult @param {number} [limitMs] */
+export function requireResult(child, name, noResult, limitMs) {
+  requireEnded(child, name, limitMs)
+  if (child.status === noResult) throw new WorkerStopped(`${name}: its TypeScript server ended before the work was done; ${logOf(child)}`)
+}
+
 /** The result of a census worker (`scripts/tsl-census.mjs --worker`) for the module `relFile`, or the log of a failed extraction: the
  * worker ended by itself with another exit code than 0. */
 export function workerResult(child, relFile, limitMs) {

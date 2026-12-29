@@ -3,8 +3,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
+import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
+import { SCHEMA_VERSION, withContentHash } from "../packages/tsir/src/index.ts"
 import { degradedOf } from "../scripts/check-steps/71-census-freshness.mjs"
 import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
+import { runGeneralityCensus } from "../scripts/tsl-census-generality.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
 /**
@@ -156,5 +160,70 @@ describe("tsl-census.mjs", () => {
     expect(run.stderr).toContain(`tsl-census: stopped, no file written: packages/core/src/${name}.ts: ${cause}`)
     if (cause === "ended by SIGKILL" && name !== "killed") expect(run.stderr).toContain("the TypeScript server was ended by SIGKILL")
     expect(run.stdout).not.toContain("degraded")
+  })
+})
+
+/** T-P6-625: `extract` and `verify` end with a code of their own when their server was ended, and that made a library look worse than it is. */
+describe("tsl-census.mjs --corpus generality", () => {
+  const LIBRARY = "std-semver@f834d02" // It is scored, so it is verified too.
+  const OUTCOME = { decl: "t:a.ts#T", status: "typeOnly", codes: [], span: { file: "a.ts", start: 0, end: 1, line: 1, col: 1 } }
+  const EXTRACTED = `${JSON.stringify({ outcomes: [OUTCOME], diagnostics: [] })}\nextract: 1 declaration`
+  /** What the stand-in for a command does: it prints, writes its files and ends with this code. */
+  type Answer = { readonly code: number; readonly stdout?: string; readonly stderr?: string }
+
+  /** The real census of one library, whose commands are stand-ins with these answers. Without an answer the command must not run. */
+  async function generality(answers: { readonly extract: Answer; readonly verify?: Answer }) {
+    const root = mkdtempSync(path.join(scratch, "generality-"))
+    const write = (rel: string, text: string, mode?: number): void => {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+      writeFileSync(path.join(root, rel), text, { mode })
+    }
+    const program = withContentHash({ schemaVersion: SCHEMA_VERSION, project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7" }, dependencies: {}, modules: [], diagnostics: [] })
+    const { files } = tsirGoldenFiles({ program, outcomes: [], realmReliances: [] }, { prefix: "", source: "x", scope: "." })
+    write(`fixtures/generality/${LIBRARY}/tsconfig.ts-lean.json`, "{}")
+    write(`fixtures/generality/${LIBRARY}/a.ts`, "export type T = 1\n")
+    write("node_modules/.bin/tsc", "#!/bin/sh\n", 0o755)
+    write("package.json", '{ "type": "module" }')
+    write(
+      "packages/cli/src/main.ts",
+      `import { mkdirSync, writeFileSync } from "node:fs"
+const [command, ...args] = process.argv.slice(2)
+const { code, stdout = "", stderr = "" } = (${JSON.stringify(answers)} as any)[command!]
+if (command === "extract") {
+  const out = args[args.indexOf("--out") + 1]!
+  mkdirSync(out, { recursive: true })
+  for (const [name, text] of Object.entries(${JSON.stringify(files)})) writeFileSync(out + "/" + name, text as string)
+}
+process.stdout.write(stdout)
+process.stderr.write(stderr)
+process.exitCode = code
+`,
+    )
+    const said: string[] = []
+    const spies = (["log", "error"] as const).map((way) => vi.spyOn(console, way).mockImplementation((line) => void said.push(String(line))))
+    try {
+      const code = await runGeneralityCensus({ repoRoot: root, check: false })
+      const file = path.join(root, ".reports/tsl/census/generality/census.json")
+      return { code, said: said.join("\n"), row: existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).libraries[0] : null }
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+  }
+
+  const ENDED: Answer = { code: NO_RESULT_EXIT, stderr: "error: no result: the TypeScript process was ended" }
+  it.each([
+    ["extract", { extract: ENDED }],
+    ["verify", { extract: { code: 0, stdout: EXTRACTED }, verify: ENDED }],
+  ] as const)("a server that was ended under `%s` stops the census: the library, the cause, and no file", async (command, answers) => {
+    const { code, said, row } = await generality(answers)
+    expect([code, row], said).toEqual([1, null])
+    expect(said).toContain(`tsl-census --corpus generality: stopped, no file written: ${LIBRARY}, ${command}: its TypeScript server ended before the work was done; exit code 5, signal none, stderr:\n    error: no result`)
+  })
+
+  it("a refused project stays a row, and so does a library that verify gives no report of", async () => {
+    const refused = await generality({ extract: { code: 2, stdout: JSON.stringify({ projectErrors: [{ code: "TSL-E001" }] }) } })
+    expect(refused.row, refused.said).toMatchObject({ name: LIBRARY, problem: "project refused by extract (exit 2)" })
+    const unverified = await generality({ extract: { code: 0, stdout: EXTRACTED }, verify: { code: 2, stderr: "no lake" } })
+    expect(unverified.row, unverified.said).toMatchObject({ name: LIBRARY, problem: null, declarations: 1, typeOnly: 1, tslC3: null })
   })
 })
