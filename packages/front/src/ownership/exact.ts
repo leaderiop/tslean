@@ -1350,6 +1350,22 @@ function trustedKeys(program: TsirProgram, sites: Iterable<FlowSite>, decls: Rea
     if (said.tight.size === 0 || (!held.any && held.loose.size === 0)) return
     for (const name of said.tight) if (held.any || held.loose.has(name)) claimed.add(name)
   }
+  /** `claim` of each operand of a call at each other one and at its result. For each name it is counted how many of them claim it, and not each pair looked
+   * at: a call can have thousands of operands (T-P6-658). One type in memory is one operand, and it claims nothing at itself. */
+  const claimAmong = (given: readonly TsirType[], result: TsirType): void => {
+    const operands = new Set(given)
+    let any = 0
+    const loose = new Map<string, number>()
+    for (const from of operands) {
+      const held = keysOf(from)
+      if (held.any) any++
+      else for (const name of held.loose) loose.set(name, (loose.get(name) ?? 0) + 1)
+    }
+    for (const to of new Set([result, ...given])) {
+      const said = keysOf(to)
+      for (const name of said.tight) if (any + (loose.get(name) ?? 0) > (operands.has(to) && (said.any || said.loose.has(name)) ? 1 : 0)) claimed.add(name)
+    }
+  }
   for (const site of sites) {
     claim(site.value.type, site.to)
     if (keysOf(site.to).fn) claim(site.to, site.value.type)
@@ -1363,8 +1379,7 @@ function trustedKeys(program: TsirProgram, sites: Iterable<FlowSite>, decls: Rea
         claimBuilt(expr)
         for (const stored of storedTypes(expr, locals, decls)) claim(stored, expr.type)
         if (!isCall(expr)) return
-        const given = [...(expr.receiver === null || expr.receiver === undefined ? [] : [expr.receiver]), ...expr.args].map((arg) => arg.type)
-        for (const from of given) for (const to of [expr.type, ...given]) if (from !== to) claim(from, to)
+        claimAmong([...(expr.receiver === null || expr.receiver === undefined ? [] : [expr.receiver]), ...expr.args].map((arg) => arg.type), expr.type)
       },
     })
   }
