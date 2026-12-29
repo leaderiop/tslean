@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2026-12-29T16:35Z
 size: M
 priority: critical-path
-depends_on: [T-P6-554]
+depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/held-early.ts"
