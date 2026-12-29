@@ -3,7 +3,7 @@ id: T-P6-650
 title: "A test that replaces a module does not trust that nobody loaded it before in the same worker"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-29T18:57Z
 size: S
@@ -34,7 +34,18 @@ Test files share a worker (`isolate: false`). `tests/shadow-extractions.test.ts`
 2. Look at every test file that replaces a module (`vi.mock`, `vi.doMock`). Name them, and repair those with the same fault.
 
 ## Acceptance criteria
-- [ ] An order of files that was red before is green
-- [ ] The handoff names every file that replaces a module
+- [x] An order of files that was red before is green
+- [x] The handoff names every file that replaces a module
 
 ## Handoff log
+
+### 2026-12-29T19:03Z · obj-O3 (a091-successor-2) · claimed → review
+- **Did:** `tests/shadow-extractions.test.ts` empties the loaded modules before it replaces `declared-inputs.mjs`, takes the replacement back after its last row, and empties them again.
+- **Red before, green after:** `npx vitest run tests/test-reuse.test.ts tests/shadow-extractions.test.ts -t 'red once|the longest first' --maxWorkers=1`: at 1c0d0dd1b 1 failed, "expected [ [], 1 ] to deeply equal [ [ 'packages/t/test/a.test.ts' ], 0 ]"; here 1 passed. Both files with all their rows in one worker, test-reuse first: 98 of 98. `check-test-types` ok.
+- **Every test file that replaces a module** (`vi.mock`, `vi.doMock` in `tests/`, `packages/*/test/`, `features/`):
+  - with the fault: `tests/shadow-extractions.test.ts`, the only one with `vi.mock`. Repaired.
+  - sound itself, but it leaves a `stryker.config.mjs` with the replacement in it for the next file: `tests/mutation-gate.test.ts`. No row is red by it, since the two others that load that file empty the modules themselves. Not changed: the file is left out of every run while mutation is deferred (D-21), so a change could not be run. One more `vi.resetModules()` in its `finally` ends it.
+  - sound, they empty the modules before and after: `packages/cli/test/drt.test.ts`, `packages/drt/test/run.test.ts`, `packages/front/test/lower-containment.test.ts`, `packages/translate/test/random-recursion.test.ts`.
+  - only texts for a test: `tests/mutation-incremental.test.ts`, `tests/front-doors.test.ts`.
+- **Not looked at:** `vi.spyOn`, which changes an object and no module.
+- **Not run:** the gate, and `pnpm check`.

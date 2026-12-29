@@ -1,6 +1,6 @@
 import { existsSync, rmSync } from "node:fs"
 import path from "node:path"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { besidesFront, FRONT, LISTED } from "../scripts/lib/front-doors.mjs"
 import { beginning, countedSince, DECISION, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow, savingOf, shadowOf } from "../scripts/lib/shadow-extractions.mjs"
 import { git } from "../scripts/lib/test-record.mjs"
@@ -11,7 +11,11 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 
 /** A test cannot be red by its number without an input that says so, and that would be a change too. So the answer of the run is made red here. */
-const made = vi.hoisted(() => ({ reds: [] as readonly number[], runs: 0 }))
+const made = vi.hoisted(() => {
+  // Another file of this worker (`isolate: false`) may have loaded the module already, and then the one below would take no part.
+  vi.resetModules()
+  return { reds: [] as readonly number[], runs: 0 }
+})
 vi.mock("../scripts/lib/declared-inputs.mjs", async (original) => {
   const real = await original<typeof import("../scripts/lib/declared-inputs.mjs")>()
   const measureFile: typeof real.measureFile = async (options) => {
@@ -24,6 +28,11 @@ vi.mock("../scripts/lib/declared-inputs.mjs", async (original) => {
 })
 beforeEach(() => {
   made.reds = []
+})
+// Nor does the next file of this worker get this one.
+afterAll(() => {
+  vi.doUnmock("../scripts/lib/declared-inputs.mjs")
+  vi.resetModules()
 })
 
 const FILE = "packages/t/test/a.test.ts"
