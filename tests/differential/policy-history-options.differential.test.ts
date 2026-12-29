@@ -14,7 +14,7 @@
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import { hasActed as realHasActed } from "../../../qadi/packages/core/src/Policy.ts"
 import { hasActed as modelHasActed, type HistoryOptions } from "../../fixtures/apps/policy-history-options.ts"
 
@@ -33,6 +33,7 @@ describe("INV-PILOT-003 differential: real qadi hasActed vs the extracted model"
       for (const options of OPTIONS) {
         const real = realHasActed(event, options)
         const model = modelHasActed(event, options)
+        assert(real._tag === "HasActed")
         expect(model._tag).toBe(real._tag)
         expect(model.event).toBe(real.event)
         expect(model.scope).toBe("scope" in real ? real.scope : undefined)

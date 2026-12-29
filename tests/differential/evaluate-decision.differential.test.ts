@@ -18,7 +18,8 @@
  * qadi/spec/invariants.md.
  */
 import { describe, expect, it } from "vitest"
-import * as Effect from "effect/Effect"
+// The runtime that qadi is built with: ours is another version of effect, and its types do not fit.
+import * as Effect from "../../../qadi/packages/core/node_modules/effect/dist/Effect.js"
 import { evaluate } from "../../../qadi/packages/core/src/Evaluate.ts"
 import { permission } from "../../../qadi/packages/core/src/Permission.ts"
 import * as P from "../../../qadi/packages/core/src/Policy.ts"
@@ -41,13 +42,17 @@ interface SubjectSpec {
   readonly level: number | undefined
 }
 
+const EMPTY: SubjectSpec = { name: "empty", permissions: [], roles: [], level: undefined }
+const LEVEL_3: SubjectSpec = { name: "level-3-boundary", permissions: [], roles: [], level: 3 }
+const LEVEL_2: SubjectSpec = { name: "level-2-below", permissions: [], roles: [], level: 2 }
+
 const SUBJECTS: ReadonlyArray<SubjectSpec> = [
-  { name: "empty", permissions: [], roles: [], level: undefined },
+  EMPTY,
   { name: "perm-only", permissions: ["doc:read"], roles: [], level: undefined },
   { name: "role-only", permissions: [], roles: ["editor"], level: undefined },
   { name: "level-5", permissions: [], roles: [], level: 5 },
-  { name: "level-3-boundary", permissions: [], roles: [], level: 3 },
-  { name: "level-2-below", permissions: [], roles: [], level: 2 },
+  LEVEL_3,
+  LEVEL_2,
   { name: "full", permissions: ["doc:read"], roles: ["editor"], level: 5 },
 ]
 
@@ -57,10 +62,12 @@ interface PolicyCase {
   readonly tree: PNode
 }
 
+const LEVEL_GTE_3: PolicyCase = { name: "HasAttribute level gte 3", qadi: P.hasAttribute("level", M.gte(3)), tree: levelGte(3) }
+
 const POLICIES: ReadonlyArray<PolicyCase> = [
   { name: "HasPermission", qadi: P.hasPermission(permission("doc", "read")), tree: perm("doc:read") },
   { name: "HasRole", qadi: P.hasRole("editor"), tree: role("editor") },
-  { name: "HasAttribute level gte 3", qadi: P.hasAttribute("level", M.gte(3)), tree: levelGte(3) },
+  LEVEL_GTE_3,
   {
     name: "AllOf(perm, role)",
     qadi: P.allOf([P.hasPermission(permission("doc", "read")), P.hasRole("editor")]),
@@ -117,21 +124,17 @@ describe("INV-QD-018 decision differential: corpus evalNode vs real qadi evaluat
   })
 
   it("denies by default: empty subject denies every policy in the grid", async () => {
-    const empty = SUBJECTS[0]
     for (const policy of POLICIES) {
-      const theirs = await decideQadi(policy.qadi, empty)
+      const theirs = await decideQadi(policy.qadi, EMPTY)
       expect(theirs, `${policy.name} x empty`).toBe(false)
       expect(evalNode(policy.tree, [], [], undefined), `${policy.name} x empty (corpus)`).toBe(false)
     }
   })
 
   it("boundary: level == bound grants, level == bound - 1 denies, and qadi agrees", async () => {
-    const boundary = POLICIES[2]
-    const at = SUBJECTS[4]
-    const below = SUBJECTS[5]
-    expect(await decideQadi(boundary.qadi, at)).toBe(true)
-    expect(evalNode(boundary.tree, [], [], at.level)).toBe(true)
-    expect(await decideQadi(boundary.qadi, below)).toBe(false)
-    expect(evalNode(boundary.tree, [], [], below.level)).toBe(false)
+    expect(await decideQadi(LEVEL_GTE_3.qadi, LEVEL_3)).toBe(true)
+    expect(evalNode(LEVEL_GTE_3.tree, [], [], LEVEL_3.level)).toBe(true)
+    expect(await decideQadi(LEVEL_GTE_3.qadi, LEVEL_2)).toBe(false)
+    expect(evalNode(LEVEL_GTE_3.tree, [], [], LEVEL_2.level)).toBe(false)
   })
 })

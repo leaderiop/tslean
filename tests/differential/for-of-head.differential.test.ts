@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule } from "../../packages/tsir/src/index.ts"
 import { extractTypeValid } from "../../packages/front/src/extract.ts"
 import { translate } from "../../packages/translate/src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "../../packages/translate/test/support/lean-probe.ts"

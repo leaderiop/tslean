@@ -16,7 +16,7 @@
  */
 import { describe, expect, it } from "vitest"
 import { evalChain, type PChain } from "../../fixtures/apps/policy-trees.ts"
-import { evaluatePredicate, type Predicate } from "../../../qadi/packages/core/src/Predicate"
+import { evaluatePredicate, type Predicate } from "../../../qadi/packages/core/src/Predicate.ts"
 
 const OPS = ["Eq", "Neq", "Gte", "Lt"] as const
 const BOUNDS = [0, 1, 2, 3, 5]
@@ -32,17 +32,15 @@ function chainNode(op: (typeof OPS)[number], bound: number): PChain {
 
 /** Nested binary Or mirroring the chain's left-spine recursion. */
 function nestedOr(ps: Predicate[]): Predicate {
-  if (ps.length === 0) throw new Error("empty Or")
-  if (ps.length === 1) return ps[0]
   const [head, ...rest] = ps
-  return { _tag: "Or", predicates: [head, nestedOr(rest)] }
+  if (head === undefined) throw new Error("empty Or")
+  return rest.length === 0 ? head : { _tag: "Or", predicates: [head, nestedOr(rest)] }
 }
 
 /** Link nodes into the left-spine chain the corpus evaluator walks. */
 function linkChain(ns: PChain[]): PChain | undefined {
-  if (ns.length === 0) return undefined
   const [head, ...rest] = ns
-  return { ...head, left: linkChain(rest) }
+  return head === undefined ? undefined : { ...head, left: linkChain(rest) }
 }
 
 function chainToPredicate(chain: PChain[]): Predicate {

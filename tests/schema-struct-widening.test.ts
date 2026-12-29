@@ -8,7 +8,10 @@
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { describeObligation, describeSignature } from "../fixtures/apps/schema-struct-widening.ts"
+import * as Brand from "effect/Brand"
+import { describeObligation, describeSignature, type Signature } from "../fixtures/apps/schema-struct-widening.ts"
+
+const signer = Brand.nominal<Signature["signerId"]>()
 
 describe("CCR-EL-067: schema-struct-widening.ts", () => {
   it("describeObligation branches on advisory, ignoring attributes", () => {
@@ -17,11 +20,11 @@ describe("CCR-EL-067: schema-struct-widening.ts", () => {
   })
 
   it("describeSignature formats every field", () => {
-    expect(describeSignature({ signerId: "user-1", meaning: "reviewed", signerRole: "manager", signedAt: 1000 })).toBe(
-      "user-1 attested reviewed at 1000",
+    expect(describeSignature({ signerId: signer("alice"), meaning: "reviewed", signerRole: "manager", signedAt: 1000 })).toBe(
+      "alice attested reviewed at 1000",
     )
-    expect(describeSignature({ signerId: "user-2", meaning: "authored", signerRole: undefined, signedAt: 0 })).toBe(
-      "user-2 attested authored at 0",
+    expect(describeSignature({ signerId: signer("bob"), meaning: "authored", signerRole: undefined, signedAt: 0 })).toBe(
+      "bob attested authored at 0",
     )
   })
 })

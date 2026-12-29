@@ -88,7 +88,7 @@ interface DrtReport {
   readonly seed: number
   readonly casesPerFunction: number
   readonly verdict: string
-  readonly totals: { readonly cases: number; readonly agree: number; readonly outOfModel: number; readonly divergences: number; readonly flaky: number; readonly harness: number }
+  readonly totals: { readonly exported: number; readonly compared: number; readonly cases: number; readonly agree: number; readonly outOfModel: number; readonly divergences: number; readonly flaky: number; readonly harness: number }
   readonly functions: readonly FunctionRow[]
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]

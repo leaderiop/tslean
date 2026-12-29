@@ -8,7 +8,7 @@ import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { lookupBalance, transfer } from "../../fixtures/apps/ledger-service.ts"
-import { World, patch, readState } from "./SharedWorld.ts"
+import { World, patch, readState, type WorldState } from "./SharedWorld.ts"
 import { runCommand } from "../../tests/support/run-command.mjs"
 
 const LEDGER_FIXTURE = "fixtures/apps/ledger-service.ts"
@@ -19,7 +19,7 @@ const checkTransfer = (): { gate: string; invariants: Array<{ name: string; stat
   return JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
 }
 
-function describeLedger(s: { accounts: { readonly account: string; readonly balance: number }[]; transferError?: string }): string {
+function describeLedger(s: Pick<WorldState, "accounts" | "transferError">): string {
   return `ledger: ${JSON.stringify(s.accounts)} error=${s.transferError ?? "—"}`
 }
 

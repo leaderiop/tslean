@@ -34,7 +34,7 @@ import {
   join as qadiJoin,
   meet as qadiMeet,
   type SecurityLabel,
-} from "../../../qadi/packages/core/src/SecurityLabel"
+} from "../../../qadi/packages/core/src/SecurityLabel.ts"
 import { fractions } from "../support/random.ts"
 
 const SEED = 20260923
@@ -48,7 +48,8 @@ function randomLabel(rnd: () => number): SecurityLabel {
   const n = Math.floor(rnd() * 4) // 0..3 — includes the empty-compartments edge
   const compartments: string[] = []
   for (let i = 0; i < n; i++) {
-    compartments.push(ALPHABET[Math.floor(rnd() * ALPHABET.length)])
+    const at = Math.floor(rnd() * ALPHABET.length)
+    compartments.push(...ALPHABET.slice(at, at + 1))
   }
   return { level, compartments }
 }

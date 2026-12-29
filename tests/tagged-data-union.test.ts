@@ -25,6 +25,7 @@ import {
   stampSubjectId,
   tracePolicyTag,
   traceLabel,
+  type Trace,
 } from "../fixtures/apps/tagged-data-union.ts"
 
 describe("CCR-EL-073/074/075: tagged-data-union.ts", () => {
@@ -44,7 +45,7 @@ describe("CCR-EL-073/074/075: tagged-data-union.ts", () => {
   })
 
   it("traceLabel/tracePolicyTag read Trace's own fields, policyTag via X[\"_tag\"] widening", () => {
-    const t = { policyTag: "Allow", label: "root" }
+    const t: Trace = { policyTag: "Allow", label: "root" }
     expect(traceLabel(t)).toBe("root")
     expect(tracePolicyTag(t)).toBe("Allow")
   })

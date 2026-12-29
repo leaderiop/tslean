@@ -13,7 +13,7 @@
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import {
   hasCustom as realHasCustom,
   hasRelationship as realHasRelationship,
@@ -48,6 +48,7 @@ describe("INV-PILOT-010 differential: real qadi hasRelationship vs the extracted
     for (const options of RELATIONSHIP_OPTIONS) {
       const real = realHasRelationship("reportsTo", options)
       const model = modelHasRelationship("reportsTo", options)
+      assert(real._tag === "HasRelationship")
       expect(model._tag).toBe(real._tag)
       expect(model.relation).toBe(real.relation)
       expect(model.depth).toBe("depth" in real ? real.depth : undefined)
@@ -67,6 +68,7 @@ describe("INV-PILOT-010 differential: real qadi hasSignature vs the extracted mo
     for (const options of SIGNATURE_OPTIONS) {
       const real = realHasSignature("authored", options)
       const model = modelHasSignature("authored", options)
+      assert(real._tag === "HasSignature")
       expect(model._tag).toBe(real._tag)
       expect(model.meaning).toBe(real.meaning)
       expect(model.scope).toBe("scope" in real ? real.scope : undefined)
@@ -103,6 +105,7 @@ describe("INV-PILOT-012 differential: real qadi hasCustom vs the extracted model
     for (const params of CUSTOM_PARAMS) {
       const real = realHasCustom("externalCheck", params, { fields: ["a"] })
       const model = modelHasCustom("externalCheck", params, { fields: ["a"] })
+      assert(real._tag === "HasCustom")
       expect(model._tag).toBe(real._tag)
       expect(model.name).toBe(real.name)
       expect(model.params).toEqual("params" in real ? real.params : undefined)

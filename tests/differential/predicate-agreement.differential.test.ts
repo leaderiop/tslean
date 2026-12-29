@@ -29,7 +29,7 @@ import {
   type Compare,
   type CompareOp,
 } from "../../fixtures/apps/predicate-agreement.ts"
-import { evaluatePredicate } from "../../../qadi/packages/core/src/Predicate"
+import { evaluatePredicate } from "../../../qadi/packages/core/src/Predicate.ts"
 
 const OPS: CompareOp[] = ["Eq", "Neq", "Gte", "Lt"]
 const BOUNDS = [0, 1, 2, 3, 5]

@@ -16,7 +16,8 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
-import { initialPaymentState, type Accounts, type PaymentState } from "../../fixtures/apps/payment-service.ts"
+import { type Accounts } from "../../fixtures/apps/ledger-service.ts"
+import { initialPaymentState, type PaymentState } from "../../fixtures/apps/payment-service.ts"
 import { type Grants } from "../../fixtures/apps/authorization-service.ts"
 
 export interface WorldState {
@@ -31,13 +32,13 @@ export interface WorldState {
   /** Outcome of the last workflow run. */
   readonly receipt?: string
   /** Outcome of the last attempted transfer, when it failed (ledger error tag). */
-  readonly transferError?: string
+  readonly transferError?: string | undefined
   /** Authorization domain: explicit (user, permission) grant pairs (the auth app's own shape). */
   readonly grants: Grants
   /** Outcome of the last attempted authorization: success | denied. */
   readonly authOutcome?: string
   /** The typed error from the last denied authorization. */
-  readonly authError?: string
+  readonly authError?: string | undefined
   /** Operations authorized for execution — the side-effect record. */
   readonly executed: ReadonlyArray<string>
   /** Proof-gate report captured by the S12 model-oracle steps. */

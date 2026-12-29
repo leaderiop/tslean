@@ -19,7 +19,7 @@
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import { hasRole as realHasRole } from "../../../qadi/packages/core/src/Policy.ts"
 import { hasRole as modelHasRole, type FieldOptions } from "../../fixtures/apps/policy-field-options.ts"
 
@@ -32,6 +32,7 @@ describe("INV-PILOT-002 differential: real qadi hasRole vs the extracted model",
       for (const options of OPTIONS) {
         const real = realHasRole(role, options)
         const model = modelHasRole(role, options)
+        assert(real._tag === "HasRole")
         expect(model._tag).toBe(real._tag)
         expect(model.role).toBe(real.role)
         expect(model.fields).toEqual("fields" in real ? real.fields : undefined)

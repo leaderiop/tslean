@@ -13,11 +13,15 @@
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { describeRole } from "../fixtures/apps/schema-alias-widening.ts"
+import * as Brand from "effect/Brand"
+import * as Schema from "effect/Schema"
+import { describeRole, RoleName, type SubjectId } from "../fixtures/apps/schema-alias-widening.ts"
 
 describe("CCR-EL-066: schema-alias-widening.ts's describeRole", () => {
   it("formats a widened RoleName/SubjectId pair as a plain string", () => {
-    expect(describeRole("Admin", "user-1")).toBe("user-1 has role Admin")
-    expect(describeRole("", "")).toBe(" has role ")
+    const role = Schema.decodeUnknownSync(RoleName)("admin")
+    const subject = Brand.nominal<SubjectId>()
+    expect(describeRole(role, subject("user-1"))).toBe("user-1 has role admin")
+    expect(describeRole(role, subject(""))).toBe(" has role admin")
   })
 })
