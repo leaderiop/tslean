@@ -3,7 +3,7 @@ id: T-P6-646
 title: "A member that may be missing from another object is no use of a changed `Math`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-29T19:11Z
 size: S
@@ -50,3 +50,12 @@ Counted on T-P6-574: in the samples of T-P6-329, 13 of 17 refusals have only thi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T22:20Z · obj-O5 · claimed → review
+- Did: a member that can be missing from its object is a use of a changed namespace object only where something can inherit from that object. `Changes` in `built-in-writes.ts` keeps the namespace objects that can be a base (`#bases`), and `#isMember` in `changed-built-in.ts` asks for it. `Math[k](…)` stays a change of `Math`: `k` can name a function that answers another way after it, and no project that we count gains by telling them apart. CCR-EL-645.
+- Acceptance: rows with Node's answer for eleven ways to a base, `Object.create` for each of the six objects, `valueOf` under a key, `this` in code of the project and a class over `Array`; and programs in which nothing inherits, where `p?.a` and `xs[0]` are extracted. Counts on the last head: see T-P6-653, whose run holds the same test files.
+- Whole suites: in the gate.
+- Probes: one mutant for each condition, all killed; none for message texts. Not repeated on the last base; the patch is the same by range-diff.
+- Regenerated artifacts: none moved by this task.
+- Deviations: four samples of T-P6-329 stay refused: `mathNamed`, `floorDivision` and `libraryCallOpaque` name `Math`, `yieldsStar` calls a function of a package.
+- Open: none.
