@@ -68,6 +68,8 @@ const PLAIN_LIBRARY: ReadonlySet<string> = new Set(["Math", "JSON"])
 const LEADS_ON: ReadonlySet<string> = new Set(["constructor", "__proto__"])
 /** A text that names one of them, as a step of a path too: a package that gets it can read Function. */
 const ASKS_FOR_FUNCTION = /(?:^|[^\w$])(?:constructor|__proto__)(?:$|[^\w$])/
+/** The text of a file that can hold such a name: written out, or with an escape in it. */
+const MAY_ASK = /["'`][^\n]*(?:constructor|__proto__)|\\[ux]/
 /** Texts of these characters alone are no program that writes: no call, no assignment, no second word. `--` is one. */
 const A_NAME = /^(?!.*--)[A-Za-z0-9_./:@-]*$/
 /** Names in an object in place that say which text it becomes. */
@@ -221,7 +223,7 @@ export class VisibleCalls {
         if (callee.kind === SyntaxKind.SuperKeyword) return baseOf(classAround(node)).map((called) => ({ called, args }))
         const member = memberOf(callee)
         const ofPackage = this.nameOfPackage(callee) || this.madeByPackage(callee)
-        if (ofPackage && args.some((arg) => ASKS_FOR_FUNCTION.test(textIn(arg) ?? ""))) return [unknown(node)]
+        if (this.asksForFunction(node)) return [unknown(node)]
         // `find(f)` of the program itself is no member of the library.
         const library = member ?? (callee.kind === SyntaxKind.Identifier && this.facts.isGlobal(callee) ? textOf(callee) : undefined)
         // What a package does with a function that it is given is EL-COMP-007 §9's to say. A list or a promise that it made is the library's.
@@ -238,6 +240,87 @@ export class VisibleCalls {
       default:
         return []
     }
+  }
+
+  // --- a package that is asked for Function --------------------------------
+
+  /** The calls of the program that give a package the name of Function, as it stands in the source: `get(C, "constructor")`, also as a step of a
+   * path, in a list or an object, or in a `const` (T-P6-521). What the package gives back there makes code out of a text. */
+  askingForFunction(): readonly Node[] {
+    const found: Node[] = []
+    const queue: Node[] = this.files.filter((file) => MAY_ASK.test((file as unknown as { readonly text?: string }).text ?? ""))
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      if (this.asksForFunction(node)) found.push(node)
+      pushAll(queue, [...children(node)].reverse())
+    }
+    return found
+  }
+
+  private asksForFunction(node: Node): boolean {
+    if (node.kind !== SyntaxKind.CallExpression && node.kind !== SyntaxKind.NewExpression) return false
+    const { expression, arguments: args } = node as unknown as CallView
+    return (args ?? []).some((arg) => this.showsTheName(arg)) && this.comesFromPackage(expression!)
+  }
+
+  private showsTheName(value: Node): boolean {
+    const seen = new Set<Node>()
+    const queue = [value]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      const at = strip(node)
+      if (seen.has(at)) continue
+      seen.add(at)
+      const isPart = at.kind === SyntaxKind.TemplateHead || at.kind === SyntaxKind.TemplateMiddle || at.kind === SyntaxKind.TemplateTail
+      if (ASKS_FOR_FUNCTION.test((isPart ? textOf(at) : textIn(at)) ?? "")) return true
+      const view = at as unknown as Named & { readonly expression?: Node; readonly whenTrue: Node; readonly whenFalse: Node }
+      if (at.kind === SyntaxKind.ArrayLiteralExpression || at.kind === SyntaxKind.ObjectLiteralExpression) queue.push(...children(at))
+      else if (at.kind === SyntaxKind.PropertyAssignment) queue.push(view.initializer!)
+      else if (at.kind === SyntaxKind.ShorthandPropertyAssignment) queue.push(view.name!)
+      else if (at.kind === SyntaxKind.SpreadElement || at.kind === SyntaxKind.SpreadAssignment) queue.push(view.expression!)
+      else if (at.kind === SyntaxKind.ConditionalExpression) queue.push(view.whenTrue, view.whenFalse)
+      else if (at.kind === SyntaxKind.TemplateExpression || at.kind === SyntaxKind.TemplateSpan || at.kind === SyntaxKind.BinaryExpression) queue.push(...children(at))
+      else if (at.kind === SyntaxKind.Identifier) for (const declaration of this.facts.declarationsAt(at)) {
+        const { initializer } = declaration as unknown as Named
+        if (declaration.kind === SyntaxKind.VariableDeclaration && initializer !== undefined) queue.push(initializer)
+      }
+    }
+    return false
+  }
+
+  /** The value is one that a package gives, by any number of steps: a member of it, what a call of it gives, a name for one. */
+  private comesFromPackage(value: Node): boolean {
+    const seen = new Set<Node>()
+    const queue = [value]
+    for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+      const at = strip(node)
+      if (seen.has(at)) continue
+      seen.add(at)
+      const view = at as unknown as CallView
+      switch (at.kind) {
+        case SyntaxKind.PropertyAccessExpression:
+        case SyntaxKind.ElementAccessExpression:
+        case SyntaxKind.CallExpression:
+        case SyntaxKind.NewExpression:
+        case SyntaxKind.AwaitExpression:
+          // `import("pkg")`: of a file of the project too, where it hands on what a package gave it.
+          if (view.expression!.kind === SyntaxKind.ImportKeyword) return true
+          queue.push(view.expression!)
+          break
+        case SyntaxKind.TaggedTemplateExpression:
+          queue.push(view.tag!)
+          break
+        case SyntaxKind.Identifier:
+          if (this.facts.packageOf(at) !== undefined) return true
+          for (let of of this.facts.declarationsAt(at)) {
+            // `const { get } = pkg`.
+            while (of.kind === SyntaxKind.BindingElement) of = of.parent!.parent!
+            const { initializer } = of as unknown as Named
+            if (of.kind === SyntaxKind.VariableDeclaration && initializer !== undefined) queue.push(initializer)
+          }
+          break
+        default:
+      }
+    }
+    return false
   }
 
   // --- values of a package -------------------------------------------------

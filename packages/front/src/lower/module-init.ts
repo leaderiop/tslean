@@ -528,6 +528,7 @@ class ModuleInitAnalysis {
   }
   /** Where the program may build code out of a text that runs in the global scope; `verdict` finds it. */
   private builtAt: readonly Node[] = []
+  private askingPackages: readonly Node[] | undefined
   private readonly buildersFound = new Set<Node>()
   /** Every place that builds code, or loads it by a name that nobody knows; `verdict` finds them. */
   builders(): readonly Node[] {
@@ -3358,6 +3359,12 @@ class ModuleInitAnalysis {
       }
       if (universal === "scope") scopes.add(unit.rel)
       if (universal === "everywhere") for (const file of this.unitsByFile.keys()) scopes.add(file)
+    }
+    // A package that is asked for Function gives it (T-P6-521).
+    for (const at of (this.askingPackages ??= this.visibleCalls().askingForFunction())) {
+      builds.push({ unit: this.unitAround(at), at })
+      texts.push(at)
+      findsExports = true
     }
     // What is read before it has a value (T-P6-543, `load-order.ts`).
     const early = this.early()
