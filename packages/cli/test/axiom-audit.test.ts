@@ -402,10 +402,12 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
   })
 
   it("the shell prints the findings and exits as the gate always has", async () => {
+    // The audits in this process load our program as the repository compiled it; the package that the shell runs in has no such module.
+    expect(results.get("Clean")!.loaded).toBe(true)
     const clean = await shell(["Clean"], libsDir)
     expect(clean.code, `${clean.stdout}${clean.stderr}`).toBe(0)
     expect(clean.stderr).toBe("")
-    expect(clean.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms, our own program (?:compiled|read as text); clean\n$/)
+    expect(clean.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms, our own program read as text; clean\n$/)
     const red = await shell(["SkipKernel"], libsDir)
     expect(red.code).toBe(1)
     expect(red.stdout).toBe("")

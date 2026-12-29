@@ -1268,6 +1268,156 @@ partial def hiddenInValue (own leans ours : Name → Bool) (type value : Expr) :
 
 end TslShown
 
+
+namespace TslAnswers
+open Lean Meta
+
+structure World where
+  /-- The constants that can give a stop, or hide one. -/
+  stopping : NameSet
+  /-- Can a value of this type hold a stop? -/
+  holds : Expr → Bool
+  /-- And can it hold one that is no function's? A record of the program can not: no value of TypeScript is an outcome. -/
+  isOutcome : Expr → Bool
+  /-- Declared by `TsLean` or the generated library. -/
+  ours : Name → Bool
+  /-- Declared outside the toolchain. -/
+  untrusted : Name → Bool
+  /-- `TsLean.JsFault` -/
+  fault : Name
+
+/-- With the number of unfoldings that are left. -/
+abbrev Walk := StateRefT Nat MetaM
+
+def World.names (w : World) (e : Expr) : Bool := e.getUsedConstants.any w.stopping.contains
+
+/-- Nothing in `e` can stop: no constant, no variable, nothing that a function in it takes. -/
+def quiet (w : World) (e : Expr) : MetaM Bool := do
+  if w.names e then return false
+  for x in (collectFVars {} e).fvarIds do
+    if w.holds (← instantiateMVars (← x.getType)) then return false
+  return (e.find? fun
+    | .lam _ d _ _ | .forallE _ d _ _ => w.holds d
+    | _ => false).isNone
+
+/-- The definition at the head of `e`, unfolded; `none` when it is of the toolchain, no definition, or no unfolding is left. -/
+def unfolded? (w : World) (e : Expr) : Walk (Option Expr) := do
+  let .const c us := e.getAppFn | return none
+  let some (.defnInfo d) := (← getEnv).find? c | return none
+  if !w.untrusted c || (← get) == 0 then return none
+  modify (· - 1)
+  return some ((d.value.instantiateLevelParams d.levelParams us).beta e.getAppArgs)
+
+/-- Has a computation of `m` nothing but its value and an error, as in `JsResult` and `EffM`? A state may hold a stop and be written over. -/
+partial def onlyAnswers (m : Expr) : MetaM Bool := do
+  let .forallE n d _ bi ← whnf (← inferType m) | return false
+  withLocalDecl n bi d fun a => answers a (mkApp m a)
+where
+  answers (a type : Expr) : MetaM Bool := do
+    match ← whnf type with
+    | .forallE n d b bi => withLocalDecl n bi d fun x => answers a (b.instantiate1 x)
+    | .app (.const ``Option _) r =>
+      let r ← whnf r
+      return r.isAppOfArity ``Except 2 && r.appArg! == a
+    | _ => return false
+
+/-- What the toolchain has that hands a stop on: a `do` block of such a monad. -/
+def handsOn (c : Name) (args : Array Expr) : MetaM Bool := do
+  if ![``Bind.bind, ``Functor.map, ``Seq.seq, ``SeqLeft.seqLeft, ``SeqRight.seqRight].contains c then return false
+  let some m := args[0]? | return false
+  onlyAnswers m
+
+/-- Which arguments of a function of the type `type` are instances. -/
+def instances : Expr → List Bool
+  | .forallE _ _ b bi => bi.isInstImplicit :: instances b
+  | _ => []
+
+/-- `e` runs functions of the program and never looks at whether one stopped: a stop in it is a stop of `e`. -/
+partial def runs (w : World) (e : Expr) : Walk Bool := do
+  let e := e.consumeMData.headBeta
+  if ← quiet w e then return true
+  if ← isProof e then return true
+  match e with
+  | .fvar _ => return true
+  | .lam n d b bi => withLocalDecl n bi d fun x => runs w (b.instantiate1 x)
+  | .letE _ _ v b _ => runs w (b.instantiate1 v)
+  | .proj _ _ s => runs w s
+  | .const .. | .app .. =>
+    let env ← getEnv
+    let f := e.getAppFn
+    let some c := f.constName? | return (← runs w f) && (← e.getAppArgs.allM (runs w))
+    let some ci := env.find? c | return false
+    if w.untrusted c && !w.ours c && !(ci matches .ctorInfo _) then
+      let some e ← unfolded? w e | return false
+      return ← runs w e
+    let mut given := false
+    let mut asValue := false
+    for (a, i) in e.getAppArgs.toList.zip (instances ci.type ++ List.replicate e.getAppNumArgs false) do
+      if i then
+        if a.getUsedConstants.any fun n => w.untrusted n && !w.ours n then return false
+      else
+        if !(← runs w a) then return false
+        if w.holds (← inferType a) then given := true
+        if (← whnf (← inferType a)).isSort && w.isOutcome a && !(← whnf a).isForall then asValue := true
+    if !given || ci matches .ctorInfo _ || c == ``ExceptT.run || c == ``ExceptT.mk then return true
+    -- At the type of an outcome, a stop is a value like another, and may be left where it is. A function that is left has not run.
+    if asValue then return false
+    if ← handsOn c e.getAppArgs then return true
+    -- A function that is given a stop and cannot give it back has looked at it; so has whatever takes a value apart.
+    let program := match ci with
+      | .defnInfo _ | .opaqueInfo _ => !c.isInternalDetail
+      | _ => false
+    let apart := match c with
+      | .str i s => (env.find? i matches some (.inductInfo _)) && (["casesOn", "recOn", "brecOn", "binductionOn", "noConfusion"].contains s)
+      | _ => false
+    return w.ours c && program && !apart && w.holds (← inferType e)
+  | _ => return false
+
+/-- `e` is what a call gives that did not stop: a value, or an error that JavaScript throws. -/
+def answered (w : World) (e : Expr) : MetaM Bool := do
+  if !(← quiet w e) then return false
+  let e ← whnf e
+  unless e.isAppOfArity ``Option.some 2 do return false
+  let e ← whnf e.appArg!
+  if e.isAppOfArity ``Except.ok 3 then return true
+  unless e.isAppOfArity ``Except.error 3 do return false
+  return (← whnf e.appArg!).isAppOf (w.fault ++ `thrown)
+
+/-- With `claim`: when the model has the proposition `e`, Node has it. Without: when Node has it, the model has it. -/
+partial def carries (w : World) (e : Expr) (claim : Bool) : Walk Bool := do
+  let e := e.consumeMData.headBeta
+  if ← quiet w e then return true
+  match e with
+  | .forallE n d b bi =>
+    -- A function that is given and stops is none of Node: of all functions in the model more is said than of all in Node.
+    let ok ← if ← isProp d then carries w d !claim else pure (!w.names d && (claim || !w.holds d))
+    if !ok then return false
+    withLocalDecl n bi d fun x => carries w (b.instantiate1 x) claim
+  | .letE _ _ v b _ => carries w (b.instantiate1 v) claim
+  | _ =>
+    let some c := e.getAppFn.constName? | return false
+    match c, e.getAppArgs with
+    | ``Not, #[a] => carries w a !claim
+    | ``And, #[a, b] | ``Or, #[a, b] => return (← carries w a claim) && (← carries w b claim)
+    | ``Iff, #[a, b] => [(a, true), (a, false), (b, true), (b, false)].allM fun (p, side) => carries w p side
+    | ``Exists, #[t, .lam n d b bi] =>
+      if w.names t || (claim && w.holds t) then return false
+      withLocalDecl n bi d fun x => carries w (b.instantiate1 x) claim
+    | ``Ne, #[_, a, b] => if claim then return false else equal a b
+    | ``Eq, #[_, a, b] => if claim then equal a b else return false
+    | _, _ =>
+      let some e ← unfolded? w e | return false
+      carries w e claim
+where
+  equal (a b : Expr) : Walk Bool := do
+    return ((← answered w b) && (← runs w a)) || ((← answered w a) && (← runs w b))
+
+/-- Does the statement hold in Node wherever the model has it? `false`: it may not, or Lean could not follow it to its end. -/
+def holdsInNode (w : World) (statement : Expr) : MetaM Bool :=
+  tryCatchRuntimeEx (do return (← (carries w statement true).run 10000).1) fun _ => return false
+
+end TslAnswers
+
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -1577,8 +1727,8 @@ def inLibraries (env : Environment) (n : Name) : Bool :=
 fault in it? There is one in `JsResult`, the type of what a function of the program gives.
 The definitions and the fields of the types it names are followed. A function
 with any other result is total in Lean (the offsets of a time zone). `none`: a
-type on the way has no definition. -/
-partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run do
+type on the way has no definition. `follow`: the libraries whose definitions are followed. -/
+partial def canHoldStop (env : Environment) (e : Expr) (follow : Name → Bool := inLibraries env) : Option Bool := Id.run do
   let mut seen : NameSet := {}
   let mut followed := true
   let mut work := e.getUsedConstants.toList
@@ -1590,7 +1740,7 @@ partial def canHoldStop (env : Environment) (e : Expr) : Option Bool := Id.run d
       if seen.contains n then continue
       seen := seen.insert n
       if n == jsFault then return some true
-      if !inLibraries env n then continue
+      if !follow n then continue
       match env.find? n with
       | some (.defnInfo d) => work := d.value.getUsedConstants.toList ++ work
       | some (.inductInfo i) =>
@@ -1681,6 +1831,41 @@ where
   resultOf : Expr → Expr
     | .forallE _ _ b _ => resultOf b
     | t => t
+
+/-- The constants outside the toolchain that can give a stop or hide one: what `reasons` looks for, through the definitions of a proof
+library too. An inductive type of such a library may hold a claim; one of ours is only the type of a value. A function of ours
+that names `JsFault.model` hands a stop on (`tryCatch`); in a proof library, or in a statement, it is a stop. -/
+def stopping (env : Environment) (untrusted : Name → Bool) : NameSet := Id.run do
+  let stop := jsFault ++ `model
+  let mut usedBy : Std.HashMap Name (List Name) := {}
+  let mut work : List Name := [stop]
+  for (n, ci) in env.constants.toList do
+    if !untrusted n then continue
+    let ours := inLibraries env n
+    let uses := match ci with
+      | .defnInfo d => d.value.getUsedConstants
+      | .inductInfo i => if ours then #[] else i.ctors.toArray.flatMap fun c => match env.find? c with
+        | some k => k.type.getUsedConstants
+        | none => #[]
+      | _ => #[]
+    for m in uses do
+      if !(ours && m == stop) then usedBy := usedBy.insert m (n :: usedBy.getD m [])
+    let seed := match ci with
+      | .ctorInfo c => c.induct == modelError
+      | .opaqueInfo o => inGenerated env n || canHoldStop env o.type untrusted != some false
+      | .axiomInfo a => inGenerated env n || canHoldStop env a.type untrusted != some false
+      | _ => false
+    if seed then work := n :: work
+  let mut found : NameSet := {}
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if found.contains n then continue
+      found := found.insert n
+      work := usedBy.getD n [] ++ work
+  return found
 
 /-- The constants the definition of `root` uses, of the two libraries. A definition that Lean made for a declaration (`<decl>.mutual`) is
 followed; another declaration is an operation, a call of it. -/
@@ -1894,6 +2079,8 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   report s!"TSL_KERNEL {kernel.compress}"
+  let beside : Name → Bool := fun n => untrusted n && !(inLibraries env n && match env.find? n with | some (.inductInfo _) => true | _ => false)
+  let world : TslAnswers.World := { stopping := stopping env untrusted, holds := (canHoldStop env · untrusted != some false), isOutcome := (canHoldStop env · beside != some false), ours := inLibraries env, untrusted, fault := jsFault }
   let shownIn ← IO.mkRef ({} : NameMap (Array Name × Array String))
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
@@ -1925,6 +2112,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       let first := (there[at_]?.map (·.2)).getD n
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
     let stmt := ← MetaM.run' <| TslInspect.shown ci.type s!"the statement of {n}, which Lean cannot print"
+    let inNode ← limited (MetaM.run' (TslAnswers.holdsInNode world ci.type))
     let hides ← hiddenOf untrusted ours shownIn ci.type
     let whole ← if hides.isEmpty then pure Json.null
       else Json.str <$> limited (MetaM.run' <| TslShown.full ci.type s!"the statement of {n}, which Lean cannot print in full")
@@ -1938,6 +2126,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
       ("about", strs (reach env ci.type.getUsedConstants)),
+      ("inNode", Json.bool inNode),
       ("hides", Json.arr (hides.map fun h => Json.mkObj [("what", Json.str h.what), ("in", match h.within with | some c => Json.str c.toString | none => Json.null)])),
       ("full", whole),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
