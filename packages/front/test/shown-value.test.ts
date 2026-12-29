@@ -88,6 +88,10 @@ const ROWS: Readonly<Record<string, Row>> = {
   "before the test, on the left of or": [`const f = (v: any): void => { (probe(v) || typeof v !== "string") || 0 }\nf(EVIL)`, "", "?", false],
   "beside a test that is compared": [`const f = (v: any): void => { (typeof v !== "string") === probe(v) }\nf(EVIL)`, "", "?", false],
   "between two that leave": [`const f = (v: any): void => { if (typeof v !== "string") return; probe(v); if (typeof v !== "string") return }\nf("a"); f(EVIL)`, "", "text", true],
+  "behind typeof and more": [`const f = (v: any): void => { typeof v === "string" && v !== 1 && probe(v) }\nf("a"); f(EVIL)`, "", "text", true],
+  "typeof of a text that is the name": [`const f = (v: any): void => { if (typeof "v" === "string") probe(v) }\nf(EVIL)`, "", "?", false],
+  "a kind that a name holds": [`const string: any = typeof EVIL\nconst f = (v: any): void => { if (typeof v === string) probe(v) }\nf(EVIL)`, "", "?", false],
+  "after a break": [`for (const v of ["a", EVIL] as any[]) { if (typeof v !== "string") break; probe(v) }`, "", "text", true],
   "after an if that goes on": [`const f = (v: any): void => { if (typeof v !== "string") { v.w = 1 }; probe(v) }\nf(EVIL)`, "", "?", false],
   // Operands.
   "either": [`const b = Math.random() > 2`, `b ? "a" : [1]`, "text a | made list", true],
