@@ -3,7 +3,7 @@ id: T-P6-590
 title: "The reader of imports misses no import that TypeScript sees"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3-375
 claimed_at: 2026-12-29T00:49Z
 size: S
@@ -44,3 +44,16 @@ Found in the review of T-P6-520. After `export type A = number` without a semico
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T01:17Z · obj-O2 · review → done (head d2bf388bf)
+- **Did:** read both commits. The first head had five faults: no row in the gate table, the order of the endings, a value import taken for one of types when braces ran over the end of a text, an escape that ended the reader, and forms that neither the reader nor the comparison saw. All are closed in d2bf388bf. No code changed by me.
+- **Acceptance:** the row with the exported type, and the comparison over the repository and the made-up texts, are there and green. The author counted one of 1142 lists that grows, none shorter; I did not count again. The last criterion is left to the sentinel.
+- **Tree:** 9d1f848d2ab1424d31d2f62299b6e85b8e724235
+- **Probes:** 19 texts with unusual gaps, brackets and escapes, and texts or comments that open an import of types: each read rightly, or as one of values. Four long inputs (60,000 names, 20,000 open imports, 20,000 brackets): 2 ms at the most.
+- **Gate table:** accepted as an exception with its reason: a source with a form that no made-up text has is found by the full check, not by the gate.
+- **Mutants:** ten by hand on 7a926ec15; two of the five that stayed green asked for rows, which are there now (the author saw them red), three are harmless.
+- **Commands:** import-reader, test-record, declared-inputs, vitest-projects, gate-readers: 246 of 246 on d2bf388bf.
+- **Not run:** whole suites, `pnpm check`.
+- **Valid for:** one move, if `git range-diff` shows only "=".
+- **Baseline-only:** none. **Regenerated artifacts:** none. **Flakes:** none seen.
+- **Next:** the gate of ae1bee9ebdd48c5d7. Every key of the test reuse changes once.
