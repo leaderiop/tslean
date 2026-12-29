@@ -22,6 +22,7 @@ touches:
   - "packages/cli/src/pipeline/oracle-build.ts"
   - "packages/cli/src/pipeline/steps.ts"
   - "packages/cli/test/lean-compiled-files.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/cli/test/oracle-is-what-its-build-made.test.ts"
   - "scripts/check-lean-axioms.mjs"
   - "scripts/check-lean-seam.mjs"
