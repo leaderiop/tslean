@@ -24,6 +24,9 @@ touches:
   - "packages/tsir/src/builtins/throws.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/gate-table.test.ts"
+  - "packages/front/test/support/throw-rules.ts"
+  - "packages/front/test/throw-free-rules.test.ts"
+  - "packages/translate/test/support/recorded-programs.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
