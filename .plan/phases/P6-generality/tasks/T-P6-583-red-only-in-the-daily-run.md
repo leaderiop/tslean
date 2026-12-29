@@ -12,7 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/test-reuse.mjs"
-  - "tests/test-reuse-commands.test.ts"
+  - "tests/test-reuse.test.ts"
 kpis: []
 adrs: []
 evidence: []
