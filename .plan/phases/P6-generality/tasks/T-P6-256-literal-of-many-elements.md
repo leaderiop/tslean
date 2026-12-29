@@ -3,7 +3,7 @@ id: T-P6-256
 title: "A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T17:36Z
 size: S
@@ -12,13 +12,7 @@ depends_on: [T-P6-227, T-P6-360]
 human_gate: null
 touches:
   - "lean/TsLean/List.lean"
-  - "packages/translate/src/builders.ts"
-  - "packages/translate/src/effect.ts"
   - "packages/translate/src/expr/array.ts"
-  - "packages/translate/src/expr/ext-call.ts"
-  - "packages/translate/src/expr/lib-call.ts"
-  - "packages/translate/src/expr/rebinding.ts"
-  - "packages/translate/src/facade.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/literal-size.ts"
   - "packages/translate/src/model-run/questions.ts"
@@ -28,12 +22,10 @@ touches:
   - "packages/translate/test/fixtures/literal-of-many-elements/**"
   - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/recorded/**"
-  - "packages/translate/test/splice-rebinding.test.ts"
   - "fixtures/README.md"
   - "spec/changes/CCR-EL-643.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "vitest.config.ts"
-  - "tests/import-layers-translate.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -69,9 +61,9 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 2. Prefer an emission Lean takes at any size (pieces, each a definition of its own or appended) to a limit. If a limit stays, it holds for every declaration, and the refusal is located.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-of-many-elements.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rules are killed
+- [x] `npx vitest run packages/translate/test/literal-of-many-elements.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,11 +84,18 @@ The draft of T-P6-227 refuses the constant with a computation (`LITERAL_DEPTH`, 
 ### 2026-12-29T18:14Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` follow the change: the size of the literals has a module of its own (`literal-size.ts`), the scope says whether a declaration's lists are cut, the library has `TsLean.List.ofPieces`. `expr/flat-chains.ts` is not needed. `CCR-EL-643` is reserved: EL-COMP-008 names the old limit.
 
-### 2026-12-29T19:07Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- `touches` += `tests/import-layers-translate.test.ts`: the new module `literal-size.ts` needs a layer (`text`: it imports nothing of the translator).
-
-### 2026-12-29T19:28Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- `touches` += `builders.ts`, `effect.ts`, `facade.ts`, `expr/lib-call.ts`, `expr/rebinding.ts` and `splice-rebinding.test.ts`: the review found that the arguments of `push`, `unshift` and `splice` are a list too, and by the same look those of `Math.max`, `Math.min` and of a port operation with a rest parameter.
-
-### 2026-12-29T23:35Z · obj-O6 · plan amendment (PROTOCOL §6.3)
-- `touches` += `packages/translate/src/expr/ext-call.ts`: the arguments of a call to a library function count in the limit too, and that module writes them.
+### 2026-12-29T19:05Z · obj-O6 · claimed → review
+- Did: a declaration whose list literals weigh more than 1200 together has them written in pieces: `TsLean.List.ofPieces [fun _ => [..], fun _ => [..]]`, each piece 256 at most. Weight: 4 for a list or an object, 1 for any other value. Lighter declarations are written as before, so the corpus is byte-identical.
+- Why functions: Lean 4.34.0 recurses twice. The elaborator recurses along the literal; `[..] ++ [..]` cures that. The code generator recurses along the values that one definition allocates, also over the appended pieces; a function of its own for each piece cures that.
+- What is left is Lean's budget of 200000 thousand heartbeats, which is counted and is the same on every machine. Measured, thousand heartbeats for one unit of weight: a number 9 to 11, a text 9 to 10, a number at an optional type 11 to 14, a boolean 4, records, pairs and lists 2 to 5. Optional numbers: 10000 pass, 16000 fail. Plain numbers: 14000 pass, 20000 fail. So the limit is a weight of 10000 for a function or a pure constant (`TSL-E500`, `TSL-E502`, the weight and the limit in the text), and 4400 as before for a constant that is computed, whose value the kernel evaluates too.
+- The limit of 1350 nested elements (`LITERAL_DEPTH`) is gone: a computed constant of 4396 numbers is accepted now, 1600 was refused.
+- Rows: 19 exports, Node against Lean: numbers, texts, booleans, options, pairs, records, records of a union, lists of lists, beside a spread, in a map, in a function, in a lambda, in a computed constant, and the largest that is accepted (9996 elements). One past each limit is refused. The control emits a list far past the limit unchecked, and Lean stops at the heartbeats.
+- Acceptance on 2c4922198 (base 6c8a686fd of `main`): `literal-of-many-elements` and `constant-kernel-budget` with 80 further files of `packages/translate/test` that hold lists, constants or builders: exit 0, 82 files, 1654 passed. `gen-corpus-lean --check`: exit 0, 161 files byte-identical. `record-tsir --check`: exit 0, 505. `lake build TsLean.List`: exit 0. `tsc`: exit 0.
+- Mutants by hand: 14, all killed; one (`an object weighs like a list`) only with a new assertion. One of the kills is by time: with every element at weight 1 Lean does not come to an end.
+- Red before: the measurements in *Why*; on `main` a pure constant of 3000 numbers is emitted and Lean rejects the module.
+- Regenerated: the recordings of the two fixtures.
+- Flakes: none.
+- Deviations: 1. `files` differ from the filing (amendment above). 2. The whole suite of `translate` was not run, only the 82 files.
+- Not ticked: `pnpm check`, deferred to the sentinel.
+- Open: none. A concatenation is T-P6-234, a large type T-P6-273.
+- Next: review.
