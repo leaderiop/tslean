@@ -105,9 +105,16 @@ describe("where the translator uses it", () => {
     ["a key of a map in a list", { k: "array", elem: { k: "map", key: UNKNOWN_TYPE, value: NUM }, readonly: true } as TsirType],
     ["a set as a map's value", { k: "map", key: STR, value: { k: "set", elem: UNKNOWN_TYPE } } as TsirType],
     ["an argument of a library type", { k: "lib", model: "pkg:some/Lib#Value", args: [UNKNOWN_TYPE] } as unknown as TsirType],
-    ["the result of a function", { k: "fn", params: [], result: UNKNOWN_TYPE, throws: null } as TsirType],
+    ["the result of a function in a list", { k: "array", elem: { k: "fn", params: [], result: UNKNOWN_TYPE, throws: null }, readonly: true } as TsirType],
   ])("%s has no codec, by name", (_name, type) => {
     expect(emitted(type)).toMatchObject({ refused: UNKNOWN_NO_CODEC, thrown: `TSL-E509 ${UNKNOWN_NO_CODEC}` })
+  })
+
+  it("a parameter that is a function that gives one: a request holds its answer (T-P6-610), and the function itself has no codec where it is thrown", () => {
+    const { refused, oracle, thrown } = emitted({ k: "fn", params: [], result: UNKNOWN_TYPE, throws: null } as TsirType)
+    expect(refused).toBeNull()
+    expect(oracle).toContain(`${O}.decUnknown a0`)
+    expect(thrown).toBe(`TSL-E509 ${UNKNOWN_NO_CODEC}`)
   })
 
   it("a record and a union that hold one have the typed codec and no structural encoder", () => {

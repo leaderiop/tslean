@@ -3,6 +3,7 @@ import type { TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { FORM_REFUSALS, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { DATE_NO_CODEC, EFFECT_NO_CODEC, REGEXP_NO_CODEC, UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
+import type { OracleCallback } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -42,8 +43,12 @@ interface Verdicts {
   readonly thrown: string | null
 }
 
+/** A parameter that is itself a function has an entry (T-P6-610): a request holds its answers. What it gives must have a codec, as before. What it takes
+ * and what it throws need none: an argument without a codec decides nothing, and the function that is handed in never throws. */
+const ANSWERED: ReadonlySet<string> = new Set(["a function's parameter", "a function's thrown type"])
+
 /** The refusal of `type` at each position, `null` where it is encoded. */
-function verdicts(type: TsirType, types: readonly TsirTypeDecl[] = []): Verdicts & { readonly text: string } {
+function verdicts(type: TsirType, types: readonly TsirTypeDecl[] = []): Verdicts & { readonly text: string; readonly takes?: OracleCallback["takes"] | undefined } {
   const translation = translate([moduleOf(PATH, {
     types,
     functions: [
@@ -61,6 +66,8 @@ function verdicts(type: TsirType, types: readonly TsirTypeDecl[] = []): Verdicts
     result: oracle.get("give")!,
     thrown: raise.status === "emitted" ? null : raise.detail,
     text: translation.files[translation.modules.get(PATH)!.file]!,
+    // Of a parameter that is a function: the types of its arguments, `null` for one without a codec.
+    takes: translation.oracle.find((e) => e.name === "take")!.callbacks?.[0]!.takes,
   }
 }
 
@@ -107,8 +114,10 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
 
     for (const [position, inside] of [...HOLDERS, ...FN_HOLDERS]) {
       it(`${name}: inside ${position}`, () => {
-        const { text: _text, ...got } = verdicts(inside(type))
-        expect(got).toEqual(everywhere(why))
+        const { text: _text, takes, ...got } = verdicts(inside(type))
+        expect(got).toEqual(ANSWERED.has(position) ? { ...everywhere(why), parameter: null } : everywhere(why))
+        // The report says that the argument is not compared (`notComparedOf`).
+        if (position === "a function's parameter") expect(takes).toEqual([NUM, null])
       })
     }
 
@@ -154,8 +163,10 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     for (const [position, inside] of [["alone", (type: TsirType) => type] as const, ...HOLDERS, ...FN_HOLDERS]) {
       const reached = position === "alone" || REACHED.has(position)
       it(position, () => {
-        const { text: _text, ...got } = verdicts(inside(UNKNOWN_TYPE))
-        expect(got).toEqual(reached ? { parameter: null, result: null, thrown: UNKNOWN_THROWN } : everywhere(UNKNOWN_NO_CODEC))
+        const { text: _text, takes: _takes, ...got } = verdicts(inside(UNKNOWN_TYPE))
+        // A function that is handed in may also give one: its answers are values of the request.
+        const answered = position.startsWith("a function's ")
+        expect(got).toEqual(reached ? { parameter: null, result: null, thrown: UNKNOWN_THROWN } : { ...everywhere(UNKNOWN_NO_CODEC), ...(answered ? { parameter: null } : {}) })
       })
     }
 
@@ -183,7 +194,11 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     const { text: _text, ...big } = verdicts({ k: "bigint" } as TsirType)
     expect(big).toEqual(everywhere(FORM_REFUSALS.bigint))
     // A function type that throws nothing (`throws: null`) and holds no carrier.
-    const { text: _fn, ...fn } = verdicts(fnOf([NUM], NUM, null))
-    expect(fn).toEqual(everywhere(FORM_REFUSALS.fn))
+    const { text: _fn, takes, ...fn } = verdicts(fnOf([NUM], NUM, null))
+    expect(fn).toEqual({ ...everywhere(FORM_REFUSALS.fn), parameter: null })
+    expect(takes).toEqual([NUM])
+    // Inside another value a function has no form, at a parameter as elsewhere.
+    const { text: _list, ...list } = verdicts(arrayOf(fnOf([NUM], NUM, null)))
+    expect(list).toEqual(everywhere(FORM_REFUSALS.fn))
   })
 })

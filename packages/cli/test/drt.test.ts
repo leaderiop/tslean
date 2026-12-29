@@ -355,7 +355,8 @@ describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
     const refusals: readonly TsirType[] = [
       { k: "bigint" },
       { k: "null" },
-      { k: "fn", params: [], result: { k: "num" }, throws: null },
+      // A parameter that is a function itself is drawn (T-P6-610); the next row shows it. Inside a value it has no form.
+      { k: "array", elem: { k: "fn", params: [], result: { k: "num" }, throws: null }, readonly: true },
       { k: "option", some: { k: "num" }, none: "null" },
       { k: "array", elem: { k: "bigint" }, readonly: true },
       { k: "tuple", elems: [{ k: "num" }, { k: "fn", params: [], result: { k: "num" }, throws: null }], readonly: true },
@@ -381,6 +382,39 @@ describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
       }
     }
     expect(equal, "entries compared byte for byte").toBeGreaterThan(100)
+  })
+
+  it("a first parameter that is itself a function is drawn, and the oracle entry reads what is drawn (T-P6-610; `drt-blind-spots.test.ts` runs such functions in Node and in Lean)", () => {
+    const replacement: TsirType = { k: "fn", params: [], result: { k: "num" }, throws: null }
+    const patched = modules.map((m) => ({
+      ...m,
+      functions: m.functions.map((f) => (f.params.length === 0 ? f : { ...f, params: [{ ...f.params[0]!, type: replacement }, ...f.params.slice(1)] })),
+    }))
+    const { functions: fns, codec: c, literals: pools } = corpusFunctions(patched, join(REPO, "fixtures"))
+    const effectful = new Set(modules.flatMap((m) => m.functions).filter((f) => f.result.k === "lib" && f.result.model === "pkg:effect/Effect#Effect").map((f) => f.id as string))
+    const expected = (c.form(replacement) as { refused: string }).refused
+    let drawn = 0
+    let effects = 0
+    // A body that used the parameter as what it was is refused by the translator before any parameter; nothing runs it.
+    for (const fn of fns.filter((f) => f.kind === "function" && f.params.length > 0 && !(f.refused !== null && TRANSLATOR_REFUSED.test(f.refused)))) {
+      // Another parameter without a form refuses the entry, as in the rows above.
+      if (fn.params.slice(1).some((p) => "refused" in c.form(p))) continue
+      const draw = () => caseArbitrary(fn, c, pools.get(fn.module))
+      if (effectful.has(fn.key)) {
+        // The entry of an Effect function takes its arguments as they are declared: it still refuses, on both sides.
+        expect(fn.refused, fn.key).toBe(expected)
+        expect(draw, fn.key).toThrow(TslValueError)
+        effects += 1
+        continue
+      }
+      expect(fn.refused, fn.key).toBeNull()
+      expect(fn.callbacks?.map((k) => k.param), fn.key).toContain(0)
+      expect(draw, fn.key).not.toThrow()
+      drawn += 1
+    }
+    console.log(`[drt] a function as first parameter: ${drawn} declarations drawn, ${effects} Effect functions refused`)
+    expect(effects).toBeGreaterThan(0)
+    expect(drawn).toBeGreaterThan(20)
   })
 
   it("a raw first parameter (library model, opaque) has no generator for a raw position", () => {
