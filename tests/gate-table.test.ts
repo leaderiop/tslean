@@ -63,9 +63,9 @@ describe("the table (T-P6-385)", () => {
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
       expect(rows.length, step).toBe(1)
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
-      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR.
+      // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR, the command line or the Lean library.
       if (step.startsWith("88") || step.startsWith("89")) {
-        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/(?!front|tsir|translate)\w+\/src|lean)\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
+        expect(left.filter((file) => !(step.startsWith("88") ? /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean\/(?:Lib\/|[^/]+\.lean$)))\// : /^(?:packages\/(?!front|translate)\w+\/src|lean)\//).test(file)), step).toEqual([])
         expect(rows[0]!.why, step).toContain("sentinel")
         continue
       }
@@ -127,9 +127,9 @@ describe("the table (T-P6-385)", () => {
     for (const file of ["docs/cli.md", "packages/front/test/a.test.ts"]) expect(names(file), file).not.toContain("generality-proofs")
   })
 
-  it("the census of the foreign projects is asked for by the front end, the TSIR and the translator, not by a document (T-P6-613)", () => {
-    for (const file of ["packages/front/src/extract.ts", "packages/tsir/src/schema.ts", "packages/translate/src/convert.ts"]) expect(names(file), file).toContain("generality-census")
-    for (const file of ["docs/cli.md", "packages/front/test/a.test.ts"]) expect(names(file), file).not.toContain("generality-census")
+  it("the census of the foreign projects is asked for by each package that it runs and by the Lean library, not by a document (T-P6-613)", () => {
+    for (const file of ["packages/front/src/extract.ts", "packages/tsir/src/schema.ts", "packages/translate/src/convert.ts", "packages/cli/src/tsl-c3.ts", "lean/TsLean/Result.lean"]) expect(names(file), file).toContain("generality-census")
+    for (const file of ["docs/cli.md", "packages/front/test/a.test.ts", "lean/TsLean/Tests/Value.lean"]) expect(names(file), file).not.toContain("generality-census")
   })
 
   it("a changed test file starts the rows that hold a list against the test files (red 987b2fbe8, T-P6-494)", () => {
