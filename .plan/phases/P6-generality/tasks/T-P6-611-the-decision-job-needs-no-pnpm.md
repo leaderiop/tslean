@@ -38,7 +38,7 @@ So nothing went unchecked, but no push was shorter, and each has one red job mor
 ## Acceptance criteria
 - [x] The row is red on the workflow of today
 - [x] Both jobs played in fresh clones with Node 22.22.0
-- [ ] The first plan push after the landing is looked at on GitHub, with its time
+- [x] The first plan push after the landing is looked at on GitHub, with its time: run 52506094513 (fcd21ecbf, task files only), 62 s; `scope` and "plan checks only" green, the whole check skipped
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
