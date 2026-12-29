@@ -230,6 +230,9 @@ async function runCheck({ name, check, commands }) {
   return moved ? "moved" : full ? null : ok
 }
 
+/** What a green check says that it leaves to the check of main (scripts/tests-of-packages.mjs), from its log. */
+const leftIn = ({ name }) => (existsSync(fileOf(name, "log")) ? readFileSync(fileOf(name, "log"), "utf8").split("\n").filter((line) => line.startsWith("LEFT TO THE CHECK OF MAIN")) : [])
+
 /**
  * At a time, of the checks that wait in the queue of heavy.mjs, and again of the others, which would stand idle behind them. The queue has
  * three places for suites: with more, one gate would stand there ahead of everybody who comes later.
@@ -402,7 +405,7 @@ async function judge(values) {
   }
   const ok = await runAll(open.filter(({ later }) => !later))
   say(ok ? `GREEN: ${jobs.length} checks on tree ${treeNow().slice(0, 9)}` : "RED: a check above is red, and the later ones did not run")
-  if (ok) leftToTheSentinel(paths, jobs).forEach(say)
+  if (ok) [...leftToTheSentinel(paths, jobs), ...jobs.flatMap(leftIn)].forEach(say)
   return ok
 }
 

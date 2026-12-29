@@ -457,8 +457,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     modules = made
     log(`test-reuse: ${made.files.size} modules translated once for all, in ${made.ms}ms`)
   }
-  // The longest first, so that none is left running at the end.
-  todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
+  // Those that a gate leaves to the check of main go first, so that main is red early (T-P6-668); then the longest, so that none is left running at the end.
+  todo.sort((a, b) => Number(inView(b.file)) - Number(inView(a.file)) || (a.ms === b.ms ? 0 : b.ms - a.ms))
   const saying = setInterval(() => {
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)

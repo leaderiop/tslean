@@ -501,9 +501,15 @@ export const CHECKS = [
     run: [queued(vitest("features/"))], why: "The scenarios themselves changed.",
   },
   {
-    name: "script-tests", seconds: 120, builds: true, when: ["scripts/", "tests/", "stryker.config*"], reads: CODE,
-    run: ({ paths, everything }) => [["node", "scripts/run-check.mjs", "--tests-only", ...(everything ? ["tests/"] : withKnownFailures(runnable([...paths, ...testsNaming(paths.filter((file) => !file.endsWith(".test.ts")))])))]],
-    why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Under the list of known failures and with the records of the full check: a file that was green with every input it has now does not run.",
+    name: "script-tests", seconds: 120, builds: true, when: ["scripts/", "tests/", "stryker.config*", ...SOURCES, "packages/*/test/"], reads: CODE,
+    run: ({ paths, everything }) => {
+      if (everything) return [["node", "scripts/run-check.mjs", "--tests-only", "tests/"]]
+      const packages = paths.filter((file) => file.startsWith("packages/"))
+      const own = paths.filter((file) => !file.startsWith("packages/"))
+      const files = own.length === 0 ? [] : [...own, ...testsNaming(own.filter((file) => !file.endsWith(".test.ts")))]
+      return [["node", ...(packages.length === 0 ? ["scripts/run-check.mjs"] : ["scripts/tests-of-packages.mjs", ...packages]), "--tests-only", ...withKnownFailures(runnable(files))]]
+    },
+    why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Of a change under packages/ the tests of tests/ that read it, by their records (T-P6-668). Under the list of known failures and with the records of the full check: a file that was green with every input it has now does not run.",
   },
   {
     name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts"], reads: ["packages/", "lean/", "tests/"],

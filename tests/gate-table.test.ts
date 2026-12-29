@@ -170,7 +170,7 @@ describe("the table (T-P6-385)", () => {
     expect(withCli).toContain("cli-suite")
     expect(withCli).not.toContain("digest")
     expect(withCli).not.toContain("cli-pins")
-    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "test-lists", "gate-readers", "tests-of-the-reuse", "smt-suite"])
+    expect(names("packages/smt/test/a.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "smt-suite", "script-tests"])
   })
 
   it("a check whose step builds what lean-build leaves out is marked: two such never build at once (T-P6-499)", () => {
@@ -189,7 +189,7 @@ describe("the table (T-P6-385)", () => {
   }
 
   it("a changed test file runs the suite of its package; any change of code starts a green suite again, one of the plan does not", () => {
-    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite"])
+    expect(names("packages/cli/test/report.test.ts")).toEqual([...FIRST, "test-lists", "lean-build", "gate-readers", "tests-of-the-reuse", "cli-suite", "script-tests"])
     const suites = CHECKS.filter(({ name }) => name.endsWith("-suite"))
     expect(suites.length).toBe(6)
     for (const suite of suites) expect(affecting(suite, ["tests/a.test.ts", ".plan/TRACKER.md"]), suite.name).toEqual(["tests/a.test.ts"])
@@ -289,6 +289,19 @@ describe("the table (T-P6-385)", () => {
     expect(commandsOf("script-tests", "scripts/check-plan.mjs", "pnpm-lock.yaml")[0]!.at(-1)).toBe("tests/")
     // What the row runs is what the change edits, also when everything runs.
     expect(commandsOf("changed-steps", "scripts/check-steps/87-mutation-demo-copy.mjs", "pnpm-lock.yaml").flat()).toContain("87-mutation-demo-copy")
+  })
+
+  it("a change of code under packages/ asks for the tests of tests/ that read it, and a scripts path beside it for those that name it (T-P6-668)", () => {
+    const [source, helper] = ["packages/front/src/extract.ts", "packages/drt/test/support/a.ts"]
+    const [[...run]] = commandsOf("script-tests", source, helper) as [readonly string[]]
+    expect(run.slice(0, 5)).toEqual(["node", "scripts/tests-of-packages.mjs", source, helper, "--tests-only"])
+    expect(run).not.toContain("tests/check-dod-table.test.ts")
+    const [[...both]] = commandsOf("script-tests", source, "scripts/check-plan.mjs") as [readonly string[]]
+    expect(both.slice(0, 4)).toEqual(["node", "scripts/tests-of-packages.mjs", source, "--tests-only"])
+    expect(both).toEqual(expect.arrayContaining(["tests/check-plan.test.ts", "tests/check-dod-table.test.ts"]))
+    for (const file of [source, helper, "packages/smt/src/new.ts"]) expect(names(file), file).toContain("script-tests")
+    // A package that nobody has looked at, and what sets one up, still ask for everything.
+    for (const file of ["packages/new/src/a.ts", "packages/front/package.json"]) expect(unknownPaths([file]), file).toEqual([file])
   })
 
   it("a change of what starts Lean for every package runs the suites that go through it (290 test files read it)", () => {

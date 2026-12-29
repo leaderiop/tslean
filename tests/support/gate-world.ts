@@ -39,6 +39,7 @@ const slow = existsSync(process.env.GATE_NOTES + "/slow")
 if (slow && name === "a") spawn(process.execPath, ["-e", "const wait = () => setTimeout(() => (fs.existsSync(process.env.GATE_NOTES + '/hold-a') ? wait() : fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n')), 500); wait()"], { stdio: "ignore" })
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
+if (name === "a") console.log("LEFT TO THE CHECK OF MAIN, a.test.ts")
 if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
 while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
 const waits = process.env.GATE_NOTES + "/after-" + name

@@ -608,6 +608,7 @@ export const SPAWNING_TESTS = [
   "tests/last-words.test.ts",
   "tests/test-reuse-during.test.ts",
   "tests/test-reuse-modules.test.ts",
+  "tests/tests-of-packages.test.ts",
   "tests/suite-record.test.ts",
   "tests/test-time-budget.test.ts",
   "tests/tsl-census-e2e.test.ts",

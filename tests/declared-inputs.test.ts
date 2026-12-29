@@ -140,6 +140,12 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(shape(await start(leaf)).vitest).toEqual([LEAF])
   })
 
+  it("runs before every other test file: a gate leaves it to the check of main (T-P6-668)", async () => {
+    await start({ jobs: 1, select: (file: string) => file === DATA || file === LEAF, declared: { [LEAF]: list(FIXTURES) } } as never)
+    // In the order of their names it would be the second.
+    expect(out.filter((line) => line.startsWith(" \u2713 ")).map((line) => line.split(" ")[3])).toEqual([LEAF, DATA])
+  })
+
   it("has the setup files of the settings, with what they import, and no declaration names them (T-P6-519)", async () => {
     const config = readFileSync(path.join(root, "vitest.config.ts"), "utf8")
     const projects = config.split("exclude: []")

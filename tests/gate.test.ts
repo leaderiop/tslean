@@ -253,6 +253,16 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate().out).toMatch(/GREEN[^\n]*\n[^\n]*NOT RUN HERE/)
   })
 
+  it("says at the end what a check left to the check of main, also when that check is kept, and not after a red gate (T-P6-668)", () => {
+    const { dir, gate } = world({ "a/x": "1", "b/x": "1" })
+    writeFileSync(path.join(dir, "red-b"), "")
+    const red = gate()
+    expect(red.status).toBe(1)
+    expect(red.out).not.toContain("LEFT TO THE CHECK OF MAIN")
+    rmSync(path.join(dir, "red-b"))
+    for (const _run of ["after the red one", "all kept"]) expect(gate().out).toMatch(/GREEN[^\n]*\n(?:gate: NOT RUN[^\n]*\n)?gate: LEFT TO THE CHECK OF MAIN, a\.test\.ts\n/)
+  })
+
   it("runs from a folder of the worktree as from its root", () => {
     const { dir, work } = world()
     const there = spawnSync("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), encoding: "utf8", env: { ...process.env, GATE_NOTES: dir } })
