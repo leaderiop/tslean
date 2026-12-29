@@ -52,7 +52,7 @@ A mount anywhere in a test means today: no key. So kept-library, lean-wall, modu
 - [x] The mounts are read at each stopped call. The path of `execve`, the interpreter of a script and the loader are translated too — `tests/test-record.test.ts`, "a folder on the path where a tmpfs was before", "the interpreter of a script, that of an interpreter, and the loader of a program are inputs"; read again when the kernel says that they changed, see the entry
 - [x] The five tests, twice in a row: the second run takes all five from their records; after a change of `wall.ts` all five run — 5 reused in the second pass; after the change none. One row of `lean-wall` can have no key and has a file of its own, see the entry
 - [x] The cost for a test that starts no such program is measured — see the entry
-- [x] Hand-applied mutants of each new branch are killed, in the closed box where they end processes — 31, 28 killed, 3 written down in the entry; none ends a process
+- [x] Hand-applied mutants of each new branch are killed, in the closed box where they end processes — see the two entries; none ends a process
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -76,3 +76,25 @@ The general rule: a path of a program with mounts of its own goes on the list on
 - **Base:** main at f9a76f12b and T-P6-472 at ba80e0d5c, which has to land first.
 - **Not shown:** AArch64; another kernel than that of this machine.
 - **For the reviewer:** a path that is written down as another file than the one that was read, above all. I would try `place_of_file` first, then `walk` against links that change, then `lost`.
+
+### 2026-12-29T05:00Z · obj-O1 · review, second round
+The code is that of 64d0b360b, on which every result below was taken. After it came only rows (83f4834a4 and the commit after it) and this entry.
+
+- **The four findings of af5dd0310fcfda82d are repaired,** each with a row that was red before:
+  - A path through `/proc/<pid>/fd`, `cwd` or `root` of a program with other mounts was read in the mounts of the one that asked, so another file could be written down. Now it costs the key. `/proc/self`, `/proc/thread-self` and `/dev/fd` mean the program itself and are followed.
+  - The links on the paths of mount calls were not on the list. Each path of a call that is looked at now goes through one table, with its links.
+  - `open_tree_attr` was not known. It is looked at like `open_tree`; `mount_setattr` and `fspick` cost the key.
+  - A script that is started as an open file, through `/proc/self/fd`: its interpreter is an input now.
+- **A hole in the exception for mounts, found in the second look:** a call that mounts on a place that nobody can name passed too easily. It passes only where a mount of the program's own table is there already, or where the kernel refused the look.
+- **The two rows he asked for at the end:** a mounted file that is gone, on a tmpfs that is here too, and a script that is started through `/proc/thread-self`. Each is red without its line of the tracer.
+- **The five tests twice:** the second pass took all five from their records, 1039 s one by one at a load of about 55. `lean-wall-reach` ran, as intended: 78 s in vitest.
+- **The files that reach the recorder and those of §9.2:** 1450 of 1450 tests in 21 files.
+- **Mutants:** 50 on the tracer, 48 killed. m30 and m35 of the first round are still alive; they only take a key away. m5, m16 and m23 are not in the list any more, since their lines changed. In the first pass two others were alive too: the lines of `pivot_root` and of `open_tree_attr` in the table of paths. Without them a link on such a path would not be written down. The row about these calls now tells their paths apart, and both are killed.
+- **`prove`:** module-isolation, statement-assumptions and lean-wall ran once more with every file spoiled that their records do not name, more than 7000 each: the same results.
+- **Quick groups and types:** source-readers, guards, static-steps and source-rows are green, and so is `npm run typecheck:packages`.
+
+Known, and not repaired here:
+- `test -e a/none/../one.txt` does not write down `a/none`, and a write through a committed link (`a/out -> ../out`) does not write down the link. Both are so on main, with a wall or without.
+- `map_files` of `/proc` has no row. The reviewer tried it by hand: no key.
+- A program whose memory cannot be read gives no key, with a reason of its own (`?`).
+- **For T-P6-520:** its `loads(tid, real)` must be called in `leave_there` too, with the translated place. Whoever lands second does it.
