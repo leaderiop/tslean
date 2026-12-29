@@ -175,9 +175,9 @@ The TS decoder (`fromJson`) validates references but returns the envelope
 The Lean decoder returns the resolved root directly (its documented
 behaviour), so a Lean encoder never emits an envelope.
 
-The DRT generators never draw a shared reference (§8.7): the envelope is a
-form of the encoding, pinned by the golden corpus (§6), not a shape of the
-generated inputs.
+No request of the DRT holds the envelope: a drawn input is a tree, and which of
+its objects are one object is a matter of the Node call (§8.7). The envelope is a
+form of the encoding, pinned by the golden corpus (§6).
 
 **How a value stands in a report (T-P6-448).** `ts-lean analyze` and `ts-lean drt`
 write values through one function (`reportedValue`, `@ts-lean/tsir`), the same for
@@ -1077,14 +1077,14 @@ in which order or on how many lanes. The report `<profile>.json`
 (`tsl-drt-report/2`) states the TSIR it tested (`modules`, below), the seed,
 cases per declaration, the per-declaration counts (cases, distinct inputs, agreeing `ok` and `throw`,
 of these the cases where a value at a place of type `void` was not compared, `dropped`, absent for 0,
-outside by reason, the out-of-model ratio, divergences, harness failures),
+outside by reason, the out-of-model ratio, divergences, harness failures, and `situations`: for each situation of §8.7 the
+cases in it and how many of those are outside the model; `totals.situations` has a line for every situation, with 0 where no case was in it),
 the declarations not run (each with its reason and whether it is `exported`), warnings (an out-of-model ratio above 50 %, or
 nothing compared) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
 compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
-T-P6-315; "argument aliasing", since the
-inputs are trees; "function-typed parameters", since such a declaration is
+T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; ""function-typed parameters", since such a declaration is
 not run, §8.7; "class members are not run on their own", §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain
@@ -1345,24 +1345,27 @@ failure, §8.1):
   that declaration, since either would replace a schema-drawn value by one the
   schema never produced. A declaration whose domains all failed to load draws
   as every other declaration does.
-- **Trees, and no function values.** Every case is a tree: no object is
-  reachable twice, across parameters, fields, elements and map values (a
-  tie copies a structure, never shares it). No shared reference is drawn,
-  because under EL-COMP-007 a runnable declaration cannot observe argument
-  aliasing within its contract: an extracted declaration writes no
-  parameter (`TSL-E313`, `TSL-E314`, `TSL-E300`, `TSL-E301`, `TSL-E307`),
-  identity on non-primitive operands is refused (`TSL-E303`, `TSL-E304`),
-  and a backward declaration's written parameter is uniquely owned by its
-  caller precondition (R-UniqueParam), so an aliased argument there is
-  outside its contract. Those refusals are static and are not exercised by
-  inputs; the run-time counterparts are the undeclared-argument-mutation
-  observation (§8.3) and the ties, which make two positions equal but
-  distinct. A function value has no form (§7.3), so a declaration with a
+- **Aliases (T-P6-313).** A request is a tree, and the model has no identity
+  of objects, so it answers a request in one way. A caller of TypeScript can
+  still pass one object in two places. So `calledWith`
+  (`packages/drt/src/as-called.ts`) makes the arguments of the Node call in
+  two ways, by the number of the case: in an even case every object is its own,
+  in an odd case the equal objects of the arguments are one object, across
+  parameters, fields, elements and map values. The answers must be the same,
+  since a runnable declaration writes no parameter and compares no identity
+  (EL-COMP-007: `TSL-E313`, `TSL-E314`, `TSL-E300`, `TSL-E301`, `TSL-E307`;
+  `TSL-E303`, `TSL-E304`). Where those refusals miss a program, the case
+  is a divergence. An argument that the declaration writes (`mutatesParams`)
+  stays apart, for its caller owes it unshared (R-UniqueParam). A confirmation,
+  a replay and the shrinker keep the number of the case, and so the way of the
+  call. The input in a report does not show it, so the divergence and its
+  minimal input name it (`calledWith`). What a port stub answers is not shared.
+- **No function values.** A function value has no form (§7.3), so a declaration with a
   function-typed parameter is not run and is listed under `notRun` with the
   form's refusal; a form for function values (for instance a tabulated
   finite function) is added with the first declaration that needs one.
-  Both are blind spots of every report (§8.6; ADR-EL-014, amended by
-  CCR-EL-284).
+  This and what is not shared are blind spots of every report (§8.6; ADR-EL-014,
+  amended by CCR-EL-284 and CCR-EL-613).
 
 `node scripts/drt-mutation.mjs` measures whether the gate catches the
 defects it exists to catch (TSL-S3, the P4 harness mutation score). It
