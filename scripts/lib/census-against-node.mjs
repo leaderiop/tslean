@@ -2,6 +2,7 @@
  * How much of the end-to-end number was compared with Node (T-P6-314, EL-COMP-009 §8.8): the pure half. It joins the end-to-end values of a
  * library (H-15, `tsl-c3.ts`) with the verdicts of `compareProjectWithNode`, counts functions and constants apart, and renders both.
  */
+import { idModule, idName } from "../../packages/tsir/src/ids.ts"
 import { isEndToEnd, outcomeDeclarations } from "../../packages/cli/src/tsl-c3.ts"
 
 /**
@@ -77,7 +78,7 @@ export function againstNodeLine(census) {
 }
 
 const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ")
-const short = (id) => `\`${cell(id.replace(/^v:/, ""))}\``
+const short = (id) => `\`${cell(`${idModule(id)}#${idName(id)}`)}\``
 
 /** `against-node.md`, rendered from the census document alone. */
 export function renderAgainstNode(census) {
