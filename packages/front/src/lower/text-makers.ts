@@ -33,7 +33,7 @@ const inASource = (word: string): RegExp => new RegExp(word.replace("st", "(?:st
 type State = number
 const START: State = 0
 /** The whole word was there: a bit that the length of no word asked for here comes to. */
-const DONE: State = 1 << 30
+const DONE: State = 2 ** 30
 const isDone = (state: State): boolean => (state & DONE) !== 0
 
 /** What stands for a text that the source does not show: any text without the word, or one of the texts that the program writes. With the
