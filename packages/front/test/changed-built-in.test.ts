@@ -27,10 +27,10 @@ afterAll(() => {
 })
 
 /** A project of these files, by name. */
-function project(files: Readonly<Record<string, string>>): string {
+function project(files: Readonly<Record<string, string>>, options: Readonly<Record<string, boolean>> = {}): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-changed-built-in-"))
   folders.push(root)
-  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, types: [] }
+  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, types: [], ...options }
   for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)
@@ -384,6 +384,74 @@ export const f3 = (xs: readonly number[]): readonly number[] => [...xs.map((x) =
 export const f4 = (x: number): boolean => Number.isInteger(x)
 export const f5 = (o: Readonly<Record<string, number>>, k: string): number => o[k] ?? 0
 `
+/** T-P6-646: `p.a` is asked of `Math` only where something can inherit from `Math`. */
+describe("a member that may be missing from its object, where the program changes a namespace object under a key that nobody knows", () => {
+  const KEY = 'const k: string = ["a"].join("");'
+  const USE = `export const f = (p: { readonly a?: number } | undefined): number | undefined => p?.a
+export const g = (xs: readonly number[]): number => xs[0] as number
+export const h = (x: number): number => Math.abs(x)`
+  const change = (owner: string): string => `;(${owner} as any)[k] = 7`
+  const NAMES = ["Math", "JSON", "Reflect", "Atomics", "Intl", "WebAssembly"]
+  const statuses = async (b: string) => {
+    const { outcomes } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": `${USE}\n`, "b.ts": `import "./a.ts"\n${KEY}\n${b}\nexport {}\n` }, { noUncheckedIndexedAccess: true }) })
+    return Object.fromEntries(["f", "g", "h"].map((name) => [name, outcomes.find((o) => o.decl === `v:a.ts#${name}`)?.status]))
+  }
+  /** Each makes `made`, which has no `a` of its own. */
+  const BASES: Readonly<Record<string, (owner: string) => string>> = {
+    "Object.create": (o) => `const made: any = Object.create(${o})`,
+    "Object.setPrototypeOf": (o) => `const made: any = Object.setPrototypeOf({}, ${o})`,
+    "Reflect.setPrototypeOf": (o) => `const made: any = {}; Reflect.setPrototypeOf(made, ${o})`,
+    "a literal with __proto__": (o) => `const made: any = { __proto__: ${o} }`,
+    "a write to __proto__": (o) => `const made: any = {}; made.__proto__ = ${o}`,
+    "the prototype of a function": (o) => `const F: any = function () {}; F.prototype = ${o}; const made: any = new F()`,
+    "a class over such a function": (o) => `const F: any = function () {}; F.prototype = ${o}; class C extends F {}; const made: any = new C()`,
+    "a prototype that inherits from it": (o) => `const F: any = function () {}; F.prototype = Object.create(${o}); class C extends F {}; const made: any = new C()`,
+    "the object under another name": (o) => `const m: any = ${o}; const made: any = Object.create(m)`,
+    "the object out of the global one": (o) => `const n: string = ["${o}"].join(""); const made: any = Object.create((globalThis as any)[n])`,
+    "the object itself": (o) => `const made: any = ${o}; const read = made.a`,
+  }
+  it.each(Object.keys(BASES).flatMap((way) => (way === "Object.create" ? NAMES : ["Math"]).map((owner) => [way, owner] as const)))("%s of %s: refused, as Node gives the changed answer", async (way, owner) => {
+    const made = BASES[way]!(owner)
+    expect([inNode([KEY, made, USE], "f(made)"), inNode([KEY, made, change(owner), USE], "f(made)")]).toEqual(["undefined", "7"])
+    expect((await statuses(`${made}\n${change(owner)}`)).f).toBe("refused")
+  })
+  it.each([
+    ["valueOf by a key", '(Math as any)[["valueOf"].join("")]()'],
+    ["valueOf by one key or another", '(Math as any)[k === "a" ? "valueOf" : "abs"]()'],
+  ])("what a function of `Math` gives can be `Math`: %s", async (_, given) => {
+    const made = `const made: any = Object.create(${given})`
+    expect([inNode([KEY, made, USE], "f(made)"), inNode([KEY, made, change("Math"), USE], "f(made)")]).toEqual(["undefined", "7"])
+    expect((await statuses(`${made}\n${change("Math")}`)).f).toBe("refused")
+  })
+  it("code of the project on a built-in object gets `Math` as its `this`", async () => {
+    const made = "let made: any; (Math as any).toString = function (this: any) { made = Object.create(this); return '' }; const text = `${Math}`"
+    expect([inNode([KEY, made, USE], "f(made)"), inNode([KEY, made, change("Math"), USE], "f(made)")]).toEqual(["undefined", "7"])
+    expect((await statuses(`${made}\n${change("Math")}`)).f).toBe("refused")
+  })
+  it.each([
+    ["put there by a call under a key", '(Math as any)[["__define", "Getter__"].join("")]("abs", function (this: any) { made = Object.create(this); return () => 1 }); Math.abs(1)'],
+    ["of a prototype that `Math` gets", "Object.setPrototypeOf(Math, { toString(this: any) { made = Object.create(this); return '' } }); const text = `${Math}`"],
+    ["of a prototype that is written to `__proto__`", "(Math as any).__proto__ = { toString(this: any) { made = Object.create(this); return '' } }; const text = `${Math}`"],
+  ])("code of the project runs on `Math`, %s", async (_, run) => {
+    const made = `let made: any; ${run}`
+    expect([inNode([KEY, made, USE], "f(made)"), inNode([KEY, made, change("Math"), USE], "f(made)")]).toEqual(["undefined", "7"])
+    expect((await statuses(`${made}\n${change("Math")}`)).f).toBe("refused")
+  })
+  it("a class inherits from the constructor that it extends", async () => {
+    const made = "class S extends Array {}; const made: any = S"
+    expect([inNode([KEY, made, USE], "f(made)"), inNode([KEY, made, change("Array"), USE], "f(made)")]).toEqual(["undefined", "7"])
+    expect((await statuses(`${made}\n${change("Array")}`)).f).toBe("refused")
+  })
+  it.each([
+    ...NAMES.map((owner) => [`a write to ${owner}`, change(owner), owner === "Math" ? "refused" : "extracted"] as const),
+    ["a call", "export const call = (n: string, x: number): number => (Math as unknown as Record<string, (x: number) => number>)[n]!(x)", "refused"] as const,
+    ["a call whose result is handed on", "const call = (n: string): number => (Math as any)[n](1)\nexport const twice = (n: string): number => call(n) + call(n)", "refused"] as const,
+  ])("%s, and nothing inherits from it: the member is none of it", async (_, b, h) => {
+    expect(inNode([KEY, b, USE], "[f({}), f(undefined), g([]), g([1])].join()")).toBe(inNode([USE], "[f({}), f(undefined), g([]), g([1])].join()"))
+    expect(await statuses(b)).toEqual({ f: "extracted", g: "extracted", h })
+  })
+})
+
 describe("a program whose other files do not change what is used", () => {
   it("keeps every function", async () => {
     const root = project({ "a.ts": USERS, ...Object.fromEntries(HARMLESS.map((text, i) => [`h${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })

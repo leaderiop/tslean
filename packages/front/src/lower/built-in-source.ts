@@ -35,6 +35,8 @@ export interface BuiltInChange extends Part {
   readonly at: SourceSpan
   /** Where the project hands the object on, if `at` writes to a value that can be it. */
   readonly from?: SourceSpan
+  /** The object is `Math` or its like, and no other object of the program can inherit from it: what is missing elsewhere is not asked of it. */
+  readonly isNoBase?: true
 }
 
 /** The answer of `read`, or `instead` where the checker fails to give one: what is safe to say then. */

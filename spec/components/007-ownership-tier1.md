@@ -1347,6 +1347,15 @@ extracted, or whether anybody seems to call it.
   another built-in reads without a name (every symbol and index, `next`, `then`, `toString`, `join`, `constructor`, `exec`, …;
   `READ_UNNAMED`), each piece of syntax that iterates, converts or awaits, and each call of a built-in that gets or runs on more than
   primitives. A member that the project adds under a name nobody reads refuses nothing.
+- *A member that can be missing* from its object is asked of the object's prototype, so where the changed member is not known, reading one
+  that the types let be `undefined` (`p?.a`, `xs[0]`) is a use too (T-P6-646). Of a change of a namespace object (`Math`, `JSON`, `Reflect`, `Atomics`,
+  `Intl`, `WebAssembly`) it is one only where another object of the program can inherit from that object: where the namespace object, or the global object
+  that holds it, goes where nobody follows it or gets another prototype, where something reads a member of it that the library does not have, or where
+  the project puts code on a built-in object, which can get it as `this`. Its own functions keep nothing of it, so `Math[k](x)` with an `x` that is a primitive by its type is a
+  change of `Math` and makes it no prototype (with a function, `__defineGetter__` puts code on it); the result can be `Math` itself (`valueOf`) and is
+  followed. A constructor is asked always: `class S extends Array` reads `S.a` from `Array`.
+  Not seen: `o[k]` under a key that nobody knows, where the type of `o` writes its keys (`Record<string, number>`) and `o` inherits from a changed
+  namespace object or constructor.
 
 **Where the program runs.** The program runs in Node. The global object has the names that Node gives it: `globalThis`, `global`, and `window` or
 `self` where a library declares them. What a browser has beside them (`document.defaultView`, `top`, `parent`, `frames`) is none of it (PRD §9.2).

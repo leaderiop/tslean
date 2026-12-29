@@ -376,7 +376,7 @@ class Users {
     if (this.#isOwnLength(node)) return false
     const ref = isAccess(node) ? this.#source.builtinOf(node) : undefined
     // Of a member that is no built-in for all anybody knows, the name decides: one of a type parameter, or of an interface that a text has too.
-    if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || this.#mayBeMissing(node)
+    if (ref === undefined) return change.member !== undefined || isShared(change.owner) || MEMBERS.has(`${change.owner} ${change.side} ${name}`) || (change.side === "instance" && isIndex(name)) || (change.isNoBase !== true && this.#mayBeMissing(node))
     if (change.side === "static") return ref.owner === change.owner && ref.placement !== "instance"
     return ref.owner === change.owner || isShared(change.owner) || isShared(ref.owner) || (ref.family !== undefined && ref.family === prototypeRef(change.owner)?.family)
   }

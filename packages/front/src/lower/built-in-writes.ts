@@ -88,6 +88,8 @@ export class Changes {
   /** Writes to a value that can be one of them. `takes`: what is written can take an object it is handed. */
   readonly #open: { readonly place: Place; readonly member: string | undefined; readonly at: Node; readonly takes: boolean }[] = []
   readonly #receiving: Node[] = []
+  /** `Math` and its likes that something can inherit from, or that code reads as an object of its own. */
+  readonly #bases = new Set<string>()
   readonly #loading = new Set<Node>()
   /** What to follow only where a built-in object holds code of the project, which can get and give any object. */
   readonly #ifReceiving: (() => void)[] = []
@@ -107,7 +109,8 @@ export class Changes {
     }
     this.#followAll()
     this.#settle()
-    return { changes: [...this.#found.values()], handedOut: [...this.#handedOut.values()], receiving: this.#receiving, loading: [...this.#loading] }
+    const isNoBase = ({ owner, side }: Part): boolean => side === "static" && NAMESPACES.has(owner) && !this.#bases.has(owner) && this.#receiving.length === 0
+    return { changes: [...this.#found.values()].map((change) => (isNoBase(change) ? { ...change, isNoBase: true } : change)), handedOut: [...this.#handedOut.values()], receiving: this.#receiving, loading: [...this.#loading] }
   }
   /** What follows from the writes to values that can be one built-in object or another. */
   #settle(): void {
@@ -183,6 +186,7 @@ export class Changes {
   }
   /** Any member of the object, and of its prototype, which is one step further. */
   #addWhole(place: Place, at: Node): void {
+    this.#isBase(place)
     this.#add(place, undefined, at, true)
     if (place.part.owner !== ESCAPED && place.part.side === "instance" && place.isReal()) this.#getsAny(at)
     if (isConstructor(place.part)) this.#add({ ...place, part: { ...place.part, side: "instance" } }, undefined, at, true)
@@ -446,6 +450,11 @@ export class Changes {
     this.#escape(part.owner, NODE_GLOBALS.has(part.owner) ? place.own : this.#source.typeAt(place.node), at)
   }
 
+  /** The global object holds each of them. */
+  #isBase({ part: { owner } }: Place): void {
+    for (const base of owner === GLOBAL_OWNER ? NAMESPACES : [owner]) this.#bases.add(base)
+  }
+
   #member(place: Place, access: Node): void {
     const name = this.#source.memberOf(access)
     if (isWritten(access)) {
@@ -470,6 +479,11 @@ export class Changes {
     if (place.part.owner === GLOBAL_OWNER) return
     if (names.length > 0 && names.every((one) => one !== undefined && this.#isOfLibrary(access, one, place.part))) {
       if (place.part.side === "instance") this.#receives(place, call, place.part.owner, name ?? "", view(call).arguments!)
+    // (One of `Math`'s own, which nobody can name: it keeps nothing of `Math`, and `valueOf` gives it back. With a function, `__defineGetter__` puts
+    // code there.)
+    } else if (name === undefined && NAMESPACES.has(place.part.owner) && view(call).arguments!.every((arg) => this.#isPlain(arg))) {
+      this.#add(place, undefined, call, true)
+      this.#go({ ...place, node: call })
     // A function that no declaration of the library has gets the object as its `this`.
     } else if (!STEPS.has(name)) this.#lost(place, call)
   }
@@ -496,6 +510,7 @@ export class Changes {
   /** What the member `name` of the object is, where it is a built-in object or a handler too. */
   #toMember(place: Place, name: string | undefined, go: (inner: Place) => void): void {
     for (const part of within(place.part, name)) go({ ...place, part })
+    if (name !== undefined && NAMESPACES.has(place.part.owner) && !MEMBERS.has(`${place.part.owner} static ${name}`)) this.#isBase(place)
     if ((place.part.owner === "Object" || place.part.owner === "Reflect") && place.part.side === "static") for (const handler of HANDLERS) if (name === undefined || (name === handler && MEMBERS.has(`${place.part.owner} static ${name}`))) go({ ...place, handler })
   }
 
