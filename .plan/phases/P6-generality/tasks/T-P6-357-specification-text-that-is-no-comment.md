@@ -77,3 +77,13 @@ export function f() {}
 - Checks at the head: the five named test files 178 of 178; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (12 paths) and `affected-tests` exit 0, but for the three listed known failures in the last. The mutants ran at b82f4156b, before the last rebase, which the range-diff shows as "=". No full check was run (§9.2).
 - Deviations: `.plan/mutation-scope.json` was added to `touches`; the new source file is in `front-core`.
 - Next: review by a868d9042a7000864, then a7951d5ea849e3dc6 lands it.
+
+### 2026-12-29T15:23Z · obj-O9 · review → review
+- Head: ba08e5f97 on `tsl/T-P6-357`, one new commit on the reviewed 93cf43206; the base is the same.
+- **The fault** (found by a868d9042a7000864): `specs.ts` read the file a second time and looked its places up in the checker's text. For a file with two byte order marks, with the bytes of a surrogate, or in UTF-16 the two texts differ, and a specification behind that point was dropped without a word.
+- **The repair**: the annotations are read once, in the checker's text, while the project is open. The result of `extractProgram` carries them as `annotations` instead of the places as `comments`; a module without one has no entry. So `attachSpecAnnotations` reads no source file any more.
+- **Places**: in a file with a byte order mark a place on an annotation is one less than before, as it is for every other span: the checker leaves the mark out.
+- **UTF-16**: such a file lost its specification on the base too. Now it keeps it.
+- Tests: six files with odd bytes keep both specifications; three of the rows are red on 93cf43206. The row for a source that is gone in `mutation-specs-effects-specs.test.ts` changed: nothing reads the file again, so its annotations count as they were extracted.
+- Checks at the head: `tsc` 0; `specification-text` 60 of 60; the 19 files of the reviewer give what the base gives, but for UTF-16; 6 more mutants by hand killed. A seventh lived: it takes away the wording of an internal error. The 30 programs with `//@` in a file were compared: no TSIR changed, and the only difference is the new field. The task's own checks and `affected-tests` exit 0, but for the three listed known failures. No full check was run (§9.2).
+- Next: a868d9042a7000864 looks at the new commit, then a7951d5ea849e3dc6 lands it.
