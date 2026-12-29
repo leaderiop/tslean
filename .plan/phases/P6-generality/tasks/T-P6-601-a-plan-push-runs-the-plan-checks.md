@@ -3,7 +3,7 @@ id: T-P6-601
 title: "On GitHub a push that changes only task files runs the plan checks, not the whole check"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3-rev-409
 claimed_at: 2026-12-29T04:34Z
 size: S
@@ -56,3 +56,13 @@ A push to `main` that changes only task files, trackers and the list of objectiv
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T04:40Z · obj-O3-rev-409 · ready for review at dc083753e
+- **How it works:** `check.yml` has three jobs. `scope` asks `scripts/ci-scope.mjs`. `plan checks only (code NOT checked)` runs when the answer is `plan`. `check` is as before and runs in every other case, also when `scope` fails or says nothing.
+- **Stricter than the sentinel** in three things: each commit of the push counts, not only the difference of its ends; below `.plan/phases/` and `.tasks/epics/` only `.md` files count as the plan; a link or a program there is code.
+- **The plan checks:** `check-plan.mjs --check-trackers` as in the sentinel, the `documents` row of the gate, and the four test files that read the task files as they are, by the records. 15 s here on a busy machine, without the install.
+- **Replay:** of the last 59 real pushes 50 would have been `plan` and 9 `whole`.
+- **Runs:** 9 test files, 236 of 236, 41 of them new; the typecheck. 22 mistakes by hand in the decision and the workflow are caught, two of them only by rows they asked for.
+- **What a list of runs still shows:** GitHub calls a plan run a success like any other. Who asks whether a commit is green has to look at the job `check`, which is skipped there, or at the summary.
+- **Not tried:** the workflow itself. Only GitHub runs it: the first plan push after the landing has to be looked at, with its time.
+- **Not changed:** `.harness/03-spec-validation/README.md` says that CI runs `pnpm check` and nothing else. For a plan push that is no longer so.
