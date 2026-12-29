@@ -33,6 +33,7 @@ touches:
   - "spec/changes/CCR-EL-529.md"
   - ".reports/tsl/census/generality/census.json"
   - ".reports/tsl/census/qadi.json"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
