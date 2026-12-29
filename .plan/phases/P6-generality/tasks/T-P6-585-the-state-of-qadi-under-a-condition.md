@@ -3,7 +3,7 @@ id: T-P6-585
 title: "qadi's twelve lost declarations come back: a call that depends on callers is a condition in the report, not a refusal, and the list of keyed reads gets shorter"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T01:05Z
 size: M
@@ -96,13 +96,13 @@ Branch `tsl/T-P6-585`, 851809a01, on the join of T-P6-461, 497 and 498 (cfe8b5d6
 T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the program decides a value that is not shown, the values of a table read under an unknown key, and `isUntouched` for such a read and for an exported `const`. A member of a literal can be an accessor, which gets the object as `this`: a read leaves the table as it was only where the literal has no accessor, no spread and no `__proto__`. The list of what counts as shown stays short.
 
 ## Acceptance criteria
-- [ ] The refusal says how many reads there are, and names the first form as a way out (from T-P6-498, where it is met in part: the refusal names the first read and the first call)
-- [ ] A row for a key that a caller decides, false in Node when the caller gives "constructor", accepted with the entry that names the read
-- [ ] The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines (word for word from T-P6-498; it stood at 36 reads and twelve lost of 115 when that landed)
-- [ ] Each of the twelve is named in the handoff: extracted again, or which read and which call refuse it and what the source would have to show
-- [ ] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result that no entry names
-- [ ] tempo, zod, our fixtures and qadi are counted before and after
-- [ ] Step 89 green for both libraries
+- [x] The refusal says how many reads there are, and names the first form as a way out (from T-P6-498, where it is met in part: the refusal names the first read and the first call)
+- [x] A row for a key that a caller decides, false in Node when the caller gives "constructor", accepted with the entry that names the read
+- [x] The measure of success is qadi: 31 reads that refuse, 16 of them of the three forms, 14 of 117 lost. After this task at most 15 reads refuse, and the entry says how many of the 14 a user gets back with how many lines (word for word from T-P6-498; it stood at 36 reads and twelve lost of 115 when that landed)
+- [x] Each of the twelve is named in the handoff: extracted again, or which read and which call refuse it and what the source would have to show
+- [x] Each form that is accepted has its attacks as rows and a sweep against Node, with no false result that no entry names
+- [x] tempo, zod, our fixtures and qadi are counted before and after
+- [ ] Step 89 green for both libraries — on 98c3f0190 A 27 and B 82 theorems PROVEN (a partial run, exit 3); on the landing tree deferred to the gate and the sentinel (§9.2)
 
 ## Handoff log
 (append-only)
@@ -245,3 +245,18 @@ T-P6-560 leaves to this task, in `shown-value.ts`: whether a caller or the progr
 - Deviations: none
 - Open: this replaces the "Open" of the entry above: the new base has both census files made again.
 - Next: a868d9042a7000864 reads 7ebfb1b0a in place of 7c54b8689. The branch lands after T-P6-498.
+
+### 2026-12-29T07:31Z · obj-O1-rev-430 · review → done (head 7ebfb1b0a)
+- Did: read the whole difference in four rounds (62fa78f43, 2396914a7, 65b472d95, and the moves onto f0772791c and 5652d133a). In the last two rounds nine gaps were found and closed (six, then three), each with a row.
+- Acceptance: the refusal counts reads and calls; the key that a caller decides has its row; qadi 36 reads that refuse to 0, the twelve named and back, census 102 to 112 of 986; attacks as rows and generated programs against Node; tempo, zod, fixtures and qadi counted (obj-O6). Step 89 ran on 98c3f0190 only, a partial run; it is left open for the gate.
+- Tree: 7ebfb1b0a on 5652d133a. range-diff from 7c54b8689: 18 commits equal, the 19th only the census file; from the approved 2396914a7: 15 of 17 equal, two differ in a comment.
+- Recordings: none made by me. The verify report and the goldens do not change, by reading: the text of the entry differs only where the project calls a value that the source does not show.
+- Probes: my programs against Node on 7c54b8689 (f.mts, h.mts): no program makes the word without a refusal or a named place; the other five scripts on 2396914a7, the same.
+- Mutants: none by me.
+- Commands: `tsc` 0 on 7ebfb1b0a; program-config, src-memo-order, type-order, writes-that-outlive-a-call, text-makers green there; on 7c54b8689 eight test files, 887 passed.
+- Not run by me: the whole front suite (obj-O6: 17263 passed, 2 failed on 4adfc5860, both green now), recordings, censuses, `pnpm check` (deferred to the sentinel, §9.2).
+- Limits: a caller, a package and the host can give the word, and the entry says so always.
+- Valid for: this head, and one more move if range-diff shows only "=" and no recording, report or digest changes.
+- Baseline-only: no
+- Regenerated artifacts: `.reports/tsl/census/qadi.json`, by obj-O6
+- Flakes: none
