@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
-import { isVerdict, printsText, probeCacheDirectory, probeKey, readRecorded, record } from "./lean-probe-cache.ts"
+import { asksAgain, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded } from "./lean-probe-cache.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -74,7 +74,8 @@ function compilerVersion(workspace: string): string | null {
 
 /** Builds the targets in the repository (expecting success), then elaborates `text` as a file with `lake env lean`. When
  * the same text was elaborated before by the same compiler over the same sources, in any worktree, the recorded result
- * is returned and neither runs (`lean-probe-cache.ts`, T-P6-114; `TSL_LEAN_PROBE_CACHE=off` always runs Lean). */
+ * is returned and neither runs (`lean-probe-cache.ts`, T-P6-114; `TSL_LEAN_PROBE_CACHE=off` always runs Lean, and with `again` it
+ * runs too, and must give what is recorded). */
 export async function lean(text: string, options: LeanOptions = {}): Promise<LeanOutcome> {
   const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe", prints = [] } = options
   skipWhenAsked(`lake build ${buildTargets.join(" ")}`)
@@ -86,13 +87,20 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   }
   const key = cache === null ? null : keyNow()
   const recorded = cache === null || key === null ? null : readRecorded(cache, key)
-  if (recorded !== null) return recorded
+  const again = asksAgain()
+  if (recorded !== null && !again) return recorded
+  const startedAt = Date.now()
+  const unmark = cache !== null && key !== null && again ? markRecorded(cache, key) : null
   const built = leanBuild(workspace, buildTargets, buildTimeoutMs)
   expect(built.status, built.output).toBe(0)
   const run = boundedToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text: prints.length === 0 ? text : `${text}\n${printsText(prints)}` })
   const outcome = { status: run.exit, output: renderRun(run) }
   // The key again: a source edited while Lean ran makes the result nobody's.
-  if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) record(cache, key, outcome)
+  if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) {
+    if (recorded === null) record(cache, key, outcome, startedAt)
+    else if (recorded.status !== outcome.status || recorded.output !== outcome.output) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
+    unmark?.()
+  }
   return outcome
 }
 

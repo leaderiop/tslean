@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/start.ts"
 import { HEADER, LEAN_PROBE_ENV, REPO, lean } from "./support/lean-probe.ts"
 import type { LeanOptions } from "./support/lean-probe.ts"
-import { LEAN_PROBE_CACHE_ENV, harnessFiles, probeCacheDirectory, printsText, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"
+import { LEAN_PROBE_CACHE_ENV, harnessFiles, markRecorded, probeCacheDirectory, printsText, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"
 import type { ProbeRequest } from "./support/lean-probe-cache.ts"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
@@ -167,12 +167,13 @@ describe("one input changed on its own is a miss", () => {
     // All of the port that the probe loads, and no more: a file on this list is an input of every test that asks Lean.
     expect(names).toEqual([
       ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
+      "scripts/lib/marks.mjs",
       ...["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
     ])
     // `harnessFiles` reads the imports with one expression; TypeScript's parser gives the same files.
     const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, roots: readonly string[]) => ReadonlyMap<string, { readonly files: ReadonlySet<string> }> }
     const start = "packages/cli/src/lean/start.ts"
-    expect(names.slice(2)).toEqual([...loadedBy(REPO, [start]).get(start)!.files].sort())
+    expect(names.slice(3)).toEqual([...loadedBy(REPO, [start]).get(start)!.files].sort())
     write("harness.ts", "a")
     const key = () => probeKey(request(), {}, [join(dir, "harness.ts")])
     const before = key()
@@ -417,6 +418,7 @@ describe("the entries", () => {
     "no output": (t) => t.replace(/"output":"[^"]*",/, ""),
     "not an object": () => "null",
   }
+  const result = (text: string) => ({ ...(JSON.parse(text) as Record<string, unknown>), startedAt: 0, sum: "" })
   for (const [what, damage] of Object.entries(damages)) {
     it(`a damaged entry is a miss, and is replaced: ${what}`, async () => {
       elaboration('echo "$1:2:0: error: no"\nexit 1\n')
@@ -427,12 +429,12 @@ describe("the entries", () => {
       writeFileSync(entry!, damage(good))
       expect(await run()).toEqual(first)
       expect(elaborations()).toBe(2)
-      expect(readFileSync(entry!, "utf8")).toBe(good)
+      expect(result(readFileSync(entry!, "utf8"))).toEqual(result(good))
     })
   }
 
   it("an entry copied to another key is a miss", () => {
-    record(cacheDir(), "a", { status: 0, output: "" })
+    record(cacheDir(), "a", { status: 0, output: "" }, 1)
     cpSync(join(cacheDir(), "a.json"), join(cacheDir(), "b.json"))
     expect(readRecorded(cacheDir(), "a")).toEqual({ status: 0, output: "" })
     expect(readRecorded(cacheDir(), "b")).toBeNull()
@@ -441,7 +443,7 @@ describe("the entries", () => {
   it("two writers at once: a reader sees a whole entry of one of them, never a damaged one", { timeout: 60_000 }, async () => {
     const module = join(import.meta.dirname, "support/lean-probe-cache.ts")
     const writer = (mark: string) => {
-      const program = `const { record } = await import(${JSON.stringify(module)}); for (let i = 0; i < 400; i++) record(${JSON.stringify(cacheDir())}, "k", { status: 0, output: ${JSON.stringify(mark)}.repeat(200000) })`
+      const program = `const { record } = await import(${JSON.stringify(module)}); for (let i = 0; i < 400; i++) record(${JSON.stringify(cacheDir())}, "k", { status: 0, output: ${JSON.stringify(mark)}.repeat(200000) }, 1)`
       const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program], { cwd: REPO, stdio: ["pipe", "pipe", "pipe"] }) as unknown as { on(event: "exit", listener: (code: number | null) => void): void }
       return new Promise<number | null>((done) => child.on("exit", done))
     }
@@ -464,13 +466,13 @@ describe("the entries", () => {
   it("both limits hold after a sweep, and the least recently used entries go first", () => {
     const old = (key: string, second: number) => utimesSync(join(cacheDir(), `${key}.json`), new Date(second * 1000), new Date(second * 1000))
     const none = { entries: 100, bytes: 1_000_000, sweepEvery: 1 }
-    const fill = () => ["a", "b", "c"].forEach((key, i) => { record(cacheDir(), key, { status: 0, output: "x".repeat(1000) }, none); old(key, i + 1) })
+    const fill = () => ["a", "b", "c"].forEach((key, i) => { record(cacheDir(), key, { status: 0, output: "x".repeat(1000) }, 1, none); old(key, i + 1) })
     fill()
     expect(readRecorded(cacheDir(), "a")).not.toBeNull() // now the most recently used
-    record(cacheDir(), "d", { status: 0, output: "" }, { ...none, entries: 3 })
+    record(cacheDir(), "d", { status: 0, output: "" }, 1, { ...none, entries: 3 })
     expect(readdirSync(cacheDir()).sort()).toEqual(["a.json", "c.json", "d.json"])
     fill()
-    record(cacheDir(), "e", { status: 0, output: "x".repeat(1000) }, { ...none, bytes: 2500 })
+    record(cacheDir(), "e", { status: 0, output: "x".repeat(1000) }, 1, { ...none, bytes: 2500 })
     expect(readdirSync(cacheDir()).filter((f) => ["a.json", "b.json", "c.json"].includes(f))).not.toContain("a.json")
     expect(readdirSync(cacheDir())).toContain("e.json")
     expect(readdirSync(cacheDir()).length).toBeLessThan(4)
@@ -479,11 +481,11 @@ describe("the entries", () => {
   it("a process sweeps at its first write: most write fewer entries than lie between two sweeps", async () => {
     const limits = { entries: 1, bytes: 1_000_000, sweepEvery: 1000 }
     const fresh = async () => { vi.resetModules(); return (await import("./support/lean-probe-cache.ts")).record }
-    for (const key of ["a", "b"]) (await fresh())(cacheDir(), key, { status: 0, output: "" }, limits)
+    for (const key of ["a", "b"]) (await fresh())(cacheDir(), key, { status: 0, output: "" }, 1, limits)
     expect(entries()).toHaveLength(1)
     // and not at each of the next ones
     const again = await fresh()
-    for (const key of ["c", "d", "e"]) again(cacheDir(), key, { status: 0, output: "" }, limits)
+    for (const key of ["c", "d", "e"]) again(cacheDir(), key, { status: 0, output: "" }, 1, limits)
     expect(entries()).toHaveLength(3)
   })
 
@@ -492,6 +494,93 @@ describe("the entries", () => {
     expect((await run()).status).toBe(0)
     expect((await run()).status).toBe(0)
     expect(elaborations()).toBe(2)
+  })
+})
+
+describe("a run that asks again (T-P6-589)", () => {
+  const again = async <T>(work: () => Promise<T>): Promise<T> => {
+    setEnv(LEAN_PROBE_CACHE_ENV, "again")
+    try {
+      return await work()
+    } finally {
+      setEnv(LEAN_PROBE_CACHE_ENV, undefined)
+    }
+  }
+  const off = (): string => join(cacheDir(), "OFF")
+
+  it("runs Lean, and leaves the kept answer as it was when Lean gives it again", async () => {
+    await run()
+    const [entry] = entries()
+    const kept = readFileSync(entry!, "utf8")
+    expect(await again(run)).toEqual({ status: 0, output: "" })
+    expect(elaborations()).toBe(2)
+    expect(readFileSync(entry!, "utf8")).toBe(kept)
+    await run()
+    expect(elaborations()).toBe(2)
+  })
+
+  it("keeps an answer that was not there", async () => {
+    await again(run)
+    await run()
+    expect(elaborations()).toBe(1)
+  })
+
+  it.each([["another output", 'echo "$1:2:0: warning: careful"\nexit 0\n'], ["another status", 'echo "$1:2:0: error: no"\nexit 1\n']])("with %s it is red and names it, and no answer is taken any more", async (_, script) => {
+    await run()
+    await run("import Lib\n#guard two = 1 + 1\n")
+    elaboration(script)
+    await expect(again(run)).rejects.toThrow(/^A KEPT ANSWER OF LEAN WAS WRONG: the kept answer [0-9a-f]{64} of Lean to Probe was exit 0, "", now it is exit [01], "<Probe>/)
+    expect(readFileSync(off(), "utf8")).toContain("the kept answer")
+    expect(probeCacheDirectory()).toBeNull()
+    await run("import Lib\n#guard two = 1 + 1\n")
+    expect(elaborations(), "of another text too").toBe(4)
+    rmSync(off(), {})
+    await run()
+    expect(elaborations(), "the wrong one never counts again").toBe(5)
+  })
+
+  it.each([["no verdict", 'echo "$1:1:0: error: object file is missing"\nexit 1\n'], ["an end by a signal", "kill -s KILL $$\n"]])("after %s the kept answer does not count", async (_, script) => {
+    await run()
+    elaboration(script)
+    await again(run).catch(() => null)
+    expect(exists(off())).toBe(false)
+    elaboration("exit 0\n")
+    await run()
+    expect(elaborations()).toBe(3)
+  })
+
+  it.each(["SIGTERM", "SIGKILL"] as const)("nor after %s ended the process that asked", async (signal) => {
+    await run()
+    const probe = join(import.meta.dirname, "support/lean-probe-cache.ts")
+    // What `lean()` does before Lean runs; it needs vitest around it, which would be the process that is ended.
+    const program = `const { markRecorded } = await import(${JSON.stringify(probe)}); markRecorded(${JSON.stringify(cacheDir())}, ${JSON.stringify(entries().map((f) => f.slice(cacheDir().length + 1, -5))[0])}); console.log("marked"); setTimeout(() => {}, 60000)`
+    const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program], { cwd: REPO, stdio: ["pipe", "pipe", "pipe"] }) as unknown as { on(event: "exit", listener: () => void): void; kill(signal: string): void; readonly stdout: { on(event: "data", listener: () => void): void } }
+    const ended = new Promise<void>((done) => child.on("exit", done))
+    await new Promise<void>((done) => child.stdout.on("data", done))
+    child.kill(signal)
+    await ended
+    elaboration("exit 0\n")
+    await run()
+    expect(elaborations()).toBe(2)
+  })
+
+  it("the mark is there while Lean runs, and an answer whose run began before it does not count", async () => {
+    await run()
+    const key = keyOf()
+    elaboration(`ls '${join(cacheDir(), "marks")}' > '${dir}/marks'\nexit 0\n`)
+    await again(run)
+    expect(readFileSync(join(dir, "marks"), "utf8")).toMatch(/^[0-9a-f]{64}\.\d+\.\S+\n$/)
+    const before = Date.now() - 1
+    const unmark = markRecorded(cacheDir(), key)
+    record(cacheDir(), key, { status: 0, output: "" }, before)
+    expect(readRecorded(cacheDir(), key)).toBeNull()
+    unmark()
+    expect(readRecorded(cacheDir(), key)).toEqual({ status: 0, output: "" })
+  })
+
+  it("a directory that cannot be written stops nothing", async () => {
+    write("cache", "a file")
+    expect((await again(run)).status).toBe(0)
   })
 })
 
@@ -513,7 +602,7 @@ describe("the switch", () => {
 
   it("any other value is an error, before Lean starts", async () => {
     setEnv(LEAN_PROBE_CACHE_ENV, "of")
-    await expect(run()).rejects.toThrow(`${LEAN_PROBE_CACHE_ENV} must be "off" or unset, got "of"`)
+    await expect(run()).rejects.toThrow(`${LEAN_PROBE_CACHE_ENV} must be "off", "again" or unset, got "of"`)
     expect(starts()).toEqual([])
   })
 

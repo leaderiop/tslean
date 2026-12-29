@@ -4,7 +4,7 @@
  * The unit part works on a scratch repository and a scratch record directory; the runner part drives the real
  * run-check.mjs in a scratch directory whose only check-step is a stand-in; the last part checks what the real steps declare.
  */
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -283,13 +283,15 @@ describe("a change of one input runs the step", () => {
   it("the code that makes the hash", async () => {
     symlinkSync(path.join(ROOT, "packages"), path.join(root, "packages"))
     const source = readFileSync("scripts/lib/step-record.mjs", "utf8")
+    const marks = readFileSync("scripts/lib/marks.mjs", "utf8")
     const hashes = []
-    for (const [name, text] of [["one", source], ["two", source], ["three", `${source}// changed\n`]] as const) {
+    for (const [name, text, other] of [["one", source, marks], ["two", source, marks], ["three", `${source}// changed\n`, marks], ["four", source, `${marks}// changed\n`]] as const) {
+      put(`scripts/${name}/marks.mjs`, other)
       const copy = (await import(put(`scripts/${name}/step-record.mjs`, text))) as { stepHash: typeof stepHash }
       hashes.push(copy.stepHash(step(), { root, env }))
     }
     expect(hashes[1]).toBe(hashes[0])
-    expect(hashes[2]).not.toBe(hashes[0])
+    expect(new Set(hashes).size).toBe(3)
   })
 
   it("another step with the same inputs", () => {
@@ -416,9 +418,13 @@ describe("the switch", () => {
   it("GitHub CI, the local profile and TSL_CHECK_FRESH=1 reuse nothing", () => {
     green()
     for (const [name, value] of [["GITHUB_ACTIONS", "true"], ["GITHUB_ACTIONS", "1"], ["TSL_CHECK_PROFILE", "local"], ["TSL_CHECK_FRESH", "1"]] as const) {
-      expect(openRecord(step(), { root, env: { ...env, [name]: value } }).reused, name).toBeNull()
+      const run = openRecord(step(), { root, env: { ...env, [name]: value } })
+      expect(run.reused, name).toBeNull()
+      run.settle(true)
     }
-    expect(open({ read: false }).reused).toBeNull()
+    const run = open({ read: false })
+    expect(run.reused).toBeNull()
+    run.settle(true)
     expect(open().reused).not.toBeNull()
   })
 
@@ -440,6 +446,49 @@ describe("the switch", () => {
   })
 })
 
+describe("two runs at once (T-P6-589)", () => {
+  it.each([
+    ["began before a forced one that still runs leaves nothing that counts", 1000, false, false],
+    ["began after it leaves a record that counts", 3000, false, true],
+    ["began before it leaves one that counts when the forced one is green too", 1000, true, true],
+  ])("a green run that %s", (_, began, forcedEnds, isReused) => {
+    let at = 0
+    const now = () => at
+    const begin = (time: number, options = {}) => {
+      at = time
+      return open({ now, ...options })
+    }
+    const early = began < 2000 ? begin(began) : null
+    const forced = begin(2000, { read: false })
+    const other = early ?? begin(began)
+    at = 4000
+    if (forcedEnds) forced.settle(true)
+    other.settle(true)
+    expect(open({ now }).reused !== null).toBe(isReused)
+  })
+
+  it("a red end takes also the record that another run has made since", () => {
+    let at = 1000
+    const now = () => at
+    const forced = open({ now, read: false })
+    at = 2000
+    const other = open({ now })
+    other.settle(true)
+    at = 3000
+    forced.settle(false)
+    expect(open({ now }).reused).toBeNull()
+  })
+
+  it("a mark that cannot be placed stops the step only when a record would go on counting", () => {
+    put("cache-file", "")
+    expect(open({ env: { ...env, XDG_CACHE_HOME: path.join(root, "cache-file") } })).toMatchObject({ reused: null })
+    green()
+    rmSync(`${path.join(cache, "tslean", "check-steps")}-marks`, { recursive: true, force: true })
+    writeFileSync(`${path.join(cache, "tslean", "check-steps")}-marks`, "")
+    expect(() => open({ read: false })).toThrow(/EEXIST|ENOTDIR/)
+  })
+})
+
 describe("run-check", () => {
   /** The stand-in step: it says that it ran, and does what the file `outcome` says. */
   const STEP = `import { readFileSync } from "node:fs"
@@ -450,11 +499,12 @@ export function run() {
   return eval(readFileSync("outcome", "utf8"))
 }
 `
+  const checkEnvironment = (extra: Record<string, string>) => ({ ...process.env, XDG_CACHE_HOME: cache, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", TSL_CHECK_FRESH: "", TSL_CHECK_STEPS_DIR: "", TSL_SLOT_DIR: path.join(root, "slots"), TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_PARTIAL_OK: "1", ...extra })
   const runCheck = (args: readonly string[] = [], extra: Record<string, string> = {}) => {
     const result = spawnSync(process.execPath, [path.join(ROOT, "scripts/run-check.mjs"), ...args], {
       cwd: root,
       encoding: "utf8",
-      env: { ...process.env, XDG_CACHE_HOME: cache, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", TSL_CHECK_FRESH: "", TSL_CHECK_STEPS_DIR: "", TSL_SLOT_DIR: path.join(root, "slots"), TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_PARTIAL_OK: "1", ...extra },
+      env: checkEnvironment(extra),
     })
     return { status: result.status, out: `${result.stdout}${result.stderr}`, ran: result.stdout.includes("THE STEP RAN") }
   }
@@ -502,9 +552,27 @@ export function run() {
     expect(recordsOf()).toHaveLength(1)
     put("outcome", "7")
     expect(run()).toMatchObject({ ran: true, status: 7 })
-    expect(recordsOf()).toEqual([])
     expect(full()).toMatchObject({ ran: true, status: 7 })
   })
+
+  it.each(["SIGTERM", "SIGKILL"] as const)("after a forced run that %s ends in the middle of the step, its record does not count, and that of other inputs does (T-P6-589)", async (signal) => {
+    put("src/a.ts", "other")
+    full()
+    put("src/a.ts", "a")
+    full()
+    put("outcome", `import("node:fs").then(({ writeFileSync }) => { writeFileSync("reached", ""); return new Promise((resolve) => setTimeout(resolve, 60_000)) })`)
+    const child = spawn(process.execPath, [path.join(ROOT, "scripts/run-check.mjs")], { cwd: root, stdio: "ignore", env: checkEnvironment({ TSL_CHECK_FRESH: "1" }) })
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await expect.poll(() => existsSync(path.join(root, "reached")), { timeout: 60_000 }).toBe(true)
+    child.kill(signal)
+    await ended
+    put("outcome", "0")
+    put("src/a.ts", "other")
+    expect(full().ran, "other inputs").toBe(false)
+    put("src/a.ts", "a")
+    expect(full().ran).toBe(true)
+    expect(full().ran, "green again").toBe(false)
+  }, 180_000)
 
   it("TSL_CHECK_FRESH=1, the local profile and GitHub CI run every step and say so", () => {
     full()

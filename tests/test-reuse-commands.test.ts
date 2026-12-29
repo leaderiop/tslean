@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { turnOn } from "../scripts/lib/test-reuse.mjs"
-import { commit, DATA, dir, environment, GIT, git, LEAF, LEAN, linux, PACKAGE, pathWithTools, put, REPO, root, store, test, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, pathWithTools, put, REPO, root, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** What the commands reuse (T-P6-375): test-record.mjs, heavy.mjs and run-check.mjs in the small repository. */
 
@@ -15,32 +15,12 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 
 describe.runIf(linux)("the commands", () => {
-  /** The scripts of this repository in the small one, as a checkout has them, and a `npx` that runs the installed vitest. */
-  const install = () => {
-    for (const folder of ["scripts", "packages/cli/src"]) {
-      mkdirSync(path.dirname(path.join(root, folder)), { recursive: true })
-      expect(spawnSync("cp", ["-r", path.join(REPO, folder), path.join(root, folder)]).status).toBe(0)
-    }
-    put("packages/cli/package.json", readFileSync(path.join(REPO, "packages/cli/package.json"), "utf8"))
-    const vitest = `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(REPO, "node_modules/vitest/vitest.mjs"))} "$@"\n`
-    put("node_modules/.bin/vitest", `#!/bin/sh\n${vitest}`)
-    chmodSync(path.join(root, "node_modules/.bin/vitest"), 0o755)
-    // The real one may ask the network for its own version.
-    mkdirSync(path.join(dir, "bin"))
-    // npx takes longer to find vitest than vitest to run these tests.
-    writeFileSync(path.join(dir, "bin/npx"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
-    commit("installed")
-  }
-  const node = (args: string[], extra: Record<string, string> = {}) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...extra }) })
-    return { status, text: `${stdout}${stderr}`.replace(/\u001b\[[\d;]*m/g, "") }
-  }
   const run = (...args: string[]) => node(["scripts/test-record.mjs", "run", ...args])
 
   it("run --fresh tells the tests to share no work", () => {
     install()
     test(LEAF, '  console.log("FRESH", process.env.TSL_TEST_FRESH, process.env.TSL_LEAN_PROBE_CACHE)')
-    expect(run("--fresh", LEAF).text).toContain("FRESH 1 off")
+    expect(run("--fresh", LEAF).text).toContain("FRESH 1 again")
   })
 
   it("run: each file once, then from its record; `--fresh` and TSL_CHECK_FRESH=1 run all; the last lines are those of vitest", () => {
@@ -134,7 +114,7 @@ describe.runIf(linux)("the commands", () => {
     put("packages/p/src/other.ts", "")
     commit("back")
     expect(existsSync(shares)).toBe(false)
-    expect(suite("--fresh").text).not.toContain("test-reuse:")
+    expect(suite("--fresh").text).toContain("test-reuse: every test file runs in vitest: --fresh")
     expect(existsSync(shares), "the tests share no work").toBe(true)
     put("packages/p/src/other.ts", "1\n")
     commit("other")

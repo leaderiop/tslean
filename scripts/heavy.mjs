@@ -22,8 +22,9 @@
  *
  * Without such a record, each test file of the suite that was green with exactly the inputs it has now is reused, and the others
  * run (T-P6-375, scripts/lib/test-reuse.mjs): the queue then starts `node scripts/test-record.mjs run` in place of vitest, and
- * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file, and no test
- * takes an answer that was made before (`FRESH_TESTS` there).
+ * the output says for each file whether it ran. `--fresh` and `TSL_CHECK_FRESH=1` run every file, no test
+ * takes an answer that was made before (`FRESH_TESTS` there), and each result is compared with the record of the file (T-P6-589): a red
+ * suite could else be followed by a green one that is put together from the records.
  *
  * `--parts` is asked first, and is about the suite of packages/front only (T-P6-376, scripts/lib/stress-lane.mjs, PROTOCOL §9.2 rule 3):
  * exit 3, the merge of the changes since <base> (main) waits for all of that suite, which then runs whole; exit 0, it waits
@@ -45,9 +46,10 @@ import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
+import { newRun } from "./lib/marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
-import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
+import { describeRecord, greenCounts, isPackageSuite, markSuite, unmarkSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
@@ -212,11 +214,14 @@ try {
   fail(2, error.message)
 }
 
-/** What runs for the suite: vitest, or the files of it without a record. Those come from the script of the worktree itself, or not at all. */
+/**
+ * What runs for the suite: vitest, or the files of it without a record. Those come from the script of the worktree itself, or not at all. A forced
+ * run takes no record, so it needs no such script of its own: the worktree's compares with the records and ends a wrong one.
+ */
 function commandOfSuite() {
   const script = path.resolve("scripts/test-record.mjs")
   const own = path.join(import.meta.dirname, "test-record.mjs")
-  return records === null || everyFile || !existsSync(script) || realpathSync(script) !== realpathSync(own) ? command : [process.execPath, script, "run", ...command.slice(3)]
+  return records === null || !existsSync(script) || (!everyFile && realpathSync(script) !== realpathSync(own)) ? command : [process.execPath, script, "run", ...(everyFile ? ["--fresh"] : []), ...command.slice(3)]
 }
 
 /** The key of this suite now. Ends this process, which frees its slot, when a green record answers for it. */
@@ -229,6 +234,9 @@ function lookUp() {
   process.exit(0)
 }
 
+/** This run, in its marks on the records. */
+const run = newRun()
+
 /** Keeps the result of the suite that has just ended. `suite` is its key at `startedAt`. */
 function keep(suite, startedAt, exitCode, output) {
   const counts = greenCounts(output)
@@ -240,7 +248,10 @@ function keep(suite, startedAt, exitCode, output) {
   const { key, root, tree, tools } = suite
   const record = { key, command, root, tree, tools, exitCode, files: counts?.files ?? null, tests: counts?.tests ?? null, startedAt, endedAt: Date.now() }
   try {
+    // Of another run too, which may have ended since this one began.
+    if (exitCode !== 0) markSuite(records, key, run)
     writeRecord(records, record)
+    if (exitCode === 0) unmarkSuite(records, key, run)
     if (exitCode === 0) console.error(`heavy: RECORDED ${describeRecord(record)}`)
   } catch (error) {
     console.error(`heavy: no record of this run: ${error.message}`)
@@ -294,7 +305,9 @@ const slot = await acquireSlot({
 const startedAt = Date.now()
 const suite = lookUp()
 requireRoom()
-const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile ? FRESH_TESTS : {}) }
+const plain = commandOfSuite()
+// The script sets the variables itself, after it has made the keys of the records.
+const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
@@ -304,7 +317,8 @@ const live = path.join(dir, `.tmp-${process.pid}-live`)
 process.on("exit", () => rmSync(live, { recursive: true, force: true }))
 env[LIVE_DIR] = live
 delete env.INVOCATION_ID // of the unit this runs in: no part of a run
-const plain = commandOfSuite()
+// Whatever ends this run: until it is green, no record of the suite counts.
+if (suite?.key !== undefined) markSuite(records, suite.key, run)
 // A command that is missing starts in no scope: the error of `spawn` below names it.
 const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
 const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit)

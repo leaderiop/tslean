@@ -316,7 +316,7 @@ async function run() {
       code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", (status) => resolve(status ?? 1)))
       results = existsSync(report) ? resultsOf(JSON.parse(readFileSync(report, "utf8")), root) : null
     }
-    for (const problem of await reuse.settle(results)) {
+    for (const problem of await reuse.settle(results, { red: code !== 0 })) {
       console.error(`test-record: ${problem}`)
       code ||= 1
     }

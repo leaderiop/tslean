@@ -89,6 +89,7 @@ import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation,
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES, tracked } from "./lib/step-lanes.mjs"
+import { takenResults } from "./lib/marks.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
@@ -287,6 +288,10 @@ const skippedSteps = []
 const excludedFiles = []
 /** Check-steps whose green result on the same inputs was reused: they did not run either. */
 const reusedSteps = []
+/** What the tests get another way than the rest of the check. */
+let testVariables = {}
+/** Why this check reuses nothing, or null. Decided once, before the first step; the environment is another one later. */
+let fresh = null
 const cleanups = []
 /** Test files whose failure was a load flake. A green run that has any never prints "all steps passed". */
 let loadFlakes = 0
@@ -300,6 +305,11 @@ const memoryLimit = (process.env.TSL_SLOT_DIR && Number(process.env.TSL_HEAVY_ME
 const OUT_OF_MEMORY = 137
 
 function printSummary() {
+  const taken = takenResults()
+  if (fresh !== null) {
+    const none = Object.values(taken).every((count) => count === 0)
+    console.log(`\nrun-check: this check reuses nothing: it took ${Object.entries(taken).map(([kind, count]) => `${count} ${kind}`).join(", ")} from records${none ? "" : ": THAT IS NOT NOTHING, so it is red"}`)
+  }
   if (timings.length === 0 && skippedSteps.length === 0 && reusedSteps.length === 0) return
   const sorted = [...timings].sort((a, b) => b.ms - a.ms)
   const width = Math.max(0, ...sorted.map((t) => t.name.length))
@@ -323,6 +333,8 @@ function finish(code) {
     console.error(`run-check: ${describeDeath({ limit: memoryLimit, peak: null, live: liveFiles(liveDir) })} The kernel ended ${kills} of its processes.`)
     code = OUT_OF_MEMORY
   }
+  // Counted where they are taken: that a forced check reuses nothing is no promise only.
+  if ((code === 0 || code === PARTIAL_EXIT) && fresh !== null && Object.values(takenResults()).some((count) => count > 0)) code = 1
   printSummary()
   endRunning() // before the cleanups, which remove its folder and give the slot back
   for (const cleanup of cleanups.splice(0).reverse()) {
@@ -412,7 +424,7 @@ async function runCheckStep(step, { reuse = true, apart = false } = {}) {
     skippedSteps.push(name)
     return
   }
-  const record = openRecord(step, { root: ROOT, read: reuse })
+  const record = openRecord(step, { root: ROOT, read: reuse && fresh === null })
   if (record.reused !== null) {
     const line = `REUSED ${name} ${record.reused.hash} ${record.reused.recordedAt}`
     console.log(line)
@@ -590,7 +602,7 @@ function runVitestCaptured(args) {
   return new Promise((resolve) => {
     let text = ""
     // Not through pnpm: that asks its registry once a day whether there is a newer pnpm. What it puts before the PATH the tests may need.
-    const env = { ...process.env, PATH: `${path.join(ROOT, "node_modules/.bin")}:${process.env.PATH}` }
+    const env = { ...process.env, ...testVariables, PATH: `${path.join(ROOT, "node_modules/.bin")}:${process.env.PATH}` }
     const child = tracked(spawn(path.join(ROOT, "node_modules/.bin/vitest"), args.slice(1), { stdio: ["ignore", "pipe", "pipe"], env }))
     // The echo caps each line at ECHO_LINE_MAX characters (scripts/lib/line-cap.mjs: a 2 MB line stalled the GitHub
     // log pipeline for an hour, T-P4-22); `text` (the unhandled-error scan) and the JSON report stay whole.
@@ -684,8 +696,12 @@ async function runTests(runTmp, named = []) {
   cleanups.push(() => interrupt.abort())
   // How this script ends (`partialOk`) is no business of the tests, and would be in the key of every record.
   delete process.env.TSL_PARTIAL_OK
+  // Said once at the start of the check, in `fresh`, and no business of the tests: some of them start this check, or the queue, to see what is
+  // reused. The steps beside the tests still see the variable (T-P6-589: they took records in a check that said it reuses nothing).
+  testVariables = { TSL_CHECK_FRESH: undefined }
   const reuse = await startReuse({
     root: ROOT,
+    env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !Object.hasOwn(testVariables, name))),
     directory: recordDirectory(),
     jobs: Number(process.env.TSL_VITEST_WORKERS) || 4,
     fresh,
@@ -694,16 +710,14 @@ async function runTests(runTmp, named = []) {
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
   })
-  // Said above, and no business of the tests: some of them start this check, or the queue, to see what is reused.
-  delete process.env.TSL_CHECK_FRESH
   // Also for the second run of a load flake.
-  Object.assign(process.env, reuse.env)
+  Object.assign(testVariables, reuse.env)
   let last = null
   const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? named, (run) => (last = run))
   const report = last?.report ?? null
   const results = report === null ? new Map() : resultsOf(report, ROOT)
   green = greenFiles({ reused: reuse.reused, alone: reuse.alone, results, flakes: loadFlakes > 0 })
-  const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0 })
+  const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0, red: status !== 0 })
   for (const problem of problems) console.error(`run-check: ${problem}`)
   return status !== 0 ? status : problems.length > 0 ? 1 : 0
 }
@@ -817,7 +831,6 @@ process.on("SIGINT", () => finish(130))
 process.on("SIGTERM", () => finish(143))
 
 let profile
-let fresh
 try {
   profile = checkProfile()
   fresh = freshReason()

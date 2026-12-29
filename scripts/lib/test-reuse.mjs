@@ -23,21 +23,32 @@
  * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
  * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
  * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked. Each file is judged by itself (T-P6-524): one that
- * is red only with `TSL_TEST_FRESH=1`, and green alone without it with the counts of its record, is no wrong record either (T-P6-583): the check is red for it, and the reuse stays on. One that
+ * is red only with `TSL_TEST_FRESH=1`, and green alone without it with the counts of its record, is no wrong record either (T-P6-583): the check is red for it, and the reuse stays on, but its mark too, so no suite is green from that record. One that
  * had a red test while the load was above the guard of the queue, and is green alone on the same tree with the counts of its record, is no wrong record,
  * whatever else was red in that check. The check stays red for it all the same, unless scripts/lib/load-flakes.mjs explains every failure.
+ *
+ * WHATEVER ENDS THAT RUN, no record of a file it was working on counts afterwards (T-P6-589, `marks.mjs`): each file gets its marks before
+ * its first line runs, from the reporter in the process of vitest (`live-reporter.mjs`), and loses them when it was green with the counts of
+ * its record. So a run that is killed ends the records of the files that were running, and of no other. The green records of whole suites on
+ * the same commit have a mark as long as one of their files was not seen green. An error that belongs to no file marks every file of the run.
+ *
+ * A kept answer of Lean that Lean does not give again turns the reuse off too, that of the answers with it (`lean-probe-cache.ts`).
  *
  * `node scripts/test-record.mjs on` turns it on again and drops the records.
  */
 import { spawnSync } from "node:child_process"
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
 import { canSpoil, DECLARED, declaredMark, keysOf, measureFile, startViews } from "./declared-inputs.mjs"
 import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
+import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, lookUp, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
+import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -55,9 +66,9 @@ const DAILY = "daily.json"
 /**
  * The variables that tell the tests to take no answer that was made before: the shared extractions and the checkers that stay open
  * (`packages/front/test/support/reuse.ts`, T-P6-393), and the kept answers of Lean (`packages/translate/test/support/lean-probe-cache.ts`,
- * T-P6-114). A new store of answers for the tests gets its switch here.
+ * T-P6-114: Lean runs, and what is kept must be the same). A new store of answers for the tests gets its switch here.
  */
-export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "off" }
+export const FRESH_TESTS = { TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "again" }
 /** Does a test file that took `now` MiB, and `before` the last time (or undefined), have to be named (T-P6-444)? */
 export const hasGrown = (now, before) => now >= 1024 && before !== undefined && now >= 2 * before
 
@@ -82,15 +93,27 @@ const readJson = (place) => {
   }
 }
 
+/** The kept answers of Lean (`packages/translate/test/support/lean-probe-cache.ts`), beside the records of the same user. */
+const answersOf = (directory) => path.join(path.dirname(directory), "lean-probe")
+
+/** The kept answers of Lean that were wrong, as `lean()` noted them, or null. While that note is there it takes none. */
+function wrongAnswers(directory) {
+  const off = readJson(path.join(answersOf(directory), OFF))
+  return off === null ? null : off.unreadable ? `${path.join(answersOf(directory), OFF)} is there` : off.why
+}
+
 /** Why the reuse is off on this machine, or null. */
 export function offReason(directory) {
   const off = readJson(path.join(directory, OFF))
+  if (off === null && wrongAnswers(directory) !== null) return `turned off by a kept answer of Lean: ${wrongAnswers(directory)}`
   if (off === null) return null
   return off.unreadable ? `${path.join(directory, OFF)} is there` : `turned off at ${off.at} by the check of ${off.commit}: ${off.differences.join("; ")}`
 }
 
-/** Turns the reuse on again. The records are dropped: one of them was wrong. */
+/** Turns the reuse on again. The records are dropped: one of them was wrong. So are the answers of Lean when it was one of those. */
 export function turnOn(directory) {
+  if (wrongAnswers(directory) !== null) for (const name of readdirSync(answersOf(directory)).sort()) if (/\.json$/.test(name)) rmSync(path.join(answersOf(directory), name), { force: true })
+  rmSync(path.join(answersOf(directory), OFF), { force: true })
   for (const name of readdirSync(directory)) if (/\.test\.ts$/.test(name)) rmSync(path.join(directory, name), { recursive: true, force: true })
   rmSync(path.join(directory, OFF), { force: true })
 }
@@ -130,7 +153,6 @@ export function resultsOf(report, root) {
 }
 
 const describe = ({ passed, failed, skipped }) => [`${passed} passed`, ...(failed > 0 ? [`${failed} failed`] : []), ...(skipped > 0 ? [`${skipped} skipped`] : [])].join(", ")
-const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a[state] ?? 0) === (b[state] ?? 0))
 const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0)
 
 /** The first lines of a red run that say what failed. */
@@ -155,8 +177,8 @@ export async function eachOf(items, jobs, work) {
  * - `vitest`: the files for the ordinary run of vitest, or null for all of them, without a list;
  * - `env`: the variables that run of vitest gets beside those of the caller;
  * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
- * - `settle(results, { excused })`: to call with what vitest did (`resultsOf`, or null when it left no report). `excused` says that
- *   every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
+ * - `settle(results, { excused, red })`: to call with what vitest did (`resultsOf`, or null when it left no report). `red` says that the caller
+ *   calls that run red, for whatever reason; `excused` that every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
  *
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  */
@@ -201,20 +223,53 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const daily = ofMain && isDue(directory, now)
   if (fresh !== null || daily) {
     const load = sampleLoad(loadNow)
-    return everything(fresh ?? ONCE_A_DAY, FRESH_TESTS, async (results, { excused = false } = {}) => {
+    const suites = suiteDirectory(env)
+    const marks = marksFor({
+      root,
+      files: [...files.keys()],
+      marks: marksOf(directory),
+      places: (file) => markable(directory, file, tree, keyOf),
+      suites: greenSuites(suites, root).map((suite) => ({ ...suite, marks: marksOfSuites(suites) })),
+    })
+    return everything(fresh ?? ONCE_A_DAY, { ...FRESH_TESTS, [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
       load.stop()
-      if (results === null) return []
-      const differences = []
+      // An answer of Lean ends the reuse also when the run left no report.
+      const answers = wrongAnswers(directory)
+      const turnOff = (differences) => writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
+      const isWrong = (what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`
+      const failed = [...(results ?? [])].filter(([, result]) => !result.green).map(([file]) => file)
+      // Nobody can say which file it was. One in the list of known failures is red without being the reason.
+      const unexplained = marks.stray() || (results !== null && red && !excused && !failed.some((file) => !always.has(file)))
+      if (unexplained) {
+        log("test-reuse: the run is red for a reason that belongs to no test file: no record of a file that ran counts")
+        marks.markAgain(results === null ? marks.seen() : [...results.keys()])
+      } else if (!excused) marks.markAgain(failed)
+      if (results === null) {
+        marks.end({ keepSuites: true })
+        if (answers === null) return []
+        turnOff([answers])
+        return [isWrong(answers)]
+      }
+      const differences = answers === null ? [] : [answers]
       const sharing = []
+      const isRight = (file) => {
+        if (!unexplained) marks.clear(file)
+      }
+      for (const [file, { green }] of results) if (green && found.get(file)?.record === undefined) isRight(file)
       for (const [file, { record }] of known) {
         const result = results.get(file)
         const is = result === undefined ? "did not run" : describe(result.counts)
-        if (result?.green === true && sameCounts(result.counts, record.counts)) continue
+        if (result?.green === true && sameCounts(result.counts, record.counts)) {
+          isRight(file)
+          continue
+        }
         const what = `${file}: recorded ${describe(record.counts)} at ${record.commit}, now ${is}`
         if (result !== undefined && !result.green && excused) {
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${what}`)
+          isRight(file)
           continue
         }
+        marks.markAgain([file])
         const again = await withScratch(root, () => runAlone({ root, file, settings: files.get(file), env: { ...env, ...FRESH_TESTS }, clock: false, signal }))
         const both = `${what}; again alone ${again.green ? "green" : "red"}${again.counts === null ? "" : ` (${describe(again.counts)})`}`
         // Its record is from a run whose tests may use the work of another, and says nothing about one without. The answers of Lean stay fresh: a kept one could hide a fault.
@@ -226,10 +281,11 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         const lowest = result === undefined || result.green ? null : loadOfFile(load.samples, result.during)
         if (lowest !== null && lowest > MAX_START_LOAD && edited === null && again.green && again.retried === 0 && sameCounts(again.counts, record.counts)) {
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${both}; the load was ${lowest.toFixed(1)} or more while it ran, the guard is ${MAX_START_LOAD}`)
+          isRight(file)
           continue
         }
         if (shared !== null && shared.green && shared.retried === 0 && sameCounts(shared.counts, record.counts) && edited === null) {
-          sharing.push(`RED ONLY WHERE THE TESTS SHARE NO WORK (TSL_TEST_FRESH=1): ${both}; without the variable green, as recorded. The record is right and the reuse stays on. One of its tests needs the work of another, or it is about that reuse and has to set the variable itself`)
+          sharing.push(`RED ONLY WHERE THE TESTS SHARE NO WORK (TSL_TEST_FRESH=1): ${both}; without the variable green, as recorded. The record is right and the reuse stays on, but this file is measured again. One of its tests needs the work of another, or it is about that reuse and has to set the variable itself`)
           continue
         }
         differences.push(edited === null ? both : `${both}; ${edited} changed during the check`)
@@ -237,9 +293,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
       sayWhy()
+      marks.end({ keepSuites: red || unexplained || differences.length + sharing.length > 0 })
       if (differences.length > 0) {
-        writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
-        return [...differences.map((what) => `A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${what}`), ...sharing]
+        turnOff(differences)
+        return [...differences.map(isWrong), ...sharing]
       }
       if (sharing.length > 0) return sharing
       const harmed = harm()
@@ -261,6 +318,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   for (const [file, { record, none, known: newest }] of found) {
     if (record !== undefined) {
       reused.set(file, record.counts)
+      noteTaken("test files")
       line(file, record.counts, `reused from ${record.commit}`)
     } else if (none !== undefined && none !== RED_ALONE) {
       vitest.push(file)

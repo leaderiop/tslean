@@ -52,6 +52,7 @@ export async function extractProgram(tsconfig, { repoRoot, onLoaded }) {
   }
   if (asked("once") && !existsSync(process.env.TMPDIR + "/once")) { writeFileSync(process.env.TMPDIR + "/once", ""); process.exit(7) }
   if (asked("die")) process.exit(7)
+  if (asked("later") && existsSync(given("later"))) (0, eval)(readFileSync(given("later"), "utf8"))
   if (asked("hang")) await new Promise(() => {})
   if (asked("loop")) { writeFileSync(process.env.TMPDIR + "/loops", ""); for (;;); }
   if (asked("edit")) appendFileSync(path.join(repoRoot, "packages/front/notes.txt"), "x")
@@ -379,10 +380,58 @@ describe("a result is used again only when nothing that made it changed", () => 
     const wrong = writeBlob(store(), "wrong")
     for (const file of stored("records")) {
       const { result } = JSON.parse(readFileSync(file, "utf8")) as { result: { text: string; outcome: string } }
-      if (readBlob(store(), result.text)?.includes("a dog") === true && readBlob(store(), result.text)?.includes("modules") === true) writeResult(store(), path.basename(file, ".json"), { ...result, text: wrong })
+      if (readBlob(store(), result.text)?.includes("a dog") === true && readBlob(store(), result.text)?.includes("modules") === true) writeResult(store(), path.basename(file, ".json"), { ...result, text: wrong }, Date.now())
     }
     expect((await compare({ fresh: true })).unlike).toEqual([`${A}/tsconfig.json (front)`])
     expect((await compare({ fresh: true })).unlike).toEqual([])
+  })
+
+  const later = () => path.join(dir, "later")
+  // The program of A is the same, and answers another way than before (T-P6-589). What the store holds of the others counts on.
+  it.each([
+    ["that gets no answer", () => "process.exit(7)"],
+    ["whose answer is only the second one", () => `process.getBuiltinModule("node:fs").unlinkSync(${JSON.stringify(later())}); process.exit(7)`],
+  ])("after a fresh run %s, no stored result of that program counts", async (_, body) => {
+    edit(`${A}/input.ts`, "a cat", `!later ${JSON.stringify(later())}`)
+    commit()
+    // Another program than that of the commit, which would else be asked twice.
+    put(`${A}/input.ts`, `!later ${JSON.stringify(later())}\nmore\n`)
+    expect(await ran()).toEqual([3, 1])
+    writeFileSync(later(), body())
+    await compare({ fresh: true })
+    const again = existsSync(later()) ? 1 : 0
+    rmSync(later(), { force: true })
+    expect(await ran()).toEqual([1, again])
+    expect(await ran()).toEqual([0, 0])
+  })
+
+  it("after a fresh run that ends in an exception, only what had been given again counts", async () => {
+    edit(`${A}/input.ts`, "a cat", `!later ${JSON.stringify(later())}`)
+    commit()
+    await compare()
+    // A file of the front end changes in the middle, so the comparison cannot be made.
+    writeFileSync(later(), 'process.getBuiltinModule("node:fs").appendFileSync("packages/front/notes.txt", "x"); process.exit(7)')
+    await expect(compare({ fresh: true })).rejects.toThrow("a file changed during the run")
+    rmSync(path.join(root, "packages/front/notes.txt"))
+    rmSync(later())
+    expect(await ran()).toEqual([1, 0])
+  })
+
+  it.each(["SIGTERM", "SIGKILL"] as const)("after a fresh run that %s ends, no stored result counts of the program that ran", async (signal) => {
+    edit(`${A}/input.ts`, "a cat", `!later ${JSON.stringify(later())}`)
+    commit()
+    await compare()
+    const reached = path.join(dir, "reached")
+    writeFileSync(later(), `process.getBuiltinModule("node:fs").writeFileSync(${JSON.stringify(reached)}, ""); for (;;);`)
+    const child = spawn(process.execPath, [TOOL, "--fresh", "--jobs", "1"], { cwd: root, stdio: "ignore", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache") } })
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    while (!existsSync(reached)) await sleep(50)
+    const started = workers(child.pid)
+    child.kill(signal)
+    await ended
+    while (started.some(running)) await sleep(50)
+    rmSync(later())
+    expect(await ran()).toEqual([1, 0])
   })
 
   it("another installation is installed for the commit, not borrowed from the worktree", async () => {
@@ -762,7 +811,7 @@ describe("the command", () => {
   it("a store that was wrong is exit 2", () => {
     start()
     const wrong = writeBlob(store(), "wrong")
-    for (const file of stored("records")) writeResult(store(), path.basename(file, ".json"), { text: wrong, outcome: wrong })
+    for (const file of stored("records")) writeResult(store(), path.basename(file, ".json"), { text: wrong, outcome: wrong }, Date.now())
     const { status, stdout } = start("--fresh")
     expect(status).toBe(2)
     expect(stdout).toContain(`THE STORE WAS WRONG, and is corrected: ${A}/tsconfig.json (front)`)
@@ -854,7 +903,7 @@ describe("its parts", () => {
 
   it("what nobody asked for is dropped, at most once a day; what is read stays", () => {
     const [old, used, fresh] = ["old", "used", "fresh"].map((text) => writeBlob(store(), text)) as [string, string, string]
-    writeResult(store(), sha256("k"), { text: used, outcome: used })
+    writeResult(store(), sha256("k"), { text: used, outcome: used }, Date.now())
     const file = (id: string) => path.join(store(), "texts", id.slice(0, 2), `${id}.gz`)
     const long = new Date(Date.now() - 2 * MAX_AGE_MS)
     for (const id of [old, used]) utimesSync(file(id), long, long)

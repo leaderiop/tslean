@@ -63,6 +63,7 @@ export const DECLARED = {
   "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], clock: true },
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
+  "tests/kept-results.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }

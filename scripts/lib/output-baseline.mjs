@@ -27,9 +27,11 @@ import { createHash } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { acquireSlot } from "./check-slots.mjs"
 import { whenRead } from "./last-words.mjs"
-import { prune, readBlob, readResult, sha256, storeDirectory, writeBlob, writeResult } from "./output-store.mjs"
+import { marksScript, newRun } from "./marks.mjs"
+import { markResult, prune, readBlob, readResult, sha256, storeDirectory, unmarkResult, writeBlob, writeResult } from "./output-store.mjs"
 import { installedPackages } from "./record-key.mjs"
 
 const WORKER = path.join(import.meta.dirname, "output-worker.mjs")
@@ -45,7 +47,7 @@ export const LIMITS = { front: 120, translate: 20 }
 const hangsAfter = (limit) => Math.max(10 * 60_000, limit * 20_000)
 
 /** The programs that make a result, in every key: a new version of them starts a new store. */
-const CODE = [import.meta.filename, WORKER].map((file) => sha256(readFileSync(file)))
+const CODE = [...[import.meta.filename, WORKER].map((file) => sha256(readFileSync(file))), marksScript()]
 
 const SCRATCH = "tsl-compare-outputs-"
 
@@ -331,8 +333,8 @@ function startWorker({ root, store, temp, children, hangs }) {
   }
 }
 
-/** Runs every job, `parts` at a time. `accept(job, answer)` takes the answers that stand. */
-async function runJobs(jobs, context, accept) {
+/** Runs every job, `parts` at a time. `begin(job)` is called before it runs, and `accept(job, answer)` takes the answers that stand. */
+async function runJobs(jobs, context, begin, accept) {
   const waiting = [...jobs]
   const lane = async () => {
     let worker = null
@@ -341,6 +343,7 @@ async function runJobs(jobs, context, accept) {
       return worker.run(job, context.limits[job.stage])
     }
     for (let job = waiting.shift(); job !== undefined; job = waiting.shift()) {
+      begin(job)
       let answer = await ask(job)
       if (answer.died !== undefined || answer.threw !== undefined) {
         // The machine or the program? A new process says which.
@@ -387,6 +390,16 @@ async function outputsOf(side, programs, context) {
   const whole = new Set()
   const intact = (id) => whole.has(id) || (readBlob(store, id) !== null && whole.add(id) !== null)
   const toStore = new Map()
+  const run = newRun()
+  /** Of a fresh run: what was stored under the key of each job it began. */
+  const before = new Map()
+  /** From here until its answer is the stored one, or is stored itself, nothing stored under the key counts, whatever ends this run (T-P6-589). */
+  const begin = (job) => {
+    job.startedAt = Date.now()
+    if (!fresh) return
+    before.set(job.key, readResult(store, job.key))
+    markResult(store, job.key, run)
+  }
 
   const runStage = async (stage) => {
     const jobs = new Map()
@@ -408,7 +421,7 @@ async function outputsOf(side, programs, context) {
     })
     if (missing.length === 0) return
     log(`${side.label}: ${missing.length} of ${programs.length} programs to run (${stage})`)
-    await runJobs(missing, { ...context, root: side.checkout() }, (job, answer) => {
+    await runJobs(missing, { ...context, root: side.checkout() }, begin, (job, answer) => {
       const stray = (answer.code ?? []).filter((file) => !keys.isKnownCode(stage, file))
       if (stray.length > 0) throw new CannotCompare(`the code of ${stage} loads ${stray[0]}, which is in no package it depends on: its results have no key`)
       if (answer.unknown !== undefined) throw new CannotCompare(`${job.program} (${stage}): ${answer.unknown}, which output-worker.mjs cannot write down in full: teach it to`)
@@ -417,30 +430,35 @@ async function outputsOf(side, programs, context) {
       take(job, result)
       job.programs.forEach((program) => counts.ran.add(program))
       if (answer.unsteady === true) counts.unsteady.push(`${job.program} (${stage})`)
-      else if ((answer.read ?? []).every((file) => keys.isKnownSource(job.program, file))) toStore.set(job.key, { job, result })
+      else if ((answer.read ?? []).every((file) => keys.isKnownSource(job.program, file))) {
+        toStore.set(job.key, { job, result })
+        if (fresh && isDeepStrictEqual(before.get(job.key), result)) return unmarkResult(store, job.key, run)
+      }
+      if (fresh) markResult(store, job.key, run)
     })
   }
 
-  const run = async () => {
+  const runAll = async () => {
     for (const stage of stages) await runStage(stage)
     if (toStore.size === 0) return
     if (!side.unchanged()) throw new CannotCompare("a file changed during the run: nothing is stored; start it again")
     for (const [key, { job, result }] of toStore) {
-      const before = fresh ? readResult(store, key) : null
-      if (before !== null && JSON.stringify(before) !== JSON.stringify(result)) counts.unlike.push(`${job.program} (${job.stage})`)
-      writeResult(store, key, result)
+      const stored = before.get(key) ?? null
+      if (stored !== null && !isDeepStrictEqual(stored, result)) counts.unlike.push(`${job.program} (${job.stage})`)
+      writeResult(store, key, result, job.startedAt)
+      if (fresh) unmarkResult(store, key, run)
     }
   }
   const complete = () => programs.every((program) => {
     const front = readResult(store, keys.front(program), intact)
     return front !== null && (stages.length === 1 || front.text === null || readResult(store, keys.translate(front.text), intact) !== null)
   })
-  if (fresh || complete()) await run()
+  if (fresh || complete()) await runAll()
   else {
     // Agents that start on the same commit at once: one runs the programs, the others wait for its results.
     const slot = await acquireSlot({ dir: path.join(store, "locks", keys.code()), slots: 1, signals: false, log })
     try {
-      await run()
+      await runAll()
     } finally {
       slot.release()
     }

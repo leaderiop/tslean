@@ -11,6 +11,7 @@ import { createHash } from "node:crypto"
 import { readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { marksScript } from "./marks.mjs"
 import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 /** A bound on what no key can hold (the date, system libraries). */
@@ -119,8 +120,8 @@ export function toolVersions(root, env) {
  */
 export const machine = () => [os.hostname(), os.release(), os.arch(), os.cpus().length, os.availableParallelism(), Intl.DateTimeFormat().resolvedOptions().timeZone]
 
-/** The text of this module, for the keys. */
-export const keyScript = () => sha256(readFileSync(import.meta.filename))
+/** The text of this module and of the marks, for the keys. */
+export const keyScript = () => sha256(sha256(readFileSync(import.meta.filename)) + marksScript())
 
 /** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
 export const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|INVOCATION_ID|MOTD_SHOWN)$/

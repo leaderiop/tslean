@@ -25,10 +25,11 @@
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { globSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { counts, mark, marksScript, newRun, noteTaken, unmark } from "./marks.mjs"
 
 /** A record older than this is not used: whatever the inputs miss is found at the latest then. */
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -146,7 +147,7 @@ export function stepHash(step, { root, env = process.env }) {
   }
   return sha256(JSON.stringify({
     step: step.file,
-    code: [step.path, fileURLToPath(import.meta.url)].map((file) => sha256(readFileSync(file))),
+    code: [...[step.path, fileURLToPath(import.meta.url)].map((file) => sha256(readFileSync(file))), marksScript()],
     node: [process.version, process.platform, process.arch, hashOfProgram(process.execPath)],
     zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     env: Object.entries(env).filter(([name]) => ENVIRONMENT.test(name) && !SCHEDULING.test(name)).sort(([a], [b]) => (a < b ? -1 : 1)),
@@ -177,21 +178,24 @@ export function recordDirectory(env = process.env) {
   return null
 }
 
-const checksum = (hash, step, recordedAt) => sha256(JSON.stringify([hash, step, recordedAt]))
+const checksum = (hash, step, startedAt, recordedAt) => sha256(JSON.stringify([hash, step, startedAt, recordedAt]))
 
-/** When the step was recorded green under `hash`, or `null`: no record, a damaged one, one of another step or hash, or one out of date. */
-function readRecord(file, hash, step, now) {
+/** Beside the records and not among them: older copies of this file remove only files there. */
+const marksOf = (dir) => `${dir}-marks`
+
+/** When the step was recorded green under `hash`, or `null`: no record, a damaged one, one of another step or hash, a marked one, or one out of date. */
+function readRecord(dir, hash, step, now) {
   try {
-    const { recordedAt, sum } = JSON.parse(readFileSync(file, "utf8"))
+    const { startedAt, recordedAt, sum } = JSON.parse(readFileSync(path.join(dir, `${hash}.json`), "utf8"))
     const age = now - Date.parse(recordedAt)
-    return sum === checksum(hash, step, recordedAt) && age >= 0 && age <= MAX_AGE_MS ? recordedAt : null
+    return sum === checksum(hash, step, startedAt, recordedAt) && age >= 0 && age <= MAX_AGE_MS && counts(marksOf(dir), hash, startedAt) ? recordedAt : null
   } catch {
     return null
   }
 }
 
 /** Written beside its place and renamed, so a reader sees a whole record or none. Records out of date are dropped. */
-function writeRecord(dir, hash, step, now) {
+function writeRecord(dir, hash, step, startedAt, now) {
   mkdirSync(dir, { recursive: true })
   for (const name of readdirSync(dir)) {
     const stat = statSync(path.join(dir, name), { throwIfNoEntry: false })
@@ -199,17 +203,18 @@ function writeRecord(dir, hash, step, now) {
   }
   const recordedAt = new Date(now).toISOString()
   const temporary = path.join(dir, `${hash}.${process.pid}.tmp`)
-  writeFileSync(temporary, `${JSON.stringify({ step, recordedAt, sum: checksum(hash, step, recordedAt) })}\n`)
+  writeFileSync(temporary, `${JSON.stringify({ step, startedAt, recordedAt, sum: checksum(hash, step, startedAt, recordedAt) })}\n`)
   renameSync(temporary, path.join(dir, `${hash}.json`))
 }
 
 /**
  * Looks `step` up before it runs. Returns `reused` (`{ hash, recordedAt }`, or `null`: run it), `note` (why the step has no
  * hash, or `null`) and `settle(green)`, to call with the outcome of the run. `settle` records a green result only when the
- * inputs still have the hash they had before the run; any other outcome drops a record of the same inputs. `read: false`
- * never reuses.
+ * inputs still have the hash they had before the run. A step that is not reused has a mark before it runs (`marks.mjs`), so after every
+ * other end, also that of the process, no record of the same inputs counts. `read: false` never reuses. The caller that has decided it once for
+ * a whole check gives it: the environment may be another one since.
  */
-export function openRecord(step, { root, env = process.env, read = true, now = Date.now }) {
+export function openRecord(step, { root, env = process.env, read = freshReason(env) === null, now = Date.now }) {
   const none = { reused: null, note: null, settle() {} }
   if (step.inputs === undefined) return none
   const dir = recordDirectory(env)
@@ -221,14 +226,31 @@ export function openRecord(step, { root, env = process.env, read = true, now = D
     return { ...none, note: error.message }
   }
   const file = path.join(dir, `${hash}.json`)
-  const recordedAt = read && freshReason(env) === null ? readRecord(file, hash, step.file, now()) : null
+  const recordedAt = read ? readRecord(dir, hash, step.file, now()) : null
+  if (recordedAt !== null) {
+    noteTaken("steps")
+    return { ...none, reused: { hash, recordedAt } }
+  }
+  const run = newRun()
+  const startedAt = now()
+  const marked = () => {
+    try {
+      mark(marksOf(dir), hash, run, now())
+    } catch (error) {
+      // Where nothing can be written nothing is recorded either. But a record that is there would stay green.
+      if (existsSync(file)) throw error
+    }
+  }
+  marked()
   return {
-    reused: recordedAt === null ? null : { hash, recordedAt },
+    reused: null,
     note: null,
     settle(green) {
+      if (!green) return marked()
       try {
-        if (green && stepHash(step, { root, env }) === hash) writeRecord(dir, hash, step.file, now())
-        else if (!green) rmSync(file, { force: true })
+        if (stepHash(step, { root, env }) !== hash) return
+        writeRecord(dir, hash, step.file, startedAt, now())
+        unmark(marksOf(dir), hash, run)
       } catch {
         // an input that went away, or a directory that cannot be written: nothing is recorded
       }

@@ -36,6 +36,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+import { counts as isCurrent } from "./marks.mjs"
 import { harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
 
@@ -434,7 +435,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
 // --- keys -------------------------------------------------------------------
 
 /** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. */
-const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE))$/
+const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE)|TSL_TEST_MARKS)$/
 
 /** The folders `npx`, `npm` and `pnpm` put before a PATH. */
 const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
@@ -570,6 +571,31 @@ const namesIn = (folder) => {
   }
 }
 
+/** Where the marks of the records are (`marks.mjs`). */
+export const marksOf = (dir) => path.join(dir, "marks")
+const nameOf = (file, list, key) => `${file}/${list}.${key}`
+
+/** The record of `file` under a list and a key, when it is green and counts. */
+function greenRecord(dir, file, list, key, now) {
+  const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
+  // A copy of these tools from before the rule on skipped tests may have written it.
+  return record !== null && record.file === file && record.key === key && record.counts?.skipped === 0 && current(record, now) && isCurrent(marksOf(dir), nameOf(file, list, key), record.startedAt) ? record : null
+}
+
+/**
+ * What a mark on `file` with the inputs it has now is placed on: `[{ name, counts }]`, one for each list that is known of it, whether there is
+ * a record now or not; another run may be about to write it. `counts` is that of the record, or null.
+ */
+export function markable(dir, file, tree, keyOf, now = Date.now()) {
+  return namesIn(folderOf(dir, file)).flatMap((each) => {
+    const [, list] = /^([0-9a-f]{64})\.json$/.exec(each) ?? []
+    const read = list === undefined ? null : readWhole(path.join(folderOf(dir, file), each))
+    if (read === null || read.file !== file) return []
+    const key = keyOf({ file, looks: read.looks, lists: read.lists })
+    return [{ name: nameOf(file, list, key), counts: greenRecord(dir, file, list, key, now)?.counts ?? null }]
+  })
+}
+
 const current = (record, now) => now - record.endedAt >= 0 && now - record.endedAt <= MAX_AGE_MS
 
 /** The current records of `file`, the newest first; of each list only its newest one. A damaged one is none. */
@@ -601,9 +627,8 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
   const records = readRecords(dir, file, now)
   for (const { list, looks, lists } of records) {
     const key = keyOf({ file, looks, lists })
-    const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
-    // A copy of these tools from before the rule on skipped tests may have written it.
-    if (record !== null && record.file === file && record.key === key && record.counts?.skipped === 0 && current(record, now)) return { record: { ...record, looks, lists }, known: records[0] }
+    const record = greenRecord(dir, file, list, key, now)
+    if (record !== null) return { record: { ...record, looks, lists }, known: records[0] }
   }
   const [newest] = records
   if (newest === undefined) return {}

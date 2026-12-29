@@ -483,6 +483,7 @@ describe("the key", () => {
       const copy = path.join(dir, name, "suite-record.mjs")
       put(copy, text)
       put(path.join(dir, name, "record-key.mjs"), lib("record-key.mjs") + rules)
+      put(path.join(dir, name, "marks.mjs"), lib("marks.mjs"))
       const module = (await import(/* @vite-ignore */ pathToFileURL(copy).href)) as { suiteKey: typeof suiteKey }
       return module.suiteKey(SUITE, root, environment()).key
     }

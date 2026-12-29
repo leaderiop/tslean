@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import os from "node:os"
 import path from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
+import { counts, mark, unmark } from "./marks.mjs"
 
 /** A text or record nobody asked for this long is dropped. */
 export const MAX_AGE_MS = 7 * 24 * 3_600_000
@@ -58,17 +59,26 @@ export function readBlob(store, id) {
 
 const recordFile = (store, key) => path.join(store, "records", key.slice(0, 2), `${key}.json`)
 
-/** The result stored under `key`, or null: none, a damaged one, or one that lost a text. */
+const marksOf = (store) => path.join(store, "marks")
+
+/** Says that no result under `key` counts that was asked for until now. `run` takes that back with `unmarkResult`. */
+export const markResult = (store, key, run) => mark(marksOf(store), key, run)
+export const unmarkResult = (store, key, run) => unmark(marksOf(store), key, run)
+
+const checksum = (key, result, startedAt) => sha256(JSON.stringify([key, result, startedAt]))
+
+/** The result stored under `key`, or null: none, a marked one (`marks.mjs`), a damaged one, or one that lost a text. */
 export function readResult(store, key, intact = (id) => readBlob(store, id) !== null) {
   try {
-    const { result, sum } = JSON.parse(readUsed(recordFile(store, key)).toString("utf8"))
-    return sum === sha256(key + JSON.stringify(result)) && [result.text, result.outcome].every((id) => id === null || intact(id)) ? result : null
+    const { result, startedAt, sum } = JSON.parse(readUsed(recordFile(store, key)).toString("utf8"))
+    return sum === checksum(key, result, startedAt) && counts(marksOf(store), key, startedAt) && [result.text, result.outcome].every((id) => id === null || intact(id)) ? result : null
   } catch {
     return null
   }
 }
 
-export const writeResult = (store, key, result) => writeWhole(recordFile(store, key), JSON.stringify({ result, sum: sha256(key + JSON.stringify(result)) }))
+/** Keeps the result of a run that began at `startedAt`. */
+export const writeResult = (store, key, result, startedAt) => writeWhole(recordFile(store, key), JSON.stringify({ result, startedAt, sum: checksum(key, result, startedAt) }))
 
 /** Drops what nobody asked for in MAX_AGE_MS, at most once a day. */
 export function prune(store, now = Date.now()) {

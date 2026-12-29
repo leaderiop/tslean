@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, uti
 import { isAbsolute, join, resolve } from "node:path"
 import { readLakefile } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
+// @ts-expect-error -- a plain ES module of the scripts, with no declaration file
+import { counts, mark, newRun, unmark } from "../../../../scripts/lib/marks.mjs"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
 declare module "node:fs" {
@@ -29,6 +31,10 @@ declare module "node:path" {
  * - a text or an imported file that asks the SAT solver (`bv_decide`, …), whose time limit makes the answer depend on the load;
  * - a workspace whose lakefile is not the plain form read here.
  *
+ * With `TSL_LEAN_PROBE_CACHE=again`, which a run that reuses nothing sets (`scripts/lib/test-reuse.mjs`, T-P6-589), Lean runs, and its answer must be
+ * the one that is kept. From before Lean runs until then a mark (`scripts/lib/marks.mjs`) says that what is kept does not count, so it does not
+ * either when the run is ended. An answer that was not given again turns the whole store off ({@link refuteRecorded}).
+ *
  * `TSL_LEAN_PROBE_CACHE=off` turns it off; it is always off on GitHub Actions and under `TSL_CHECK_PROFILE=local`.
  * Deleting the directory (`${XDG_CACHE_HOME:-~/.cache}/tslean/lean-probe`) is always safe.
  */
@@ -36,16 +42,46 @@ export const LEAN_PROBE_CACHE_ENV = "TSL_LEAN_PROBE_CACHE"
 
 type Env = Readonly<Record<string, string | undefined>>
 
+const isThere = (path: string): boolean => statSync(path, { throwIfNoEntry: false }) !== undefined
+
 /** Where results are kept, or `null` when none may be read or written. */
 export function probeCacheDirectory(env: Env = process.env): string | null {
   const mode = env[LEAN_PROBE_CACHE_ENV] ?? ""
-  if (mode !== "" && mode !== "off") throw new Error(`${LEAN_PROBE_CACHE_ENV} must be "off" or unset, got "${mode}"`)
+  if (mode !== "" && mode !== "off" && mode !== "again") throw new Error(`${LEAN_PROBE_CACHE_ENV} must be "off", "again" or unset, got "${mode}"`)
   if (mode === "off" || env.GITHUB_ACTIONS === "true" || env.TSL_CHECK_PROFILE === "local") return null
   const xdg = env.XDG_CACHE_HOME ?? ""
-  // The XDG specification: a relative path is ignored.
-  if (isAbsolute(xdg)) return join(xdg, "tslean", "lean-probe")
   const home = env.HOME ?? ""
-  return isAbsolute(home) ? join(home, ".cache", "tslean", "lean-probe") : null
+  // The XDG specification: a relative path is ignored.
+  const dir = isAbsolute(xdg) ? join(xdg, "tslean", "lean-probe") : isAbsolute(home) ? join(home, ".cache", "tslean", "lean-probe") : null
+  return dir === null || isThere(join(dir, OFF)) ? null : dir
+}
+
+/** Is Lean asked although an answer is kept? */
+export const asksAgain = (env: Env = process.env): boolean => env[LEAN_PROBE_CACHE_ENV] === "again"
+
+/** While this file is there no answer is taken or kept. `node scripts/test-record.mjs on` removes it, and the answers with it. */
+const OFF = "OFF"
+/** Inside the directory: what a test reads there is no input of its own (`toolFolders` of scripts/lib/test-record.mjs). */
+const marksOf = (dir: string): string => join(dir, "marks")
+
+/** Says that no answer to `key` counts that was asked for until now, and gives what takes that back. */
+export function markRecorded(dir: string, key: string): () => void {
+  const run = newRun()
+  try {
+    mark(marksOf(dir), key, run)
+  } catch (error) {
+    // A directory that cannot be written keeps nothing. But an answer that is there would go on counting.
+    if (isThere(entryPath(dir, key))) throw error
+  }
+  return () => unmark(marksOf(dir), key, run)
+}
+
+/** Turns the store off for the machine: Lean did not give the answer again that is kept under `key`. */
+export function refuteRecorded(dir: string, key: string, name: string, kept: RecordedOutcome, now: RecordedOutcome): string {
+  const line = ({ status, output }: RecordedOutcome): string => `exit ${status}, ${JSON.stringify(output.slice(0, 200))}`
+  const why = `the kept answer ${key} of Lean to ${name} was ${line(kept)}, now it is ${line(now)}`
+  writeFileSync(join(dir, OFF), JSON.stringify({ at: new Date().toISOString(), why }))
+  return why
 }
 
 const sha256 = (data: string): string => createHash("sha256").update(data).digest("hex")
@@ -242,14 +278,14 @@ function closureOf(workspace: string, targets: readonly string[]): Map<string, s
   return closure
 }
 
-/** The code between the compiler's output and the recorded text: this directory's two probe files, and the door of the Lean port
+/** The code between the compiler's output and the recorded text: this directory's two probe files, the marks, and the door of the Lean port
  * they use with all it loads. Not the whole port: every file read here is an input of each test that asks Lean (T-P6-415). */
 export function harnessFiles(): readonly string[] {
   const port = new Set([resolve(import.meta.dirname, "../../../cli/src/lean/start.ts")])
   for (const file of port) {
     for (const [, types, next] of readFileSync(file, "utf8").matchAll(/^(?:import|export)( type)? [^"]*"(\.[^"]+)"/gm)) if (types === undefined) port.add(resolve(file, "..", next!))
   }
-  return [...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)), ...[...port].sort()]
+  return [...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)), resolve(import.meta.dirname, "../../../../scripts/lib/marks.mjs"), ...[...port].sort()]
 }
 
 /** The variables that change which compiler runs, what it finds, or how it runs. */
@@ -308,16 +344,16 @@ export interface RecordedOutcome {
   readonly output: string
 }
 
-const checksum = (key: string, outcome: RecordedOutcome): string => sha256(JSON.stringify([key, outcome.status, outcome.output]))
+const checksum = (key: string, outcome: RecordedOutcome, startedAt: number): string => sha256(JSON.stringify([key, outcome.status, outcome.output, startedAt]))
 
 const entryPath = (dir: string, key: string): string => join(dir, `${key}.json`)
 
-/** The recorded result, or `null`: none, or an entry that is not exactly what {@link record} wrote for this key. */
+/** The recorded result, or `null`: none, a marked one, or an entry that is not exactly what {@link record} wrote for this key. */
 export function readRecorded(dir: string, key: string): RecordedOutcome | null {
   const path = entryPath(dir, key)
   try {
-    const { status, output, sum } = JSON.parse(readFileSync(path, "utf8")) as { readonly status: number; readonly output: string; readonly sum: string }
-    if (typeof status !== "number" || typeof output !== "string" || sum !== checksum(key, { status, output })) return null
+    const { status, output, startedAt, sum } = JSON.parse(readFileSync(path, "utf8")) as { readonly status: number; readonly output: string; readonly startedAt: number; readonly sum: string }
+    if (typeof status !== "number" || typeof output !== "string" || sum !== checksum(key, { status, output }, startedAt) || !counts(marksOf(dir), key, startedAt)) return null
     try {
       const now = new Date()
       utimesSync(path, now, now) // the size bound drops the least recently used first
@@ -335,13 +371,13 @@ export const PROBE_CACHE_LIMITS = { entries: 20_000, bytes: 256 * 1024 * 1024, s
 
 let writes = 0
 
-/** Keeps a result. Written beside its place and renamed, so a reader sees a whole entry or none. A directory that cannot
+/** Keeps the result of a run that began at `startedAt`. Written beside its place and renamed, so a reader sees a whole entry or none. A directory that cannot
  * be written keeps nothing. */
-export function record(dir: string, key: string, outcome: RecordedOutcome, limits: typeof PROBE_CACHE_LIMITS = PROBE_CACHE_LIMITS): void {
+export function record(dir: string, key: string, outcome: RecordedOutcome, startedAt: number, limits: typeof PROBE_CACHE_LIMITS = PROBE_CACHE_LIMITS): void {
   const temporary = join(dir, `${key}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`)
   try {
     mkdirSync(dir, { recursive: true })
-    writeFileSync(temporary, JSON.stringify({ status: outcome.status, output: outcome.output, sum: checksum(key, outcome) }))
+    writeFileSync(temporary, JSON.stringify({ status: outcome.status, output: outcome.output, startedAt, sum: checksum(key, outcome, startedAt) }))
     renameSync(temporary, entryPath(dir, key))
     if (writes++ % limits.sweepEvery === 0) sweep(dir, limits)
   } catch {
@@ -356,7 +392,7 @@ export function record(dir: string, key: string, outcome: RecordedOutcome, limit
 function sweep(dir: string, limits: typeof PROBE_CACHE_LIMITS): void {
   const files = readdirSync(dir)
     .map((name) => ({ path: join(dir, name), stat: statSync(join(dir, name), { throwIfNoEntry: false }) }))
-    .flatMap(({ path, stat }) => (stat?.isFile() === true ? [{ path, bytes: stat.size, used: stat.mtimeMs }] : []))
+    .flatMap(({ path, stat }) => (stat?.isFile() === true && path !== join(dir, OFF) ? [{ path, bytes: stat.size, used: stat.mtimeMs }] : []))
     .sort((a, b) => b.used - a.used)
   let bytes = 0
   for (const [index, file] of files.entries()) {

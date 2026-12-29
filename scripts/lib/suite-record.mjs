@@ -15,14 +15,16 @@
  * suites under `tests/` do read them, which is one reason why only package suites have a record. Not in the key, because
  * the suites bring it up to date themselves: `.lake/build`, which Lake rebuilds from the committed sources.
  *
- * A red run replaces the green record of its key and is never reused. A record is dropped after `MAX_AGE_MS`, a bound on
+ * A red run replaces the green record of its key and is never reused. A run that ends without a result leaves its mark (`marks.mjs`), and the
+ * record does not count. A record is dropped after `MAX_AGE_MS`, a bound on
  * what no key can hold (the date, system libraries). Deleting the directory (`${XDG_CACHE_HOME:-~/.cache}/tslean/suite-record`)
  * is always safe. The checksum finds a damaged or edited record; it is no defence against a forger.
  */
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, sha256, toolVersions, Unknown } from "./record-key.mjs"
+import { counts as isCurrent, mark, unmark } from "./marks.mjs"
 import { PARTS, partArgument, SPLIT_PACKAGE } from "./stress-lane.mjs"
 
 export { MAX_AGE_MS }
@@ -121,12 +123,42 @@ export function greenCounts(output) {
 
 const checksum = ({ sum, ...rest }) => sha256(JSON.stringify(rest))
 
-/** The green record of `key`, or null: none, a red one, an old one, or a file that is not exactly what was written. */
+/** Beside the records and not among them: older copies of this file remove only files there. */
+export const marksOf = (dir) => `${dir}-marks`
+
+/** Says before the suite of `key` runs that no record of it counts until it is green. Throws when it cannot and there is one. */
+export function markSuite(dir, key, run) {
+  try {
+    mark(marksOf(dir), key, run)
+  } catch (error) {
+    if (existsSync(path.join(dir, `${key}.json`))) throw error
+  }
+}
+
+export const unmarkSuite = (dir, key, run) => unmark(marksOf(dir), key, run)
+
+/**
+ * The green records of suites on the committed files of `root`, whatever their command: `[{ key, folders }]`. They say of the same test files
+ * that they are green, so a run that does these again marks them too (`test-reuse.mjs`). None in a worktree that is not clean.
+ */
+export function greenSuites(dir, root) {
+  const records = dir === null || !existsSync(dir) ? [] : readdirSync(dir).flatMap((name) => (name.endsWith(".json") ? [readRecord(dir, name.slice(0, -5))] : [])).filter((record) => record !== null)
+  if (records.length === 0) return []
+  let tree
+  try {
+    tree = committedTree(realpathSync(root)).hash
+  } catch {
+    return []
+  }
+  return records.filter((record) => record.tree === tree).map(({ key, command }) => ({ key, folders: command.slice(3).filter((word) => !word.startsWith("-")).map((word) => `${word.replace(/\/$/, "")}/`) }))
+}
+
+/** The green record of `key`, or null: none, a red one, a marked one, an old one, or a file that is not exactly what was written. */
 export function readRecord(dir, key, now = Date.now()) {
   try {
     const record = JSON.parse(readFileSync(path.join(dir, `${key}.json`), "utf8"))
     const age = now - record.endedAt
-    return record.key === key && record.sum === checksum(record) && record.exitCode === 0 && age >= 0 && age <= MAX_AGE_MS ? record : null
+    return record.key === key && record.sum === checksum(record) && record.exitCode === 0 && age >= 0 && age <= MAX_AGE_MS && isCurrent(marksOf(dir), key, record.startedAt) ? record : null
   } catch {
     return null
   }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest"
@@ -153,4 +153,25 @@ export const recorded = async () => {
     }
   }
   for (const part of ["cache", "tree/.lake"]) copy(path.join(from, part), path.join(dir, part))
+}
+
+/** The scripts of this repository in the small one, as a checkout has them, and a `npx` that runs the installed vitest. */
+export const install = () => {
+  for (const folder of ["scripts", "packages/cli/src"]) {
+    mkdirSync(path.dirname(path.join(root, folder)), { recursive: true })
+    expect(spawnSync("cp", ["-r", path.join(REPO, folder), path.join(root, folder)]).status).toBe(0)
+  }
+  put("packages/cli/package.json", readFileSync(path.join(REPO, "packages/cli/package.json"), "utf8"))
+  const vitest = `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(REPO, "node_modules/vitest/vitest.mjs"))} "$@"\n`
+  put("node_modules/.bin/vitest", `#!/bin/sh\n${vitest}`)
+  chmodSync(path.join(root, "node_modules/.bin/vitest"), 0o755)
+  // The real one may ask the network for its own version.
+  mkdirSync(path.join(dir, "bin"))
+  // npx takes longer to find vitest than vitest to run these tests.
+  writeFileSync(path.join(dir, "bin/npx"), `#!/bin/sh\nshift\n${vitest}`, { mode: 0o755 })
+  commit("installed")
+}
+export const node = (args: string[], extra: Record<string, string> = {}) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...extra }) })
+  return { status, text: `${stdout}${stderr}`.replace(/\u001b\[[\d;]*m/g, "") }
 }

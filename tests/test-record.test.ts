@@ -670,7 +670,7 @@ describe("records", () => {
     }
     const keep = (looks: string[], commit: string, endedAt: number, counts: object | undefined = { passed: 1, failed: 0, skipped: 0 }) => {
       const { tree, keyOf } = now()
-      writeRecord(store, { file, counts, looks, lists: [], commit, endedAt, none: null, self: tree.state(file), key: keyOf({ file, looks, lists: [] }) })
+      writeRecord(store, { file, counts, looks, lists: [], commit, startedAt: endedAt, endedAt, none: null, self: tree.state(file), key: keyOf({ file, looks, lists: [] }) })
     }
     const found = (at = 5) => {
       const { tree, keyOf } = now()
@@ -725,7 +725,7 @@ describe("records", () => {
     expect(found().none).toBe("asks git")
     put(file, "b\n")
     expect(found().none).toBeUndefined()
-    writeRecord(store, { file, looks: [file, "x"], lists: [], counts: { passed: 1, failed: 0, skipped: 0 }, endedAt: 1, none: null, self: "", key: keyMaker(worktree(root), "s")({ file, looks: [file, "x"], lists: [] }) })
+    writeRecord(store, { file, looks: [file, "x"], lists: [], counts: { passed: 1, failed: 0, skipped: 0 }, startedAt: 1, endedAt: 1, none: null, self: "", key: keyMaker(worktree(root), "s")({ file, looks: [file, "x"], lists: [] }) })
     writeRecord(store, { file, looks: [file], lists: [], endedAt: 3, none: "asks git", self: worktree(root).state(file), key: null })
     expect(found().record).toMatchObject({ endedAt: 1 })
   })
