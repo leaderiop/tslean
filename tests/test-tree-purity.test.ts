@@ -533,6 +533,7 @@ function importedNames(source: string): readonly string[] {
  * anything that is not a generator.
  */
 const SCRIPT_ALLOWED: readonly { file: string; reason: string; checkMode: RegExp }[] = [
+  { file: "scripts/gen-judge.mjs", reason: "writes a generated artifact by design, D-11 (lean/TsLeanJudge.lean and packages/cli/src/lean/judge-built.ts, the hash of what Lean makes of it; --check builds it again and compares both)", checkMode: /process\.argv\.includes\("--check"\)/ },
   { file: "scripts/gen-lean-tokens.mjs", reason: "writes a generated artifact by design, D-11 (packages/translate/src/lean-tokens.ts; no flag writes it, --check is the staleness gate)", checkMode: /process\.argv\.includes\("--check"\)/ },
   { file: "scripts/lean-scenarios.mjs", reason: "writes a generated artifact by design, D-11 (--write re-records packages/cli/test/fixtures/lean/*.json; --check replays them)", checkMode: /mode === "--check"/ },
 ]
@@ -601,8 +602,8 @@ describe("no script writes a repository-relative path (static tripwire over scri
     expect(offenders).toEqual([])
   })
 
-  it("the ALLOWED set is exactly the two named generators, each with a reason and the code of its --check mode", () => {
-    expect(SCRIPT_ALLOWED.map((entry) => entry.file).sort()).toEqual(["scripts/gen-lean-tokens.mjs", "scripts/lean-scenarios.mjs"])
+  it("the ALLOWED set is exactly the three named generators, each with a reason and the code of its --check mode", () => {
+    expect(SCRIPT_ALLOWED.map((entry) => entry.file).sort()).toEqual(["scripts/gen-judge.mjs", "scripts/gen-lean-tokens.mjs", "scripts/lean-scenarios.mjs"])
     for (const entry of SCRIPT_ALLOWED) {
       expect(entry.reason, entry.file).toMatch(/generated artifact by design, D-11/)
       expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} lost the code of its --check mode`).toMatch(entry.checkMode)

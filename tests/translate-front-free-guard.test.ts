@@ -178,6 +178,7 @@ const KEEP_FRONT: Readonly<Record<string, string>> = {
   "packages/cli/test/reliance-id-collision.test.ts": "to move: T-P6-293 was changing it when the others moved (T-P6-370)",
   "packages/cli/test/scale-bound.test.ts": "its subject is the loader's bound on nesting, found by search over programs of any depth",
   "packages/cli/test/unread-annotations.test.ts": "its subject is what `ts-lean verify` says of an annotation that the front end does not read",
+  "packages/cli/test/verify-shipped-build.test.ts": "its rows run the whole of `ts-lean verify`, from TypeScript to the verdict; those in this process, on the corpus, share one extraction, which has to pass for a refusal to be that of a compiled file, and a recording has no schema domains",
   "packages/drt/test/schema.test.ts": "its subject is the front end's `schemaInputDomains`, which reads an opened project and is in no TSIR document",
 }
 
