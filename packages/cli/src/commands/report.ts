@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
-import { toCanonicalJson } from "@ts-lean/tsir"
+import { pushAll, toCanonicalJson } from "@ts-lean/tsir"
 import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, leanReplayProblem, oversizedArray, unsupportedDocument } from "../claims.ts"
 import { boundaryLines } from "../theorem-words.ts"
 import { leanComparisonLines, translatorFailureLines, type ReplayedInLean, type TranslatorFailure } from "../lean-comparison.ts"
@@ -134,7 +134,7 @@ export function renderSummary(doc: ClaimsDocument): string[] {
   if (alone > 0) lines.push(`report: ${alone} PROVEN theorem(s) are about a function that was never compared with Node (boundary ${NOT_COMPARED_BOUNDARY}): they hold of the Lean model, which nothing checked against the TypeScript there`)
   // `not-compared` has the line above, which counts what is PROVEN.
   const theorems = new Map(doc.declarations.flatMap((d) => d.theorems.map((t) => [t.name, { name: t.name, boundaries: (t.boundaries as readonly TheoremBoundary[]).filter((b) => b !== NOT_COMPARED_BOUNDARY) }] as const)))
-  lines.push(...boundaryLines("report", [...theorems.values()]))
+  pushAll(lines, boundaryLines("report", [...theorems.values()]))
   lines.push(`report: ${doc.contradictions.length} contradictions, ${doc.stale.length} stale evidence entries, ${doc.findings.length} replay findings`)
   for (const r of doc.verdictReasons) lines.push(`report: FAIL: ${r}`)
   lines.push(`report: verdict ${doc.verdict}`)

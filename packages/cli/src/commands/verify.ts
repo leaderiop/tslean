@@ -1027,7 +1027,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (t.hides.length === 0) continue
     lines.push(`verify: the printed statement of ${t.name} does not show: ${t.hides.map((h) => `${line(h.what)}${h.in === null ? "" : ` (in ${h.in})`}`).join("; ")}. What it means depends on that; in full it is: ${line(t.full!)}`)
   }
-  lines.push(...boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
+  pushAll(lines, boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
   if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) {
