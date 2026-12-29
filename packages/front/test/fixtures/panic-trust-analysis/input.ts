@@ -1,11 +1,21 @@
-// T-P6-606: the trust analysis asks the checker each kind of question about this module that `module-statements` leaves out.
-export const K = { x: 1 }
-export const readK = (): number => K.x
-export const byShorthand = (o: { x: number }): void => { let assign: typeof Object.assign; ({ assign } = Object); assign(o, { x: 2 }) }
-export const ofGlobal = (): unknown => globalThis.process
-export function step(n: number): number { return n + 1 }
-export const steps = [step]
-export const table = [1, 2, 3]
-export const sum = (): number => { let s = 0; for (const n of table) s += n; return s }
-export const doubled = (): readonly number[] => table.map((n) => n * 2)
-console.log(steps[0]!(1))
+// T-P6-608: in each group the answer to one kind of question of the trust analysis is all that shows a write.
+// The value of a shorthand (`shorthandValueSymbol`).
+const SHORT: { n: number } = { n: 1 }
+{ const box = { SHORT }; box.SHORT.n = 2 }
+export const readShort = (k: number): number => SHORT.n + k
+// The elements of a list, which are objects (`typeArguments`).
+const OBJECTS: { n: number }[] = [{ n: 1 }]
+for (const o of OBJECTS) o.n = 2
+export const readObjects = (k: number): number => OBJECTS.length + k
+// A function with a property of its own (`properties`).
+export function counted(k: number): number { return k }
+counted.calls = 0
+export const readCounted = (k: number): number => counted.calls + k
+// A function that a client gives is handed on with the object, and any code of the program can be that function (`callSignatures`, `typesAt`).
+const TO_FUNCTION: { n: number } = { n: 1 }
+export function giveFunction(f: (o: { n: number }) => void): void { const pair: unknown[] = [f, TO_FUNCTION]; void pair }
+export const readToFunction = (k: number): number => TO_FUNCTION.n + k
+// So is a class (`constructSignatures`).
+const TO_CLASS: { n: number } = { n: 1 }
+export function giveClass(C: new (o: { n: number }) => object): void { const pair: unknown[] = [C, TO_CLASS]; void pair }
+export const readToClass = (k: number): number => TO_CLASS.n + k

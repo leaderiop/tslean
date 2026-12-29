@@ -217,8 +217,10 @@ describe("only a contained checker panic is set aside; a defect of the lowering 
 /** The trust analysis (`module-init.ts`, reviewer T-CHK-13): a contained panic widens its reading, a defect is thrown. */
 describe("the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13)", () => {
   const MODULE_STATEMENTS = "packages/front/test/fixtures/module-statements/tsconfig.json"
-  /** Asks the queries that `module-statements` does not: a shorthand, a member of `globalThis`, an overloaded call. */
-  const OTHER_QUESTIONS = "packages/front/test/fixtures/panic-trust-analysis/tsconfig.json"
+  /** In each group of declarations, one answer of the checker is all that shows a write. */
+  const DECIDING = "packages/front/test/fixtures/panic-trust-analysis/tsconfig.json"
+  /** The same for the answers that show code which loads a file; such code can write everything, so it is a program of its own. */
+  const LOADER = "packages/front/test/fixtures/panic-trust-loader/tsconfig.json"
   const loadOf = (tsconfig: string) => memoInTests(async () => {
     const extracted = await onKeptChecker(() => extractProgram(tsconfig, { repoRoot: root }))
     // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
@@ -230,7 +232,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     const bases = new Map<ReadonlySet<string>, readonly string[]>()
     const facts = { tsconfig, outcomes, lowered, present, SUBSET, bases }
     await inProject(facts, (loaded) => {
-      for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, facts, which, undefined, -1, () => new Error("never")).refusals)
+      for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, facts, which, undefined, -1, throws(new Error("never"))).refusals)
     })
     return facts
   })
@@ -240,7 +242,8 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     readonly present: ReadonlySet<string>
   }
   const statements = loadOf(MODULE_STATEMENTS)
-  const otherQuestions = loadOf(OTHER_QUESTIONS)
+  const deciding = loadOf(DECIDING)
+  const loader = loadOf(LOADER)
 
   type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
   /** One loaded project for a whole loop of faults. Each fault runs the analysis again over the same nodes, so an answer of the checker
@@ -269,14 +272,18 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     })
   }
 
-  /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
+  /** What stands in for one answer of the checker: `of` is what was asked about. */
+  type Fault = (of: any) => unknown
+  const throws = (error: Error): Fault => () => { throw error }
+
+  /** Run the analysis with `fault` in place of the `n`-th (0-based) call of `method`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
   function analyse(
     { adapter, program, sourceFiles }: Loaded,
     { outcomes, present }: Facts,
     which: ReadonlySet<string>,
     method: string | undefined,
     n: number,
-    error: () => Error,
+    fault: Fault,
   ): { readonly refusals: readonly string[]; readonly faulted: boolean } {
     let calls = 0
     let faulted = false
@@ -287,7 +294,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
         return (...args: unknown[]) => {
           if (calls++ === n) {
             faulted = true
-            throw error()
+            return fault(args[0])
           }
           return (value as (...a: unknown[]) => unknown).apply(target, args)
         }
@@ -302,66 +309,102 @@ describe("the trust analysis reads a contained panic as the widest answer and th
     expect(bases.get(lowered)!.length).toBeGreaterThan(0)
     expect(SUBSET.size).toBe(2)
     expect(bases.get(SUBSET)!.length).toBeGreaterThan(0)
-    const other = await otherQuestions()
-    expect(other.bases.get(other.lowered)!.length).toBeGreaterThan(0)
+    for (const { bases: own, lowered: all } of [await deciding(), await loader()]) expect(own.get(all)!.length).toBeGreaterThan(0)
   })
 
-  // The adapter queries that the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare), and the cases that
-  // ask each: a row for a case that never asks would compare nothing (T-P6-606).
   const CASES = {
     "all modules": async () => { const facts = await statements(); return { facts, which: facts.lowered } },
     "two modules": async () => { const facts = await statements(); return { facts, which: facts.SUBSET } },
-    "the other questions": async () => { const facts = await otherQuestions(); return { facts, which: facts.lowered } },
+    "one answer decides": async () => { const facts = await deciding(); return { facts, which: facts.lowered } },
+    "a loader": async () => { const facts = await loader(); return { facts, which: facts.lowered } },
   }
-  const [ALL, TWO, OTHER] = ["all modules", "two modules", "the other questions"] as const
-  const ASKED_IN: Readonly<Record<string, readonly (keyof typeof CASES)[]>> = {
-    symbolAt: [ALL, TWO, OTHER],
-    canonicalSymbol: [ALL, TWO, OTHER],
-    typesAt: [ALL, TWO, OTHER],
-    declarationsOf: [ALL, TWO, OTHER],
-    sourceFileOf: [ALL, TWO, OTHER],
-    primaryDeclaration: [ALL, TWO, OTHER],
-    shorthandValueSymbol: [OTHER],
-    callSignatures: [ALL, TWO, OTHER],
-    constructSignatures: [ALL, TWO],
-    unionParts: [ALL, OTHER],
-    typeArguments: [ALL, OTHER],
-    properties: [ALL, TWO, OTHER],
-    propertyNamed: [OTHER],
-    typeAt: [OTHER],
+  type Case = keyof typeof CASES
+  const [ALL, TWO, ONE, LOADS] = ["all modules", "two modules", "one answer decides", "a loader"] as const
+  /** The adapter queries that the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare). */
+  interface Asked {
+    /** The cases that ask it: a row for a case that never asks would compare nothing (T-P6-608). */
+    readonly cases: readonly Case[]
+    /** The empty answer, which an analysis that took no notice of the panic would go on with. */
+    readonly nothing: Fault
+    /** The case in which that answer loses a refusal, so that "never narrows" can fail there; or why no program has one. */
+    readonly decides: Case | { readonly never: string }
+  }
+  const none: Fault = () => undefined
+  const empty: Fault = () => []
+  const ASKED: Readonly<Record<string, Asked>> = {
+    symbolAt: { cases: [ALL, TWO, ONE], nothing: none, decides: ALL },
+    // The adapter follows an alias as far as it can, and then answers with the alias.
+    canonicalSymbol: { cases: [ALL, TWO, ONE], nothing: (symbol) => symbol, decides: ALL },
+    typesAt: { cases: [ALL, TWO, ONE], nothing: (nodes: readonly unknown[]) => nodes.map(() => undefined), decides: ONE },
+    declarationsOf: { cases: [ALL, TWO, ONE], nothing: empty, decides: ALL },
+    sourceFileOf: { cases: [ALL, TWO, ONE], nothing: none, decides: ALL },
+    primaryDeclaration: {
+      cases: [ALL, TWO, ONE],
+      nothing: none,
+      decides: { never: "a name without a declaration is taken for no local one, and what is written to it or through it then counts as module state" },
+    },
+    shorthandValueSymbol: { cases: [ONE], nothing: none, decides: ONE },
+    callSignatures: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
+    constructSignatures: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
+    unionParts: { cases: [ALL, LOADS], nothing: empty, decides: ALL },
+    // The adapter itself answers `undefined` after a panic, and that is wide: a list of what is not known. No arguments at all would be narrow.
+    typeArguments: { cases: [ALL, ONE], nothing: empty, decides: ONE },
+    properties: { cases: [ALL, TWO, ONE], nothing: empty, decides: ONE },
+    propertyNamed: { cases: [LOADS], nothing: none, decides: LOADS },
+    typeAt: { cases: [LOADS], nothing: none, decides: LOADS },
   }
 
   it("each query that the analysis wraps in `certain` has a case", () => {
-    const source = readFileSync(`${root}/packages/front/src/lower/module-init.ts`, "utf8")
-    const wrapped = [...source.matchAll(/certain\(.*/g)].flatMap(([line]) => [...line.matchAll(/this\.adapter\.(\w+)\(/g)].map(([, name]) => name!))
+    const lines = readFileSync(`${root}/packages/front/src/lower/module-init.ts`, "utf8").split("\n").filter((line) => line.includes("certain("))
+    // A query on the line after `certain(` would be missed.
+    expect(lines.filter((line) => !/certain\(.*this\.adapter\.\w+\(/.test(line))).toEqual([])
     // The rest of such a line may ask bare queries too; none does today.
-    expect(Object.keys(ASKED_IN).sort()).toEqual([...new Set(wrapped)].sort())
+    const wrapped = lines.flatMap((line) => [...line.slice(line.indexOf("certain(")).matchAll(/this\.adapter\.(\w+)\(/g)].map(([, name]) => name!))
+    expect(Object.keys(ASKED).sort()).toEqual([...new Set(wrapped)].sort())
   })
 
-  for (const [method, cases] of Object.entries(ASKED_IN)) {
+  /** Every declaration the unfaulted analysis refuses and this one does not (the code may name another root: a reader of an unreadable unit names
+   * the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only. */
+  const lost = (base: readonly string[], refusals: readonly string[], { present }: Facts): string[] =>
+    base.filter((refusal) => {
+      const decl = refusal.slice(0, refusal.lastIndexOf(":"))
+      return present.has(decl) && !refusals.some((candidate) => candidate.startsWith(`${decl}:`))
+    })
+
+  for (const [method, { cases, nothing, decides }] of Object.entries(ASKED)) {
+    const never = typeof decides === "string" ? undefined : decides.never
+    it(never === undefined ? `${decides}: "nothing there" as the answer of a ${method} read narrows the refusals, so the row below can fail` : `"nothing there" as the answer of a ${method} read narrows no refusal: ${never}`, async () => {
+      let narrowed = false
+      for (const label of never === undefined ? [decides as Case] : cases) {
+        const { facts, which } = await CASES[label]()
+        await inProject(facts, (loaded) => {
+          for (let n = 0; n < 400 && !narrowed; n++) {
+            const { refusals, faulted } = analyse(loaded, facts, which, method, n, nothing)
+            if (!faulted) break
+            narrowed = lost(facts.bases.get(which)!, refusals, facts).length > 0
+          }
+        })
+      }
+      expect(narrowed).toBe(never === undefined)
+    }, 240_000)
+
     for (const label of cases) {
-      it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, async () => {
+      it(`${label}: a checker panic at any ${method} read ${never === undefined ? "never narrows the refusals and " : ""}ends no analysis; a defect there is thrown`, async () => {
         const { facts, which } = await CASES[label]()
         const base = facts.bases.get(which)!
         await inProject(facts, (loaded) => {
           for (let n = 0; n < 400; n++) {
-            const { refusals, faulted } = analyse(loaded, facts, which, method, n, () => new CheckerPanicError(method))
+            const { refusals, faulted } = analyse(loaded, facts, which, method, n, throws(new CheckerPanicError(method)))
             if (n === 0) expect(faulted, `the analysis of this case asks no ${method}`).toBe(true)
             if (!faulted) break
-            // Every declaration the unfaulted analysis refuses is still refused (the code may name another root: a reader of an unreadable
-            // unit names the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only.
-            for (const refusal of base) {
-              const decl = refusal.slice(0, refusal.lastIndexOf(":"))
-              if (!facts.present.has(decl)) continue
-              expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
-            }
+            expect(lost(base, refusals, facts), `${method} #${n}: no longer refused`).toEqual([])
           }
           // A defect at ANY read is thrown: a fault that was injected and did not come out as a TypeError was swallowed.
           for (let n = 0; n < 400; n++) {
             let faulted = false
             let thrown: unknown
             try {
-              faulted = analyse(loaded, facts, which, method, n, () => new TypeError("a defect of the analysis")).faulted
+              faulted = analyse(loaded, facts, which, method, n, throws(new TypeError("a defect of the analysis"))).faulted
             } catch (error) {
               thrown = error
               faulted = true
