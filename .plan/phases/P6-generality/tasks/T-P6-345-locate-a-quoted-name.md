@@ -3,7 +3,7 @@ id: T-P6-345
 title: "A failed proof that names a generic instance is reported with no TypeScript declaration"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T00:42Z
 size: S
@@ -61,3 +61,17 @@ The verdict is right, only the location is missing: no false claim.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-29T01:11Z · obj-O9 · in-progress → review
+- Did: `packages/cli/src/pipeline/lean-names.ts` reads the Lean text once (comments, strings, raw strings and characters blanked; names with quoted parts, spelled as Lean prints them); `locateLean` and the name of the theorem use it. `source-scan.ts` only exports what it had, through `judge.ts`.
+- A second fault, not in the task: with two imported modules that have the same short name, the last import won, so a wrong function could be named. Now it is the one whose namespace is opened above the proof; when that does not decide, both are given.
+- Acceptance: `npx vitest run packages/cli/test/locate-quoted-name.test.ts` → exit 0, 45 rows; 30 of the first 40 were red before the change. lean-audit, pipeline, cross-module-ref, module-isolation, missing-lean-import → exit 0, 184. Types 0. Source-readers, source-rows, static-steps, guards, gate-readers, vitest-projects, touches-diff, affected-tests --run → exit 0 (three listed known failures). `pnpm check` not run (the sentinel, §9.2).
+- Tree: 16f690b34dc106aa7d3d0319ec72d24391239aad; base 0502aff19b57986b7f442b2606b9a5e034026eeb
+- Baseline-only: no
+- Probes: 28 mutants by hand, 24 killed at first; the other four have rows now and are killed. Run before the reader moved from `lean/names.ts` to `pipeline/lean-names.ts` (only its import line changed), not again after.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch `tsl/T-P6-345`, 4a275ce1a and 72a5cf25b
+- Deviations: 1. the test is in SPAWNING_TESTS though it starts nothing: the rule follows the type import of `lean/index.ts`, as for the other tests of `locate.ts`.
+- Open: none
+- Next: a reviewer who has not worked on it; no change of spec/, so no change record.
