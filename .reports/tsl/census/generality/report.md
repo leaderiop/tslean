@@ -10,10 +10,6 @@ Scored: `std-semver@f834d02`, `tempo@e80e7f2`, `zod@ca42965` (the D-13 corpus). 
 
 Before the D-13 corpus: TSL-C3 3.08 % (19/617) at `11abcc5b`, with `compare-versions@497a7e0` and `luxon@4262a38` scored; their last scored rows are frozen in [retired.md](retired.md).
 
-**Census check failed:**
-
-- std-semver@f834d02: 8 functions compared with Node and equal, and it was 9 (COMPARED_WITH_NODE)
-
 ## Per library (scored)
 
 | Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Realm-reliant | Values translated | Types translated |
