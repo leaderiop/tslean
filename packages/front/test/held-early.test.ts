@@ -335,15 +335,17 @@ describe("only what surely runs nothing is left out", () => {
   })
 })
 
-it("a function that can run too early and that is neither extracted nor refused is an error, and is not left out in silence", async () => {
-  const dir = at("es", one(`${G}call(g)\n${LIMIT}`))
-  const tsconfig = join(dir, "tsconfig.json")
-  const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
-  const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => name !== "g") })) }
-  const ids = (given: typeof outcomes): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(without, given, project, dir).values()].flat().map(({ id }) => id))
-  expect(() => ids(outcomes)).toThrow(/a\.ts:3:14 can run before a value it reads is there, and nothing says what became of it/)
-  expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
-})
+it.each([["a variable, beside a refused one of its statement", "export const r = (): boolean => new WeakMap().has({}), g = (): number => limit\n"], ["a function, beside a refused one", "export const r = (): boolean => new WeakMap().has({})\nexport function g(): number { return limit }\n"]])(
+  "a function that can run too early and that is neither extracted nor refused is an error, and is not left out in silence: %s", async (_, declared) => {
+    const dir = at("es", one(`${declared}call(g)\n${LIMIT}`))
+    const tsconfig = join(dir, "tsconfig.json")
+    const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
+    expect(outcomes.filter(({ status }) => status === "refused").map(({ decl }) => decl)).toContain("v:a.ts#r")
+    const without = { ...program, modules: program.modules.map((module) => ({ ...module, functions: module.functions.filter(({ name }) => name !== "g") })) }
+    const ids = (given: typeof outcomes): readonly string[] => withProject({ repoRoot: dir, tsconfig }, (project) => [...heldEarlyAssumptions(without, given, project, dir).values()].flat().map(({ id }) => id))
+    expect(() => ids(outcomes)).toThrow(/a\.ts:\d+:\d+ can run before a value it reads is there, and nothing says what became of it/)
+    expect(ids(outcomes.map((each) => (each.decl === "v:a.ts#g" ? { ...each, status: "refused" as const } : each)))).toEqual([])
+  })
 
 it("a function that is refused together with a namespace of its name, or with others of its statement, is no error", async () => {
   const { entries, refused } = await judged(at("es", one(`export function g(): number { return limit }\nexport namespace g { export const k = 1 }\nexport const a = (): number => new WeakMap().has({}) ? 1 : limit, b = (): number => limit\ncall(g)\ncall(a)\ncall(b)\n${LIMIT}`)))

@@ -325,9 +325,8 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
     const holds = (outer: SourceSpan, inner: SourceSpan): boolean => inner.file === outer.file && outer.start <= inner.start && inner.end <= outer.end
     // A variable shares its span with the others of its statement. Every other declaration is the one that stands there, whatever its name.
     const declarations = [...module.functions, ...module.constants].filter((decl) => (isOne ? holds(span, decl.span) : decl.name === name || decl.name.startsWith(`${name}__`)))
-    // A refusal of a function and a namespace of one name spans both.
-    const isOf = (other: SourceSpan | undefined): boolean => other !== undefined && (holds(span, other) || holds(other, span))
-    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && isOf(outcome.span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
+    // An outcome has the span of its statement, and that of a function and a namespace of one name the span of both.
+    if (declarations.length === 0 && !outcomes.some((outcome) => outcome.status !== "extracted" && outcome.span !== undefined && holds(outcome.span, span) && (isOne || !isNamed(unit) || outcome.decl.endsWith(`#${name}`)))) {
       throw new Error(`ts-lean internal error: ${placeOf(unit.node, unit.file)} can run before a value it reads is there, and nothing says what became of it`)
     }
     for (const decl of declarations) {
