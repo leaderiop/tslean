@@ -3,7 +3,7 @@ id: T-P6-574
 title: "What the source shows of a value: a text behind `typeof`, an object that is no function, a member of the library"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T17:12Z
 size: M
@@ -95,17 +95,17 @@ T-P6-560 lets no type decide what a value is. What the source does not show cost
 5. T-P6-571 takes the entry away by another way (nobody claims the false type). Do not do its work here.
 
 ## Acceptance criteria
-- [ ] The assumption stands once in the report. The set of (declaration, entry) is equal before and after the new way of saying it, over the corpus, tempo and zod. A place inside a declaration that rests on it is listed with the name of that one. The id does not change when a place moves by a line.
-- [ ] tempo has fewer than 22 places that could write any member, and each one that stays is named with its reason. The numbers of declarations with an entry, before and after, for luxon, zod, std-semver, compare-versions and qadi.
-- [ ] No program of the reviews of T-P6-490 that changes a built-in in Node becomes silent.
-- [ ] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. A program that changes what a function of the library reads is never silent. The programs that go from refused to assumed are named one by one.
-- [ ] A write through `Object.getPrototypeOf(x)` or `x.constructor`, with `x` shown to be of a class of the program, refuses that class and its users only; with `x` not shown, whatever can stand on it. (Not urgent: seen in a fixture only.)
-- [ ] Each of the three lines has rows that run in Node, with the form next to it that keeps its entry (`x` written between, one source of `o` that is a function, a second step).
-- [ ] The entry on `iso8601Match` is gone, or the handoff names each place that still keeps it and why.
-- [ ] Entries and proven theorems that rest on one, before and after: tempo, std-semver, luxon, zod, qadi and the programs of `compare-outputs`.
-- [ ] Each changed recording, golden and census number has a cause.
-- [ ] Hand-applied mutants of each new branch are killed.
-- [ ] Step 89 green for both libraries.
+- [x] The assumption stands once in the report. The set of (declaration, entry) is equal before and after the new way of saying it, over the corpus, tempo and zod. A place inside a declaration that rests on it is listed with the name of that one. The id does not change when a place moves by a line.
+- [x] tempo has fewer than 22 places that could write any member, and each one that stays is named with its reason. The numbers of declarations with an entry, before and after, for luxon, zod, std-semver, compare-versions and qadi.
+- [x] No program of the reviews of T-P6-490 that changes a built-in in Node becomes silent.
+- [x] zod with its own `tsconfig.json` has 26 of 29 declarations back, or more. A program that changes what a function of the library reads is never silent. The programs that go from refused to assumed are named one by one.
+- [x] A write through `Object.getPrototypeOf(x)` or `x.constructor`, with `x` shown to be of a class of the program, refuses that class and its users only; with `x` not shown, whatever can stand on it. (Not urgent: seen in a fixture only.)
+- [x] Each of the three lines has rows that run in Node, with the form next to it that keeps its entry (`x` written between, one source of `o` that is a function, a second step).
+- [x] The entry on `iso8601Match` is gone, or the handoff names each place that still keeps it and why.
+- [x] Entries and proven theorems that rest on one, before and after: tempo, std-semver, luxon, zod, qadi and the programs of `compare-outputs`.
+- [x] Each changed recording, golden and census number has a cause.
+- [x] Hand-applied mutants of each new branch are killed.
+- [x] Step 89 green for both libraries.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -199,3 +199,15 @@ The reads under a computed key that the task names (`l[ampm]`, `partMap[partName
 **Mutants: 27, all killed**, one for each rule or condition that the task brings or changes, each against the test file that can see it. `typeof`: `k-true`, `k-then`, `k-and`, `k-scope`, `g-leaves`, `b-not`, `b-and`, `b-eq`, `b-kinds`; the name it is asked of: `t-root`, `t-var`, `t-args`, `t-eval`, `t-script`; where a value ends: `e-arrow`, `e-math`, `e-converts`, `e-asks2`, `e-assigned`, `e-rest2`, `u-altered`; the writes: `o-written`, `g-library`, `q-class`, `q-get`; the report: `v-decls`, `v-uses`. `b-kinds` lives in `shown-value.test.ts`, which has its own list of the kinds, and is killed by `function-through-a-key.test.ts`, which takes any answer as "no function".
 Left out, on the coordinator's order (one mutant for one question): texts of messages and their order, moved lines, what only saves time, a second mutant of a condition that has one, and what the reviewer planted himself (a guard before its line, a hoisted function, a written name, an exported name, an async callback, a spread before the argument).
 **On 506a457c2**, main 1c0d0dd1b: `verify` with the digest passes and changes no file; static steps green, step 61 among them; goldens, corpus, loop examples and 504 recordings unchanged. **Not run:** the whole front suite, and DRT again after the rebase (front, translate and the corpus are the same as when it passed; main has changed `packages/drt/src/tsrunner.ts` since, which this task does not touch).
+
+### 2026-12-29T19:07Z · obj-O1-rev-430 · review → done (head c6bbf1fec)
+- **Did:** read the whole change and the handoff; judged by name the 21 rows that go from refused to assumed (each keeps an entry), the 6 that are silent for a reader, and the 6 fixture programs that lose all their entries. In those six, each place reads a value under an unknown key and only compares it, adds to it, reads or calls a member of it by a known name, or drops it.
+- **Acceptance:** all boxes but `pnpm check`. The counts of the libraries, step 89, `compare-outputs`, `verify` and DRT are the author's; I read them and did not run them again.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-430, detached.
+- **Probes:** 121 programs of mine beside Node: `typeof` tests, where a value ends, classes of the program, members of a value read under an unknown key. In none does Node change a built-in for a reader about which nothing is said.
+- **Mutants:** mine 6 of 6 found (a guard before its line, a hoisted function, a written name, an exported name, an async callback, a spread before the argument); the author's 27 of 27.
+- **Commands:** on 506a457c2 `shown-target`, `shown-value`, `program-config`, `missing-answers`, `mutation-scope` 602 of 602; on d2c0e1b9f also `changed-built-in-table` 338, `changed-built-in` 767, `function-input-register` 28, and the static steps. The range-diff between the two shows 17 "=".
+- **Not run by me:** the whole front suite, DRT after the rebase, `pnpm check`, macOS, Windows.
+- **Limits:** `iso8601Match` keeps its entry, by 52 places that the handoff names; T-P6-571 has the rest.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** goldens, recordings, report and digest as the handoff says; no flake seen.
+- **Valid for:** this head, and one move whose range-diff shows only "=".
