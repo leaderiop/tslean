@@ -116,3 +116,14 @@ TypeScript reports TS7006 for it, so it is refused today: TSL-E001, and TSL-E002
 - One sentence above is too strong: "the checker gives no sign by which a wrong one could be told". The declaration in the source is such a sign. The reviewer compared the lists of members, parameters, call and index signatures with the source in 594 fixture projects, 51,816 checks, and they never differed.
 - Open for the joined tree: main has `predicateOf` and `primitiveType` (T-P6-592). A signature whose declaration writes a type predicate has to give one, with a row; an inferred one goes to `MAY_BE_NONE`; `primitiveType` always answers. Then the panic sweep, `missing-answers` and the range-diff from f6b4189fd.
 - Next: rebase after gate E, behind T-P6-606 and T-P6-608.
+
+### 2026-12-29T14:12Z · obj-O9 · review → review
+- Head: 7bf163c59 on `tsl/T-P6-605`, rebased onto 7bbdbda60 (behind T-P6-606 and T-P6-608). Main has only plan commits since.
+- Range-diff from f6b4189fd: commits 2 and 4 are the same, 1 and 3 changed in the rebase, 5 is new.
+- New in commit 5:
+  1. `predicateOf`: a signature whose declaration writes a type predicate (`x is T`, `asserts x`) has to give one, and an `x is T` has to give its type; otherwise the declaration is refused. This holds for the signatures of one object type. That of a union is made by the checker, which may truly give none. A predicate that the checker finds in a body stays without a sign.
+  2. `primitiveType` always has to answer.
+  3. `a-node-without-an-answer.test.ts`: the checker gives no symbol, type or signature for one node, whoever asks and however often, one node after the other. Nothing refused may then be accepted.
+- The sweep with the answer "none", again on the joined tree: 1,660 runs. 15 lines are left where the result differs without a refusal (17 before). Two are new in the list, both in code that came with main: `constructSignatures` at `module-init.ts:2789` (`isFunction`, a value that is no class) and `properties` at `member-order.ts:76` (an empty record). Both rules are `MAY_BE_NONE`, where "none" can be true. At the second the first recorded difference is a thrown internal error, not an accepted program.
+- Checks at the head: `compare-outputs --package front` 0 of 731 programs changed, 1 new; the front tests selected for it 4,247 of 4,247; `source-readers`, `source-rows`, `static-steps`, `guards`, `projects`, `gate-readers`, `check-plan --touches-diff` (9 paths) and `affected-tests` exit 0. In the last, the three cases of `evaluate-decision.differential.test.ts` fail as the listed known failures (the effect version of ../qadi). No full check was run (§9.2). The censuses were not run again after the rebase.
+- Next: a868d9042a7000864 reviews the range-diff, then a7951d5ea849e3dc6 lands it.
