@@ -1373,6 +1373,14 @@ places, those that reach most declarations first, with their number, and the key
 the name of no prototype. A key that is shown to be a number changes an index, and only what reads one has the assumption. A function of a
 package that gets an object and writes to it is not followed: that packages leave the built-ins alone is the first assumption.
 
+**A write of an export that is shown, and still only assumed away (T-P6-609).** Three ways to write the object with the exports of a CommonJS file (EL-COMP-005 §2.1)
+are not followed, though one can read them in the source. The export keeps its value under `a:unwritten.<name>.<n>`. The entry is true, for it says that no code writes the
+member, and it names the place where the object goes, so whoever reads the claim finds the write:
+
+- another object in the place of a built-in one: `(globalThis as any).Object = { keys: … }`, and then `Object.keys(r)`;
+- a field of a class whose base returns its argument: `class C extends B { x = 7 }`, and then `new C(r)`;
+- an accessor that `Reflect.get(C.prototype, "q", r)` runs with the object as its `this`.
+
 **A constructor given to a package** (`expect(x).toBeInstanceOf(Date)`) is assumed not to be changed there. A package reaches `Date` without
 being given it, so this is no new power, but the project shows the place: each declaration that uses the constructor has an assumption
 `a:realm.1.<name>.<constructor>.<package>` of its own, which names both and the line. There is none where the package declares the parameter as a

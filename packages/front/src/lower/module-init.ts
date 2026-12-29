@@ -1590,7 +1590,7 @@ class ModuleInitAnalysis {
     }
     if ((name === "eval" || (name === "Function" && !instanceOfOperand(identifier))) && this.isGlobal(identifier)) {
       // Code built at run time can name, import and write anything — unless it
-      // is a direct `eval` of a string literal that can neither assign nor call.
+      // is a direct `eval` of a string literal that names nothing and calls nothing.
       if (!(name === "eval" && inertEvalCall(identifier))) this.buildsAnything(out, identifier, name === "eval" ? "scope" : "global")
       return
     }
@@ -3911,8 +3911,8 @@ function returnsValue(constructor: Node): boolean {
   return found
 }
 
-/** `eval("…")` whose literal code has no assignment, update, call, `new`,
- * `delete`, `import`, template, block or function: it can only read. */
+/** `eval("…")` whose literal code has no call, no block, no template and names nothing: what it only reads it still hands out, an object of the
+ * program, `module` or `require` (T-P6-609). An escape could spell a name, so a text that has one is not judged. */
 function inertEvalCall(callee: Node): boolean {
   const call = callee.parent
   if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same((call as unknown as { readonly expression: Node }).expression, callee)) return false
@@ -3921,7 +3921,7 @@ function inertEvalCall(callee: Node): boolean {
   const code = args[0] as Node
   if (code.kind !== SyntaxKind.StringLiteral && code.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return false
   const text = textOf(code) ?? "="
-  return /^[^=()[\]`{};]*$/.test(text) && !/\+\+|--|\b(?:delete|import|new|eval|Function)\b/.test(text)
+  return /^[\x20-\x7e]*$/.test(text) && !/[\\/=()[\]`{};$#]/.test(text) && !/\b(?!(?:true|false|null|typeof|void)\b)[A-Za-z_]/.test(text.replace(/"[^"]*"|'[^']*'/g, "0"))
 }
 
 /** Program declaration ids the pass may refuse: every function and constant. */

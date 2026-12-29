@@ -155,7 +155,8 @@ its code names (through imports, re-exports and `ns.name`), closed under the
 code of every declaration it reaches; a namespace import used as a value, a
 dynamic `import("./m")` or an `export * from "./m"` reaches every declaration of
 the module; code built at run time and a dynamic import of a computed specifier
-reach every declaration of the program: a use of the global `eval` or
+reach every declaration of the program: a use of the global `eval` (other than a call with a text in the source that names
+nothing and calls nothing, `eval("1 + 2")`: one that only reads `M` still hands `M` out) or
 `Function` (other than `x instanceof Function`) or of `Proxy` (other than `typeof Proxy`: its handler decides which members
 an object shows, so it can show an inherited Function), a definition that can make a hidden member enumerable (below), a member named `eval`,
 `Function`, `Proxy` or `constructor` (a function's `constructor` is the Function

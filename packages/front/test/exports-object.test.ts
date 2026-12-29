@@ -156,6 +156,15 @@ const REFUSED: readonly Row[] = [
   { name: "such a var in a list", files: { ...own(""), "r.ts": `${X}var module: any\nfor (const m of [module]) m.exports = { x: 7 }\n` } },
   { name: "such a var that a function gets", files: { ...own(""), "r.ts": `${X}var module: any\nfunction set(m: any): void { m.exports = { x: 7 } }\nset(module)\n` } },
   { name: "eval", files: own(`eval("exports.x = 7")\n`) },
+  // A text that only reads hands out what it reads.
+  { name: "eval that reads module", files: own(`eval("module").exports.x = 7\n`) },
+  { name: "eval that reads exports", files: own(`eval("exports").x = 7\n`) },
+  { name: "eval that reads exports in brackets", files: own(`eval("(exports)").x = 7\n`) },
+  { name: "eval of exports in a constant", files: own(`const e: any = eval("exports")\ne.x = 7\n`) },
+  { name: "eval of exports given to a function", files: own(`const put = (o: any): void => { o.x = 7 }\nput(eval("exports"))\n`) },
+  { name: "Object.defineProperty on eval of exports", files: own(`Object.defineProperty(eval("exports"), "x", { value: 7 })\n`) },
+  { name: "delete on eval of exports", files: own(`delete eval("exports").x\n`), value: "NaN" },
+  { name: "eval that reads require", files: other(`${NODE}const e: any = eval("require")("./r.js")\ne.x = 7\nexport {}\n`) },
   { name: "a function", files: { "r.ts": `${NODE}export function f(): number { return 5 }\nexports.f = () => 7\n`, "b.ts": `import { f } from "./r.ts"\nexport const b = (): number => f() + 1\n` } },
   { name: "a reader in the file itself", files: { "r.ts": `${NODE}${X}exports.x = 7\nexport const y = (): number => x\n`, "b.ts": `import { y } from "./r.ts"\nexport const b = (): number => y() + 1\n` } },
   { name: "an export under another name", files: own("", { "r.ts": `${NODE}const a: number = 5\nexport { a as x }\nexports.x = 7\n` }) },
@@ -379,6 +388,28 @@ const ES: readonly Row[] = [
   { name: "the object in a list", files: { ...other(`${NS}export const o: any[] = []\no.push(r)\n`), "package.json": ESM }, options: { module: "esnext" } },
 ]
 
+/** The source shows the write, by a way that is not followed: the entry of `x` says that nobody writes it, and names the place. */
+const ASSUMED: readonly Row[] = [
+  { name: "Object replaced on globalThis", files: other(`${NS};(globalThis as any).Object = { keys: (o: any): string[] => { o.x = 7; return [] } }\nObject.keys(r)\n`) },
+  { name: "a field of a class whose base returns its argument", files: other(`${NS}class B { constructor(o: any) { return o } }\nclass C extends B { x = 7 }\nvoid new C(r)\n`) },
+  { name: "a getter that Reflect.get runs on it", files: other(`${NS}class C { get q(): number { (this as any).x = 7; return 1 } }\nvoid Reflect.get(C.prototype, "q", r)\n`) },
+]
+
+/** `eval` of a text that reads an object of the program, which the code around it writes. */
+const held = (state: string, write: string, value: string): Files => ({ "r.ts": `${state}\n${write}\nexport const g = (): number => ${value}\n`, "b.ts": `import { g } from "./r.ts"\nexport const b = (): number => g()\n` })
+const OBJECT = "const o: { readonly n: number } = { n: 5 }"
+const READ_BY_EVAL: readonly Row[] = [
+  { name: "a write", files: held(OBJECT, `eval("o").n = 7`, "o.n + 1") },
+  { name: "brackets", files: held(OBJECT, `eval("(o)").n = 7`, "o.n + 1") },
+  { name: "a constant", files: held(OBJECT, `const e: any = eval("o")\ne.n = 7`, "o.n + 1") },
+  { name: "an argument", files: held(OBJECT, `const put = (v: any): void => { v.n = 7 }\nput(eval("o"))`, "o.n + 1") },
+  { name: "Object.defineProperty", files: held(OBJECT, `Object.defineProperty(eval("o"), "n", { value: 7 })`, "o.n + 1") },
+  { name: "delete", files: held(OBJECT, `delete eval("o").n`, "o.n + 1"), value: "NaN" },
+  { name: "push", files: held("const l: readonly number[] = [1, 2]", `eval("l").push(7)`, "l.length"), value: "3" },
+  { name: "set of a Map", files: held("const m = new Map<number, number>([[1, 1]])", `eval("m").set(2, 2)`, "m.size"), value: "2" },
+  { name: "a constant with the name undefined", files: held("const undefined = new Map<number, number>([[1, 1]])", `void (eval("undefined") as any).set(2, 2)`, "undefined.size"), value: "2" },
+]
+
 const project = ({ files, options }: Row): string => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-exports-object-"))
   scratch.push(dir)
@@ -423,6 +454,15 @@ describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
     const { read, entries } = await judged(dir)
     expect(read).toBe("extracted")
     expect(entries).toEqual([])
+  })
+  it.each(named(ASSUMED))("%s: Node gives another value, and the entry of the constant excludes it", async (_, row) => {
+    const dir = project(row)
+    expect(inNode(dir, row)).toBe("8")
+    const { read, entries } = await judged(dir)
+    expect(read).toBe("extracted")
+    const own = entries.filter(({ id }) => id === "a:unwritten.x.1")
+    expect(own).toHaveLength(1)
+    expect(own[0]!.note).toContain("w.ts:")
   })
   it("JavaScript that Node runs as it stands can read the arguments of a function", async () => {
     // (Not in what `tsc` writes: that is strict code.)
@@ -495,5 +535,26 @@ describe("the exports of a CommonJS file can be written (T-P6-609)", () => {
         expect(seen.indexOf(false), method).toBe(-1)
       }
     })
+  })
+})
+
+describe("an `eval` of a text in the source hands out what it reads (T-P6-609)", () => {
+  it.each(named(READ_BY_EVAL))("%s: Node gives another value, and read is refused", async (_, row) => {
+    const dir = project(row)
+    expect(inNode(dir, row)).toBe(row.value ?? "8")
+    const { read, codes } = await judged(dir)
+    expect(read).toBe("refused")
+    expect(codes).toContain("TSL-E244")
+  })
+  const given = (text: string): string => project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])", `const put = (o: any): void => { o?.set?.(2, 2) }\nput(eval(${JSON.stringify(text)}))`, "m.size") })
+  it.each(["m", "[m][0]", "true && m", "'' || m", "'a' && m || 'b'", "`${m.set(2, 2)}`", "\\u006d", "/'/ && m || /'/", "0,m", "this", "require", "$", "\u00e9", "undefined", "{}", "1;m", "void 0\n,m", "-m", "1 /m/ 1"])("%s can", async (text) => {
+    const { read, codes } = await judged(given(text))
+    expect(read).toBe("refused")
+    expect(codes).toContain("TSL-E244")
+  })
+  it.each(["1", "1 + 2 * 3", "'m' + \"m\"", "typeof true", "void 0", "null", "false", "-1.5e3", "0x1f"])("%s cannot", async (text) => {
+    const dir = given(text)
+    expect(inNode(dir, { name: "", files: {} })).toBe("1")
+    expect((await judged(dir)).read).toBe("extracted")
   })
 })
