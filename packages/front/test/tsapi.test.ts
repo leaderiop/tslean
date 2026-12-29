@@ -325,8 +325,8 @@ describe("checker adapter", () => {
 
   it("`certain` passes an answer through and throws when the query was a contained panic (T-CHK-04)", () => {
     withFixture(({ adapter, find }) => {
+      // A name that was not asked for yet: the adapter keeps what the checker has said of one (T-P6-497).
       const node = find("constBinding", SyntaxKind.Identifier)
-      expect(certain(() => adapter.symbolAt(node))).toBeDefined()
       // The raw checker is not reachable from here (the adapter is the only door), so the
       // panic is injected on the native `Checker` class every checker instance shares.
       const checker = Checker.prototype as unknown as { getSymbolAtLocation: (...args: unknown[]) => unknown }
@@ -341,6 +341,8 @@ describe("checker adapter", () => {
       } finally {
         checker.getSymbolAtLocation = original
       }
+      // A panic is no answer, and nothing keeps it.
+      expect(certain(() => adapter.symbolAt(node))).toBeDefined()
     })
   })
 })
