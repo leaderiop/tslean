@@ -24,6 +24,7 @@ touches:
   - "scripts/lib/noted-extractions.mjs"
   - "scripts/lib/shadow-extractions.mjs"
   - "tests/shadow-extractions.test.ts"
+  - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/test-record.mjs"
