@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join, relative } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import fc from "fast-check"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
@@ -9,7 +9,7 @@ import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
-import { RECORDED_DIR, unpackRecording } from "./recorded-program.ts"
+import { RECORDED_DIR, exists, unpackRecording } from "./recorded-program.ts"
 import { NotOfItsType, valuePrinter } from "./value-printer.ts"
 
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
@@ -48,7 +48,7 @@ export function* recordedPrograms(): Generator<{ readonly tsconfig: string; read
   const dir = join(REPO, RECORDED_DIR)
   for (const file of readdirSync(dir).filter((name) => name.endsWith(".gz")).sort()) {
     const { request, result } = JSON.parse(unpackRecording(readFileSync(join(dir, file)))) as { request: { tsconfig: string }; result?: { program: { modules: TsirModule[] } } }
-    if (result !== undefined && result.program.modules.some((m) => existsSync(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: result.program.modules }
+    if (result !== undefined && result.program.modules.some((m) => exists(join(REPO, m.path)))) yield { tsconfig: request.tsconfig, modules: result.program.modules }
   }
 }
 
@@ -96,7 +96,7 @@ function programText(translation: Translation, modules: readonly TsirModule[]): 
   const files = translation.files
   const byName = new Map(Object.keys(files).map((file) => [file.replace(/\.lean$/, "").replaceAll("/", "."), file]))
   const put = new Set<string>()
-  // Node runs in UTC as well.
+  // Node has to run in UTC as well ({@link compareThrowFree}).
   const zone = Object.values(files).some((text) => text.includes("TsLean.JsDate.Zone")) ? "instance : TsLean.JsDate.Zone := TsLean.JsDate.Zone.ofTable 0 []" : ""
   const out: string[] = [HEADER(modules), zone]
   const visit = (file: string): void => {
@@ -124,15 +124,21 @@ async function plainCopy(path: string): Promise<{ readonly path: string; readonl
   const from = dirname(path)
   const to = mkdtempSync(join(REPO, ".tmp", "throw-free-"))
   cpSync(from, to, { recursive: true })
-  for (const name of readdirSync(to, { recursive: true, encoding: "utf8" }).filter((n) => /\.ts$/.test(n) && !/\.d\.ts$/.test(n) && !n.includes("node_modules"))) {
-    const file = join(to, name)
-    try {
-      writeFileSync(file, (await transformWithOxc(readFileSync(file, "utf8"), file, { lang: "ts", target: "esnext", tsconfig: false })).code)
-    } catch {
-      // A file that the tool cannot read either stays as it is, and Node says so when a module loads it.
+  const plain = async (dir: string): Promise<void> => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = join(dir, entry.name)
+      if (entry.isDirectory()) await (entry.name === "node_modules" ? undefined : plain(file))
+      else if (/\.ts$/.test(entry.name) && !/\.d\.ts$/.test(entry.name)) {
+        try {
+          writeFileSync(file, (await transformWithOxc(readFileSync(file, "utf8"), file, { lang: "ts", target: "esnext", tsconfig: false })).code)
+        } catch {
+          // A file that the tool cannot read either stays as it is, and Node says so when a module loads it.
+        }
+      }
     }
   }
-  return { path: join(to, relative(from, path)), remove: () => rmSync(to, { recursive: true, force: true }) }
+  await plain(to)
+  return { path: join(to, basename(path)), remove: () => rmSync(to, { recursive: true, force: true }) }
 }
 
 interface Call {
@@ -140,19 +146,7 @@ interface Call {
   readonly args: readonly unknown[]
 }
 
-/** The calls in Node, in UTC. */
 async function runNode(path: string, calls: readonly Call[]): Promise<readonly TsOutcome[]> {
-  const zone = process.env.TZ
-  process.env.TZ = "UTC"
-  try {
-    return await runLoaded(path, calls)
-  } finally {
-    if (zone === undefined) delete process.env.TZ
-    else process.env.TZ = zone
-  }
-}
-
-async function runLoaded(path: string, calls: readonly Call[]): Promise<readonly TsOutcome[]> {
   const run = async (file: string): Promise<readonly TsOutcome[]> => {
     const runner = openTsRunner(file, { timeoutMs: 1000, isolation: "per-module", settleMs: 5 })
     try {
@@ -185,8 +179,9 @@ const short = (value: unknown): string => {
 /** A reason without what belongs to one function, so that equal ones are counted together. */
 const general = (reason: string): string => reason.replace(/ \(at .*$/, "").replace(/type \S+ has no codec/, "a type has no codec").slice(0, 110)
 
-/** Every function of `modules` that says it throws nothing and is not in `done`, compared. */
+/** Every function of `modules` that says it throws nothing and is not in `done`, compared. Lean has the zone UTC, so `TZ` has to be `UTC` too. */
 export async function compareThrowFree(modules: readonly TsirModule[], options: Options, done: Set<string> = new Set()): Promise<readonly Compared[]> {
+  if (process.env.TZ !== "UTC") throw new Error("compareThrowFree: TZ is not UTC, the zone that Lean is given")
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules)
@@ -196,7 +191,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const asked: { readonly id: string; readonly text: string; readonly node: string; readonly wants: "same" | "stop" | "no throw" }[] = []
 
   for (const m of modules) {
-    if (!existsSync(join(REPO, m.path))) continue
+    if (!exists(join(REPO, m.path))) continue
     const calls: Call[] = []
     for (const fn of throwFree(m, translation)) {
       if (done.has(fn.id)) continue

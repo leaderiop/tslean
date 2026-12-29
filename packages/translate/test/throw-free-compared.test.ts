@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type Compared, compareThrowFree } from "./support/throw-free.ts"
@@ -7,6 +7,9 @@ import { type Compared, compareThrowFree } from "./support/throw-free.ts"
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
  * programs are compared by `scripts/throw-free.mjs`, by hand; here is a small program for each case, and the check that the comparison finds a
  * false claim. */
+
+beforeAll(() => void vi.stubEnv("TZ", "UTC"))
+afterAll(() => void vi.unstubAllEnvs())
 
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/throw-free-compared"

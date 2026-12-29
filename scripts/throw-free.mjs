@@ -28,6 +28,7 @@ const cases = Number(values.cases)
 const seed = Number(values.seed)
 if (!Number.isInteger(cases) || cases < 1 || !Number.isInteger(seed)) usage("--cases and --seed take whole numbers, --cases at least 1")
 
+process.env.TZ = "UTC"
 const done = new Set()
 const rows = []
 for (const { tsconfig, modules } of recordedPrograms()) {
