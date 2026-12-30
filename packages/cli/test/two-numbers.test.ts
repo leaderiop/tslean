@@ -82,6 +82,7 @@ const ROWS: Readonly<Record<string, readonly [lean: string, zeros: boolean]>> = 
   own_class: ["Same.same HidProofs.A.zero' HidProofs.A.minus' := rfl", true],
   a_field_of_an_instance: ["instSameJsNum.1 HidProofs.A.zero' HidProofs.A.minus' := rfl", true],
   own_equality: ["(Wrapped.mk (.int 3) == Wrapped.mk (.int 3)) = true := rfl", true],
+  own_equality_in_a_list: ["([Wrapped.mk (.int 3)] == [Wrapped.mk (.int 3)]) = true := rfl", true],
   own_inductive: ["OnlyZero (.int 0) := .mk", true],
   a_subtype: ["∃ v : { x : JsNum // x = .int 0 }, v.1 = v.1 := ⟨⟨.int 0, rfl⟩, rfl⟩", true],
   // For every predicate: an equality in other words.
