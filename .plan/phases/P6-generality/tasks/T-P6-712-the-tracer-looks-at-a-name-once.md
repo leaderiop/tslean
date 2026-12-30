@@ -3,9 +3,9 @@ id: T-P6-712
 title: "The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-30T16:30Z
 size: M
 priority: normal
 depends_on: []
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
+  - "scripts/test-record.mjs"
   - "tests/test-record*.test.ts"
   - "tests/test-reuse*.test.ts"
 kpis: []
@@ -51,16 +52,19 @@ A prototype that does not look again at a call it has looked at since the last c
 - The handoff of T-P6-594.
 
 ## Instructions
-1. **Decide first.** The coordinator said on 2026-12-28 that what decides which test is not run stays as simple as it can be, unless a landing gets 3 % cheaper. Whether the clock of cli-suite counts for that is for the coordinator to say.
+1. **Decided on 2026-12-30 by the coordinator:** the clock of the suite that a landing waits for counts; the 3 % rule is about processor time alone. The estimate is to be given for all suites, since the tracer runs in front, translate and script-tests too. Before that: The coordinator said on 2026-12-28 that what decides which test is not run stays as simple as it can be, unless a landing gets 3 % cheaper. Whether the clock of cli-suite counts for that is for the coordinator to say.
 2. A call is skipped only when the same thread view (mounts and root), call, flags and absolute path was looked at since the last call that can change where a name leads. The answer is still read, and another answer is looked at. When in doubt, look.
 3. What changes where a name leads: everything that creates, removes, renames, links or mounts, `chmod`, `fchmod`, `chown`, `fchown` and their kin, `bind`, and an open that can create.
 4. The line for each process that opens the front end (`p`) is never skipped. Neither is a path under `/proc`.
-5. It ends every kept record once, so it lands together with another change that does so, or shortly before the daily run of main.
+5. It ends every kept record once, so it lands in the round with T-P6-680 and T-P6-354, which end them anyway.
+6. In the same round, because it ends the records too: the reason "read a build of Lean that is not made from the sources" names the compiled file (left over from T-P6-713).
 
 ## Acceptance criteria
 - [ ] The rows of T-P6-436, and one for each of instructions 3 and 4, also behind mounts
 - [ ] The checking build finds nothing new to say in any skipped call, over all test files that run alone
 - [ ] The same key for each test file with the old and the new tracer, or the reason for each that differs
+- [ ] Rows for a name that is missing and later made, a file replaced between two looks, a link that moves, a folder listed before and after
+- [ ] The line of a test file without a key names the compiled file that was old
 - [ ] Processor time and clock of the nine files above, before and after, in turn
 
 ## Handoff log

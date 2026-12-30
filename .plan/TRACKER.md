@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 189 |
-| `claimed` | 29 |
+| `todo` | 188 |
+| `claimed` | 30 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1183,7 +1183,7 @@ Sizes: S = 577, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | T-P6-690, T-P6-708 |  | `claimed` | obj-O7 |
-| [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `todo` | — |
+| [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `claimed` | obj-O3 |
 | [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `claimed` | obj-O3 |
 | [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
