@@ -1,4 +1,4 @@
-import { addReaching, idModule, idName, pushAll, settle } from "@ts-lean/tsir"
+import { addReaching, idModule, idName, pushAll, settle, stronglyConnected } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
@@ -358,7 +358,22 @@ export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySe
 
 interface UnmodelledCode {
   readonly unit: Unit
-  readonly reach: Reach
+  /** `undefined`: nothing that it reaches holds state. */
+  readonly reach: () => Reach | undefined
+}
+
+/** What the code that a unit reaches can do, without the list of its units: the lists of a chain of functions are as long as its square. */
+interface Closure {
+  /** The units that reach each other here. */
+  readonly keys: readonly string[]
+  readonly next: readonly Closure[]
+  readonly writes: ReadonlySet<WriteKind>
+  readonly prototypes: boolean
+  readonly givesThis: boolean
+  /** Some of the code builds code or uses a module as an object: what is reached then depends on the way there. */
+  readonly isOpen: boolean
+  /** Whether one of its units, or of those it leads to, holds state; `undefined`: not asked yet. */
+  holds: boolean | undefined
 }
 
 /** The refusals, and the declarations that are kept only because the type of a value is believed (T-P6-560): by declaration, the places where a
@@ -2586,6 +2601,53 @@ class ModuleInitAnalysis {
     }
   }
 
+  private readonly closures = new Map<string, Closure>()
+  /** Those whose units are not asked yet, each behind what it leads to. */
+  private readonly unasked: Closure[] = []
+
+  /** The {@link Closure} of `root`. Each unit is read once, whoever leads to it. */
+  private closureOf(root: Unit): Closure {
+    const nextOf = (key: string): readonly string[] => [...this.summary(this.unitByKey.get(key)!).refs].filter((ref) => this.unitByKey.has(ref))
+    const found = new Set(this.closures.has(root.key) ? [] : [root.key])
+    // A set is walked with what is added to it on the way.
+    for (const key of found) for (const ref of nextOf(key)) if (!this.closures.has(ref)) found.add(ref)
+    for (const keys of stronglyConnected(found, nextOf)) {
+      const next = new Set<Closure>()
+      for (const key of keys) for (const ref of nextOf(key)) {
+        const of = this.closures.get(ref)
+        if (of !== undefined) next.add(of)
+      }
+      const summaries = keys.map((key) => this.summary(this.unitByKey.get(key)!))
+      // One that writes nothing more than what it leads to has the same set.
+      const parts = [...[...next].map(({ writes }) => writes), ...summaries.map(({ writes }) => writes)].sort((a, b) => b.size - a.size)
+      let writes: ReadonlySet<WriteKind> = parts[0]!
+      for (const part of parts) if (part !== writes && !part.isSubsetOf(writes)) writes = writes.union(part)
+      const closure: Closure = {
+        keys, next: [...next], writes,
+        prototypes: summaries.some(({ prototypes }) => prototypes) || [...next].some(({ prototypes }) => prototypes),
+        givesThis: summaries.some(({ givesThis }) => givesThis) || [...next].some(({ givesThis }) => givesThis),
+        isOpen: summaries.some(({ universal, modules }) => universal !== false || modules.size > 0) || [...next].some(({ isOpen }) => isOpen),
+        holds: undefined,
+      }
+      for (const key of keys) this.closures.set(key, closure)
+      this.unasked.push(closure)
+    }
+    return this.closures.get(root.key)!
+  }
+
+  /** Whether a unit that `closure` reaches holds state. One that is `tainted` already is not asked, and counts as one: the answer is kept, and
+   * the next judgement begins with none. */
+  private reachesState(closure: Closure, tainted: ReadonlyMap<string, Unit>): boolean {
+    // Each stands behind what it leads to, so no walk needs a stack as deep as the program is long.
+    for (const of of this.unasked.splice(0)) {
+      let holds = of.next.some((next) => next.holds)
+      // All are asked: what the answer believes is part of the verdict.
+      for (const key of of.keys) if (tainted.has(key) || this.holdsState(this.unitByKey.get(key)!)) holds = true
+      of.holds = holds
+    }
+    return closure.holds!
+  }
+
   /** The reach of a unit and what its code writes. */
   private reach(root: Unit, code?: Summary): Reach {
     const units = new Set<string>(code === undefined ? [root.key] : [])
@@ -3388,8 +3450,10 @@ class ModuleInitAnalysis {
     const add = (unit: Unit): void => {
       const code = this.unmodelledCode(unit)
       if (code === undefined) return
-      const reach = code === "all" ? this.reach(unit) : this.constructionReach(unit)
-      added.push({ unit, reach })
+      const closure = code === "all" ? this.closureOf(unit) : undefined
+      let whole = closure === undefined ? this.constructionReach(unit) : closure.isOpen ? this.reach(unit) : undefined
+      added.push({ unit, reach: () => (whole ??= this.reachesState(closure!, tainted) ? this.reach(unit) : undefined) })
+      const reach = whole ?? { ...closure!, universalAt: undefined, scopes: [] }
       if (isWhole) for (const kind of reach.writes) strange.add(kind)
       givesThis ||= reach.givesThis
       exposed ||= reach.prototypes
@@ -3398,7 +3462,9 @@ class ModuleInitAnalysis {
       if (reach.universalAt !== undefined) builds.push({ unit, at: reach.universalAt })
       for (const rel of reach.scopes) scopes.add(rel)
     }
-    const judge = ({ unit, reach }: UnmodelledCode): void => {
+    const judge = ({ unit, reach: reachOf }: UnmodelledCode): void => {
+      const reach = reachOf()
+      if (reach === undefined) return
       for (const key of reach.units) {
         const target = this.unitByKey.get(key)
         if (target === undefined || tainted.has(key) || !this.holdsState(target)) continue

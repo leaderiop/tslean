@@ -316,13 +316,24 @@ function checkTypeText(ctx: TypeMapContext, type: CheckerType, at: Node): string
   return check === undefined ? "(unreadable)" : `\`${certain(() => ctx.adapter.typeText(check, at))}\``
 }
 
+/** The members of the union alias `alias` of the module, by their key: the first that the table lists under that name. */
+function membersOfAlias(ctx: TypeMapContext, alias: string): string | undefined {
+  const table = unionAliases(ctx)
+  if (table === undefined) return undefined
+  let keys = KEYS_BY_ALIAS.get(table)
+  if (keys === undefined) KEYS_BY_ALIAS.set(table, (keys = new Map([...table].reverse().flatMap(([key, aliases]) => aliases.map(({ name }) => [name, key] as const)))))
+  return keys.get(alias)
+}
+/** Every alias of the module asks for its own. */
+const KEYS_BY_ALIAS = new WeakMap<object, ReadonlyMap<string, string>>()
+
 /** Chooses the declaration of the union that the alias `alias` of the module declares, and the record of each of its variants,
  * before any alias or interface of the module maps (T-P6-208), as the names of the interfaces are. They depend on the alias and
  * the tags alone, so a field that names the union or a member of it refers to the declaration it will be, wherever the union is
  * declared and whatever is in flight. Nothing is chosen for an alias that declares no union, or one that is no tagged union the
  * mapper declares: a union of the library, records without a tag, or members whose tag the checker does not show. */
 export function chooseVariants(ctx: TypeMapContext, alias: string, id: TypeId, at: Node): void {
-  const [key] = [...(unionAliases(ctx) ?? [])].find(([, aliases]) => aliases.some((one) => one.name === alias)) ?? []
+  const key = membersOfAlias(ctx, alias)
   const declaring = key === undefined ? undefined : declaringAlias(ctx, key)
   if (declaring?.name !== alias) return
   const { members, target } = declaring

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addReaching, deeper, mentionedFirst, settle, settleFacts, stronglyConnected, walked } from "../src/graph.ts"
+import { addReaching, deeper, joinedOver, mentionedFirst, settle, settleFacts, stronglyConnected, walked } from "../src/graph.ts"
 import type { Walk } from "../src/graph.ts"
 import { below as numbersBelow } from "../../../tests/support/random.ts"
 
@@ -213,5 +213,28 @@ describe("walked", () => {
       throw undefined
     }
     expect(() => walked(deeper(throwsNothing()))).toThrow()
+  })
+})
+
+describe("what a node and all that it reaches say together (T-P6-690)", () => {
+  const reached = (graph: Graph, from: string): Set<string> => {
+    const seen = new Set([from])
+    for (const node of seen) for (const next of graph.get(node) ?? []) seen.add(next)
+    return seen
+  }
+  it("is what a walk from the node finds, whichever node is asked about first", () => {
+    for (const graph of graphs(500)) {
+      const joined = joinedOver<ReadonlySet<string>>((node) => graph.get(node) ?? [], (node) => new Set([node]), (answers) => new Set(answers.flatMap((answer) => [...answer])))
+      for (const node of [...graph.keys(), "n99"].reverse()) expect([...joined(node)].sort()).toEqual([...reached(graph, node)].sort())
+    }
+  })
+  it("reads each node once, whoever asks, and needs no stack of its own", () => {
+    for (const reversed of [false, true]) {
+      const graph = chain(reversed)
+      let read = 0
+      const joined = joinedOver<number>((node) => graph.get(node)!, (node) => (read++, Number(node.slice(1))), (answers) => answers.reduce((a, b) => Math.max(a, b)))
+      expect([...graph.keys()].every((node) => joined(node) === LONG - 1)).toBe(true)
+      expect(read).toBe(LONG)
+    }
   })
 })

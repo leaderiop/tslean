@@ -291,5 +291,9 @@ export function hasModifier(node: Node, kind: SyntaxKind): boolean {
 
 /** A file whose top-level names are its own: it imports or exports. */
 export function isModule(file: SourceFile): boolean {
-  return children(file).some((s) => s.kind === SyntaxKind.ImportDeclaration || s.kind === SyntaxKind.ExportDeclaration || s.kind === SyntaxKind.ExportAssignment || hasModifier(s, SyntaxKind.ExportKeyword))
+  let known = MODULES.get(file)
+  if (known === undefined) MODULES.set(file, (known = children(file).some((s) => s.kind === SyntaxKind.ImportDeclaration || s.kind === SyntaxKind.ExportDeclaration || s.kind === SyntaxKind.ExportAssignment || hasModifier(s, SyntaxKind.ExportKeyword))))
+  return known
 }
+/** It is asked for each declaration, and the answer goes through all statements of the file. */
+const MODULES = new WeakMap<SourceFile, boolean>()

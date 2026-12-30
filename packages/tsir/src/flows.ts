@@ -203,8 +203,12 @@ export function flowRules(role: FieldRole): readonly FlowRule[] {
 export function childFields(table: RoleTable, kind?: string): ReadonlyArray<readonly [field: string, role: FieldRole]> {
   const entry = (kind === undefined ? FIELD_ROLES[table] : (FIELD_ROLES[table] as Readonly<Record<string, unknown>>)[kind]) as Readonly<Record<string, FieldRole>> | undefined
   if (entry === undefined) return []
-  return Object.entries(entry).filter(([, role]) => role !== "data")
+  let fields = CHILD_FIELDS.get(entry)
+  if (fields === undefined) CHILD_FIELDS.set(entry, (fields = Object.entries(entry).filter(([, role]) => role !== "data")))
+  return fields
 }
+/** Every walk asks at every node, and the table is a constant. */
+const CHILD_FIELDS = new WeakMap<Readonly<Record<string, FieldRole>>, ReadonlyArray<readonly [field: string, role: FieldRole]>>()
 
 // ---------------------------------------------------------------------------
 // The container shapes (T-FLOW-12, D-02 Decision 2)

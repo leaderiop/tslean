@@ -112,7 +112,15 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     }
   }
 
-  const groupOf = (id: string): readonly string[] => (groups.get(id) ?? [id]).filter((member) => byId.has(member))
+  // Each member asks for its group, which can be all the types of the program.
+  const known = new Map<readonly string[], readonly string[]>()
+  const groupOf = (id: string): readonly string[] => {
+    const group = groups.get(id)
+    if (group === undefined) return byId.has(id) ? [id] : []
+    let own = known.get(group)
+    if (own === undefined) known.set(group, (own = group.filter((member) => byId.has(member))))
+    return own
+  }
   // A group is known by its first member. What it mentions outside itself comes before it.
   const headOf = (id: string): string => groupOf(id)[0]!
   const mentioned = (head: string): readonly string[] => groupOf(head).flatMap((member) => depsOf(byId.get(member)!)).filter((dep) => byId.has(dep)).map(headOf)

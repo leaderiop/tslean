@@ -8,7 +8,7 @@ import type { TsirFunction } from "@ts-lean/tsir"
 import { spanOf } from "../span.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../tsapi.ts"
 import { spanKey, type Callers, type CallersOf } from "./external.ts"
-import { same } from "../lower/syntax-shape.ts"
+import { allAround, same } from "../lower/syntax-shape.ts"
 
 /** The mentions of one name in one file. The declaration of a function or a variable of that name is none, but gives the name its entry. */
 interface Mentions {
@@ -72,6 +72,8 @@ type Declared = { readonly name: string; readonly exported: boolean; readonly sp
  * or a declaration of its file that the program lost uses it. `kept` are the declarations of the program in that file. */
 export function reachedInSource(files: ReadonlyMap<string, SourceFile>, repoRoot: string): (decl: Declared, kept: readonly Declared[]) => string | undefined {
   const names = new Map<SourceFile, ReadonlyMap<string, Mentions> | "script">()
+  // Whoever asks about each declaration of a module gives the same list each time.
+  const around = new WeakMap<readonly Declared[], ReturnType<typeof allAround>>()
   return (decl, kept) => {
     const file = files.get(decl.span.file)
     if (decl.exported || file === undefined) return "another module can import it"
@@ -80,7 +82,9 @@ export function reachedInSource(files: ReadonlyMap<string, SourceFile>, repoRoot
     if (known === "script") return "every other script of the project can name it"
     const mentions = known.get(decl.name)
     if (mentions?.exported === true) return "another module can import it"
-    const shown = (at: number): boolean => kept.some(({ span }) => span.start <= at && at < span.end)
+    let find = around.get(kept)
+    if (find === undefined) around.set(kept, (find = allAround(kept.map(({ span }) => span))))
+    const shown = (at: number): boolean => find({ start: at, end: at + 1 }).length > 0
     return mentions?.at.every(shown) === true ? undefined : "code of its module that is refused uses it"
   }
 }

@@ -248,6 +248,36 @@ function searchValue(expr: TsirExpr, scope: Scope, search: Search): void {
   }
 }
 
+/** Where the constants that only name another one lead from `ref`: a name adds no origin of its own. A chain of them can be as long as the
+ * program, and each of them is asked about, so what is found is kept for all on the way. In a ring any of them stands for the others. */
+function lastNamed(ref: string, constant: TsirExpr, view: ProgramView): Named {
+  let known = LAST_NAMED.get(view)
+  if (known === undefined) LAST_NAMED.set(view, (known = new Map()))
+  const way = new Set<string>()
+  let last: Named = { decl: ref, value: constant }
+  while (!way.has(last.decl)) {
+    const kept = known.get(last.decl)
+    if (kept !== undefined) {
+      last = kept
+      break
+    }
+    way.add(last.decl)
+    let { value } = last
+    while (value.k === "assumeCast") value = value.arg
+    const next = value.k === "var" ? String(value.ref) : undefined
+    const named = next === undefined || view.functions.has(next) ? undefined : view.constants.get(next)
+    if (named === undefined) break
+    last = { decl: next!, value: named }
+  }
+  for (const decl of way) known.set(decl, last)
+  return last
+}
+interface Named {
+  readonly decl: string
+  readonly value: TsirExpr
+}
+const LAST_NAMED = new WeakMap<ProgramView, Map<string, Named>>()
+
 function searchName(ref: string, scope: Scope, search: Search): void {
   const { view, seen, writersOnly } = search
   // Two declarations may call a local by one id, and a name followed for writers only is not followed for the rest.
@@ -257,7 +287,10 @@ function searchName(ref: string, scope: Scope, search: Search): void {
   const fn = view.functions.get(ref)
   if (fn !== undefined) return find(search, fn.effects.mutatesParams.length > 0 ? "writer" : "body")
   const constant = view.constants.get(ref)
-  if (constant !== undefined) return searchValue(constant, scopeOf(ref, constant), search)
+  if (constant !== undefined) {
+    const { decl, value } = lastNamed(ref, constant, view)
+    return searchValue(value, scopeOf(decl, value), search)
+  }
   const index = scope.fn?.params.findIndex((p) => String(p.id) === ref) ?? -1
   if (scope.fn !== undefined && index >= 0) {
     for (const value of scope.assigned.get(ref) ?? []) searchValue(value, scope, search)

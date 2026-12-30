@@ -1,5 +1,5 @@
 import type { SourceOperation } from "./operations.ts"
-import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, joinedOver, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { emitStmts } from "./stmt.ts"
@@ -248,11 +248,15 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
   const local = (target: string): string => `\`${idName(target)}\``
   // One statement may declare several constants (`export const C = LATER, LATER = 5`): they share a span, so the order
   // within the module's list (source order) breaks the tie.
-  const declared = new Map<string, number>((program.modules.find((m) => m.path === home)?.constants ?? []).map((c, i) => [c.id as string, i]))
-  const later = (node: TsirConst): boolean => node.span.start > constant.span.start || (node.span.start === constant.span.start && (declared.get(node.id as string) ?? 0) > (declared.get(id) ?? 0))
+  const placeOf = (of: string): number => placesOf(program).get(of) ?? 0
+  const later = (node: TsirConst): boolean => node.span.start > constant.span.start || (node.span.start === constant.span.start && placeOf(node.id as string) > placeOf(id))
+  const reads = runReads(constant.value, false, home)
+  // Nothing that it reaches is declared behind it: most constants.
+  const { lastRead } = loadOf(program)
+  if (home !== undefined && reads.every(({ target, deep }) => target === id || lastOf(program, target, home) < constant.span.start && (!deep || lastRead(home, target) < constant.span.start))) return null
   const walked = new Set<string>([id])
   // What is left to look at in each declaration on the way from the constant, which can be as long as the program.
-  const open = [{ reads: runReads(constant.value, false, home).values(), via: null as string | null }]
+  const open = [{ reads: reads.values(), via: null as string | null }]
   for (let at = open.at(-1); at !== undefined; at = open.at(-1)) {
     const { done, value: read } = at.reads.next()
     if (done === true) {
@@ -273,6 +277,75 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
   }
   return null
 }
+
+/** Where the declaration `target` of the module `home` gets its value; before everything where it has one from the start, or is of another module. */
+function lastOf(program: ProgramIndex, target: string, home: string): number {
+  const decl = program.declaration(target)
+  if (decl === undefined || decl.kind === "type" || decl.module !== home) return -Infinity
+  return decl.kind === "function" && decl.node.hoisted === true ? -Infinity : decl.node.span.start
+}
+
+/** What the constants of a program ask of the functions they reach, whichever constant asks. */
+interface AtLoad {
+  /** The last place where something gets its value that running `target` reads, itself or through others of the module `home`. */
+  readonly lastRead: (home: string, target: string) => number
+  /** Of the function `target` and all that it calls or passes on: whether one of them can have no value at load, whoever calls it, and the last place
+   * in each module where something that they name gets its value. */
+  readonly calls: (target: string) => { readonly isBlocked: boolean; readonly last: ReadonlyMap<string, number> }
+}
+const AT_LOAD = new WeakMap<ProgramIndex, AtLoad>()
+function loadOf(program: ProgramIndex): AtLoad {
+  const known = AT_LOAD.get(program)
+  if (known !== undefined) return known
+  const readsOf = (home: string): ((target: string) => number) => {
+    const reads = new Map<string, ReturnType<typeof runReads>>()
+    const of = (target: string): ReturnType<typeof runReads> => {
+      let own = reads.get(target)
+      if (own === undefined) {
+        const decl = program.declaration(target)
+        own = decl === undefined || decl.kind === "type" || decl.module !== home ? [] : runReads(decl.kind === "constant" ? decl.node.value : decl.node.body, true, home)
+        reads.set(target, own)
+      }
+      return own
+    }
+    return joinedOver((target) => of(target).filter(({ deep }) => deep).map((read) => read.target), (target) => of(target).reduce((last, read) => Math.max(last, lastOf(program, read.target, home)), -Infinity), (places) => places.reduce((a, b) => Math.max(a, b)))
+  }
+  const byHome = new Map<string, (target: string) => number>()
+  const lastRead = (home: string, target: string): number => {
+    let ask = byHome.get(home)
+    if (ask === undefined) byHome.set(home, (ask = readsOf(home)))
+    return ask(target)
+  }
+  const named = (target: string): readonly string[] => program.references(target).flatMap((ref) => (ref.edge === "call" || ref.edge === "value" ? [ref.target] : []))
+  const calls = joinedOver<ReturnType<AtLoad["calls"]>>(
+    (target) => named(target).filter((next) => program.declaration(next)?.kind === "function"),
+    (target) => {
+      const decl = program.declaration(target)
+      const last = new Map<string, number>()
+      for (const next of named(target)) {
+        const module = program.declaration(next)?.module
+        if (module !== undefined) last.set(module, Math.max(last.get(module) ?? -Infinity, lastOf(program, next, module)))
+      }
+      return { isBlocked: program.reachesExternal(target) || program.references(target).some((ref) => ref.edge === "external") || (decl?.kind === "function" && ownBlocker(target, decl.node, program) !== null), last }
+    },
+    (answers) => {
+      const last = new Map<string, number>()
+      for (const answer of new Set(answers)) for (const [module, at] of answer.last) if (at > (last.get(module) ?? -Infinity)) last.set(module, at)
+      return { isBlocked: answers.some(({ isBlocked }) => isBlocked), last }
+    },
+  )
+  const load = { lastRead, calls }
+  AT_LOAD.set(program, load)
+  return load
+}
+
+/** The place of each constant in the list of its module; every constant of the program asks. */
+function placesOf(program: ProgramIndex): ReadonlyMap<string, number> {
+  let places = PLACES.get(program)
+  if (places === undefined) PLACES.set(program, (places = new Map(program.modules.flatMap(({ constants }) => constants.map((c, i) => [c.id as string, i] as const)))))
+  return places
+}
+const PLACES = new WeakMap<ProgramIndex, ReadonlyMap<string, number>>()
 
 /** The declarations that running `root` reads, in order; `deep`: one that is called or passed on, so that its own body runs too. A
  * lambda runs only where `eager`. */
@@ -352,6 +425,25 @@ function firstExternal(start: string, program: ProgramIndex): string | null {
   return null
 }
 
+/** Why the function `id` has no value at load, whichever constant calls it (`null`: it can have one). */
+function ownBlocker(id: string, fn: TsirFunction, program: ProgramIndex): string | null {
+  const name = `\`${idName(id)}\``
+  // An opaque external is named before the throw it is also counted as (an unmodelled call's result, and whether it
+  // throws, are unknown): the refusal says which call has no value Lean can compute (T-OUT-19).
+  const external = program.reachesExternal(id) ? firstExternal(id, program) : null
+  if (external !== null) return `it calls ${name}, which reaches an external library operation that has no model: \`${external}\` (it has no value Lean can compute)`
+  if (program.throws(id) || fn.throws !== null || fn.effects.throws) return `it calls ${name}, which may throw (JavaScript fails to load the module when an initialiser throws)`
+  // A pure facade form is no blocker (T-OUT-19): the reference run and Lean judge it, as in the initialiser itself.
+  const unmodelled = unmodelledLibraryCall(fn)
+  if (unmodelled !== null) return `it calls ${name}, which uses the library call \`${unmodelled}\`, which has no facade form (it has no value Lean can compute)`
+  if (fn.effects.async) return `it calls ${name}, which is asynchronous`
+  if (program.reachesExternal(id)) return `it calls ${name}, which reaches an external library operation that has no model`
+  if (program.fixedError(id)) return `it calls ${name}, whose error type is fixed to TslValue`
+  if (fn.effects.mutatesParams.length > 0) return `it calls ${name}, which writes into its parameters`
+  if (containsStmtKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
+  return null
+}
+
 /** T-OUT-15 (C10.12): why the initialiser of constant `constant` cannot be evaluated to a value in its `def` (`null`: it
  * can). JavaScript evaluates the initialiser once, at module load, in source order. So the initialiser is a value only
  * when everything it reaches over call and value edges is
@@ -376,6 +468,15 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
   if (containsStmtKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
   const local = (target: string): string => `\`${idName(target)}\``
   const home = program.declaration(id)?.module
+  const { calls } = loadOf(program)
+  const isClear = home !== undefined && program.references(id).every((ref) => {
+    if (ref.edge !== "call" && ref.edge !== "value") return ref.edge !== "external"
+    if (lastOf(program, ref.target, home) > constant.span.start) return false
+    if (program.declaration(ref.target)?.kind !== "function") return true
+    const { isBlocked, last } = calls(ref.target)
+    return !isBlocked && (last.get(home) ?? -Infinity) <= constant.span.start
+  })
+  if (isClear) return null
   const seen = new Set<string>([id])
   const queue = [id]
   while (queue.length > 0) {
@@ -395,19 +496,8 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       if (decl.kind === "constant" || seen.has(ref.target)) continue
       seen.add(ref.target)
       const fn = decl.node
-      // An opaque external is named before the throw it is also counted as (an unmodelled call's result, and whether it
-      // throws, are unknown): the refusal says which call has no value Lean can compute (T-OUT-19).
-      const external = program.reachesExternal(ref.target) ? firstExternal(ref.target, program) : null
-      if (external !== null) return `it calls ${name}, which reaches an external library operation that has no model: \`${external}\` (it has no value Lean can compute)`
-      if (program.throws(ref.target) || fn.throws !== null || fn.effects.throws) return `it calls ${name}, which may throw (JavaScript fails to load the module when an initialiser throws)`
-      // A pure facade form is no blocker (T-OUT-19): the reference run and Lean judge it, as in the initialiser itself.
-      const unmodelled = unmodelledLibraryCall(fn)
-      if (unmodelled !== null) return `it calls ${name}, which uses the library call \`${unmodelled}\`, which has no facade form (it has no value Lean can compute)`
-      if (fn.effects.async) return `it calls ${name}, which is asynchronous`
-      if (program.reachesExternal(ref.target)) return `it calls ${name}, which reaches an external library operation that has no model`
-      if (program.fixedError(ref.target)) return `it calls ${name}, whose error type is fixed to TslValue`
-      if (fn.effects.mutatesParams.length > 0) return `it calls ${name}, which writes into its parameters`
-      if (containsStmtKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
+      const blocker = ownBlocker(ref.target, fn, program)
+      if (blocker !== null) return blocker
       queue.push(ref.target)
     }
   }

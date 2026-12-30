@@ -48,6 +48,25 @@ export function stronglyConnected<N extends string | object>(nodes: Iterable<N>,
   return groups
 }
 
+/** Asks what a node and all that it has a way to say together: `own` of each of them, joined. Whoever asks, each node is read once and its answer
+ * kept, so the list of what is reached, which is as long as the square of a chain, is never made. `join` gets one answer or more, in no order,
+ * and an answer can be among them twice. */
+export function joinedOver<F>(successors: (node: string) => Iterable<string>, own: (node: string) => F, join: (answers: readonly F[]) => F): (node: string) => F {
+  const known = new Map<string, F>()
+  return (node) => {
+    const found = new Set(known.has(node) ? [] : [node])
+    // A set is walked with what is added to it on the way.
+    for (const at of found) for (const next of successors(at)) if (!known.has(next)) found.add(next)
+    for (const group of stronglyConnected(found, successors)) {
+      // What the group leads to is known by now, and its own members are not.
+      const answers = group.flatMap((member) => [own(member), ...[...successors(member)].filter((next) => known.has(next)).map((next) => known.get(next)!)])
+      const joined = join(answers)
+      for (const member of group) known.set(member, joined)
+    }
+    return known.get(node)!
+  }
+}
+
 /** `found`, with each of `nodes` that has a way over `successors` to one of them added to it. */
 export function addReaching(found: Set<string>, nodes: Iterable<string>, successors: (node: string) => Iterable<string>): Set<string> {
   const users = new Map<string, string[]>()

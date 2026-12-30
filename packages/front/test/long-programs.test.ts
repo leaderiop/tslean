@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
+import { reference } from "../../translate/src/model-run/costs.ts"
 import { extractProgram } from "../src/extract.ts"
 import { callsMade } from "./support/calls-made.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -43,12 +44,12 @@ const againstOrder = (n: number, type: string, init: string, last: string): stri
 const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; readonly emits: (n: number) => number; readonly from?: number }>> = {
   "functions that hand an object on, callee first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V, g: () => void): number { ${i === 0 ? "g()" : `f${i - 1}(o, g)`}; return o.v }`), emits: (n) => n + 1 },
   "functions that answer an object, caller first": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V): V { return ${i === n - 1 ? "o" : `f${i + 1}(o)`} }`), emits: (n) => n + 1 },
-  "functions that write into an object they are given, which is refused, caller first": { of: (n) => V + lines(n, (i) => `function f${i}(o: V): void { ${i === n - 1 ? "o.v = 1" : `f${i + 1}(o)`} }`) + "export function f(k: number): number { const o: V = { v: k }; f0(o); return o.v }", emits: () => 1 },
+  "functions that write into an object they are given, which is refused, caller first": { of: (n) => V + lines(n, (i) => `function f${i}(o: V): void { ${i === n - 1 ? "o.v = 1" : `f${i + 1}(o)`} }`) + "export function f(k: number): number { const o: V = { v: k }; f0(o); return o.v }", emits: () => 1, from: 240 },
   "a ring of functions": { of: (n) => V + lines(n, (i) => `export function f${i}(o: V, g: () => void, k: number): number { if (k > 0) f${(i + 1) % n}(o, g, k - 1); ${i === 0 ? "g(); " : ""}return o.v }`), emits: (n) => n + 1 },
   "functions that throw, caller first": { of: (n) => lines(n, (i) => `export function f${i}(n: number): number { ${i === n - 1 ? `if (n > 3) throw new Error("e"); return n` : `return f${i + 1}(n) + 1`} }`), emits: (n) => n },
-  "functions refused one after the other": { of: (n) => lines(n, (i) => `function f${i}(n: number): number { return ${i === n - 1 ? "eval(\"1\")" : `f${i + 1}(n)`} }`) + "export const one = 1", emits: () => 1 },
+  "functions refused one after the other": { of: (n) => lines(n, (i) => `function f${i}(n: number): number { return ${i === n - 1 ? "eval(\"1\")" : `f${i + 1}(n)`} }`) + "export const one = 1", emits: () => 1, from: 240 },
   "types that mention the next one": { of: (n) => lines(n, (i) => `export interface I${i} { readonly n: number${i === n - 1 ? "" : `; readonly a: I${i + 1} | undefined`} }`) + "export const f = (x: I0): number => x.n", emits: (n) => n + 1 },
-  "a ring of types": { of: (n) => lines(n, (i) => `export interface I${i} { readonly n: number; readonly a: I${(i + 1) % n} | undefined }`), emits: (n) => n },
+  "a ring of types": { of: (n) => lines(n, (i) => `export interface I${i} { readonly n: number; readonly a: I${(i + 1) % n} | undefined }`), emits: (n) => n, from: 240 },
   "unions whose members hold the next one": { of: (n) => lines(n, (i) => `export interface A${i} { readonly tag: "a"; readonly next: ${i === n - 1 ? "number" : `U${i + 1}`} }\nexport interface B${i} { readonly tag: "b" }\nexport type U${i} = A${i} | B${i}`), emits: (n) => 5 * n },
   "function literals in one body": { of: (n) => body(n, (i) => `const a${i} = (x: number): number => x + o.v; s = s + a${i}(${i})`), emits: () => 2 },
   "function literals that throw": { of: (n) => body(n, (i) => `const a${i} = (x: number): number => { throw new Error("x") }; s = s + a${i}(1)`), emits: () => 2 },
@@ -76,6 +77,10 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
+
+/** Each constant calls a function that calls the one before, so the last one runs `n` calls when the file loads: that work is what the program
+ * asks for, and grows with the square. All the rest must not. */
+const calling = (n: number): string => lines(n, (i) => `const k${i}: number = Math.max(${i}, 1)\nfunction r${i}(n: number): number { return ${i === 0 ? "k0" : `r${i - 1}(n) + k${i}`} }\nexport const u${i}: number = r${i}(1)`)
 
 /** Constants, each of which holds the function that throws of the one before (T-P6-351). */
 const HOLDING: Readonly<Record<string, (i: number) => string>> = {
@@ -160,6 +165,20 @@ describe("long programs", () => {
     const many = await callsMade(() => emitted(of(long)))
     expect(many / few).toBeLessThan(5)
   }, 60_000)
+
+  it("constants that call a function when the file loads: beside the run itself, four times as many take four times the steps", async () => {
+    const [short, long] = [60, 240].map(calling)
+    expect(await emitted(short!)).toBe(180)
+    // Without the run: the calls that the program makes are its own.
+    reference.enabled = false
+    try {
+      const few = await callsMade(() => emitted(short!))
+      const many = await callsMade(() => emitted(long!))
+      expect(many / few).toBeLessThan(5)
+    } finally {
+      reference.enabled = true
+    }
+  }, 120_000)
 
   it("functions that answer what each other answers: each has the answers of all, also the one that another was asked about first", async () => {
     const { modules } = await programOf(`${FN}export function a(p: F, k: number): F { return k > 0 ? b(p, k - 1) : p }
