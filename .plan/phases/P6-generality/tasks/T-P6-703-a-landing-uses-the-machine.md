@@ -3,7 +3,7 @@ id: T-P6-703
 title: "A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T13:58Z
 size: M
@@ -133,3 +133,11 @@ No file whose text is in the key of a test record changes.
 - **Clock and processor seconds of the suites:** script-tests 1,549 and 4,600; cli 1,485 and 4,404; front 1,144 and 5,987; throw-free 153 and 415; recorded-tsir 142 and 563; translate 115 and 373; drt 84 and 142.
 - **Most memory of a suite, in GiB of 16:** cli 10.8, front 8.1, data-readers 5.0, recorded-tsir 4.8, throw-free 3.7, translate 2.3, drt 1.6. script-tests: 7.8 of 40. So front, translate and drt stay below the 12 GiB that were computed for eight files.
 - **Still open:** a landing beside a full check of the sentinel that has just started.
+
+### 2026-12-30T17:44Z · obj-O7-rev-421 · done → review
+- **Did:** `WIDE_MEMORY` in `scripts/lib/check-slots.mjs` is 13 GiB, not 12, and the README says so. By the coordinator's yes, as landing place 1 reports.
+- **Why:** in the gate of place 1 that merged at 18:36 local time `cli` took 12.6 GiB at most (limit 16; 104 files, eight at a time, 1,939 s), front 8.0, translate 6.5, drt 5.5. Reported by place 1, not read again by me.
+- **Two wide suites beside each other:** the second starts from 29 GiB available, less what the first holds by then; a third from 42; a full check beside one from 37. The machine has 93.
+- **Not covered, as before:** a wide suite that starts beside a full check that is live. Its 16 GiB leave 11 for the check and 4.2 for the suite, not 13.
+- **No row for the number:** the rows of `heavy-guards` give their own amount and test the sum.
+- **Checked on c315f066a:** `heavy-guards` and `heavy-queue` 150 of 150; `static-steps`, `guards`, `documents` 0. No file of a record key is changed.
