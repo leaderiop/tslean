@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 47 |
+| `todo` | 192 |
+| `claimed` | 48 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1143,7 +1143,7 @@ Sizes: S = 560, M = 484, L = 159 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-669](phases/P6-generality/tasks/T-P6-669-an-overload-set-without-a-name-is-one-declaration.md) | Signatures of a default function without a name and an implementation with one are one overload set, with one outcome | front | S |  | — |  | `todo` | — |
 | [T-P6-670](phases/P6-generality/tasks/T-P6-670-the-generators-of-a-stack-hold-one-slot-together.md) | The generators that a stack asks for hold one slot together, from the first to the last | process | S | ★ | T-P6-662 |  | `claimed` | obj-O3 |
 | [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `todo` | — |
+| [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `claimed` | obj-O7 |
 | [T-P6-673](phases/P6-generality/tasks/T-P6-673-a-javascript-file-that-loads-the-project.md) | A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there | front | M |  | T-P6-521 |  | `todo` | — |
 | [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `todo` | — |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `claimed` | obj-O6 |
