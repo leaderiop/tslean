@@ -202,7 +202,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     await one.settle(green())
     expect(shape(await start(only)).alone).toEqual([LEAF])
     // The run itself changes what it has read.
-    deep(`import fs from "node:fs"\nfs.appendFileSync("packages/p/src/deep.ts", " ")\n${late}`)
+    deep(`import fs from "node:fs"\nconst own = "packages/p/src/deep.ts"\nfs.appendFileSync(own, " ")\n${late}`)
     const two = await start(only)
     expect(two.vitest).toEqual([LEAF])
     const before = readRecord(store, LEAF)
