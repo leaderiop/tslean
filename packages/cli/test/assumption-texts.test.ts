@@ -119,7 +119,7 @@ const ROWS: Readonly<Record<string, Row>> = {
     files: one("export const f = (d: Date, g: () => void): boolean => { const a = d.getHours(); g(); return d.getHours() === a }"), holds: "return M.f(new Date(0), () => {})",
     breaks: 'process.env.TZ = "UTC"; return M.f(new Date(0), () => { process.env.TZ = "Asia/Tokyo" })', words: "does not change during the run", why: "the time zone is set between the two reads",
   },
-  Effect: {
+  sequential: {
     files: one('import { Effect } from "effect"\nexport const f = (): Effect.Effect<number> => Effect.succeed(1)'), usesEffect: true, holds: "return E.runSync(M.f()) === 1",
     breaks: 'const x = await E.runPromiseExit(E.gen(function* () { const b = yield* E.forkChild(M.f()); yield* Fiber.interrupt(b); return yield* Fiber.await(b) })); return x.value._tag === "Success"',
     words: "no fibers", why: "a fiber runs it and is stopped before it answers",

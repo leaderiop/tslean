@@ -31,7 +31,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/ },
   { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/ },
   ...([6, 7, 8] as const).map((n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`) })),
-  { name: "Effect", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },
+  { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },
   { name: "declared-types", kinds: ["external"], id: /^a:declared-types\.1$/, isModuleWide: true },
   { name: "code that nobody read", kinds: ["external"], id: /^a:unread-code(?:\.(?<decl>.+)\.1)?$/, entry: UNREAD_ID },
