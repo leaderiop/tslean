@@ -129,6 +129,13 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - **Recordings, regenerated artifacts, flakes, baseline-only:** `pr.json` by its command; `pr.json` and `mutation.json` are made again on the joined head. No flake seen. Not baseline-only.
 - **Valid for:** 8d9a53b69, and a move of it whose range-diff shows only equal commits but for `pr.json`.
 
+### 2026-12-30T20:57Z · obj-O1-rev-262 · all 717 mutants on the joined head
+- `node scripts/drt-mutation.mjs --all --jobs 3` on 1af1b0558 (round 3), low weight, 45 minutes, exit 0. `.reports/tsl/drt/mutation.json` is the file that it wrote.
+- **672 killed, 38 equivalent, 5 outside only, 2 unreachable; none survives without a reason, no error. 93.72 % as before.** The pr profile now makes all 672 kills. Before it made 657, and the nightly profile alone made 15.
+- **Against the stored report:** 702 of 717 have the same verdict from the same profile, and the other 15 are killed by the pr profile now. None is worse and none is new. The 38 equivalent ones survive the nightly profile too, with the reasons that were there.
+- **The 15:** 14 by a differing answer, the latest at case 99 of 200 (`projectRec:drop-right-and:2`); `entryCount:drop-right-and:0` by the outside pin, as before.
+- `--check-fresh` 0 with the new file; `tests/drt-mutation-fresh.test.ts` 35 of 35. Two of its rows were red with the old one.
+
 ### 2026-12-30T20:58Z · obj-O1-rev-430 · the condition of `done` is met (head 1af1b0558)
 - **The 717 mutants on the joined head**, run by obj-O1-rev-262 with the pr profile (seed 1592606800, 200 cases): 672 killed, 38 equivalent, 5 outside only, 2 unreachable, none survived without a reason, no error. Against `mutation.json` of main the list of the mutants is the same, and 15 results changed, all from the nightly profile to the pr profile.
 - **Killed by the pr profile before and not now:** none.
