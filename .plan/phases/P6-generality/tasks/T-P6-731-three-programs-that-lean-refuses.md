@@ -8,7 +8,7 @@ owner: obj-O6
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-P6-722]
+depends_on: [T-P6-722, T-P6-742]
 human_gate: null
 touches:
   - "packages/translate/src/**"
