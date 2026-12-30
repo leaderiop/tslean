@@ -211,6 +211,8 @@ interface FileSpan {
 interface Codes {
   /** Those of each file, by their places. */
   readonly byFile: ReadonlyMap<string, readonly Unit[]>
+  /** The same as they are listed, for a file where that is another order: what the parser makes of a comment comes before the statement round it. */
+  readonly listed: ReadonlyMap<string, readonly Unit[]>
   /** Those that can run before the lines of another file. */
   readonly elsewhere: readonly Unit[]
 }
@@ -497,9 +499,12 @@ class Holders {
       if (inFile === undefined) byFile.set(code.path, [code])
       else inFile.push(code)
     }
-    // What the parser makes of a comment stands in the list before the statement round it. It names no code, so the first by place is the first one.
-    for (const inFile of byFile.values()) inFile.sort((a, b) => this.numberOf(a) - this.numberOf(b))
-    return { byFile, elsewhere: codes.filter((code) => this.order.cycleOf(code.path).size > 0 || (!this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos)) }
+    const listed = new Map<string, readonly Unit[]>()
+    for (const [path, inFile] of byFile) {
+      if (inFile.some((code, i) => i > 0 && this.numberOf(inFile[i - 1]!) > this.numberOf(code))) listed.set(path, [...inFile])
+      inFile.sort((a, b) => this.numberOf(a) - this.numberOf(b))
+    }
+    return { byFile, listed, elsewhere: codes.filter((code) => this.order.cycleOf(code.path).size > 0 || (!this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos)) }
   }
 
   /** The topmost code of the file `path` that has a way to each unit but itself, by the number of the unit. */
@@ -531,7 +536,11 @@ class Holders {
       elsewhere: () => filtered(active.elsewhere, (code) => code !== unit && has(this.handed(code), number)),
       ...alone,
     })
-    if (held !== undefined) return { value: held.value, holder: held.code.running[0] }
+    if (held !== undefined) {
+      const { value, code } = held
+      const listed = active.listed.get(value.path)?.find((each) => each !== unit && this.numberOf(each) <= this.numberOf(value) && has(this.handed(each), number))
+      return { value, holder: (listed !== undefined && this.places.get(listed)! < this.places.get(code)! ? listed : code).running[0] }
+    }
     const cycle = this.order.cycleOf(unit.path)
     // Under CommonJS a file of the cycle that has ended keeps what it has, although the loading has thrown. Where all of them are ES
     // modules, all fail with it, and nobody gets to what they export.

@@ -569,4 +569,16 @@ describe("a function of a JavaScript file with JSDoc", () => {
     expect(entries.map(({ id }) => id)).toEqual(functions.map((_, i) => `a:held-early.f${i}.1`))
     for (const { note } of entries) expect(note).toContain(`\`limit\` (${place("limit = ")}) has none until its line has run, and the code at ${place("call(f0)")} can run before that`)
   })
+
+  it("of two that can call it early, the one that is listed first is named, though it stands lower", async () => {
+    const config = programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], allowJs: true, checkJs: true, noEmit: true, ...NODE }, include: ["*"] })
+    const dir = write({
+      "a.js": '/** @returns {number} */\nexport function g() { return limit }\n/** @import { back as B } from "./b.js" */\ng()\nexport const limit = Math.max(1, 2)\n',
+      "b.js": 'import { g } from "./a.js"\n/** @returns {number} */\nexport function back() { return g() }\n',
+      "tsconfig.json": config,
+    }, NODE, KINDS.es[1])
+    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const notes = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:held-early.g.1").map(({ note }) => note)
+    expect(notes).toEqual([expect.stringContaining("the code at a.js:3:5 can run before that")])
+  })
 })
