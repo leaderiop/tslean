@@ -912,3 +912,24 @@ export const unboundRefusedShapeList = (a: Nums, b: Len): unknown => unboundRefu
 export const boundTakenObject = (f: (o: object) => void): unknown => boundTaken({ f })
 export const unboundFieldList = (a: Nums): number => unboundField({ a })
 export const unboundBesideList = (a: Nums): number => unboundBeside(a, { a }).length
+
+// T-P6-663: a list lands at the `Len` of `KeptA`. `KeptB` and `KeptC` have no `Len` of their own, but `KeptR`, `KeptX` and `KeptQ` lead back to `KeptA`.
+export type KeptA = readonly [KeptQ, KeptR, Len, any]
+export type KeptB = readonly [unknown, KeptR, unknown, any]
+export type KeptC = readonly [KeptQ, unknown, unknown, any]
+export interface KeptQ { (): readonly [KeptX, KeptA, any] }
+export interface KeptX { (): KeptQ }
+export interface KeptR { (): KeptX }
+export type NumsKept = readonly [NumsKeptQ, NumsKeptR, Nums, any]
+export interface NumsKeptQ { (): readonly [NumsKeptX, NumsKept, any] }
+export interface NumsKeptX { (): NumsKeptQ }
+export interface NumsKeptR { (): NumsKeptX }
+export type LenKept = readonly [LenKeptQ, LenKeptR, Len, any]
+export interface LenKeptQ { (): readonly [LenKeptX, LenKept, any] }
+export interface LenKeptX { (): LenKeptQ }
+export interface LenKeptR { (): LenKeptX }
+declare function takesKeptAB(x: KeptA | KeptB): void
+declare function takesKeptAC(x: KeptA | KeptC): void
+export const keptBehindR = (x: NumsKept): void => takesKeptAB(x)
+export const keptBehindQ = (x: NumsKept): void => takesKeptAC(x)
+export const keptLen = (x: LenKept): void => takesKeptAB(x)

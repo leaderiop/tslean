@@ -1,4 +1,4 @@
-import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl, metAgain, typeKey } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, type CheckerType, type TypeMapContext } from "../types/context.ts"
@@ -71,7 +71,7 @@ export type Rule = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9a"
 export type Relation =
   | { readonly k: "related"; readonly rule: Rule }
   | { readonly k: "flow"; readonly to: TsirType; readonly path: string; readonly kind: string; readonly through?: string }
-  | { readonly k: "residual"; readonly kind: string; readonly typeText: string }
+  | { readonly k: "residual"; readonly kind: string; readonly typeText: string; readonly unread?: true }
 
 /** What a rule answers: its verdict, or `NOT_APPLICABLE` when the parameter type
  * is not of its shape (the next rule is asked). R9 ends every walk. */
@@ -104,7 +104,31 @@ interface Walk {
   /** Is the parameter type the constraint of a type parameter (T-P6-406)? It is then what the callee knows of a value that keeps its
    * own type, so a type that names no property (`object`) finds nothing there. */
   readonly bound: boolean
+  /** The pairs of types that this relation has asked about, shared by all of its walks. */
+  readonly pairs: Pairs
 }
+
+/** An answer, and the outermost open pair it rests on (its place in `Pairs.open`; `Infinity`: none). */
+interface Answer {
+  readonly verdict: Settled
+  rests: number
+}
+
+/** The pairs of an argument type and a parameter type that one relation asks about, each once (T-P6-663). A pair that is met again
+ * below itself is related as far as that way goes: a flow lies at a finite depth, so another way finds it. */
+interface Pairs {
+  readonly answers: Map<string, Answer>
+  /** The pairs that are being related now, outermost first, each with its place. */
+  readonly open: Map<string, number>
+  /** The answers that rest on an open pair. They go when that pair is not related. */
+  readonly resting: string[]
+  /** The outermost open pair that what is being related now rests on. */
+  rests: number
+  asked: number
+  readonly builds: Map<object, number>
+}
+
+const noPairs = (): Pairs => ({ answers: new Map(), open: new Map(), resting: [], rests: Infinity, asked: 0, builds: new Map() })
 
 /** What an own type parameter of the callee stands for where the declared parameter type mentions it (T-FLOW-29, C01.23):
  *  - `constraint`: its base constraint (the callee knows a value it RECEIVES there only as that); `name` is the type parameter's;
@@ -119,7 +143,10 @@ export type Substitution = ReadonlyMap<number, Substitute>
 /** The residual kind of an own type parameter whose declared constraint the checker cannot answer. */
 const UNANSWERED = "type parameter whose constraint the checker cannot answer"
 
-const MAX_DEPTH = 8
+/** A type that grows at each level (`interface G<T> { next: G<T[]> }`) has no last pair. The relation of one ends at this depth, or
+ * after this many pairs, and refuses. The type mapper itself goes 32 levels deep (`TSL-E118`), and an option takes two steps a level. */
+const MAX_DEPTH = 100
+const MAX_PAIRS = 2_000
 const related = (rule: Rule): Settled => ({ k: "related", rule })
 const decls = (walk: Walk): ReadonlyMap<string, TsirTypeDecl> => declarations(walk.types)
 
@@ -171,20 +198,22 @@ function reachesRecord(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>,
 /** True when no declared record is reachable in a value of the checker type `type`: inert facts; a type the
  * mapper takes that reaches no record; a union or an intersection of such; an object type (not a mapped one,
  * whose template the checker does not expand) whose properties, index signatures and call signatures are all such.
- * Bounded: a type nested deeper than `MAX_DEPTH` is not shown to hold none. */
-function holdsNoRecord(walk: Walk, type: CheckerType, depth = 0): boolean {
-  if (depth > MAX_DEPTH) return false
+ * Each type is looked at once: one record anywhere decides. A type that grows without end is not shown to hold none. */
+function holdsNoRecord(walk: Walk, type: CheckerType, depth = 0, met: Set<number> = new Set()): boolean {
+  if (met.has(walk.adapter.typeId(type))) return true
+  if (depth > MAX_DEPTH || met.size >= MAX_PAIRS) return false
+  met.add(walk.adapter.typeId(type))
   if (isInert(walk, type)) return true
   const mapped = walk.scratch.map(type, walk.at)
   if (mapped !== undefined) return !reachesRecord(mapped, decls(walk))
   const facts = walk.adapter.typeFacts(type)
-  if (facts.has("union")) return certain(() => walk.adapter.unionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1))
-  if (facts.has("intersection")) return certain(() => walk.adapter.intersectionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1))
+  if (facts.has("union")) return certain(() => walk.adapter.unionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1, met))
+  if (facts.has("intersection")) return certain(() => walk.adapter.intersectionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1, met))
   if (!facts.has("object") || facts.has("mapped")) return false
   const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol)))
   const indexed = certain(() => walk.adapter.indexInfos(type)).map((info) => info.value)
   const signatures = certain(() => walk.adapter.callSignatures(type)).flatMap((signature) => [certain(() => walk.adapter.signatureShape(signature).returnType)])
-  return [...properties, ...indexed, ...signatures].every((member) => member !== undefined && holdsNoRecord(walk, member, depth + 1))
+  return [...properties, ...indexed, ...signatures].every((member) => member !== undefined && holdsNoRecord(walk, member, depth + 1, met))
 }
 
 /** What the parameter type is, for the R9 message: "a <kind>". */
@@ -203,13 +232,71 @@ function residualKind(walk: Walk, type: CheckerType): string {
 
 const residualOf = (walk: Walk, type: CheckerType, kind: string = residualKind(walk, type)): Settled => ({ k: "residual", kind, typeText: certain(() => walk.adapter.typeText(type, walk.at)) })
 
+/** The first residual, but one of a type that was not read to its end before any other: it decides (`libraryCallFlowRefusal`). */
+const heavier = (first: Settled | undefined, next: Settled): Settled => (first === undefined || (first.k === "residual" && first.unread !== true && next.k === "residual" && next.unread === true) ? next : first)
+
+const firstResidual = (verdicts: readonly Settled[]): Settled | undefined => verdicts.filter((verdict) => verdict.k === "residual").reduce<Settled | undefined>(heavier, undefined)
+
+/** The answer for the pair `key`: `settle` is asked once, and a pair that is open counts as related. A "related" that rests on an open
+ * pair holds only while that one can still be related. An answer that is not related holds whatever the open pairs turn out to be. */
+function answerOnce(walk: Walk, key: string, declared: CheckerType, depth: number, settle: () => Settled): Settled {
+  const pairs = walk.pairs
+  const known = pairs.answers.get(key)
+  const place = known === undefined ? pairs.open.get(key) : known.rests
+  if (place !== undefined) {
+    pairs.rests = Math.min(pairs.rests, place)
+    return known?.verdict ?? related("R1")
+  }
+  pairs.asked += 1
+  if (depth > MAX_DEPTH || pairs.asked > MAX_PAIRS) {
+    const kind = depth > MAX_DEPTH ? `type nested deeper than ${MAX_DEPTH} levels` : `type of more than ${MAX_PAIRS} parts`
+    return { ...residualOf(walk, declared, kind), unread: true } as Settled
+  }
+  const own = pairs.open.size
+  const outer = pairs.rests
+  const from = pairs.resting.length
+  pairs.open.set(key, own)
+  pairs.rests = Infinity
+  const verdict = settle()
+  pairs.open.delete(key)
+  const rests = verdict.k === "related" && pairs.rests < own ? pairs.rests : Infinity
+  // What rested on this pair rests now on what the pair itself rests on, or on nothing.
+  for (const resting of verdict.k === "related" ? pairs.resting.slice(from) : pairs.resting.splice(from)) {
+    if (verdict.k === "related") {
+      const answer = pairs.answers.get(resting) as Answer
+      answer.rests = answer.rests < own ? Math.min(answer.rests, rests) : rests
+    } else pairs.answers.delete(resting)
+  }
+  if (rests === Infinity) pairs.resting.length = from
+  else pairs.resting.push(key)
+  pairs.answers.set(key, { verdict, rests })
+  pairs.rests = Math.min(outer, rests)
+  return verdict
+}
+
+/** What the reading of a parameter type depends on besides the pair: the substitution (a walk has one, or none) and `bound`. */
+const readingKey = (walk: Walk): string => `${walk.substitution === undefined ? "" : "s"}${walk.bound ? "b" : ""}`
+
+/** The site as the key of a pair: its type, the checker's type, and what the argument shows. */
+function siteKey(walk: Walk, site: Site): string {
+  const { builds } = walk.pairs
+  const shown = site.origins?.map(({ type, build }) => {
+    if (build !== undefined && !builds.has(build)) builds.set(build, builds.size)
+    return [typeKey(type), build === undefined ? null : builds.get(build)]
+  })
+  return JSON.stringify([typeKey(site.mapped), site.source === undefined ? null : walk.adapter.typeId(site.source), shown ?? null])
+}
+
 /** Relate `site` to the parameter type `param`: the rules in order; the first that applies decides. In the declared reading a substituted
  * type parameter is related as what it stands for (with no substitution below: a constraint is related as declared, as at the top),
  * except a recursive constraint (`T extends Sized<T>`), which mentions a substituted type parameter itself and keeps the substitution
  * below it (T-FLOW-34, C01.28). `NoInfer<X>` is related as `X`: no rule takes a substitution type apart, so a flow into one was lost
  * in the declared reading, whose residual gives way to the instantiated one (T-P6-65). */
 function relate(walk: Walk, site: Site, declared: CheckerType, depth: number): Settled {
-  if (depth > MAX_DEPTH) return residualOf(walk, declared, `type nested deeper than ${MAX_DEPTH} levels`)
+  return answerOnce(walk, `${readingKey(walk)}:${walk.adapter.typeId(declared)}:${siteKey(walk, site)}`, declared, depth, () => relatePair(walk, site, declared, depth))
+}
+
+function relatePair(walk: Walk, site: Site, declared: CheckerType, depth: number): Settled {
   const param = throughSubstitution(walk.adapter, declared)
   const substitute = walk.substitution?.get(walk.adapter.typeId(param))
   if (substitute !== undefined) {
@@ -278,7 +365,7 @@ function unionRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   for (const constituent of argumentConstituents(walk, site)) {
     const verdict = relateToUnion(walk, constituent, parts, depth)
     if (verdict.k === "flow") flow ??= verdict
-    else if (verdict.k === "residual") residual ??= verdict
+    else if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? flow ?? related("R2")
 }
@@ -308,7 +395,7 @@ function relateToUnion(walk: Walk, site: Site, parts: readonly CheckerType[], de
     const verdict = relate(walk, site, part, depth + 1)
     if (verdict.k === "related" && assignable.length > 0 && (!walk.bound || relate({ ...walk, bound: false }, site, part, depth + 1).k === "related")) return related("R2")
     if (verdict.k === "flow") flow ??= verdict
-    else if (verdict.k === "residual") residual ??= verdict
+    else if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? flow ?? related("R2")
 }
@@ -320,7 +407,7 @@ function intersectionRule(walk: Walk, site: Site, param: CheckerType, depth: num
   for (const part of certain(() => walk.adapter.intersectionParts(param))) {
     const verdict = relate(walk, site, part, depth + 1)
     if (verdict.k === "flow") return verdict
-    if (verdict.k === "residual") residual ??= verdict
+    if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? related("R3")
 }
@@ -334,7 +421,7 @@ function combine(verdicts: Iterable<Settled>, rule: Rule, step: string): Settled
   let residual: Settled | undefined
   for (const verdict of verdicts) {
     if (verdict.k === "flow") return below(verdict, step)
-    if (verdict.k === "residual") residual ??= verdict
+    if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? related(rule)
 }
@@ -520,7 +607,7 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
     if (returned === undefined) continue
     const verdict = relate(walk, { mapped: arg.result, source: resultSource, origins: site.origins === undefined ? undefined : resultOrigins(site.origins, arg.result, decls(walk)) }, returned, depth + 1)
     if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? "(result)" : `(result).${verdict.path}` }
-    if (verdict.k === "residual") residual ??= verdict
+    if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? related("R6")
 }
@@ -553,7 +640,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     const type = certain(() => walk.adapter.typeOfSymbol(property))
     const verdict = type === undefined ? residualOf(walk, param) : relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name), origins: fieldShown(walk, site, field.name) }, type, depth + 1)
     if (verdict.k === "flow") return below(verdict, field.name)
-    if (verdict.k === "residual") residual ??= verdict
+    if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   for (const info of infos) {
     const values = indexedValues(site.mapped, walk.types, info.key === "string")
@@ -562,7 +649,7 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
       const origins = arg.k === "array" ? elementShown(walk, site, value) : arg.k === "tuple" ? elementShown(walk, site, value, k) : fieldShown(walk, site, label)
       const verdict = relate(walk, { mapped: value, source, origins }, info.value, depth + 1)
       if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? label : `${label}.${verdict.path}` }
-      if (verdict.k === "residual") residual ??= verdict
+      if (verdict.k === "residual") residual = heavier(residual, verdict)
     }
   }
   return residual ?? related("R7")
@@ -587,7 +674,7 @@ function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     if (type === undefined) continue
     const verdict = relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name), origins: fieldShown(walk, site, field.name) }, type, depth + 1)
     if (verdict.k === "flow") return below(verdict, field.name)
-    if (verdict.k === "residual") residual ??= verdict
+    if (verdict.k === "residual") residual = heavier(residual, verdict)
   }
   return residual ?? related("R1")
 }
@@ -631,7 +718,7 @@ function keyedRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   if (sides.key !== undefined) verdicts.push(below(relate(walk, { mapped: arg.key, source: source?.key }, sides.key, depth + 1), "(key)"))
   verdicts.push(below(relate(walk, { mapped: arg.value, source: source?.value }, sides.value, depth + 1), "(value)"))
   const flow = verdicts.find((verdict) => verdict.k === "flow")
-  return flow ?? verdicts.find((verdict) => verdict.k === "residual") ?? related("R1")
+  return flow ?? firstResidual(verdicts) ?? related("R1")
 }
 
 /** The key and value types of a `Map` / `ReadonlyMap` reference (its type arguments), or the value type of an object type's index
@@ -776,7 +863,10 @@ const UNMAPPED = "type an argument the mapper does not map cannot be related to"
  *  - a parameter type that holds no declared record (R8, outside the declared reading: a substituted type parameter holds one);
  *  - anything else is a residual (R9b): the checker type does not say that no value in it is a non-record, so R9a never relates it. */
 function relateUnmapped(walk: Walk, arg: CheckerType, declared: CheckerType, depth: number): Settled {
-  if (depth > MAX_DEPTH) return residualOf(walk, declared, `type nested deeper than ${MAX_DEPTH} levels`)
+  return answerOnce(walk, `${readingKey(walk)}:${walk.adapter.typeId(declared)}:${walk.adapter.typeId(arg)}`, declared, depth, () => relateUnmappedPair(walk, arg, declared, depth))
+}
+
+function relateUnmappedPair(walk: Walk, arg: CheckerType, declared: CheckerType, depth: number): Settled {
   const param = throughSubstitution(walk.adapter, declared)
   const mapped = walk.scratch.map(arg, walk.at)
   if (mapped !== undefined) return relateSite(walk, { mapped, source: arg }, param, depth)
@@ -869,7 +959,7 @@ function sameReference(walk: Walk, arg: CheckerType, param: CheckerType): readon
 /** The first flow of `verdicts`, else the first residual, else related by `rule` (`residualFirst`: the first residual, else the first flow). */
 function firstOf(verdicts: readonly Settled[], rule: Rule, residualFirst = false): Settled {
   const flow = verdicts.find((verdict) => verdict.k === "flow")
-  const residual = verdicts.find((verdict) => verdict.k === "residual")
+  const residual = firstResidual(verdicts)
   return (residualFirst ? residual ?? flow : flow ?? residual) ?? related(rule)
 }
 
@@ -899,7 +989,7 @@ function keyedArgument(walk: Walk, arg: CheckerType): { readonly map: boolean; r
  * answer is total: a parameter is never silently unrelated. `value` is the lowered argument, where the caller has it.
  * With `bound`, `param` is the constraint of the callee's type parameter (`Walk.bound`). */
 export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution, value?: TsirExpr, bound = false): Relation {
-  const walk: Walk = { adapter, types, scratch, at, substitution, bound }
+  const walk: Walk = { adapter, types, scratch, at, substitution, bound, pairs: noPairs() }
   return argMapped === undefined ? relateUnmapped(walk, arg, param, 0) : relateSite(walk, { mapped: argMapped, source: arg, origins: value === undefined ? undefined : originsOf(value, declarations(types)) }, param, 0)
 }
 
@@ -1018,7 +1108,8 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
       const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
       let via = named === undefined ? "" : ` (the constraint of its type parameter \`${named}\`)`
       // An unanswered constraint is related by the type parameter itself: its residual decides (at the top, or where the declared type mentions it).
-      const unanswered = relation.k === "residual" && (through.k === "unanswered" || (through.k === "substituted" && relation.kind === UNANSWERED))
+      // So does the residual of a declared type that was not read to its end: a flow could lie below (T-P6-663).
+      const unanswered = relation.k === "residual" && (through.k === "unanswered" || (through.k === "substituted" && relation.kind === UNANSWERED) || relation.unread === true)
       if (through.k !== "instantiated" && placed === undefined && relation.k !== "flow" && !unanswered) {
         // The constraint finds nothing (it relates the argument, or it is a residual the relation cannot take apart: `Effect<any, any, any>`,
         // `object`, a second type parameter of the callee as in `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`), so the

@@ -252,6 +252,7 @@ describe("relateArgument: the rule table (T-FLOW-11, spec 007 §6)", () => {
     ["R7", "values", 0, "field", "an array"],
     ["R5", "mixedTupleRestLater", 0, "[]", "an array"],
     ["R5", "deepestTuple", 0, "[].[].[].[].[].[].[].[]", "an array"],
+    ["R5", "deepTuple", 0, "[].[].[].[].[].[].[].[].[]", "an array"],
     ["R4", "fromLiteral", 0, "[]", "a string"],
     ["R4", "arrayLikeArgument", 0, "[]", "an array"],
     ["R4", "enumArgument", 0, "[]", "a string"],
@@ -273,14 +274,12 @@ describe("relateArgument: the rule table (T-FLOW-11, spec 007 §6)", () => {
     ["genericWrappedArg", "mapped type", "{ readonly [K in keyof T]: Len; }"],
     ["pairResidual", "type parameter", "T"],
     ["callableAnyParam", "callback argument type the mapper refuses", "any"],
-    ["deepTuple", "type nested deeper than 8 levels", "any"],
     ["objectWithRecord", "object type the mapper refuses", "{ readonly inner: Len; readonly meta?: any; }"],
     ["objectWithUnion", "object type the mapper refuses", "{ readonly a: string | Len; readonly meta?: any; }"],
     ["objectWithCallable", "object type the mapper refuses", "{ readonly f: () => Len; readonly meta?: any; }"],
     ["nestedIndexed", "object type the mapper refuses", "{ readonly q: { readonly [k: string]: Len; readonly meta?: any; }; readonly meta?: any; }"],
     ["intersectionRecord", "object type the mapper refuses", "{ readonly p: ReadonlyArray<Len> & { readonly meta?: any; }; readonly meta?: any; }"],
     ["callableObject", "object type the mapper refuses", "(n: number, ...rest: any[]) => Len"],
-    ["loopParam", "object type the mapper refuses", "Loop"],
     ["intersectionResidual", "type parameter", "T"],
     ["callableUnmappedResult", "type parameter", "T"],
     ["indexedUnmapped", "type parameter", "T"],
@@ -1278,10 +1277,20 @@ describe("review round 1 of T-FLOW-33", () => {
       })
     })
 
-    it("RF: a recursive type the mapper does not map ends as a residual at the depth bound", async () => {
+    it("RF: what was related only as long as an open pair could be is asked again when that pair is a flow (T-P6-663)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        for (const name of ["keptBehindR", "keptBehindQ"]) expect(relationOf(name), name).toMatchObject({ k: "flow", kind: "an array" })
+        expect(relationOf("keptLen")).toEqual({ k: "related", rule: "R2" })
+      })
+    })
+
+    it("RF: a recursive type the mapper does not map is related, each pair of types once (T-P6-663)", async () => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
-        expect(relationOf("faIntoFb")).toEqual({ k: "residual", kind: "type nested deeper than 8 levels", typeText: "Fa" })
-        expect(libraryCallFlowRefusal(ctx, callOf("faIntoFb"), "takesFb")?.code).toBe("TSL-E305")
+        // `Fb` is `Fa` under another name: what the callee hands to the function, and what it gets back, is what `Fa` says.
+        expect(relationOf("faIntoFb")).toEqual({ k: "related", rule: "R6" })
+        expect(libraryCallFlowRefusal(ctx, callOf("faIntoFb"), "takesFb")).toBeUndefined()
+        // `Loop` holds nothing but a `Loop`, so no declared record.
+        expect(relationOf("loopParam")).toEqual({ k: "related", rule: "R8" })
       })
     })
 

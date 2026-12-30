@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -205,5 +205,132 @@ describe("the two relations of exact.ts on types TypeScript does not reach", () 
     expect(missingOnWidening(ref("a0"), ref("b0"), missing)).toEqual({ path: `${steps}v.[].note`, nested: true })
     const nonRecord = table({ ...cycle("a", 11, { v: array(NUM) }), ...cycle("b", 9, { v: ref("Len") }), Len: { length: NUM } })
     expect(nonRecordFlow(ref("a0"), ref("b0"), nonRecord)).toEqual({ path: `${steps}v`, kind: "an array" })
+  })
+})
+
+/* T-P6-663: the relation of an argument to a parameter type of a function that is not in the program (`lower/call-flows.ts`) stopped at 8 levels.
+ * Where the parameter mentions a type parameter with a constraint, "too deep" then gave way to a reading that compares the argument with its own type. */
+describe("an argument of a package function is related at any depth", () => {
+  const SHAPES = {
+    Tuple: (t: string) => `readonly [number, ${t}]`,
+    List: (t: string) => `readonly (${t})[]`,
+    Field: (t: string) => `{ readonly v: ${t} }`,
+    Option: (t: string) => `{ readonly v: ${t} | undefined }`,
+    Result: (t: string) => `(() => ${t})`,
+    Entry: (t: string) => `ReadonlyMap<string, ${t}>`,
+  } as const
+  const LEVELS = [7, 8, 12, 15]
+  const nested = (shape: (t: string) => string, levels: number, leaf: string): string => Array.from({ length: levels }).reduce<string>((t) => shape(t), leaf)
+  const cases = Object.entries(SHAPES).flatMap(([name, shape]) => LEVELS.map((levels) => ({ name: `${name}${levels}`, shape, levels })))
+  // One export for each call, as in the fixture `generic-constraint`.
+  const library = `
+export interface Len { readonly length: number }
+${cases.map(({ name, shape, levels }) => `export declare function flow${name}<T extends Len>(x: ${nested(shape, levels, "T")}): void
+export declare function safe${name}<T extends Len>(x: ${nested(shape, levels, "T")}): void`).join("\n")}
+export interface Tree<T> { readonly v: T; readonly kids: readonly Tree<T>[] }
+export declare function flowTree<T extends Len>(x: Tree<T>): void
+export declare function safeTree<T extends Len>(x: Tree<T>): void
+export interface Two<T> { readonly l: Two<T> | undefined; readonly r: Three<T> | undefined }
+export interface Three<T> { readonly l: Two<T> | undefined; readonly r: Three<T> | undefined; readonly v: T }
+export declare function flowTwo<T extends Len>(x: Two<T>): void
+export declare function safeTwo<T extends Len>(x: Two<T>): void
+export interface Growing<T> { readonly n: number; readonly next: Growing<readonly T[]> | undefined }
+export declare function growing<T extends Len>(x: Growing<T>, t: T): void
+`
+  const source = `import * as l from "deep-lib"
+export interface Len { readonly length: number }
+type Nums = readonly number[]
+${cases.map(({ name, shape, levels }) => `export function flow${name}(x: ${nested(shape, levels, "Nums")}): void { l.flow${name}(x) }
+export function safe${name}(x: ${nested(shape, levels, "Len")}): void { l.safe${name}(x) }`).join("\n")}
+export interface NumsTree { readonly v: Nums; readonly kids: readonly NumsTree[] }
+export interface LenTree { readonly v: Len; readonly kids: readonly LenTree[] }
+export function flowTree(x: NumsTree): void { l.flowTree(x) }
+export function safeTree(x: LenTree): void { l.safeTree(x) }
+export interface NumsTwo { readonly l: NumsTwo | undefined; readonly r: NumsThree | undefined }
+export interface NumsThree { readonly l: NumsTwo | undefined; readonly r: NumsThree | undefined; readonly v: Nums }
+export interface LenTwo { readonly l: LenTwo | undefined; readonly r: LenThree | undefined }
+export interface LenThree { readonly l: LenTwo | undefined; readonly r: LenThree | undefined; readonly v: Len }
+export function flowTwo(x: NumsTwo): void { l.flowTwo(x) }
+export function safeTwo(x: LenTwo): void { l.safeTwo(x) }
+export interface Chain { readonly n: number; readonly next: Chain | undefined }
+export function growing(x: Chain, t: Len): void { l.growing(x, t) }
+`
+  const calls = memoInTests(async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-deep-call-relations-"))
+    dirs.push(dir)
+    mkdirSync(join(dir, "node_modules", "deep-lib"), { recursive: true })
+    writeFileSync(join(dir, "node_modules", "deep-lib", "package.json"), JSON.stringify({ name: "deep-lib", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+    writeFileSync(join(dir, "node_modules", "deep-lib", "index.d.ts"), library)
+    writeFileSync(join(dir, "input.ts"), source)
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...FLAGS, module: "esnext", moduleResolution: "bundler" }, files: ["input.ts"] }))
+    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    return (name: string): { readonly codes: readonly string[]; readonly messages: string } => {
+      const start = source.indexOf(`export function ${name}(`)
+      const end = source.indexOf("\n", start)
+      return { codes: outcomes.find(({ decl }) => decl === `v:input.ts#${name}`)?.codes ?? ["none"], messages: program.diagnostics.filter((d) => d.span != null && d.span.start >= start && d.span.start < end).map(({ message }) => message).join("\n") }
+    }
+  })
+
+  it.each(cases.map(({ name }) => name))("%s: a list where the callee knows a `Len` is a flow, and a `Len` is none", { timeout: 120_000 }, async (name) => {
+    const found = await calls()
+    expect(found(`flow${name}`).codes).toEqual(["TSL-E305"])
+    expect(found(`flow${name}`).messages).toContain("(the constraint of its type parameter `T`)")
+    expect(found(`flow${name}`).messages).toContain("structural flow of argument 1")
+    expect(found(`safe${name}`).codes).not.toContain("TSL-E305")
+    expect(found(`safe${name}`).codes).not.toContain("none")
+  })
+
+  it("a recursive type is related to its end: a flow beside or behind the recursion is found, and none where there is none", { timeout: 120_000 }, async () => {
+    const found = await calls()
+    for (const name of ["flowTree", "flowTwo"]) {
+      expect(found(name).codes, name).toEqual(["TSL-E305"])
+      expect(found(name).messages, name).toContain("structural flow of argument 1")
+    }
+    // The type parameter's reading finds nothing. The reading with it filled in is asked then, and the mapper has no type for a generic that recurs.
+    expect(found("safeTree").messages).toContain("the parameter type `l.Tree<Len>` of deep-lib/deep-lib#safeTree (a object type the mapper refuses)")
+    expect(found("safeTwo").messages).toContain("the parameter type `l.Two<Len>` of deep-lib/deep-lib#safeTwo (a object type the mapper refuses)")
+  })
+
+  it("a type that grows without end is not read to its end, and that refuses, though the type parameter has a constraint", { timeout: 120_000 }, async () => {
+    const found = await calls()
+    expect(found("growing").codes).toEqual(["TSL-E305"])
+    expect(found("growing").messages).toMatch(/a type nested deeper than 100 levels\) cannot be related to argument 1/)
+  })
+
+  it("in types that recur through each other in any way, a flow is found exactly where one can be reached", { timeout: 300_000 }, async () => {
+    // Records R0<T>, R1<T>, … whose fields lead to each other; some hold a `T`. A plain search over the edges says which of them reach one.
+    const COUNT = 7
+    const PROGRAMS = 60
+    let seed = 663
+    const next = (below: number): number => {
+      seed = (seed * 48271) % 2147483647
+      return seed % below
+    }
+    const programs = Array.from({ length: PROGRAMS }, () => Array.from({ length: COUNT }, () => ({ holds: next(6) === 0, to: Array.from({ length: next(4) }, () => ({ at: next(COUNT) })) })))
+    const reaches = (records: (typeof programs)[number], from: number, met = new Set<number>()): boolean => {
+      if (met.has(from)) return false
+      met.add(from)
+      const { holds, to } = records[from]!
+      return holds || to.some(({ at }) => reaches(records, at, met))
+    }
+    const generic = (p: number, r: number, leaf: string): string => {
+      const { holds, to } = programs[p]![r]!
+      const name = (at: number): string => (leaf === "T" ? `R${p}x${at}<T>` : `N${p}x${at}`)
+      return `export interface ${leaf === "T" ? `R${p}x${r}<T>` : `N${p}x${r}`} { readonly n: number${to.map(({ at }, i) => `; readonly f${i}: ${name(at)} | undefined`).join("")}${holds ? `; readonly v: ${leaf}` : ""} }`
+    }
+    const each = programs.flatMap((records, p) => records.map((_, r) => ({ p, r })))
+    const dir = mkdtempSync(join(tmpdir(), "tsl-recursive-relations-"))
+    dirs.push(dir)
+    mkdirSync(join(dir, "node_modules", "deep-lib"), { recursive: true })
+    writeFileSync(join(dir, "node_modules", "deep-lib", "package.json"), JSON.stringify({ name: "deep-lib", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+    writeFileSync(join(dir, "node_modules", "deep-lib", "index.d.ts"), `${each.map(({ p, r }) => generic(p, r, "T")).join("\n")}\n${programs.map((_, p) => `export declare function take${p}<T extends { readonly length: number }>(x: R${p}x0<T>, t: T): void`).join("\n")}\n`)
+    writeFileSync(join(dir, "input.ts"), `import * as l from "deep-lib"\n${each.map(({ p, r }) => generic(p, r, "readonly number[]")).join("\n")}\n${programs.map((_, p) => `export function call${p}(x: N${p}x0, t: readonly number[]): void { l.take${p}(x, t) }`).join("\n")}\n`)
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...FLAGS, module: "esnext", moduleResolution: "bundler" }, files: ["input.ts"] }))
+    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const said = programs.map((_, p) => program.diagnostics.some(({ message }) => message.includes(`structural flow of argument 1 of deep-lib/deep-lib#take${p} `)))
+    const expected = programs.map((records) => reaches(records, 0))
+    expect(expected.filter((flow) => flow).length).toBeGreaterThan(10)
+    expect(expected.filter((flow) => !flow).length).toBeGreaterThan(10)
+    expect(said).toEqual(expected)
   })
 })

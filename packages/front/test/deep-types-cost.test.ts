@@ -136,6 +136,24 @@ describe("a program whose types mention a type of many levels twice at each leve
   })
 })
 
+/** T-P6-663: how an argument relates to a parameter type was asked along each path, down to 8 levels: 4^8 times for a tuple that mentions the next one four times. */
+describe("an argument of a library function whose type mentions the next level often", () => {
+  it.each([2, 4])("is related once for each type, %i times mentioned", { timeout: 300_000 }, async (width) => {
+    const pushed = (levels: number): string => `
+export interface P { readonly x: number; readonly y?: number }
+${chain("T", "P", levels, (type) => `readonly [${Array.from({ length: width }, () => type).join(", ")}]`)}
+export function grown(t: T): T[] { const ts: T[] = []; ts.push(t); return ts }
+`
+    await callsAt(2, pushed(2))
+    const [small, large] = [await callsAt(7, pushed(7)), await callsAt(14, pushed(14))]
+    expect([...small.refused, ...large.refused]).toEqual([])
+    const related = ({ calls }: Calls): number => [...calls].filter(([name]) => /call-flows\.ts relatePair@/.test(name)).reduce((sum, [, count]) => sum + count, 0)
+    expect(related(small)).toBeGreaterThan(7)
+    expect(related(large)).toBeLessThan(2.5 * related(small))
+    expect(Math.max(...large.calls.values())).toBeLessThan(6 * Math.max(...small.calls.values()))
+  })
+})
+
 /** T-P6-665: an instantiation is named after its arguments, and an argument that is one too brought its whole name into the next name. (A generic class
  * is refused at any depth, TSL-E107.) */
 const instances = (levels: number): string => `
