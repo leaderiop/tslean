@@ -3,7 +3,7 @@ id: T-P6-704
 title: "The comparison of all recorded programs with Node hands in functions, and compares the calls they get"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: L
@@ -84,3 +84,12 @@ On main 04e5b693d, 283 of 9,172 functions are not compared, because no function 
 - **No row covers the repair of `reaches`** (each definition is walked anew). It was found by reading, and no mistake was tried on it.
 - Open: T-P6-705
 - Next: run the shares with a `TMPDIR` inside the worktree until T-P6-705 is on main.
+
+### 2026-12-30T23:45Z · obj-O1-rev-262 · review → done
+- **Did:** read the comparison, the functions handed in, their test and the fixture, approved. obj-O1-rev-430 had accepted b2e3e421a by reading; since then the code differs only by what came from T-P6-680.
+- **What it says:** a function handed in answers by its arguments or throws, and Lean gets the table of the calls that Node made. A call that is not in the table ends without a result, so one that Lean makes and Node does not is a fault, not a stop. The order is asked call by call, for the first 8.
+- **Found in the review, repaired by the author:** the list of the recording had lost `shared-types/cycle` in the rebase, which the row of T-P6-680 reads. It is back, with a new recording.
+- **Limits, named in the entries above:** a second call with equal arguments is not seen; from the ninth distinct call on the order is not compared; an argument without a copy is not compared. No row covers the repair of `reaches`; I read it: the walk from each definition ends, and it cannot answer "no" for a circle that it has not finished.
+- **By the author, not repeated:** the six shares (9398 functions: 8647 / 608 / 143, no difference), of which share 6 is green in its second run, with a temporary directory inside the worktree; the mistakes made by hand.
+- **Run by me** on 79e2722d6: `throw-free-compared.test.ts` 24 of 24; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
