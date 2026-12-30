@@ -102,3 +102,10 @@ Amended 2026-12-28T06:17Z by obj-O2, after T-P6-465: a library is loaded as data
 - **Run by me on 2c4e89d08:** `library-takes-no-part`, `verdict`, `pipeline` and my attack file, 120 of 120; `lean-scenarios.mjs --check`, 12 equal.
 - **Rebases** compared with `git range-diff`: the code is the approved one.
 - **Gate:** 25 checks green on 31ca58180; its cli-suite holds the tests of this task. `pnpm check` is deferred to the sentinel (§9.2). Stryker was not run (D-21). `features/ts_lean_verify*`: 166 passed on 9e95f9247; the other features are left to the sentinel.
+
+### 2026-12-30T12:20Z · obj-O3 · note, no change of status: asked a second time, and closed again
+The coordinator asked whether the replay of `TsLean` can be kept under the hash of its compiled files, Lean and the checker. Decided by the coordinator: no, neither for the gate nor for users.
+- **What it would bring.** On one small project, three runs in turn, a program beside the product: the replay of all 4,026 declarations 3.7 to 4.3 s, of the 14 that are not of `TsLean` 1.0 to 1.3 s. So at most about 2.9 s in each Lean run that has `TsLean`, of about 14 s for a user. The 31 compiled files (25 MB) are hashed in 0.02 s.
+- **How often in the cli suite.** Counted: `proven-needs-every-step` 14 such runs, `verify-shipped-build` 7, `verdict` 0. For the whole suite 70 to 100 by an estimate from the sources: 200 to 290 of 7,320 s of processor, 3 to 4 %.
+- **Why not in a folder of the user.** The entry says only "accepted" and holds nothing that can be checked. Who can write it can compute its key. So a false entry cannot be told from a true one. In the store of builds (T-P6-517) a wrong entry is still replayed.
+- **Why not as a list in the repository.** It could be made safe: a gate row that builds and replays afresh, the hashed bytes are the loaded ones, a full replay where there is no wall, and all other parts of the audit still read `TsLean`. But then that one row alone would check `TsLean`, where today each `verify` does on the user's own machine. That is too much for 3 s.
