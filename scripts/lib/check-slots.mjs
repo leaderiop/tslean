@@ -239,8 +239,8 @@ export const keptReadings = (dir, windowMs, now = Date.now()) =>
 export const START_MEMORY = { full: 24, suite: 16 }
 /** GiB that each live suite adds to that for the next suite: the peak of a package suite, which it may still have before it. */
 export const MEMORY_PER_LIVE_SUITE = 4.2
-/** GiB that a suite with eight test files at a time may take: the eight that would run together in the longest-first order of front take 10.6, and the runner up to 1.1 (T-P6-703). */
-export const WIDE_MEMORY = 12
+/** GiB that a suite with eight test files at a time may take: cli took 12.6 at most in a landing of 2026-12-30, front 8.0, translate 6.5, drt 5.5 (T-P6-703). */
+export const WIDE_MEMORY = 13
 /** What a live suite may still take: a wide one says how much in all, and holds a part of it already. */
 const stillToCome = ({ owner }, perSuite, heldBy) => (owner?.mayTake === undefined ? perSuite : Math.max(0, owner.mayTake - (owner.group === undefined ? 0 : heldBy(owner.group))))
 /**
