@@ -31,9 +31,6 @@ const CHILD_PROCESS_API = new RegExp(
   [`(?:\\bfrom|\\bimport|\\brequire|\\bgetBuiltinModule)\\s*\\(?\\s*["'\`](?:node:)?${["child", "process"].join("_")}`, "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
 )
 
-// Built so too.
-const STARTS_TRACER = new RegExp(["\\bbuild" + "Tracer\\(", "\\bstart" + "Reuse\\("].join("|"))
-
 const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
 
 /** Whether one of `globs` matches a file. Nearly all of them are plain names; each through `matchesGlob` for each file took most of the 30 s. */
@@ -52,38 +49,40 @@ function resolveRelative(from: string, specifier: string): string | undefined {
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
 }
 
-interface Source {
-  readonly spawns: boolean
-  readonly traces: boolean
-  readonly imports: readonly string[]
-}
-const sources = new Map<string, Source>()
-/** What the rules ask of a file, read once: most of the front end is reached from each of hundreds of test files (T-P6-691). */
-function sourceOf(file: string): Source {
-  const known = sources.get(file)
+/** Whether a file names a child-process API, and the files that its relative imports lead to. Many tests import the same ones. */
+const read = new Map<string, { readonly calls: boolean; readonly imports: readonly string[] }>()
+function contentOf(file: string): { readonly calls: boolean; readonly imports: readonly string[] } {
+  const known = read.get(file)
   if (known !== undefined) return known
   const text = readFileSync(file, "utf8")
-  const imports = [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
-  const source = { spawns: CHILD_PROCESS_API.test(text), traces: STARTS_TRACER.test(text), imports }
-  sources.set(file, source)
-  return source
+  const calls = CHILD_PROCESS_API.test(text)
+  const imports = calls ? [] : [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
+  read.set(file, { calls, imports })
+  return { calls, imports }
 }
 
-/** First file reachable through relative imports (including the file itself) of which `asks` is true. Only files that `follows` takes are looked at. */
-function reaches(file: string, asks: (source: Source) => boolean, follows: (file: string) => boolean = () => true, seen = new Set<string>()): string | undefined {
-  if (seen.has(file) || !follows(file)) return undefined
+/** First file reachable through relative imports (including the file itself) that references a child-process API. */
+export function reachesChildProcess(file: string, seen = new Set<string>()): string | undefined {
+  if (seen.has(file)) return undefined
   seen.add(file)
-  const source = sourceOf(file)
-  if (asks(source)) return file
-  for (const next of source.imports) {
-    const hit = reaches(next, asks, follows, seen)
+  const { calls, imports } = contentOf(file)
+  if (calls) return file
+  for (const next of imports) {
+    const hit = reachesChildProcess(next, seen)
     if (hit !== undefined) return hit
   }
   return undefined
 }
-const reachesChildProcess = (file: string): string | undefined => reaches(file, ({ spawns }) => spawns)
-/** The tools that hold the tracer are loaded by many tests for something else: only a test or a helper of tests that calls it counts. */
-const startsTracer = (file: string): string | undefined => reaches(file, ({ traces }) => traces, (name) => /(?:^|\/)tests?\//.test(name))
+
+// Built so too.
+const STARTS_TRACER = new RegExp(["\\bbuild" + "Tracer\\(", "\\bstart" + "Reuse\\("].join("|"))
+/** Many tests load the tools that hold the tracer for something else: only a test, or a helper of tests that it imports, that calls it counts. */
+function startsTracer(file: string, seen = new Set<string>()): boolean {
+  if (seen.has(file) || !/(?:^|\/)tests?\//.test(file)) return false
+  seen.add(file)
+  const text = readFileSync(file, "utf8")
+  return STARTS_TRACER.test(text) || [...text.matchAll(/\bfrom\s*["'](\.[^"']+)["']/g)].some((match) => startsTracer(resolveRelative(file, match[1] as string) ?? "", seen))
+}
 
 describe("vitest project classification", () => {
   it("(a) every file in the spawning list exists, once, and matches an include glob", () => {
@@ -179,7 +178,7 @@ describe("vitest project classification", () => {
   })
 
   it("(h) a test file that starts the tracer is declared with what it reads", () => {
-    const tracing = allTestFiles().filter((file) => startsTracer(file) !== undefined)
+    const tracing = allTestFiles().filter((file) => startsTracer(file))
     expect(tracing).toEqual(expect.arrayContaining(["tests/noted-extractions-traced.test.ts", "tests/shadow-extractions.test.ts", "tests/test-record.test.ts"]))
     const declared = new Set(Object.entries(DECLARED).filter(([, how]) => "reads" in how).map(([file]) => file))
     expect(tracing.filter((file) => !declared.has(file)), "add them to DECLARED").toEqual([])
