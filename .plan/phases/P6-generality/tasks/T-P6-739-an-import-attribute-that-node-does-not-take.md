@@ -3,9 +3,9 @@ id: T-P6-739
 title: "An import attribute that Node does not take refuses the project"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-30T22:33Z
 size: S
 priority: normal
 depends_on: [T-P6-685]
@@ -13,9 +13,14 @@ human_gate: null
 touches:
   - "packages/front/src/imported-files.ts"
   - "packages/front/src/project.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "docs/unsupported-features.md"
   - "packages/front/test/imported-files.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-739.md"
+ccr: CCR-EL-739
 kpis: [TSL-S1]
 adrs: []
 evidence: []
@@ -58,3 +63,6 @@ An `import`, `export … from` or `import()` with an attribute that Node does no
 
 ### 2026-12-30T21:58Z · obj-O9 · filed
 - Taken after T-P6-685, by obj-O9.
+
+### 2026-12-30T22:33Z · obj-O9 · todo → claimed
+- Branch `tsl/T-P6-739`, on the head of T-P6-685 (a1b0eb0b4), whose code it follows.

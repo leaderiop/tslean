@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 189 |
-| `claimed` | 27 |
+| `todo` | 188 |
+| `claimed` | 28 |
 | `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1209,7 +1209,7 @@ Sizes: S = 595, M = 508, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `claimed` | obj-O3 |
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `claimed` | obj-O3 |
-| [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `todo` | — |
+| [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `claimed` | obj-O9 |
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-739 |  | `todo` | — |
 | [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `todo` | obj-O6 |
 | [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `claimed` | obj-O6 |
