@@ -120,6 +120,10 @@ touches:
   - "spec/components/012-jsstring-semantics.md"
   - "spec/components/014-jsarray-semantics.md"
   - "spec/components/015-jscollections-semantics.md"
+  - "lean/TsLeanJudge.lean"
+  - "packages/cli/src/lean/judge-built.ts"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S1]
 adrs: [ADR-EL-008, ADR-EL-019]
 evidence: []
@@ -196,6 +200,7 @@ Two trials on d6d98477e, each a branch that is not for main. A: `tsl/O1-number-i
 - [ ] The DRT finds a planted model that answers another fraction
 - [ ] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
+- [ ] `MERGED_VALUES` has the two values that the review of T-P6-694 found: how often a function that is handed over calls another one, and how often and in which order it reads what it is given. Each has its row in Node and in Lean; EL-COMP-013 no longer names them as missing
 - [ ] The words of the numbers entry are agreed with the author of T-P6-311
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
