@@ -3,7 +3,7 @@ id: T-P6-701
 title: "Two builds that write into one library run one after the other, also when they start in different folders"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T13:46Z
 size: M
@@ -61,13 +61,13 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 6. `lean-scenarios.mjs --check` builds through the same lock. A library that is not built is never reported as a difference to a recording.
 
 ## Acceptance criteria
-- [ ] The trial above, with the product, repeated at least ten times with the store off and ten times with it: no round differs from a run alone
-- [ ] A row: two builds in two folders that require one package run one after the other; two that share nothing run beside each other
-- [ ] A row: the same package reached by a symbolic link is the same lock
-- [ ] A row: two builds that require the same two packages in the opposite order both end
-- [ ] A row: a build of what is built does not wait for a lock on a required package
-- [ ] A row: a killed build gives all its locks back
-- [ ] A row for the message of instruction 5
+- [x] The trial above, with the product, repeated at least ten times with the store off and ten times with it: no round differs from a run alone
+- [x] A row: two builds in two folders that require one package run one after the other; two that share nothing run beside each other
+- [x] A row: the same package reached by a symbolic link is the same lock
+- [x] A row: two builds that require the same two packages in the opposite order both end
+- [x] A row: a build of what is built does not wait for a lock on a required package
+- [x] A row: a killed build gives all its locks back
+- [x] A row for the message of instruction 5
 - [ ] Ten cold starts of `lean-scenarios.mjs --check`, all green
 
 ## Handoff log
@@ -82,3 +82,5 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **Rows.** Four of the five new rows with the real Lake are red on the old `adapter.ts`. The fifth, that nobody waits who need not, is green on both.
 - **The shell text** also ran under dash 0.5.13, by hand.
 - **What it does not cover.** A `lake build` that somebody starts by hand takes no lock. If the sources of a library change between the question and the build, two builds can still make it at once.
+- **Checked:** 34 test files that start Lean or read the scripts: 32 green, and two were red in 14 rows that list the files of a door. The lists are repaired; those two and six more files were then run again, 452 of 452. Types of tests and packages, `static-steps`, `guards`, `source-readers` and `source-rows` are green.
+- **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake.
