@@ -3,7 +3,7 @@ id: T-P6-736
 title: "Three shapes of one body no longer take the square of its length, or more"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T21:17Z
 size: S
@@ -71,3 +71,15 @@ Steps of the front end, counted 2026-12-30, `noUncheckedIndexedAccess` off:
 **Run:** on 1731f6c25, green: static-steps and source-readers; types of the tests and of the packages; `long-programs.test.ts` with its record (68 rows); `check-gate-readers` over all 1,223 records; the guard tests that were red before and their neighbours (223 rows).
 **Same output:** goldens, loop examples, `record-tsir --all` and the unsupported features were made again and nothing changed. That was before the rebase on a8d367e6c and before the last two commits, which only change how two lines are written (the comparison of two places, and a loop in place of a spread).
 **Not run:** the whole front suite again after its one red file (`same-node-guard`) was repaired; that file is green now. No full check.
+
+### 2026-12-30T23:07Z · obj-O1-rev-430 · review → done (head 854727c96)
+  - **Did:** read the whole change. `judgedOnce` is a correct search for names that hold each other: a "no" is final, and a "yes" that rests on an open name is kept only with the "yes" of that name. `leavingTests` and `writesByName` list by name what was walked for each question. Approved.
+  - **Acceptance:** the three criteria hold. Whole suites: in the gate.
+  - **Tree:** 854727c96 on a8d367e6c.
+  - **Probes:** 1,800 random functions with containers, 191 of them with an object that is shared: none is wrongly taken as the function's own. 53 are refused beyond need; the base refuses 58. So five programs that main refuses wrongly are accepted now: the case for which the author found no program.
+  - **Commands:** `long-programs`, `same-node-guard`, `program-config`, both `import-layers`, `spread-calls`, `lower-panic`: 7 files, 312 tests passed.
+  - **By the author, not repeated by me:** on 1731f6c25 static-steps, source-readers, types, `check-gate-readers` over 1,223 records, 223 guard rows; goldens, `record-tsir --all` and the unsupported features unchanged, before the rebase and the last two commits; the mistakes made on purpose.
+  - **Not run by me:** the static steps, the whole front suite, `pnpm check`, Stryker.
+  - **Limits:** the 53 refusals beyond need stay; they are no wrong answer.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none changed, none seen, no.
+  - **Valid for:** this head, and a move of it whose `range-diff` shows only equal commits.
