@@ -93,3 +93,10 @@ On top of T-P6-703, which changes the same function (`mayStepAside`). T-P6-703 d
 - **To read in the first landing:** whether a plain vitest below a gate reaches its limit.
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Lands with T-P6-703 or after it.** Valid for d3e71d212, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T16:44Z · obj-O1-rev-262 · done, two rows reviewed
+- **Did:** read 6e58ff9ea, approved: 13 lines in `tests/memory-scope.test.ts`, no other file. No deliberate mistakes, by the author or by me: the file is about ending processes.
+- **"a busy processor lets a landing start":** it takes either sentence of the queue. Were the run let in too early, the count of the slots or its exit code would still make the row red.
+- **"nothing is left of those one after the other":** the processes of all looks are counted together, for at most 27 s. An end that comes too late, after 30 s, makes the row red and not green: the two processes beside the run are gone then, and it asks for them.
+- **The two rows that count to 220:** nearly all that they count live 30 s. A process that a shell has just made shows the words of the shell for a moment, so a short `sleep 0.002` can be among them. It comes from the second starter, whose work the number is to show, so the row loses nothing that matters.
+- **Run by me on 6e58ff9ea:** the whole file, 77 of 77; `static-steps` 0. Whole suites: in the gate.
