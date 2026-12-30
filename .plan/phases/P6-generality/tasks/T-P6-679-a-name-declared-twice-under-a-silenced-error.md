@@ -3,7 +3,7 @@ id: T-P6-679
 title: "A name that is declared twice in one scope is refused, also where the source silences TypeScript's error"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-30T01:12Z
 size: M
@@ -68,3 +68,16 @@ Of 63 other forms, each in both module kinds at 0f9ebd05b: two constants, functi
 
 ### 2026-12-30T01:12Z · obj-O9 · filed → in-progress
 - Branch `tsl/T-P6-679` on 0f9ebd05b (T-P6-640 with T-P6-554), as the coordinator said. Reviewer: a16a6959638695214.
+
+### 2026-12-30T02:03Z · obj-O9 · in-progress → review
+- Head: ca4d7c522 on `tsl/T-P6-679`, three commits on 0f9ebd05b. CCR-EL-679, new code `TSL-E012`.
+- **The rule** (`packages/front/src/declared-twice.ts`) reads the declarations of every scope and not the diagnostic. Two of one name refuse the project with both places, unless the pair is on the list of forms that TypeScript makes one thing of. An import declares its name; two types of one name and an object key given twice are refused too. It runs only when TypeScript reports no error.
+- **Compared with TypeScript**: about 6,900 generated programs, each pair of declarations in each scope. It refuses what TypeScript refuses, and block and catch forms for which JavaScript has an error and TypeScript has none.
+- **Not refused though TypeScript has an error**, listed in the test: a function or a signature beside a `declare class`, where one of the two is exported or both are; one `var` written twice of which one is exported; a default interface beside a default expression. Node runs the one that there is.
+- **Not covered**: one name in two files that TypeScript merges (`declare global`, a module augmentation).
+- **Rows with Node's answer**: 57 programs, all under `@ts-ignore`.
+- **Price**: 0 of 747 programs change (0f9ebd05b → e90c18a46; the commit after it renames a field). The first price showed one, a fault of the rule: `"\uFEFFa"` beside `a` was taken for one key, since the API drops the mark. It is read exactly now, with a row.
+- **Mutants by hand**: 38, then 13 on what was repaired. One lives: what an import brings of which nothing is known counts as a value and a type; no program was found that reaches it.
+- **Instruction 3**: two finds are a task of their own. T-P6-682, a write to the name of a function (a false PROVEN). T-P6-685, one form that fails the Lean build and about ten that Node does not load.
+- **Checks**: `source-readers`, `source-rows`, `static-steps` 0 at e90c18a46, `guards` 0 at ca4d7c522; the test files of the touched files pass.
+- Whole suites: in the gate. This task cannot be `done` before T-P6-640 and T-P6-554 are on main.
