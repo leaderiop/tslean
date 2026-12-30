@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-679]
 human_gate: null
 touches:
+  - "packages/front/src/lower/patterns.ts"
+  - "packages/front/src/types/class-shape.ts"
+  - "tests/import-layers.test.ts"
   - "packages/front/src/lower/written-names.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/module-init.ts"

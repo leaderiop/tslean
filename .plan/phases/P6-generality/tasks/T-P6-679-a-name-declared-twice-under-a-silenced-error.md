@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: [T-P6-554, T-P6-640]
 human_gate: null
 touches:
+  - "packages/front/test/deep-types-cost.test.ts"
+  - "tests/import-layers.test.ts"
   - "packages/front/src/declared-twice.ts"
   - "packages/front/src/project.ts"
   - "packages/front/src/diagnostics.ts"
