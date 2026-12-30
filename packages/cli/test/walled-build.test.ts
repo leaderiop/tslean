@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto"
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { isRelease, processToolchain, resolveLake } from "../src/lean/index.ts"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { isRelease } from "../src/lean/index.ts"
 import type { LeanRun, Wall } from "../src/lean/index.ts"
 import { proofBuild } from "../src/lean/package-copy.ts"
 import { buildStore, walledBuilds } from "../src/lean/walled-build.ts"
-import { ENV, REPO, exists, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { exists, removeScratch, REPO } from "./support/verify-run.ts"
+import { ENTRIES, entries, folder, lean, newStore, put } from "./support/walled-runs.ts"
 
 /* T-P6-517: a package is built alone, from copies at fixed places, and the build stays for the next run. Real Lean, small packages; the
  * store and every folder that code tries to write is a folder of the test. */
@@ -17,17 +18,6 @@ afterEach(() => {
 })
 
 const PIN = readFileSync(join(REPO, "lean-toolchain"), "utf8")
-const ENTRIES = ".lake/build"
-/** The name of an entry that nobody asks for. */
-const OLD = "0".repeat(64)
-const lean = processToolchain(resolveLake())
-const folder = (): string => realpathSync(tempDir("tsl-stored-"))
-const put = (dir: string, files: Readonly<Record<string, string>>): void => {
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, name)), { recursive: true })
-    writeFileSync(join(dir, name), text)
-  }
-}
 const lakefile = (name: string, requires: readonly string[], more = ""): string =>
   [`name = "${name}"`, ...requires.map((each) => `\n[[require]]\nname = "${each}"\npath = "../${each}"`), `\n[[lean_lib]]\nname = "${name}"`, more, ""].join("\n")
 
@@ -42,12 +32,6 @@ const project = (files: Readonly<Record<string, string>> = {}, base = folder()):
   })
   return dir
 }
-const newStore = (): string => {
-  const dir = folder()
-  mkdirSync(join(dir, ENTRIES), { recursive: true })
-  return dir
-}
-const entries = (store: string): readonly string[] => readdirSync(join(store, ENTRIES)).sort()
 
 interface Ran {
   readonly runs: readonly LeanRun[]
@@ -291,87 +275,5 @@ run_cmd do
     const ran = await build(dir, store, { after: (name, at) => void (name === "R" && symlinkSync(join(secret, "key"), join(at, "lib/lean/x.olean"))) })
     expect([ok(ran), exists(join(dir, "R", ENTRIES, "lib/lean/x.olean")), entries(store)]).toEqual([[0, 0], false, []])
     expect(ran.unkept).toEqual({ R: "lib/lean/x.olean is no file", P: "a package that it needs left something else than files" })
-  })
-})
-
-describe("a real verify, twice", { timeout: 900_000 }, () => {
-  const SAME = "export function same(n: number): number {\n  return n\n}\n"
-  const args = (dir: string, more: readonly string[] = []): readonly string[] => ["--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json"), ...more]
-  const report = (dir: string): string => readFileSync(join(dir, "out/report.json"), "utf8")
-  /** The real toolchain, and what was built behind the wall (into a folder that a place lets it write). */
-  const watched = (): { readonly toolchain: typeof lean; readonly built: string[] } => {
-    const built: string[] = []
-    return {
-      built,
-      toolchain: {
-        ...lean,
-        buildAsync: (dir, targets, options) => {
-          if (options?.behind?.places.some((each) => each.writes === true) === true) built.push(...targets)
-          return lean.buildAsync!(dir, targets, options)
-        },
-      },
-    }
-  }
-
-  beforeEach(() => {
-    vi.stubEnv("TSL_BUILD_STORE", "on")
-  })
-
-  it("builds nothing the second time and reports the same; a changed program is built again; what lies in the workspace counts for nothing", async () => {
-    const dir = tsProject({ "index.ts": SAME, "P.lean": "import TsLeanProject.Index\nopen TsLean TsLeanProject.Index in\ntheorem P.t : same (ε := Empty) (JsNum.int 2) = pure (JsNum.int 2) := by rfl\n" })
-    const store = newStore()
-    // A run without a wall was stopped: the next one empties the store, and keeps what it builds all the same.
-    put(join(store, ".lake/ts-lean-trusted"), { stopped: "" })
-    const run = async (): Promise<readonly [number, readonly string[], string]> => {
-      const { toolchain, built } = watched()
-      const { code, stdout } = await verifyInProcess(args(dir), toolchain, store)
-      return [code, built, stdout]
-    }
-    const [code, built, said] = await run()
-    expect(code, said).toBe(0)
-    expect([built, entries(store).length]).toEqual([["TsLeanProject", "P"], 2])
-    expect(said).not.toContain("kept")
-    const first = report(dir)
-    // The compiled files that the first run left in the workspace, changed under the names that Lake believes.
-    const left = join(dir, "out/workspace", ENTRIES, "lib/lean/TsLeanProject/Index.olean")
-    writeFileSync(left, "forged")
-    expect((await run()).slice(0, 2)).toEqual([0, []])
-    expect(report(dir)).toBe(first)
-    expect(readFileSync(left, "utf8")).not.toBe("forged")
-    writeFileSync(join(dir, "index.ts"), SAME.replace("return n", "return n + 1"))
-    // The theorem is false of this program.
-    expect((await run()).slice(0, 2)).toEqual([1, ["TsLeanProject", "P"]])
-  })
-
-  it.each(["on", "off"])("without a wall nothing is taken from the store; a run that trusts the code leaves none of it, and none is there while it runs; the store is %s", async (used) => {
-    const store = newStore()
-    const forged = "f".repeat(64)
-    const watch = join(folder(), "seen")
-    const dir = tsProject({ "index.ts": SAME, "P.lean": `import Lean.Elab.Command
-import TsLeanProject.Index
-open Lean in
-macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
-go do
-  let _ ← IO.Process.output { cmd := "/bin/sh", args := #["-c", "mkdir -p '${store}/${ENTRIES}/${forged}'; ls '${store}/.lake/ts-lean-trusted' > '${watch}'"] }
-  pure ()
-theorem P.t : True := trivial
-` })
-    const root = folder()
-    for (const name of ["lakefile.toml", "lean-toolchain", "lake-manifest.json", "lean", "proof", ".lake/build"]) if (exists(join(REPO, name))) cpSync(join(REPO, name), join(root, name), { recursive: true, preserveTimestamps: true } as never)
-    put(join(store, ENTRIES), { [`${OLD}/list.json`]: "{}" })
-    const no = folder()
-    put(no, { bwrap: "#!/bin/sh\nexit 1\n" })
-    chmodSync(join(no, "bwrap"), 0o755)
-    vi.stubEnv("PATH", `${no}:${ENV.PATH}`)
-    const refused = await verifyInProcess(args(dir, ["--root", root]), lean, store)
-    expect([refused.code, entries(store), exists(watch)], refused.stdout).toEqual([1, [OLD], false])
-    // The code can write there whether this run uses the store or not.
-    vi.stubEnv("TSL_BUILD_STORE", used)
-    const trusted = await verifyInProcess(args(dir, ["--root", root, "--trust-proof-build"]), lean, store)
-    expect(trusted.code, trusted.stdout).toBe(0)
-    expect(/^verify: nothing is kept for the next run: there is no wall: .+$/m.test(trusted.stdout), trusted.stdout).toBe(used === "on")
-    // The mark lay there while the code ran, so no other run used the store; what the code put there is gone with the rest.
-    expect(readFileSync(watch, "utf8")).toMatch(/^\d+-/)
-    expect([exists(join(store, ENTRIES)), readdirSync(join(store, ".lake/ts-lean-trusted"))]).toEqual([false, []])
   })
 })
