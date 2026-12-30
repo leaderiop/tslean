@@ -3,7 +3,7 @@ id: T-P6-721
 title: "An eval whose text only reads a name does not refuse the functions of its file"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T20:22Z
 size: S
@@ -69,3 +69,12 @@ Since T-P6-682 (`TSL-E253`) a direct `eval` makes the name of each function and 
 - a16a6959638695214 has no objection to the rule at 480783abf. T-P6-721 waits for T-P6-687, whose entry speaks of files that a page runs as scripts, and is rebased onto its `done` head.
 - The reason in the comment and in CCR-EL-721 was wrong: a call can be hidden without a parenthesis or a template (`Symbol.hasInstance`). What holds is that `eval` called so, and `Function`, see the global names alone. Corrected on the branch, with two rows.
 - Still to do on the rebased head: the touched test files and the list of PROTOCOL §7.
+
+### 2026-12-30T21:28Z · obj-O1-rev-262 · review → done
+- **Did:** read the rule and its tests, approved. A direct `eval` with one literal text in printable ASCII without `=`, `(`, a backtick, `++`, `--` and `delete` can write no name of its file. Any `eval` that is not inert already refuses the classes, enums, namespaces and objects of the file, so the change newly accepts plain functions alone.
+- **Tried in Node and with the front end** (480783abf), about 30 programs, none a false theorem: a class field on what a constructor gives, which writes a member without a sign (a class, a prototype, an enum, a namespace, two objects, `Math`); a hidden call by `Symbol.hasInstance: eval` with an escaped text; `var g` and `class g {}` in the text; a getter and an iterator of the program. Controls: without an `eval` the class is accepted, and on main the functions are refused.
+- **Asked for and done:** the reason in the comment and in CCR-EL-721 (a call needs no parenthesis; a hidden one sees the global names alone), and a row each for the hidden call and the class field.
+- **As scripts of a page, on this head with T-P6-687 below it:** 14 programs change a function in one `node:vm` context. The plain assignment is refused, and the other 13 have `a:script-files.1`. So this task lands with T-P6-687 or after it.
+- **By the author:** 14 mutants, all killed, before the rebase; 2252 of 2252 tests in 16 files on 0892ef3f2; price 0 of 770 programs on d2909396c, and the one against a2cd17a0c still ran at the handoff.
+- **Run by me on 8ffd84191** (0892ef3f2 and the task file of main): `written-name` and `exports-object`, 555 of 555; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
