@@ -106,34 +106,32 @@ const killed = async () => {
   return { end: () => endGroup(orphans.pop()!) }
 }
 
-/** Nothing real is signalled here: `kill` only notes. */
-describe("groupOfCommand: whose group a signal goes to (T-P6-714)", () => {
-  const started = (now: string | null, alive = true) => {
+/** Nothing real is signalled here: `kill` only notes. `there` are the numbers that have a process, or a group (negative). */
+describe("groupOfCommand: whose group a signal goes to (T-P6-715)", () => {
+  const started = (there: number[], ofAnother: number[] = []) => {
     const sent: [number, unknown][] = []
-    const group = groupOfCommand(7, "noon", {
-      startOf: () => now,
-      kill: (to: number, signal: unknown) => {
-        if (!alive) throw Object.assign(new Error("none"), { code: "ESRCH" })
-        sent.push([to, signal])
-        return true
-      },
+    const group = groupOfCommand(7, (to: number, signal: unknown) => {
+      if (!there.includes(to)) throw Object.assign(new Error("none"), { code: ofAnother.includes(to) ? "EPERM" : "ESRCH" })
+      if (signal !== 0) sent.push([to, signal])
+      return true
     })
     return { group, sent }
   }
-  it.each<[string, string | null, boolean]>([
-    ["its first process still runs", "noon", true],
-    ["its first process has ended, and others of it run", null, true],
-    ["the number belongs to another program by now", "one", false],
-  ])("%s", (_, now, goes) => {
-    const { group, sent } = started(now)
-    expect(group.send("SIGKILL")).toBe(goes)
-    expect(sent).toEqual(goes ? [[-7, "SIGKILL"]] : [])
+  it("until the exit of the command was seen the number is its own, and no start time is asked, which can fail", () => {
+    const { group, sent } = started([7, -7])
+    expect(group.send("SIGTERM")).toBe(true)
+    expect(sent).toEqual([[-7, "SIGTERM"]])
   })
-  it("nothing is sent after the end of the command, and nothing is left when the group has ended", () => {
-    const { group, sent } = started("noon")
-    group.close()
-    expect([group.send("SIGKILL"), group.send(0), sent]).toEqual([false, false, []])
-    expect(started("noon", false).group.send("SIGTERM")).toBe(false)
+  it.each<[string, number[], number[], boolean]>([
+    ["what it left in its group gets the signal", [-7], [], true],
+    ["nothing is left", [], [], false],
+    ["the number belongs to another program by now", [7, -7], [], false],
+    ["the number belongs to a program of another user by now", [-7], [7], false],
+  ])("after the exit: %s", (_, there, ofAnother, goes) => {
+    const { group, sent } = started(there, ofAnother)
+    group.ended()
+    expect([group.send("SIGKILL"), group.send(0)]).toEqual([goes, goes])
+    expect(sent).toEqual(goes ? [[-7, "SIGKILL"]] : [])
   })
 })
 
@@ -226,7 +224,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(git(primary, "log", "-1", "--format=%s")).toBe("of another")
   })
 
-  it("a commit that somebody makes without the lock right before the way back is named, and kept (T-P6-714)", () => {
+  it("a commit that somebody makes without the lock right before the way back is named, and kept (T-P6-715)", () => {
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
     const real = outputOf("sh", ["-c", "command -v git"], { cwd: dir }).trim()
@@ -241,7 +239,7 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(git(primary, "rev-parse", name!)).toBe(hash)
   })
 
-  it("a signal that comes after the end of the command changes nothing: its own exit code, and no SIGKILL later (T-P6-714)", async () => {
+  it("a signal that comes after the end of the command changes nothing: its own exit code, and no SIGKILL later (T-P6-715)", async () => {
     // What the command leaves in its group signals the script, which waits for it.
     const left = `P=$PPID; (trap "" TERM; sleep 1; kill -TERM $P; sleep 0.5) & exit 0`
     const { code, said } = await start(words("me", "--", "sh", "-c", left)).ended

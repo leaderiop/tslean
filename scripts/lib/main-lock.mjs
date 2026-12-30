@@ -29,29 +29,31 @@ const SAY_MS = 30_000
 export class LockRefused extends Error {}
 
 /**
- * The process group of a command that was started detached, `pid`, at the time `start`, as `follow` gives it. `send` gives false when
- * nothing of it is left, and after `close`. The number of a group that has ended can become that of another program, so no signal goes
- * to one whose first process has another start time (T-P6-714). A first process that is gone says nothing against the group: while one
- * of its processes runs, nobody else gets the number.
+ * The process group of a command that was started detached, `pid`. `send` gives false when nothing of it is left. Until its exit was seen
+ * the number is the command's. After that (`ended`) its first process is gone, and the number is given again only when the whole group is:
+ * so a process that has it as its own number is another program, and gets nothing (T-P6-715).
  */
-export function groupOfCommand(pid, start, { startOf = processStart, kill = (group, signal) => process.kill(group, signal) } = {}) {
-  let open = true
-  const ours = () => {
-    const now = startOf(pid)
-    return now === null || now === start
+export function groupOfCommand(pid, kill = (to, signal) => process.kill(to, signal)) {
+  let over = false
+  const givenAgain = () => {
+    try {
+      return kill(pid, 0)
+    } catch (error) {
+      return error.code === "EPERM" // of another user
+    }
   }
   return {
     /** @param {NodeJS.Signals | 0} signal */
     send: (signal) => {
-      if (!open || (signal !== 0 && !ours())) return false
+      if (over && givenAgain()) return false
       try {
         return kill(-pid, signal)
       } catch {
         return false // It has ended.
       }
     },
-    close: () => {
-      open = false
+    ended: () => {
+      over = true
     },
   }
 }
@@ -148,9 +150,7 @@ export async function withMainLock({ primary, who, what, waitMs = WAIT_MS, say }
     }
     const follow = (group) => {
       rewrite({ ...own, group }) // at once: the command runs already, and to ask for its start time takes a process
-      const groupStart = processStart(group)
-      rewrite({ ...own, group, groupStart })
-      return groupStart
+      rewrite({ ...own, group, groupStart: processStart(group) })
     }
     return await work({ lock, follow })
   } finally {

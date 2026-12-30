@@ -56,7 +56,7 @@ function run([program, ...args], { cwd, lock, follow }) {
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
       process.on(signal, () => {
         if (group === null) return
-        // What it left in its group is being ended already, and a timer from here would fire when the group is long gone (T-P6-714).
+        // What it left in its group is being ended already, and a timer from here would fire when the group is long gone (T-P6-715).
         if (over) return say(`${signal} came after the command had ended: this ends by itself, after a look at the plan`)
         ended ??= signal
         group.send(signal)
@@ -67,15 +67,16 @@ function run([program, ...args], { cwd, lock, follow }) {
     child.on("error", (error) => reject(new LockRefused(`${program} did not start: ${error.message}`)))
     child.on("exit", async (code, signal) => {
       over = true
+      group.ended()
       clearTimeout(timer)
       // What the command left running in its group would go on without the lock: end it, and wait until it has ended.
       const since = performance.now()
       for (let next = "SIGTERM"; group.send(next) && performance.now() - since < 2 * END_MS; await pause(20)) next = performance.now() - since < END_MS ? 0 : "SIGKILL"
-      group.close()
       resolve(ended !== null || code === null ? 128 + os.constants.signals[ended ?? signal] : code)
     })
     if (child.pid === undefined) return
-    group = groupOfCommand(child.pid, follow(child.pid))
+    group = groupOfCommand(child.pid)
+    follow(child.pid)
   })
 }
 
