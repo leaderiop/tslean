@@ -11,6 +11,9 @@ priority: normal
 depends_on: [T-P6-413]
 human_gate: null
 touches:
+  - ".reports/tsl/drt/mutation.json"
+  - "packages/translate/src/index.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
   - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/src/pipeline/locate.ts"
   - "packages/cli/src/pipeline/verify.ts"
