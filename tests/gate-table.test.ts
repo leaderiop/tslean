@@ -203,7 +203,7 @@ describe("the table (T-P6-385)", () => {
     expect(all.length).toBeGreaterThan(5)
     expect(new Set(all)).toEqual(new Set(["--kind suite --train", "--kind suite --train --wide"]))
     const wide = CHECKS.filter(({ run }) => typeof run !== "function" && flags(run).some((words) => words.includes("--wide")))
-    expect(wide.map(({ name }) => name), "eight files at a time (T-P6-703)").toEqual(["front-suite", "translate-suite", "drt-suite"])
+    expect(wide.map(({ name }) => name), "eight files at a time (T-P6-703)").toEqual(["front-suite", "translate-suite", "cli-suite", "drt-suite"])
     expect(flags(commandsOf("support-readers", "packages/translate/test/support/recorded-program.ts"))).toEqual(["--kind suite --train"])
     expect(flags(FRONT_SUITE.first)).toEqual(["--kind suite --train --wide --part first"])
     expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])

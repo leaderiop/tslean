@@ -209,7 +209,7 @@ const vitest = (...args) => ["npx", "vitest", "run", ...args]
 /** With a step that makes committed files itself, `--kept`: a record of it counts, and a red one leaves the new files (T-P6-684). */
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some((name) => MADE_BY_STEP.has(name)) ? ["--kept"] : []), ...names]
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. `--wide`: eight test files at a time (T-P6-703),
- * for a suite whose largest files stay under its limit of memory together. Those of cli do not. */
+ * for the suites of minutes. The large files of cli do not meet, their known memory keeps them apart (T-P6-587). */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 /** The command of `run` without its place in the queue, for a process that holds one. */
 export const insideSlot = (run) => (run[1] === "scripts/heavy.mjs" ? run.slice(run.indexOf("--") + 1) : run)
@@ -479,7 +479,7 @@ export const CHECKS = [
   },
   {
     name: "cli-suite", seconds: 2350, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
-    run: [suite("cli")], why: "The suite of a package the change touches.",
+    run: [suite("cli", "--wide")], why: "The suite of a package the change touches.",
   },
   {
     name: "drt-suite", seconds: 370, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,

@@ -299,7 +299,7 @@ const percent = (share) => `${(share * 100).toFixed(1)} %`
 
 const FULL_WORKERS = 8
 const SUITE_WORKERS = 4
-/** Of a suite that a landing waits for and whose largest files fit into its memory together (`--wide` of heavy.mjs, T-P6-703). */
+/** Of a suite that a landing waits for (`--wide` of heavy.mjs, T-P6-703). */
 const WIDE_WORKERS = 8
 
 /**
