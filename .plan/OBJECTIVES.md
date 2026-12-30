@@ -334,6 +334,7 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 - (T-P6-353 takes the named function, `five as F`; the function written under the cast stays open.) `const c = ((n: number) => n + 1) as F` (and `as F | undefined`, or `five as F | undefined`): the constant is refused, `TSL-E502`, and all that reads it; the same cast in a function is accepted, and so is `5 as number | undefined` in a constant. A cast that only widens should be accepted (seen in T-P6-353).
+- `packages/cli/test/reliance-id-collision.test.ts` has 11 red rows when `TMPDIR` is outside the repository, on main at 446e774d0 too: its project has no `package.json`, so there Node takes its files for CommonJS, and each declaration gets one more entry. A fault of the test: `writeFileSync(join(dir, "package.json"), '{ "type": "module" }')` before the sources makes all 16 rows green in both places (tried).
 
 - A recursive function that is called in the callback or the generator of an Effect value (`const loop = (n: number): Effect.Effect<number> => n <= 0 ? Effect.succeed(0) : Effect.flatMap(Effect.succeed(n - 1), (x) => loop(x))`) made Lean reject the module; refused TSL-E500 since T-P6-358. It should be emitted: an Effect value is in no order that knows the function inside it.
 - A recursive function given to an optional callback parameter (`f?: Step`), in a record (`{ step: f }`) or in a list is refused TSL-E500 since T-P6-358 (Lean rejected the module). A lemma for a callback in `some` and in the field of a record would accept the first two.
