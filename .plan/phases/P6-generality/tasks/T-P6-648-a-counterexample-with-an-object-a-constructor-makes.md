@@ -87,3 +87,7 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 - Deviations: none
 - Open, limits where a real fault stays `unconfirmed`: a constructor that computes its fields; an object in a map or a set; a variant of a union by a tag that is itself a class with a hidden member; what TypeScript derives from such a class; two class expressions with the same fields, which have one id in the TSIR.
 - Next: lands after T-P6-657. Whole suites are left to the gate.
+
+### 2026-12-30T00:41Z · obj-O6 · note
+- The gate group `source-readers` was red on ac9701e82: `packages/tsir/test/spread-calls.test.ts` allows no call with a spread list without a bound. Three calls in `class-objects.ts` are written without one; the test file of the task gives the same.
+- One more limit: `from` names a class by its name, so for an input with two classes of one name from two modules the printed call does not say which is which. The run itself takes each from its own module.

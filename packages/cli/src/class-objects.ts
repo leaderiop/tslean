@@ -144,7 +144,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
         // A copy: Node puts the objects into the arguments, and two calls may have a part in common.
         call: { moduleUrl: pathToFileURL(program.fileOf(module)).href, exportName, args: structuredClone(found.args) as readonly unknown[], ...(rest ? { rest } : {}), objects: found.calls },
         text: `${of}(${texts.filter((text) => text !== "").join(", ")})`,
-        from: Object.assign({}, ...found.made.map(({ from }) => from), { [className]: module.path }) as Readonly<Record<string, string>>,
+        from: Object.fromEntries([...found.made.flatMap(({ from }) => Object.entries(from)), [className, module.path]]),
       })
     }
     tried += calls.length
@@ -212,8 +212,9 @@ export async function callsFor(program: ClassProgram, fn: Pick<TsirFunction, "pa
     input.push(found.args[0])
     if (found.near !== undefined) near ??= { ...found.near, param: param.name }
     const place = (path: Path): string => placeOf(param.name, path.slice(1))
-    calls.push(...found.calls.map(({ path, call }) => ({ path: [i, ...path.slice(1)], call })))
-    shown.push(...found.made.map(({ path, text, from }) => ({ at: place(path), call: text, from })), ...found.literals.map(({ path, type }) => ({ at: place(path), literal: type })))
+    for (const { path, call } of found.calls) calls.push({ path: [i, ...path.slice(1)], call })
+    for (const { path, text, from } of found.made) shown.push({ at: place(path), call: text, from })
+    for (const { path, type } of found.literals) shown.push({ at: place(path), literal: type })
   }
   return { args: input, calls, shown, ...(near === undefined ? {} : { near }) }
 }
