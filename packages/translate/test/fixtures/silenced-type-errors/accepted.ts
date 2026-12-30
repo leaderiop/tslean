@@ -47,3 +47,14 @@ export function splitAtWay(n: number): number {
 export function sortedBy(n: number): number {
   return NS.toSorted(by)[n] ?? 0
 }
+export function defaultOfText(n: number): boolean {
+  const e = n > 0 ? "3" : "ab"
+  return (e ?? 9) === "3"
+}
+export function defaultOfTruth(n: number): boolean {
+  const e = n > 0
+  return e ?? 9
+}
+export function splitWithLimit(n: number): number {
+  return "a,b,c".split(",", 2).length + "abc".split("").length
+}

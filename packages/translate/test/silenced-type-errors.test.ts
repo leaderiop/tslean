@@ -34,12 +34,13 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
 const NO_FORM: Readonly<Record<string, readonly [status: "external" | "refused", ...node: readonly unknown[]]>> = {
   splitAtNumber: ["external", 1, 1],
   splitAtNothing: ["external", 1, 2],
+  splitUpToText: ["external", 2, 2],
   mapByText: ["external", "TypeError", "TypeError"],
   sortByTruth: ["refused", 3, 2],
   sortInPlaceByTruth: ["refused", 3, 2],
   spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
@@ -57,7 +58,7 @@ describe("a value whose type is not that of its place, under a silenced error (T
     const mod = named(await modules(), "refused")
     const { files, root, modules: byPath } = translate([mod])
     const externals = files[`${root}/External.lean`]!.split("\n").filter((line) => line.startsWith("opaque "))
-    expect(externals.map((line) => /ext_es_(\w+)_[0-9a-f]{8} /.exec(line)?.[1]).sort()).toEqual(["ReadonlyArray_prototype_map", "String_prototype_split", "String_prototype_split"])
+    expect(externals.map((line) => /ext_es_(\w+)_[0-9a-f]{8} /.exec(line)?.[1]).sort()).toEqual(["ReadonlyArray_prototype_map", "String_prototype_split", "String_prototype_split", "String_prototype_split"])
     const text = files[byPath.get(mod.path)!.file]!
     const program = (guard: string) =>
       [HEADER([mod]).split("\n").filter((line) => !line.startsWith("opaque ")).join("\n"), "namespace TsLeanCorpus.External", ...externals, "end TsLeanCorpus.External", text.slice(text.indexOf("namespace ")), guard].join("\n")

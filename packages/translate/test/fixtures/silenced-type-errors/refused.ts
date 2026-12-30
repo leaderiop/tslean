@@ -94,3 +94,7 @@ export function spreadOfDictionary(n: number): number {
   // @ts-ignore
   return [...e].length
 }
+export function splitUpToText(n: number): number {
+  // @ts-ignore
+  return "a,b,c".split(",", "2").length
+}
