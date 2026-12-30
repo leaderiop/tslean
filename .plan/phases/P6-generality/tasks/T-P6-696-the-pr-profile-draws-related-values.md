@@ -54,7 +54,7 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 3. The results depend on the generator, so all 717 are repeated once at the end.
 
 ## Acceptance criteria
-- [ ] None of the 15 needs the nightly profile, or the handoff says why it does; no mutant is lost to the pr profile.
+- [x] None of the 15 needs the nightly profile, or the handoff says why it does; no mutant is lost to the pr profile.
 - [x] The pr profile has as many cases as before, and its time is compared.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -128,3 +128,13 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - **Not run by me:** any mutant, the DRT, whole suites.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** `pr.json` by its command; `pr.json` and `mutation.json` are made again on the joined head. No flake seen. Not baseline-only.
 - **Valid for:** 8d9a53b69, and a move of it whose range-diff shows only equal commits but for `pr.json`.
+
+### 2026-12-30T20:58Z · obj-O1-rev-430 · the condition of `done` is met (head 1af1b0558)
+- **The 717 mutants on the joined head**, run by obj-O1-rev-262 with the pr profile (seed 1592606800, 200 cases): 672 killed, 38 equivalent, 5 outside only, 2 unreachable, none survived without a reason, no error. Against `mutation.json` of main the list of the mutants is the same, and 15 results changed, all from the nightly profile to the pr profile.
+- **Killed by the pr profile before and not now:** none.
+- **The 15:** all killed by the pr profile. 14 by a difference, the latest `projectRec:drop-right-and:2` at case 99 of 200; `entryCount:drop-right-and:0` by its count outside the model, 0 before and 6 with the mutant.
+- **`pr.json`:** 44,407 cases, 0 divergences, outside 3,424 → 3,429, only the accepted rises.
+- **The generality census** at b99e1c5a4: accepted. `compareNumber` has 736 → 698 equal values and 39 → 156 throws, because one number of two is often not finite now; drawn again on the layer below and on b99e1c5a4, the counts of its arguments give these figures.
+- **b99e1c5a4 against 1af1b0558:** no file of the DRT, of the corpus, of the translator or of Lean differs, so the run holds for it.
+- **Not run by me:** any mutant. I compared the two reports entry by entry.
+- **Limit:** as above, with another seed one of these mutants can be missed.
