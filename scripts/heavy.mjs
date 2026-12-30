@@ -2,7 +2,7 @@
  * Runs one heavy command when the machine has room for it (T-P6-115, PROTOCOL §14).
  *
  *   node scripts/heavy.mjs --kind full [--train] -- <command> [args...]
- *   node scripts/heavy.mjs --kind suite [--train] [--fresh] [--part first|stress] -- <command> [args...]
+ *   node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] -- <command> [args...]
  *   node scripts/heavy.mjs --parts [<base>]
  *   node scripts/heavy.mjs --status
  *
@@ -17,7 +17,7 @@
  * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. Within these 30 minutes it also gives way while it runs
  * (T-P6-662): when a run of a landing has waited longer than 60 s, its command ends, and starts again when it is its turn; what was green stays. Beside a landing one such suite is live at most. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
  * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
- * TSL_VITEST_WORKERS.
+ * TSL_VITEST_WORKERS; a suite with `--wide` runs eight test files at a time in a landing, and four like the others where nobody waits for it (T-P6-703).
  *
  * A green `npx vitest run packages/<pkg>` leaves a record (T-P6-116, scripts/lib/suite-record.mjs). The same command on the
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
@@ -56,7 +56,7 @@ import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from ".
 import { describeRecord, greenCounts, isPackageSuite, markSuite, unmarkSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
-const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
+const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
 
 function fail(code, message) {
   console.error(`heavy: ${message}`)
@@ -70,19 +70,21 @@ function parse(argv) {
   let kind
   let train = false
   let fresh = false
+  let wide = false
   let part
   for (let index = 0; index < flags.length; index++) {
     if (flags[index] === "--kind") kind = flags[++index]
     else if (flags[index] === "--train") train = true
     else if (flags[index] === "--fresh") fresh = true
+    else if (flags[index] === "--wide") wide = true
     else if (flags[index] === "--part") part = flags[++index] ?? ""
     else fail(2, `unknown argument "${flags[index]}"\n${USAGE}`)
   }
-  if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite")) fail(2, USAGE)
-  if (part === undefined) return { kind, train, fresh, command, stress: false }
+  if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite") || (wide && !(kind === "suite" && train))) fail(2, USAGE)
+  if (part === undefined) return { kind, train, fresh, wide, command, stress: false }
   const partOfSuite = [...command, partArgument(part)]
   if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(partOfSuite)) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run ${SPLIT_PACKAGE}\` alone; every other suite runs whole, without --part\n${USAGE}`)
-  return { kind, train, fresh, command: partOfSuite, stress: part === "stress" }
+  return { kind, train, fresh, wide, command: partOfSuite, stress: part === "stress" }
 }
 
 /** A guard knob for the tests: read only with a private slot directory, so the shared queue always has the real guard. */
@@ -206,7 +208,7 @@ function whichParts(base) {
 }
 if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))
 
-const { kind, train, fresh, command, stress } = parse(argv)
+const { kind, train, fresh, wide, command, stress } = parse(argv)
 
 /** Has a gate or the watcher of main started this run? A private queue holds nobody up, so there it is asked only with a made-up /proc, and is null without. */
 function askedByLanding() {
@@ -382,7 +384,7 @@ async function queueAndRun(again) {
   const plain = commandOfSuite()
   // The script sets the variables itself, after it has made the keys of the records.
   const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
-  const workers = capTestWorkers(env, kind)
+  const workers = capTestWorkers(env, kind, undefined, wide)
   console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
   const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())

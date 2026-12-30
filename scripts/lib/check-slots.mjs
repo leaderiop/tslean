@@ -237,25 +237,27 @@ const percent = (share) => `${(share * 100).toFixed(1)} %`
 
 const FULL_WORKERS = 8
 const SUITE_WORKERS = 4
+/** Of a suite that a landing waits for and whose largest files fit into its memory together (`--wide` of heavy.mjs, T-P6-703). */
+const WIDE_WORKERS = 8
 
 /**
  * vitest workers of an admitted run (measured in T-P6-115, see the README): its share of the cores, never above
  * the count that measured best and never below 4 (the least vitest.config.ts accepts). A smaller TSL_VITEST_WORKERS of the caller is kept.
  *
- * @param {string} kind @param {number} [cores] @param {string | undefined} [requested]
+ * @param {string} kind @param {number} [cores] @param {string | undefined} [requested] @param {boolean} [wide]
  */
-export function testWorkers(kind, cores = os.availableParallelism(), requested = undefined) {
-  const share = Math.max(4, kind === "full" ? Math.min(FULL_WORKERS, Math.floor(cores / 2)) : Math.min(SUITE_WORKERS, Math.floor(cores / 5)))
+export function testWorkers(kind, cores = os.availableParallelism(), requested = undefined, wide = false) {
+  const share = Math.max(4, kind === "full" ? Math.min(FULL_WORKERS, Math.floor(cores / 2)) : wide ? Math.min(WIDE_WORKERS, Math.floor(cores / 4)) : Math.min(SUITE_WORKERS, Math.floor(cores / 5)))
   const wanted = Number(requested)
   return Number.isInteger(wanted) && wanted >= 1 ? Math.min(wanted, share) : share
 }
 
 /** Sets the worker knobs of vitest.config.ts in `env` to the share of `kind`. Returns the worker count. */
-export function capTestWorkers(env, kind, cores = os.availableParallelism()) {
-  const workers = testWorkers(kind, cores, env.TSL_VITEST_WORKERS)
+export function capTestWorkers(env, kind, cores = os.availableParallelism(), wide = false) {
+  const workers = testWorkers(kind, cores, env.TSL_VITEST_WORKERS, wide)
   env.TSL_VITEST_WORKERS = String(workers)
   // vitest.config.ts reads an unset or empty spawn count as "the same as TSL_VITEST_WORKERS".
-  if (env.TSL_VITEST_SPAWN_WORKERS) env.TSL_VITEST_SPAWN_WORKERS = String(testWorkers(kind, cores, env.TSL_VITEST_SPAWN_WORKERS))
+  if (env.TSL_VITEST_SPAWN_WORKERS) env.TSL_VITEST_SPAWN_WORKERS = String(testWorkers(kind, cores, env.TSL_VITEST_SPAWN_WORKERS, wide))
   return workers
 }
 

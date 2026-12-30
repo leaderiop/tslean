@@ -208,7 +208,8 @@ const readersOf = (table) => ({ paths }) => {
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
 /** With a step that makes committed files itself, `--kept`: a record of it counts, and a red one leaves the new files (T-P6-684). */
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some((name) => MADE_BY_STEP.has(name)) ? ["--kept"] : []), ...names]
-/** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. */
+/** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. `--wide`: eight test files at a time (T-P6-703),
+ * for a suite whose largest files stay under its limit of memory together. Those of cli do not. */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 /** The command of `run` without its place in the queue, for a process that holds one. */
 export const insideSlot = (run) => (run[1] === "scripts/heavy.mjs" ? run.slice(run.indexOf("--") + 1) : run)
@@ -308,7 +309,7 @@ export function aboutTheReuse(paths) {
   return about.filter((file) => reached.has(file) || (fixtures.length > 0 && fixtures.some((name) => readFileSync(file, "utf8").includes(name))))
 }
 
-export const FRONT_SUITE = { whole: [suite("front")], first: [suite("front", "--part", "first")], stress: [suite("front", "--part", "stress")] }
+export const FRONT_SUITE = { whole: [suite("front", "--wide")], first: [suite("front", "--wide", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
 /**
  * A row of the table: its fields stand at the head of this file.
@@ -468,7 +469,7 @@ export const CHECKS = [
   },
   {
     name: "translate-suite", seconds: 870, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean", LEAN_RUNNER], reads: CODE,
-    run: [suite("translate")],
+    run: [suite("translate", "--wide")],
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
@@ -482,7 +483,7 @@ export const CHECKS = [
   },
   {
     name: "drt-suite", seconds: 370, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
-    run: [suite("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
+    run: [suite("drt", "--wide")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
     name: "throw-free", seconds: 400, builds: true, reads: CODE,

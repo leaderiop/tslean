@@ -855,6 +855,16 @@ describe("vitest workers of an admitted run", () => {
     expect(testWorkers("full", 10)).toBeLessThanOrEqual(5)
     expect([testWorkers("full", 32, "2"), testWorkers("full", 32, "99"), testWorkers("full", 32, ""), testWorkers("full", 32, "x")]).toEqual([2, testWorkers("full", 32), testWorkers("full", 32), testWorkers("full", 32)])
   })
+  it("a wide suite has eight files at a time, a quarter of the cores, and only one that a landing waits for may be wide (T-P6-703)", () => {
+    expect([32, 24, 8].map((cores) => testWorkers("suite", cores, undefined, true))).toEqual([8, 6, 4])
+    expect(testWorkers("suite", 32, "3", true), "a smaller number of the caller").toBe(3)
+    const env: Record<string, string | undefined> = { TSL_VITEST_SPAWN_WORKERS: "99" }
+    expect(capTestWorkers(env, "suite", 32, true)).toBe(8)
+    expect(env).toEqual({ TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "8" })
+    const command = ["--", "sh", "-c", 'echo "$TSL_VITEST_WORKERS"']
+    expect(heavy(["--kind", "suite", "--train", "--wide", ...command], { TSL_VITEST_WORKERS: "" }).stdout).toBe(`${testWorkers("suite", undefined, undefined, true)}\n`)
+    for (const flags of [["suite", "--wide"], ["full", "--train", "--wide"]]) expect(heavy(["--kind", ...flags, ...command]).status, flags.join(" ")).toBe(2)
+  })
   it("caps both worker knobs of vitest.config.ts", () => {
     const env: Record<string, string | undefined> = { TSL_VITEST_SPAWN_WORKERS: "99" }
     const workers = capTestWorkers(env, "suite", 32)
