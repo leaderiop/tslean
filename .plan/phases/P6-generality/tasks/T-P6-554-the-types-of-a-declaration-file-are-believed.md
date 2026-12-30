@@ -3,7 +3,7 @@ id: T-P6-554
 title: "A type that a declaration file states falsely is believed, and no entry of the report says so"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T15:10Z
 size: M
@@ -70,9 +70,9 @@ A declaration file can be older than its source, built with other options, or wr
 5. A package that is installed twice with the same name and version: TypeScript reads the declarations of one copy and Node can load the code of the other (hint of obj-O6 to T-P6-546, which compares the files of the program and not those of a package). No wrong result is known; try it with the programs of instruction 1.
 
 ## Acceptance criteria
-- [ ] The programs of instruction 1, each with its outcome and what Node gives, in the handoff; those that decide something are rows
-- [ ] Either the refusal, red before, or the entry, with a row for no entry
-- [ ] The change on the fixtures, the libraries and the qadi census: counted
+- [x] The programs of instruction 1, each with its outcome and what Node gives, in the handoff; those that decide something are rows
+- [x] Either the refusal, red before, or the entry, with a row for no entry
+- [x] The change on the fixtures, the libraries and the qadi census: counted
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -108,3 +108,16 @@ A declaration file can be older than its source, built with other options, or wr
 - **Checks at a84ff84f1**: `source-readers`, `source-rows`, `static-steps`, `guards`, `gate-readers`, `vitest-projects` 0. The touched test files with `program-config`, `same-node-guard` and `source-rows-guard`: 353 of 353. The panic sweep: 552 of 552.
 - **`touches`** exits 1, because it compares with main and the stack below is not there yet. Compared with T-P6-640 instead, each of the 138 files is in the list.
 - Whole suites: in the gate. `throw-free`: run by landing place 1.
+
+### 2026-12-30T00:45Z · obj-O1-rev-430 · review → done (head a84ff84f1)
+- **Did:** read what moved since 3d9d74503, whose content I approved, and approved the head. The commits of the rule are the same but for the context and one line each where T-P6-574 changed the same line (`uses` beside `files`; the name of the shared entry). New are a row that writes its configuration with the helper, and `declared-types.ts` in the pinned list of the mutation scope. Criteria 1 to 3 ticked by me, on the author's entries.
+- **Acceptance:** criteria 1 to 3 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **Tree:** head a84ff84f1, base c9c3d2dfe (T-P6-640) on 00295a3c6.
+- **Probes:** my 20 programs of the second review, in which 8 had no entry then: `f` is extracted in each of them and each has the entry, with package and file.
+- **Mutants:** none by me on this head.
+- **Commands:** on a84ff84f1 `declared-types`, `declared-types-report`, `reliance-id-collision`, `program-config`, `same-node-guard`, `source-rows-guard`, `builtin-facts-guard`, `mutation-scope`: 8 files, 296 tests, green. The static steps of the gate passed (partial run, exit 3).
+- **By the author, not repeated by me:** the panic sweep, the gate groups, the price (89 of 747 programs), the DRT record and the verify report.
+- **Not run by me:** whole suites; `throw-free` (landing place 1).
+- **Limits:** why 89 programs have the entry and 77 had it before is known only in part. That is accepted: no Lean text changes and no program throws, and an entry too many hides nothing.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** 55 recordings differ from the parent commit in the new entries and the content hash alone: 33 in `a:declared-types.1`, 20 in `a:held-early.*`, 2 in both. The entries `a:held-early.*` are those of T-P6-640, whose own commits do not bring these recordings, so T-P6-640 has to land together with this task. One recording is replaced by another for a changed test program.
+- **Valid for:** a84ff84f1, and a move of it whose range-diff shows only "=" for the first five commits; generated files may be made again.
