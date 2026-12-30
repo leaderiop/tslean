@@ -3,7 +3,7 @@ id: T-P6-697
 title: "A contract that ts-lean does not read is named in the report, wherever it stands"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T14:22Z
 size: M
@@ -77,11 +77,11 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 4. An `ensures` that is not read is named too; it forbids no input.
 
 ## Acceptance criteria
-- [ ] Each form is named with its file and its line, in the report of `extract` and `analyze`; a row per form.
-- [ ] With such a `requires` above it, a function is not REFUTED with an input that the text forbids; its row says why.
-- [ ] A comment that is no contract is not named: the rows of `@requires module:x`, of prose, and the count of instruction 2.
-- [ ] The sentence of `docs/cli.md` that says "Nothing is said about" these forms is gone.
-- [ ] Hand-applied mutants of the changed lines are killed.
+- [x] Each form is named with its file and its line, in the report of `extract` and `analyze`; a row per form.
+- [x] With such a `requires` above it, a function is not REFUTED with an input that the text forbids; its row says why.
+- [x] A comment that is no contract is not named: the rows of `@requires module:x`, of prose, and the count of instruction 2.
+- [x] The sentence of `docs/cli.md` that says "Nothing is said about" these forms is gone.
+- [x] Hand-applied mutants of the changed lines are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -92,3 +92,16 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 
 ### 2026-12-30T15:35Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` gets `.plan/mutation-scope.json`: the new file `packages/front/src/documented-contracts.ts` belongs to `front-core`, and the test that pins the list.
+
+### 2026-12-30T15:06Z · obj-O6 · claimed → review
+- Did: a contract in the words of a comment (`@requires …`, `@ensures …` in `/** */`, `/* */` or `//`) that has an operator or the name of a parameter is named with its line, advisory `TSL-E264`; after such a `requires` the function has unread inputs, so `analyze` confirms no counterexample of it. `//@` in a declaration file of the project is `TSL-E261`, with what the declaration is of. `module:x`, an empty text and a name in quotation marks or braces are nothing; other prose directly above a function is not named, but the row of that function quotes it.
+- Acceptance: the first five met. `pnpm check` is the sentinel's.
+- Tree: 8e783aa2fd7465401d94c91a0b9ce62601f4f48b (code head before this entry).
+- Baseline-only: the group `source-readers` is red in two rows, `spread-calls` (five spreads) and `vitest-projects` (322 tests that reach a child process), both in `lower/module-init.ts` and `lower/visible-calls.ts` of the early T-P6-521 that this branch stands on. This task changes neither file. 10 rows of `reliance-id-collision` are red for the same reason: that T-P6-521 adds `a:unread-code.debugger`, and the test file on main expects it. On main T-P6-521 is the later text, without the spreads.
+- Probes: red with the real commands on the old code: `extract` silent, `analyze` REFUTED at an input that the comment forbids. Count: no comment with such a tag in 3,708 tracked sources and 6,105 installed `.d.ts`, but for the tests of ts-lean itself. 13 mutants by hand: 12 killed; "the first of two comments" survived, a row was added, and it is killed.
+- Regenerated artifacts: one recording; `record-tsir --check`: 518 recordings are what the front end gives.
+- Flakes: none seen.
+- Evidence: 35 related test files, 1,430 passed and the 10 above red; `tests/mutation-scope.test.ts` 4 passed; gates `static-steps`, `guards` and `source-rows` green on this tree.
+- Deviations: none.
+- Open: the branch stands on the reviewed T-P6-681 (ba2cedd43), which is not on main; it lands after it. A merge with today's main has conflicts, nearly all from that branch.
+- Next: review.
