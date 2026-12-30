@@ -287,3 +287,86 @@ describe("Node loads the file that the checker read: nothing is said", () => {
     expect(await entryOf(root)).toEqual([])
   })
 })
+
+/** T-P6-739: Node asks what kind of file an attribute is for, and TypeScript does not. */
+describe("an import attribute that Node does not take", () => {
+  const USE = "export const f = (): number => v()\n"
+  const FORMS: Readonly<Record<string, (target: string) => string>> = {
+    "import … from": (target) => `import { v } from ${target}\n${USE}`,
+    "export … from": (target) => `export { v } from ${target}\nexport const f = (): number => 1\n`,
+    "export * from": (target) => `export * from ${target}\nexport const f = (): number => 1\n`,
+    "import for the effect": (target) => `import ${target}\nexport const f = (): number => 1\n`,
+  }
+  const DATA = '{ "n": 1 }\n'
+
+  /** What Node does with the program once the types are gone: `runs`, or its reason. */
+  function compiled(text: string): string {
+    const root = mkdtempSync(join(tmpdir(), "tsl-attributes-"))
+    directories.push(root)
+    const plain = text.replaceAll("b.ts", "b.js").replaceAll("import type", "// import type").replaceAll(/: (?:Promise<\w+>|number)(?= =>)/g, "")
+    for (const [name, content] of Object.entries({ "package.json": pkg({}), "b.js": "export const v = () => 1\n", "d.json": DATA, "a.js": plain })) writeFileSync(join(root, name), content)
+    const script = `import(${JSON.stringify(pathToFileURL(join(root, "a.js")).href)}).then(({ f }) => f()).then(() => console.log("runs"), ({ code, name }) => console.log(code ?? name))`
+    return runCommand(process.execPath, ["--no-warnings", "--input-type=module", "-e", script]).stdout.trim()
+  }
+  const project = (text: string, options: object = {}): string => projectOf({ files: { "b.ts": v(1), "d.json": DATA, "a.ts": text }, options: { resolveJsonModule: true, ...options } })
+
+  const KNOWS = 'the one attribute that Node knows is type: "json"'
+  const REFUSED: ReadonlyArray<readonly [target: string, attribute: string, why: string, node: string]> = [
+    ['"./b.ts" with { type: "json" }', 'type: "json"', "Node takes it for a JSON file only", "ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE"],
+    ['"./b.ts" with { "type": "json" }', 'type: "json"', "Node takes it for a JSON file only", "ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE"],
+    ...["css", "text", "bytes", "wasm", "javascript"].map((type) => [`"./b.ts" with { type: "${type}" }`, `type: "${type}"`, KNOWS, "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED"] as const),
+    ['"./b.ts" with { foo: "bar" }', 'foo: "bar"', KNOWS, "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED"],
+    ['"./b.ts" with { foo: "json" }', 'foo: "json"', KNOWS, "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED"],
+  ]
+  it.each(Object.keys(FORMS).flatMap((form) => REFUSED.map((row) => [form, ...row] as const)))("%s %s", (form, target, attribute, why, node) => {
+    const text = FORMS[form]!(target)
+    expect(errorsOf(project(text))).toEqual([`TSL-E014 a.ts:1 "./b.ts" with ${attribute}. Node loads nothing of this file: ${why}.`])
+    expect(compiled(text)).toBe(node)
+  })
+
+  it("a module of Node", () => {
+    const text = 'import "node:path" with { type: "json" }\nexport const f = (): number => 1\n'
+    expect(errorsOf(project(text))).toContain('TSL-E014 a.ts:1 "node:path" with type: "json". Node loads nothing of this file: Node takes it for a JSON file only.')
+    expect(compiled(text)).toBe("ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE")
+  })
+
+  it("the second attribute of a JSON file, and one that is no text", () => {
+    const second = 'import "./d.json" with { type: "json", foo: "bar" }\nexport const f = (): number => 1\n'
+    expect(errorsOf(project(second))).toEqual([`TSL-E014 a.ts:1 "./d.json" with foo: "bar". Node loads nothing of this file: ${KNOWS}.`])
+    expect(compiled(second)).toBe("ERR_IMPORT_ATTRIBUTE_UNSUPPORTED")
+    const noText = '// @ts-ignore\nimport "./d.json" with { type: 1 }\nexport const f = (): number => 1\n'
+    expect(errorsOf(project(noText))).toEqual([`TSL-E014 a.ts:2 "./d.json" with type: …. Node loads nothing of this file: ${KNOWS}.`])
+    expect(compiled(noText)).toBe("SyntaxError")
+  })
+
+  it.each<[string, string]>([
+    ["the type of a JSON file", 'import "./d.json" with { type: "json" }\nexport const f = (): number => 1\n'],
+    ["no attribute between the braces", FORMS["import … from"]!('"./b.ts" with {}')],
+    ["an import of types, which is dropped", 'import type { v } from "./b.ts" with { "resolution-mode": "import" }\nexport const f = (): number => 1\n'],
+  ])("%s is taken", (_, text) => {
+    expect(errorsOf(project(text))).toEqual([])
+    expect(compiled(text)).toBe("runs")
+  })
+
+  it.each<[string, string, string]>([
+    ["with an attribute", 'import("./b.ts", { with: { foo: "bar" } })', "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED"],
+    ["with the type of another file", 'import("./b.ts", { with: { type: "json" } })', "ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE"],
+    ["with attributes that a name holds", 'import("./b.ts", OPTIONS)', "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED"],
+    ["without one", 'import("./b.ts")', "runs"],
+  ])("import() %s: what calls it is refused, and nothing else of the file waits for it", async (_, call, node) => {
+    const text = `const OPTIONS = { with: { foo: "bar" } }\nexport const f = async (): Promise<number> => (await ${call}).v()\nexport const g = (): number => 1\n`
+    const root = project(text)
+    expect(errorsOf(root)).toEqual([])
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: root })
+    expect(program.diagnostics.map(({ code, span }) => [code, span.line])).toEqual([["TSL-E213", 2]])
+    expect(program.modules.find(({ path }) => path === "a.ts")!.functions.map(({ name }) => name)).toContain("g")
+    expect(compiled(text)).toBe(node)
+  })
+
+  it("a JSON file without the attribute, which Node does not load: the file itself is refused", async () => {
+    const text = 'import "./d.json"\nexport const f = (): number => 1\n'
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: project(text, BUNDLER) })
+    expect(program.diagnostics.map(({ code, span }) => [code, span.file])).toEqual([["TSL-E242", "d.json"]])
+    expect(compiled(text)).toBe("ERR_IMPORT_ATTRIBUTE_MISSING")
+  })
+})

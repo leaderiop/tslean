@@ -18,13 +18,15 @@ import type { ImportTarget } from "./tsapi.ts"
 /** The id of the entry, one for a program. Every module carries it: what an import means is a fact of the whole program. */
 export const FILES_ID = "a:files.1"
 
-/** An import that Node reads otherwise: `differs` refuses the project, the others go into the entry. */
+/** An import that Node reads otherwise: `differs` refuses the project, as an `attribute` that Node does not take; the others go into the entry. */
 export interface ImportFinding {
   readonly file: string
   readonly at: ImportTarget
   readonly differs: boolean
   /** What Node does, after `"<text>" is <the checker's file>`. */
   readonly says: string
+  /** `foo: "bar"`, after which Node loads nothing of the file that imports. `says` is why. */
+  readonly attribute?: string
 }
 
 interface ProgramFiles {
@@ -94,6 +96,19 @@ function kindsOf(file: string, written: ImportTarget["written"], toCommonJs: boo
   if (written === "dynamic" || /\.m[jt]s$/.test(file)) return ["import"]
   if (/\.c[jt]s$/.test(file)) return ["require"]
   return typeOf(file) === "module" ? ["import"] : ["import", "require"]
+}
+
+/** The attribute of an import that Node does not take (22.12 to 26): it knows `type: "json"` alone, and for a JSON file. An import of
+ * another kind of file with an attribute that a bundler knows (`type: "css"`) is refused too. */
+function wrongAttribute({ attributes, text }: ImportTarget, found: () => NodeFile): { readonly attribute: string; readonly says: string } | undefined {
+  for (const { name, value } of attributes) {
+    const attribute = `${name}: ${value === undefined ? "…" : JSON.stringify(value)}`
+    if (name !== "type" || value !== "json") return { attribute, says: 'the one attribute that Node knows is type: "json"' }
+    const file = found()
+    const path = file.is === "file" ? file.path : file.is === "none" ? (file.wanted ?? text) : text
+    if (file.is !== "unknown" && !path.endsWith(".json")) return { attribute, says: "Node takes it for a JSON file only" }
+  }
+  return undefined
 }
 
 export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs, mapped }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
@@ -187,6 +202,11 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
     for (const at of importsOf(file)) {
       if (at.written === "type") continue
       const { target, text, unnamed } = at
+      const wrongly = wrongAttribute(at, () => nodeFile(file, text, "import").answer)
+      if (wrongly !== undefined) {
+        findings.push({ file, at, differs: true, ...wrongly })
+        continue
+      }
       if (unnamed !== undefined) {
         const wrong = judgeUnnamed(file, text, unnamed.declared, nodeFile(file, text, "require").answer)
         if (wrong !== undefined) findings.push({ file, at, ...wrong })

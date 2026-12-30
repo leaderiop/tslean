@@ -204,6 +204,7 @@ A write to an object that the source does not show (the search of EL-COMP-007 §
 is given (`run("…")` with a parameter `run`). One
 file whose program passes the test above has no entry, and a page that loads it as a script beside such code is outside the claim. Load it as a module.
 The rule is `scriptFiles` in `packages/front/src/script-files.ts`; its test runs each form in Node and as scripts in one context.
+| `TSL-E014` | loader | An `import` or an `export … from` that is not of a type has an attribute that Node does not take for the file. Node (22.12 to 26) knows `type: "json"` alone, and for a JSON file; after any other it loads nothing of the file that imports. TypeScript asks no question about it. An attribute that a bundler knows (`type: "css"`) is refused too. `with {}` is no attribute. An `import()` refuses the declaration that calls it (`TSL-E213`), with an attribute or without, and a JSON file is refused itself (`TSL-E242`). The project is refused at the import. | `Import attribute that Node does not take: "./b.ts" with type: "json". Node loads nothing of this file: Node takes it for a JSON file only.` | Leave the attribute out. |
 
 ## Type mapper block (`TSL-E100`–`TSL-E120`)
 

@@ -96,8 +96,8 @@ import type {
   TypeParameter,
 } from "typescript/unstable/sync"
 import type { FileSystem } from "typescript/unstable/fs"
-import { NodeFlags, SyntaxKind } from "typescript/unstable/ast"
-import type { CallExpression, Expression, Identifier, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
+import { NodeFlags, SyntaxKind, isStringLiteral } from "typescript/unstable/ast"
+import type { CallExpression, Expression, Identifier, ImportAttribute, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -1158,6 +1158,8 @@ export interface ImportTarget {
   readonly unnamed?: { readonly declared: boolean }
   /** What loads it: `import … from` and `export … from`, `import()`, `require`, or nothing, because only types are asked for. */
   readonly written: "static" | "dynamic" | "require" | "type"
+  /** `with { type: "json" }` of an `import … from` or an `export … from`; a value that is no text is `undefined`. */
+  readonly attributes: ReadonlyArray<{ readonly name: string; readonly value: string | undefined }>
 }
 
 /** A configuration that was read and not opened. */
@@ -1267,6 +1269,12 @@ const overlay = (files: ReadonlyMap<string, string>): FileSystem => ({
   fileExists: (name) => (files.has(name) ? true : undefined),
 })
 
+/** The attributes of the import or the export whose text is `text`. */
+function attributesOf(text: Node): ImportTarget["attributes"] {
+  const { attributes } = text.parent as Node & { readonly attributes?: Node & { readonly attributes?: ReadonlyArray<ImportAttribute> } }
+  return (attributes?.attributes ?? []).map(({ name, value }) => ({ name: name.text, value: isStringLiteral(value) ? value.text : undefined }))
+}
+
 /** What the text of an import stands in. */
 function writtenAs(text: Node): ImportTarget["written"] {
   const at = text.parent as Node & { readonly isTypeOnly?: boolean; readonly importClause?: { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean }; readonly expression?: Node }
@@ -1305,7 +1313,7 @@ function openedProject(project: Project): OpenedProject {
         // An augmentation of the module declares it too, from another file.
         const module = declarations.find((declaration) => declaration.kind === SyntaxKind.SourceFile)
         const target = module !== undefined ? nameOf(module.path) : declarations.map((declaration) => declaration.path).join(", ")
-        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(unnamed === undefined ? {} : { unnamed }), written }
+        return { text: (node as Node & { readonly text: string }).text, pos: node.getStart(file), end: node.end, ...(target === "" ? {} : { target }), ...(unnamed === undefined ? {} : { unnamed }), written, attributes: attributesOf(node) }
       })
     },
   }

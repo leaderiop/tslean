@@ -44,7 +44,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013" | "TSL-E014"
   readonly typescriptCode?: number
 }
 
@@ -408,6 +408,17 @@ function otherFileError({ file, at, says }: ImportFinding, shown: (path: string)
   }
 }
 
+/** TSL-E014 at an import with an attribute that Node does not take (T-P6-739). TypeScript asks no question about it. */
+function attributeError({ file, at, says }: ImportFinding, attribute: string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  return {
+    code: "TSL-E014",
+    category: "error",
+    message: `Import attribute that Node does not take: "${at.text}" with ${attribute}. Node loads nothing of this file: ${says}.`,
+    span: positionSpan({ fileName: file, pos: at.pos, end: at.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint: "Leave the attribute out.",
+  }
+}
+
 /** TSL-E011 at a name that a file without import and export declares and another file shares (T-P6-563). */
 function sharedNameError({ file, name, pos, end, declaredIn, also }: SharedName, shown: (path: string) => string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   const what = also === undefined
@@ -727,7 +738,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...uncheckedSources,
         ...twoPathErrors(program, tsconfig, repoRoot),
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
-        ...findings.filter(({ differs }) => differs).map((finding) => otherFileError(finding, shown, program, tsconfig, repoRoot)),
+        ...findings.filter(({ differs }) => differs).map((finding) => finding.attribute === undefined ? otherFileError(finding, shown, program, tsconfig, repoRoot) : attributeError(finding, finding.attribute, program, tsconfig, repoRoot)),
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
         // What TypeScript reports is refused with its own words.
         ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),

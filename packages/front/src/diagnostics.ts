@@ -69,6 +69,11 @@ export const CODES = {
     title: "Silenced error that the program runs into",
     hint: "Repair what TypeScript reports without the comment.",
   },
+  "TSL-E014": {
+    block: "loader",
+    title: "Import attribute that Node does not take",
+    hint: "Leave the attribute out.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

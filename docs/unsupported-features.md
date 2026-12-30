@@ -171,6 +171,18 @@ export const f = (): string =>
 export const v = 1
 ```
 
+### TSL-E014: Import attribute that Node does not take
+
+Instead: Leave the attribute out.
+
+```ts
+// a.ts
+import { v } from "./b.ts" with { type: "json" }
+export function g(): number { return v }
+// b.ts
+export const v = 1
+```
+
 ## Types
 
 ### TSL-E100: A value typed `any` cannot be verified

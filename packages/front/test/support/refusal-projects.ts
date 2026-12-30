@@ -30,6 +30,7 @@ export const REFUSAL_PROJECTS: Readonly<Record<string, RefusalProject>> = {
   "TSL-E011": { files: { "g.ts": "const v = 1\n", "a.ts": "export function f(): number { return v }\n" }, options: { module: "esnext", moduleResolution: "bundler" } },
   "TSL-E012": { files: { "a.ts": "export function net(): number {\n  const price = {\n    net: 1,\n    // @ts-ignore TypeScript reports the second name. JavaScript drops the first value without a word.\n    net: 2,\n  }\n  return price.net\n}\n" } },
   "TSL-E013": { files: { "a.ts": 'import type { v } from "./b.ts"\nexport const f = (): string =>\n  // @ts-ignore TypeScript reports the use of v, which is not there when the program runs.\n  typeof v\n', "b.ts": "export const v = 1\n" } },
+  "TSL-E014": { files: { "a.ts": 'import { v } from "./b.ts" with { type: "json" }\nexport function g(): number { return v }\n', "b.ts": "export const v = 1\n" } },
   "TSL-E234": { files: { "a.ts": "export function f(o: { readonly a: number }): number { with (o) { return 1 } }\n" }, untyped: true },
   "TSL-E246": { files: { "a.ts": "export function f(xs: readonly number[]): number { return xs[0] }\n" }, options: { noUncheckedIndexedAccess: false } },
   "TSL-E248": { files: { "a.ts": `import { Session } from "node:inspector"\n${F}export const open = Session\n`, "n.d.ts": 'declare module "node:inspector" { export const Session: number }\n' }, also: ["TSL-E213"] },
