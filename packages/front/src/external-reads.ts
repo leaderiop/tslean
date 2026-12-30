@@ -17,8 +17,8 @@
  * `f() - f()` is 0 or NaN for every `f`, and `viaFn(Math.random)` is not. One call of it is modelled well, so it is not
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
- * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. */
-import { deeper, idName, initialisersIn, programTypeTable, pushAll, typeTable, walked, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable, type Walk } from "@ts-lean/tsir"
+ * tells apart no two values the model holds as one (T-P6-293): `f(0.25) - f(0.75)` is 0 for every Lean `f`. `MERGED_VALUES` lists them. */
+import { deeper, idName, initialisersIn, mergedValuesInWords, programTypeTable, pushAll, typeTable, walked, walkExpr, walkStmts, type Assumption, type DeclId, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor, type TypeTable, type Walk } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import { callbackArguments, declsOf, furtherByLibrary } from "./callback-arguments.ts"
 import type { LateRefusal } from "./lower/module.ts"
@@ -376,7 +376,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         n += 1
         const key = callKey(scope.owner, span)
         stated.add(key)
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call${more}${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (${mergedValuesInWords()}), breaks every claim about this call${more}${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand

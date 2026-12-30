@@ -93,7 +93,7 @@ describe("functions a declaration is given (T-P6-91)", () => {
     expect(own.map((a) => [a.id, a.k, source.slice(a.span.start, a.span.end)])).toEqual(expected.map(([at], i) => [`a:function-input.${name}.${i + 1}`, "external", at]))
     own.forEach((a, i) => {
       expect(a.note).toContain(expected[i]![1])
-      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one \(two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function\), breaks every claim about this call(; its type shows [^;]*)?$/)
+      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one \(two fractions, 0 and -0, [^;]*, the text of a function, [^;]*, as two bigints\), breaks every claim about this call(; its type shows [^;]*)?$/)
       // T-P6-303: `s.replace("a", f)` gives `f` the match, its position and the text.
       expect(a.note.includes("; its type shows 1 parameter and the call may give more: it is assumed to read none of the arguments past them")).toBe(name === "viaReplace")
     })

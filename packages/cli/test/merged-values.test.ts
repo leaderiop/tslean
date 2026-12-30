@@ -1,0 +1,140 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { beforeAll, describe, expect, it } from "vitest"
+import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import type { Report } from "./support/verify-run.ts"
+
+/* T-P6-694: an accepted program can hand two values that the model holds as one to a function from outside, which tells them apart.
+ * Lean proves that it cannot. So each such pair is named in the assumption of the call (`MERGED_VALUES`), and each row here has both
+ * halves: Node answers `false`, and Lean proves that the answer is never `false`. The pairs of `APART` are two values in Lean too. */
+
+removeScratch()
+
+interface Pair {
+  readonly type: string
+  readonly one: string
+  readonly two: string
+}
+
+/** What the parameters of a row are beside the function: in TypeScript, as arguments in Node, and as binders and arguments in Lean. */
+interface Given {
+  readonly params: string
+  readonly node: readonly unknown[]
+  readonly binders: string
+  readonly lean: string
+}
+const RECORD: Omit<Given, "node"> = { params: "x: One, ", binders: "(x : Record_One) ", lean: "x " }
+
+/** The program of a row calls `f` with `one` and with `two`; `f` answers with what `tells` says of its arguments. `param`: how the type of `f` writes its parameter. */
+const MERGED: Readonly<Record<MergedValue, Pair & { readonly tells: (...given: never[]) => boolean; readonly param?: string; readonly given?: Given }>> = {
+  fractions: { type: "number", one: "0.1", two: "0.2", tells: (v) => v === 0.1 },
+  zeros: { type: "number", one: "0", two: "-0", tells: (v) => Object.is(v, 0) },
+  keyOrder: { type: "Two", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }", tells: (v) => Object.keys(v)[0] === "a" },
+  undefinedKey: { type: "Opt", one: "{ a: undefined }", two: "{}", tells: (v) => "a" in (v as object) },
+  furtherKey: { type: "One", one: "wide", two: "{ a: 1 }", tells: (v) => "c" in (v as object) },
+  definedAs: { type: "One", one: "x", two: "{ a: x.a }", tells: (v) => Object.keys(v).length === 0, given: { ...RECORD, node: [Object.defineProperty({}, "a", { value: 1 })] } },
+  frozen: { type: "One", one: "x", two: "{ a: x.a }", tells: (v) => Object.isFrozen(v), given: { ...RECORD, node: [Object.freeze({ a: 1 })] } },
+  madeBy: { type: "One", one: "made()", two: "{ a: 1 }", tells: (v) => (v as object).constructor !== Object },
+  objectIdentity: { type: "readonly number[]", one: "list", two: "[1]", tells: first() },
+  functionIdentity: { type: "F", one: "inc", two: "same", tells: first() },
+  functionText: { type: "F", one: "inc", two: "same", tells: (v) => String(v).includes("n + 1") },
+  functionName: { type: "F", one: "inc", two: "same", tells: (v) => (v as () => void).name === "inc" },
+  functionLength: { type: "F", one: "always", two: "asked", tells: (v) => (v as () => void).length === 0 },
+  missingArgument: { type: "number | undefined", param: "v?: number", one: "", two: "undefined", tells: (...given) => given.length === 0 },
+  hole: { type: "Holes", one: "xs", two: "[...xs]", tells: (v) => !(0 in (v as object)), given: { params: "xs: Holes, ", node: [new Array(1)], binders: "(xs : List (Option JsNum)) ", lean: "xs " } },
+  unknownOther: { type: "unknown", one: "u", two: "v", tells: (v) => v === 1n, given: { params: "u: unknown, v: unknown, ", node: [1n, 2n], binders: "", lean: "(.other .bigint) (.other .bigint) " } },
+}
+
+/** Is it the value of the first call? */
+function first(): (x: unknown) => boolean {
+  const seen: unknown[] = []
+  return (x) => (seen.length === 0 && seen.push(x), seen[0] === x)
+}
+
+const APART: Readonly<Record<string, Pair>> = {
+  nil: { type: "number | null | undefined", one: "null", two: "undefined" },
+  nil_field: { type: "Nil", one: "{ a: null }", two: "{ a: undefined }" },
+  unknown_nil: { type: "unknown", one: "null", two: "undefined" },
+  tag: { type: "Tagged", one: '{ kind: "a", n: 1 }', two: '{ kind: "b", n: 1 }' },
+  order_of_a_map: { type: "ReadonlyMap<string, number>", one: 'new Map([["a", 1], ["b", 2]])', two: 'new Map([["b", 2], ["a", 1]])' },
+  order_of_a_set: { type: "ReadonlySet<string>", one: 'new Set(["a", "b"])', two: 'new Set(["b", "a"])' },
+  order_of_a_dictionary: { type: "Readonly<Record<string, number>>", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }" },
+  half_a_pair: { type: "string", one: '"\\uD800"', two: '"\\uD801"' },
+}
+
+const merged = Object.entries(MERGED)
+const apart = Object.entries(APART)
+const TS = `export interface One { readonly a: number }
+export interface Two { readonly a: number; readonly b: number }
+export interface Opt { readonly a?: number | undefined }
+export interface Nil { readonly a: number | null | undefined }
+export type Tagged = { readonly kind: "a"; readonly n: number } | { readonly kind: "b"; readonly n: number }
+export type F = (n: number) => number
+export type Holes = readonly (number | undefined)[]
+export class Made { readonly a: number; constructor(a: number) { this.a = a } }
+const wide = { a: 1, c: 3 }
+const list: readonly number[] = [1]
+const inc: F = (n) => n + 1
+const same: F = (m) => m + 1
+const always: F = () => 1
+const asked: F = (_n) => 1
+function made(): One { return new Made(1) }
+${merged.map(([name, p]) => `export function ${name}(${p.given?.params ?? ""}f: (${p.param ?? `v: ${p.type}`}) => number): boolean { return f(${p.one}) === f(${p.two}) }`).join("\n")}
+${apart.map(([name, p]) => `export const ${name}1 = (): ${p.type} => (${p.one})\nexport const ${name}2 = (): ${p.type} => (${p.two})`).join("\n")}
+`
+
+const PROOFS = `import TsLeanProject
+open TsLean TsLeanProject TsLeanProject.A
+namespace HidProofs
+theorem eq_self {ε : Type} (v : JsNum) (h : v ≠ .nan) : (JsNum.strictEq v v : JsResult ε Bool).run ≠ some (.ok false) := by
+  cases v <;> first | exact absurd rfl h | (intro h; simp [JsNum.strictEq, failModel] at h; try cases h)
+theorem twice {ε : Type} (x : JsResult ε JsNum) (hx : x.run ≠ some (.ok .nan)) :
+    (x >>= fun a => x >>= fun b => JsNum.strictEq a b : JsResult ε Bool).run ≠ some (.ok false) := by
+  rcases x with _ | (_ | v)
+  · intro h; cases h
+  · intro h; cases h
+  · exact eq_self v fun e => hx (by rw [e]; rfl)
+${merged.map(([name, p]) => `theorem ${name} ${p.given?.binders ?? ""}(f) (h : ∀ v, (f v).run ≠ some (.ok .nan)) : (A.${name} (ε := Empty) ${p.given?.lean ?? ""}f).run ≠ some (.ok false) := twice (f _) (h _)`).join("\n")}
+${apart.map(([name]) => `theorem ${name} : A.${name}1 (ε := Empty) ≠ A.${name}2 := by intro h; cases h`).join("\n")}
+end HidProofs
+`
+
+let report: Report
+let printed = ""
+let node: Readonly<Record<string, (...given: readonly unknown[]) => boolean>>
+beforeAll(async () => {
+  const dir = tempDir("tsl-merged-")
+  const proofDir = join(dir, "proofs")
+  mkdirSync(proofDir)
+  writeFileSync(join(proofDir, "HidProofs.lean"), PROOFS)
+  const project = tsProject({ "a.ts": TS })
+  const out = join(dir, "report.json")
+  const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
+  printed = run.stdout
+  report = JSON.parse(readFileSync(out, "utf8")) as Report
+  node = await import(pathToFileURL(join(project, "a.ts")).href)
+}, 600000)
+
+const theorem = (name: string) => report.theorems.find((t) => t.name === `HidProofs.${name}`)
+
+describe("values that the model holds as one", () => {
+  it.each(merged)("%s: Node tells them apart, Lean proves that nobody can, and the assumption of the call names them", (name, pair) => {
+    expect(node[name]!(...(pair.given?.node ?? []), (...given: never[]) => (pair.tells(...given) ? 1 : 0))).toBe(false)
+    expect(theorem(name)?.status, printed.slice(0, 3000)).toBe("PROVEN")
+    const assumed = report.assumptions.filter((a) => a.id.startsWith(`a:function-input.${name}.`))
+    expect(assumed).toHaveLength(2)
+    for (const a of assumed) {
+      expect(theorem(name)!.assumptions).toContain(a.id)
+      expect(JSON.stringify(a)).toContain(MERGED_VALUES[name as MergedValue])
+    }
+  })
+  it("each has words of its own", () => {
+    expect(new Set(Object.values(MERGED_VALUES)).size).toBe(merged.length)
+  })
+  it.each(apart)("%s: two values in Lean too", (name) => {
+    expect(theorem(name)?.status, printed.slice(0, 3000)).toBe("PROVEN")
+  })
+})

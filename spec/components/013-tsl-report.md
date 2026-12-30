@@ -1010,7 +1010,13 @@ code outside the program can, and so can a Layer (EL-COMP-011 §5). One call is
 modelled as it is, so the declaration is not refused: each call relies on the
 function, and the register says so. The front end records one `external`
 assumption, `a:function-input.<name>.<n>`, at each call in the declaration
-`<name>` (`functionInputAssumptions`, `packages/front/src/external-reads.ts`):
+`<name>` (`functionInputAssumptions`, `packages/front/src/external-reads.ts`).
+Its text also names the values that Node tells apart and the model holds as one,
+for a function that tells two of them apart breaks the claim: `f(ab()) === f(ba())`
+is never `false` in Lean, and is `false` in Node for an `f` that reads the order of
+the keys. `MERGED_VALUES` (`packages/tsir/src/merged-values.ts`) is the one list
+(T-P6-694), and each entry is run in Node and in Lean. The list comes from a search
+and is no proof that the model merges nothing else. The entries:
 
 | The call | Entry |
 | --- | --- |
