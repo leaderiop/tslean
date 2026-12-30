@@ -3,9 +3,9 @@ id: T-P6-727
 title: "Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T22:35Z
 size: S
 priority: critical-path
 depends_on: [T-P6-723]
@@ -19,6 +19,8 @@ touches:
   - "tests/gate-together.test.ts"
   - "tests/support/gate-world.ts"
   - ".plan/PROTOCOL.md"
+  - ".plan/LANDED-BEFORE.md"
+  - ".plan/README.md"
 kpis: []
 adrs: []
 evidence: []
@@ -68,3 +70,6 @@ So that nobody answers it by habit:
 - [ ] A row: a written answer about main does not cover what the round itself takes away.
 - [ ] A row: what the round takes away stands first, apart from what main had lost.
 - [ ] The case of 2026-12-30, replayed in a worktree of its own without its checks: the time until the answer, and how many lines are left in each part.
+
+### 2026-12-30T22:35Z · obj-O7-rev-421 · todo → in-progress
+- Written on top of T-P6-723, branch tsl/T-P6-727. The written answers get a file of their own, .plan/LANDED-BEFORE.md.
