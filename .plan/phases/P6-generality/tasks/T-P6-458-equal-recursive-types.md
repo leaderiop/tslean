@@ -217,3 +217,9 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - **Limits:** the comparison of all statements of the proof library was not run after the moves. `apps/predicate-tree.ts#evalTreeDirect:rel-swap:ge->le:0` is killed by the nightly profile alone (T-P6-696).
 - **Recordings, regenerated artifacts, flakes, baseline-only:** those that the handoff names; no flakes.
 - **Valid for:** 12b69a0fe, and a move of it whose range-diff shows only "=" outside of generated files.
+
+### 2026-12-30T13:29Z · landing-2 · done → done, one commit after the review, and who read it
+
+- **After the `done`:** faf1a9c81, two source tests that were red on the join (`spread-calls`, `random-numbers`; found by a16a6959638695214, repaired by ae7abec53ee039d37). `same-calls.ts` uses `pushAll`, and the random test draws from `tests/support/random.ts`.
+- **Read by** a868d9042a7000864: yes to that commit and to the move from b8dc45699 to 22730e3c7, by reading; he ran nothing on that head.
+- **Made again on the join:** the recordings, the verify report and its digest, which the move had left as the base has them.
