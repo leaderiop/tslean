@@ -53,8 +53,8 @@ const TOOLS = [
 ]
 
 /**
- * A run with the tracer loads this by its path (`noteInto`). What it imports in turn, `packages/tsir` and the recorder of programs, it loads when the front end is opened, and no
- * program of these tests opens ours (T-P6-720). The second run in a view proves it: there these files are not.
+ * A run with the tracer loads this by its path (`noteInto`). What it imports in turn, `packages/tsir` and the recorder of programs, it loads when an extraction is noted. With `there` the
+ * programs of a test note none (T-P6-720), and the second run in a view proves it: there these files are not. A test that notes one has it in `reads`.
  */
 const RECORDER = "scripts/lib/extraction-recorder.mjs"
 
@@ -91,7 +91,8 @@ export const DECLARED = {
   },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
   "tests/test-reuse-modules.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
-  "tests/shadow-extractions.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
+  // Its stand-in for `extract.ts` hands each request to the notes, so the recorder runs, and loads packages/tsir.
+  "tests/shadow-extractions.test.ts": { reads: [...TOOLS, RECORDER], clock: true },
   // It traces a run of that test file, with the program that the file extracts.
   "tests/noted-extractions-traced.test.ts": { reads: [...TOOLS, "packages/smt/test/exponentiation.test.ts", "packages/translate/test/fixtures/exponentiation/", RECORDER], clock: true },
 }
