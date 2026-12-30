@@ -14,8 +14,9 @@ export const SOLVER_TIMEOUT_MS = 30_000
 // The per-test vitest timeout of a test that makes solver calls. Rule: the vitest timeout must exceed
 // SOLVER_TIMEOUT_MS times the number of solver calls the test makes at worst (the bound is per solver
 // call, not per test: one `solveQueries` can run havoc, exact and localization calls, one re-solving
-// replay up to REFINE_ROUNDS calls). The unit project's default of 30_000 ms (vitest.config.ts TIMEOUTS)
-// is NOT enough for a 30_000 ms bound: vitest's timeout would fire first and hide the `unknown`.
+// replay up to REFINE_ROUNDS calls). A default of 30_000 ms, as the unit project had, is
+// NOT enough for a 30_000 ms bound: vitest's timeout would fire first and hide the `unknown`. The default is 120_000 now
+// (vitest.config.ts TIMEOUTS), and these tests keep a bound of their own, so that no change of it reaches them.
 // 120_000 is 4 times the bound (spec + no-fail + two localization re-runs). A literal, not
 // `4 * SOLVER_TIMEOUT_MS`: lowering the bound for a mutation run (SOLVER_TIMEOUT_MS = 1) must leave vitest's
 // timeout alone, so the test fails on its own `unknown` assertion, not on a 4 ms vitest timeout.

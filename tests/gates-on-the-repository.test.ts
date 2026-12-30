@@ -35,7 +35,7 @@ describe("the test files", () => {
   it("are those of vitest.config.ts, each with the settings of its project", async () => {
     const files = await testFiles(REPO)
     expect(files.size).toBeGreaterThan(700)
-    expect(files.get("tests/test-record.test.ts")).toMatchObject({ isolate: false, pool: "forks", testTimeout: 30_000, hookTimeout: 30_000 })
+    expect(files.get("tests/test-record.test.ts")).toMatchObject({ isolate: false, pool: "forks", testTimeout: 120_000, hookTimeout: 30_000 })
     expect(files.get("tests/test-record.test.ts")).not.toHaveProperty("tags")
     expect(files.get("features/authorization.steps.test.ts")).toHaveProperty("tags")
     expect([...files.keys()].filter((file) => file.includes("node_modules"))).toEqual([])

@@ -734,12 +734,15 @@ export const PROJECT_DEFINITIONS = [
  *              second vitest project running beside it; two reviewer full-check runs saw 6.8 to 9.7 s (cold cache,
  *              load 7-22, not reproducible warm). 30 s is >3x the worst observed value, equal to the other projects,
  *              and still bounds a real hang. (ts_lean_verify.feature carries its own `@timeout-900000`: ~25-45 s per Scenario.)
+ *
+ * T-P6-703: a test has 120 s in every project; a hook keeps its 30 s. A landing runs up to eight files at a time in each of several suites. There, at a load
+ * of 70 to 90, two tests that are green alone met their end at 30 s, and others without a bound of their own took more than 20 s.
  */
 export const TIMEOUTS = {
-  spawning: { testTimeout: 30_000, hookTimeout: 30_000 },
-  stress: { testTimeout: 30_000, hookTimeout: 30_000 },
-  unit: { testTimeout: 30_000, hookTimeout: 30_000 },
-  gherkin: { testTimeout: 30_000, hookTimeout: 30_000 },
+  spawning: { testTimeout: 120_000, hookTimeout: 30_000 },
+  stress: { testTimeout: 120_000, hookTimeout: 30_000 },
+  unit: { testTimeout: 120_000, hookTimeout: 30_000 },
+  gherkin: { testTimeout: 120_000, hookTimeout: 30_000 },
 } as const satisfies Record<(typeof PROJECT_DEFINITIONS)[number]["name"], { readonly testTimeout: number; readonly hookTimeout: number }>
 
 const workersOf = { spawning: spawnWorkers, stress: unitWorkers, unit: unitWorkers, gherkin: 1 } as const
