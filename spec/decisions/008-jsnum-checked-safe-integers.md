@@ -5,6 +5,8 @@
 > **Change:** CCR-EL-094, CCR-EL-117
 > **Planned change (CCR-EL-415):** [ADR-EL-019](./019-binary64-numbers.md) (Proposed) replaces this decision when T-P11-05 lands, only if the trial of T-P11-04 passes its stop rule. If it does not, this decision is narrowed to safe integers. Until then this text holds in full.
 
+> **Amended (2026-12-30, CCR-EL-683):** -0 is a value of its own, `negZero`. The paragraph below that folds it into `int 0`, the refusals that come from it, and the rejected alternative of a signed zero no longer hold; the operator tables are in [EL-COMP-006](../components/006-jsnum-semantics.md). `Math.atan2` stays opaque and `Object.is` on numbers stays refused.
+
 ## Context
 
 JavaScript `number` is IEEE-754 binary64, while the legacy model maps it to `Nat`. EV-04 demonstrated that this changes shipped-program behavior for negative values. Replacing `Nat` with an unbounded integer is still unsound for fractions, NaN, infinities, unsafe-integer rounding, truncated remainder, and division.

@@ -150,6 +150,7 @@ theorem renders_int (i : Int) (h : JsNum.safeInt i) : Renders (.int i) :=
 theorem renders_isSafeInt (b : JsNum) (h : b.isSafeInt) : Renders b := by
   cases b with
   | int i => exact renders_int i h
+  | negZero => exact ⟨"0", rfl⟩
   | _ => exact absurd h (by simp [JsNum.isSafeInt])
 
 theorem renders_nan : Renders .nan := ⟨"NaN", rfl⟩

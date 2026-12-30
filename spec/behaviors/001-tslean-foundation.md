@@ -49,7 +49,7 @@ their totality hypotheses), never catchable substitutes for exceptions.
 ```text
 REQUIREMENT: Numeric operations SHALL follow the operator tables of
   EL-COMP-006 exactly: checked safe-integer arithmetic, the
-  `unsafeNumber`/`nonIntegral`/`signOfZero` model failures, the folded zero,
+  `unsafeNumber`/`nonIntegral` model failures, the sign of a zero,
   and the displayed-value boundary.
 REQUIREMENT: Every committed grid row SHALL agree with the JavaScript result
   computed by Node at generation time.

@@ -2,7 +2,7 @@ import TsLean.Tests.Result
 import TsLean.Tests.GridNum
 import TsLean.Tests.GridString
 import TsLean.Tests.Array
-import TsLean.Tests.Carries
+import TsLean.Tests.MinusZero
 import TsLean.Tests.GridArray
 import TsLean.Tests.IndexSemantics
 import TsLean.Tests.GridNumBoundary

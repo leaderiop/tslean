@@ -162,9 +162,9 @@ describe("Math", () => {
     [2 ** 53, 0, "1"], [0.5, 0, "1"], [NaN, 0, "1"], [Infinity, 0, "1"], [0, 2 ** 53, "0"], [1, -3, "1"], [-1, -3, "-1"], [-1, -4, "1"], [1, 2 ** 60, "1"],
     [NaN, 2, "NaN"], [2, NaN, "NaN"], [NaN, NaN, "NaN"], [1, NaN, "NaN"], [0, -2, "Infinity"], [0, -4, "Infinity"],
     [2, Infinity, "Infinity"], [-2, Infinity, "Infinity"], [2, -Infinity, "0"], [1, Infinity, "NaN"], [-1, Infinity, "NaN"], [-1, -Infinity, "NaN"], [NaN, Infinity, "NaN"], [NaN, -Infinity, "NaN"], [NaN, 0.5, "NaN"], [0, Infinity, "0"], [0, -Infinity, "Infinity"],
-    [Infinity, 2, "Infinity"], [Infinity, -1, "0"], [-Infinity, 3, "-Infinity"], [-Infinity, 2, "Infinity"], [-Infinity, 2 ** 53, "Infinity"], [-Infinity, -3, "0"],
+    [Infinity, 2, "Infinity"], [Infinity, -1, "0"], [-Infinity, 3, "-Infinity"], [-Infinity, 2, "Infinity"], [-Infinity, 2 ** 53, "Infinity"], [-Infinity, -3, "-0"],
     [Infinity, Infinity, "Infinity"], [-Infinity, Infinity, "Infinity"], [Infinity, -Infinity, "0"], [-Infinity, -Infinity, "0"],
-    [1, 0.5, "1"], [-8, 0.5, "NaN"], [-1, 0.5, "NaN"],
+    [0, 0.5, "0"], [1, 0.5, "1"], [-8, 0.5, "NaN"], [-1, 0.5, "NaN"],
   ] as const)("Math.pow(%s, %s)", (a, b, expected) => {
     expect(lib("Math.pow", null, lit(a), lit(b))).toBe(expected)
   })
@@ -175,12 +175,12 @@ describe("Math", () => {
   })
   it.each([
     [2, -1, "`2 ** -1`"], [-3, -2, "`-3 ** -2`"], [0.5, 2, `\`${NF} ** 2\``], [0.5, Infinity, `\`${NF} ** Infinity\``], [2, 0.5, `\`2 ** ${NF}\``],
-    [0, 0.5, `\`0 ** ${NF}\``], [Infinity, 0.5, `\`Infinity ** ${NF}\``], [-Infinity, 0.5, `\`-Infinity ** ${NF}\``],
+    [Infinity, 0.5, `\`Infinity ** ${NF}\``], [-Infinity, 0.5, `\`-Infinity ** ${NF}\``],
   ] as const)("Math.pow(%s, %s) is a fraction or an erased value (nonIntegral)", (a, b, what) => {
     expect(lib("Math.pow", null, lit(a), lit(b))).toBe(fails(what, "nonIntegral", false))
   })
-  it.each([[0, -1, "`0 ** -1`"], [0, -3, "`0 ** -3`"]] as const)("Math.pow(%s, %s) depends on the folded zero's sign", (a, b, what) => {
-    expect(lib("Math.pow", null, lit(a), lit(b))).toBe(fails(what, "signOfZero", false))
+  it.each([[0, -1, "Infinity"], [0, -3, "Infinity"], [-0, -3, "-Infinity"], [-0, -2, "Infinity"], [-0, 3, "-0"], [-0, 2, "0"]] as const)("Math.pow(%s, %s) has the sign of the zero", (a, b, value) => {
+    expect(lib("Math.pow", null, lit(a), lit(b))).toBe(value)
   })
   it.each([
     ["Math.max", [1, 3, 2], "3"], ["Math.min", [1, 3, 2], "1"], ["Math.max", [], "-Infinity"], ["Math.min", [], "Infinity"],
@@ -188,6 +188,9 @@ describe("Math", () => {
     ["Math.max", [-Infinity, 1], "1"], ["Math.max", [1, -Infinity], "1"], ["Math.min", [1, -Infinity], "-Infinity"], ["Math.min", [-Infinity, 1], "-Infinity"],
     ["Math.min", [Infinity, 1], "1"], ["Math.min", [1, Infinity], "1"], ["Math.max", [2, 2], "2"], ["Math.max", [-Infinity, -Infinity], "-Infinity"],
     ["Math.min", [Infinity, Infinity], "Infinity"], ["Math.max", [-5, -7], "-5"], ["Math.min", [-5, -7], "-7"], ["Math.min", [3, 2, 4], "2"],
+    // -0 is below 0, in either order; `Math.abs` has no -0, `Math.sign` keeps it.
+    ["Math.max", [0, -0], "0"], ["Math.max", [-0, 0], "0"], ["Math.max", [-0, -0], "-0"], ["Math.min", [0, -0], "-0"], ["Math.min", [-0, 0], "-0"], ["Math.min", [0, 0], "0"],
+    ["Math.max", [-0, -1], "-0"], ["Math.min", [-0, 1], "-0"], ["Math.abs", [-0], "0"], ["Math.sign", [-0], "-0"], ["Math.sign", [0], "0"],
   ] as const)("%s(%j)", (form, xs, expected) => {
     expect(lib(form, null, ...xs.map((x) => lit(x)))).toBe(expected)
   })
@@ -204,6 +207,8 @@ describe("sets and maps", () => {
     ["new Set()", libCall("Set.new", null), "Set[]"],
     ["duplicates", set(lit(1), lit(1), lit(2)), "Set[1, 2]"],
     ["NaN twice (SameValueZero)", set(lit(NaN), lit(NaN)), "Set[NaN]"],
+    ["-0 as 0", set(lit(-0), lit(0)), "Set[0]"],
+    ["-0 as a key and as a value", libCall("Map.new:entries", null, arrayOf(arrayOf(lit(-0), lit(-0)))), "Map[0 => -0]"],
     ["strings", set(lit("a"), lit("a"), lit("b")), 'Set["a", "b"]'],
     ["booleans", set(lit(true), lit(true), lit(false)), "Set[true, false]"],
     ["arrays are not keys", set(arrayOf(lit(1)), arrayOf(lit(1))), "Set[[1], [1]]"],
@@ -341,14 +346,14 @@ describe("strings", () => {
 describe("the global forms over the grid of scripts/grids/globals.mjs", async () => {
   const grid = ((await import(new URL("../../../scripts/grids/globals.mjs", import.meta.url).href)) as { generate(): { guards: string[] } }).generate().guards
   const UNITS = String.raw`\(JsString\.ofUnits #\[([0-9, ]*)\]\)`
-  const NUM = String.raw`(\.nan|\.posInf|\.negInf|\(\.frac ⟨(?:true|false), \d+, \d+⟩\)|\(\.int \(?-?[0-9]+\)?\))`
+  const NUM = String.raw`(\.nan|\.negZero|\.posInf|\.negInf|\(\.frac ⟨(?:true|false), \d+, \d+⟩\)|\(\.int \(?-?[0-9]+\)?\))`
   const decode = (body: string): string => (body.trim() === "" ? "" : String.fromCharCode(...body.split(",").map(Number)))
   /** A Lean `JsNum` literal of the grid as the run's `show` writes it. */
   const fraction = (t: string): string | undefined => {
     const f = /^\(\.frac ⟨(true|false), (\d+), (\d+)⟩\)$/.exec(t)
     return f === null ? undefined : String((f[1] === "true" ? -1 : 1) * (Number(2n * BigInt(f[2]!) + 1n) * 2 ** -Number(f[3]) / 2))
   }
-  const leanNum = (t: string): string => fraction(t) ?? ({ ".nan": "NaN", ".posInf": "Infinity", ".negInf": "-Infinity" })[t] ?? /-?[0-9]+/.exec(t)![0]
+  const leanNum = (t: string): string => fraction(t) ?? ({ ".nan": "NaN", ".negZero": "-0", ".posInf": "Infinity", ".negInf": "-Infinity" })[t] ?? /-?[0-9]+/.exec(t)![0]
   /** A grid expectation (`some (.ok x)` or `some (.error (.model .r))`) as `show(x)` or `fail:r`. */
   function expectation(t: string): string {
     const failure = /^some \(\.error \(\.model \.(\w+)\)\)$/.exec(t)
@@ -361,7 +366,7 @@ describe("the global forms over the grid of scripts/grids/globals.mjs", async ()
   const node = (v: number | string | boolean): string =>
     typeof v !== "number" ? (typeof v === "string" ? JSON.stringify(v) : String(v))
       : Number.isNaN(v) ? "NaN" : v === Infinity ? "Infinity" : v === -Infinity ? "-Infinity" : !Number.isInteger(v) ? String(v)
-        : Number.isSafeInteger(v) ? String(v === 0 ? 0 : v) : "fail:unsafeNumber"
+        : Number.isSafeInteger(v) ? (Object.is(v, -0) ? "-0" : String(v)) : "fail:unsafeNumber"
   /** The run's outcome in the same vocabulary (a model failure by its reason; anything else verbatim). */
   function run(e: TsirExpr): string {
     const shown = outcome(e)

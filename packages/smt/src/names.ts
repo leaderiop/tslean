@@ -5,7 +5,7 @@
  * - **Internal** symbols it chooses itself: the prelude (`JsNum`, `fint`,
  *   `fpart`, `wf`, `ordLt`, `numAdd`, …), `result`, `bound-exceeded`,
  *   `model-fail`, `model-escape`, the havoc functions (`hv_add`, `hv_fdiv`,
- *   …) and its own fresh constants (`g_<n>`, `iter_<n>`, `hv_div0_<n>`).
+ *   …) and its own fresh constants (`g_<n>`, `iter_<n>`).
  *   Every one is a *simple* symbol over `[A-Za-z0-9_-]`; the fresh ones
  *   carry the encoder's unique counter, so they are distinct among
  *   themselves.

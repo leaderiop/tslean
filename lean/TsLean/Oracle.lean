@@ -71,16 +71,16 @@ def malformed {α : Type} (expected : String) (v : TslValue) : Except DecodeErro
 its value. -/
 def encNum : JsNum → TslValue
   | .int i => .int i
+  | .negZero => .negZero
   | .frac v => .frac v
   | .nan => .nan
   | .posInf => .posInf
   | .negInf => .negInf
 
-/-- Captured number → `JsNum`. `-0` folds to `int 0` (EL-COMP-006 §2); a
-fraction keeps its value (EL-COMP-006 §1). -/
+/-- Captured number → `JsNum`: each value of its own, -0 too (EL-COMP-006 §1, §2). -/
 def decNum : Dec JsNum
   | .int i => .ok (.int i)
-  | .negZero => .ok (.int 0)
+  | .negZero => .ok .negZero
   | .frac v => .ok (.frac v)
   | .nan => .ok .nan
   | .posInf => .ok .posInf
@@ -132,11 +132,10 @@ def decLitBool (lit : Bool) : Dec Bool := fun v => do
   let b ← decBool v
   if b == lit then .ok b else malformed s!"the literal {lit}" v
 
-/-- A number literal type: `lit` is the literal's model image; a `frac`
-literal accepts any fraction (both are `.frac` in the model). -/
+/-- A number literal type: `lit` is the literal's model image. For TypeScript -0 has the type `0` too. -/
 def decLitNum (lit : JsNum) : Dec JsNum := fun v => do
   let n ← decNum v
-  if n == lit then .ok n else malformed "the number literal" v
+  if n == lit || (n == .negZero && lit == .int 0) then .ok n else malformed "the number literal" v
 
 /-- An uninterpreted value (`lib`/`opaque` TSIR types are `TslValue` in the
 model): passed through unchanged. -/
@@ -206,7 +205,9 @@ inductive KeyKind where
   | boolIn (members : List Bool)
   deriving Repr
 
+/-- No `Map` or `Set` of JavaScript holds the key -0: it is made 0 when it comes in. -/
 def keyAdmits : KeyKind → JsKey → Bool
+  | _, .num .negZero => false
   | .any, _ => true
   | .num, .num _ => true
   | .str, .str _ => true
@@ -446,7 +447,6 @@ inductive Outcome where
 def modelErrorName : ModelError → String
   | .unsafeNumber => "unsafeNumber"
   | .nonIntegral => "nonIntegral"
-  | .signOfZero => "signOfZero"
   | .unsupported => "unsupported"
 
 /-- Classify one run of a translated computation. `reachesExternal` is the
@@ -489,10 +489,10 @@ def textDigest (h : UInt32) (text : JsString) : UInt32 :=
   text.units.foldl (fun h unit => mix h unit.toUInt32) (mix h text.units.size.toUInt32)
 
 /-- The number of `v` after what gave `h` (T-P6-610): the same arithmetic as `digest` of `packages/drt/src/handed.ts`. It keeps apart
-what the model does: not the zeros, or a field that is absent and one that holds `undefined`. -/
+what the model does: not a field that is absent and one that holds `undefined`. -/
 partial def digest (h : UInt32) : TslValue → UInt32
   | .int digits => textDigest (mix h 1) (JsString.ofString (toString digits))
-  | .negZero => textDigest (mix h 1) (JsString.ofString "0")
+  | .negZero => mix h 19
   | .frac f => textDigest (mix h 2) (JsString.ofString (TslValue.fractionText f))
   | .nan => mix h 3
   | .posInf => mix h 4

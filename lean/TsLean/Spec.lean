@@ -27,7 +27,7 @@ proof machinery moves (EV-12, EV-21, R-1).
   T-P2-44): `tsl_vcgen` steps over `JsNum.lt/le/gt/ge/strictEq/neg/mod` on
   `int` operands; over `JsNum.div/floorDiv/truncDiv/pow` on `int` operands
   with an exact `if`-form precondition that states every row (the
-  `unsafeNumber`, `signOfZero` and `unsupported` failures, `0 / 0 = NaN`, a
+  `unsafeNumber` and `unsupported` failures, `0 / 0 = NaN`, a
   `frac` quotient); and over `JsNum.add/sub/mul` on `int` operands under the
   EL-COMP-006 §3 safety premises, which it leaves as named goals `hi`, `hj`,
   `hij`. Operands the generator introduced as local definitions are matched
@@ -260,27 +260,27 @@ every magnitude). -/
   Triple.pure (m := JsResult ε) _ SPred.entails.rfl
 
 /-- JS `i === j` on integral Numbers (ECMA-262 §13.11; EL-COMP-006 §4):
-mathematical equality (the two zeros are one `int 0`, §2). -/
+mathematical equality. -/
 @[tsl_spec] theorem strictEq_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
     ⦃Q.1 (decide (i = j))⦄ (strictEq (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
   Triple.pure (m := JsResult ε) _ SPred.entails.rfl
 
 /-- JS unary `-i` on an integral Number (ECMA-262 §13.5.5; EL-COMP-006 §3):
-exact at every magnitude; `-0` folds to `int 0` (§2). -/
+exact at every magnitude, and `-0` of 0 (§2). -/
 @[tsl_spec] theorem neg_int_spec {Q : PostCond JsNum (ResultShape ε)} (i : Int) :
-    ⦃Q.1 (.int (-i))⦄ (neg (.int i) : JsResult ε JsNum) ⦃Q⦄ :=
+    ⦃Q.1 (if i = 0 then .negZero else .int (-i))⦄ (neg (.int i) : JsResult ε JsNum) ⦃Q⦄ :=
   Triple.pure (m := JsResult ε) _ SPred.entails.rfl
 
 /-- JS `i % j` on integral Numbers (ECMA-262 §13.7; EL-COMP-006 §3): the
 truncated remainder, exact at every magnitude; a zero divisor gives `NaN`. -/
 @[tsl_spec] theorem mod_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
-    ⦃Q.1 (if j = 0 then .nan else .int (Int.tmod i j))⦄
+    ⦃Q.1 (if j = 0 then .nan else signed (decide (i < 0)) (Int.tmod i j))⦄
       (mod (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   by_cases h : j = 0
   · subst h
     rw [ite_eq_left rfl]
     exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
-  · rw [ite_eq_right h, mod_int h]
+  · rw [ite_eq_right h, show (mod (.int i) (.int j) : JsResult ε JsNum) = pure (signed (decide (i < 0)) (Int.tmod i j)) by simp only [mod]; rw [ite_eq_right h]]
     exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
 
 /-- JS `i + j` on safe integers (ECMA-262 §13.8.1; EL-COMP-006 §1, §3): the
@@ -304,9 +304,9 @@ the named safety premises; see `sub_int_exact` for the unsafe row. -/
 /-- JS `i * j` on safe integers (ECMA-262 §13.7; EL-COMP-006 §1, §3), under
 the named safety premises; see `mul_int_exact` for the unsafe row. -/
 @[tsl_spec] theorem mul_int_spec {Q : PostCond JsNum (ResultShape ε)} {i j : Int}
-    (hi : safeInt i) (hj : safeInt j) (hij : safeInt (i * j)) :
+    (hi : safeInt i) (hj : safeInt j) (hij : safeInt (i * j)) (hz : i * j ≠ 0 ∨ (0 ≤ i ∧ 0 ≤ j)) :
     ⦃Q.1 (.int (i * j))⦄ (mul (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
-  rw [mul_int_safe hi hj hij]
+  rw [mul_int_safe hi hj hij hz]
   exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
 
 /-- JS `i + j` on integral Numbers, every row (ECMA-262 §13.8.1; EL-COMP-006
@@ -333,36 +333,31 @@ theorem sub_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
   by_cases h : safeInt i ∧ safeInt j ∧ safeInt (i - j)
   · rw [ite_eq_left h]
     exact sub_int_spec h.1 h.2.1 h.2.2
-  · rw [ite_eq_right h, show (sub (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
-      have h' : ¬(safeInt i ∧ safeInt (-j) ∧ safeInt (i + -j)) := by
-        simp only [safeInt, MAX_SAFE] at h ⊢
-        omega
-      show add (.int i) (.int (-j)) = _
-      simp only [add, ite_eq_right h']]
+  · rw [ite_eq_right h, sub_int_unsafe h]
     exact failModel_spec _
 
 /-- JS `i * j` on integral Numbers, every row (ECMA-262 §13.7; EL-COMP-006
 §1, §3): the exact product when the operands and the product are safe, the
 model failure `unsafeNumber` otherwise. -/
 theorem mul_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
-    ⦃if safeInt i ∧ safeInt j ∧ safeInt (i * j) then Q.1 (.int (i * j))
+    ⦃if safeInt i ∧ safeInt j ∧ safeInt (i * j) then Q.1 (signed (decide (i < 0 ∨ j < 0)) (i * j))
       else Q.2.1 (.model .unsafeNumber)⦄ (mul (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   by_cases h : safeInt i ∧ safeInt j ∧ safeInt (i * j)
-  · rw [ite_eq_left h]
-    exact mul_int_spec h.1 h.2.1 h.2.2
+  · rw [ite_eq_left h, show (mul (.int i) (.int j) : JsResult ε JsNum) = pure (signed (decide (i < 0 ∨ j < 0)) (i * j)) by simp only [mul, ite_eq_left h]]
+    exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
   · rw [ite_eq_right h, show (mul (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
       simp only [mul, ite_eq_right h]]
     exact failModel_spec _
 
 /-- JS `i / j` on integral Numbers, every row (ECMA-262 §13.8.3; EL-COMP-006
 §1, §2, §3), no premise: an unsafe operand fails `unsafeNumber` (JavaScript
-rounds the quotient); a zero divisor gives `NaN` for `0 / 0` and fails
-`signOfZero` otherwise (the folded zero's sign decides `±Infinity`); an exact
+rounds the quotient); a zero divisor gives `NaN` for `0 / 0` and the
+infinity with the sign of `i` otherwise; an exact
 quotient is `Int.tdiv`, anything else is `frac`. -/
 @[tsl_spec] theorem div_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
     ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
-      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
-      else if j ∣ i then Q.1 (.int (Int.tdiv i j))
+      else if j = 0 then (if i = 0 then Q.1 .nan else if 0 < i then Q.1 .posInf else Q.1 .negInf)
+      else if j ∣ i then Q.1 (signed (decide (j < 0)) (Int.tdiv i j))
       else Q.1 (ofRatio (decide (i < 0) != decide (j < 0)) i.natAbs j.natAbs)⦄ (div (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   simp only [div]
   repeat' (first
@@ -376,8 +371,8 @@ no premise: the `div` rows for an unsafe operand and a zero divisor, and the
 floor of the exact quotient (`Int.fdiv`) otherwise. -/
 @[tsl_spec] theorem floorDiv_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
     ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
-      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
-      else Q.1 (.int (Int.fdiv i j))⦄ (floorDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+      else if j = 0 then (if i = 0 then Q.1 .nan else if 0 < i then Q.1 .posInf else Q.1 .negInf)
+      else Q.1 (signed (decide (i = 0 ∧ j < 0)) (Int.fdiv i j))⦄ (floorDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   simp only [floorDiv]
   repeat' (first
     | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
@@ -390,8 +385,8 @@ no premise: the `div` rows for an unsafe operand and a zero divisor, and the
 exact quotient truncated toward zero (`Int.tdiv`) otherwise. -/
 @[tsl_spec] theorem truncDiv_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
     ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
-      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
-      else Q.1 (.int (Int.tdiv i j))⦄ (truncDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+      else if j = 0 then (if i = 0 then Q.1 .nan else if 0 < i then Q.1 .posInf else Q.1 .negInf)
+      else Q.1 (signed (decide (i < 0 ∨ j < 0) && !decide (i < 0 ∧ j < 0)) (Int.tdiv i j))⦄ (truncDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   simp only [truncDiv]
   repeat' (first
     | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
@@ -402,8 +397,7 @@ exact quotient truncated toward zero (`Int.tdiv`) otherwise. -/
 /-- JS `i ** j` / `Math.pow(i, j)` on integral Numbers, every row (ECMA-262
 §6.1.6.1.3; EL-COMP-006 §3), no premise: a zero exponent is `1`, `1 ** j = 1`,
 `(-1) ** j` by the parity of `j`; a zero base is `0` under a positive exponent,
-`posInf` under a negative even one and fails `signOfZero` under a negative odd
-one (the folded zero's sign decides); any other base under a negative exponent
+`posInf` under a negative one; any other base under a negative exponent
 fails `nonIntegral` (a fraction); a safe base under an exponent below 53 with a
 safe exact power is that power; every other row fails `unsupported`. -/
 @[tsl_spec] theorem pow_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
@@ -411,7 +405,7 @@ safe exact power is that power; every other row fails `unsupported`. -/
       else if i = 1 then Q.1 (.int 1)
       else if i = -1 then Q.1 (.int (if j % 2 = 0 then 1 else -1))
       else if i = 0 then
-        (if 0 < j then Q.1 (.int 0) else if j % 2 = 0 then Q.1 .posInf else Q.2.1 (.model .signOfZero))
+        (if 0 < j then Q.1 (.int 0) else Q.1 .posInf)
       else if j < 0 then Q.2.1 (.model .nonIntegral)
       else if safeInt i ∧ j < 53 then
         (if safeInt (Int.pow i j.toNat) then Q.1 (.int (Int.pow i j.toNat))

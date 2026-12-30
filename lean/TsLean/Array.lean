@@ -40,6 +40,7 @@ out-of-range index is `none` — in JavaScript the read `a[i]` yields
 def canonicalIndex? (len : Nat) (i : JsNum) : Option Nat :=
   match i with
   | .int k => if 0 ≤ k ∧ k < len then some k.toNat else none
+  | .negZero => if 0 < len then some 0 else none
   | _ => none
 
 /-- JS `a[i]` (§3): `some` element, `none` for a non-int, negative, or
@@ -57,7 +58,7 @@ def atIndex (xs : List α) (i : JsNum) : JsResult ε (Option α) :=
   | .int k =>
       let j := if k < 0 then xs.length + k else k
       if 0 ≤ j ∧ j < xs.length then pure (xs[j.toNat]?) else pure none
-  | .nan => pure (xs[0]?)
+  | .nan | .negZero => pure (xs[0]?)
   | .frac _ => failModel .nonIntegral
   | .posInf | .negInf => pure none
 
@@ -99,7 +100,7 @@ end and the result saturates to `[0, len]`. -/
 def clampedBound (len : Nat) (i : JsNum) : JsResult ε Int :=
   match i with
   | .int k => pure (if k < 0 then max (len + k) 0 else min k len)
-  | .nan => pure 0
+  | .nan | .negZero => pure 0
   | .frac _ => failModel .nonIntegral
   | .posInf => pure len
   | .negInf => pure 0
@@ -126,7 +127,7 @@ not. -/
 def clampedCount (room : Nat) (n : JsNum) : JsResult ε Nat :=
   match n with
   | .int k => pure (min k room).toNat
-  | .nan => pure 0
+  | .nan | .negZero => pure 0
   | .frac _ => failModel .nonIntegral
   | .posInf => pure room
   | .negInf => pure 0
@@ -508,7 +509,7 @@ instruction 2). -/
 def cmpSign (r : JsNum) : JsResult ε Int :=
   match r with
   | .int i => pure (if i < 0 then -1 else if 0 < i then 1 else 0)
-  | .nan => pure 0
+  | .nan | .negZero => pure 0
   | .frac _ => failModel .nonIntegral
   | .posInf => pure 1
   | .negInf => pure (-1)
@@ -705,6 +706,45 @@ def sortDefault (xs : List JsNum) : JsResult ε (List JsNum) :=
     let keyA ← JsNum.toJsString a
     let keyB ← JsNum.toJsString b
     pure (if keyA < keyB then -1 else if keyB < keyA then 1 else 0)) xs
+
+private theorem mergeHead_map (cmp : α → α → JsResult ε Int) (g : α → α) (h : ∀ a b, cmp (g a) (g b) = cmp a b) (x : α) (xs : List α)
+    (next next' : List α → JsResult ε (List α)) (hn : ∀ ys, next' (ys.map g) = List.map g <$> next ys) :
+    ∀ ys, mergeHead cmp (g x) (xs.map g) next' (ys.map g) = List.map g <$> mergeHead cmp x xs next ys
+  | [] => rfl
+  | y :: ys => by
+    have hy := hn (y :: ys)
+    simp only [List.map_cons] at hy
+    simp only [mergeHead, List.map_cons, h, map_bind, hy, mergeHead_map cmp g h x xs next next' hn ys]
+    congr 1; funext c; split
+    · simp only [map_eq_pure_bind, bind_assoc, pure_bind, List.map_cons]
+    · simp only [map_bind]; congr 1; funext c'; split
+      · rfl
+      · simp only [map_eq_pure_bind, bind_assoc, pure_bind, List.map_cons]
+
+private theorem mergeBy_map (cmp : α → α → JsResult ε Int) (g : α → α) (h : ∀ a b, cmp (g a) (g b) = cmp a b) :
+    ∀ xs ys, mergeBy cmp (xs.map g) (ys.map g) = List.map g <$> mergeBy cmp xs ys
+  | [], _ => rfl
+  | x :: xs, ys => mergeHead_map cmp g h x xs _ _ (mergeBy_map cmp g h xs) ys
+
+private theorem mergeSortUpTo_map (cmp : α → α → JsResult ε Int) (g : α → α) (h : ∀ a b, cmp (g a) (g b) = cmp a b) :
+    ∀ n xs, mergeSortUpTo cmp n (xs.map g) = List.map g <$> mergeSortUpTo cmp n xs
+  | 0, _ => rfl
+  | _ + 1, [] => rfl
+  | _ + 1, [_] => rfl
+  | n + 1, x :: x' :: rest => by
+    have ih := mergeSortUpTo_map cmp g h n
+    have e := ih ((x :: x' :: rest).take ((x :: x' :: rest).length / 2))
+    have f := ih ((x :: x' :: rest).drop ((x :: x' :: rest).length / 2))
+    simp only [List.map_take, List.map_drop, List.map_cons] at e f
+    simp only [List.map_cons, mergeSortUpTo, List.length_cons, List.length_map] at e f ⊢
+    rw [e, f]
+    simp only [map_eq_pure_bind, bind_assoc, pure_bind, mergeBy_map cmp g h]
+
+/-- A change of the elements that their texts do not show goes through the sort: here 0 for -0 (T-P6-683). -/
+theorem sortDefault_map (g : JsNum → JsNum) (h : ∀ a, (JsNum.toJsString (g a) : JsResult ε String) = JsNum.toJsString a) (xs : List JsNum) :
+    (sortDefault (xs.map g) : JsResult ε (List JsNum)) = List.map g <$> sortDefault xs := by
+  simp only [sortDefault, mergeSortWith, List.length_map]
+  exact mergeSortUpTo_map _ g (fun a b => by simp only [h]) _ xs
 
 /-- JS `a.sort()` with no comparator (ECMA-262 §23.1.3.30.2 CompareArrayElements; §7)
 over STRING elements: the keys are the strings themselves (`ToString` is the

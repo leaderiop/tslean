@@ -273,9 +273,10 @@ changes a proof that names it:
 | `(.int a).div (.int b) = … .frac` | `JsNum.div_int_frac` |
 
 A theorem that no longer holds was false in Node, as `0.1 = 0.2` was. The
-library still does no arithmetic on fractions. It has one zero for 0 and -0:
-`verify` names each theorem whose statement compares values that can hold a
-zero.
+library still does no arithmetic on fractions. -0 is `JsNum.negZero`,
+another value than `.int 0`, as `Object.is` has it: a proof by cases on a number
+has one case more, and a product, a quotient, a remainder or a negation of
+integers needs to know that its result is no -0 before it is an `.int`.
 
 ## 5. When code is outside the subset
 

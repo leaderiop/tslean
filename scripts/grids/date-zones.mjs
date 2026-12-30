@@ -68,6 +68,7 @@ const ORDINARY_SETS = [
   ["setMinutes", [0, 0, 0]],
   ["setHours", [0]],
   ["setHours", [23, 59, 59, 999]],
+  ["setHours", [-0, -0, -0, -0]],
   ["setHours", [24]],
   ["setHours", [-1, 30]],
   ["setHours", [2, Number.NaN]],
@@ -77,6 +78,7 @@ const ORDINARY_SETS = [
   ["setMonth", [1]],
   ["setMonth", [12, 31]],
   ["setMonth", [-1]],
+  ["setMonth", [-0, 1]],
   ["setFullYear", [2024]],
   ["setFullYear", [1900, 1, 29]],
   ["setFullYear", [2000, Number.POSITIVE_INFINITY]],
@@ -178,6 +180,7 @@ function lit(v) {
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
   if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
+  if (Object.is(v, -0)) return ".negZero"
   return `(.int ${intN(v)})`
 }
 const show = (v) => (Object.is(v, -0) ? "-0" : String(v))

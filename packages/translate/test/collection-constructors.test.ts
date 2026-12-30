@@ -109,7 +109,7 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
       for (const k of ["a", "k", "b", "zz"]) expectOk(`entriesGet (ε := Empty) ${pairsS(ps)} (s "${k}")`, num(js.entriesGet!(ps, k) as number | undefined))
     }
     expectOk(`entriesLiteral (ε := Empty)`, `${leanNum(js.entriesLiteral!())}`)
-    // Number keys: NaN is found (SameValueZero), -0 folds into 0 (ADR-EL-008).
+    // Number keys: NaN is found (SameValueZero), a key -0 is 0.
     const numKeyed = (ps: readonly (readonly [number, string])[]): string => `[${ps.map(([k, v]) => `(${leanNum(k)}, s "${v}")`).join(", ")}]`
     for (const ps of [[], [[1, "a"], [Number.NaN, "b"], [0, "c"], [-0, "d"], [Number.NaN, "e"]], [[3, "a"], [3, "b"]]] as [number, string][][]) {
       expectOk(`entriesNumberKeys (ε := Empty) ${numKeyed(ps)}`, `${leanNum(js.entriesNumberKeys!(ps))}`)

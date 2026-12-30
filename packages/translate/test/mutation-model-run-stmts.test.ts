@@ -157,8 +157,9 @@ describe("throw and try", () => {
     expect(body([letOf("x", lit(0)), tryOf([throwOf(lit(5))], [assign(L("x"), lit(1))], [assign(L("x"), add(local("x"), lit(10)))]), ret(local("x"))])).toBe(`11`)
   })
   it("a model failure is not a JavaScript exception: catch does not see it", () => {
-    expect(body([tryOf([ret(num("div", lit(1), lit(0)))], [ret(lit(0))])])).toBe(fails("`1 / 0`", "signOfZero"))
-    expect(body([tryOf([ret(num("div", lit(1), lit(0)))], [ret(lit(0))], [ret(lit(3))])])).toBe(fails("`1 / 0`", "signOfZero"))
+    const unsafe = () => ret(num("add", lit(2 ** 53 - 1), lit(1)))
+    expect(body([tryOf([unsafe()], [ret(lit(0))])])).toBe(fails("`9007199254740991 + 1`", "unsafeNumber"))
+    expect(body([tryOf([unsafe()], [ret(lit(0))], [ret(lit(3))])])).toBe(fails("`9007199254740991 + 1`", "unsafeNumber"))
   })
   it("a throw inside a called function reaches the caller's catch", () => {
     const thrower = fnOf("t", [throwOf(lit(4))])

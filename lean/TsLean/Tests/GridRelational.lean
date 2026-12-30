@@ -1705,6 +1705,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "" > 1
@@ -1829,6 +1833,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a" > 1
@@ -1953,6 +1961,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "ab" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "ab" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "ab" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "ab" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "ab" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "ab" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "ab" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "ab" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "ab" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "ab" > 1
@@ -2077,6 +2089,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc" > 1
@@ -2201,6 +2217,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abd" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abd" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abd" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abd" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abd" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abd" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abd" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abd" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abd" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abd" > 1
@@ -2325,6 +2345,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "B" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "B" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "B" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "B" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "B" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "B" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "B" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "B" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "B" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[66])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "B" > 1
@@ -2449,6 +2473,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "b" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "b" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "b" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "b" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "b" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "b" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "b" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "b" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "b" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[98])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "b" > 1
@@ -2573,6 +2601,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55357, 56832])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud83d\ude00" > 1
@@ -2697,6 +2729,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65281])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uff01" > 1
@@ -2821,6 +2857,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[65535])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\uffff" > 1
@@ -2945,6 +2985,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\ud800" > 1
@@ -3069,6 +3113,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[56320])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "\udc00" > 1
@@ -3193,6 +3241,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 55296])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "a\ud800" > 1
@@ -3317,6 +3369,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "10" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "10" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "10" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "10" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "10" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "10" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "10" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "10" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "10" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[49, 48])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "10" > 1
@@ -3441,6 +3497,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "9" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "9" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "9" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "9" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "9" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "9" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "9" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "9" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "9" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "9" > 1
@@ -3565,6 +3625,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "09" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "09" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "09" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "09" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "09" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "09" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "09" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "09" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "09" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[48, 57])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "09" > 1
@@ -3689,6 +3753,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- " 12 " <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- " 12 " > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- " 12 " >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- " 12 " < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- " 12 " <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- " 12 " > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- " 12 " >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- " 12 " < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- " 12 " <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- " 12 " > 1
@@ -3813,6 +3881,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "-1" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "-1" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "-1" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "-1" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "-1" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "-1" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "-1" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "-1" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "-1" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[45, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "-1" > 1
@@ -3937,6 +4009,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "Infinity" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "Infinity" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok true) -- "Infinity" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "Infinity" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "Infinity" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "Infinity" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok true) -- "Infinity" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "Infinity" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "Infinity" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok true) -- "Infinity" > 1
@@ -4061,6 +4137,10 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" <= 0
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" > 0
 #guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (0))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" >= 0
+#guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc1" < 0
+#guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc1" <= 0
+#guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc1" > 0
+#guard (JsStrNum.ge (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num .negZero) : JsResult Unit Bool).run = some (.ok false) -- "abc1" >= 0
 #guard (JsStrNum.lt (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" < 1
 #guard (JsStrNum.le (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" <= 1
 #guard (JsStrNum.gt (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) (JsStrNum.num (.int (1))) : JsResult Unit Bool).run = some (.ok false) -- "abc1" > 1
@@ -4181,6 +4261,86 @@ open TsLean
 #guard (JsStrNum.le (JsStrNum.num (.int (0))) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "abc1"
 #guard (JsStrNum.gt (JsStrNum.num (.int (0))) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "abc1"
 #guard (JsStrNum.ge (JsStrNum.num (.int (0))) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "abc1"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok false) -- 0 < ""
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= ""
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok false) -- 0 > ""
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok true) -- 0 >= ""
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "a"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "a"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "a"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "a"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "ab"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "ab"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "ab"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "ab"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "abc"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "abc"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "abc"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "abc"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "abd"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "abd"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "abd"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 100])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "abd"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[66])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "B"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[66])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "B"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[66])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "B"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[66])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "B"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[98])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "b"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[98])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "b"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[98])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "b"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[98])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "b"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55357, 56832])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "\ud83d\ude00"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55357, 56832])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "\ud83d\ude00"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55357, 56832])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "\ud83d\ude00"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55357, 56832])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "\ud83d\ude00"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65281])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "\uff01"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65281])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "\uff01"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65281])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "\uff01"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65281])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "\uff01"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65535])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "\uffff"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65535])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "\uffff"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65535])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "\uffff"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[65535])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "\uffff"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "\ud800"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "\ud800"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "\ud800"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "\ud800"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[56320])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "\udc00"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[56320])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "\udc00"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[56320])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "\udc00"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[56320])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "\udc00"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "a\ud800"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "a\ud800"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "a\ud800"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 55296])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "a\ud800"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[49, 48])) : JsResult Unit Bool).run = some (.ok true) -- 0 < "10"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[49, 48])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= "10"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[49, 48])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "10"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[49, 48])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "10"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[57])) : JsResult Unit Bool).run = some (.ok true) -- 0 < "9"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[57])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= "9"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[57])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "9"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[57])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "9"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[48, 57])) : JsResult Unit Bool).run = some (.ok true) -- 0 < "09"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[48, 57])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= "09"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[48, 57])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "09"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[48, 57])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "09"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) : JsResult Unit Bool).run = some (.ok true) -- 0 < " 12 "
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= " 12 "
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) : JsResult Unit Bool).run = some (.ok false) -- 0 > " 12 "
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[32, 49, 50, 32])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= " 12 "
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[45, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "-1"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[45, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "-1"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[45, 49])) : JsResult Unit Bool).run = some (.ok true) -- 0 > "-1"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[45, 49])) : JsResult Unit Bool).run = some (.ok true) -- 0 >= "-1"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) : JsResult Unit Bool).run = some (.ok true) -- 0 < "Infinity"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) : JsResult Unit Bool).run = some (.ok true) -- 0 <= "Infinity"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "Infinity"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "Infinity"
+#guard (JsStrNum.lt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 < "abc1"
+#guard (JsStrNum.le (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 <= "abc1"
+#guard (JsStrNum.gt (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 > "abc1"
+#guard (JsStrNum.ge (JsStrNum.num .negZero) (JsStrNum.str (JsString.ofUnits #[97, 98, 99, 49])) : JsResult Unit Bool).run = some (.ok false) -- 0 >= "abc1"
 #guard (JsStrNum.lt (JsStrNum.num (.int (1))) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok false) -- 1 < ""
 #guard (JsStrNum.le (JsStrNum.num (.int (1))) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok false) -- 1 <= ""
 #guard (JsStrNum.gt (JsStrNum.num (.int (1))) (JsStrNum.str (JsString.ofUnits #[])) : JsResult Unit Bool).run = some (.ok true) -- 1 > ""

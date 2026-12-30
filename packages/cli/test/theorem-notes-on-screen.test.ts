@@ -140,9 +140,6 @@ const NOTED: Readonly<Record<string, string>> = {
   looked_at_by_instance: ": @Bind.bind (JsResult JsString) catching JsNum JsNum two (fun n => A.half n) = pure one := rfl",
   too_large: ": Twice13 := twice13",
 }
-/** These compare two values that can hold a zero, or are longer than Lean follows, or give a number to a function that is not known: a
- * variable, or one of Lean that is not on the list of `zeros.ts` (T-P6-680). */
-const WITH_ZEROS: ReadonlySet<string> = new Set(["block_of_effects", "block_of_a_function", "function_of_any", "looked_at_by_toolchain", "too_large"])
 interface Theorem { readonly name: string; readonly status: string; readonly boundaries: readonly TheoremBoundary[]; readonly assumptions: readonly string[] }
 interface Document { readonly verdict: string; readonly theorems: readonly Theorem[]; readonly assumptions: readonly { readonly id: string; readonly kind: AssumptionKind }[] }
 let report: Document
@@ -180,8 +177,7 @@ describe("a theorem about the model beside Node (T-P6-593)", () => {
   })
 
   it.each([...Object.keys(HOLDS).map((n) => [n, false] as const), ...Object.keys(NOTED).map((n) => [n, true] as const)])("%s: may be false in Node: %s", (name, noted) => {
-    expect(theorem(name).boundaries.filter((b) => b !== "zeros")).toEqual(["model-fault", ...(noted ? ["stop-unseen"] : []), "not-compared"])
-    expect(theorem(name).boundaries.includes("zeros")).toBe(WITH_ZEROS.has(name))
+    expect(theorem(name).boundaries).toEqual(["model-fault", ...(noted ? ["stop-unseen"] : []), "not-compared"])
     expect(rowsOf(`P.${name}`).length).toBeGreaterThan(0)
     for (const row of rowsOf(`P.${name}`)) expect(row.includes("MAY BE FALSE IN NODE"), row).toBe(noted)
   })

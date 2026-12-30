@@ -102,7 +102,6 @@ export const FILTERS = {
   fraction: "a non-integral number argument or element: JsNum does no arithmetic on fractions, so the model cannot be asked",
   "not-modeled": "an argument the model's signature does not take (Array includes/indexOf `fromIndex`, concat of several or non-array values, a sort comparator, extra arguments)",
   "element-type": "an array element type with no model form (join/includes/indexOf over non-numbers, mixed or nested arrays)",
-  "signed-zero": "the expected value contains -0: JsNum.int 0 carries no sign",
   thrown: "the call throws something other than a RangeError (a TypeError from `this` coercion or a user-defined throwing argument)",
   size: "a string longer than 4096 code units, an array longer than 1024 elements, or a `repeat` count above 65536 (the model unfolds `List.replicate count`, so `\"\".repeat(2 ** 31 - 1)` would run for billions of steps): too large to evaluate",
   unchecked:
@@ -139,11 +138,9 @@ export function render(e) {
   if ("u" in e) return "u"
   if ("throws" in e) return "throws"
   if ("a" in e) return `a:[${e.a.map(render).join(";")}]`
-  if ("n" in e) return e.n === "-0" ? "n:0" : isIntDigits(e.n) || ["NaN", "Infinity", "-Infinity"].includes(e.n) ? `n:${e.n}` : "n:frac"
+  if ("n" in e) return isIntDigits(e.n) || ["NaN", "Infinity", "-Infinity"].includes(e.n) ? `n:${e.n}` : "n:frac"
   throw new Error(`test262-subset: cannot render ${JSON.stringify(e)}`)
 }
-
-const hasSignedZero = (e) => ("n" in e && e.n === "-0") || ("a" in e && e.a.some(hasSignedZero))
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Qualification: is a recorded call inside the model's typed domain? Returns { reason } or { elem } (the array element
@@ -503,10 +500,6 @@ export function runTest(rel, src, harness) {
       continue
     }
     const expected = rec.via === "assert.throws" ? rec.expected : encode(rec.expected)
-    if (hasSignedZero(expected)) {
-      bump("signed-zero")
-      continue
-    }
     // the engine's result must agree with test262's expectation (the test passed; this guards the linking)
     const engine = "threw" in rec ? { throws: "RangeError" } : encode(rec.raw)
     if (render(engine) !== render(expected)) {
@@ -586,6 +579,7 @@ namespace T262
 def rStr (s : JsString) : String := "s:" ++ ",".intercalate (s.units.toList.map (fun u => toString u.toNat))
 def rNum : JsNum → String
   | .int i => s!"n:{i}"
+  | .negZero => "n:-0"
   | .frac _ => "n:frac"
   | .nan => "n:NaN"
   | .posInf => "n:Infinity"
@@ -617,6 +611,7 @@ partial def parseV (t : String) : Option V :=
     else ((body.splitOn ",").mapM String.toNat?).map (fun ns => .s (JsString.ofUnits (ns.toArray.map UInt16.ofNat)))
   else if t.startsWith "n" then
     match body with
+    | "-0" => some (.n .negZero)
     | "NaN" => some (.n .nan)
     | "Infinity" => some (.n .posInf)
     | "-Infinity" => some (.n .negInf)
@@ -850,7 +845,7 @@ export function selfTest() {
   check("assert links only a call whose result is true", `var n = "ab".indexOf("b"); assert(true)`, { pairs: [], filtered: { unchecked: 1 }, error: null })
   check("holes are a receiver filter", `assert.sameValue([1, , 3].at(0), 1)`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check("mixed elements are an element-type filter", `assert.sameValue([1, "a"].at(0), 1)`, { pairs: [], filtered: { "element-type": 1 }, error: null })
-  check("signed zero expected is filtered", `assert.sameValue([-0].at(0), -0)`, { pairs: [], filtered: { "signed-zero": 1 }, error: null })
+  check("-0 is a value of its own", `assert.sameValue([-0].at(0), -0)`, P("at:assert.sameValue:1:n:-0"))
   check("String wrapper receiver is unwrapped", `assert.sameValue(new String("ab").slice(1), "b")`, P("slice:assert.sameValue:1:s:98"))
   check("modified String wrapper is a receiver filter", `var o = new String("ab"); o.x = 1; assert.sameValue(o.slice(1), "b")`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check(
@@ -902,7 +897,7 @@ export function selfTest() {
     sortPair = undefined
   }
   results.push({ name: "sort receiver is the pre-call array", ok: sortPair !== undefined && render(sortPair.receiver) === "a:[n:2;n:1]", got: sortPair && render(sortPair.receiver), want: "a:[n:2;n:1]" })
-  results.push({ name: "render -0 as int 0, fraction as frac", ok: render(encode(-0)) === "n:0" && render(encode(0.5)) === "n:frac" && render(encode(1e21)) === "n:1000000000000000000000", got: [render(encode(-0)), render(encode(0.5)), render(encode(1e21))], want: ["n:0", "n:frac", "n:1000000000000000000000"] })
+  results.push({ name: "render -0 as -0, fraction as frac", ok: render(encode(-0)) === "n:-0" && render(encode(0.5)) === "n:frac" && render(encode(1e21)) === "n:1000000000000000000000", got: [render(encode(-0)), render(encode(0.5)), render(encode(1e21))], want: ["n:-0", "n:frac", "n:1000000000000000000000"] })
   const sliceLine = caseLine(0, { method: "Array.prototype.slice", elem: "num", receiver: { a: [{ n: "1" }, { n: "2" }] }, args: [] })
   results.push({ name: "Array.slice case fills absent bounds (facade convention)", ok: sliceLine === "0\tArray.prototype.slice\tnum\tan1;n2\tn0\tn2", got: sliceLine, want: "0\tArray.prototype.slice\tnum\tan1;n2\tn0\tn2" })
   let failed = 0

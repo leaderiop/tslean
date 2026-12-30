@@ -101,7 +101,7 @@ describe("planQueries", () => {
     expect(spec?.script).toContain("(assert (not (numEq result (numAdd |v:l:x| |v:l:x| (hv_add |v:l:x| |v:l:x|)))))")
     expect(noFail?.kind).toBe("no-fail")
     expect(noFail?.script).toContain("(assert (numLt (jsInt 0) |v:l:x|))")
-    expect(noFail?.script).toContain("(is-jsInt result)")
+    expect(noFail?.script).toContain("(is-jsInt (plain result))")
   })
 
   it("resolves the reserved __result binding to the script's result constant", () => {

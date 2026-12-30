@@ -13,9 +13,8 @@
 //    the num-typed result left the safe-integer domain: nonIntegral
 //    (jsFrac / jsNaN / ±Inf) or unsafeNumber (|payload| > 2^53 − 1).
 //    sat → a bounded execution whose result is not a safe integer; unsat →
-//    none at this depth. Emitted only for num-typed results. `signOfZero`
-//    is unobservable in the result — the JsNum encoding folds −0 into
-//    jsInt 0 (spec 010 §2).
+//    none at this depth. Emitted only for num-typed results. Both zeros are safe
+//    integers.
 //
 // Specs are lowered by the encoder in the body's context (encodeFunction's
 // `specs` argument), so the reserved `__result` binding resolves to the
@@ -56,8 +55,8 @@ export interface PlanQuery {
 const MAX_SAFE_INT = "9007199254740991"
 
 const NO_FAIL_DISJUNCTION =
-  `(assert (or (not (is-jsInt result))` +
-  ` (let ((p (payload result)))` +
+  `(assert (or (not (is-jsInt (plain result)))` +
+  ` (let ((p (payload (plain result))))` +
   ` (or (> p ${MAX_SAFE_INT}) (< p (- ${MAX_SAFE_INT}))))))`
 
 /** Plan the bounded queries for one function. Pure and deterministic: the

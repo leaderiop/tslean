@@ -44,7 +44,7 @@ open TsLean
 #guard JsNum.ofRatio false (1) (2 ^ 1074) = .frac ⟨false, 0, 1073⟩ -- the smallest number: 5e-324
 #guard JsNum.ofRatio true (1) (2 ^ 1074) = .frac ⟨true, 0, 1073⟩ -- -the smallest number: -5e-324
 #guard JsNum.ofRatio false (1) (2 ^ 1075) = .int (0) -- half of the smallest number, a tie to zero: 0
-#guard JsNum.ofRatio true (1) (2 ^ 1075) = .int (0) -- -half of the smallest number, a tie to zero: -0
+#guard JsNum.ofRatio true (1) (2 ^ 1075) = .negZero -- -half of the smallest number, a tie to zero: -0
 #guard JsNum.ofRatio false (1152921504606846977) (2 ^ 1135) = .frac ⟨false, 0, 1073⟩ -- just past half of the smallest number: 5e-324
 #guard JsNum.ofRatio true (1152921504606846977) (2 ^ 1135) = .frac ⟨true, 0, 1073⟩ -- -just past half of the smallest number: -5e-324
 #guard JsNum.ofRatio false (3) (2 ^ 1075) = .frac ⟨false, 0, 1072⟩ -- one and a half of the smallest number, a tie up: 1e-323
@@ -52,7 +52,7 @@ open TsLean
 #guard JsNum.ofRatio false (5) (2 ^ 1075) = .frac ⟨false, 0, 1072⟩ -- two and a half of the smallest number, a tie down: 1e-323
 #guard JsNum.ofRatio true (5) (2 ^ 1075) = .frac ⟨true, 0, 1072⟩ -- -two and a half of the smallest number, a tie down: -1e-323
 #guard JsNum.ofRatio false (1) (2 ^ 1076) = .int (0) -- a quarter of the smallest number: 0
-#guard JsNum.ofRatio true (1) (2 ^ 1076) = .int (0) -- -a quarter of the smallest number: -0
+#guard JsNum.ofRatio true (1) (2 ^ 1076) = .negZero -- -a quarter of the smallest number: -0
 -- a decimal, as a literal is written
 #guard JsNum.ofRatio false (1) (10 ^ 1) = .frac ⟨false, 1801439850948198, 54⟩ -- 1e-1: 0.1
 #guard JsNum.ofRatio true (1) (10 ^ 1) = .frac ⟨true, 1801439850948198, 54⟩ -- -1e-1: -0.1
@@ -73,7 +73,7 @@ open TsLean
 #guard JsNum.ofRatio false (3) (10 ^ 324) = .frac ⟨false, 0, 1073⟩ -- 3e-324: 5e-324
 #guard JsNum.ofRatio true (3) (10 ^ 324) = .frac ⟨true, 0, 1073⟩ -- -3e-324: -5e-324
 #guard JsNum.ofRatio false (2) (10 ^ 324) = .int (0) -- 2e-324: 0
-#guard JsNum.ofRatio true (2) (10 ^ 324) = .int (0) -- -2e-324: -0
+#guard JsNum.ofRatio true (2) (10 ^ 324) = .negZero -- -2e-324: -0
 #guard JsNum.ofRatio false (22250738585072014) (10 ^ 324) = .frac ⟨false, 0, 1021⟩ -- 22250738585072014e-324: 2.2250738585072014e-308
 #guard JsNum.ofRatio true (22250738585072014) (10 ^ 324) = .frac ⟨true, 0, 1021⟩ -- -22250738585072014e-324: -2.2250738585072014e-308
 #guard JsNum.ofRatio false (22250738585072011) (10 ^ 324) = .frac ⟨false, 2251799813685247, 1073⟩ -- 22250738585072011e-324: 2.225073858507201e-308
@@ -301,7 +301,7 @@ open TsLean
 #guard JsNum.ofRatio false (6389) (434831) = .frac ⟨false, 4234987554321762, 58⟩ -- 6389 / 434831: 0.01469306466190313
 #guard JsNum.ofRatio true (6389) (434831) = .frac ⟨true, 4234987554321762, 58⟩ -- -6389 / 434831: -0.01469306466190313
 #guard JsNum.ofRatio false (783213247) (10 ^ 335) = .int (0) -- 783213247e-335: 0
-#guard JsNum.ofRatio true (783213247) (10 ^ 335) = .int (0) -- -783213247e-335: -0
+#guard JsNum.ofRatio true (783213247) (10 ^ 335) = .negZero -- -783213247e-335: -0
 #guard JsNum.ofRatio false (24779635686) (255257814748) = .frac ⟨false, 109298865298227, 50⟩ -- 24779635686 / 255257814748: 0.09707689345559656
 #guard JsNum.ofRatio true (24779635686) (255257814748) = .frac ⟨true, 109298865298227, 50⟩ -- -24779635686 / 255257814748: -0.09707689345559656
 #guard JsNum.ofRatio false (9553752846948565) (10 ^ 125) = .frac ⟨false, 4041961820046194, 414⟩ -- 9553752846948565e-125: 9.553752846948564e-110

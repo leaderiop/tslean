@@ -22,11 +22,11 @@ def divide (i j : Int) : JsResult String JsNum := do
   else JsNum.div (JsNum.int i) (JsNum.int j)
 
 /-- No-fail spec under the zero-divisor precondition: the result is the
-truncated quotient when the division is exact, `frac` otherwise
+truncated quotient when the division is exact (-0 for `0 / -1`), `frac` otherwise
 (EL-COMP-006 §3). -/
 theorem divide_spec (i j : Int) (hj : j ≠ 0) (hd : j ∣ i)
     (hi : JsNum.safeInt i) (hj2 : JsNum.safeInt j) :
-    ⦃⌜True⌝⦄ divide i j ⦃⇓ r => ⌜r = JsNum.int (Int.tdiv i j)⌝⦄ := by
+    ⦃⌜True⌝⦄ divide i j ⦃⇓ r => ⌜r = JsNum.signed (decide (j < 0)) (Int.tdiv i j)⌝⦄ := by
   unfold divide
   tsl_vcgen
   simp only [JsNum.safeInt, JsNum.MAX_SAFE] at hi hj2

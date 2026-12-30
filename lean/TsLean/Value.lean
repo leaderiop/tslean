@@ -70,11 +70,11 @@ def unitsToString (units : Array UInt16) : String :=
         go (i + 1) (acc.push (Char.ofNat u.toNat))
   go 0 ""
 
-/-- `JsKey` → tagged value. Zeros arrive folded (`JsNum` has no `-0`,
-EL-COMP-006 §2), so there is no `negZero` row here. -/
+/-- `JsKey` → tagged value. A map or set keeps 0 for -0 (`JsKey.canonical`). -/
 def keyToValue (k : JsKey) : TslValue :=
   match k with
   | .num (.int i) => .int i
+  | .num .negZero => .negZero
   | .num .nan => .nan
   | .num .posInf => .posInf
   | .num .negInf => .negInf
@@ -144,7 +144,7 @@ def toJsonWith : Nat → TslValue → Lean.Json
 def toJson (v : TslValue) : Lean.Json := toJsonWith 10000 v
 
 /-- `JsKey` from a decoded key value (§4: map/set keys are primitives). A
-`negZero` key folds to `.num (.int 0)` per EL-COMP-006 §2. -/
+`negZero` key is 0, as `Map` and `Set` keep it. -/
 def keyFromValue (v : TslValue) : Option JsKey :=
   match v with
   | .int i => some (.num (.int i))
@@ -621,6 +621,7 @@ def sameValueZero : Unknown → Unknown → Option Bool
   | .undef, .undef => some true
   | .bool a, .bool b => some (a == b)
   | .num .nan, .num .nan => some true
+  | .num .negZero, .num (.int i) | .num (.int i), .num .negZero => some (decide (i = 0))
   | .num (.frac _), .num (.frac _) => none
   | .num a, .num b => some (decide (a = b))
   | .str a, .str b => some (decide (a = b))

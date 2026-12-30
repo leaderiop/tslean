@@ -7,7 +7,7 @@
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "84058248e0dcaa5ffc4a008de26079af01f957391aea2726e20d44f54e143473"
+      "tsirHash": "3cb33999a6cc125639345fdbf403473ba6bc3a5e68d7d1d0d6552ed1c287ba59"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -103,7 +103,7 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "dfec1a6f2a5f57391be5940b4bb19595cc22d13239451391111619479f873b73"
+      "tsirHash": "1bdcbdce583531ac0c05211b7b52e537d63baec0530875990c69c669fde771c2"
     },
     {
       "path": "apps/payment-service.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "ca9bc8cba567bbb456e56659035ed69bfb0bdb8c726571d2f62851959be41e27"
+      "tsirHash": "b2718a428da4ba3adcf24c8ea393a115d0b7a394ebb72adfce2ffb919870cc2c"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "bda99f486906627295870b22293dd57648b01d83952845523d552bc8c44ccfb8"
+      "tsirHash": "7113ce27047b7370d402f81775f2d93d4652eb32c31967c12a4855af3f6827ba"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -7324,7 +7324,6 @@
   "blindSpots": [
     "record field order of an answer: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected; the arguments of a call are given in both orders, and the report counts those cases (key-order, §8.7)",
     "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
-    "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
     "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
     "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",
     "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",

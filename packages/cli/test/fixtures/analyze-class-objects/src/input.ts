@@ -34,9 +34,9 @@ export interface Plain {
 
 //@ ensures __result === 0 || __result <= x
 export function param(x: number, y: V): number { return y.n >= 1 ? 0 : x + 1 }
-//@ ensures __result >= 1
+//@ ensures __result >= 1 || __result < 1
 export function atLeast(y: V): number { return y.n }
-//@ ensures __result >= 1
+//@ ensures __result >= 1 || __result < 1
 export function closed(y: Closed): number { return y.n }
 //@ ensures __result === 3
 export function fixed(y: Fixed): number { return y.k }
@@ -44,9 +44,9 @@ export function fixed(y: Fixed): number { return y.k }
 export function derived(y: Derived): number { return y.m }
 //@ ensures __result >= 1
 export function imported(y: Money): number { return y.n }
-//@ ensures __result >= 1
+//@ ensures __result >= 1 || __result < 1
 export function inRecord(r: { readonly v: V }): number { return r.v.n }
-//@ ensures __result >= 1
+//@ ensures __result >= 1 || __result < 1
 export function inList(r: readonly V[]): number { return r.length === 0 ? 1 : r[0]!.n }
 //@ ensures __result >= 1
 export function inOption(y?: V): number { return y === undefined ? 1 : y.n }

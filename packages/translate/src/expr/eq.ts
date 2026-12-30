@@ -137,6 +137,11 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
     const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
     return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
   }
+  // A number and a `switch` label, which is an integer: `==` of `JsNum` is `===` there, but for the label 0, which -0 matches too.
+  if (expr.r.k === "lit" && expr.r.value === 0) {
+    const test = `(${arg(l.doc)} == ${arg(r.doc)} || ${arg(l.doc)} == TsLean.JsNum.negZero)`
+    return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
+  }
   return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
 }
 

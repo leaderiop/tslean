@@ -105,7 +105,14 @@ theorem add_int_eq_pure {ε : Type} {i j : Int} {r : JsNum}
 /-- A JS `i - j` that returned a value returned the exact difference. -/
 theorem sub_int_eq_pure {ε : Type} {i j : Int} {r : JsNum}
     (h : (JsNum.sub (.int i) (.int j) : JsResult ε JsNum) = pure r) : r = .int (i - j) := by
-  have := add_int_eq_pure (ε := ε) (i := i) (j := -j) (by unfold JsNum.sub at h; exact h)
+  by_cases hj : j = 0
+  · subst hj
+    have h : (JsNum.add (.int i) .negZero : JsResult ε JsNum) = pure r := h
+    simp only [JsNum.add] at h
+    split at h
+    · simpa using (pure_inj.1 h).symm
+    · exact absurd h (failModel_ne_pure _ _)
+  have := add_int_eq_pure (ε := ε) (i := i) (j := -j) (by unfold JsNum.sub at h; simpa [JsNum.flip, hj] using h)
   simpa [Int.sub_eq_add_neg] using this
 
 theorem findM_name {ε : Type} (l : List Account) (n : JsString) :

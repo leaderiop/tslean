@@ -191,18 +191,16 @@ const show = (v: TslValue): string => {
   return text.length > 120 ? `${text.slice(0, 117)}...` : text
 }
 
-/** `int` digits as an exact integer (`-0` and `0` are both zero). */
+/** `int` digits as an exact integer. */
 const intOf = (digits: string): bigint => BigInt(digits)
 
-/** Number equality under §2/§7.4: `-0` = `int 0`; two fractions are equal
+/** Number equality under §2/§7.4: -0 only itself (`Object.is`); two fractions are equal
  * when they are the same double; NaN = NaN (for reporting: the same
  * outcome, not IEEE equality); ±Inf only themselves. */
 function sameNumber(node: TslValue, lean: TslValue): boolean {
-  const zeroish = (v: TslValue): boolean => v.k === "negZero" || (v.k === "int" && intOf(v.digits) === 0n)
-  if (zeroish(node) || zeroish(lean)) return zeroish(node) && zeroish(lean)
   if (node.k === "int" && lean.k === "int") return intOf(node.digits) === intOf(lean.digits)
   if (node.k === "frac" && lean.k === "frac") return Number(node.decimal) === Number(lean.decimal)
-  return node.k === lean.k && (node.k === "nan" || node.k === "posInf" || node.k === "negInf")
+  return node.k === lean.k && (node.k === "negZero" || node.k === "nan" || node.k === "posInf" || node.k === "negInf")
 }
 
 interface Guide {

@@ -31,6 +31,6 @@ theorem decCell_encCell (d : Cell) : decCell (encCell d) = .ok d := by
   cases tv with
   | int time => simp only [encCell, decCell, valid, dite_true]
   | nan => rfl
-  | frac | posInf | negInf => exact absurd valid (by simp [validTime])
+  | negZero | frac | posInf | negInf => exact absurd valid (by simp [validTime])
 
 end TsLean.JsDate

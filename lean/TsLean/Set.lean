@@ -37,7 +37,7 @@ def has (s : JsSet) (k : JsKey) : Bool :=
 /-- JS `s.add(v)` (§3) as a functional update: a present value keeps its
 position and the set is unchanged; a fresh value is appended. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `addM` (see `JsKey.sameValueZero`). -/
 def add (s : JsSet) (k : JsKey) : JsSet :=
-  if s.has k then s else ⟨s.entries ++ [k]⟩
+  if s.has k then s else ⟨s.entries ++ [k.canonical]⟩
 
 /-- JS `s.delete(v)` (§3) as a functional update. A later `add` of the
 deleted value appends it at the end. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `deleteM` (see `JsKey.sameValueZero`). -/
@@ -52,7 +52,7 @@ def hasM (s : JsSet) (k : JsKey) : JsResult ε Bool :=
 /-- `s.add(v)` with the `frac` fault (§3). -/
 def addM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do
   let present ← s.hasM k
-  pure (if present then s else ⟨s.entries ++ [k]⟩)
+  pure (if present then s else ⟨s.entries ++ [k.canonical]⟩)
 
 /-- `s.delete(v)` with the `frac` fault (§3). -/
 def deleteM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do

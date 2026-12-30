@@ -1,8 +1,7 @@
 /** What an external is applied to (T-P6-293; EL-COMP-013 §3).
  *
  * An `extCall` is one opaque Lean constant applied to its ENCODED operands, so two calls with equal encodings are equal. The
- * encoding drops details of a JavaScript value: both zeros are `int 0` (ADR-EL-008),
- * a record has no key order, no undeclared key and no difference between an absent key and one that holds `undefined`, the
+ * encoding drops details of a JavaScript value: a record has no key order, no undeclared key and no difference between an absent key and one that holds `undefined`, the
  * record of a variant has no tag (`{ k: "x", v: 1 }` and `{ k: "y", v: 1 }` are one structure), an
  * object has no identity and no frozen state (ADR-EL-012), a function has no text and one failure for all it cannot compute.
  * Two operands that differ only there may give two results, while Lean proves them equal. {@link externalOperands} judges
@@ -16,7 +15,7 @@
  *    speaks of is read in full (`all`), and so is every operand of a function that is not an ES member;
  *  - the program fixes it at the call (`(0.25).toFixed(2)`, the key order of an object literal): it is part of
  *    that name too ({@link JudgedOperand.fixed});
- *  - the run sees it (a fraction, a zero): the call leaves the model there, as the modelled operations do
+ *  - the run sees it (a fraction): the call leaves the model there, as the modelled operations do
  *    ({@link OperandCheck}, emitted by `packages/translate/src/external-operands.ts`);
  *  - otherwise the call has no value in the model (`lost`): the front end refuses it, and so does the translator.
  *
@@ -43,9 +42,9 @@ export type OperandLoss = "keys" | "object" | "code" | "uninterpreted" | "void"
  *  - `carry`: it moves the value into its result, or hands it to a callback, and looks at nothing of its encoding;
  *  - `iterate`: it moves the elements of an iterable (`Array.from(xs)`), or those of an object literal read by index
  *    below its `length` (another object may have an index key its type does not declare); any other value is read in full;
- *  - `value`: as a number or a key, both zeros alike: ToIntegerOrInfinity (§7.1.5), ToInt32 and the like, SameValueZero
- *    (§7.2.11), IsStrictlyEqual (§7.2.15), or a function whose results at the two zeros are one value of the model;
- *  - `text`: through ToString (§7.1.17) or its JSON text: both zeros print `0` (§6.1.6.1.20 step 2), and the text of an array,
+ *  - `value`: as a number or a key: ToIntegerOrInfinity (§7.1.5), ToInt32 and the like, SameValueZero
+ *    (§7.2.11), IsStrictlyEqual (§7.2.15), or a function of numbers;
+ *  - `text`: through ToString (§7.1.17) or its JSON text: the text of an array,
  *    a collection, a `Date` or a regular expression does not depend on which object it is or whether it is frozen;
  *  - `json`: as `text`, of an operand whose every object is exact;
  *  - `own`, `members`: the own keys of an exact object in their order, with their values moved, or which ones it has;
@@ -117,12 +116,12 @@ const GROUPS: ReadonlyArray<readonly [owner: string, members: string, reads: Rea
   // §7.3.36: the elements moved into groups; the key is what the callback answers.
   ["Map#", "groupBy", { args: ["iterate"] }],
   ["Object#", "groupBy", { args: ["iterate"] }],
-  // §25.5.2: the text of a value (a zero is `0`, §25.5.2.2 step 9), an allow-list of keys, an integer indent.
+  // §25.5.2: the text of a value, an allow-list of keys, an integer indent.
   ["JSON#", "stringify", { args: ["json", "text", "value"] }],
-  // §21.1.3.2, .3, .5, .6: both zeros print alike; an integer number of digits or a radix.
+  // §21.1.3.2, .3, .5, .6: an integer number of digits or a radix.
   ["Number#prototype.", "toExponential toFixed toPrecision toString", { receiver: "text", rest: "value" }],
   ["Number#prototype.", "valueOf", { receiver: "carry" }],
-  // §21.1.2.2, .3, .4, .5: false for what is no number, and one answer for every fraction and for both zeros.
+  // §21.1.2.2, .3, .4, .5: false for what is no number, and one answer for every fraction.
   ["Number#", "isFinite isInteger isNaN isSafeInteger", { rest: "carry" }],
   ["Number#", "parseFloat parseInt", { rest: "value" }],
   ["BigInt#prototype.", "toString", { rest: "value" }],
@@ -137,8 +136,7 @@ const GROUPS: ReadonlyArray<readonly [owner: string, members: string, reads: Rea
   // .12, .14; `y` has no value in the model). `matchAll` copies it (§22.2.6.9 step 5) and is not here.
   ["String#prototype.", "match replace replaceAll search split", { args: ["text"], rest: "value" }],
   ["String#", "fromCharCode fromCodePoint", { rest: "value" }],
-  // §21.3.2: each result at -0 is the result at 0, or the negative of it, which is the same value of the model. Not `atan2`
-  // (π or -π for a negative x) and not `pow` (an infinity of either sign).
+  // §21.3.2: functions of numbers.
   ["Math#", "abs acos acosh asin asinh atan atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min round sign sin sinh sqrt tan tanh trunc", { rest: "value" }],
 ]
 const ROWS: ReadonlyMap<string, Reads> = new Map(GROUPS.flatMap(([owner, members, reads]) => members.split(" ").map((member) => [`${owner}${member}`, reads] as const)))
@@ -150,7 +148,7 @@ export function externalOperandRows(): readonly string[] {
 
 /** What the call does with an encoded operand before it applies the constant to it. Each check but `none` leaves the model at
  * a value whose encoding dropped something the member reads:
- *  - `num`: at a fraction (`nonIntegral`), and with `sign` at a zero (`signOfZero`);
+ *  - `num`: at a fraction (`nonIntegral`);
  *  - `each`, `tuple`, `items`, `fields`, `option`, `map`, `set`, `sum`: at one held by the value. `items` is a list whose
  *    elements are written at the call, `fields` a record, `sum` a union of primitive members, `variant` a tagged union written as that variant, `pairs` a list of entries of
  *    which the keys are checked;
@@ -162,7 +160,7 @@ export function externalOperandRows(): readonly string[] {
  *    the encoding must hold). `args` is what the callback takes of a call, position by position. `optional`: it may be absent. */
 export type OperandCheck =
   | { readonly k: "none" }
-  | { readonly k: "num"; readonly sign: boolean }
+  | { readonly k: "num" }
   | { readonly k: "each"; readonly elem: OperandCheck }
   | { readonly k: "items" | "tuple"; readonly items: readonly OperandCheck[] }
   | { readonly k: "fields"; readonly fields: readonly { readonly name: string; readonly check: OperandCheck }[] }
@@ -264,10 +262,10 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
   const full = items === "iterate" || items === "own" || items === "members" || items === "entries" ? "all" : items
   switch (t.k) {
     case "num":
-      return { check: { k: "num", sign: full === "all" } }
+      return { check: { k: "num" } }
     case "lit":
       // A number of a literal type is any number: a cast or a predicate may claim the type (T-P6-407).
-      return typeof t.value === "number" ? { check: { k: "num", sign: full === "all" } } : KEPT
+      return typeof t.value === "number" ? { check: { k: "num" } } : KEPT
     case "str":
     case "bool":
     case "bigint":
@@ -476,9 +474,7 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
   if (use === "carry") return KEPT
   const written = writtenNumber(expr, initialiser)
   if (written !== undefined) {
-    if (!Number.isInteger(written)) return { check: NONE, fixed: String(written) }
-    if (written !== 0 || items === "value" || items === "text" || items === "json") return KEPT
-    return { check: NONE, fixed: Object.is(written, -0) ? "-0" : "0" }
+    return Number.isInteger(written) ? KEPT : { check: NONE, fixed: String(written) }
   }
   const landing = types.resolve(target)
   if (landing.k === "type" && landing.ty.k === "option" && (expr.k === "array" || expr.k === "object")) {

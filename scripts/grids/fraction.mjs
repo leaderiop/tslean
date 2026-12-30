@@ -6,7 +6,7 @@ import { below } from "../../tests/support/random.ts"
 import { fractionLiteral } from "../lib/fraction-literal.mjs"
 import { fractionText } from "../../packages/tsir/src/value.ts"
 
-const lit = (v) => (Number.isInteger(v) ? `.int (${BigInt(v)})` : fractionLiteral(v))
+const lit = (v) => (Object.is(v, -0) ? ".negZero" : Number.isInteger(v) ? `.int (${BigInt(v)})` : fractionLiteral(v))
 
 /** `[why, p, k]`: `p / 2^k`. */
 const HALVES = [

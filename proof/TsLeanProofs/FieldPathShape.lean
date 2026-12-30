@@ -31,7 +31,7 @@ constructor half (`parseFieldPath`, `shapeOf`, `compareFieldPaths`).
   model fault (`shapeOf` on an empty split no longer faults).
 * `reach` is a `JsNum`: NaN and `frac` are representable, so the legacy
   `Option Nat` order (`reachLt`) does not exist here.  No trichotomy or `omega`
-  is used on `JsNum`; statements carry `≠ .nan` premises or case on the five
+  is used on `JsNum`; statements carry `≠ .nan` premises or case on the six
   constructors.
 
 ## Divergences from the legacy theorems (details in the T-P2-11i report)
@@ -175,30 +175,34 @@ theorem isStrictPrefix_not_both (p q : List JsString)
 /-! ## The `JsNum` order on `reach` -/
 
 /-- Legacy `reachLt_asymm`, over the emitted `JsNum.lt`: for two non-NaN
-operands that are not the same value, exactly one of `a < b`, `b < a` holds,
-or (erased `frac` operands) both directions fault.  `frac`/`frac` of two
-different erased values also faults both ways; equal constructors other than
-`frac` are excluded by `a ≠ b`. -/
-theorem lt_asymm_of_ne (a b : JsNum) (ha : a ≠ .nan) (hb : b ≠ .nan) (hab : a ≠ b) :
+operands of which `a === b` does not hold, exactly one of `a < b`, `b < a` holds,
+or (a fraction against an integer or a fraction) both directions fault. The
+premise is `===` and not `a ≠ b`: `0` and `-0` are two values, and neither is
+less than the other. -/
+theorem lt_asymm_of_ne (a b : JsNum) (ha : a ≠ .nan) (hb : b ≠ .nan)
+    (hab : (JsNum.strictEq a b : JsResult ε Bool) ≠ pure true) :
     (∃ x, (JsNum.lt a b : JsResult ε Bool) = pure x ∧
         (JsNum.lt b a : JsResult ε Bool) = pure (!x)) ∨
       ((JsNum.lt a b : JsResult ε Bool) = failModel .nonIntegral ∧
         (JsNum.lt b a : JsResult ε Bool) = failModel .nonIntegral) := by
-  cases a <;> cases b <;> first | (exfalso; simp_all; done) | skip
+  have order : ∀ i j : Int, i ≠ j → decide (j < i) = !decide (i < j) := by
+    intro i j ne
+    by_cases h : i < j
+    · simp [h, Int.not_lt.2 (Int.le_of_lt h)]
+    · have : j < i := by omega
+      simp [h, this]
+  cases a <;> cases b <;> first | exact absurd rfl ha | exact absurd rfl hb | exact absurd rfl hab | skip
   all_goals first
     | (right; exact ⟨rfl, rfl⟩)
     | (left; exact ⟨_, rfl, rfl⟩)
     | skip
-  rename_i i j
-  left
-  refine ⟨decide (i < j), rfl, ?_⟩
-  show (pure (decide (j < i)) : JsResult ε Bool) = pure (!decide (i < j))
-  congr 1
-  have : i ≠ j := fun h => hab (by rw [h])
-  by_cases h : i < j
-  · simp [h, Int.not_lt.2 (Int.le_of_lt h)]
-  · have : j < i := by omega
-    simp [h, this]
+  all_goals left
+  · rename_i i j
+    exact ⟨_, rfl, congrArg pure (order i j fun h => hab (by simp [JsNum.strictEq, h]))⟩
+  · rename_i i
+    exact ⟨_, rfl, congrArg pure (order i 0 fun h => hab (by simp [JsNum.strictEq, h]))⟩
+  · rename_i j
+    exact ⟨_, rfl, congrArg pure (order 0 j fun h => hab (by simp [JsNum.strictEq, h]))⟩
 
 /-! ## `compareShapes` -/
 
@@ -300,6 +304,7 @@ theorem compareShapes_symm (a b : Record_SpecShape)
     simp only [eq_true h, eq_true h', ite_true]
     generalize a.reach = r1 at *
     generalize b.reach = r2 at *
+    have sides : ∀ i j : Int, i ≠ j → (i < j ∧ ¬ j < i ∧ ¬ j = i) ∨ (¬ i < j ∧ j < i ∧ ¬ j = i) := by omega
     cases r1 <;> cases r2 <;> first | (exfalso; simp_all; done) | skip
     all_goals first
       | (rename_i i j
@@ -312,7 +317,13 @@ theorem compareShapes_symm (a b : Record_SpecShape)
            · have l' : j < i := by omega
              have e' : ¬ j = i := fun x => e x.symm
              simp [JsNum.strictEq, JsNum.lt, swap_B, e, e', l, l'])
-      | (simp [JsNum.strictEq, JsNum.lt, swap_A, swap_B, swap_E]; try rfl)
+      | (simp [JsNum.strictEq, JsNum.lt, swap_A, swap_B, swap_E]; done)
+      | rfl
+      | (simp only [JsNum.strictEq, JsNum.lt]
+         rename_i i
+         by_cases e : i = 0
+         · subst e; simp [swap_E]
+         · rcases sides i 0 e with ⟨l, l', e'⟩ | ⟨l, l', e'⟩ <;> simp [swap_A, swap_B, e, l, l'])
   · have h' : ¬ b.path = a.path := fun e => h e.symm
     simp only [eq_false h, eq_false h', ite_false]
     by_cases h1 : sp a.path b.path = true
@@ -383,18 +394,19 @@ theorem shapeOf_of_split (spec t : JsString) (init : List JsString)
       (by simp only [JsNum.safeInt, JsNum.MAX_SAFE] at hn ⊢; omega) (by simp [JsNum.safeInt, JsNum.MAX_SAFE])
       (by simp only [JsNum.safeInt, JsNum.MAX_SAFE] at hn ⊢; omega)
     exact this
+  have hneg : (JsNum.neg (.int 1) : JsResult ε JsNum) = pure (.int (-1)) := rfl
   unfold shapeOf
   rw [hp, pure_bind]
   simp only [hsub, getIndex_last, pure_bind, some_beq_dec]
   by_cases h1 : t = JsString.ofUtf16 "*"
   · subst h1
-    simp only [decide_true, ite_true, JsNum.neg_int, pure_bind, slice_dropLast,
+    simp only [decide_true, ite_true, hneg, pure_bind, slice_dropLast,
       List.dropLast_concat]
   · by_cases h2 : t = JsString.ofUtf16 "**"
     · subst h2
       have h1' : ¬ (JsString.ofUtf16 "**" = JsString.ofUtf16 "*") := by decide
       simp only [h1', decide_false, Bool.false_eq_true, ite_false, decide_true, ite_true,
-        JsNum.neg_int, pure_bind, slice_dropLast, List.dropLast_concat]
+        hneg, pure_bind, slice_dropLast, List.dropLast_concat]
     · simp only [h1, h2, decide_false, Bool.false_eq_true, ite_false]
 
 /-- `compareFieldPaths` is `compareShapes` of the two `shapeOf`s. -/

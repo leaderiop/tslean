@@ -62,13 +62,10 @@ safe-integer range (for example `2^70`) survive byte-exact. Non-integral
 numbers carry their shortest decimal. On the TS side both decode back to the
 identical double.
 
-Both ECMAScript zeros decode as `int 0` in the Lean value model (EL-COMP-006
-§2). The TS encoder therefore emits `{ "negZero": true }` where a captured
-value is `-0`, and **the comparator treats `negZero` as equal to `int 0`**:
-sign-observing operations (`Object.is`, division by a zero divisor,
-`Math.atan2`, `Math.sign` feeding a sign observation) are outside the verified
-model per EL-COMP-006 §2 and are refused before they can produce a value whose
-comparison would need a zero's sign. A `frac` holds the value of its
+-0 is a value of its own in the Lean value model (EL-COMP-006 §2). It travels as
+`{ "negZero": true }` in both directions, and **the comparator treats it as another number
+than `{ "int": "0" }`**: an answer of `-0` where the model has `0` is a divergence, at the
+top and at any depth. A `frac` holds the value of its
 double on both sides (EL-COMP-006 §1). Lean reads the decimal by the rule of JavaScript,
 rounded to nearest and a tie to even, and refuses a text that names no fraction (`""`,
 `"1.0"`). It writes the exact decimal `<digits>e-<k>` (`0.5` is `5e-1`), which `Number`
@@ -118,8 +115,9 @@ field that is absent and encodes a present `undefined` field as
 `{ "undef": true }`, so absence and `undefined` remain distinct. Map entries
 and set members keep insertion order. Map and set keys are primitive values
 encoded with the same value forms (ADR-EL-012's identity rule: primitives
-only). Keys that decode to `-0` fold to `int 0` in the Lean key vocabulary
-(EL-COMP-006 §2, EL-COMP-015 SameValueZero).
+only). A number key is never `-0`, because JavaScript makes it `0` when it comes in
+(EL-COMP-015 SameValueZero): both sides read a key `{ "negZero": true }` as `0`, and
+the comparator does not take one in an answer for `0`.
 
 **The constants of a record.** A record leaves out each property that its type fixes to one string or boolean (EL-COMP-005 §3, EL-COMP-018),
 one tag for each union that has it, and so does its encoding. At a union, `{variant}` names one of them, the tag of that union, which tells
@@ -275,7 +273,7 @@ An answer line is exactly one of:
 | `{"throw": v}` | a JavaScript exception (`JsFault.thrown`) with the encoded thrown value | yes |
 | `{"okPost": [v, [p₁, …, pₖ]]}` | normal completion of a **backward-mode** declaration (one that writes parameters it uniquely owns, EL-COMP-007 §4; `JsResult (E × P) (R × P)`): the encoded result `v`, then the post-state of each of its `k` mutated parameters (the parameters its effect summary declares mutated), in parameter order, each encoded by that parameter's own value form (§7.3) | yes — the result and every `pᵢ` |
 | `{"throwPost": [e, [p₁, …, pₖ]]}` | a JavaScript exception thrown by a backward-mode declaration: the encoded thrown value, then the same post-state **as it is at the throw** (JavaScript preserves a partial mutation; the post-state on the throw path is part of the backward function, ADR-EL-012) | yes — the thrown value and every `pᵢ` |
-| `{"fail": "<reason>"}` | execution left the verified model (`JsFault.model`): `unsafeNumber`, `nonIntegral`, `signOfZero`, `unsupported`; or `input:<reason>` when an argument cannot enter the model faithfully (§7.4) | no — outside the model |
+| `{"fail": "<reason>"}` | execution left the verified model (`JsFault.model`): `unsafeNumber`, `nonIntegral`, `unsupported`; or `input:<reason>` when an argument cannot enter the model faithfully (§7.4) | no — outside the model |
 | `{"none": "external" \| "divergence"}` | the run returned `none`: `external` when the function's call closure reaches an unmodelled library operation (an `opaque` whose compiled default is `none`; the model leaves the value undetermined), `divergence` otherwise (the model denotes ⊥) | no — outside the model |
 | `{"error": "<message>"}` | the request itself is wrong (unknown id, wrong arity, a malformed or ill-typed argument, a declaration with no oracle and why); nothing ran | never — a harness defect |
 | `{"success": v}` | an **Effect function**'s run (§7.6) succeeded with `v`, encoded at `A` | yes |
@@ -534,7 +532,7 @@ T-P5-21 every such port was refused ("not a required function"), so
 **The pure `R`.** The oracle builds `R` from the script: an operation called
 with an argument list encodes it at its parameter types and answers the reply
 of the row with the same **model image** (a row's arguments are decoded at the
-parameter types and encoded again, so `-0` keys the call at `0`, §2), else the
+parameter types and encoded again, §2), else the
 default. Two rows with one model image and different replies are outside the
 model (`{"fail": "input:portReplyAmbiguous"}`). A call that no row and no
 default scripts dies with a sentinel defect (a `variant` tagged
@@ -811,7 +809,7 @@ on the return path and on the throw path, after the value comparison (an
 unequal value is `ok/ok` or `throw/throw` first). A difference is a
 `divergence` of kind `post/ok` (both returned) or `post/throw` (both threw),
 whose detail names the argument and the path below it (`post-state $arg1.n:
-number …`). The comparison is the §8.2 one and nothing else: `-0` equals `0`,
+number …`). The comparison is the §8.2 one and nothing else: `-0` is not `0`,
 two fractions are equal when they are one double, an absent optional field
 equals one holding `undefined`. Three protocol defects are `harness` failures,
 never agreement: the oracle answered **no** post-state for a declaration with
@@ -1482,7 +1480,7 @@ failure, §8.1):
   order or another field gets another answer in some cases, in about two of three for most arguments, where the answers differ. The
   text is there for this: only the rest of the number by three picks the answer, so without a part that is drawn for each case
   two arguments with one rest (`"asc"` and `"desc"`) would share their answer in every case. What the model holds as one
-  has one number: the two zeros, and a field that is absent and one that holds
+  has one number: a field that is absent and one that holds
   `undefined`. The order of the keys of a record and what it holds beyond its type have no part in it.
   An argument with no form, such as a `bigint`, is left out; a function with no other argument has one
   answer. An argument that Node gives and that is not of its type is a `shape` divergence. The answers are drawn, shrunk and

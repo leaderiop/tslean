@@ -59,10 +59,10 @@ theorem pow2_1076_eq : pow2_1076 = 2 ^ 1076 := by decide +kernel
 
 /-- An exact integer magnitude `n` with its sign, as a modeled number: an
 infinity at or beyond `bound`, the integer when it is safe, and `unsafeNumber`
-in between (JavaScript would round it; ADR-EL-008). A negative zero is `int 0`. -/
+in between (JavaScript would round it; ADR-EL-008). A zero has the sign: `parseInt("-0")` is -0. -/
 def ofIntegral (neg : Bool) (n : Nat) (bound : Nat) : JsResult ε JsNum :=
   if bound ≤ n then pure (if neg then .negInf else .posInf)
-  else if (n : Int) ≤ MAX_SAFE then pure (.int (if neg then -(n : Int) else (n : Int)))
+  else if (n : Int) ≤ MAX_SAFE then pure (signed neg (if neg then -(n : Int) else (n : Int)))
   else failModel .unsafeNumber
 
 /-- The number of decimal digits of `n` (`1` for `0`). -/
@@ -71,12 +71,12 @@ def decimalLength (n : Nat) : Nat := (Nat.toDigits 10 n).length
 /-- The exact decimal `(−1)^neg · mant · 10^exp` as the double ECMA-262's
 `RoundMVResult` produces, where every admissible rounding agrees (module
 docstring); a model failure elsewhere. The exponent is bounded before any power
-is computed: a value below `10^−330` is `int 0`, one of at least `10^400` an
+is computed: a value below `10^−330` is a zero with the sign, one of at least `10^400` an
 infinity. -/
 def ofDecimal (neg : Bool) (mant : Nat) (exp : Int) : JsResult ε JsNum :=
   let inf : JsNum := if neg then .negInf else .posInf
-  if mant = 0 then pure (.int 0)
-  else if (decimalLength mant : Int) + exp ≤ -330 then pure (.int 0)
+  if mant = 0 then pure (signed neg 0)
+  else if (decimalLength mant : Int) + exp ≤ -330 then pure (signed neg 0)
   else if 400 < (decimalLength mant : Int) + exp then pure inf
   else if 0 ≤ exp then ofIntegral neg (mant * 10 ^ exp.toNat) overflowBound
   else
@@ -84,7 +84,7 @@ def ofDecimal (neg : Bool) (mant : Nat) (exp : Int) : JsResult ε JsNum :=
     let rem := mant % d
     if rem = 0 then ofIntegral neg (mant / d) overflowBound
     else if overflowBound * d ≤ mant then pure inf
-    else if mant * pow2_1076 ≤ d then pure (.int 0)
+    else if mant * pow2_1076 ≤ d then pure (signed neg 0)
     else if mant * pow2_1074 < d then failModel .unsupported
     else if mant < Nat.min rem (d - rem) * 2 ^ 52 then pure (ofRatio neg mant d)
     else if (MAX_SAFE.toNat) * d < mant then failModel .unsafeNumber
@@ -217,8 +217,8 @@ either zero and NaN. A `frac` is a non-zero finite number: `true`. -/
 def toBool (a : JsNum) : Bool :=
   match a with
   | .int i => i ≠ 0
-  | .nan => false
-  | _ => true
+  | .negZero | .nan => false
+  | .frac _ | .posInf | .negInf => true
 
 end JsNum
 

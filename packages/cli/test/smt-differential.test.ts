@@ -278,6 +278,20 @@ export function negZeroLit(a: number): number {
   const z = -0
   return 1 / z === 1 / 0 ? 1 : -1
 }
+// The sign of a zero that a sum, a product and a remainder give.
+//@ ensures __result > 0
+export function negZeroSum(a: number, b: number): number {
+  if (a === 0 && b === 0 && 1 / a < 0 && 1 / b > 0 && 1 / (a + b) < 0) return -1
+  return 1
+}
+//@ ensures __result > 0
+export function negZeroTimes(a: number): number {
+  return a === 0 && 1 / a > 0 && 1 / (a * -1) < 0 ? -1 : 1
+}
+//@ ensures __result > 0
+export function negZeroRest(a: number): number {
+  return a === -4 && 1 / (a % 2) < 0 ? -1 : 1
+}
 //@ ensures __result > 0
 export function negZeroCmp(a: number): number {
   const z = -0
@@ -761,8 +775,11 @@ const CASES: Readonly<Record<string, Case>> = {
   countToBeyond: { grid: { n: SMALL }, pinned: { spec: "bounded", "no-fail": "bounded" } },
   nestedParamLoops: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
   modNeg: { pinned: { spec: "exact", "no-fail": "cex" } },
-  negZeroDiv: { pinned: { spec: "havoc", "no-fail": "bounded" } },
-  negZeroLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  negZeroDiv: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  negZeroLit: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  negZeroSum: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  negZeroTimes: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  negZeroRest: { pinned: { spec: "exact", "no-fail": "bounded" } },
   negZeroCmp: { pinned: { spec: "exact", "no-fail": "bounded" } },
   notLt: { pinned: { spec: "exact", "no-fail": "bounded" } },
   // T-PS-15: `<`, `>=` and `===` agree (one order; since T-PS-17 the exact

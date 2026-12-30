@@ -201,6 +201,7 @@ export function leanNumLiteral(value: number): string {
     const { negative, half, scale } = fractionParts(value)
     return `(TsLean.JsNum.frac ⟨${negative}, ${half}, ${scale}⟩)`
   }
+  if (Object.is(value, -0)) return "TsLean.JsNum.negZero"
   const digits = BigInt(value).toString()
   return `(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`
 }

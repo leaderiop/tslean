@@ -35,7 +35,6 @@ export const BOUNDARY_ENTRIES = {
   /** The same reason: it stands only beside `model-fault`. */
   "stop-unseen": "b:model-fault",
   "not-compared": "b:not-compared",
-  zeros: "b:zeros",
   /** The fidelity of the function says it. */
   "fidelity-refuted": null,
 } as const satisfies Readonly<Record<TheoremBoundary, `b:${string}` | null>>
@@ -62,7 +61,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "in a specification", kinds: ["cast", "nonNull"], id: /^a:spec\..+\.(?:requires|ensures)\d+\.(?:cast|nonNull)\.\d+$/ },
   { name: "any", kinds: ["any"], id: /^a:trust-\d+$/, noProgram: "the type is taken as `unknown`, and what would need more of it is refused" },
   { name: "@ts-ignore", kinds: ["tsIgnore"], id: /^a:trust-\d+$/ },
-  { name: "numbers", kinds: ["numberInput"], id: /^a:trust-\d+$/ },
+  { name: "numbers", kinds: ["numberInput"], id: /^a:trust-\d+$/, noProgram: "the model has a value of its own for each number that a caller can give" },
   { name: "exact", kinds: ["exact-boundary"], id: /^a:exact\.(?<decl>[^.]+)\..+$/ },
   { name: "callers", kinds: ["caller-input"], id: /^c:callers$/ },
   { name: "schema", kinds: ["input-domain"], id: /^s:.+$/ },

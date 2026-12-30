@@ -214,7 +214,9 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     const path = moduleFile("export function floorBug(x: number): number {\n  return Math.floor(x)\n}\n")
     const evidence = await replayCounterexample(path, tsir, "floorBug", { model: result.model, depth: result.depth, query: "spec", exact: false }, { target })
     expect(evidence.confirmed).toBe(true)
-    expect(evidence.args).toEqual([0.5])
+    const [given] = evidence.args as [number]
+    expect(Number.isInteger(given)).toBe(false)
+    expect(Math.floor(given)).toBeLessThan(given)
   }, 120_000)
   it("Math.round(x) !== 3 is an exact counterexample x = 3; a fraction result is a safe integer (no-fail on a requires-finite x)", async () => {
     expect(await specOf(moduleOf("roundBug", [{ name: "x" }], [ret(math("round", x))], [op("ne", R, lit(3))]))).toMatchObject({ kind: "counterexample", exact: true })

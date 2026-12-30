@@ -221,7 +221,7 @@ describe("an external call", () => {
     )
     // Only the trailing `_<8 hex digits>` is the hash: a hex-looking segment inside the name stays.
     expect(body(ext("x:lib/abcdef12_x", [v("n", NUM)], NUM))).toBe(
-      lines("let operand_1 ← TsLean.External.kept n TsLean.External.signed", "let lib_abcdef12_x_2 ← TsLeanCorpus.External.ext_lib_abcdef12_x_b3ed96fd operand_1", "return lib_abcdef12_x_2"),
+      lines("let operand_1 ← TsLean.External.kept n TsLean.External.whole", "let lib_abcdef12_x_2 ← TsLeanCorpus.External.ext_lib_abcdef12_x_b3ed96fd operand_1", "return lib_abcdef12_x_2"),
     )
   })
 })

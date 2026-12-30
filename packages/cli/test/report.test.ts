@@ -408,7 +408,7 @@ describe("scripts/check-report-claims.mjs without an argument: the hashes and ro
     ])
     expect(edit((d) => (thm(d).name = "ghost")).some((x) => x.includes("ghost is not a theorem of the verify report"))).toBe(true)
     expect(edit((d) => (decl(d, "v:a.ts#f").modelFault = "none"))).toEqual(['declarations[1]: v:a.ts#f modelFault "none" is not the verify report\'s "possible"'])
-    for (const stops of [[], [{ operation: "/", through: null, line: 5, reasons: ["nonIntegral"] }], [{ operation: "/", through: null, line: 4, reasons: ["nonIntegral", "signOfZero"] }]]) {
+    for (const stops of [[], [{ operation: "/", through: null, line: 5, reasons: ["nonIntegral"] }], [{ operation: "/", through: null, line: 4, reasons: ["nonIntegral", "unsafeNumber"] }]]) {
       expect(edit((d) => (decl(d, "v:a.ts#f").stops = stops))).toEqual(["declarations[1]: v:a.ts#f stops differ from the verify report's row"])
     }
     expect(edit((d) => (decl(d, "v:a.ts#f").deps = []))).toEqual(["declarations[1]: v:a.ts#f deps differ from the verify report's row"])
@@ -513,7 +513,7 @@ describe("EL-COMP-013 section 4", () => {
     const rows = [...readFileSync("spec/components/013-tsl-report.md", "utf8").matchAll(/^\| `model-boundary` \| `([^`]+)` \|/gm)].map(([, id]) => id)
     expect(rows.sort()).toEqual([...LIMIT_IDS].sort())
     expect(LIMIT_IDS.filter((id) => familyOf(id, "model-boundary")?.name !== "limits of the tool")).toEqual([])
-    for (const id of ["b:other", "b:zeros2", "ab:zeros"]) expect(familyOf(id, "model-boundary"), id).toBeUndefined()
+    for (const id of ["b:other", "b:model-fault2", "ab:model-fault"]) expect(familyOf(id, "model-boundary"), id).toBeUndefined()
   })
 })
 

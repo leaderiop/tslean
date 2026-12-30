@@ -10,7 +10,7 @@
 //
 // Instruction-1 rows: `new Map` duplicate keys overwrite the value keeping
 // the first position, and `delete`-then-`set` moves the key to the end; the
-// Set analogues are covered too. Signed zero folds (`new Map([[0, "z"],
+// Set analogues are covered too. A map and a set keep 0 for -0 (`new Map([[0, "z"],
 // [-0, "o"]])` has size 1 on both sides) and NaN keys are found on both
 // sides (SameValueZero).
 
@@ -20,6 +20,7 @@ const isSafe = (v) => Number.isSafeInteger(v)
 
 function litNum(v) {
   if (Number.isNaN(v)) return ".nan"
+  if (Object.is(v, -0)) return ".negZero"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
   if (!Number.isInteger(v)) return fractionLiteral(v)
@@ -289,7 +290,7 @@ function encMapOfEntriesM(pairs) {
 
 // --- Math (§4): the EL-COMP-006 §3.1 rows under their JavaScript names ---
 
-const MATH_VALUES = [7, -7, 2.5, -2.5, 0, NaN, Infinity, -Infinity]
+const MATH_VALUES = [7, -7, 2.5, -2.5, 0, -0, NaN, Infinity, -Infinity]
 
 // `abs` is exact on frac; floor/ceil/trunc/round/sign of one fail nonIntegral.
 const MATH_FRAC_FAILS = new Set(["floor", "ceil", "trunc", "round", "sign"])
@@ -323,7 +324,7 @@ function encMathUnop(name, jsFn) {
 
 function encMathMinMax(name, jsFn) {
   const guards = []
-  for (const [a, b] of [[7, -7], [0, 0], [NaN, 1], [1, NaN], [Infinity, 1], [-Infinity, 1]]) {
+  for (const [a, b] of [[7, -7], [0, 0], [0, -0], [-0, 0], [-0, -0], [NaN, 1], [1, NaN], [Infinity, 1], [-Infinity, 1]]) {
     const js = jsFn(a, b)
     guards.push(`#guard (TsLean.Math.${name} [${litNum(a)}, ${litNum(b)}] : JsResult Unit JsNum).run = some (.ok (${litNum(js)}))`)
   }
@@ -375,12 +376,14 @@ const MAP_SEEDS = [
   [["a", 1], ["b", 2], ["a", 3]],
   [[NaN, 1], [1, 2]],
   [[0, 7], [-0, 9]],
+  [[-0, 7], [0, 9]],
+  [[-0, -0]],
   [[true, 1], [false, 2]],
   [[1, "n"], ["1", "s"]],
   [],
 ]
 
-const MAP_GET_KEYS = ["a", "b", NaN, 0, 1, "1", true, "zz"]
+const MAP_GET_KEYS = ["a", "b", NaN, 0, -0, 1, "1", true, "zz"]
 
 function generate() {
   const guards = []
@@ -420,7 +423,7 @@ function generate() {
   }
 
   // `new Map(m)` (T-BLT-08): the copy keeps insertion order, the last write of a duplicate key and the first
-  // position, folds -0 into 0 and finds NaN (every seed above), against Node's own `new Map(new Map(pairs))`.
+  // position, makes a key -0 0 and finds NaN (every seed above), against Node's own `new Map(new Map(pairs))`.
   guards.push(`-- Map copy and entries constructor — new Map(m), new Map(entries), EL-COMP-015 §2 (ECMA-262 §24.1.1.1)`)
   for (const pairs of MAP_SEEDS) for (const g of encMapCopy(pairs)) guards.push(g)
   for (const pairs of [[[1.5, 10], [2.5, 20]], [[1, 10], [1.5, 20]], [[2.5, 1], [NaN, 2], [0, 3]]]) guards.push(encMapCopyFrac(pairs))

@@ -42,7 +42,7 @@ export function numberTerm(v: unknown): string {
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
   if (v === Infinity) return "TsLean.JsNum.posInf"
   if (v === -Infinity) return "TsLean.JsNum.negInf"
-  return Number.isInteger(v) ? `(TsLean.JsNum.int (${BigInt(v)}))` : leanNumLiteral(v)
+  return Number.isInteger(v) && !Object.is(v, -0) ? `(TsLean.JsNum.int (${BigInt(v)}))` : leanNumLiteral(v)
 }
 
 /** The Lean term of a string: a literal where Lean reads it as JSON does, else its code units. */
@@ -238,7 +238,7 @@ export const ENDS = {
   /** `test` is asked of the value `v`. */
   value: (test: string): string => `some (.ok v) => ${test}`,
   throws: (error?: string): string => (error === undefined ? "some (.error (.thrown _)) => true" : `some (.error (.thrown e)) => ${error}`),
-  modelFails: (reason: "unsafeNumber" | "nonIntegral" | "signOfZero" | "unsupported"): string => `some (.error (.model .${reason})) => true`,
+  modelFails: (reason: "unsafeNumber" | "nonIntegral" | "unsupported"): string => `some (.error (.model .${reason})) => true`,
   noResult: "none => true",
   /** A row whose program claims what is not so: Node goes on and Lean may stop as it can, but it gives no value. */
   noValue: "some (.ok _) => false | _ => true",

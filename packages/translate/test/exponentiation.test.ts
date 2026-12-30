@@ -19,8 +19,7 @@ const recorded = recordings(import.meta.url)
  * Node, then was refused TSL-E214); the translator emits `TsLean.Math.pow`, which is `JsNum.pow`: the exact
  * special-value steps of ECMA-262 Number::exponentiate and exact safe powers. Each row runs the fixture function in
  * Node and turns the answer into a `#guard` on the emitted Lean. Rows marked `model` are where the model fails on
- * purpose instead of guessing: a fraction or an erased value (`nonIntegral`), a zero whose sign decides
- * (`signOfZero`: `0 ** -1` is Infinity, `-0 ** -1` -Infinity, both zeros are `int 0`), an unsafe power
+ * purpose instead of guessing: a fraction or an erased value (`nonIntegral`), an unsafe power
  * (`unsupported`). The Node answer is still computed and pinned. */
 
 const REL = "packages/translate/test/fixtures/exponentiation/input.ts"
@@ -32,7 +31,7 @@ interface Row {
   /** Node's documented answer (checked against the fresh run). */
   readonly node: number
   /** The model's failure when it does not give Node's value. */
-  readonly model?: "nonIntegral" | "signOfZero" | "unsupported"
+  readonly model?: "nonIntegral" | "unsupported"
 }
 
 const ROWS: readonly Row[] = [
@@ -67,7 +66,11 @@ const ROWS: readonly Row[] = [
   // a zero base, a negative finite base under a non-integral exponent, 1 ** x
   { fn: "power", args: [0, 5], node: 0 },
   { fn: "power", args: [0, -2], node: Infinity },
-  { fn: "power", args: [0, -1], node: Infinity, model: "signOfZero" },
+  { fn: "power", args: [0, -1], node: Infinity },
+  { fn: "power", args: [-0, -1], node: -Infinity },
+  { fn: "power", args: [-0, -2], node: Infinity },
+  { fn: "power", args: [-0, 3], node: -0 },
+  { fn: "power", args: [-0, 2], node: 0 },
   { fn: "power", args: [-8, 0.5], node: NaN },
   { fn: "power", args: [1, 0.5], node: 1 },
   { fn: "power", args: [1, -3], node: 1 },
@@ -99,7 +102,11 @@ const ROWS: readonly Row[] = [
   { fn: "viaMath", args: [2, 10], node: 1024 },
   { fn: "viaMath", args: [NaN, 0], node: 1 },
   { fn: "viaMath", args: [1, Infinity], node: NaN },
-  { fn: "viaMath", args: [0, -1], node: Infinity, model: "signOfZero" },
+  { fn: "viaMath", args: [0, -1], node: Infinity },
+  { fn: "viaMath", args: [-0, -1], node: -Infinity },
+  { fn: "viaMath", args: [-0, -2], node: Infinity },
+  { fn: "viaMath", args: [-0, 3], node: -0 },
+  { fn: "viaMath", args: [-0, 2], node: 0 },
   { fn: "sumOfSquares", args: [30], node: 55 },
   { fn: "sumOfSquares", args: [100], node: 385 },
   { fn: "sumOfSquares", args: [0], node: 0 },
@@ -145,7 +152,7 @@ describe("`a ** b` in the real Lean compiler against fresh Node runs (T-P0-62)",
     expect(moduleText(mod).join("\n")).toMatch(/TsLean\.Math\.pow a b/)
   })
 
-  it("every row agrees with Node (or fails the model where JS computes a fraction, a signed zero decides, or the power is unsafe)", { timeout: 600000 }, async () => {
+  it("every row agrees with Node (or fails the model where JS computes a fraction, or the power is unsafe)", { timeout: 600000 }, async () => {
     const { mod, generic } = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...xs: number[]) => number>
     for (const row of ROWS) expect(exports[row.fn]!(...row.args), `${row.fn}(${row.args.join(", ")})`).toBe(row.node)

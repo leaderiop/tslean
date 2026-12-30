@@ -114,10 +114,13 @@ function lit(v) {
 
 function guard(op, a, b) {
   const fn = op === "+" ? "add" : op === "-" ? "sub" : "mul"
+  // A BigInt has one zero, a Number two: 0 * -1 is -0.
+  const [x, y] = [Number(a), Number(b)]
+  const minusZero = Object.is(op === "+" ? x + y : op === "-" ? x - y : x * y, -0)
   const node = nodeBig(op, a, b)
   const modelOk = safe(a) && safe(b) && safe(applyOp(op, a, b))
   const expected = modelOk
-    ? `some (.ok (.int (${node})))`
+    ? `some (.ok ${minusZero ? ".negZero" : `(.int (${node}))`})`
     : `some (.error (.model .unsafeNumber))`
   return `#guard (JsNum.${fn} ${lit(a)} ${lit(b)} : JsResult Unit JsNum).run = ${expected}`
 }

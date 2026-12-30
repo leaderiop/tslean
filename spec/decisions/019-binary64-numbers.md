@@ -93,8 +93,16 @@ Every fraction was one value until T-P11-05, and `ts-lean verify` reported `0.1 
 
 - **Why no `Float` in the constructor.** `frac (1.0 : Float)` would be a second form of `int 1`, and a condition in the constructor would have to be proved at each use. Naturals are also decided by the kernel without the float model.
 - **What does not change.** The model does not compute with a fraction. The trial of T-P11-04 and its limits stand. Its baseline is `main` with this change.
-- **`-0` is still `int 0`.** T-P6-683 gives it a value of its own. Until then a theorem whose statement compares values that can hold a zero has the boundary `zeros`.
+- **`-0` was still `int 0`.** The next amendment changes it.
 - ADR-EL-008 holds but for its sentence that a fraction has no value.
+
+## Amendment (2026-12-30, CCR-EL-683): -0 is a value before the trial
+
+`JsNum.negZero` is -0, and `int 0` is the zero with the sign plus. So `=` on `JsNum` is `Object.is`, as it is on Lean's `Float`, and the rule for `-0` above holds of the integer lemmas already: a lemma for an operator that can answer `-0` says when it does.
+
+- **No failure comes from a zero.** `ModelError.signOfZero` is gone, since the division by a zero now has Node's answer.
+- **A forgotten case fails the build.** `TsLean.Tests.MinusZero` has a theorem on `-0` for each function of the library that takes a number, and fails to compile without one.
+- **The boundary `zeros` of T-P6-680 is gone** with its reason.
 
 ## Changes to older decisions
 
@@ -104,10 +112,10 @@ All of these happen when T-P11-05 lands, and none before. Until then ADR-EL-008 
 |---|---|---|
 | ADR-EL-008 | The domain `int`, `frac`, `nan`, `posInf`, `negInf` | Replaced by `Float` |
 | ADR-EL-008 | An unsafe result is `ModelError.unsafeNumber`, and a use of a fraction `nonIntegral` | Dropped: both have Node's value. The safe range becomes the condition of a lemma |
-| ADR-EL-008 | `-0` folds into `0`, and operations that see the sign are refused | Dropped: `-0` is a value |
+| ADR-EL-008 | `-0` folds into `0`, and operations that see the sign are refused | Dropped already (CCR-EL-683): `-0` is a value |
 | ADR-EL-008 | "Model full IEEE-754 in the Lean kernel now" is rejected | The reason no longer holds since Lean 4.33 |
 | ADR-EL-008 | The engine assumption | Kept, extended from safe integers to all of binary64 |
-| ADR-EL-007 | The model errors `unsafeNumber`, `nonIntegral` and `signOfZero` | No number operation produces them any more; the carrier itself does not change |
+| ADR-EL-007 | The model errors `unsafeNumber` and `nonIntegral` | No number operation produces them any more; the carrier itself does not change |
 
 ## Alternatives considered
 

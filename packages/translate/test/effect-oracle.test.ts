@@ -411,19 +411,22 @@ describe("Effect oracle (T-P5-14): the native oracle agrees with Node's runEffec
     expect(await ask(rowsOf(["activated:Bob"]))).toEqual({ unscripted: { rec: [["key", "Audit"], ["op", "record"], ["args", { arr: ["activated:Ada"] }]] } })
   }, 120000)
 
-  it("a scripted argument list is keyed by its model image; two rows with one image and different replies are outside the model", async () => {
+  it("a scripted argument list is keyed by its value, 0 and -0 apart; two rows with one value and different replies are outside the model", async () => {
     const key = "v:apps/payment-port.ts#checkout"
     const entry = table.get(key)!
     const state = { rec: [["charges", { arr: [] }], ["payments", { arr: [] }]] }
     const reply = (code: string) => ({ rec: [["k", "succeed"], ["value", { rec: [["authCode", code]] }]] })
     const script = (rows: readonly (readonly [unknown, unknown])[]) => ({ rec: [["Gateway", { rec: [["charge", { rec: [["replies", { arr: rows.map(([amount, r]) => ({ rec: [["args", { arr: ["p1", amount] }], ["reply", r]] })) }]] }]] }]] })
     expect(entry.effect?.ports[0]?.ops[0]?.params).toEqual([{ k: "str" }, { k: "num" }])
-    // `-0` is the model's `0` (EL-COMP-009 §2): a row scripted at `-0` answers the call at `0`.
-    const at0 = await oracle.ask({ fn: key, args: ["p1", state, { int: "0" }, script([[{ negZero: true }, reply("Z")]])] })
+    // A row scripted at `-0` answers the call at `-0`, never the call at `0` (T-P6-683).
+    const ask = (amount: unknown, rows: Parameters<typeof script>[0]) => oracle.ask({ fn: key, args: ["p1", state, amount, script(rows)] })
+    expect(await ask({ int: "0" }, [[{ negZero: true }, reply("Z")]])).toHaveProperty("unscripted")
+    expect(await ask({ int: "0" }, [[{ negZero: true }, reply("Z")], [{ int: "0" }, reply("Y")]])).toMatchObject({ success: { rec: expect.arrayContaining([["receipt", "R-Y"]]) } })
+    const at0 = await ask({ negZero: true }, [[{ negZero: true }, reply("Z")]])
     expect(at0).toMatchObject({ success: { rec: expect.arrayContaining([["receipt", "R-Z"]]) } })
-    expect(await oracle.ask({ fn: key, args: ["p1", state, { int: "0" }, script([[{ negZero: true }, reply("Z")], [{ int: "0" }, reply("Y")]])] })).toEqual({ fail: "input:portReplyAmbiguous" })
-    // The same reply twice under one image is no ambiguity.
-    expect(await oracle.ask({ fn: key, args: ["p1", state, { int: "0" }, script([[{ negZero: true }, reply("Z")], [{ int: "0" }, reply("Z")]])] })).toEqual(at0)
+    expect(await ask({ negZero: true }, [[{ negZero: true }, reply("Z")], [{ negZero: true }, reply("Y")]])).toEqual({ fail: "input:portReplyAmbiguous" })
+    // The same reply twice under one value is no ambiguity.
+    expect(await ask({ negZero: true }, [[{ negZero: true }, reply("Z")], [{ negZero: true }, reply("Z")]])).toEqual(at0)
   }, 60000)
 
   it("the services script is checked: every port and operation bound, no undeclared one, a reply only at a channel that has values", async () => {

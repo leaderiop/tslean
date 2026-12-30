@@ -5,7 +5,7 @@ import TsLean
 call `Math.max(a, b)` becomes `TsLean.Math.max [a, b]` (the argument LIST). These
 guards pin the JS behaviour of that exact shape, checked against Node
 (`Math.max() = -Infinity`, `Math.min() = Infinity`, NaN wins wherever it sits,
-`Math.max(-0, 0) = 0` with the zero sign folded per EL-COMP-006 §2, infinities
+`Math.max(-0, 0) = 0`, infinities
 compare exactly). A `frac` argument is a model failure, never a wrong value.
 -/
 
@@ -27,7 +27,9 @@ private def run (r : JsResult Unit JsNum) := r.run
 #guard run (TsLean.Math.min [.int 3, .nan]) = some (.ok .nan)
 #guard run (TsLean.Math.max [.posInf, .nan]) = some (.ok .nan)
 #guard run (TsLean.Math.min [.negInf, .nan]) = some (.ok .nan)
--- signed zero (folded): Math.max(-0, 0) is 0
+-- the zeros: Math.max(-0, 0) is 0, Math.min(0, -0) is -0
+#guard run (TsLean.Math.max [.negZero, .int 0]) = some (.ok (.int 0))
+#guard run (TsLean.Math.min [.int 0, .negZero]) = some (.ok .negZero)
 #guard run (TsLean.Math.max [.int 0, .int 0]) = some (.ok (.int 0))
 #guard run (TsLean.Math.min [.int 0, .int 0]) = some (.ok (.int 0))
 -- infinities
@@ -45,15 +47,13 @@ private def run (r : JsResult Unit JsNum) := r.run
 Each guard is checked against Node (`node -e` over the same inputs, recorded in the
 T-P2-20 handoff). Over the v0 domain the three rounding members are the identity on
 integers, NaN and the infinities (`Math.round`'s half-toward-+infinity rule only
-concerns non-integers, and a `frac` is a model failure, never a wrong value). A
-folded signed zero is the model's decision (EL-COMP-006 §2): `Math.ceil(-0)` and
-`Math.sign(-0)` are `-0` in JavaScript, `int 0` here. `pow` is exact for safe
+concerns non-integers, and a `frac` is a model failure, never a wrong value). `Math.ceil(-0)`
+and `Math.sign(-0)` are `-0` (EL-COMP-006 §2). `pow` is exact for safe
 integer bases and non-negative exponents with a safe result (a 1375-case grid
 over bases -40..40 and exponents 0..60 matched `Math.pow` and `**` exactly); since
 T-P0-62 the exact special-value steps of Number::exponentiate are modeled too
 (`NaN ** 0 = 1`, `1 ** Infinity = NaN`, `2 ** Infinity = Infinity`, `0 ** -2 =
-Infinity`, `(-8) ** 0.5 = NaN`), a fraction fails `nonIntegral`, a zero whose sign
-decides fails `signOfZero`, and an unsafe power fails `unsupported`. -/
+Infinity`, `(-8) ** 0.5 = NaN`), a fraction fails `nonIntegral`, and an unsafe power fails `unsupported`. -/
 
 -- ceil / trunc / round: integers, NaN and the infinities are fixed points
 #guard run (TsLean.Math.ceil (.int 5)) = some (.ok (.int 5))
@@ -75,7 +75,9 @@ decides fails `signOfZero`, and an unsafe power fails `unsupported`. -/
 #guard run (TsLean.Math.ceil (.frac .oneHalf)) = some (.error (.model .nonIntegral))
 #guard run (TsLean.Math.trunc (.frac .oneHalf)) = some (.error (.model .nonIntegral))
 #guard run (TsLean.Math.round (.frac .oneHalf)) = some (.error (.model .nonIntegral))
--- sign (Node: 1, -1, 0, NaN, 1, -1; sign(-0) = -0 folded to 0)
+-- sign (Node: 1, -1, 0, NaN, 1, -1; sign(-0) = -0)
+#guard run (TsLean.Math.sign .negZero) = some (.ok .negZero)
+#guard run (TsLean.Math.ceil .negZero) = some (.ok .negZero)
 #guard run (TsLean.Math.sign (.int 5)) = some (.ok (.int 1))
 #guard run (TsLean.Math.sign (.int (-5))) = some (.ok (.int (-1)))
 #guard run (TsLean.Math.sign (.int 0)) = some (.ok (.int 0))
@@ -101,11 +103,12 @@ decides fails `signOfZero`, and an unsafe power fails `unsupported`. -/
 #guard run (TsLean.Math.pow (.int (-8)) (.frac .oneHalf)) = some (.ok .nan)
 #guard run (TsLean.Math.pow (.int 2) .posInf) = some (.ok .posInf)
 #guard run (TsLean.Math.pow (.int 0) (.int (-2))) = some (.ok .posInf)
+#guard run (TsLean.Math.pow (.int 0) (.int (-1))) = some (.ok .posInf)
+#guard run (TsLean.Math.pow .negZero (.int (-1))) = some (.ok .negInf)
 #guard run (TsLean.Math.pow .negInf (.int 3)) = some (.ok .negInf)
--- failing shapes (Node: 2**-1 = 0.5, a fraction; 0**-1 = Infinity but -0**-1 = -Infinity, the folded zero's sign
--- decides; 2**53 = 9007199254740992 is not a safe result, 10**308 = 1e308)
+-- failing shapes (Node: 2**-1 = 0.5, a fraction;
+-- 2**53 = 9007199254740992 is not a safe result, 10**308 = 1e308)
 #guard run (TsLean.Math.pow (.int 2) (.int (-1))) = some (.error (.model .nonIntegral))
-#guard run (TsLean.Math.pow (.int 0) (.int (-1))) = some (.error (.model .signOfZero))
 #guard run (TsLean.Math.pow (.int 2) (.int 53)) = some (.error (.model .unsupported))
 #guard run (TsLean.Math.pow (.int 10) (.int 308)) = some (.error (.model .unsupported))
 

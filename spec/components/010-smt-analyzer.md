@@ -41,8 +41,8 @@ non-integer, its exact value split at its floor: `fint` is the floor and
 denote the same JavaScript number. The split keeps integers and reals out of
 one constraint: comparing a fraction with an integer reads only the floor
 (`k + f < p` iff `k < p`), which Z3 decides, where a single Real value
-compared with cast integers (`k < p < k + 1`) it does not. −0 folds into
-`jsInt 0` (EL-COMP-006 §2). Integer payloads are unbounded.
+compared with cast integers (`k < p < k + 1`) it does not. −0 is the
+constructor `jsNegZero` (EL-COMP-006 §2). Integer payloads are unbounded.
 
 A value is **well-formed** (`wf`) when, as a fraction, its part lies in
 (0, 1) and its floor in [−2^52, 2^52) (every non-integral binary64 value
@@ -74,11 +74,11 @@ are ordered, and `x % 0` is NaN. Exact on fractions:
   an integer, at least 1/|b|, exceeds half its ulp) and whose part is a
   havoc Real in (0, 1): the rounded quotient is not a / b;
 - rounding a fraction k + f: `floor` k, `ceil` k + 1, `trunc` towards zero,
-  `round` k + 1 when f ≥ 1/2 (ties up), else k; −0 results fold into
-  `jsInt 0`.
+  `round` k + 1 when f ≥ 1/2 (ties up), else k; a zero from a
+  negative fraction is `jsNegZero`.
 
 On the table's `fail` rows (unsafe integer operand or result, rounded
-fraction arithmetic, a zero whose sign decides the answer) the operator
+fraction arithmetic) the operator
 returns a **havoc** argument instead of guessing:
 
 - the havoc value is an uninterpreted function of the operand values, one
@@ -86,10 +86,7 @@ returns a **havoc** argument instead of guessing:
   `hv_fdiv`). Congruence is sound because equal JsNum
   values denote equal JavaScript values,
   and it keeps `x + x === x + x`, or a result bound to `x` against `x`,
-  exact. The one exception is a zero divisor (`/` and recognized
-  floor division): `jsInt 0` stands for both +0 and −0 and `1 / 0` and
-  `1 / -0` are opposite infinities, so each such occurrence takes its own
-  unconstrained value instead of the function's;
+  exact;
 - it is constrained only by facts that hold for every JavaScript outcome of
   the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN; every result
   is well-formed);

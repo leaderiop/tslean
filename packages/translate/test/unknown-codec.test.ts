@@ -19,8 +19,8 @@ const VALUES: readonly unknown[] = [
 ]
 const codec = valueCodec(typeTable(new Map() as never))
 const wire = (json: unknown): string => JSON.stringify(JSON.stringify(json))
-/** The wire form of a value, and what Lean writes for it: -0 is `int 0` in the model, and a fraction is written as the exact value of its double. */
-const asLean = (json: unknown): unknown => JSON.parse(JSON.stringify(json), (_k, v: unknown) => (v !== null && typeof v === "object" && "negZero" in v ? { int: "0" } : v !== null && typeof v === "object" && "frac" in v ? { frac: fractionText(Number(v.frac)) } : v))
+/** The wire form of a value, and what Lean writes for it: a fraction is written as the exact value of its double. */
+const asLean = (json: unknown): unknown => JSON.parse(JSON.stringify(json), (_k, v: unknown) => (v !== null && typeof v === "object" && "frac" in v ? { frac: fractionText(Number(v.frac)) } : v))
 
 describe("the Lean codec of a value typed `unknown` (T-P6-412)", () => {
   it("decodes what Node writes to the carrier, and encodes the carrier to what Node writes", { timeout: 600000 }, async () => {

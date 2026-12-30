@@ -768,7 +768,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   const inner: Flow = { ...flow, targets: [...flow.targets, { id: 0, label: null, kind: "switch", frame: flow.frame }] }
   // The comparison is the `eq` emission's strict equality of the scrutinee's type (`expr.ts`): a number goes through
   // `JsNum` `==`, which is JavaScript's `===` here because every label the front end admits is an integer literal, of
-  // either sign (`JsNum.int n`; `case -1` is the label -1 and `-0` the label 0, T-CHK-33; `NaN`, `Infinity`, a fractional
+  // either sign (`JsNum.int n`; `case -1` is the label -1 and `-0` the label 0, which either zero matches, T-CHK-33; `NaN`, `Infinity`, a fractional
   // label and `undefined` are refused TSL-E235) and `nan`, `frac` and the infinities equal no `int`; an optional number
   // goes through `JsNum.strictEq` (T-P0-35). `switch-default-only.test.ts` holds the Node-vs-Lean rows (NaN, infinities, `-0` as scrutinee).
   const arms = stmt.cases.map((c) => {

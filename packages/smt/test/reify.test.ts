@@ -242,6 +242,10 @@ describe("reifyArgs", () => {
   it("refuses a model value the parameter's literal type cannot hold", () => {
     const fn = scalarFn([{ name: "one", type: { k: "lit", value: 1 } }])
     expect(() => reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  jsNaN)", fn)).toThrow(/literal type 1 cannot hold/)
+    // `-0 === 0`, so -0 is a value of the type `0`, and of no other.
+    const zero = scalarFn([{ name: "one", type: { k: "lit", value: 0 } }])
+    expect(reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  jsNegZero)", zero)).toEqual([-0])
+    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  jsNegZero)", fn)).toThrow(/literal type 1 cannot hold/)
     expect(reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  (jsInt 1))", fn)).toEqual([1])
   })
 

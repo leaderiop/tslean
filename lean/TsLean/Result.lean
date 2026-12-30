@@ -7,7 +7,6 @@ translated `try`/`catch` statement. -/
 inductive ModelError where
   | unsafeNumber
   | nonIntegral
-  | signOfZero
   | unsupported
   deriving Repr, DecidableEq
 

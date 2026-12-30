@@ -4,7 +4,7 @@ import { AT, arrayOf, big, eqOf, fails, field, lit, not, NULLT, num, objectOf, o
 /** T-P2-71: the numeric rows of the reference run (`src/model-run.ts`), each checked against `lean/TsLean/Num.lean`'s
  * table (EL-COMP-006) as the header of `model-run.ts` states it: an `int` is exact while it stays safe, a `frac` is a
  * non-integral number whose value is erased (an operation that needs it fails `nonIntegral`), `NaN` and the infinities
- * follow ECMA-262, and a division by zero whose sign would depend on a folded `-0` fails `signOfZero`. A failure names the operation and the node (`at 3:7`). */
+ * follow ECMA-262, and `-0` is a value of its own. A failure names the operation and the node (`at 3:7`). */
 
 const MAX = 2 ** 53 - 1
 const FRAC = 0.5
@@ -58,7 +58,24 @@ describe("arithmetic rows", () => {
     ["div", 6, 3, `2`],
     ["div", 1, 2, `0.5`],
     ["div", 0, 0, `NaN`],
-    ["div", 1, 0, fails("`1 / 0`", "signOfZero")],
+    ["div", 1, 0, `Infinity`],
+    ["div", 1, -0, `-Infinity`],
+    ["div", -1, 0, `-Infinity`],
+    ["div", -0, 0, `NaN`],
+    ["div", 0, -3, `-0`],
+    ["div", -0, 3, `-0`],
+    ["div", -0, -3, `0`],
+    ["add", -0, -0, `-0`],
+    ["add", -0, 0, `0`],
+    ["sub", 0, 0, `0`],
+    ["sub", -0, 0, `-0`],
+    ["mul", 0, -3, `-0`],
+    ["mul", -0, -3, `0`],
+    ["mul", -0, INF, `NaN`],
+    ["mod", -4, 2, `-0`],
+    ["mod", -0, 2, `-0`],
+    ["mod", 4, -2, `0`],
+    ["mod", 1, -0, `NaN`],
     ["div", 2 ** 53, 1, fails("`9007199254740992 / 1`", "unsafeNumber")],
     ["div", 1, 2 ** 53, fails("`1 / 9007199254740992`", "unsafeNumber")],
     ["div", NaN, 1, `NaN`],
@@ -68,9 +85,10 @@ describe("arithmetic rows", () => {
     ["div", INF, -2, `-Infinity`],
     ["div", -INF, 2, `-Infinity`],
     ["div", -INF, -2, `Infinity`],
-    ["div", INF, 0, fails("`Infinity / 0`", "signOfZero")],
+    ["div", INF, 0, `Infinity`],
+    ["div", INF, -0, `-Infinity`],
     ["div", 2, INF, `0`],
-    ["div", 2, -INF, `0`],
+    ["div", 2, -INF, `-0`],
     ["div", FRAC, 2, fails(`\`${NF} / 2\``, "nonIntegral")],
     ["div", 2, FRAC, fails(`\`2 / ${NF}\``, "nonIntegral")],
     ["div", INF, FRAC, fails(`\`Infinity / ${NF}\``, "nonIntegral")],
@@ -80,9 +98,10 @@ describe("arithmetic rows", () => {
     ["floorDiv", -7, -2, `3`],
     ["floorDiv", 6, -2, `-3`],
     ["floorDiv", -6, 2, `-3`],
-    ["floorDiv", 0, -5, `0`],
+    ["floorDiv", 0, -5, `-0`],
     ["floorDiv", 0, 0, `NaN`],
-    ["floorDiv", 1, 0, fails("`Math.floor(1 / 0)`", "signOfZero")],
+    ["floorDiv", 1, 0, `Infinity`],
+    ["floorDiv", 1, -0, `-Infinity`],
     ["floorDiv", 2 ** 53, 2, fails("`Math.floor(9007199254740992 / 2)`", "unsafeNumber")],
     ["floorDiv", INF, 2, `Infinity`],
     ["floorDiv", FRAC, 2, fails(`\`Math.floor(${NF} / 2)\``, "nonIntegral")],
@@ -104,6 +123,8 @@ describe("arithmetic rows", () => {
   })
 
   it.each([
+    [0, `-0`],
+    [-0, `0`],
     [3, `-3`],
     [FRAC, `-0.5`],
     [NaN, `NaN`],

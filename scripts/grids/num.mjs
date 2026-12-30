@@ -3,22 +3,21 @@
 // For every grid value pair this module computes the real JavaScript result in
 // Node and encodes it into the JsNum vocabulary using the normative rows of
 // `spec/components/006-jsnum-semantics.md`. Where the model deliberately fails
-// (`unsafeNumber`, `nonIntegral`, `signOfZero`, `unsupported`), the emitted
+// (`unsafeNumber`, `nonIntegral`, `unsupported`), the emitted
 // guard asserts the model's failure AND a consistency assertion checks that
 // the JavaScript side justifies it (a failed result really is non-integral or
-// outside the safe range, a `signOfZero` divisor really is a zero, ...), so
+// outside the safe range, ...), so
 // both sides of every row are checked (task instruction 2).
 //
-// Signed zero: both ECMAScript zeros decode as `int 0` (§2), so `BigInt(-0)`
-// (which is `0n`) is the encoder for every zero result and no grid row observes
-// a zero's sign.
+// Signed zero: -0 is a value of its own (§2, T-P6-683). It stands beside 0 in every cross, and an answer is written
+// as Node gives it, told apart by `Object.is`.
 
 import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 const isSafe = (v) => Number.isSafeInteger(v)
 
 const VALUES = [
-  0, 1, -1, 2, -7, 7,
+  0, -0, 1, -1, 2, -7, 7,
   2 ** 52,
   2 ** 53 - 1,
   -(2 ** 53 - 1),
@@ -35,7 +34,7 @@ const VALUES = [
 // Extra shift-count pairs dedicated to the five-bit mask (`1 << 32 === 1`);
 // they are added to the value cross for the shift operations only.
 const SHIFT_MASK_PAIRS = [
-  [1, 32], [1, 33], [2, 31], [2, 32],
+  [1, 32], [-0, 32], [1, 33], [2, 31], [2, 32],
   [-1, 32], [3, 35], [-7, 33], [1, 2 ** 32],
 ]
 
@@ -43,8 +42,8 @@ const SHIFT_MASK_PAIRS = [
 // parity rows (odd/even exponent on a negative base, a zero and an infinity), the
 // negative exponents, the |base| = 1 rows under an infinite exponent, and the
 // boundary of the safe power (3 ** 33 is safe, 3 ** 34 and 2 ** 53 are not).
-const POW_BASES = [0, 1, -1, 2, -2, 3, -3, 10, 0.5, -0.5, 1.5, NaN, Infinity, -Infinity]
-const POW_EXPONENTS = [0, 1, 2, 3, -1, -2, -3, 33, 34, 52, 53, 0.5, -0.5, NaN, Infinity, -Infinity]
+const POW_BASES = [0, -0, 1, -1, 2, -2, 3, -3, 10, 0.5, -0.5, 1.5, NaN, Infinity, -Infinity]
+const POW_EXPONENTS = [0, -0, 1, 2, 3, -1, -2, -3, 33, 34, 52, 53, 0.5, -0.5, NaN, Infinity, -Infinity]
 
 // Small dedicated min/max argument lists exercising NaN and frac propagation.
 const MINMAX_LISTS = [
@@ -55,6 +54,7 @@ const MINMAX_LISTS = [
   [1.5, 2, 3],
   [7, 2 ** 53, -1],
   [2 ** 53, 2 ** 53, 1],
+  [0, -0], [-0, 0], [-0], [-0, -0], [0, -0, 0], [-0, 0, -0], [-0, 1], [-1, -0], [-0, -1], [1, -0], [-0, NaN], [-0, Infinity], [-Infinity, -0], [-0, 0.5],
 ]
 
 function kindOf(v) {
@@ -72,8 +72,9 @@ function check(condition, message) {
   if (!condition) throw new Error(`grid consistency: ${message}`)
 }
 
-// Lean literal for a modeled value; BigInt(-0) is 0n, folding the zero sign.
+// Lean literal for a modeled value.
 function lit(v) {
+  if (Object.is(v, -0)) return ".negZero"
   switch (kindOf(v)) {
     case "nan": return ".nan"
     case "posInf": return ".posInf"
@@ -130,7 +131,7 @@ function encAdd(a, b) {
   if (isInfiniteKind(a) && isInfiniteKind(b)) {
     if (a === b) {
       check(r === a, `${a} + ${b} should stay ${a}`)
-      return okNum(a)
+      return okNum(r)
     }
     check(Number.isNaN(r), `${a} + ${b} should be NaN`)
     return okNum(r)
@@ -169,11 +170,11 @@ function encSub(a, b) {
       return okNum(r)
     }
     check(r === a, `${a} - ${b} should stay ${a}`)
-    return okNum(a)
+    return okNum(r)
   }
   if (isInfiniteKind(b)) {
     check(r === -b, `${a} - ${b} should be ${-b}`)
-    return okNum(-b)
+    return okNum(r)
   }
   if (ka === "int" && kb === "int") {
     if (isSafe(a) && isSafe(b) && isSafe(r)) {
@@ -230,8 +231,8 @@ function encMul(a, b) {
   // Remaining rows contain a frac operand.
   check(isFrac(a) || isFrac(b), `${a} * ${b}: expected a frac operand`)
   if ((isFrac(a) && kindOf(b) === "int" && b === 0) || (isFrac(b) && kindOf(a) === "int" && a === 0)) {
-    check(r === 0, `${a} * ${b} should fold to 0`)
-    return okNum(0)
+    check(r === 0, `${a} * ${b} should be a zero`)
+    return okNum(r)
   }
   return fail("nonIntegral")
 }
@@ -261,12 +262,12 @@ function encDiv(a, b) {
         return okNum(r)
       }
       check(!Number.isFinite(r), `${a} / ${b} should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     if (a % b === 0) {
       const exact = exactQuotient(a, b)
       check(r === exact && isSafe(r) && Number.isInteger(r), `${a} / ${b} should be the exact quotient ${exact}`)
-      return okNum(exact)
+      return okNum(r)
     }
     check(!Number.isInteger(r) && Number.isFinite(r), `${a} / ${b} = ${r} should be non-integral`)
     return okNum(r) // the model widens a non-integral quotient to frac
@@ -278,15 +279,15 @@ function encDiv(a, b) {
   if (isInfiniteKind(a) && kb === "int") {
     if (b === 0) {
       check(!Number.isFinite(r), `${a} / ${b} should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     const expected = (a === Infinity) === (b > 0) ? Infinity : -Infinity
     check(r === expected, `${a} / ${b} should be ${expected}`)
     return okNum(expected)
   }
   if (ka === "int" && isInfiniteKind(b)) {
-    check(r === 0, `${a} / ${b} should fold to 0`)
-    return okNum(0)
+    check(r === 0, `${a} / ${b} should be a zero`)
+    return okNum(r)
   }
   check(isFrac(a) || isFrac(b), `${a} / ${b}: expected a frac operand`)
   return fail("nonIntegral")
@@ -317,7 +318,7 @@ function encMod(a, b) {
   }
   if (ka === "int" && isInfiniteKind(b)) {
     check(r === a, `${a} % ${b} should stay ${a}`)
-    return okNum(a)
+    return okNum(r)
   }
   check(isFrac(a) || isFrac(b), `${a} % ${b}: expected a frac operand`)
   return fail("nonIntegral")
@@ -327,14 +328,15 @@ function encMod(a, b) {
 // special-value steps are exact in ECMAScript and exact in the model; only the
 // final "implementation-approximated" step is narrowed to exact safe powers.
 // `expected` is the model's row, `r` Node's answer: every exact row must equal
-// Node (zeros folded), and every failing row is justified by Node's value.
+// Node, and every failing row is justified by Node's value.
 function encPow(a, b) {
   const r = a ** b
   const ka = kindOf(a)
   const kb = kindOf(b)
+  const show = (x) => (Object.is(x, -0) ? "-0" : String(x))
   const exact = (v) => {
-    check(Object.is(v, r) || (v === 0 && r === 0), `${a} ** ${b} = ${r}, but the model row gives ${v}`)
-    return okNum(v)
+    check(Object.is(v, r), `${show(a)} ** ${show(b)} = ${show(r)}, but the model row gives ${show(v)}`)
+    return okNum(r)
   }
   const even = (v) => BigInt(v) % 2n === 0n
   // Steps 1-3: a NaN exponent, a zero exponent, a NaN base.
@@ -346,7 +348,8 @@ function encPow(a, b) {
     // 1 ** x is 1; every other base depends on its value.
     if (ka === "int" && a === 1) return exact(1)
     if (ka === "int" && a < 0) return exact(NaN)
-    check(ka !== "int" || a === 0 || a > 1 || isInfiniteKind(a), `${a} ** ${b}: unexpected frac-exponent shape`)
+    if (a === 0) return exact(b > 0 ? 0 : Infinity)
+    check(ka !== "int" || a > 1 || isInfiniteKind(a), `${a} ** ${b}: unexpected frac-exponent shape`)
     return fail("nonIntegral")
   }
   if (ka === "frac") {
@@ -362,15 +365,13 @@ function encPow(a, b) {
   }
   // b is a nonzero int from here on.
   if (ka === "posInf") return exact(b > 0 ? Infinity : 0)
-  if (ka === "negInf") return exact(b > 0 ? (even(b) ? Infinity : -Infinity) : 0)
+  if (ka === "negInf") return exact(b > 0 ? (even(b) ? Infinity : -Infinity) : even(b) ? 0 : -0)
   if (a === 1) return exact(1)
   if (a === -1) return exact(even(b) ? 1 : -1)
   if (a === 0) {
-    if (b > 0) return exact(0)
-    if (even(b)) return exact(Infinity)
-    // (+0) ** -1 = Infinity, (-0) ** -1 = -Infinity: the folded zero's sign decides.
-    check(r === Infinity && (-0) ** b === -Infinity, `${a} ** ${b}: expected a zero-sign-dependent infinity`)
-    return fail("signOfZero")
+    // -0 keeps its sign under an odd exponent.
+    const minus = Object.is(a, -0) && !even(b)
+    return exact(b > 0 ? (minus ? -0 : 0) : minus ? -Infinity : Infinity)
   }
   if (b < 0) {
     check(!Number.isInteger(r) || r === 0, `${a} ** ${b} = ${r}: expected a fraction (or an underflow to zero)`)
@@ -407,7 +408,7 @@ function encFloorDiv(a, b) {
         return okNum(r)
       }
       check(!Number.isFinite(r), `Math.floor(${a} / ${b}) should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     // floor(a / b) without dividing: with s = a % b (dividend-sign remainder,
     // exact), a / b = t + s / b for the exact integer t = (a - s) / b, and
@@ -416,7 +417,7 @@ function encFloorDiv(a, b) {
     const t = (a - s) / b
     const floored = s !== 0 && (s < 0) !== (b < 0) ? t - 1 : t
     check(r === floored && isSafe(floored), `Math.floor(${a} / ${b}) should be the exact floor ${floored}`)
-    return okNum(floored)
+    return okNum(r)
   }
   if (isInfiniteKind(a) && isInfiniteKind(b)) {
     check(Number.isNaN(r), `Math.floor(${a} / ${b}) should be NaN`)
@@ -425,15 +426,15 @@ function encFloorDiv(a, b) {
   if (isInfiniteKind(a) && kb === "int") {
     if (b === 0) {
       check(!Number.isFinite(r), `Math.floor(${a} / ${b}) should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     const expected = (a === Infinity) === (b > 0) ? Infinity : -Infinity
     check(r === expected, `Math.floor(${a} / ${b}) should be ${expected}`)
     return okNum(expected)
   }
   if (ka === "int" && isInfiniteKind(b)) {
-    check(r === 0, `Math.floor(${a} / ${b}) should fold to 0`)
-    return okNum(0)
+    check(r === 0, `Math.floor(${a} / ${b}) should be a zero`)
+    return okNum(r)
   }
   check(isFrac(a) || isFrac(b), `Math.floor(${a} / ${b}): expected a frac operand`)
   return fail("nonIntegral")
@@ -458,12 +459,12 @@ function encTruncDiv(a, b) {
         return okNum(r)
       }
       check(!Number.isFinite(r), `Math.trunc(${a} / ${b}) should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     const exact = exactQuotient(a, b)
     const truncated = Math.trunc(exact)
     check(r === truncated && isSafe(r), `Math.trunc(${a} / ${b}) should be the exact truncation ${truncated}`)
-    return okNum(truncated)
+    return okNum(r)
   }
   if (isInfiniteKind(a) && isInfiniteKind(b)) {
     check(Number.isNaN(r), `Math.trunc(${a} / ${b}) should be NaN`)
@@ -472,15 +473,15 @@ function encTruncDiv(a, b) {
   if (isInfiniteKind(a) && kb === "int") {
     if (b === 0) {
       check(!Number.isFinite(r), `Math.trunc(${a} / ${b}) should be infinite`)
-      return fail("signOfZero")
+      return okNum(r)
     }
     const expected = (a === Infinity) === (b > 0) ? Infinity : -Infinity
     check(r === expected, `Math.trunc(${a} / ${b}) should be ${expected}`)
     return okNum(expected)
   }
   if (ka === "int" && isInfiniteKind(b)) {
-    check(r === 0, `Math.trunc(${a} / ${b}) should fold to 0`)
-    return okNum(0)
+    check(r === 0, `Math.trunc(${a} / ${b}) should be a zero`)
+    return okNum(r)
   }
   check(isFrac(a) || isFrac(b), `Math.trunc(${a} / ${b}): expected a frac operand`)
   return fail("nonIntegral")
@@ -809,7 +810,7 @@ function generate() {
   }
 
   // Unary operations.
-  guards.push(sectionComment("neg — JS unary minus, EL-COMP-006 §3 (zero folds)"))
+  guards.push(sectionComment("neg — JS unary minus, EL-COMP-006 §3"))
   for (const a of VALUES) guards.push(guardUnary("neg", a, encNeg(a)))
 
   guards.push(sectionComment("bitNot — JS `~a`, EL-COMP-006 §6"))
@@ -829,7 +830,7 @@ function generate() {
   guards.push(sectionComment("abs — Math.abs, EL-COMP-006 §3.1"))
   for (const a of VALUES) guards.push(guardUnary("abs", a, encAbs(a)))
 
-  guards.push(sectionComment("sign — Math.sign, EL-COMP-006 §3.1 (zero folds)"))
+  guards.push(sectionComment("sign — Math.sign, EL-COMP-006 §3.1"))
   for (const a of VALUES) guards.push(guardUnary("sign", a, encSign(a)))
 
   // Math.min / Math.max: pairs over the grid, dedicated lists, and the

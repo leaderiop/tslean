@@ -86,7 +86,7 @@ theorem failModel_bind {ε α β : Type} (e : ModelError) (f : α → JsResult �
     ((failModel e : JsResult ε α) >>= f) = failModel e := rfl
 
 /-- JS `<=` on `JsNum` is transitive whenever both premises are the ok-`true`
-outcome.  Proved by cases on the five `JsNum` constructors (NaN and `frac`
+outcome.  Proved by cases on the six `JsNum` constructors (NaN and `frac`
 premises are contradictory, not assumed away). -/
 theorem le_trans_true {ε : Type} (a b c : JsNum)
     (h1 : (JsNum.le a b : JsResult ε Bool) = pure true)

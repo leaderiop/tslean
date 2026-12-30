@@ -119,8 +119,8 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     expect(() => term([{ a: 1, n: null }, { a: 1, n: undefined }], array(ref("R")))).toThrow("undefined at the value[1].n is not of its type number")
   })
 
-  it("what the model does not keep apart has one term: -0 and 0, a missing key and one that holds undefined", () => {
-    expect(term(-0, NUM)).toBe(term(0, NUM))
+  it("what the model does not keep apart has one term: a missing key and one that holds undefined; two numbers never have", () => {
+    expect([term(-0, NUM), term(0, NUM)]).toEqual(["TsLean.JsNum.negZero", "(TsLean.JsNum.int (0))"])
     expect(term(0.5, NUM)).not.toBe(term(0.7, NUM))
     expect(term({ ...R, b: undefined }, ref("R"))).toBe(term(R, ref("R")))
   })

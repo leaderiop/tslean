@@ -276,11 +276,12 @@ the model's documented boundary, never a wrong value. -/
 theorem breakContinue_spec {ε : Type} (n : JsNum) :
     breakContinue (ε := ε) n = match n with
       | .int m => pure (JsNum.int (bcSum m))
-      | .nan | .negInf => pure (JsNum.int 0)
+      | .negZero | .nan | .negInf => pure (JsNum.int 0)
       | .posInf => pure (JsNum.int 8)
       | .frac _ => failModel .nonIntegral := by
   cases n with
   | int m => exact breakContinue_of_lt _ m (fun _ _ _ => rfl)
+  | negZero => exact breakContinue_of_lt _ 0 (fun k h0 _ => by simp [JsNum.lt])
   | nan => exact breakContinue_of_lt _ 0 (fun k h0 _ => by simp [JsNum.lt]; omega)
   | negInf => exact breakContinue_of_lt _ 0 (fun k h0 _ => by simp [JsNum.lt]; omega)
   | posInf => exact breakContinue_of_lt _ 6 (fun k _ h5 => by simp [JsNum.lt]; omega)
@@ -353,7 +354,7 @@ theorem firstAbove_eq {ε : Type} (a b : Int) (k : Nat) (ha : 0 < a)
       have hs3 : JsNum.safeInt (a * 2 ^ j * 2) := by
         simp only [JsNum.safeInt, JsNum.MAX_SAFE] at *; omega
       refine ⟨.next (JsNum.int (a * 2 ^ (j + 1))), ?_, ⟨j + 1, hjk', rfl⟩, ?_⟩
-      · simp [JsNum.gt, JsNum.lt, hb, JsNum.mul_int_safe hs1 hs2 hs3, hdbl]
+      · simp [JsNum.gt, JsNum.lt, hb, JsNum.mul_int_safe hs1 hs2 hs3 (.inr ⟨by omega, by decide⟩), hdbl]
       · show (a * 2 ^ k - a * 2 ^ (j + 1)).toNat < (a * 2 ^ k - a * 2 ^ j).toNat
         omega
   · rintro ⟨c, x⟩ h
@@ -438,6 +439,7 @@ theorem forever_diverges {ε : Type} (n : JsNum) (hnan : n ≠ .nan) (hfrac : �
   refine ⟨x, rfl, ?_⟩
   cases x with
   | int v => simp [JsNum.strictEq]
+  | negZero => simp [JsNum.strictEq]
   | posInf => simp [JsNum.strictEq]
   | negInf => simp [JsNum.strictEq]
   | nan => exact absurd rfl hnan

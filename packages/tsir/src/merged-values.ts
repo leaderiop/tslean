@@ -2,7 +2,6 @@
  * that code outside the program hands in must not tell them apart: the assumption `a:function-input.<name>.<n>` says so in these
  * words. `packages/cli/test/merged-values.test.ts` runs each entry in Node and in Lean. */
 export const MERGED_VALUES = {
-  zeros: "0 and -0",
   keyOrder: "the order of the keys",
   undefinedKey: "a key that holds `undefined` and a missing one",
   furtherKey: "a key that the type does not name",

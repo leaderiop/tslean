@@ -223,7 +223,7 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
 
   it("case 5: a function whose strings fit in depth encodes byte-identically to main", () => {
     // Golden sha256 of each script, captured from main's encode.ts (caa941ed) before the change. Since T-P6-448
-    // the declaration of the module's record, which none of them uses, is left out; nothing else differs.
+    // the declaration of the module's record, which none of them uses, is left out, and since T-P6-683 the number type and its functions have -0; nothing else differs.
     const shortLit = guarded("shortLit", eq(v("s", STR), s("ab")))
     const shortLen = guarded("shortLen", op("gt", len(v("s", STR)), n(2)))
     const arr = moduleOf(
@@ -232,10 +232,10 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
       [iff(and(eq(v("s", STR), s("abc")), op("gt", len(v("xs", { k: "array", elem: STR, readonly: true } as TsirType)), n(1))), [ret(n(-1))]), ret(n(0))],
       [ge0],
     )
-    expect(scriptHash(shortLit, "shortLit", 3)).toBe("81e56560f9cb55c191628bd15901f530d3a62fe59c4428679b806264866a79fb")
-    expect(scriptHash(shortLen, "shortLen", 3)).toBe("2fc3b0515f53fbcea718fc21099891bc99b7b8b3cc73a991b6a6a71a85e9bcf3")
-    expect(scriptHash(priceOf(true), "price", 5)).toBe("6b3a9fd4361f17c01831b127e8d2ad9b30337e53a156d9c71773f6430099d30f")
-    expect(scriptHash(arr, "arr", 3)).toBe("c5248389b257910c37419d66e7951c31d81ccdb96636d3726a8d2c31c535e322")
+    expect(scriptHash(shortLit, "shortLit", 3)).toBe("62884ba1e4a5032b28acc0ca76b17719af9af4b6125c0a81625cba49090dce07")
+    expect(scriptHash(shortLen, "shortLen", 3)).toBe("c4240a3f75d8cb50e92d65013356db70f0947742a7bc23718d72b7549d7de6e9")
+    expect(scriptHash(priceOf(true), "price", 5)).toBe("69fcdcea0840ef2144e0b1e6b311677587c91959e416a584ca6181810a4d349b")
+    expect(scriptHash(arr, "arr", 3)).toBe("03bbdb1ca9be6ee868835d7fd6318e42ee204c882b72a0df7dc23a4855570546")
   })
 
   it("case 6: localization reports the smallest unroll depth without dropping a counterexample that needs L = 5", async () => {

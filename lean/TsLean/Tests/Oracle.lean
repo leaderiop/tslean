@@ -203,7 +203,7 @@ example : ¬ ∀ a b : JsVoid, a = b := fun h => nomatch congrArg JsVoid.token (
 /-- Values and their numbers. `packages/drt/test/handed.test.ts` reads this list and holds the numbers of Node to it. -/
 def digests : List (String × UInt32) := [
   ("{\"int\":\"0\"}", 30176069),
-  ("{\"negZero\":true}", 30176069),
+  ("{\"negZero\":true}", 369915874),
   ("{\"int\":\"-9007199254740993\"}", 1250624214),
   ("{\"frac\":\"0.5\"}", 1160407067),
   ("{\"frac\":\"-0.5\"}", 2340935511),

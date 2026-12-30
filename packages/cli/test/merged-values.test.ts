@@ -32,7 +32,6 @@ const RECORD: Omit<Given, "node"> = { params: "x: One, ", binders: "(x : Record_
  * where Lean does not see it by itself. */
 type Row = Pair & { readonly tells: (...given: never[]) => boolean; readonly param?: string; readonly given?: Given; readonly same?: string; readonly entry?: MergedValue }
 const MERGED: Readonly<Record<MergedValue, Row>> = {
-  zeros: { type: "number", one: "0", two: "-0", tells: (v) => Object.is(v, 0) },
   keyOrder: { type: "Two", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }", tells: (v) => Object.keys(v)[0] === "a" },
   undefinedKey: { type: "Opt", one: "{ a: undefined }", two: "{}", tells: (v) => "a" in (v as object) },
   furtherKey: { type: "One", one: "wide", two: "{ a: 1 }", tells: (v) => "c" in (v as object) },
@@ -81,6 +80,7 @@ function first(): (x: unknown) => boolean {
 
 const APART: Readonly<Record<string, Pair>> = {
   fractions: { type: "number", one: "0.1", two: "0.2" },
+  zeros: { type: "number", one: "0", two: "-0" },
   nil: { type: "number | null | undefined", one: "null", two: "undefined" },
   nil_field: { type: "Nil", one: "{ a: null }", two: "{ a: undefined }" },
   unknown_nil: { type: "unknown", one: "null", two: "undefined" },

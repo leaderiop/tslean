@@ -91,6 +91,7 @@ def num (a : JsNum) : JsResult ε JsString :=
   | .int i => do
       let digits ← JsNum.toJsStringDigits i
       pure (JsString.ofString digits)
+  | .negZero => pure (JsString.ofString "0")
   | .frac _ => failModel .nonIntegral
   | .nan | .posInf | .negInf => pure (JsString.ofString "null")
 
@@ -211,7 +212,7 @@ translator passes `syntaxError`). The parser reads UTF-16 code units, like the J
 * a string is `"` … `"`: every code unit from `0x20` up except `"` and `\` stands for itself (a lone surrogate too), and
   the escapes are `\" \\ \/ \b \f \n \r \t` and `\u` with four hexadecimal digits of either case;
 * a number is `-? (0 | [1-9][0-9]*) (.[0-9]+)? ([eE][+-]?[0-9]+)?`. Its value is decided by EL-COMP-006, never by the
-  mathematical value alone: a token whose exact value is a safe integer is that `int` (both zeros are `int 0`, §2); an
+  mathematical value alone: a token whose exact value is a safe integer is that `int`, and a zero with a minus is -0 (§2); an
   exact value that is an integer beyond the safe range fails `unsafeNumber` (`JSON.parse("9007199254740993")` is
   `9007199254740992`: the digits are not the model's); a non-integral exact value fails `nonIntegral` (its rounding is
   not modelled);
@@ -286,7 +287,7 @@ def stringBody (acc : List UInt16) : List UInt16 → Option (List UInt16 × List
 digits together, `exp` its exponent minus the number of fraction digits. -/
 def numberValue (neg : Bool) (digits : List UInt16) (exp : Int) : Except ModelError JsNum :=
   let mant := digitsValue digits
-  if mant = 0 then .ok (.int 0)
+  if mant = 0 then .ok (JsNum.signed neg 0)
   else
     let width := (Nat.toDigits 10 mant).length
     let signed := fun (n : Nat) => if n ≤ JsNum.MAX_SAFE.toNat then .ok (.int (if neg then -(n : Int) else n)) else .error .unsafeNumber
@@ -535,7 +536,7 @@ def dOptField (fs : List (JsString × Unknown)) (key : String) (d : Decoder α) 
 
 /-- The value `w` and no other: the tag of a variant, which `T` says and the Lean record of the variant leaves out. Under
 `dField` the key is there too. -/
-def dTag (w : Unknown) : Decoder Unit := fun v => if v == w then some () else none
+def dTag (w : Unknown) : Decoder Unit := fun v => if v == w || v.sameValueZero w == some true then some () else none
 
 /-- `JSON.parse(s) as T` for the decoder `d` of `T`: the parse, then the decoder; a parsed value that is not a `T` is a
 model failure (`unsupported`). -/
@@ -568,7 +569,7 @@ private def failsWith (t : JsString) (m : ModelError) : Bool :=
 -- JSON.parse("1")
 #guard parses (JsString.ofString "1") (.num (.int 1))
 -- JSON.parse(" -0 \n")
-#guard parses (JsString.ofString " -0 \n") (.num (.int 0))
+#guard parses (JsString.ofString " -0 \n") (.num .negZero)
 -- JSON.parse("[1,\"a\",null,true,false]")
 #guard parses (JsString.ofString "[1,\"a\",null,true,false]") (.arr [(.num (.int 1)), (.str (JsString.ofString "a")), .null, (.bool true), (.bool false)])
 -- JSON.parse("{\"b\":1,\"a\":[]}")
@@ -598,7 +599,7 @@ private def failsWith (t : JsString) (m : ModelError) : Bool :=
 -- JSON.parse("1.50e1")
 #guard parses (JsString.ofString "1.50e1") (.num (.int 15))
 -- JSON.parse("-0.0")
-#guard parses (JsString.ofString "-0.0") (.num (.int 0))
+#guard parses (JsString.ofString "-0.0") (.num .negZero)
 -- JSON.parse("1E400")
 #guard failsWith (JsString.ofString "1E400") .unsafeNumber -- Node: null
 -- JSON.parse("1e-400")

@@ -8,7 +8,6 @@ import type { IntrospectedStops } from "./lean/judge.ts"
 /** What each reason says to a reader, in the order they are printed. */
 export const STOP_REASONS = {
   nonIntegral: "a fraction",
-  signOfZero: "the sign of a zero",
   unsafeNumber: "a number beyond 2^53",
   unsupported: "a case that the model does not cover",
   outside: "a built-in without a model",
@@ -18,7 +17,7 @@ export type StopReason = keyof typeof STOP_REASONS
 
 /** Which numbers the model holds (`lean/TsLean/Num.lean`): added to the register entry of a number parameter. The entry of the TSIR says
  * what the TypeScript function can be called with, and that alone reads as if a theorem spoke of each of them. */
-export const NUMBERS_HELD = "the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
+export const NUMBERS_HELD = "the model has a value of its own for each of them, for -0 and for each fraction too, so two numbers that are proven equal are one number in Node. It does not compute with a fraction, or with a whole number beyond 2^53 - 1, and may stop there (`stops`)"
 
 export interface ModelStop {
   readonly operation: string
@@ -146,7 +145,7 @@ function inOrder(stops: readonly ModelStop[]): readonly ModelStop[] {
   return once.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)))
 }
 
-/** `line 4 / (a fraction, the sign of a zero, a number beyond 2^53)`; the places of a row separated by `; `. */
+/** `line 4 / (a fraction, a number beyond 2^53)`; the places of a row separated by `; `. */
 export function stopsText(stops: readonly ModelStop[]): string {
   const words = Object.keys(STOP_REASONS) as StopReason[]
   return stops.map((s) => `${s.line === null ? "" : `line ${s.line} `}${s.operation} (${words.filter((r) => s.reasons.includes(r)).map((r) => STOP_REASONS[r]).join(", ")})`).join("; ")

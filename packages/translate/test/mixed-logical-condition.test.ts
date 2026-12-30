@@ -93,10 +93,10 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     const text = moduleText(await fixture()).join("\n")
     const body = (fn: string): string => text.slice(text.indexOf(`def ${fn} `), text.indexOf("\ndef ", text.indexOf(`def ${fn} `) + 1))
     // `if (n && !b)`: ToBoolean(n) && !b, never a `Sum_NumberOrBoolean` value.
-    expect(body("andNumNotBool")).toContain("if ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) && (!b)) then")
+    expect(body("andNumNotBool")).toContain("if ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true) && (!b)) then")
     expect(body("notStrAndNum")).toContain("return (!((!s.units.isEmpty) && (match n with")
     // A boolean left operand that is a flow site of its `&&` is tested as the `Bool` it is, not as the union it lands at.
-    expect(body("boolAndMixed")).toContain("if (b && ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) && (!s.units.isEmpty))) then")
+    expect(body("boolAndMixed")).toContain("if (b && ((match n with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true) && (!s.units.isEmpty))) then")
     // A fallible right operand runs only on the path that reaches it (`boolLogic`).
     expect(body("shortAnd")).toMatch(/let and_\d+ ← if \(\(!s\.units\.isEmpty\) : Bool\) then do\n\s+let boom_\d+ ← /)
     // There the left test sits in a term-mode `if`: a `match` (a union's or a number's truthiness) is ascribed `Bool`,

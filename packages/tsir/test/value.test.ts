@@ -128,7 +128,7 @@ describe("tsl-value/0 structure", () => {
 
   it("encodes map and set keys as primitive values in insertion order", () => {
     const set = (x: unknown, elem: "num" | "str" | "bool") => codec.encode(new Set([x]), { k: "set", elem: { k: elem } })
-    // A JS Set/Map normalises a -0 key to +0 before the codec sees it; the wire still carries negZero keys (decode side).
+    // A JS Set/Map normalises a -0 key to +0 before the codec sees it; a key -0 on the wire is read as 0.
     expect(set(-0, "num")).toEqual({ k: "set", values: [{ k: "int", digits: "0" }] })
     expect(codec.decode({ k: "set", values: [{ k: "negZero" }] }, { k: "set", elem: { k: "num" } })).toEqual(new Set([0]))
     expect(set("k", "str")).toEqual({ k: "set", values: [{ k: "str", value: "k" }] })

@@ -145,20 +145,10 @@ const ROWS: Readonly<Record<string, Row>> = {
     breaksWith: { "node_modules/pkg/index.js": 'export const make = () => ({ k: "x" })\n' },
     holds: 'return M.f((await import("pkg")).make())', breaks: 'return M.f((await import("pkg")).make())', words: "a value of a type that a declaration file states is one of those it states", why: "the code of the package makes one with a text for `k`",
   },
-  numbers: {
-    files: one("export const f = (x: number): number => x + 0"), holds: "return Object.is(M.f(1), 1)",
-    breaks: "return Object.is(M.f(-0), -0)", words: "0 and -0 are equal in it", why: "-0 and the 0 that it answers are one value in the model",
-  },
-  "numbers: the sign of zero": {
-    files: one("export const f = (x: number): number => (x === 0 ? 0 : x)"), holds: "return Object.is(M.f(0), 0)",
-    breaks: "return Object.is(M.f(-0), -0)", words: "0 and -0 are equal in it", why: "-0 and the 0 that it answers are one value in the model",
-  },
   "function-input": {
     files: one("export const f = (g: (n: number) => number): boolean => g(1) === g(1)"), holds: "return M.f((n) => n)", breaks: "let n = 0; return M.f(() => ++n)",
     words: "answers equal calls equally", why: "the function given counts its calls",
   },
-  "function-input: the zero of a product": alike("export const f = (g: (n: number) => boolean): boolean => g(0) === g(0 * -1)", "", "return M.f((n) => 1 / n > 0)", "0 and -0"),
-  "function-input: 0 and -0": alike("export const f = (g: (n: number) => boolean): boolean => g(0) === g(-0)", "", "return M.f((n) => Object.is(n, 0))", "0 and -0"),
   "function-input: the key order": alike("export const f = (g: (o: { readonly a: number; readonly b: number }) => boolean, o: { readonly a: number; readonly b: number }): boolean => g(o) === g({ a: o.a, b: o.b })", ", { a: 1, b: 2 }", 'return M.f((o) => Object.keys(o)[0] === "a", { b: 2, a: 1 })', "the order of the keys"),
   "function-input: the identity": alike("export const f = (g: (d: Date) => boolean, d: Date): boolean => g(d) === g(new Date(d.getTime()))", ", new Date(0)", "const d = new Date(0); return M.f((x) => x === d, d)", "the identity of an object"),
   "function-input: the frozen state": alike("export const f = (g: (o: { readonly a: number }) => boolean, o: { readonly a: number }): boolean => g(o) === g({ a: o.a })", ", { a: 1 }", "return M.f((o) => Object.isFrozen(o), Object.freeze({ a: 1 }))", "the frozen state of an object"),
@@ -335,9 +325,9 @@ describe("what each assumption says is false of a program that breaks the claim"
   })
 
   it("an entry that no program makes false says that it is no assumption", async () => {
-    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)') }))
+    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)\nexport const k = (n: number): number => n') }))
     const of = (kind: string): readonly string[] => report.assumptions.filter((a) => a.kind === kind).map(({ statement }) => statement)
-    for (const kind of ["any", "cast"]) {
+    for (const kind of ["any", "cast", "numberInput"]) {
       expect(of(kind).length, kind).toBeGreaterThan(0)
       for (const statement of of(kind)) expect(statement).toMatch(/^no assumption, a note: /)
     }

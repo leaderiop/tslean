@@ -40,7 +40,7 @@ function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
     case "none":
       return "TsLean.External.exact"
     case "num":
-      return check.sign ? "TsLean.External.signed" : "TsLean.External.whole"
+      return "TsLean.External.whole"
     case "each":
       return `(TsLean.External.each ${term(check.elem)})`
     case "items":

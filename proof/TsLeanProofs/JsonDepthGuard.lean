@@ -79,6 +79,7 @@ theorem add_one_ne_frac {ε : Type} (d d' : JsNum) (hd : ∀ v, d ≠ .frac v)
     split at h
     · simp at h; subst h; simp
     · cases h
+  | negZero => rw [show (JsNum.add .negZero (.int 1) : JsResult ε JsNum) = pure (.int 1) from rfl] at h; cases h; simp
   | _ => simp [JsNum.add] at h; subst h; simp
 
 /-- `frac <= m` holds only for `m = +∞`. -/
@@ -380,6 +381,10 @@ theorem exceedsJsonDepthRec_mono {ε : Type} (v : Unknown) (m1 m2 d : JsNum)
     | posInf => exact absurd h2 (rec_posInf_never_true v (.frac f))
     | nan => cases m1 <;> simp [JsNum.le] at hle <;> cases hle
     | int k =>
+      exfalso
+      rw [exceedsJsonDepthRec.eq_def] at h2
+      exact absurd h2 (by intro h; cases h)
+    | negZero =>
       exfalso
       rw [exceedsJsonDepthRec.eq_def] at h2
       exact absurd h2 (by intro h; cases h)

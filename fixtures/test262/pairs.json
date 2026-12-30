@@ -14,7 +14,6 @@
   "fraction": "a non-integral number argument or element: JsNum abstracts fractions (`frac` carries no value), so the model cannot be asked",
   "not-modeled": "an argument the model's signature does not take (Array includes/indexOf `fromIndex`, concat of several or non-array values, a sort comparator, extra arguments)",
   "element-type": "an array element type with no model form (join/includes/indexOf over non-numbers, mixed or nested arrays)",
-  "signed-zero": "the expected value contains -0: JsNum.int 0 carries no sign",
   "thrown": "the call throws something other than a RangeError (a TypeError from `this` coercion or a user-defined throwing argument)",
   "size": "a string longer than 4096 code units, an array longer than 1024 elements, or a `repeat` count above 65536 (the model unfolds `List.replicate count`, so `\"\".repeat(2 ** 31 - 1)` would run for billions of steps): too large to evaluate",
   "unchecked": "the call's result is not the subject of a single-call test262 check (it feeds a later property read, a combined expression, a negation or a loop accumulator)"

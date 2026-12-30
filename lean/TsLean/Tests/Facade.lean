@@ -132,11 +132,10 @@ theorem div_int_specs :
   tsl_vcgen
   tsl_finish
 
-/-- A nonzero int over a zero divisor fails `signOfZero` (JavaScript gives
-`±Infinity` by the folded zero's sign), never a value. -/
-theorem div_zero_fails (i : Int) (hi : JsNum.safeInt i) (h0 : i ≠ 0) :
+/-- A nonzero int over 0 is the infinity of its sign. -/
+theorem div_zero_infinite (i : Int) (hi : JsNum.safeInt i) (h0 : i ≠ 0) :
     ⦃⌜True⌝⦄ (JsNum.div (.int i) (.int 0) : JsResult Empty JsNum)
-    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .signOfZero⌝, fun _ => ⌜False⌝⟩⦄ := by
+    ⦃⇓ r => ⌜r = if i < 0 then .negInf else .posInf⌝⦄ := by
   have h0safe : JsNum.safeInt 0 := by decide
   tsl_vcgen
   tsl_finish
@@ -154,7 +153,7 @@ theorem floorDiv_unsafe_fails :
 theorem div_int_symbolic (i j : Int) (hi : JsNum.safeInt i) (hj : JsNum.safeInt j)
     (hj0 : j ≠ 0) (hd : j ∣ i) :
     ⦃⌜True⌝⦄ (JsNum.div (.int i) (.int j) : JsResult Empty JsNum)
-    ⦃⇓ r => ⌜r = .int (Int.tdiv i j)⌝⦄ := by
+    ⦃⇓ r => ⌜r = .signed (decide (j < 0)) (Int.tdiv i j)⌝⦄ := by
   tsl_vcgen
   tsl_finish
 

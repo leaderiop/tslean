@@ -14,12 +14,12 @@ const textDigest = (h: number, text: string): number => {
   return out
 }
 
-/** The number of `v` after what gave `h`. It keeps apart what the model does: not the zeros, or a field that is absent and one that
+/** The number of `v` after what gave `h`. It keeps apart what the model does: not a field that is absent and one that
  * holds `undefined`. */
 export function digest(h: number, v: TslValue): number {
   switch (v.k) {
     case "int": return textDigest(mix(h, 1), v.digits)
-    case "negZero": return textDigest(mix(h, 1), "0")
+    case "negZero": return mix(h, 19)
     case "frac": return textDigest(mix(h, 2), fractionText(Number(v.decimal)))
     case "nan": return mix(h, 3)
     case "posInf": return mix(h, 4)

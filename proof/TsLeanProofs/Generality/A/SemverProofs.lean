@@ -48,6 +48,9 @@ namespace SemverProofs
 
 open TsLean TsLean.Loop TsLeanProject.Semver.Shared
 
+/-- `0 - r`: the result of a comparison the other way round. -/
+def opp {ε : Type} (r : JsNum) : JsResult ε JsNum := JsNum.sub (.int 0) r
+
 /-! ## `compareNumber` -/
 
 /-- D-13 §6.1 on `compareNumber`: a number that is not `NaN` compares equal to itself. -/
@@ -55,13 +58,32 @@ theorem compareNumber_refl (a : JsNum) (hn : a ≠ .nan) (hf : ∀ v, a ≠ .fra
     compareNumber a a = pure (JsNum.int 0) := by
   cases a <;> simp_all [compareNumber, JsNum.isNaN, JsNum.strictEq] <;> rfl
 
-/-- D-13 §6.2 on `compareNumber`: swapping the operands negates the result, for every pair of numbers; a throw
-(`NaN`) or a model fault (`frac`) is the same in both directions. -/
+/-- D-13 §6.2 on `compareNumber`: swapping the operands gives `0 - r` for the result `r`, for every pair of numbers; a throw
+(`NaN`) or a model fault (`frac`) is the same in both directions. It is not `-r`: two equal numbers give 0 both ways, and `-0` is
+another value (T-P6-683). -/
 theorem compareNumber_antisymm (a b : JsNum) :
-    compareNumber b a = (compareNumber a b >>= JsNum.neg) := by
+    compareNumber b a = (compareNumber a b >>= opp) := by
   cases a <;> cases b <;> try rfl
+  case int.negZero i =>
+    simp only [compareNumber, JsNum.isNaN, JsNum.strictEq, JsNum.lt]
+    by_cases h1 : i = 0
+    · subst h1; rfl
+    · by_cases h2 : i < 0
+      · have : ¬ 0 < i := by omega
+        simp [h1, h2, this]; rfl
+      · have : 0 < i := by omega
+        simp [h1, h2, this]; rfl
+  case negZero.int i =>
+    simp only [compareNumber, JsNum.isNaN, JsNum.strictEq, JsNum.lt]
+    by_cases h1 : i = 0
+    · subst h1; rfl
+    · by_cases h2 : i < 0
+      · have : ¬ 0 < i := by omega
+        simp [h1, h2, this]; rfl
+      · have : 0 < i := by omega
+        simp [h1, h2, this]; rfl
   rename_i i j
-  simp only [compareNumber, JsNum.isNaN, JsNum.strictEq, JsNum.lt, JsNum.neg]
+  simp only [compareNumber, JsNum.isNaN, JsNum.strictEq, JsNum.lt]
   by_cases h1 : i = j
   · subst h1; simp; rfl
   · by_cases h2 : i < j
@@ -254,53 +276,38 @@ theorem compareIdentifier_eq {ε : Type} (o1 o2 : Option (List S))
         all_goals exact shape _ _ (fun v => Step.done (Ctl.ret v) (JsNum.int (k : Int))) _ _ _
     · simp [hk]
 
-/-- The sign flip of `JsNum.neg` on every constructor. -/
-def opp : JsNum → JsNum
-  | .int i => .int (-i)
-  | .frac v => .frac v.neg
-  | .nan => .nan
-  | .posInf => .negInf
-  | .negInf => .posInf
-
-theorem neg_eq {ε : Type} (x : JsNum) : (JsNum.neg x : JsResult ε JsNum) = pure (opp x) := by
-  cases x <;> rfl
-
 theorem failModel_bind {ε α β : Type} (e : ModelError) (f : α → JsResult ε β) :
     (failModel e >>= f) = failModel e := rfl
 theorem failModel_map {ε α β : Type} (e : ModelError) (f : α → β) :
     (f <$> (failModel e : JsResult ε α)) = failModel e := rfl
 
 theorem stepSpec_antisymm {ε : Type} (a b : S) :
-    (stepSpec b a : JsResult ε (Option JsNum)) = (Option.map opp) <$> stepSpec a b := by
+    (stepSpec b a : JsResult ε (Option JsNum)) = (stepSpec a b >>= fun r => match r with
+      | some r => some <$> opp r
+      | none => pure none) := by
   cases a <;> cases b
   · rename_i x y
     simp only [stepSpec, sn, JsStrNum.gt, JsStrNum.lt_str]
-    cases hxy : JsString.lt x y <;> cases hyx : JsString.lt y x <;> simp [opp]
+    cases hxy : JsString.lt x y <;> cases hyx : JsString.lt y x <;> simp <;> first | rfl | skip
     exact absurd (JsString.lt_asym x y hxy) (by simp [hyx])
   · rfl
   · rfl
   · rename_i m n
     simp only [stepSpec, sn, JsStrNum.gt, lt_num]
-    cases m <;> cases n <;> simp [JsNum.lt, opp, failModel_bind, failModel_map]
-    rename_i i j
-    by_cases h1 : i < j
-    · have : ¬ j < i := by omega
-      simp [h1, this, opp]
-    · by_cases h2 : j < i
-      · simp [h1, h2, opp]
-      · simp [h1, h2]
+    cases m <;> cases n <;> simp [JsNum.lt, failModel_bind] <;> try rfl
+    all_goals (repeat' split) <;> first | rfl | omega | (simp_all; done) | (exfalso; omega)
 
 theorem cmpSpec_antisymm {ε : Type} : ∀ xs ys : List S,
-    (cmpSpec ys xs : JsResult ε JsNum) = (cmpSpec xs ys >>= JsNum.neg)
+    (cmpSpec ys xs : JsResult ε JsNum) = (cmpSpec xs ys >>= opp)
   | [], [] => rfl
   | [], _ :: _ => rfl
   | _ :: _, [] => rfl
   | a :: as, b :: bs => by
-    simp only [cmpSpec, stepSpec_antisymm b a, bind_assoc, map_eq_pure_bind, pure_bind]
+    simp only [cmpSpec, stepSpec_antisymm a b, bind_assoc]
     congr 1; funext r
     cases r with
-    | none => exact cmpSpec_antisymm as bs
-    | some r => cases r <;> simp [neg_eq, opp]
+    | none => simp only [pure_bind]; exact cmpSpec_antisymm as bs
+    | some r => simp only [bind_map_left, pure_bind, bind_pure]
 
 theorem stepSpec_refl {ε : Type} (a : S) (h : ∀ v, a ≠ .number (.frac v)) :
     (stepSpec a a : JsResult ε (Option JsNum)) = pure none := by
@@ -325,11 +332,11 @@ theorem cmpSpec_prefix {ε : Type} : ∀ (p xs ys : List S), (∀ x ∈ p, ∀ v
 
 /-! ## The properties -/
 
-/-- D-13 §6.2 on the pre-release comparator: swapping the two identifier lists negates the result, for every pair
+/-- D-13 §6.2 on the pre-release comparator: swapping the two identifier lists gives `0 - r` for the result `r`, for every pair
 of lists (a model fault on a `frac` element is the same in both directions). -/
 theorem compareIdentifier_antisymm {ε : Type} (o1 o2 : Option (List S))
     (h1 : ArrLen (o1.getD [])) (h2 : ArrLen (o2.getD [])) :
-    compareIdentifier (ε := ε) o2 o1 = (compareIdentifier o1 o2 >>= JsNum.neg) := by
+    compareIdentifier (ε := ε) o2 o1 = (compareIdentifier o1 o2 >>= opp) := by
   rw [compareIdentifier_eq o2 o1 h2 h1, compareIdentifier_eq o1 o2 h1 h2]
   exact cmpSpec_antisymm _ _
 

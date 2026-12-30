@@ -51,7 +51,6 @@ runner's output carry the counts.
 | `fraction` | a non-integral number argument or element: `JsNum` abstracts fractions (`frac` carries no value). Only the Number predicates take one, since their result does not depend on its value |
 | `not-modeled` | an argument the model's signature does not take: Array `includes`/`indexOf` `fromIndex`, `concat` of several or non-array values, a `sort` comparator, extra arguments |
 | `element-type` | an array element type with no model form: `join`/`includes`/`indexOf` over non-numbers, mixed or nested arrays |
-| `signed-zero` | the expected value contains `-0`: `JsNum.int 0` carries no sign |
 | `thrown` | the call throws something other than a `RangeError` |
 | `size` | a string over 4096 code units, an array over 1024 elements, or a `repeat` count over 65536 (the model unfolds `List.replicate count`, so `"".repeat(2 ** 31 - 1)` would run for billions of steps) |
 | `unchecked` | the result is not the subject of a single-call test262 check (a later property read, a combined expression, a negation, a loop accumulator) |

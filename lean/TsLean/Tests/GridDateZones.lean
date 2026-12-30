@@ -28,7 +28,7 @@ namespace TsLean.Tests.GridDateZones
 
 open TsLean
 
--- UTC: 0 transitions in the table, 261 rows
+-- UTC: 0 transitions in the table, 279 rows
 def zoneUTC : JsDate.Zone := JsDate.Zone.ofTable 0 []
 section
 attribute [local instance] zoneUTC
@@ -121,6 +121,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setHours(0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(0).setHours(23, 59, 59, 999) is 86399999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setHours(-0, -0, -0, -0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 86400000)) -- new Date(0).setHours(24) is 86400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1800000))) -- new Date(0).setHours(-1, 30) is -1800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -130,6 +131,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(0).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -141,6 +143,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-82800001))) -- new Date(-1).setHours(0) is -82800001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setHours(23, 59, 59, 999) is -1
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-86400000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -86400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 3599999)) -- new Date(-1).setHours(24) is 3599999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-88140001))) -- new Date(-1).setHours(-1, 30) is -88140001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -150,6 +153,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200001))) -- new Date(-1).setMonth(1) is -26179200001
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(12, 31) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000001))) -- new Date(-1).setMonth(-1) is -31536000001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600001))) -- new Date(-1).setMonth(-0, 1) is -31449600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689599999)) -- new Date(-1).setFullYear(2024) is 1735689599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -161,6 +165,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 3599999)) -- new Date(86399999).setHours(0) is 3599999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 86399999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 89999999)) -- new Date(86399999).setHours(24) is 89999999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1740001))) -- new Date(86399999).setHours(-1, 30) is -1740001
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -170,6 +175,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34214399999)) -- new Date(86399999).setMonth(12, 31) is 34214399999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setMonth(-0, 1) is 86399999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704153599999)) -- new Date(86399999).setFullYear(2024) is 1704153599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -181,6 +187,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951868799999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951868799999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951868800000)) -- new Date(951782400000).setHours(24) is 951868800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951780600000)) -- new Date(951782400000).setHours(-1, 30) is 951780600000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -190,6 +197,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -201,6 +209,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setHours(0) is 1709164800123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709251199999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709251199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709251200123)) -- new Date(1709164800123).setHours(24) is 1709251200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709163000123)) -- new Date(1709164800123).setHours(-1, 30) is 1709163000123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -210,6 +219,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891199877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203891199877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -221,6 +231,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000079200000))) -- new Date(-1000000000000).setHours(0) is -1000079200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999993600001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999993600001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000080000000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000080000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999992800000))) -- new Date(-1000000000000).setHours(24) is -999992800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000081780000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000081780000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -230,6 +241,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975635200000))) -- new Date(-1000000000000).setMonth(12, 31) is -975635200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009763200000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009763200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713996800000)) -- new Date(-1000000000000).setFullYear(2024) is 1713996800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203811200000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203811200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -241,6 +253,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000002400000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000002400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000064800000))) -- new Date(-3000000000000).setHours(0) is -3000064800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999980800001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999980800001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000067200000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000067200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999978400000))) -- new Date(-3000000000000).setHours(24) is -2999978400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000069000000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000069000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -250,6 +263,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733596800000)) -- new Date(-3000000000000).setFullYear(2024) is 1733596800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203824000000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203824000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -261,6 +275,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299974800000)) -- new Date(1300000000000).setHours(0) is 1299974800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300060799999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300060799999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299974400000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299974400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300061200000)) -- new Date(1300000000000).setHours(24) is 1300061200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299972640000)) -- new Date(1300000000000).setHours(-1, 30) is 1299972640000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -270,6 +285,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203865600000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -281,6 +297,7 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -290,11 +307,12 @@ attribute [local instance] zoneUTC
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(NaN).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
 end
--- America/New_York: 241 transitions in the table, 867 rows
+-- America/New_York: 241 transitions in the table, 885 rows
 def zoneAmericaNewYork : JsDate.Zone := JsDate.Zone.ofTable (-17762000) [((-2717650800000), (-18000000)), ((-1633280400000), (-14400000)), ((-1615140000000), (-18000000)), ((-1601830800000), (-14400000)), ((-1583690400000), (-18000000)), ((-1570381200000), (-14400000)), ((-1551636000000), (-18000000)), ((-1536512400000), (-14400000)), ((-1523210400000), (-18000000)), ((-1504458000000), (-14400000)), ((-1491760800000), (-18000000)), ((-1473008400000), (-14400000)), ((-1459706400000), (-18000000)), ((-1441558800000), (-14400000)), ((-1428256800000), (-18000000)), ((-1410109200000), (-14400000)), ((-1396807200000), (-18000000)), ((-1378659600000), (-14400000)), ((-1365357600000), (-18000000)), ((-1347210000000), (-14400000)), ((-1333908000000), (-18000000)), ((-1315155600000), (-14400000)), ((-1301853600000), (-18000000)), ((-1283706000000), (-14400000)), ((-1270404000000), (-18000000)), ((-1252256400000), (-14400000)), ((-1238954400000), (-18000000)), ((-1220806800000), (-14400000)), ((-1207504800000), (-18000000)), ((-1189357200000), (-14400000)), ((-1176055200000), (-18000000)), ((-1157302800000), (-14400000)), ((-1144605600000), (-18000000)), ((-1125853200000), (-14400000)), ((-1112551200000), (-18000000)), ((-1094403600000), (-14400000)), ((-1081101600000), (-18000000)), ((-1062954000000), (-14400000)), ((-1049652000000), (-18000000)), ((-1031504400000), (-14400000)), ((-1018202400000), (-18000000)), ((-1000054800000), (-14400000)), ((-986752800000), (-18000000)), ((-968000400000), (-14400000)), ((-955303200000), (-18000000)), ((-936550800000), (-14400000)), ((-923248800000), (-18000000)), ((-905101200000), (-14400000)), ((-891799200000), (-18000000)), ((-880218000000), (-14400000)), ((-765396000000), (-18000000)), ((-747248400000), (-14400000)), ((-733946400000), (-18000000)), ((-715798800000), (-14400000)), ((-702496800000), (-18000000)), ((-684349200000), (-14400000)), ((-671047200000), (-18000000)), ((-652899600000), (-14400000)), ((-639597600000), (-18000000)), ((-620845200000), (-14400000)), ((-608148000000), (-18000000)), ((-589395600000), (-14400000)), ((-576093600000), (-18000000)), ((-557946000000), (-14400000)), ((-544644000000), (-18000000)), ((-526496400000), (-14400000)), ((-513194400000), (-18000000)), ((-495046800000), (-14400000)), ((-481744800000), (-18000000)), ((-463597200000), (-14400000)), ((-447271200000), (-18000000)), ((-431542800000), (-14400000)), ((-415821600000), (-18000000)), ((-400093200000), (-14400000)), ((-384372000000), (-18000000)), ((-368643600000), (-14400000)), ((-352922400000), (-18000000)), ((-337194000000), (-14400000)), ((-321472800000), (-18000000)), ((-305744400000), (-14400000)), ((-289418400000), (-18000000)), ((-273690000000), (-14400000)), ((-257968800000), (-18000000)), ((-242240400000), (-14400000)), ((-226519200000), (-18000000)), ((-210790800000), (-14400000)), ((-195069600000), (-18000000)), ((-179341200000), (-14400000)), ((-163620000000), (-18000000)), ((-147891600000), (-14400000)), ((-131565600000), (-18000000)), ((-116442000000), (-14400000)), ((-100116000000), (-18000000)), ((-84387600000), (-14400000)), ((-68666400000), (-18000000)), ((-52938000000), (-14400000)), ((-37216800000), (-18000000)), ((-21488400000), (-14400000)), ((-5767200000), (-18000000)), (9961200000, (-14400000)), (25682400000, (-18000000)), (41410800000, (-14400000)), (57736800000, (-18000000)), (73465200000, (-14400000)), (89186400000, (-18000000)), (104914800000, (-14400000)), (120636000000, (-18000000)), (126687600000, (-14400000)), (152085600000, (-18000000)), (162370800000, (-14400000)), (183535200000, (-18000000)), (199263600000, (-14400000)), (215589600000, (-18000000)), (230713200000, (-14400000)), (247039200000, (-18000000)), (262767600000, (-14400000)), (278488800000, (-18000000)), (294217200000, (-14400000)), (309938400000, (-18000000)), (325666800000, (-14400000)), (341388000000, (-18000000)), (357116400000, (-14400000)), (372837600000, (-18000000)), (388566000000, (-14400000)), (404892000000, (-18000000)), (420015600000, (-14400000)), (436341600000, (-18000000)), (452070000000, (-14400000)), (467791200000, (-18000000)), (483519600000, (-14400000)), (499240800000, (-18000000)), (514969200000, (-14400000)), (530690400000, (-18000000)), (544604400000, (-14400000)), (562140000000, (-18000000)), (576054000000, (-14400000)), (594194400000, (-18000000)), (607503600000, (-14400000)), (625644000000, (-18000000)), (638953200000, (-14400000)), (657093600000, (-18000000)), (671007600000, (-14400000)), (688543200000, (-18000000)), (702457200000, (-14400000)), (719992800000, (-18000000)), (733906800000, (-14400000)), (752047200000, (-18000000)), (765356400000, (-14400000)), (783496800000, (-18000000)), (796806000000, (-14400000)), (814946400000, (-18000000)), (828860400000, (-14400000)), (846396000000, (-18000000)), (860310000000, (-14400000)), (877845600000, (-18000000)), (891759600000, (-14400000)), (909295200000, (-18000000)), (923209200000, (-14400000)), (941349600000, (-18000000)), (954658800000, (-14400000)), (972799200000, (-18000000)), (986108400000, (-14400000)), (1004248800000, (-18000000)), (1018162800000, (-14400000)), (1035698400000, (-18000000)), (1049612400000, (-14400000)), (1067148000000, (-18000000)), (1081062000000, (-14400000)), (1099202400000, (-18000000)), (1112511600000, (-14400000)), (1130652000000, (-18000000)), (1143961200000, (-14400000)), (1162101600000, (-18000000)), (1173596400000, (-14400000)), (1194156000000, (-18000000)), (1205046000000, (-14400000)), (1225605600000, (-18000000)), (1236495600000, (-14400000)), (1257055200000, (-18000000)), (1268550000000, (-14400000)), (1289109600000, (-18000000)), (1299999600000, (-14400000)), (1320559200000, (-18000000)), (1331449200000, (-14400000)), (1352008800000, (-18000000)), (1362898800000, (-14400000)), (1383458400000, (-18000000)), (1394348400000, (-14400000)), (1414908000000, (-18000000)), (1425798000000, (-14400000)), (1446357600000, (-18000000)), (1457852400000, (-14400000)), (1478412000000, (-18000000)), (1489302000000, (-14400000)), (1509861600000, (-18000000)), (1520751600000, (-14400000)), (1541311200000, (-18000000)), (1552201200000, (-14400000)), (1572760800000, (-18000000)), (1583650800000, (-14400000)), (1604210400000, (-18000000)), (1615705200000, (-14400000)), (1636264800000, (-18000000)), (1647154800000, (-14400000)), (1667714400000, (-18000000)), (1678604400000, (-14400000)), (1699164000000, (-18000000)), (1710054000000, (-14400000)), (1730613600000, (-18000000)), (1741503600000, (-14400000)), (1762063200000, (-18000000)), (1772953200000, (-14400000)), (1793512800000, (-18000000)), (1805007600000, (-14400000)), (1825567200000, (-18000000)), (1836457200000, (-14400000)), (1857016800000, (-18000000)), (1867906800000, (-14400000)), (1888466400000, (-18000000)), (1899356400000, (-14400000)), (1919916000000, (-18000000)), (1930806000000, (-14400000)), (1951365600000, (-18000000)), (1962860400000, (-14400000)), (1983420000000, (-18000000)), (1994310000000, (-14400000)), (2014869600000, (-18000000)), (2025759600000, (-14400000)), (2046319200000, (-18000000)), (2057209200000, (-14400000)), (2077768800000, (-18000000)), (2088658800000, (-14400000)), (2109218400000, (-18000000)), (2120108400000, (-14400000)), (2140668000000, (-18000000)), (2152162800000, (-14400000)), (2172722400000, (-18000000)), (2183612400000, (-14400000)), (2204172000000, (-18000000)), (2215062000000, (-14400000)), (2235621600000, (-18000000))]
 section
 attribute [local instance] zoneAmericaNewYork
@@ -387,6 +405,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-68400000))) -- new Date(0).setHours(0) is -68400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 17999999)) -- new Date(0).setHours(23, 59, 59, 999) is 17999999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-68400000))) -- new Date(0).setHours(-0, -0, -0, -0) is -68400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 18000000)) -- new Date(0).setHours(24) is 18000000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-70200000))) -- new Date(0).setHours(-1, 30) is -70200000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -396,6 +415,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200000))) -- new Date(0).setMonth(1) is -26179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(12, 31) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000000))) -- new Date(0).setMonth(-1) is -31536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600000))) -- new Date(0).setMonth(-0, 1) is -31449600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689600000)) -- new Date(0).setFullYear(2024) is 1735689600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203804800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -407,6 +427,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-64800001))) -- new Date(-1).setHours(0) is -64800001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 17999999)) -- new Date(-1).setHours(23, 59, 59, 999) is 17999999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-68400000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -68400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 21599999)) -- new Date(-1).setHours(24) is 21599999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-70140001))) -- new Date(-1).setHours(-1, 30) is -70140001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -416,6 +437,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200001))) -- new Date(-1).setMonth(1) is -26179200001
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(12, 31) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000001))) -- new Date(-1).setMonth(-1) is -31536000001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600001))) -- new Date(-1).setMonth(-0, 1) is -31449600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689599999)) -- new Date(-1).setFullYear(2024) is 1735689599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -427,6 +449,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 21599999)) -- new Date(86399999).setHours(0) is 21599999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 104399999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 104399999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 18000000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 18000000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 107999999)) -- new Date(86399999).setHours(24) is 107999999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 16259999)) -- new Date(86399999).setHours(-1, 30) is 16259999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -436,6 +459,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34214399999)) -- new Date(86399999).setMonth(12, 31) is 34214399999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setMonth(-0, 1) is 86399999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704153599999)) -- new Date(86399999).setFullYear(2024) is 1704153599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -447,6 +471,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951714000000)) -- new Date(951782400000).setHours(0) is 951714000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951800399999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951800399999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951714000000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951714000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951800400000)) -- new Date(951782400000).setHours(24) is 951800400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951712200000)) -- new Date(951782400000).setHours(-1, 30) is 951712200000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -456,6 +481,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980985600000)) -- new Date(951782400000).setMonth(12, 31) is 980985600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946771200000)) -- new Date(951782400000).setMonth(-0, 1) is 946771200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203804800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -467,6 +493,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709096400123)) -- new Date(1709164800123).setHours(0) is 1709096400123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709182799999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709182799999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709096400000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709096400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709182800123)) -- new Date(1709164800123).setHours(24) is 1709182800123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709094600123)) -- new Date(1709164800123).setHours(-1, 30) is 1709094600123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -476,6 +503,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738368000123)) -- new Date(1709164800123).setMonth(12, 31) is 1738368000123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704153600123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704153600123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804799877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203804799877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -487,6 +515,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000061200000))) -- new Date(-1000000000000).setHours(0) is -1000061200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999979200001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999979200001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000062000000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000062000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999978400000))) -- new Date(-1000000000000).setHours(24) is -999978400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000063780000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000063780000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -496,6 +525,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005094000000))) -- new Date(-1000000000000).setMonth(1) is -1005094000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975631600000))) -- new Date(-1000000000000).setMonth(12, 31) is -975631600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010450800000))) -- new Date(-1000000000000).setMonth(-1) is -1010450800000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009759600000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009759600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713996800000)) -- new Date(-1000000000000).setFullYear(2024) is 1713996800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203807600000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203807600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -507,6 +537,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000002638000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000002638000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000046800000))) -- new Date(-3000000000000).setHours(0) is -3000046800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999963038001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999963038001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000049438000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000049438000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999960400000))) -- new Date(-3000000000000).setHours(24) is -2999960400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000051180000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000051180000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -516,6 +547,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733597038000)) -- new Date(-3000000000000).setFullYear(2024) is 1733597038000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203823762000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203823762000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -527,6 +559,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299992800000)) -- new Date(1300000000000).setHours(0) is 1299992800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300075199999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300075199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299992400000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299992400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300075600000)) -- new Date(1300000000000).setHours(24) is 1300075600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299990640000)) -- new Date(1300000000000).setHours(-1, 30) is 1299990640000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -536,6 +569,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297584400000)) -- new Date(1300000000000).setMonth(1) is 1297584400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327997200000)) -- new Date(1300000000000).setMonth(12, 31) is 1327997200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292227600000)) -- new Date(1300000000000).setMonth(-1) is 1292227600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293869200000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293869200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203862000000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203862000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -547,6 +581,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -556,6 +591,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704085200000)) -- new Date(NaN).setFullYear(2024) is 1704085200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203873200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203873200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -1166,7 +1202,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard (JsDate.setHours (JsDate.cellOfInt 1710086400000) (.int 3) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1710054000000)) -- new Date(1710086400000).setHours(3, 0, 0, 0) is 1710054000000
 #guard (JsDate.setDate (JsDate.cellOfInt 1709884800000) (.int 10) : JsResult Unit JsNum).run = some (.ok (.int 1710054000000)) -- new Date(1709884800000).setDate(10) is 1710054000000
 end
--- Europe/London: 247 transitions in the table, 900 rows
+-- Europe/London: 247 transitions in the table, 918 rows
 def zoneEuropeLondon : JsDate.Zone := JsDate.Zone.ofTable (-75000) [((-3852662325000), 0), ((-1691964000000), 3600000), ((-1680472800000), 0), ((-1664143200000), 3600000), ((-1650146400000), 0), ((-1633903200000), 3600000), ((-1617487200000), 0), ((-1601848800000), 3600000), ((-1586037600000), 0), ((-1570399200000), 3600000), ((-1552168800000), 0), ((-1538344800000), 3600000), ((-1522533600000), 0), ((-1507500000000), 3600000), ((-1490565600000), 0), ((-1473631200000), 3600000), ((-1460930400000), 0), ((-1442786400000), 3600000), ((-1428876000000), 0), ((-1410732000000), 3600000), ((-1396216800000), 0), ((-1379282400000), 3600000), ((-1364767200000), 0), ((-1348437600000), 3600000), ((-1333317600000), 0), ((-1315778400000), 3600000), ((-1301263200000), 0), ((-1284328800000), 3600000), ((-1269813600000), 0), ((-1253484000000), 3600000), ((-1238364000000), 0), ((-1221429600000), 3600000), ((-1206914400000), 0), ((-1189980000000), 3600000), ((-1175464800000), 0), ((-1159135200000), 3600000), ((-1143410400000), 0), ((-1126476000000), 3600000), ((-1111960800000), 0), ((-1095631200000), 3600000), ((-1080511200000), 0), ((-1063576800000), 3600000), ((-1049061600000), 0), ((-1032127200000), 3600000), ((-1017612000000), 0), ((-1001282400000), 3600000), ((-986162400000), 0), ((-969228000000), 3600000), ((-950479200000), 0), ((-942012000000), 3600000), ((-904518000000), 7200000), ((-896050800000), 3600000), ((-875487600000), 7200000), ((-864601200000), 3600000), ((-844038000000), 7200000), ((-832546800000), 3600000), ((-812588400000), 7200000), ((-798073200000), 3600000), ((-781052400000), 7200000), ((-772066800000), 3600000), ((-764805600000), 0), ((-748476000000), 3600000), ((-733356000000), 0), ((-719445600000), 3600000), ((-717030000000), 7200000), ((-706748400000), 3600000), ((-699487200000), 0), ((-687996000000), 3600000), ((-668037600000), 0), ((-654732000000), 3600000), ((-636588000000), 0), ((-622072800000), 3600000), ((-605743200000), 0), ((-590623200000), 3600000), ((-574293600000), 0), ((-558568800000), 3600000), ((-542239200000), 0), ((-527119200000), 3600000), ((-512604000000), 0), ((-496274400000), 3600000), ((-481154400000), 0), ((-464220000000), 3600000), ((-449704800000), 0), ((-432165600000), 3600000), ((-417650400000), 0), ((-401320800000), 3600000), ((-386200800000), 0), ((-369266400000), 3600000), ((-354751200000), 0), ((-337816800000), 3600000), ((-323301600000), 0), ((-306972000000), 3600000), ((-291852000000), 0), ((-276732000000), 3600000), ((-257983200000), 0), ((-245282400000), 3600000), ((-226533600000), 0), ((-213228000000), 3600000), ((-195084000000), 0), ((-182383200000), 3600000), ((-163634400000), 0), ((-150933600000), 3600000), ((-132184800000), 0), ((-119484000000), 3600000), ((-100735200000), 0), ((-88034400000), 3600000), ((-68680800000), 0), ((-59004000000), 3600000), (57722400000, 0), (69818400000, 3600000), (89172000000, 0), (101268000000, 3600000), (120621600000, 0), (132717600000, 3600000), (152071200000, 0), (164167200000, 3600000), (183520800000, 0), (196221600000, 3600000), (214970400000, 0), (227671200000, 3600000), (246420000000, 0), (259120800000, 3600000), (278474400000, 0), (290570400000, 3600000), (309924000000, 0), (322020000000, 3600000), (341373600000, 0), (354675600000, 3600000), (372819600000, 0), (386125200000, 3600000), (404269200000, 0), (417574800000, 3600000), (435718800000, 0), (449024400000, 3600000), (467773200000, 0), (481078800000, 3600000), (499222800000, 0), (512528400000, 3600000), (530672400000, 0), (543978000000, 3600000), (562122000000, 0), (575427600000, 3600000), (593571600000, 0), (606877200000, 3600000), (625626000000, 0), (638326800000, 3600000), (657075600000, 0), (670381200000, 3600000), (688525200000, 0), (701830800000, 3600000), (719974800000, 0), (733280400000, 3600000), (751424400000, 0), (764730000000, 3600000), (782874000000, 0), (796179600000, 3600000), (814323600000, 0), (828234000000, 3600000), (846378000000, 0), (859683600000, 3600000), (877827600000, 0), (891133200000, 3600000), (909277200000, 0), (922582800000, 3600000), (941331600000, 0), (954032400000, 3600000), (972781200000, 0), (985482000000, 3600000), (1004230800000, 0), (1017536400000, 3600000), (1035680400000, 0), (1048986000000, 3600000), (1067130000000, 0), (1080435600000, 3600000), (1099184400000, 0), (1111885200000, 3600000), (1130634000000, 0), (1143334800000, 3600000), (1162083600000, 0), (1174784400000, 3600000), (1193533200000, 0), (1206838800000, 3600000), (1224982800000, 0), (1238288400000, 3600000), (1256432400000, 0), (1269738000000, 3600000), (1288486800000, 0), (1301187600000, 3600000), (1319936400000, 0), (1332637200000, 3600000), (1351386000000, 0), (1364691600000, 3600000), (1382835600000, 0), (1396141200000, 3600000), (1414285200000, 0), (1427590800000, 3600000), (1445734800000, 0), (1459040400000, 3600000), (1477789200000, 0), (1490490000000, 3600000), (1509238800000, 0), (1521939600000, 3600000), (1540688400000, 0), (1553994000000, 3600000), (1572138000000, 0), (1585443600000, 3600000), (1603587600000, 0), (1616893200000, 3600000), (1635642000000, 0), (1648342800000, 3600000), (1667091600000, 0), (1679792400000, 3600000), (1698541200000, 0), (1711846800000, 3600000), (1729990800000, 0), (1743296400000, 3600000), (1761440400000, 0), (1774746000000, 3600000), (1792890000000, 0), (1806195600000, 3600000), (1824944400000, 0), (1837645200000, 3600000), (1856394000000, 0), (1869094800000, 3600000), (1887843600000, 0), (1901149200000, 3600000), (1919293200000, 0), (1932598800000, 3600000), (1950742800000, 0), (1964048400000, 3600000), (1982797200000, 0), (1995498000000, 3600000), (2014246800000, 0), (2026947600000, 3600000), (2045696400000, 0), (2058397200000, 3600000), (2077146000000, 0), (2090451600000, 3600000), (2108595600000, 0), (2121901200000, 3600000), (2140045200000, 0), (2153350800000, 3600000), (2172099600000, 0), (2184800400000, 3600000), (2203549200000, 0), (2216250000000, 3600000), (2234998800000, 0)]
 section
 attribute [local instance] zoneEuropeLondon
@@ -1259,6 +1295,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(0).setHours(0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 82799999)) -- new Date(0).setHours(23, 59, 59, 999) is 82799999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(0).setHours(-0, -0, -0, -0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(0).setHours(24) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-5400000))) -- new Date(0).setHours(-1, 30) is -5400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -1268,6 +1305,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704070800000)) -- new Date(0).setFullYear(2024) is 1704070800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203887600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -1279,6 +1317,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setHours(0) is -1
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 82799999)) -- new Date(-1).setHours(23, 59, 59, 999) is 82799999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(-1).setHours(24) is 86399999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-5340001))) -- new Date(-1).setHours(-1, 30) is -5340001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -1288,6 +1327,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(1) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(-1).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400001))) -- new Date(-1).setMonth(-1) is -2678400001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704070799999)) -- new Date(-1).setFullYear(2024) is 1704070799999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203887600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -1299,6 +1339,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setHours(0) is 86399999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 169199999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 169199999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 172799999)) -- new Date(86399999).setHours(24) is 172799999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 81059999)) -- new Date(86399999).setHours(-1, 30) is 81059999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -1308,6 +1349,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(86399999).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(86399999).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704157199999)) -- new Date(86399999).setFullYear(2024) is 1704157199999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203887600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -1319,6 +1361,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951868799999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951868799999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951868800000)) -- new Date(951782400000).setHours(24) is 951868800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951780600000)) -- new Date(951782400000).setHours(-1, 30) is 951780600000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -1328,6 +1371,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -1339,6 +1383,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setHours(0) is 1709164800123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709251199999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709251199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709251200123)) -- new Date(1709164800123).setHours(24) is 1709251200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709163000123)) -- new Date(1709164800123).setHours(-1, 30) is 1709163000123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -1348,6 +1393,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891199877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203891199877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -1359,6 +1405,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000082800000))) -- new Date(-1000000000000).setHours(0) is -1000082800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999997200001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999997200001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000083600000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000083600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999996400000))) -- new Date(-1000000000000).setHours(24) is -999996400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000085380000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000085380000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -1368,6 +1415,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005094000000))) -- new Date(-1000000000000).setMonth(1) is -1005094000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975631600000))) -- new Date(-1000000000000).setMonth(12, 31) is -975631600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010450800000))) -- new Date(-1000000000000).setMonth(-1) is -1010450800000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009759600000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009759600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713996800000)) -- new Date(-1000000000000).setFullYear(2024) is 1713996800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203807600000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203807600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -1379,6 +1427,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000002400000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000002400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000064800000))) -- new Date(-3000000000000).setHours(0) is -3000064800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999980800001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999980800001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000067200000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000067200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999978400000))) -- new Date(-3000000000000).setHours(24) is -2999978400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000069000000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000069000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -1388,6 +1437,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733596800000)) -- new Date(-3000000000000).setFullYear(2024) is 1733596800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203824000000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203824000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -1399,6 +1449,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299974800000)) -- new Date(1300000000000).setHours(0) is 1299974800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300060799999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300060799999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299974400000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299974400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300061200000)) -- new Date(1300000000000).setHours(24) is 1300061200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299972640000)) -- new Date(1300000000000).setHours(-1, 30) is 1299972640000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -1408,6 +1459,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203865600000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -1419,6 +1471,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -1428,6 +1481,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(NaN).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -2071,7 +2125,7 @@ attribute [local instance] zoneEuropeLondon
 #guard (JsDate.setHours (JsDate.cellOfInt 1711882800000) (.int 2) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1711846800000)) -- new Date(1711882800000).setHours(2, 0, 0, 0) is 1711846800000
 #guard (JsDate.setDate (JsDate.cellOfInt 1711677600000) (.int 31) : JsResult Unit JsNum).run = some (.ok (.int 1711846800000)) -- new Date(1711677600000).setDate(31) is 1711846800000
 end
--- Australia/Lord_Howe: 121 transitions in the table, 669 rows
+-- Australia/Lord_Howe: 121 transitions in the table, 687 rows
 def zoneAustraliaLordHowe : JsDate.Zone := JsDate.Zone.ofTable 38180000 [((-2364114980000), 36000000), (352216800000, 37800000), (372785400000, 41400000), (384273000000, 37800000), (404839800000, 41400000), (415722600000, 37800000), (436289400000, 41400000), (447172200000, 37800000), (467739000000, 41400000), (478621800000, 37800000), (499188600000, 39600000), (511282800000, 37800000), (530033400000, 39600000), (542732400000, 37800000), (562087800000, 39600000), (574786800000, 37800000), (594142200000, 39600000), (606236400000, 37800000), (625591800000, 39600000), (636476400000, 37800000), (657041400000, 39600000), (667926000000, 37800000), (688491000000, 39600000), (699375600000, 37800000), (719940600000, 39600000), (731430000000, 37800000), (751995000000, 39600000), (762879600000, 37800000), (783444600000, 39600000), (794329200000, 37800000), (814894200000, 39600000), (828198000000, 37800000), (846343800000, 39600000), (859647600000, 37800000), (877793400000, 39600000), (891097200000, 37800000), (909243000000, 39600000), (922546800000, 37800000), (941297400000, 39600000), (953996400000, 37800000), (967303800000, 39600000), (985446000000, 37800000), (1004196600000, 39600000), (1017500400000, 37800000), (1035646200000, 39600000), (1048950000000, 37800000), (1067095800000, 39600000), (1080399600000, 37800000), (1099150200000, 39600000), (1111849200000, 37800000), (1130599800000, 39600000), (1143903600000, 37800000), (1162049400000, 39600000), (1174748400000, 37800000), (1193499000000, 39600000), (1207407600000, 37800000), (1223134200000, 39600000), (1238857200000, 37800000), (1254583800000, 39600000), (1270306800000, 37800000), (1286033400000, 39600000), (1301756400000, 37800000), (1317483000000, 39600000), (1333206000000, 37800000), (1349537400000, 39600000), (1365260400000, 37800000), (1380987000000, 39600000), (1396710000000, 37800000), (1412436600000, 39600000), (1428159600000, 37800000), (1443886200000, 39600000), (1459609200000, 37800000), (1475335800000, 39600000), (1491058800000, 37800000), (1506785400000, 39600000), (1522508400000, 37800000), (1538839800000, 39600000), (1554562800000, 37800000), (1570289400000, 39600000), (1586012400000, 37800000), (1601739000000, 39600000), (1617462000000, 37800000), (1633188600000, 39600000), (1648911600000, 37800000), (1664638200000, 39600000), (1680361200000, 37800000), (1696087800000, 39600000), (1712415600000, 37800000), (1728142200000, 39600000), (1743865200000, 37800000), (1759591800000, 39600000), (1775314800000, 37800000), (1791041400000, 39600000), (1806764400000, 37800000), (1822491000000, 39600000), (1838214000000, 37800000), (1853940600000, 39600000), (1869663600000, 37800000), (1885995000000, 39600000), (1901718000000, 37800000), (1917444600000, 39600000), (1933167600000, 37800000), (1948894200000, 39600000), (1964617200000, 37800000), (1980343800000, 39600000), (1996066800000, 37800000), (2011793400000, 39600000), (2027516400000, 37800000), (2043243000000, 39600000), (2058966000000, 37800000), (2075297400000, 39600000), (2091020400000, 37800000), (2106747000000, 39600000), (2122470000000, 37800000), (2138196600000, 39600000), (2153919600000, 37800000), (2169646200000, 39600000), (2185369200000, 37800000), (2201095800000, 39600000), (2216818800000, 37800000), (2233150200000, 39600000)]
 section
 attribute [local instance] zoneAustraliaLordHowe
@@ -2164,6 +2218,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-36000000))) -- new Date(0).setHours(0) is -36000000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 50399999)) -- new Date(0).setHours(23, 59, 59, 999) is 50399999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-36000000))) -- new Date(0).setHours(-0, -0, -0, -0) is -36000000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 50400000)) -- new Date(0).setHours(24) is 50400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-37800000))) -- new Date(0).setHours(-1, 30) is -37800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -2173,6 +2228,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704063600000)) -- new Date(0).setFullYear(2024) is 1704063600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -2184,6 +2240,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-32400001))) -- new Date(-1).setHours(0) is -32400001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 50399999)) -- new Date(-1).setHours(23, 59, 59, 999) is 50399999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-36000000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -36000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 53999999)) -- new Date(-1).setHours(24) is 53999999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-37740001))) -- new Date(-1).setHours(-1, 30) is -37740001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -2193,6 +2250,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(1) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(-1).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400001))) -- new Date(-1).setMonth(-1) is -2678400001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704063599999)) -- new Date(-1).setFullYear(2024) is 1704063599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203891200001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -2204,6 +2262,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 53999999)) -- new Date(86399999).setHours(0) is 53999999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 136799999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 136799999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 50400000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 50400000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 140399999)) -- new Date(86399999).setHours(24) is 140399999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 48659999)) -- new Date(86399999).setHours(-1, 30) is 48659999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -2213,6 +2272,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(86399999).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(86399999).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704149999999)) -- new Date(86399999).setFullYear(2024) is 1704149999999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203891200001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -2224,6 +2284,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951742800000)) -- new Date(951782400000).setHours(0) is 951742800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951829199999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951829199999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951742800000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951742800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951829200000)) -- new Date(951782400000).setHours(24) is 951829200000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951741000000)) -- new Date(951782400000).setHours(-1, 30) is 951741000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -2233,6 +2294,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203887600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -2244,6 +2306,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709125200123)) -- new Date(1709164800123).setHours(0) is 1709125200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709211599999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709211599999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709125200000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709125200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709211600123)) -- new Date(1709164800123).setHours(24) is 1709211600123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709123400123)) -- new Date(1709164800123).setHours(-1, 30) is 1709123400123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -2253,6 +2316,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887599877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203887599877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -2264,6 +2328,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000028800000))) -- new Date(-1000000000000).setHours(0) is -1000028800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999943200001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999943200001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000029600000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000029600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999942400000))) -- new Date(-1000000000000).setHours(24) is -999942400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000031380000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000031380000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -2273,6 +2338,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975721600000))) -- new Date(-1000000000000).setMonth(12, 31) is -975721600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009849600000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009849600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713995000000)) -- new Date(-1000000000000).setFullYear(2024) is 1713995000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203897600000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203897600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -2284,6 +2350,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000000980000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000000980000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000018000000))) -- new Date(-3000000000000).setHours(0) is -3000018000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999932580001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999932580001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000018980000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000018980000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999931600000))) -- new Date(-3000000000000).setHours(24) is -2999931600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000020760000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000020760000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -2293,6 +2360,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995334400000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995334400000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029462400000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029462400000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733595380000)) -- new Date(-3000000000000).setFullYear(2024) is 1733595380000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203908220000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203908220000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -2304,6 +2372,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299935200000)) -- new Date(1300000000000).setHours(0) is 1299935200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300021199999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300021199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299934800000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299934800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300021600000)) -- new Date(1300000000000).setHours(24) is 1300021600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299933040000)) -- new Date(1300000000000).setHours(-1, 30) is 1299933040000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -2313,6 +2382,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203862000000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203862000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -2324,6 +2394,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -2333,6 +2404,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704027600000)) -- new Date(NaN).setFullYear(2024) is 1704027600000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203927200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203927200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -2745,7 +2817,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard (JsDate.setHours (JsDate.cellOfInt 1712453400000) (.int 2) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1712417400000)) -- new Date(1712453400000).setHours(2, 0, 0, 0) is 1712417400000
 #guard (JsDate.setDate (JsDate.cellOfInt 1712242800000) (.int 7) : JsResult Unit JsNum).run = some (.ok (.int 1712417400000)) -- new Date(1712242800000).setDate(7) is 1712417400000
 end
--- Asia/Kathmandu: 2 transitions in the table, 312 rows
+-- Asia/Kathmandu: 2 transitions in the table, 330 rows
 def zoneAsiaKathmandu : JsDate.Zone := JsDate.Zone.ofTable 20476000 [((-1577943676000), 19800000), (504901800000, 20700000)]
 section
 attribute [local instance] zoneAsiaKathmandu
@@ -2838,6 +2910,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1800000))) -- new Date(0).setMinutes(0, 0, 0) is -1800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-18000000))) -- new Date(0).setHours(0) is -18000000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 66599999)) -- new Date(0).setHours(23, 59, 59, 999) is 66599999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-19800000))) -- new Date(0).setHours(-0, -0, -0, -0) is -19800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 68400000)) -- new Date(0).setHours(24) is 68400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-21600000))) -- new Date(0).setHours(-1, 30) is -21600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -2847,6 +2920,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704066300000)) -- new Date(0).setFullYear(2024) is 1704066300000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891876000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203891876000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -2858,6 +2932,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1800000))) -- new Date(-1).setMinutes(0, 0, 0) is -1800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-18000001))) -- new Date(-1).setHours(0) is -18000001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 66599999)) -- new Date(-1).setHours(23, 59, 59, 999) is 66599999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-19800000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -19800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 68399999)) -- new Date(-1).setHours(24) is 68399999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-21540001))) -- new Date(-1).setHours(-1, 30) is -21540001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -2867,6 +2942,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(1) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(-1).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400001))) -- new Date(-1).setMonth(-1) is -2678400001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704066299999)) -- new Date(-1).setFullYear(2024) is 1704066299999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891876001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203891876001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -2878,6 +2954,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 84600000)) -- new Date(86399999).setMinutes(0, 0, 0) is 84600000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 68399999)) -- new Date(86399999).setHours(0) is 68399999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 152999999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 152999999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 66600000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 66600000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 154799999)) -- new Date(86399999).setHours(24) is 154799999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 64859999)) -- new Date(86399999).setHours(-1, 30) is 64859999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -2887,6 +2964,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(86399999).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(86399999).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704152699999)) -- new Date(86399999).setFullYear(2024) is 1704152699999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891876001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203891876001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -2898,6 +2976,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951779700000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951779700000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951764400000)) -- new Date(951782400000).setHours(0) is 951764400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951848099999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951848099999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951761700000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951761700000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951850800000)) -- new Date(951782400000).setHours(24) is 951850800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951759900000)) -- new Date(951782400000).setHours(-1, 30) is 951759900000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -2907,6 +2986,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203890976000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203890976000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -2918,6 +2998,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709162100000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709162100000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709146800123)) -- new Date(1709164800123).setHours(0) is 1709146800123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709230499999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709230499999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709144100000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709144100000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709233200123)) -- new Date(1709164800123).setHours(24) is 1709233200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709142300123)) -- new Date(1709164800123).setHours(-1, 30) is 1709142300123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -2927,6 +3008,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203890975877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203890975877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -2938,6 +3020,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000002600000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000002600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000010800000))) -- new Date(-1000000000000).setHours(0) is -1000010800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999927000001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999927000001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000013400000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000013400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999924400000))) -- new Date(-1000000000000).setHours(24) is -999924400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000015180000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000015180000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -2947,6 +3030,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975721600000))) -- new Date(-1000000000000).setMonth(12, 31) is -975721600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009849600000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009849600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713995900000)) -- new Date(-1000000000000).setFullYear(2024) is 1713995900000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203898276000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203898276000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -2958,6 +3042,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000001276000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000001276000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000000000000))) -- new Date(-3000000000000).setHours(0) is -3000000000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999914876001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999914876001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000001276000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000001276000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999913600000))) -- new Date(-3000000000000).setHours(24) is -2999913600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000003060000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000003060000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -2967,6 +3052,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995334400000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995334400000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029462400000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029462400000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733596576000)) -- new Date(-3000000000000).setFullYear(2024) is 1733596576000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203910400000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203910400000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -2978,6 +3064,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299996900000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299996900000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299956800000)) -- new Date(1300000000000).setHours(0) is 1299956800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300040099999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300040099999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299953700000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299953700000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300043200000)) -- new Date(1300000000000).setHours(24) is 1300043200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299951940000)) -- new Date(1300000000000).setHours(-1, 30) is 1299951940000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -2987,6 +3074,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203865376000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203865376000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -2998,6 +3086,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -3007,6 +3096,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704046500000)) -- new Date(NaN).setFullYear(2024) is 1704046500000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203911676000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203911676000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -3062,7 +3152,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard (JsDate.setHours (JsDate.cellOfInt (-1577899800000)) (.int 0) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1577943000000))) -- new Date(-1577899800000).setHours(0, 0, 0, 0) is -1577943000000
 #guard (JsDate.setDate (JsDate.cellOfInt (-1578116476000)) (.int 1) : JsResult Unit JsNum).run = some (.ok (.int (-1580622076000))) -- new Date(-1578116476000).setDate(1) is -1580622076000
 end
--- Pacific/Apia: 26 transitions in the table, 465 rows
+-- Pacific/Apia: 26 transitions in the table, 483 rows
 def zonePacificApia : JsDate.Zone := JsDate.Zone.ofTable 45184000 [((-2445424384000), (-41216000)), ((-1861878784000), (-41400000)), ((-631110600000), (-39600000)), (1285498800000, (-36000000)), (1301752800000, (-39600000)), (1316872800000, (-36000000)), (1325239200000, 50400000), (1333202400000, 46800000), (1348927200000, 50400000), (1365256800000, 46800000), (1380376800000, 50400000), (1396706400000, 46800000), (1411826400000, 50400000), (1428156000000, 46800000), (1443276000000, 50400000), (1459605600000, 46800000), (1474725600000, 50400000), (1491055200000, 46800000), (1506175200000, 50400000), (1522504800000, 46800000), (1538229600000, 50400000), (1554559200000, 46800000), (1569679200000, 50400000), (1586008800000, 46800000), (1601128800000, 50400000), (1617458400000, 46800000)]
 section
 attribute [local instance] zonePacificApia
@@ -3155,6 +3245,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-46800000))) -- new Date(0).setHours(0) is -46800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 39599999)) -- new Date(0).setHours(23, 59, 59, 999) is 39599999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-46800000))) -- new Date(0).setHours(-0, -0, -0, -0) is -46800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 39600000)) -- new Date(0).setHours(24) is 39600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-48600000))) -- new Date(0).setHours(-1, 30) is -48600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -3164,6 +3255,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200000))) -- new Date(0).setMonth(1) is -26179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(12, 31) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000000))) -- new Date(0).setMonth(-1) is -31536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600000))) -- new Date(0).setMonth(-0, 1) is -31449600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735603200000)) -- new Date(0).setFullYear(2024) is 1735603200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203803184000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203803184000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -3175,6 +3267,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-43200001))) -- new Date(-1).setHours(0) is -43200001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 39599999)) -- new Date(-1).setHours(23, 59, 59, 999) is 39599999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-46800000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -46800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 43199999)) -- new Date(-1).setHours(24) is 43199999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-48540001))) -- new Date(-1).setHours(-1, 30) is -48540001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -3184,6 +3277,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200001))) -- new Date(-1).setMonth(1) is -26179200001
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(12, 31) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000001))) -- new Date(-1).setMonth(-1) is -31536000001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600001))) -- new Date(-1).setMonth(-0, 1) is -31449600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735603199999)) -- new Date(-1).setFullYear(2024) is 1735603199999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203803184001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203803184001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -3195,6 +3289,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 43199999)) -- new Date(86399999).setHours(0) is 43199999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 125999999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 125999999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 39600000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 39600000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 129599999)) -- new Date(86399999).setHours(24) is 129599999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 37859999)) -- new Date(86399999).setHours(-1, 30) is 37859999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -3204,6 +3299,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34214399999)) -- new Date(86399999).setMonth(12, 31) is 34214399999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setMonth(-0, 1) is 86399999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067199999)) -- new Date(86399999).setFullYear(2024) is 1704067199999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203803184001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203803184001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -3215,6 +3311,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951735600000)) -- new Date(951782400000).setHours(0) is 951735600000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951821999999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951821999999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951735600000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951735600000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951822000000)) -- new Date(951782400000).setHours(24) is 951822000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951733800000)) -- new Date(951782400000).setHours(-1, 30) is 951733800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -3224,6 +3321,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980985600000)) -- new Date(951782400000).setMonth(12, 31) is 980985600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946771200000)) -- new Date(951782400000).setMonth(-0, 1) is 946771200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709078400000)) -- new Date(951782400000).setFullYear(2024) is 1709078400000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203803184000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203803184000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -3235,6 +3333,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709118000123)) -- new Date(1709164800123).setHours(0) is 1709118000123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709204399999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709204399999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709118000000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709118000000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709204400123)) -- new Date(1709164800123).setHours(24) is 1709204400123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709116200123)) -- new Date(1709164800123).setHours(-1, 30) is 1709116200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -3244,6 +3343,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203803183877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203803183877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -3255,6 +3355,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000002600000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000002600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000036000000))) -- new Date(-1000000000000).setHours(0) is -1000036000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999952200001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999952200001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000038600000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000038600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999949600000))) -- new Date(-1000000000000).setHours(24) is -999949600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000040380000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000040380000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -3264,6 +3365,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975635200000))) -- new Date(-1000000000000).setMonth(12, 31) is -975635200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009763200000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009763200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713908600000)) -- new Date(-1000000000000).setFullYear(2024) is 1713908600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203811384000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203811384000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -3275,6 +3377,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000000784000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000000784000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000025200000))) -- new Date(-3000000000000).setHours(0) is -3000025200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999939584001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999939584001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000025984000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000025984000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999938800000))) -- new Date(-3000000000000).setHours(24) is -2999938800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000027780000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000027780000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -3284,6 +3387,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995334400000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995334400000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029462400000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029462400000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733595184000)) -- new Date(-3000000000000).setFullYear(2024) is 1733595184000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203824000000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203824000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -3295,6 +3399,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299924400000)) -- new Date(1300000000000).setHours(0) is 1299924400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300010399999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300010399999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299924000000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299924000000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300010800000)) -- new Date(1300000000000).setHours(24) is 1300010800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299922240000)) -- new Date(1300000000000).setHours(-1, 30) is 1299922240000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -3304,6 +3409,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293952000000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293952000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710230800000)) -- new Date(1300000000000).setFullYear(2024) is 1710230800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203773984000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203773984000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -3315,6 +3421,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -3324,6 +3431,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704020400000)) -- new Date(NaN).setFullYear(2024) is 1704020400000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203849984000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203849984000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -3532,7 +3640,7 @@ attribute [local instance] zonePacificApia
 #guard (JsDate.setHours (JsDate.cellOfInt 1522537200000) (.int 4) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1522508400000)) -- new Date(1522537200000).setHours(4, 0, 0, 0) is 1522508400000
 #guard (JsDate.setDate (JsDate.cellOfInt 1522332000000) (.int 1) : JsResult Unit JsNum).run = some (.ok (.int 1519826400000)) -- new Date(1522332000000).setDate(1) is 1519826400000
 end
--- America/Sao_Paulo: 91 transitions in the table, 660 rows
+-- America/Sao_Paulo: 91 transitions in the table, 678 rows
 def zoneAmericaSaoPaulo : JsDate.Zone := JsDate.Zone.ofTable (-11188000) [((-1767214412000), (-10800000)), ((-1206957600000), (-7200000)), ((-1191362400000), (-10800000)), ((-1175374800000), (-7200000)), ((-1159826400000), (-10800000)), ((-633819600000), (-7200000)), ((-622069200000), (-10800000)), ((-602283600000), (-7200000)), ((-591832800000), (-10800000)), ((-570747600000), (-7200000)), ((-560210400000), (-10800000)), ((-539125200000), (-7200000)), ((-531352800000), (-10800000)), ((-195426000000), (-7200000)), ((-184197600000), (-10800000)), ((-155163600000), (-7200000)), ((-150069600000), (-10800000)), ((-128898000000), (-7200000)), ((-121125600000), (-10800000)), ((-99954000000), (-7200000)), ((-89589600000), (-10800000)), ((-68418000000), (-7200000)), ((-57967200000), (-10800000)), (499748400000, (-7200000)), (511236000000, (-10800000)), (530593200000, (-7200000)), (540266400000, (-10800000)), (562129200000, (-7200000)), (571197600000, (-10800000)), (592974000000, (-7200000)), (602042400000, (-10800000)), (624423600000, (-7200000)), (634701600000, (-10800000)), (656478000000, (-7200000)), (666756000000, (-10800000)), (687927600000, (-7200000)), (697600800000, (-10800000)), (719982000000, (-7200000)), (728445600000, (-10800000)), (750826800000, (-7200000)), (761709600000, (-10800000)), (782276400000, (-7200000)), (793159200000, (-10800000)), (813726000000, (-7200000)), (824004000000, (-10800000)), (844570800000, (-7200000)), (856058400000, (-10800000)), (876106800000, (-7200000)), (888717600000, (-10800000)), (908074800000, (-7200000)), (919562400000, (-10800000)), (938919600000, (-7200000)), (951616800000, (-10800000)), (970974000000, (-7200000)), (982461600000, (-10800000)), (1003028400000, (-7200000)), (1013911200000, (-10800000)), (1036292400000, (-7200000)), (1045360800000, (-10800000)), (1066532400000, (-7200000)), (1076810400000, (-10800000)), (1099364400000, (-7200000)), (1108864800000, (-10800000)), (1129431600000, (-7200000)), (1140314400000, (-10800000)), (1162695600000, (-7200000)), (1172368800000, (-10800000)), (1192330800000, (-7200000)), (1203213600000, (-10800000)), (1224385200000, (-7200000)), (1234663200000, (-10800000)), (1255834800000, (-7200000)), (1266717600000, (-10800000)), (1287284400000, (-7200000)), (1298167200000, (-10800000)), (1318734000000, (-7200000)), (1330221600000, (-10800000)), (1350788400000, (-7200000)), (1361066400000, (-10800000)), (1382238000000, (-7200000)), (1392516000000, (-10800000)), (1413687600000, (-7200000)), (1424570400000, (-10800000)), (1445137200000, (-7200000)), (1456020000000, (-10800000)), (1476586800000, (-7200000)), (1487469600000, (-10800000)), (1508036400000, (-7200000)), (1518919200000, (-10800000)), (1541300400000, (-7200000)), (1550368800000, (-10800000))]
 section
 attribute [local instance] zoneAmericaSaoPaulo
@@ -3625,6 +3733,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-75600000))) -- new Date(0).setHours(0) is -75600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 10799999)) -- new Date(0).setHours(23, 59, 59, 999) is 10799999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-75600000))) -- new Date(0).setHours(-0, -0, -0, -0) is -75600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 10800000)) -- new Date(0).setHours(24) is 10800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-77400000))) -- new Date(0).setHours(-1, 30) is -77400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -3634,6 +3743,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200000))) -- new Date(0).setMonth(1) is -26179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(12, 31) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000000))) -- new Date(0).setMonth(-1) is -31536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600000))) -- new Date(0).setMonth(-0, 1) is -31449600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689600000)) -- new Date(0).setFullYear(2024) is 1735689600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804412000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203804412000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -3645,6 +3755,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-72000001))) -- new Date(-1).setHours(0) is -72000001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 10799999)) -- new Date(-1).setHours(23, 59, 59, 999) is 10799999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-75600000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -75600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 14399999)) -- new Date(-1).setHours(24) is 14399999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-77340001))) -- new Date(-1).setHours(-1, 30) is -77340001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -3654,6 +3765,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200001))) -- new Date(-1).setMonth(1) is -26179200001
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(12, 31) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000001))) -- new Date(-1).setMonth(-1) is -31536000001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600001))) -- new Date(-1).setMonth(-0, 1) is -31449600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689599999)) -- new Date(-1).setFullYear(2024) is 1735689599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804412001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203804412001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -3665,6 +3777,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 14399999)) -- new Date(86399999).setHours(0) is 14399999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 97199999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 97199999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 10800000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 10800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 100799999)) -- new Date(86399999).setHours(24) is 100799999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 9059999)) -- new Date(86399999).setHours(-1, 30) is 9059999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -3674,6 +3787,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34214399999)) -- new Date(86399999).setMonth(12, 31) is 34214399999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setMonth(-0, 1) is 86399999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704153599999)) -- new Date(86399999).setFullYear(2024) is 1704153599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804412001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203804412001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -3685,6 +3799,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951706800000)) -- new Date(951782400000).setHours(0) is 951706800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951793199999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951793199999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951706800000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951706800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951793200000)) -- new Date(951782400000).setHours(24) is 951793200000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951705000000)) -- new Date(951782400000).setHours(-1, 30) is 951705000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -3694,6 +3809,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980982000000)) -- new Date(951782400000).setMonth(12, 31) is 980982000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946422000000)) -- new Date(951782400000).setMonth(-1) is 946422000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946767600000)) -- new Date(951782400000).setMonth(-0, 1) is 946767600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804412000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203804412000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -3705,6 +3821,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709089200123)) -- new Date(1709164800123).setHours(0) is 1709089200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709175599999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709175599999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709089200000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709089200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709175600123)) -- new Date(1709164800123).setHours(24) is 1709175600123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709087400123)) -- new Date(1709164800123).setHours(-1, 30) is 1709087400123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -3714,6 +3831,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738368000123)) -- new Date(1709164800123).setMonth(12, 31) is 1738368000123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704153600123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704153600123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804411877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203804411877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -3725,6 +3843,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000068400000))) -- new Date(-1000000000000).setHours(0) is -1000068400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999982800001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999982800001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000069200000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000069200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999982000000))) -- new Date(-1000000000000).setHours(24) is -999982000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000070980000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000070980000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -3734,6 +3853,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975635200000))) -- new Date(-1000000000000).setMonth(12, 31) is -975635200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009763200000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009763200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713996800000)) -- new Date(-1000000000000).setFullYear(2024) is 1713996800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203810812000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203810812000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -3745,6 +3865,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000002012000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000002012000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000054000000))) -- new Date(-3000000000000).setHours(0) is -3000054000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999969612001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999969612001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000056012000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000056012000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999967600000))) -- new Date(-3000000000000).setHours(24) is -2999967600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000057780000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000057780000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -3754,6 +3875,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733596412000)) -- new Date(-3000000000000).setFullYear(2024) is 1733596412000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203824000000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203824000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -3765,6 +3887,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299985600000)) -- new Date(1300000000000).setHours(0) is 1299985600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300071599999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300071599999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299985200000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299985200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300072000000)) -- new Date(1300000000000).setHours(24) is 1300072000000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299983440000)) -- new Date(1300000000000).setHours(-1, 30) is 1299983440000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -3774,6 +3897,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297577200000)) -- new Date(1300000000000).setMonth(1) is 1297577200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327990000000)) -- new Date(1300000000000).setMonth(12, 31) is 1327990000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292220400000)) -- new Date(1300000000000).setMonth(-1) is 1292220400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293862000000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293862000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203865212000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203865212000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -3785,6 +3909,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -3794,6 +3919,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704078000000)) -- new Date(NaN).setFullYear(2024) is 1704078000000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203880012000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203880012000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -4197,7 +4323,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard (JsDate.setHours (JsDate.cellOfInt 1518966000000) (.int 0) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1518922800000)) -- new Date(1518966000000).setHours(0, 0, 0, 0) is 1518922800000
 #guard (JsDate.setDate (JsDate.cellOfInt 1518746400000) (.int 18) : JsResult Unit JsNum).run = some (.ok (.int 1518922800000)) -- new Date(1518746400000).setDate(18) is 1518922800000
 end
--- Europe/Amsterdam: 190 transitions in the table, 816 rows
+-- Europe/Amsterdam: 190 transitions in the table, 834 rows
 def zoneEuropeAmsterdam : JsDate.Zone := JsDate.Zone.ofTable 1050000 [((-2450995200000), 0), ((-1740355200000), 3600000), ((-1693702800000), 7200000), ((-1680483600000), 3600000), ((-1663455600000), 7200000), ((-1650150000000), 3600000), ((-1632006000000), 7200000), ((-1618700400000), 3600000), ((-1613826000000), 0), ((-1604278800000), 3600000), ((-1585530000000), 0), ((-1574038800000), 3600000), ((-1552266000000), 0), ((-1539997200000), 3600000), ((-1520557200000), 0), ((-1507510800000), 3600000), ((-1490576400000), 0), ((-1473642000000), 3600000), ((-1459126800000), 0), ((-1444006800000), 3600000), ((-1427677200000), 0), ((-1411952400000), 3600000), ((-1396227600000), 0), ((-1379293200000), 3600000), ((-1364778000000), 0), ((-1348448400000), 3600000), ((-1333328400000), 0), ((-1316394000000), 3600000), ((-1301263200000), 0), ((-1284328800000), 3600000), ((-1269813600000), 0), ((-1253484000000), 3600000), ((-1238364000000), 0), ((-1221429600000), 3600000), ((-1206914400000), 0), ((-1191189600000), 3600000), ((-1175464800000), 0), ((-1160344800000), 3600000), ((-1143410400000), 0), ((-1127685600000), 3600000), ((-1111960800000), 0), ((-1096840800000), 3600000), ((-1080511200000), 0), ((-1063576800000), 3600000), ((-1049061600000), 0), ((-1033336800000), 3600000), ((-1017612000000), 0), ((-1002492000000), 3600000), ((-986162400000), 0), ((-969228000000), 3600000), ((-950479200000), 0), ((-942012000000), 3600000), ((-934668000000), 7200000), ((-857257200000), 3600000), ((-844556400000), 7200000), ((-828226800000), 3600000), ((-812502000000), 7200000), ((-798073200000), 3600000), ((-781052400000), 7200000), ((-766623600000), 3600000), ((-745455600000), 7200000), ((-733273200000), 3600000), (228877200000, 7200000), (243997200000, 3600000), (260326800000, 7200000), (276051600000, 3600000), (291776400000, 7200000), (307501200000, 3600000), (323830800000, 7200000), (338950800000, 3600000), (354675600000, 7200000), (370400400000, 3600000), (386125200000, 7200000), (401850000000, 3600000), (417574800000, 7200000), (433299600000, 3600000), (449024400000, 7200000), (465354000000, 3600000), (481078800000, 7200000), (496803600000, 3600000), (512528400000, 7200000), (528253200000, 3600000), (543978000000, 7200000), (559702800000, 3600000), (575427600000, 7200000), (591152400000, 3600000), (606877200000, 7200000), (622602000000, 3600000), (638326800000, 7200000), (654656400000, 3600000), (670381200000, 7200000), (686106000000, 3600000), (701830800000, 7200000), (717555600000, 3600000), (733280400000, 7200000), (749005200000, 3600000), (764730000000, 7200000), (780454800000, 3600000), (796179600000, 7200000), (811904400000, 3600000), (828234000000, 7200000), (846378000000, 3600000), (859683600000, 7200000), (877827600000, 3600000), (891133200000, 7200000), (909277200000, 3600000), (922582800000, 7200000), (941331600000, 3600000), (954032400000, 7200000), (972781200000, 3600000), (985482000000, 7200000), (1004230800000, 3600000), (1017536400000, 7200000), (1035680400000, 3600000), (1048986000000, 7200000), (1067130000000, 3600000), (1080435600000, 7200000), (1099184400000, 3600000), (1111885200000, 7200000), (1130634000000, 3600000), (1143334800000, 7200000), (1162083600000, 3600000), (1174784400000, 7200000), (1193533200000, 3600000), (1206838800000, 7200000), (1224982800000, 3600000), (1238288400000, 7200000), (1256432400000, 3600000), (1269738000000, 7200000), (1288486800000, 3600000), (1301187600000, 7200000), (1319936400000, 3600000), (1332637200000, 7200000), (1351386000000, 3600000), (1364691600000, 7200000), (1382835600000, 3600000), (1396141200000, 7200000), (1414285200000, 3600000), (1427590800000, 7200000), (1445734800000, 3600000), (1459040400000, 7200000), (1477789200000, 3600000), (1490490000000, 7200000), (1509238800000, 3600000), (1521939600000, 7200000), (1540688400000, 3600000), (1553994000000, 7200000), (1572138000000, 3600000), (1585443600000, 7200000), (1603587600000, 3600000), (1616893200000, 7200000), (1635642000000, 3600000), (1648342800000, 7200000), (1667091600000, 3600000), (1679792400000, 7200000), (1698541200000, 3600000), (1711846800000, 7200000), (1729990800000, 3600000), (1743296400000, 7200000), (1761440400000, 3600000), (1774746000000, 7200000), (1792890000000, 3600000), (1806195600000, 7200000), (1824944400000, 3600000), (1837645200000, 7200000), (1856394000000, 3600000), (1869094800000, 7200000), (1887843600000, 3600000), (1901149200000, 7200000), (1919293200000, 3600000), (1932598800000, 7200000), (1950742800000, 3600000), (1964048400000, 7200000), (1982797200000, 3600000), (1995498000000, 7200000), (2014246800000, 3600000), (2026947600000, 7200000), (2045696400000, 3600000), (2058397200000, 7200000), (2077146000000, 3600000), (2090451600000, 7200000), (2108595600000, 3600000), (2121901200000, 7200000), (2140045200000, 3600000), (2153350800000, 7200000), (2172099600000, 3600000), (2184800400000, 7200000), (2203549200000, 3600000), (2216250000000, 7200000), (2234998800000, 3600000)]
 section
 attribute [local instance] zoneEuropeAmsterdam
@@ -4290,6 +4416,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(0).setHours(0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 82799999)) -- new Date(0).setHours(23, 59, 59, 999) is 82799999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(0).setHours(-0, -0, -0, -0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(0).setHours(24) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-5400000))) -- new Date(0).setHours(-1, 30) is -5400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -4299,6 +4426,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(0).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203887600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -4310,6 +4438,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setHours(0) is -1
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 82799999)) -- new Date(-1).setHours(23, 59, 59, 999) is 82799999
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(-1).setHours(24) is 86399999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-5340001))) -- new Date(-1).setHours(-1, 30) is -5340001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -4319,6 +4448,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(1) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(-1).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400001))) -- new Date(-1).setMonth(-1) is -2678400001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067199999)) -- new Date(-1).setFullYear(2024) is 1704067199999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203887600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -4330,6 +4460,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setHours(0) is 86399999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 169199999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 169199999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 172799999)) -- new Date(86399999).setHours(24) is 172799999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 81059999)) -- new Date(86399999).setHours(-1, 30) is 81059999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -4339,6 +4470,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34127999999)) -- new Date(86399999).setMonth(12, 31) is 34127999999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(86399999).setMonth(-0, 1) is -1
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704153599999)) -- new Date(86399999).setFullYear(2024) is 1704153599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203887600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -4350,6 +4482,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951778800000)) -- new Date(951782400000).setHours(0) is 951778800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951865199999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951865199999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951778800000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951778800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951865200000)) -- new Date(951782400000).setHours(24) is 951865200000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951777000000)) -- new Date(951782400000).setHours(-1, 30) is 951777000000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -4359,6 +4492,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887600000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203887600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -4370,6 +4504,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709161200123)) -- new Date(1709164800123).setHours(0) is 1709161200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709247599999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709247599999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709161200000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709161200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709247600123)) -- new Date(1709164800123).setHours(24) is 1709247600123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709159400123)) -- new Date(1709164800123).setHours(-1, 30) is 1709159400123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -4379,6 +4514,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203887599877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203887599877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -4390,6 +4526,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000082800000))) -- new Date(-1000000000000).setHours(0) is -1000082800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999997200001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999997200001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000083600000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000083600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999996400000))) -- new Date(-1000000000000).setHours(24) is -999996400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000085380000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000085380000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -4399,6 +4536,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005094000000))) -- new Date(-1000000000000).setMonth(1) is -1005094000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975631600000))) -- new Date(-1000000000000).setMonth(12, 31) is -975631600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010450800000))) -- new Date(-1000000000000).setMonth(-1) is -1010450800000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009759600000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009759600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713993200000)) -- new Date(-1000000000000).setFullYear(2024) is 1713993200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203807600000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203807600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -4410,6 +4548,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000003450000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000003450000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000064800000))) -- new Date(-3000000000000).setHours(0) is -3000064800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999981850001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999981850001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000068250000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000068250000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999978400000))) -- new Date(-3000000000000).setHours(24) is -2999978400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000070020000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000070020000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -4419,6 +4558,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733594250000)) -- new Date(-3000000000000).setFullYear(2024) is 1733594250000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203822950000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203822950000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -4430,6 +4570,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299971200000)) -- new Date(1300000000000).setHours(0) is 1299971200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300057199999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300057199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299970800000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299970800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300057600000)) -- new Date(1300000000000).setHours(24) is 1300057600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299969040000)) -- new Date(1300000000000).setHours(-1, 30) is 1299969040000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -4439,6 +4580,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203862000000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203862000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -4450,6 +4592,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -4459,6 +4602,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704063600000)) -- new Date(NaN).setFullYear(2024) is 1704063600000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN
@@ -5018,7 +5162,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard (JsDate.setHours (JsDate.cellOfInt 1711879200000) (.int 3) (some (.int 0)) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1711846800000)) -- new Date(1711879200000).setHours(3, 0, 0, 0) is 1711846800000
 #guard (JsDate.setDate (JsDate.cellOfInt 1711677600000) (.int 31) : JsResult Unit JsNum).run = some (.ok (.int 1711846800000)) -- new Date(1711677600000).setDate(31) is 1711846800000
 end
--- Antarctica/Troll: 72 transitions in the table, 471 rows
+-- Antarctica/Troll: 72 transitions in the table, 489 rows
 def zoneAntarcticaTroll : JsDate.Zone := JsDate.Zone.ofTable 0 [(1111885200000, 7200000), (1130634000000, 0), (1143334800000, 7200000), (1162083600000, 0), (1174784400000, 7200000), (1193533200000, 0), (1206838800000, 7200000), (1224982800000, 0), (1238288400000, 7200000), (1256432400000, 0), (1269738000000, 7200000), (1288486800000, 0), (1301187600000, 7200000), (1319936400000, 0), (1332637200000, 7200000), (1351386000000, 0), (1364691600000, 7200000), (1382835600000, 0), (1396141200000, 7200000), (1414285200000, 0), (1427590800000, 7200000), (1445734800000, 0), (1459040400000, 7200000), (1477789200000, 0), (1490490000000, 7200000), (1509238800000, 0), (1521939600000, 7200000), (1540688400000, 0), (1553994000000, 7200000), (1572138000000, 0), (1585443600000, 7200000), (1603587600000, 0), (1616893200000, 7200000), (1635642000000, 0), (1648342800000, 7200000), (1667091600000, 0), (1679792400000, 7200000), (1698541200000, 0), (1711846800000, 7200000), (1729990800000, 0), (1743296400000, 7200000), (1761440400000, 0), (1774746000000, 7200000), (1792890000000, 0), (1806195600000, 7200000), (1824944400000, 0), (1837645200000, 7200000), (1856394000000, 0), (1869094800000, 7200000), (1887843600000, 0), (1901149200000, 7200000), (1919293200000, 0), (1932598800000, 7200000), (1950742800000, 0), (1964048400000, 7200000), (1982797200000, 0), (1995498000000, 7200000), (2014246800000, 0), (2026947600000, 7200000), (2045696400000, 0), (2058397200000, 7200000), (2077146000000, 0), (2090451600000, 7200000), (2108595600000, 0), (2121901200000, 7200000), (2140045200000, 0), (2153350800000, 7200000), (2172099600000, 0), (2184800400000, 7200000), (2203549200000, 0), (2216250000000, 7200000), (2234998800000, 0)]
 section
 attribute [local instance] zoneAntarcticaTroll
@@ -5111,6 +5255,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt 0) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMinutes(0, 0, 0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setHours(0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(0).setHours(23, 59, 59, 999) is 86399999
+#guard (JsDate.setHours (JsDate.cellOfInt 0) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setHours(-0, -0, -0, -0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 86400000)) -- new Date(0).setHours(24) is 86400000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1800000))) -- new Date(0).setHours(-1, 30) is -1800000
 #guard (JsDate.setHours (JsDate.cellOfInt 0) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setHours(2, NaN) is NaN
@@ -5120,6 +5265,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2678400000)) -- new Date(0).setMonth(1) is 2678400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34128000000)) -- new Date(0).setMonth(12, 31) is 34128000000
 #guard (JsDate.setMonth (JsDate.cellOfInt 0) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2678400000))) -- new Date(0).setMonth(-1) is -2678400000
+#guard (JsDate.setMonth (JsDate.cellOfInt 0) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(0).setMonth(-0, 1) is 0
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(0).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(0).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 0) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(0).setFullYear(2000, Infinity) is NaN
@@ -5131,6 +5277,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3600000))) -- new Date(-1).setMinutes(0, 0, 0) is -3600000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-82800001))) -- new Date(-1).setHours(0) is -82800001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- new Date(-1).setHours(23, 59, 59, 999) is -1
+#guard (JsDate.setHours (JsDate.cellOfInt (-1)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-86400000))) -- new Date(-1).setHours(-0, -0, -0, -0) is -86400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 3599999)) -- new Date(-1).setHours(24) is 3599999
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-88140001))) -- new Date(-1).setHours(-1, 30) is -88140001
 #guard (JsDate.setHours (JsDate.cellOfInt (-1)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setHours(2, NaN) is NaN
@@ -5140,6 +5287,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-26179200001))) -- new Date(-1).setMonth(1) is -26179200001
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 2678399999)) -- new Date(-1).setMonth(12, 31) is 2678399999
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-31536000001))) -- new Date(-1).setMonth(-1) is -31536000001
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-31449600001))) -- new Date(-1).setMonth(-0, 1) is -31449600001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1735689599999)) -- new Date(-1).setFullYear(2024) is 1735689599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(-1).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1).setFullYear(2000, Infinity) is NaN
@@ -5151,6 +5299,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt 86399999) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 82800000)) -- new Date(86399999).setMinutes(0, 0, 0) is 82800000
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 3599999)) -- new Date(86399999).setHours(0) is 3599999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setHours(23, 59, 59, 999) is 86399999
+#guard (JsDate.setHours (JsDate.cellOfInt 86399999) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(86399999).setHours(-0, -0, -0, -0) is 0
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 89999999)) -- new Date(86399999).setHours(24) is 89999999
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1740001))) -- new Date(86399999).setHours(-1, 30) is -1740001
 #guard (JsDate.setHours (JsDate.cellOfInt 86399999) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setHours(2, NaN) is NaN
@@ -5160,6 +5309,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 2764799999)) -- new Date(86399999).setMonth(1) is 2764799999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 34214399999)) -- new Date(86399999).setMonth(12, 31) is 34214399999
 #guard (JsDate.setMonth (JsDate.cellOfInt 86399999) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-2592000001))) -- new Date(86399999).setMonth(-1) is -2592000001
+#guard (JsDate.setMonth (JsDate.cellOfInt 86399999) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 86399999)) -- new Date(86399999).setMonth(-0, 1) is 86399999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704153599999)) -- new Date(86399999).setFullYear(2024) is 1704153599999
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203804800001))) -- new Date(86399999).setFullYear(1900, 1, 29) is -2203804800001
 #guard (JsDate.setFullYear (JsDate.cellOfInt 86399999) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(86399999).setFullYear(2000, Infinity) is NaN
@@ -5171,6 +5321,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt 951782400000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMinutes(0, 0, 0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 951868799999)) -- new Date(951782400000).setHours(23, 59, 59, 999) is 951868799999
+#guard (JsDate.setHours (JsDate.cellOfInt 951782400000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setHours(-0, -0, -0, -0) is 951782400000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 951868800000)) -- new Date(951782400000).setHours(24) is 951868800000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 951780600000)) -- new Date(951782400000).setHours(-1, 30) is 951780600000
 #guard (JsDate.setHours (JsDate.cellOfInt 951782400000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setHours(2, NaN) is NaN
@@ -5180,6 +5331,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 951782400000)) -- new Date(951782400000).setMonth(1) is 951782400000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 980899200000)) -- new Date(951782400000).setMonth(12, 31) is 980899200000
 #guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 946425600000)) -- new Date(951782400000).setMonth(-1) is 946425600000
+#guard (JsDate.setMonth (JsDate.cellOfInt 951782400000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 946684800000)) -- new Date(951782400000).setMonth(-0, 1) is 946684800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(951782400000).setFullYear(2024) is 1709164800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(951782400000).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 951782400000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(951782400000).setFullYear(2000, Infinity) is NaN
@@ -5191,6 +5343,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1709164800123) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setMinutes(0, 0, 0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setHours(0) is 1709164800123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1709251199999)) -- new Date(1709164800123).setHours(23, 59, 59, 999) is 1709251199999
+#guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1709164800000)) -- new Date(1709164800123).setHours(-0, -0, -0, -0) is 1709164800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1709251200123)) -- new Date(1709164800123).setHours(24) is 1709251200123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1709163000123)) -- new Date(1709164800123).setHours(-1, 30) is 1709163000123
 #guard (JsDate.setHours (JsDate.cellOfInt 1709164800123) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setHours(2, NaN) is NaN
@@ -5200,6 +5353,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setMonth(1) is 1709164800123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1738281600123)) -- new Date(1709164800123).setMonth(12, 31) is 1738281600123
 #guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1703808000123)) -- new Date(1709164800123).setMonth(-1) is 1703808000123
+#guard (JsDate.setMonth (JsDate.cellOfInt 1709164800123) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1704067200123)) -- new Date(1709164800123).setMonth(-0, 1) is 1704067200123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1709164800123)) -- new Date(1709164800123).setFullYear(2024) is 1709164800123
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891199877))) -- new Date(1709164800123).setFullYear(1900, 1, 29) is -2203891199877
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1709164800123) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1709164800123).setFullYear(2000, Infinity) is NaN
@@ -5211,6 +5365,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-1000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000800000))) -- new Date(-1000000000000).setMinutes(0, 0, 0) is -1000000800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-1000079200000))) -- new Date(-1000000000000).setHours(0) is -1000079200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-999993600001))) -- new Date(-1000000000000).setHours(23, 59, 59, 999) is -999993600001
+#guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-1000080000000))) -- new Date(-1000000000000).setHours(-0, -0, -0, -0) is -1000080000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-999992800000))) -- new Date(-1000000000000).setHours(24) is -999992800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-1000081780000))) -- new Date(-1000000000000).setHours(-1, 30) is -1000081780000
 #guard (JsDate.setHours (JsDate.cellOfInt (-1000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setHours(2, NaN) is NaN
@@ -5220,6 +5375,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-1005097600000))) -- new Date(-1000000000000).setMonth(1) is -1005097600000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-975635200000))) -- new Date(-1000000000000).setMonth(12, 31) is -975635200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-1010454400000))) -- new Date(-1000000000000).setMonth(-1) is -1010454400000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-1000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-1009763200000))) -- new Date(-1000000000000).setMonth(-0, 1) is -1009763200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1713989600000)) -- new Date(-1000000000000).setFullYear(2024) is 1713989600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203811200000))) -- new Date(-1000000000000).setFullYear(1900, 1, 29) is -2203811200000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-1000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-1000000000000).setFullYear(2000, Infinity) is NaN
@@ -5231,6 +5387,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt (-3000000000000)) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int (-3000002400000))) -- new Date(-3000000000000).setMinutes(0, 0, 0) is -3000002400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int (-3000064800000))) -- new Date(-3000000000000).setHours(0) is -3000064800000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2999980800001))) -- new Date(-3000000000000).setHours(23, 59, 59, 999) is -2999980800001
+#guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int (-3000067200000))) -- new Date(-3000000000000).setHours(-0, -0, -0, -0) is -3000067200000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int (-2999978400000))) -- new Date(-3000000000000).setHours(24) is -2999978400000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int (-3000069000000))) -- new Date(-3000000000000).setHours(-1, 30) is -3000069000000
 #guard (JsDate.setHours (JsDate.cellOfInt (-3000000000000)) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setHours(2, NaN) is NaN
@@ -5240,6 +5397,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int (-3026179200000))) -- new Date(-3000000000000).setMonth(1) is -3026179200000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int (-2995248000000))) -- new Date(-3000000000000).setMonth(12, 31) is -2995248000000
 #guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int (-3031536000000))) -- new Date(-3000000000000).setMonth(-1) is -3031536000000
+#guard (JsDate.setMonth (JsDate.cellOfInt (-3000000000000)) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int (-3029376000000))) -- new Date(-3000000000000).setMonth(-0, 1) is -3029376000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1733596800000)) -- new Date(-3000000000000).setFullYear(2024) is 1733596800000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203824000000))) -- new Date(-3000000000000).setFullYear(1900, 1, 29) is -2203824000000
 #guard (JsDate.setFullYear (JsDate.cellOfInt (-3000000000000)) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(-3000000000000).setFullYear(2000, Infinity) is NaN
@@ -5251,6 +5409,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes (JsDate.cellOfInt 1300000000000) (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok (.int 1299999600000)) -- new Date(1300000000000).setMinutes(0, 0, 0) is 1299999600000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 0) none none none : JsResult Unit JsNum).run = some (.ok (.int 1299974800000)) -- new Date(1300000000000).setHours(0) is 1299974800000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int 1300060799999)) -- new Date(1300000000000).setHours(23, 59, 59, 999) is 1300060799999
+#guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok (.int 1299974400000)) -- new Date(1300000000000).setHours(-0, -0, -0, -0) is 1299974400000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 24) none none none : JsResult Unit JsNum).run = some (.ok (.int 1300061200000)) -- new Date(1300000000000).setHours(24) is 1300061200000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok (.int 1299972640000)) -- new Date(1300000000000).setHours(-1, 30) is 1299972640000
 #guard (JsDate.setHours (JsDate.cellOfInt 1300000000000) (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setHours(2, NaN) is NaN
@@ -5260,6 +5419,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 1) none : JsResult Unit JsNum).run = some (.ok (.int 1297580800000)) -- new Date(1300000000000).setMonth(1) is 1297580800000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok (.int 1327993600000)) -- new Date(1300000000000).setMonth(12, 31) is 1327993600000
 #guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) (.int (-1)) none : JsResult Unit JsNum).run = some (.ok (.int 1292224000000)) -- new Date(1300000000000).setMonth(-1) is 1292224000000
+#guard (JsDate.setMonth (JsDate.cellOfInt 1300000000000) .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok (.int 1293865600000)) -- new Date(1300000000000).setMonth(-0, 1) is 1293865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1710313600000)) -- new Date(1300000000000).setFullYear(2024) is 1710313600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203865600000))) -- new Date(1300000000000).setFullYear(1900, 1, 29) is -2203865600000
 #guard (JsDate.setFullYear (JsDate.cellOfInt 1300000000000) (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(1300000000000).setFullYear(2000, Infinity) is NaN
@@ -5271,6 +5431,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMinutes JsDate.nanCell (.int 0) (some (.int 0)) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMinutes(0, 0, 0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 0) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(23, 59, 59, 999) is NaN
+#guard (JsDate.setHours JsDate.nanCell .negZero (some .negZero) (some .negZero) (some .negZero) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-0, -0, -0, -0) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 24) none none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(24) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int (-1)) (some (.int 30)) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(-1, 30) is NaN
 #guard (JsDate.setHours JsDate.nanCell (.int 2) (some .nan) none none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setHours(2, NaN) is NaN
@@ -5280,6 +5441,7 @@ attribute [local instance] zoneAntarcticaTroll
 #guard (JsDate.setMonth JsDate.nanCell (.int 1) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(1) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int 12) (some (.int 31)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(12, 31) is NaN
 #guard (JsDate.setMonth JsDate.nanCell (.int (-1)) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-1) is NaN
+#guard (JsDate.setMonth JsDate.nanCell .negZero (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setMonth(-0, 1) is NaN
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2024) none none : JsResult Unit JsNum).run = some (.ok (.int 1704067200000)) -- new Date(NaN).setFullYear(2024) is 1704067200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 1900) (some (.int 1)) (some (.int 29)) : JsResult Unit JsNum).run = some (.ok (.int (-2203891200000))) -- new Date(NaN).setFullYear(1900, 1, 29) is -2203891200000
 #guard (JsDate.setFullYear JsDate.nanCell (.int 2000) (some .posInf) none : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setFullYear(2000, Infinity) is NaN

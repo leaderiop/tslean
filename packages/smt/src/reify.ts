@@ -266,6 +266,7 @@ function decodeNum(rawValue: string, what: string, state: DecodeState): number {
   if (t === "jsNaN") return Number.NaN
   if (t === "jsPosInf") return Number.POSITIVE_INFINITY
   if (t === "jsNegInf") return Number.NEGATIVE_INFINITY
+  if (t === "jsNegZero") return -0
   const jsInt = /^\(jsInt\s+(.+)\)$/.exec(t)
   const digits = stripInt(jsInt === null ? t : jsInt[1]!)
   if (digits !== undefined) {
@@ -549,7 +550,8 @@ function decodeModelValue(value: string, type: TsirType, what: string, state: De
       const decoded = typeof type.value === "number"
         ? decodeNum(value, what, state)
         : typeof type.value === "boolean" ? decodeBool(value, what) : decodeString(value, what)
-      if (!Object.is(decoded, type.value)) {
+      // -0 has the type `0`.
+      if (decoded !== type.value && !Object.is(decoded, type.value)) {
         throw new EncoderBug(`${what}: model assigned ${value}, which the literal type ${JSON.stringify(type.value)} cannot hold`)
       }
       return decoded

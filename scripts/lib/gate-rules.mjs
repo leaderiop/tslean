@@ -183,7 +183,6 @@ export const SOURCE_ROWS = new Map([
   ["packages/translate/test/funs.test.ts", ["no termination synthesis markers exist in the translator source"]],
   ["packages/translate/test/unknown-questions.test.ts", ["that the translator can write is written for the module", "each arm of a match on the carrier is written for the module"]],
   ["packages/tsir/test/builtins-catalogue.test.ts", ["purity: no file under packages/tsir/src/builtins/"]],
-  ["packages/cli/test/zeros-carries.test.ts", ["only passes a value on is proven to do so"]],
   ["packages/cli/test/pipeline.test.ts", ["imports the front's extraction, and it is the type-valid door", "the door loads the front end when it extracts", "every command that extracts imports extractTypeValid", "extracts type-valid, like verify's step 1", "are written in pipeline/layout.ts only"]],
   ["packages/cli/test/report.test.ts", ["is the limit the spec states, naming the helper"]],
   ["tests/affected-tests.test.ts", ["each script has a test that names or reaches it"]],

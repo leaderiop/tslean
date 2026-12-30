@@ -9,9 +9,8 @@
 // of the row involves exactly the input the model refuses, so both sides of
 // every row are accounted for (the num.mjs pattern).
 //
-// Signed zero: both ECMAScript zeros decode as `int 0` (EL-COMP-006 §2), so
-// `BigInt(-0)` (which is `0n`) is the encoder for every zero and no grid row
-// observes a zero's sign.
+// Signed zero: -0 is a value of its own (EL-COMP-006 §2, T-P6-683), and an answer
+// is written as Node gives it.
 
 import { strict as assert } from "node:assert"
 import { below } from "../../tests/support/random.ts"
@@ -33,9 +32,10 @@ const ELEMENTS = [
   9007199254740992, 2 ** 60, 1.5, 2.5, NaN, Infinity, -Infinity,
 ]
 
-// Lean literal for a modeled value; BigInt(-0) is 0n, folding the zero sign.
+// Lean literal for a modeled value.
 function lit(v) {
   if (Number.isNaN(v)) return ".nan"
+  if (Object.is(v, -0)) return ".negZero"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
   if (!Number.isInteger(v)) return fractionLiteral(v)
@@ -340,6 +340,7 @@ const IDX_ARRAYS = [
   [-1, 0, 1, 2],
   [NaN, 1],
   [Infinity, 1, -Infinity],
+  [-0, 1],
   [0, 1.5, 2],
 ]
 
@@ -620,6 +621,8 @@ const SLICE_ROWS = [
   [[1, 2, 3, 4], Infinity, 4],
   [[1, 2, 3, 4], 0, NaN],
   [[1, 2, 3, 4], -0, 2],
+  [[1, 2, 3, 4], 0, -0],
+  [[1, -0, 0, 4], 1, 3],
   [[1, 2, 3, 4], 2 ** 60, 2],
   [[1, 2, 3, 4], 0, 2 ** 60],
   [[1, 2, 3, 4], -(2 ** 60), 2],
@@ -632,6 +635,7 @@ const JOIN_ROWS = [
   ["-", [1, 2, 3]],
   [",", []],
   [",", [NaN]],
+  [",", [-0, 0]],
   [",", [Infinity, -1]],
   [",", [9007199254740991, 0]],
   [",", [1.5, 2]],
@@ -646,6 +650,8 @@ const SEARCH_ARRAYS = [
   [NaN],
   [],
   [-0],
+  [0, -0],
+  [-0, 0],
   [Infinity, -Infinity],
   [9007199254740991, -9007199254740991],
   [1.5],
@@ -703,6 +709,8 @@ const SORTED_ROWS = [
   [1.5, 2],
   [2 ** 60],
   [0, 1],
+  [1, -0, 0],
+  [0, -0, -1],
 ]
 
 const CMP_SORTED_ROWS = [
@@ -715,6 +723,8 @@ const CMP_SORTED_ROWS = [
   [1, 1, 1],
   [3, NaN, 1],
   [Infinity, -Infinity, 0, -1],
+  [1, 0, -0, -1],
+  [-0, 0],
 ]
 
 // Deterministic longer rows (seed 29): long enough that V8's
@@ -765,12 +775,12 @@ function generate() {
 
   guards.push(sectionComment("getIndex — JS `a[i]`, EL-COMP-014 §3"))
   for (const xs of INDEX_ARRAYS) {
-    for (const i of [0, 1, 2, -1, 2.5, NaN]) guards.push(encGetIndex(xs, i))
+    for (const i of [0, -0, 1, 2, -1, 2.5, NaN]) guards.push(encGetIndex(xs, i))
   }
 
   guards.push(sectionComment("atIndex — JS `a.at(i)`, EL-COMP-014 §3"))
   for (const xs of INDEX_ARRAYS) {
-    for (const i of [-1, 0, 2, 3, NaN, Infinity, -Infinity, 1.5]) {
+    for (const i of [-1, 0, -0, 2, 3, NaN, Infinity, -Infinity, 1.5]) {
       guards.push(encAtIndex(xs, i))
     }
   }
@@ -914,7 +924,7 @@ function generate() {
   guards.push(sectionComment("sortDefaultStr — comparator-less string sort, UTF-16 code-unit order (EV-11: \"😀\" < \"～\"), EL-COMP-014 §7"))
   for (const xs of STR_SORT_ROWS) guards.push(encSortDefaultStr(xs))
 
-  const counts = `Grid: ${INDEX_ARRAYS.length * 6} getIndex rows, ${INDEX_ARRAYS.length * 8} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${idxRows} index-callback rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${cmpRows + SORTED_ROWS.length + STR_SORT_ROWS.length} sorting rows.`
+  const counts = `Grid: ${INDEX_ARRAYS.length * 7} getIndex rows, ${INDEX_ARRAYS.length * 9} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${idxRows} index-callback rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${cmpRows + SORTED_ROWS.length + STR_SORT_ROWS.length} sorting rows.`
   return {
     title: "GridArray",
     intro: [

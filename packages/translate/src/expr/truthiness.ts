@@ -12,8 +12,8 @@ import { isBoolType } from "./declared-types.ts"
 
 /** JavaScript `ToBoolean` (ECMA-262 §7.1.2) of the value `term` of `type`, as a
  * Lean `Bool` term (T-P2-41), or undefined when the model has no exact one
- * (an opaque value). A number is falsy exactly when it is `0` (`-0` is the
- * model's `int 0`) or `NaN` — a `frac` is a finite non-integer,
+ * (an opaque value). A number is falsy exactly when it is `0`, `-0`
+ * or `NaN` — a `frac` is a finite non-integer,
  * never zero, so it is truthy; a string when it is empty; `undefined`/`null`
  * always; an object, array, map, set or function never; an option when it is
  * absent, else as its payload. The term is pure, so dropping it (a constant
@@ -26,7 +26,7 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       // By the value, as its kind is: the type may be a type predicate's claim (`x is ""`), false of the value (T-P6-191).
       return typeof type.value === "boolean" ? term : truthiness(term, { k: typeof type.value === "number" ? "num" : "str" }, ctx, aliases)
     case "num":
-      return `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
+      return `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)`
     case "str":
       // `t.units` needs the type of `t` before Lean elaborates what it postponed in it (`(o?.a ?? "")`, an untyped
       // projection, T-P6-187): a compound term is the argument of the projection function, which gives it the type.

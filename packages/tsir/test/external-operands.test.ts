@@ -39,8 +39,7 @@ const judged = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]) => 
 const receiverOf = (ext: string, type: TsirType): JudgedOperand | undefined => judged(ext, variable(type)).receiver
 const argumentOf = (ext: string, type: TsirType): JudgedOperand | undefined => judged(ext, null, variable(type)).args[0]
 
-const WHOLE = { k: "num", sign: false }
-const SIGNED = { k: "num", sign: true }
+const WHOLE = { k: "num" }
 const KEPT = { check: { k: "none" } }
 /** A plain object: a `Map` has the same encoding, so its type says which it is. */
 const PLAIN = { ...KEPT, fixed: "type:plain[,]" }
@@ -54,7 +53,7 @@ describe("externalOperands (T-P6-293)", () => {
 
   it("a member no row names, and a function that is no ES member, read everything", () => {
     for (const ext of ["x:es/Math#pow", "x:es/Math#atan2", "x:pkg/source#f"]) {
-      expect(argumentOf(ext, NUM), ext).toEqual({ check: SIGNED })
+      expect(argumentOf(ext, NUM), ext).toEqual({ check: WHOLE })
       expect(argumentOf(ext, STR), ext).toEqual(KEPT)
       expect(argumentOf(ext, list(STR)), ext).toEqual({ lost: "object" })
       expect(argumentOf(ext, ref("t:a.ts#One")), ext).toEqual({ lost: "object" })
@@ -66,7 +65,7 @@ describe("externalOperands (T-P6-293)", () => {
   it("a number a member reads as a text or a value stops at a fraction, one it only moves at nothing", () => {
     expect(receiverOf("x:es/Array#prototype.join", list(NUM))).toEqual({ check: { k: "each", elem: WHOLE } })
     expect(receiverOf("x:es/Array#prototype.join", list(ref("t:a.ts#Amount")))).toEqual({ check: { k: "each", elem: WHOLE } })
-    expect(receiverOf("x:es/Array#prototype.toLocaleString", list(NUM))).toEqual({ check: { k: "each", elem: SIGNED } })
+    expect(receiverOf("x:es/Array#prototype.toLocaleString", list(NUM))).toEqual({ check: { k: "each", elem: WHOLE } })
     expect(receiverOf("x:es/Array#prototype.toReversed", list(ref("t:a.ts#Two")))).toEqual(KEPT)
     expect(receiverOf("x:es/Array#prototype.join", { k: "tuple", elems: [STR, NUM], readonly: false } as TsirType)).toEqual({ check: { k: "tuple", items: [{ k: "none" }, WHOLE] } })
     expect(receiverOf("x:es/Array#prototype.join", list({ k: "option", some: BOOL, none: "null" } as TsirType))).toEqual(KEPT)
@@ -74,30 +73,30 @@ describe("externalOperands (T-P6-293)", () => {
 
   it("a written number is named, unless the model has it whole", () => {
     const [quarter, zero, two] = [0.25, 0, 2].map((x) => literal(x, NUM)) as [TsirExpr, TsirExpr, TsirExpr]
-    expect(judged("x:es/Math#atan2", null, negated(quarter), negated(zero)).args).toEqual([{ check: { k: "none" }, fixed: "-0.25" }, { check: { k: "none" }, fixed: "-0" }])
-    expect(judged("x:es/Math#atan2", null, zero, two).args).toEqual([{ check: { k: "none" }, fixed: "0" }, KEPT])
+    expect(judged("x:es/Math#atan2", null, negated(quarter), negated(zero)).args).toEqual([{ check: { k: "none" }, fixed: "-0.25" }, KEPT])
+    expect(judged("x:es/Math#atan2", null, zero, two).args).toEqual([KEPT, KEPT])
     expect(judged("x:es/Math#clz32", null, negated(zero)).args).toEqual([KEPT])
   })
 
   it("a number of a literal type is checked as any other: the type may be claimed (T-P6-407)", () => {
     const typed = (value: unknown) => ({ k: "lit", value }) as unknown as TsirType
     for (const value of [0.25, 0, 1]) {
-      expect(argumentOf("x:es/Math#atan2", typed(value)), String(value)).toEqual({ check: SIGNED })
+      expect(argumentOf("x:es/Math#atan2", typed(value)), String(value)).toEqual({ check: WHOLE })
       expect(argumentOf("x:es/Math#clz32", typed(value)), String(value)).toEqual({ check: WHOLE })
       expect(receiverOf("x:es/Array#prototype.join", list(typed(value))), String(value)).toEqual({ check: { k: "each", elem: WHOLE } })
     }
     expect([argumentOf("x:es/Math#atan2", typed("a")), argumentOf("x:es/Math#atan2", typed(true))]).toEqual([KEPT, KEPT])
     const cast = { k: "assumeCast", arg: variable(NUM), type: typed(0.25), span } as unknown as TsirExpr
-    expect(judged("x:es/Math#atan2", null, cast).args).toEqual([{ check: SIGNED }])
+    expect(judged("x:es/Math#atan2", null, cast).args).toEqual([{ check: WHOLE }])
   })
 
-  it("the number a `const` was given is the one written there, with the sign of a zero (T-P6-407)", () => {
+  it("the number a `const` was given is the one written there (T-P6-407)", () => {
     const names = new Map([["l:quarter", literal(0.25, NUM)], ["l:zero", negated(literal(0, NUM))], ["l:either", { k: "cond", cond: variable(BOOL), then: literal(1, NUM), else: literal(0.5, NUM), type: NUM, span } as unknown as TsirExpr]])
     const use = (id: string) => ({ k: "var", ref: id, type: NUM, span }) as unknown as TsirExpr
     const args = (...ids: string[]) => externalOperands(call("x:es/Math#atan2", null, ...ids.map(use)), TABLE, (e) => names.get(String(e.ref))).args
-    expect(args("l:quarter", "l:zero")).toEqual([{ check: { k: "none" }, fixed: "0.25" }, { check: { k: "none" }, fixed: "-0" }])
+    expect(args("l:quarter", "l:zero")).toEqual([{ check: { k: "none" }, fixed: "0.25" }, KEPT])
     // Two values are not one, and a name that nothing tells of has none.
-    expect(args("l:either", "l:other")).toEqual([{ check: SIGNED }, { check: SIGNED }])
+    expect(args("l:either", "l:other")).toEqual([{ check: WHOLE }, { check: WHOLE }])
   })
 
   it("the keys of an exact object are known when each is required, their order when there is one", () => {
@@ -126,7 +125,7 @@ describe("externalOperands (T-P6-293)", () => {
     for (const ext of ["x:es/NumberConstructor#isSafeInteger", "x:es/NumberConstructor#isInteger", "x:es/NumberConstructor#isNaN", "x:es/NumberConstructor#isFinite", "x:es/globalThis#isNaN", "x:es/globalThis#isFinite"]) {
       expect(judged(ext, null, variable(NUM)).args, ext).toEqual([{ check: { k: "none" } }])
     }
-    expect(judged("x:es/NumberConstructor#parseInt", null, variable(NUM)).args).toEqual([{ check: { k: "num", sign: false } }])
+    expect(judged("x:es/NumberConstructor#parseInt", null, variable(NUM)).args).toEqual([{ check: WHOLE }])
   })
 
   const callback = (params: readonly TsirType[], result: TsirType = BOOL, rest = false): TsirExpr => variable({ k: "fn", params, result, throws: null, ...(rest ? { rest } : {}) } as unknown as TsirType)
@@ -201,7 +200,7 @@ describe("externalOperands (T-P6-293)", () => {
     expect(from(written(one, ["0", x]))[1]).toEqual(calls({ k: "members", of: 0, keys: [key("0")], elem: STR }, ["element", "index"]))
     expect(from(written(literal(2, NUM), ["0", x], ["2", x]))[1]).toEqual(calls({ k: "indices", of: 0, keys: [key("0"), key("2")], elem: STR }, ["element", "index"]))
     expect(from(variable(ref("t:a.ts#Length")), callback([]))[0]).toEqual({ lost: "keys" })
-    expect(from(object("One", ["a", n]), callback([]))).toEqual([{ check: { k: "fields", fields: [{ name: "a", check: SIGNED }] }, fixed: '{"a":}' }, { lost: "code" }])
+    expect(from(object("One", ["a", n]), callback([]))).toEqual([{ check: { k: "fields", fields: [{ name: "a", check: WHOLE }] }, fixed: '{"a":}' }, { lost: "code" }])
   })
 
   it("the elements of an object read by index are its constants too, each with its value (EL-COMP-018)", () => {

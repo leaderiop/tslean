@@ -1475,7 +1475,7 @@ describe("F3: a theorem's trust lists are bound to the document and the register
     expect(has(f({ stops: undefined }), "declarations[1].stops: not an array")).toBe(true)
     const place = (over: Record<string, unknown>) => f({ stops: [{ ...STOP, ...over }] })
     expect(place({})).toEqual([])
-    expect(place({ line: null, through: "v:a.ts#g", reasons: ["given", "nonIntegral", "outside", "signOfZero", "unsafeNumber", "unsupported"] })).toEqual([])
+    expect(place({ line: null, through: "v:a.ts#g", reasons: ["given", "nonIntegral", "outside", "unsafeNumber", "unsupported"] })).toEqual([])
     expect(has(place({ more: 1 }), "stops[0]: not an {operation, through, line, reasons} record")).toBe(true)
     expect(has(place({ operation: "" }), "stops[0].operation: not a name")).toBe(true)
     expect(has(place({ through: 3 }), "stops[0].through: not a declaration id or null")).toBe(true)

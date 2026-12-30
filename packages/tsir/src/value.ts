@@ -596,8 +596,8 @@ const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "fra
 const isNumberValue = (v: TslValue): boolean => NUMBER_KINDS.has(v.k)
 const isPrimitiveKey = (v: TslValue): boolean => isNumberValue(v) || v.k === "str" || v.k === "bool"
 
-/** `decLitNum`: `m` is the literal's model image. An integral literal is an exact `int`
- * (a `negZero` folds to `int 0`); a fractional one is the `frac` of the same double. */
+/** `decLitNum`: `m` is the literal's model image. An integral literal is an exact `int`,
+ * and -0 is a value of the literal `0`; a fractional one is the `frac` of the same double. */
 function numberMatches(v: TslValue, m: number): boolean {
   if (Number.isNaN(m)) return v.k === "nan"
   if (m === Infinity) return v.k === "posInf"
@@ -625,7 +625,7 @@ function keyAdmits(kf: KeyForm, v: TslValue): boolean {
 function keyIdentity(k: TslValue): string | undefined {
   switch (k.k) {
     case "int": return `n:${BigInt(k.digits)}`
-    case "negZero": return "n:0"
+    case "negZero": return "n:0" // `Map` and `Set` keep 0 for it
     case "nan": case "posInf": case "negInf": return `n:${k.k}`
     case "bool": return `b:${k.value}`
     case "str": return `s:${k.value}` // code-unit equality; never normalised

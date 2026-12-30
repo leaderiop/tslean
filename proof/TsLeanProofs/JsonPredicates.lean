@@ -31,8 +31,8 @@ the corpus over the `unknown` carrier `TsLean.Unknown`.
   `other` object (`isPlainObject(new Date())`, `isPlainObject_date_like`), `isObject` is `false` of a function
   (`isObject_function`).
 * D2: `lengthOf` of a string counts UTF-16 units (`lengthOf_str`; `lengthOf("😀") = 2`, `lengthOf_astral`).
-* D3: `includes` is SameValueZero: `NaN` is found (`containsValue_nan`); `-0` and `0` are one `JsNum` (the model folds
-  the zero sign, EL-COMP-006 §2), so `containsValue_zero` is the whole statement.
+* D3: `includes` is SameValueZero: `NaN` is found (`containsValue_nan`); `0` is found where `-0`
+  stands, and `-0` where `0` stands (`containsValue_zero`, EL-COMP-006 §4).
 * D4: two objects are compared by identity in JavaScript; the carrier has none, so the model FAILS rather than answer
   structurally (`containsValue_obj_identity_fails`, R-Identity, EL-COMP-007 §5). Node: `containsValue([{}], {})` is
   `false`, legacy `BEq` said `true`; the model says neither.
@@ -180,9 +180,10 @@ theorem containsValue_arr {ε : Type} (xs : List Unknown) (needle : Unknown) :
 /-- D3 witness: `NaN` is found (SameValueZero; Node: `containsValue([NaN], NaN)` is `true`, legacy `BEq` said `false`). -/
 theorem containsValue_nan {ε : Type} : (containsValue (.arr [.num .nan]) (.num .nan) : JsResult ε Bool) = pure true := rfl
 
-/-- D3: `[0].includes(-0)`: the model has one zero (EL-COMP-006 §2), and it is found. -/
+/-- D3: `[0].includes(-0)` and `[-0].includes(0)`: SameValueZero does not tell the two zeros apart. -/
 theorem containsValue_zero {ε : Type} :
-    (containsValue (.arr [.num (.int 0)]) (.num (.int 0)) : JsResult ε Bool) = pure true := rfl
+    (containsValue (.arr [.num (.int 0)]) (.num .negZero) : JsResult ε Bool) = pure true ∧
+    (containsValue (.arr [.num .negZero]) (.num (.int 0)) : JsResult ε Bool) = pure true := ⟨rfl, rfl⟩
 
 /-- D4 witness: two objects are compared by identity in JavaScript, which the carrier erases, so the model fails
 instead of answering (Node: `containsValue([{}], {})` is `false`; the legacy structural `BEq` said `true`). -/

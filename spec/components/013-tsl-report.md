@@ -443,7 +443,7 @@ serialized):
                       "extraction": { "status": "extracted", "codes": [] },
                       "translation": { "status": "translated", "codes": [], "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify" },
                       "build": "built", "modelFault": "possible",
-                      "stops": [ { "operation": "/", "through": null, "line": 4, "reasons": ["nonIntegral", "signOfZero", "unsafeNumber"] } ],
+                      "stops": [ { "operation": "/", "through": null, "line": 4, "reasons": ["nonIntegral", "unsafeNumber"] } ],
                       "opaques": [], "deps": ["…"],
                       "assumptions": ["a:realm.1", "a:realm.6.simplify.1"],
                       "theorems": [ { "name": "TsLeanProofs.SimplifyPolicy.…", "status": "PROVEN" } ] } ],
@@ -541,7 +541,7 @@ operation that a line has twice is there once. Each has
   no expression of the source (the end of a body that TypeScript says is never
   reached);
 - `reasons`, sorted: `nonIntegral` (a fraction, with which the model does not
-  compute), `signOfZero` (the sign of a zero), `unsafeNumber` (a whole number beyond
+  compute), `unsafeNumber` (a whole number beyond
   2^53 − 1), `unsupported` (a case that the
   model does not cover: a value that is not of the type TypeScript says, an
   inconsistent comparator, a regular expression or a JSON text beyond the bound on
@@ -563,13 +563,13 @@ answers every input or does not end.
 
 **Numbers.** The `numberInput` entry of the register (`a:trust-<n>`) has the note
 of the TSIR, that a caller may give any JavaScript number, and after it what the
-model holds of them: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
-a fraction by its value, and -0 as 0; the model computes with no fraction. An
-equality of two numbers does not stop the model, so the entry says how a proven
-one is to be read, for the arguments and for the answers: 0 and -0 are equal in it.
+model holds of them: each has a value of its own, -0 and each fraction too, so
+two numbers that are proven equal are one number in Node. The entry assumes
+nothing. The model computes with no fraction and with no whole number beyond
+2^53 − 1.
 
 **The printed line.** The row of a declaration in the text summary has
-`may stop: line 4 / (a fraction, the sign of a zero, a number beyond 2^53)`, with
+`may stop: line 4 / (a fraction, a number beyond 2^53)`, with
 the places separated by `; `. It is there with or without a theorem. A built row
 with no such part cannot be stopped. A translated one that was not judged has
 `may stop: not determined`.
@@ -969,8 +969,7 @@ externals; a function the program is given is the paragraph after the next.
 
 **An external is applied to encodings (T-P6-293).** Two operands with equal
 encodings are one Lean term, so "equal operands" above must mean equal in all
-the external reads. The encoding of a value drops details of it: both
-zeros are `int 0` (ADR-EL-008), an object
+the external reads. The encoding of a value drops details of it: an object
 has no identity, no frozen state and no key order, and an absent key is one
 that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
 has no tag, neither the key nor its value, a function has no text, and all functions
@@ -1012,7 +1011,7 @@ say is read. For a detail that is read, wherever in the operand it is held:
 | The detail | Example | Decision |
 | --- | --- | --- |
 | the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)`, `z.toLocaleString()` with `const z = -0` | part of the constant's name: two calls that differ in it are two constants. A number is fixed where the program writes it, at the call or as the value of a `const` or of a `let` that nothing writes again; the literal type of an operand fixes none, since a cast or a type predicate may claim it (`(200 / 7) as 0.5`): that operand is checked as any number is |
-| the run has it, as a value that lost it | a fraction in `x.toFixed(2)`; a zero in `x.toLocaleString()` or `Math.atan2(x, y)`, which tell `-0` from `0` | the run leaves the model at the call (`nonIntegral`, `signOfZero`), as the interpreted operations do (`lean/TsLean/External.lean`) |
+| the run has it, as a value with which the model does not compute | a fraction in `x.toFixed(2)` | the run leaves the model at the call (`nonIntegral`), as the interpreted operations do (`lean/TsLean/External.lean`) |
 | a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable or of a tuple, each index below the `length` of an object written in `Array.from({ length: n }, f)`, the steps of a fold, the pairs of a sort, each match of a text in `s.replace(t, f)` with its position, the one value of `JSON.stringify(v, f)` when `f` answers a scalar) before the constant is applied, and the run ends as the callback does. Where the member reads the answer (the sign a comparator gives, the key of a group), a fraction there ends the run too: `Map.groupBy(xs, (x) => x / 2)` |
 | nothing has it | the keys of an object with two declared keys (the tag of a variant is one), or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; an object `Array.from` reads by index that is not written at the call (`const o = { length: n }`: its type does not say which indexes it has); a callback whose calls are not known (a replacer of a regular expression, a `JSON.stringify` replacer that answers an object) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
 
@@ -1169,22 +1168,9 @@ Behind `→`, `¬` and `≠` the sides change: an *assumption* that a call answe
 statement has the boundary, so also one that says the model stopped, one that two calls are equal, and one that Lean could not
 follow to its end. A theorem with the boundary may well hold in Node: it stays PROVEN and the verdict does not change.
 
-**One zero (T-P6-680).** The model holds 0 and -0 as one value (EL-COMP-006 §2). A statement that two values are equal, or are
-not, then says of a zero what `===` says, and `Object.is` and `1 / x` can tell the two apart in Node: `zero = minus` for
-functions that give 0 and -0 is PROVEN. `boundaries` holds `zeros` when a value that can hold a number stands in the statement, with its definitions unfolded,
-and what is done with it is not known to treat 0 and -0 alike. Known are: an equality with a side that shows its value, with no
-zero in it, `run (f x) = some (.ok (.int 3))`; a function of the program or of `TsLean`, for these compare as `===` does (not the codec, whose tagged
-form has two zeros; that a function may throw any value makes it no part of the codec); to build
-a value, or to ask which constructor built it; and a short list of functions of Lean that only pass a value on, such as
-`List.length` (`carries` in `packages/cli/src/lean/zeros.ts`, each proven in `TsLean.Tests.Carries`). All else has it: `==`, `∈`,
-`xs.contains x`, a predicate that the statement takes, a definition that takes the whole number out of a number, a type of the proof
-file with such an equality in a constructor, an opaque definition. So a theorem can
-have it without a need, as `AsInt (run three) = 3` does.
-The theorem stays PROVEN and the verdict does not change. T-P6-683 makes -0 a value and removes this boundary.
-
 **On the screen.** The row of a theorem says each of its boundaries in words, `model-fault` with the functions in which the
 model may stop, and beside the ids of its assumptions the words of their kind. With and without `--gate`, one line for each
-boundary counts the theorems that have it, and the ones for `stop-unseen` and `zeros` name them; `ts-lean report` prints these lines too.
+boundary counts the theorems that have it, and the ones for `stop-unseen` name them; `ts-lean report` prints these lines too.
 `packages/cli/src/theorem-words.ts` holds the words, with a key for each kind that the report can hold.
 
 ## 4. The assumption register
@@ -1204,7 +1190,6 @@ boundary counts the theorems that have it, and the ones for `stop-unseen` and `z
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
-| `model-boundary` | `b:zeros` | the theorems it bounds | §3 *One zero* |
 | `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
 | `proof-build` | `a:proof-build` | every theorem of a report of `--trust-proof-build` without a wall, in the place of `b:proof-library-build` | §1.2 |
 
@@ -1280,8 +1265,8 @@ nobody. `ASSUMPTION_FAMILIES` (`packages/cli/src/assumption-families.ts`) is the
 from it to whom an entry belongs, and `validateReport` refuses an entry that no family has. For each family `assumption-texts.test.ts` has a
 program that is accepted, a run in Node where the claim holds, one where it does not, and the words of the entry that are false there; a family
 without one, and without a reason in the table why there is none, fails the test. An entry that no program makes false starts "no assumption, a
-note": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused, and `as const`. The entry on numbers
-(§2.2) is false of a program that answers 0 where -0 was given and proven equal. An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
+note": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused, and `as const`. So does the entry on
+numbers (§2.2), since the model has a value for each number that a caller can give. An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
 itself where it is one of types. What is assumed is that Node runs the file: `import { gone } from "./b.js"` under such a comment, where `b.js`
 exports no `gone`, loads nothing.
 
@@ -1600,7 +1585,7 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
 **The trust lists are bound.** A theorem is copied into the row of every
 declaration it is about and must be IDENTICAL in each of them; its `about`
 (sorted, unique) names only declarations of the document and each such row
-lists it. Its `boundaries` are `model-fault`, `stop-unseen` (only beside `model-fault`), `fidelity-refuted`, `not-compared` and `zeros` only:
+lists it. Its `boundaries` are `model-fault`, `stop-unseen` (only beside `model-fault`), `fidelity-refuted` and `not-compared` only:
 `model-fault` is present iff a declaration it reaches (its `about` and their
 direct `deps`, verify's rule) has a `modelFault` other than `none` (every
 declaration row records verify's `modelFault` and `stops`, and the two agree: `possible` iff there is a place),

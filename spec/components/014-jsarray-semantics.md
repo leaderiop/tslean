@@ -106,8 +106,8 @@ The two families deliberately differ on NaN, as JavaScript does:
 | `a.indexOf(x)` | strict (ECMA-262 §7.2.14): NaN is never found | first index as `int`, else `-1` |
 | `a.lastIndexOf(x)` | strict | last index as `int`, else `-1` |
 
-The number instantiations are `sameValueZeroNumM` and `strictNumM`; both fold
-the zero signs (EL-COMP-006 §2). The `fromIndex` arguments are refused in v0
+The number instantiations are `sameValueZeroNumM` and `strictNumM`; for both
+the two zeros are equal (EL-COMP-006 §4). The `fromIndex` arguments are refused in v0
 (§10).
 
 **Fractions.** The model does not compare two fractions until T-P11-05, though a

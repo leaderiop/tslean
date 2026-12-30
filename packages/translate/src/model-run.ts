@@ -42,7 +42,7 @@ export { show } from "./model-run/values.ts"
  * `TsLean.Array` / `JsString` / `JsSet` / `JsMap` that the facade forms emit (`facade.ts`); it answers with a {@link Verdict}:
  *
  *  - `completes`: every operation it ran is inside the model and the kernel has the steps and the depth to finish it;
- *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`, `signOfZero`,
+ *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`,
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), an uncaught `throw`, or it nests deeper than
  *    {@link DEPTH_BUDGET}, takes more steps than {@link WORK_BUDGET}, or more over texts than {@link TEXT_BUDGET}, or reads a text past {@link TEXT_LIMIT};
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted

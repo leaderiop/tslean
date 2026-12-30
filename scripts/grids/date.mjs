@@ -28,6 +28,7 @@ const int = (n) => (n < 0 ? `(${n})` : `${n}`)
 
 function lit(v) {
   if (Number.isNaN(v)) return ".nan"
+  if (Object.is(v, -0)) return ".negZero"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
   if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
@@ -76,7 +77,7 @@ const UTC_ROWS = [
   [2024], [2024, 1], [2024, 1, 29], [2024, 1, 29, 13], [2024, 1, 29, 13, 14], [2024, 1, 29, 13, 14, 15], [2024, 1, 29, 13, 14, 15, 16],
   [0], [99], [100], [-1], [1970], [1969],
   // MakeFullYear (0..99 are 1900..1999; -0 is 0)
-  [0, 0, 1], [-0, 0, 1], [99, 11, 31], [100, 0, 1], [-1, 0, 1],
+  [0, 0, 1], [-0, 0, 1], [1970, -0, 1, -0, -0, -0, -0], [1970, 0, -0], [99, 11, 31], [100, 0, 1], [-1, 0, 1],
   // the time fields carry: a negative field, an overflowing one, the extreme of each
   [1970, 0, 1, 24], [1970, 0, 1, -1], [1970, 0, 1, 0, 60], [1970, 0, 1, 0, -1], [1970, 0, 1, 0, 0, 60], [1970, 0, 1, 0, 0, -1],
   [1970, 0, 1, 0, 0, 0, 1000], [1970, 0, 1, 0, 0, 0, -1], [1970, 0, 1, 0, 0, 0, MAX_TIME], [1970, 0, 1, 0, 0, 0, MAX_TIME + 1],

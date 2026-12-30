@@ -29,6 +29,15 @@ inductive JsKey where
   | bool (v : Bool)
   deriving Repr, DecidableEq
 
+/-- The key that a map or set keeps (ECMA-262 §24.5.1 CanonicalizeKeyedCollectionKey): 0 for -0. -/
+def JsKey.canonical : JsKey → JsKey
+  | .num .negZero => .num (.int 0)
+  | k => k
+
+@[simp] theorem JsKey.canonical_str (s : JsString) : (JsKey.str s).canonical = .str s := rfl
+@[simp] theorem JsKey.canonical_bool (b : Bool) : (JsKey.bool b).canonical = .bool b := rfl
+@[simp] theorem JsKey.canonical_int (i : Int) : (JsKey.num (.int i)).canonical = .num (.int i) := rfl
+
 /-- SameValueZero key equality (ECMA-262 §7.2.11): NaN equals NaN, either
 zero sign matches, and only same-typed keys can ever be equal.
 
@@ -38,7 +47,7 @@ not do for a program until T-P11-05 (EL-COMP-006 §4). Use `JsKey.sameValueZeroM
 does. String and boolean keys are exact here. -/
 def JsKey.sameValueZero (a b : JsKey) : Bool :=
   match a, b with
-  | .num x, .num y => (match x, y with | .nan, .nan => true | _, _ => x == y)
+  | .num x, .num y => (match x, y with | .nan, .nan => true | .negZero, .int i | .int i, .negZero => decide (i = 0) | _, _ => x == y)
   | .str x, .str y => x == y
   | .bool x, .bool y => x == y
   | _, _ => false
@@ -84,7 +93,7 @@ def set (m : JsMap α) (k : JsKey) (v : α) : JsMap α :=
   if m.has k then
     ⟨m.entries.map (fun p => if p.1.sameValueZero k then (p.1, v) else p)⟩
   else
-    ⟨m.entries ++ [(k, v)]⟩
+    ⟨m.entries ++ [(k.canonical, v)]⟩
 
 /-- JS `m.delete(k)` (§2) as a functional update. A later `set` of the
 deleted key appends it at the end — the instruction-1 ordering row. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `deleteM` (see `JsKey.sameValueZero`). -/
@@ -111,7 +120,7 @@ def setM (m : JsMap α) (k : JsKey) (v : α) : JsResult ε (JsMap α) := do
       pure (if same then (p.1, v) else p)) m.entries
     pure ⟨entries⟩
   else
-    pure ⟨m.entries ++ [(k, v)]⟩
+    pure ⟨m.entries ++ [(k.canonical, v)]⟩
 
 /-- `m.delete(k)` with the `frac` fault (§2). -/
 def deleteM (m : JsMap α) (k : JsKey) : JsResult ε (JsMap α) := do

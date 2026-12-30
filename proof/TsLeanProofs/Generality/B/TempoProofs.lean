@@ -70,10 +70,11 @@ theorem cell_cases (d : Cell) : d.tv = .nan ∨ ∃ t, d.tv = .int t := by
   cases h : d.tv <;> rw [h] at this <;> simp_all [validTime]
 
 theorem sub_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a - b)) :
-    (JsNum.sub (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a - b)) := by
-  show (if JsNum.safeInt a ∧ JsNum.safeInt (-b) ∧ JsNum.safeInt (a + -b) then pure (.int (a + -b)) else failModel .unsafeNumber : JsResult ε JsNum) = _
-  unfold JsNum.safeInt JsNum.MAX_SAFE at *
-  rw [ite_eq_left (by omega)]; rfl
+    (JsNum.sub (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a - b)) :=
+  JsNum.sub_int_safe ha hb h
+
+theorem sub_frac_int (f : Fraction) (i : Int) : (JsNum.sub (.frac f) (.int i) : JsResult ε JsNum) = failModel .nonIntegral := by
+  unfold JsNum.sub JsNum.flip; by_cases h : i = 0 <;> simp only [h, ite_true, ite_false] <;> rfl
 
 theorem add_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a + b)) :
     (JsNum.add (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a + b)) := by
@@ -88,21 +89,15 @@ theorem add_inv {a b : Int} {r : JsNum} (h : (JsNum.add (.int a) (.int b) : JsRe
   · exact (Spec.pure_inj.mp h).symm
   · cases h
 
-theorem mul_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a * b)) :
-    (JsNum.mul (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a * b)) := by
-  show (if JsNum.safeInt a ∧ JsNum.safeInt b ∧ JsNum.safeInt (a * b) then pure (.int (a * b)) else failModel .unsafeNumber : JsResult ε JsNum) = _
-  rw [ite_eq_left ⟨ha, hb, h⟩]
+/-- The product is no -0, as `0 * -1` is. -/
+theorem mul_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a * b)) (hz : a * b ≠ 0 ∨ (0 ≤ a ∧ 0 ≤ b)) :
+    (JsNum.mul (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a * b)) :=
+  JsNum.mul_int_safe ha hb h hz
 
 /-- A whole number of days in ms, divided by `86400000`. -/
 theorem div_days {k : Int} (h : JsNum.safeInt (k * 86400000)) :
     (JsNum.div (.int (k * 86400000)) (.int 86400000) : JsResult ε JsNum) = pure (.int k) := by
-  show (if ¬JsNum.safeInt (k * 86400000) ∨ ¬JsNum.safeInt 86400000 then failModel .unsafeNumber
-    else if (86400000 : Int) = 0 then _
-    else if (86400000 : Int) ∣ k * 86400000 then pure (.int (Int.tdiv (k * 86400000) 86400000))
-    else pure (JsNum.ofRatio (decide (k * 86400000 < 0) != decide ((86400000 : Int) < 0)) (k * 86400000).natAbs (86400000 : Int).natAbs) :
-      JsResult ε JsNum) = _
-  rw [ite_eq_right (by simp only [h, not_true, false_or, Decidable.not_not]; decide),
-    ite_eq_right (by decide), ite_eq_left (Int.dvd_mul_left ..), Int.mul_tdiv_cancel _ (by decide)]
+  rw [JsNum.div_int_exact h (by decide) (by decide) (Int.dvd_mul_left ..) (.inr (by decide)), Int.mul_tdiv_cancel _ (by decide)]
 
 theorem dateDay_new_year (y : Int) : dateDay (y + 0 / 12) (0 % 12) 0 = dayFromYear y - 1 := by
   show dateDay (y + 0) 0 0 = _
@@ -727,7 +722,7 @@ theorem diffDays_addDay_outcome (c c' : Clock) (d e : Cell) (n : Int) (hn : -100
     rw [sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
       (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
       mul_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by decide)
-        (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
+        (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by omega), pure_bind,
       sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
         (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
       add_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
@@ -735,7 +730,7 @@ theorem diffDays_addDay_outcome (c c' : Clock) (d e : Cell) (n : Int) (hn : -100
       show u - t + (p - q) * 60000 = n * 86400000 by omega,
       div_days (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind, diffRound_int]
   · simp only [a, b, ite_true, ite_false, JsNum.isFraction_frac, or_true]; rfl
-  · simp only [a, b, ite_true, ite_false, JsNum.isFraction_frac, true_or]; rfl
+  · simp only [a, b, ite_true, ite_false, JsNum.isFraction_frac, true_or]; rw [sub_frac_int]; rfl
   · simp only [a, b, ite_false, JsNum.isFraction_frac, or_self, ite_true]; rfl
 
 /-- **D-13 §6, property 4** (`diffDays.spec.ts`, "difference is 3 days", "counts whole days across a DST change",

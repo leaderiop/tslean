@@ -4,6 +4,7 @@ import { expect } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
+import { numberTerm } from "./value-printer.ts"
 
 /** Every exported function `(n: number) => number | boolean` of some modules of a program, run in Node and `#guard`ed in the emitted
  * Lean of the whole program. */
@@ -34,11 +35,10 @@ function definedExternals(translation: Translation, given: Externals): string {
 const programText = (modules: readonly TsirModule[], translation: Translation, order: readonly string[], externals: Externals | undefined): string =>
   [HEADER(modules), ...(externals === undefined ? [] : [definedExternals(translation, externals)]), ...order.map((p) => translation.files[translation.modules.get(p)!.file]!).map((file) => file.slice(file.indexOf("namespace ")))].join("\n")
 
-const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 const guard = (ref: string, arg: number, node: unknown): string =>
-  `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${num(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${num(node as number)})`} | _ => false)`
+  `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${numberTerm(arg)}).run with | some (.ok v) => ${typeof node === "boolean" ? `v == ${node}` : `decide (v = ${numberTerm(node)})`} | _ => false)`
 
-const failsAt = (ref: string, arg: number): string => `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${num(arg)}).run with | some (.error (.model .unsupported)) => true | _ => false)`
+const failsAt = (ref: string, arg: number): string => `#guard (match (show TsLean.JsResult TsLean.TslValue _ from ${ref} ${numberTerm(arg)}).run with | some (.error (.model .unsupported)) => true | _ => false)`
 
 export interface NodeRun {
   /** The names of the functions that ran, `module.function`. */

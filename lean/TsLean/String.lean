@@ -245,7 +245,7 @@ private inductive IntOrInf where
 private def toIntOrInf (i : JsNum) : Option IntOrInf :=
   match i with
   | .int n => some (.val n)
-  | .nan => some (.val 0)
+  | .nan | .negZero => some (.val 0)
   | .posInf => some .posInf
   | .negInf => some .negInf
   | .frac _ => none
@@ -527,7 +527,8 @@ def get (s : JsString) (i : JsNum) : Option JsString :=
       if 0 ≤ n ∧ n < Int.ofNat s.units.size then
         some (JsString.ofUnits #[s.units[n.toNat]!])
       else none
-  | _ => none
+  | .negZero => if 0 < s.units.size then some (JsString.ofUnits #[s.units[0]!]) else none
+  | .frac _ | .nan | .posInf | .negInf => none
 
 /-- `s.at(i)` (§4; ECMA-262 §22.1.3.2): like `get`, but a negative index
 counts from the end; out of range is `none` (undefined). -/
@@ -634,7 +635,7 @@ def indexOf (s t : JsString) (fromIdx : Option JsNum) : JsResult ε JsNum :=
   | some (.frac _) => failModel .nonIntegral
   | _ =>
       let pos := absClamp s.units.size (match fromIdx with
-        | none | some .nan => .val 0
+        | none | some .nan | some .negZero => .val 0
         | some (.int n) => .val n
         | some .posInf => .posInf
         | some .negInf => .negInf
@@ -653,6 +654,7 @@ def lastIndexOf (s t : JsString) (fromIdx : Option JsNum) : JsResult ε JsNum :=
       let n := absClamp s.units.size (match fromIdx with
         | none | some .nan | some .posInf => .posInf
         | some (.int i) => .val i
+        | some .negZero => .val 0
         | some .negInf => .negInf
         | some (.frac _) => .posInf)
       let start := min n (s.units.size - t.units.size)
@@ -667,7 +669,7 @@ def includes (s t : JsString) (fromIdx : Option JsNum) : JsResult ε Bool :=
   | some (.frac _) => failModel .nonIntegral
   | _ =>
       let pos := absClamp s.units.size (match fromIdx with
-        | none | some .nan => .val 0
+        | none | some .nan | some .negZero => .val 0
         | some (.int n) => .val n
         | some .posInf => .posInf
         | some .negInf => .negInf
@@ -775,7 +777,7 @@ def repeatStr (s : JsString) (count : JsNum) (rangeError : ε) : JsResult ε JsS
         if s.units.size * n.toNat > MAX_STRING_LENGTH then failModel .unsupported
         else pure ⟨(List.replicate n.toNat s.units.toList).flatten.toArray⟩
   | .frac _ => failModel .nonIntegral
-  | .nan => pure (JsString.ofUnits #[])
+  | .nan | .negZero => pure (JsString.ofUnits #[])
   | .posInf => throwJs rangeError
   | .negInf => throwJs rangeError
 

@@ -17,7 +17,7 @@ import { resultsOf } from "./throw-free-results.ts"
 import { LATER, NotOfItsType, scalarTerm, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
-const ANY_STOP = ["unsafeNumber", "nonIntegral", "signOfZero", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
+const ANY_STOP = ["unsafeNumber", "nonIntegral", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
 
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
  * (T-P6-573).

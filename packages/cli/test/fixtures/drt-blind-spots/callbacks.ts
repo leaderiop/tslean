@@ -98,9 +98,10 @@ export const sorted = (f: (d: "asc" | "desc") => string, d: "asc" | "desc"): str
 /** One of two numbers, for the other. */
 export const orTwo = (f: (x: number) => string, x: number): string => f(x > 1 ? 2 : 0)
 
-// Node does something else, and the function cannot tell: both sides agree.
-/** The sign of zero, which the model has not. */
+/** -0 for 0. */
 export const zero = (f: (x: number) => string, x: number): string => f(x)
+
+// Node does something else, and the function cannot tell: both sides agree.
 /** The order of the keys, which the model has not. */
 export const turned = (f: (item: Item) => string, item: Item): string => f(item)
 /** A property more than the type shows. */

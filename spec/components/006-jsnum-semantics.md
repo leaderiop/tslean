@@ -26,6 +26,7 @@ structure Fraction where
 
 inductive JsNum where
   | int (value : Int)
+  | negZero
   | frac (value : Fraction)
   | nan
   | posInf
@@ -34,7 +35,8 @@ inductive JsNum where
 
 `int i` denotes an integral ECMAScript Number whose mathematical value is `i`.
 It is not restricted to safe integers: binary64 exactly represents some
-integers outside the safe range, including `2^60`. The other constructors but `frac` denote NaN and the two infinities.
+integers outside the safe range, including `2^60`. `int 0` is the zero with the sign
+plus, and `negZero` is -0 (§2). The other constructors but `frac` denote NaN and the two infinities.
 
 **A fraction carries its value (T-P6-680).** `frac ⟨negative, half, scale⟩` is the
 finite non-integral Number `±(2 · half + 1) / 2 ^ (scale + 1)`: an odd number over a
@@ -46,7 +48,7 @@ field holds a proof. `0.1` is `frac ⟨false, 1801439850948198, 54⟩`, and
 
 - A literal is the double that it rounds to: `0.1` and `0.1000000000000000055` are
   one value, and `9007199254740993` is `int 9007199254740992`.
-- Two different Numbers of any kind are never equal in Lean, except the two zeros (§2).
+- Two different Numbers of any kind are never equal in Lean: `=` on `JsNum` is `Object.is`.
 - The type also holds values that are no Number: a fraction with more than 53
   significant bits or with `scale > 1073`, as `int` holds integers that no double has.
   No operation, literal or decoded input gives one. A theorem about all `JsNum` says
@@ -82,16 +84,24 @@ completion MUST show the failure unreachable.
 | --- | --- |
 | `unsafeNumber` | A checked arithmetic operand or result is outside the safe-integer range. |
 | `nonIntegral` | The answer depends on the value or sign of a `frac`, with which the model does not compute. |
-| `signOfZero` | The answer depends on whether the source value was `+0` or `-0`. |
 | `unsupported` | The operation is outside the v0 numeric model. |
 
-Both ECMAScript zeros decode as `int 0`. This folding is observationally sound
-for the admitted strict equality, ordering, checked arithmetic results, base-10
-string conversion, JSON conversion, and remainder. It is not sound for
-`Object.is`, division by a zero divisor, reciprocal, `Math.atan2`, or any use of
-`Math.sign` that later observes the sign of zero. Those cases are failed or
-refused as specified below. A computed `-0` in an otherwise admitted operation
-therefore becomes `int 0`.
+**-0 is a value of its own (T-P6-683).** `0` decodes as `int 0` and `-0` as `negZero`, and
+neither changes into the other on the way in or out. Every rule below that names an
+`int i` holds of `negZero` with `i = 0`, but for the sign of a zero that the operation
+answers, which the *Zero* rows give. "Signs differ" is the product rule of the signs, where
+a zero has one too: `0` is positive and `-0` negative.
+
+`===`, the order, SameValueZero and ToBoolean do not see the sign (§4, §5), and neither
+does a conversion to a string (`0`), to an index, a position or a count, to 32 bits, or
+to a time value. A key of a `Map` or a `Set` is made `0` when it comes in, so a map
+never holds the key `-0`; its values keep their sign. `JsNum` has no failure that comes
+from a zero.
+
+For every function of the library that takes a number, a key or an unknown value,
+`TsLean.Tests.MinusZero` proves how it treats `-0`. The file fails to compile when such a
+function has no theorem there. Which zero JavaScript answers is compared with Node by the
+grids, by `Object.is`.
 
 ## 3. Arithmetic
 
@@ -104,52 +114,58 @@ sign rule. NaN cases take precedence unless a row says otherwise.
 | `a + b` | `int i`, `int j`; `i`, `j`, and `i+j` safe | `int (i+j)` |
 | | `int i`, `int j`; otherwise | `fail unsafeNumber` |
 | | either operand `nan` | `nan` |
+| | Zero: `negZero` and `negZero` | `negZero`; every other sum that is zero is `int 0` |
 | | opposite infinities | `nan` |
 | | infinity with an int, `frac`, or the same infinity | that infinity |
 | | remaining case containing `frac` | `fail nonIntegral` |
 | `a - b` | all operands | exactly `a + (-b)`; in particular, same infinities produce `nan` |
-| `a * b` | `int i`, `int j`; both operands and `i*j` safe | `int (i*j)`; a zero result folds either zero sign to `int 0` |
+| `a * b` | `int i`, `int j`; both operands and `i*j` safe | `int (i*j)` |
+| | Zero: the result is zero, and the signs differ | `negZero` |
 | | `int i`, `int j`; otherwise | `fail unsafeNumber` |
 | | either operand `nan` | `nan` |
-| | zero int with either infinity | `nan` |
+| | a zero with either infinity | `nan` |
 | | nonzero int with infinity | signed infinity |
-| | `frac` with zero int | `int 0` |
+| | `frac` with a zero | `int 0`, or `negZero` where the signs differ |
 | | `frac` with a nonzero int or another `frac` | `fail nonIntegral` |
 | | `frac` with infinity | `fail nonIntegral` because the model does not read the fraction's sign |
 | `a / b` | `int i`, safe nonzero `int j`, `i` safe, and `j` divides `i` | `int (Int.tdiv i j)` |
 | | safe `int i`, safe nonzero `int j`, and `j` does not divide `i` | the `frac` of `i / j` rounded to binary64 (`ofRatio`) |
 | | either integer operand unsafe | `fail unsafeNumber` |
-| | zero int divided by zero int | `nan` |
-| | nonzero int or infinity divided by zero int | `fail signOfZero` |
+| | Zero: a zero divided by a nonzero int | `int 0`, or `negZero` where the signs differ |
+| | a zero divided by a zero | `nan` |
+| | nonzero int or infinity divided by a zero | `posInf`, or `negInf` where the signs differ |
 | | infinity divided by infinity | `nan` |
 | | infinity divided by a nonzero int | signed infinity |
-| | int divided by infinity | `int 0`, folding a possible `-0` |
+| | int divided by infinity | `int 0`, or `negZero` where the signs differ |
 | | either operand `nan` | `nan` |
 | | remaining case containing `frac` | `fail nonIntegral` |
 | `a % b` | `int i`, nonzero `int j` | `int (Int.tmod i j)` |
-| | int divided by zero int | `nan` |
+| | Zero: the result is zero, and `a` is negative or `negZero` | `negZero` |
+| | int divided by a zero | `nan` |
 | | infinite dividend | `nan` |
 | | int dividend and infinite divisor | the dividend |
 | | either operand `nan` | `nan` |
 | | remaining case containing `frac` | `fail nonIntegral` |
-| `-a` | `int i` | `int (-i)`; zero folds to `int 0` |
+| `-a` | `int i` | `int (-i)` |
+| | Zero: `int 0`, `negZero` | `negZero`, `int 0` |
 | | `posInf`, `negInf`, `nan`, `frac` | `negInf`, `posInf`, `nan`, the `frac` of the other sign, respectively |
 | `a ** b`, `Math.pow(a,b)` (Number::exponentiate, in this order) | `b` is `nan` | `nan` |
-| | `b` is `int 0` | `int 1` (`NaN ** 0 = 1`) |
+| | `b` is a zero | `int 1` (`NaN ** 0 = 1`) |
 | | `a` is `nan` | `nan` |
 | | `a` is `frac` | `fail nonIntegral` |
 | | `a` is `int 1`, `b` is an int or `frac` | `int 1` |
 | | `a` is `int (-1)`, `b` is `int j` | `int 1` for even `j`, `int (-1)` for odd `j` |
 | | `a` is `int i`, `b` is `posInf` | `int 0` for `i = 0`, `nan` for `\|i\| = 1`, `posInf` otherwise |
 | | `a` is `int i`, `b` is `negInf` | `posInf` for `i = 0`, `nan` for `\|i\| = 1`, `int 0` otherwise |
-| | `a` is `int 0`, nonzero `int j` | `int 0` for `j > 0`; `posInf` for even `j < 0`; `fail signOfZero` for odd `j < 0` (the folded zero's sign decides) |
+| | `a` is a zero, nonzero `int j` | `int 0` for `j > 0`, `posInf` for `j < 0`; for `negZero` and odd `j`, `negZero` and `negInf` |
 | | `a` is `int i` with `i < 0`, `b` is `frac` | `nan` |
-| | `a` is `int 0` or `int i` with `i ≥ 2`, `b` is `frac` | `fail nonIntegral` |
+| | `a` is a zero, `b` is `frac` | `int 0`, or `posInf` for a negative `b` |
+| | `a` is `int i` with `i ≥ 2`, `b` is `frac` | `fail nonIntegral` |
 | | `\|i\| ≥ 2`, `int j` with `j < 0` | `fail nonIntegral` (a fraction, or an underflow to zero) |
 | | safe `int i` with `\|i\| ≥ 2`, `0 < j < 53`, safe `i^j` | `int (i^j)` |
 | | any other `int i`, nonzero `int j` | `fail unsupported` |
 | | `posInf`, nonzero `int j` | `posInf` for `j > 0`, `int 0` for `j < 0` |
-| | `negInf`, nonzero `int j` | `j > 0`: `negInf` for odd `j`, `posInf` for even `j`; `j < 0`: `int 0` (a `-0` folds) |
+| | `negInf`, nonzero `int j` | `j > 0`: `negInf` for odd `j`, `posInf` for even `j`; `j < 0`: `negZero` for odd `j`, `int 0` for even `j` |
 | | infinite `a`, `b` is `posInf` / `negInf` | `posInf` / `int 0` |
 | | infinite `a`, `b` is `frac` | `fail nonIntegral` |
 
@@ -176,17 +192,20 @@ exact one (`Math.floor(8 / 2)`) has its value.
 | --- | --- | --- |
 | `Math.floor(a / b)` recognized as floor division | safe `int i`, safe nonzero `int j` | `int (Int.fdiv i j)` |
 | `Math.trunc(a / b)` recognized as truncating division | safe `int i`, safe nonzero `int j` | `int (Int.tdiv i j)` |
-| either recognized division pattern | unsafe integer operand | `fail unsafeNumber` |
+| either recognized division pattern | Zero: the result is zero, and the signs differ | `negZero` |
+| | a zero divisor | as `a / b` |
+| | unsafe integer operand | `fail unsafeNumber` |
 | `Math.floor(a)`, `Math.ceil(a)`, `Math.trunc(a)`, `Math.round(a)` | `int i` | `int i` |
-| | `posInf`, `negInf`, or `nan` | the same constructor |
+| | `negZero`, `posInf`, `negInf`, or `nan` | the same constructor |
 | | `frac` | `fail nonIntegral` |
-| `Math.abs(a)` | `int i`, `frac`, either infinity, `nan` | `int |i|`, the `frac` without its sign, `posInf`, `nan`, respectively |
+| `Math.abs(a)` | `int i`, `negZero`, `frac`, either infinity, `nan` | `int |i|`, `int 0`, the `frac` without its sign, `posInf`, `nan`, respectively |
 | `Math.min()`, `Math.max()` | no arguments | `posInf`, `negInf`, respectively |
-| `Math.min(a)` or `Math.max(a)` | one argument | `a`, with either zero sign folded |
+| `Math.min(a)` or `Math.max(a)` | one argument | `a` |
 | `Math.min/max(a, …)` | any `nan` | `nan` |
-| | only ints and infinities | their exact minimum/maximum, folding either zero sign |
+| | only ints and infinities | their exact minimum/maximum, where `negZero` is below `int 0` |
 | | a comparison involving `frac` | `fail nonIntegral` |
-| `Math.sign(a)` | `int i`, `posInf`, `negInf`, `nan`, `frac` | `int (sign i)`, `int 1`, `int (-1)`, `nan`, `fail nonIntegral` |
+| `Math.sign(a)` | `negZero` | `negZero` |
+| | `int i`, `posInf`, `negInf`, `nan`, `frac` | `int (sign i)`, `int 1`, `int (-1)`, `nan`, `fail nonIntegral` |
 | `++`, `--`, `+=`, `-=`, `*=` | — | front-end desugaring to the checked operations above |
 
 `Math.floor(-7 / 2)` uses `Int.fdiv` and is `-4`; `Math.trunc(-7 / 2)`
@@ -308,11 +327,11 @@ refused `TSL-E214`.
 | --- | --- |
 | `String(a)`, template interpolation, or numeric `a + ""` lowered as string concatenation | safe `int i` becomes its base-10 digits (`0` for either source zero); unsafe int fails `unsafeNumber`; `nan` becomes `"NaN"`; infinities become `"Infinity"`/`"-Infinity"`; `frac` fails `nonIntegral`. |
 | `JSON.stringify(a)` | safe int uses the same decimal digits; unsafe int fails `unsafeNumber`; NaN and infinities become `null`; `frac` fails `nonIntegral`; either zero sign becomes `0`. |
-| `parseInt(s, radix)` | `s` trimmed at the start (WhiteSpace ∪ LineTerminator, `JsString.trimStart`), an optional sign, then the radix `ToInt32(radix)`: absent or `0` reads 10 and a `0x`/`0X` prefix switches to 16; 16 also strips the prefix; any other radix outside 2–36 is `nan`. The longest prefix of digits of that radix is the value (`parseInt("  12abc")` = 12, `parseInt("1e3")` = 1, `parseInt("0x1f")` = 31); no digit is `nan`; `-0` is `int 0`. A safe value is `int`; a value of at least `2^1025` is an infinity (it is one under every approximation the clause admits); any other unsafe value fails `unsafeNumber`. A `frac` radix fails `nonIntegral` (ToInt32 would truncate it). |
+| `parseInt(s, radix)` | `s` trimmed at the start (WhiteSpace ∪ LineTerminator, `JsString.trimStart`), an optional sign, then the radix `ToInt32(radix)`: absent or `0` reads 10 and a `0x`/`0X` prefix switches to 16; 16 also strips the prefix; any other radix outside 2–36 is `nan`. The longest prefix of digits of that radix is the value (`parseInt("  12abc")` = 12, `parseInt("1e3")` = 1, `parseInt("0x1f")` = 31); no digit is `nan`; a zero with a minus is `negZero`. A safe value is `int`; a value of at least `2^1025` is an infinity (it is one under every approximation the clause admits); any other unsafe value fails `unsafeNumber`. A `frac` radix fails `nonIntegral` (ToInt32 would truncate it). |
 | `parseFloat(s)` | `s` trimmed at the start, then the longest `StrDecimalLiteral` prefix (a sign, `Infinity`, or digits with an optional fraction and exponent; no radix prefix, `parseFloat("0x1f")` = 0); none is `nan`. The exact decimal value converts by the decimal rule below. |
 | `Number(s)` on a string | `StringToNumber` (ECMA-262 §7.1.4.1.1): `s` trimmed at both ends; empty is `int 0`; a `0x`/`0o`/`0b` literal (no sign) or a signed `StrDecimalLiteral` (`Infinity` included) that is the whole string converts (the integer rule of `parseInt`, with the bound `2^1024`; the decimal rule below); anything else is `nan` (`Number("12abc")`, `Number("1_000")`, `Number("-0x1")`). |
 | `Number(v)` with `v: number \| undefined` or `v: string \| undefined` | The absent value is `nan` (ToNumber of `undefined`, ECMA-262 §7.1.4); a present one converts as above. It is lowered to `Number(v ?? NaN)`, or `Number(v ?? "NaN")` over a string. `Number` of a value that may be `null` (JavaScript's `0`) and of a boolean that may be absent is refused (`TSL-E214`). |
-| decimal rule | For the exact value `r` of a decimal: `0` and `abs(r) ≤ 2^-1076` are `int 0`; `abs(r) ≥ 2^1024` is the infinity of its sign; an integral `r` is `int r` when safe and fails `unsafeNumber` otherwise; a non-integral `r` with `abs(r) ≥ 2^-1074` (the least subnormal) whose distance to the nearest integer exceeds `abs(r) · 2^-52` is the `frac` of its double (`ofRatio`). Every other `r` fails: `unsafeNumber` beyond the safe range, `unsupported` otherwise (the rounding may land on an integer or on zero; `RoundMVResult` may truncate after the 20th significant digit, and every row above holds under both of its choices). |
+| decimal rule | For the exact value `r` of a decimal: `0` and `abs(r) ≤ 2^-1076` are `int 0`, or `negZero` where the text has a minus; `abs(r) ≥ 2^1024` is the infinity of its sign; an integral `r` is `int r` when safe and fails `unsafeNumber` otherwise; a non-integral `r` with `abs(r) ≥ 2^-1074` (the least subnormal) whose distance to the nearest integer exceeds `abs(r) · 2^-52` is the `frac` of its double (`ofRatio`). Every other `r` fails: `unsafeNumber` beyond the safe range, `unsupported` otherwise (the rounding may land on an integer or on zero; `RoundMVResult` may truncate after the 20th significant digit, and every row above holds under both of its choices). |
 | `Boolean(a)` on a number | `false` exactly for either zero and `nan`; `true` for any other `int`, `frac` and the infinities. |
 | `Number(b)`, `String(b)` on a boolean; `Boolean(s)` on a string | `int 1` / `int 0`; `"true"` / `"false"`; `false` exactly for the empty string. |
 
@@ -345,12 +364,8 @@ front end refuses them, unless a row says that the call is an opaque external, w
 has a type and no known result (EL-COMP-016, column *Opaque*), or that the model fails: the
 operation is then accepted, and its result is a failure and no number:
 
-- `Object.is` on numbers, because it distinguishes `-0` from `+0` and equates
-  NaN with itself;
-- `Math.atan2` (an opaque external), reciprocal, or division where correctness depends on a folded
-  zero's sign: the division is accepted, and fails with `signOfZero` where a number other than zero is divided by zero;
-- a `Math.sign` result flowing into an operation that observes zero's sign
-  (`1 / Math.sign(n)` is accepted, and fails with `signOfZero` for zero);
+- `Object.is` on numbers;
+- `Math.atan2` (an opaque external);
 - implicit numeric coercion from objects, `null`, or `undefined`, and from strings
   and booleans other than by unary `+` and `-` (`+s` is the `Number(s)` of §5, and
   `-b` its negation), including mixed numeric/string operators not already lowered as
@@ -361,7 +376,7 @@ operation is then accepted, and its result is a failure and no number:
   arguments do not determine its result).
 
 Exponentiation shapes outside these rows are modeled as an explicit failure
-(`nonIntegral`, `signOfZero` or `unsupported`, §3) rather than approximated. This is an admitted operation with an explicit failure, not
+(`nonIntegral` or `unsupported`, §3) rather than approximated. This is an admitted operation with an explicit failure, not
 a translation-time refusal.
 
 ## 8. Justification and trust
@@ -414,7 +429,7 @@ the result leaves the range.
 The division, remainder, floor-division, and bitwise rows are *not* covered
 by this assumption: they either reuse it only through the §3 `+`/`−`/`×`
 rows (remainder of exact integers is exact at every magnitude), fail
-explicitly outside it (`signOfZero`, `nonIntegral`, `unsafeNumber`), or use
+explicitly outside it (`nonIntegral`, `unsafeNumber`), or use
 `ToInt32`/`ToUint32` semantics whose wrap is specified, not approximated
 (§6).
 

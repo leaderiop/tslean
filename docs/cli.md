@@ -477,9 +477,7 @@ boundary `not-compared`: it holds of the Lean model, which nothing checked
 against your TypeScript there. So does one about a function whose comparison
 says nothing: a harness failure, a divergence that did not come again, or a timer
 that its module still held at the end. One that may be true only because the model
-stopped gets `stop-unseen`, and one whose statement compares values that can hold
-a zero gets `zeros`, for the model has one zero for 0 and -0; the command names
-each of them. Two runs on
+stopped gets `stop-unseen`; the command names each of them. Two runs on
 the same inputs write identical bytes. The `bench.entries` of an smt report made
 with `--bench` are checked (a forged entry fails the verdict) but not listed: the
 seeded functions are not declarations of the verified program (EL-COMP-013

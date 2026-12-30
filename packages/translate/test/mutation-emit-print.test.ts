@@ -114,7 +114,7 @@ describe("number literals", () => {
     [0, "(TsLean.JsNum.int 0)"],
     [7, "(TsLean.JsNum.int 7)"],
     [-3, "(TsLean.JsNum.int (-3))"],
-    [-0, "(TsLean.JsNum.int 0)"],
+    [-0, "TsLean.JsNum.negZero"],
     [2 ** 60, "(TsLean.JsNum.int 1152921504606846976)"],
     [1e21, "(TsLean.JsNum.int 1000000000000000000000)"],
     [0.5, "(TsLean.JsNum.frac ⟨false, 0, 0⟩)"],

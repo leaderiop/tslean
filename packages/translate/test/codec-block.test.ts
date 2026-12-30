@@ -178,7 +178,7 @@ describe("the <Module>.Codec block of a module file (T-VAL-05)", () => {
   it("the one number-literal writer: exact integers (a negative one parenthesised), a fraction by the value of its double, the specials", () => {
     expect(leanNumLiteral(3)).toBe("(TsLean.JsNum.int 3)")
     expect(leanNumLiteral(-5)).toBe("(TsLean.JsNum.int (-5))")
-    expect(leanNumLiteral(-0)).toBe("(TsLean.JsNum.int 0)")
+    expect(leanNumLiteral(-0)).toBe("TsLean.JsNum.negZero")
     expect(leanNumLiteral(0.5)).toBe("(TsLean.JsNum.frac ⟨false, 0, 0⟩)")
     expect(leanNumLiteral(-2.25)).toBe("(TsLean.JsNum.frac ⟨true, 4, 1⟩)")
     expect(leanNumLiteral(0.1)).toBe("(TsLean.JsNum.frac ⟨false, 1801439850948198, 54⟩)")

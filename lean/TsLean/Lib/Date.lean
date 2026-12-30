@@ -213,6 +213,13 @@ in magnitude. -/
 def timeClip (t : Int) : JsNum :=
   if t < -maxTimeValue ∨ maxTimeValue < t then .nan else .int t
 
+/-- The integer that a `Make*` operation reads (ToIntegerOrInfinity, §7.1.5, which makes 0 of -0): `none` for a fraction,
+which the model does not truncate, and for what is not finite. -/
+def integer? : JsNum → Option Int
+  | .int i => some i
+  | .negZero => some 0
+  | .frac _ | .nan | .posInf | .negInf => none
+
 /-- `Date.UTC(year, month, date, hours, minutes, seconds, ms)` (§21.4.3.4),
 with the absent arguments already filled in by the caller (`month` 0,
 `date` 1, the time fields 0; step 2 to 8):
@@ -222,8 +229,8 @@ def utc (y m dt h min s milli : JsNum) : JsResult ε JsNum :=
   let args := [y, m, dt, h, min, s, milli]
   if args.any (fun a => !a.isFinite) then pure .nan
   else
-    match args with
-    | [.int y, .int m, .int dt, .int h, .int min, .int s, .int milli] => do
+    match args.mapM integer? with
+    | some [y, m, dt, h, min, s, milli] => do
         let d ← makeDay (makeFullYear y) m dt
         let t ← makeTime h min s milli
         let tv ← makeDate d t
@@ -281,8 +288,9 @@ truncates it, which the model does not do, and so does the magnitude test). -/
 def clipNum (t : JsNum) : JsResult ε Cell :=
   match t with
   | .int i => pure (cellOfInt i)
+  | .negZero => pure (cellOfInt 0)
   | .frac _ => failModel .nonIntegral
-  | _ => pure nanCell
+  | .nan | .posInf | .negInf => pure nanCell
 
 /-- `new Date(t)` of a Number (§21.4.2.1 step 4.b-c). -/
 def ofTime (t : JsNum) : JsResult ε Cell := clipNum t
@@ -325,7 +333,7 @@ one is not finite (every `Make*` operation checks finiteness first), a
 def withInts (args : List JsNum) (k : List Int → JsResult ε JsNum) : JsResult ε JsNum :=
   if args.any (fun a => !a.isFinite) then pure .nan
   else
-    match args.mapM (fun a => match a with | .int i => some i | _ => none) with
+    match args.mapM integer? with
     | some is => k is
     | none => failModel .nonIntegral
 

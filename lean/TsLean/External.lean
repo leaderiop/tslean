@@ -6,9 +6,8 @@ import TsLean.Array
 What an opaque external may be applied to — EL-COMP-013 §3, ADR-EL-008.
 
 An external is one constant applied to modelled operands, so two calls with
-equal operands are equal. The model holds
-both zeros as `int 0`, and a callback that leaves the model as a function that
-fails: operands JavaScript tells apart, and Lean does not. The translator
+equal operands are equal. A callback that leaves the model is a function that
+fails, and all such functions are one value: JavaScript tells them apart, and Lean does not. The translator
 therefore passes each operand whose value may have lost something the member
 reads through `kept`: the run leaves the model at such a value, as it does in
 every modelled operation (at a fraction too, until T-P11-05), and the constant is never applied to it
@@ -27,20 +26,11 @@ def kept (operand : α) (check : α → JsResult ε Unit) : JsResult ε α := do
 /-- A value that lost nothing. -/
 def exact (_ : α) : JsResult ε Unit := pure ()
 
-/-- A number of which both zeros are one value to the member: the model
-does not compute with a fraction (EL-COMP-006 §1). -/
+/-- A number: the model does not compute with a fraction (EL-COMP-006 §1). -/
 def whole (a : JsNum) : JsResult ε Unit :=
   match a with
   | .frac _ => failModel .nonIntegral
-  | .int _ | .nan | .posInf | .negInf => pure ()
-
-/-- A number whose sign the member reads also at zero (`toLocaleString`,
-`Math.atan2`): the model folds the two zeros. -/
-def signed (a : JsNum) : JsResult ε Unit :=
-  match a with
-  | .frac _ => failModel .nonIntegral
-  | .int i => if i = 0 then failModel .signOfZero else pure ()
-  | .nan | .posInf | .negInf => pure ()
+  | .int _ | .negZero | .nan | .posInf | .negInf => pure ()
 
 /-- Each element of a list, in order. -/
 def each (check : α → JsResult ε Unit) : List α → JsResult ε Unit
@@ -125,7 +115,7 @@ def indices (length : JsNum) (given : List (Nat × α)) (absent : α) :
     JsResult ε (List α) :=
   match length with
   | .frac _ => failModel .nonIntegral
-  | .nan | .posInf | .negInf => pure []
+  | .nan | .negZero | .posInf | .negInf => pure []
   | .int n =>
       if n > 4294967295 then pure []
       else pure ((List.range n.toNat).map fun i => (given.lookup i).getD absent)
@@ -201,8 +191,5 @@ def given (f : Option γ) (run : γ → JsResult ε γ) : JsResult ε (Option γ
 
 @[simp] theorem kept_whole_frac (v : Fraction) : kept (ε := ε) (.frac v) whole = failModel .nonIntegral := rfl
 
-@[simp] theorem kept_signed_zero : kept (ε := ε) (.int 0) signed = failModel .signOfZero := rfl
-
-@[simp] theorem kept_signed_frac (v : Fraction) : kept (ε := ε) (.frac v) signed = failModel .nonIntegral := rfl
 
 end TsLean.External

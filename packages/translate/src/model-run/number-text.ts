@@ -1,4 +1,4 @@
-import { frac, int, MAX_SAFE, NAN, NINF, PINF } from "./numbers.ts"
+import { frac, int, MAX_SAFE, NAN, NINF, PINF, signed } from "./numbers.ts"
 import type { Num } from "./numbers.ts"
 import { fail } from "./stops.ts"
 
@@ -16,22 +16,22 @@ const POW2_52 = 2n ** 52n
 /** `JsNum.ofIntegral`. */
 function ofIntegralM(neg: boolean, n: bigint, bound: bigint, what: string): Num {
   if (bound <= n) return neg ? NINF : PINF
-  if (n <= MAX_SAFE) return int(neg ? -n : n)
+  if (n <= MAX_SAFE) return signed(neg, neg ? -n : n)
   return fail("unsafeNumber", what)
 }
 
 /** `JsNum.ofDecimal`: `(−1)^neg · mant · 10^exp`. */
 function ofDecimalM(neg: boolean, mant: bigint, exp: bigint, what: string): Num {
-  if (mant === 0n) return int(0n)
+  if (mant === 0n) return signed(neg, 0n)
   const magnitude = BigInt(mant.toString().length) + exp
-  if (magnitude <= -330n) return int(0n)
+  if (magnitude <= -330n) return signed(neg, 0n)
   if (400n < magnitude) return neg ? NINF : PINF
   if (exp >= 0n) return ofIntegralM(neg, mant * 10n ** exp, OVERFLOW_BOUND, what)
   const d = 10n ** -exp
   const rem = mant % d
   if (rem === 0n) return ofIntegralM(neg, mant / d, OVERFLOW_BOUND, what)
   if (OVERFLOW_BOUND * d <= mant) return neg ? NINF : PINF
-  if (mant * POW2_1076 <= d) return int(0n)
+  if (mant * POW2_1076 <= d) return signed(neg, 0n)
   if (mant * POW2_1074 < d) return fail("unsupported", what)
   if (mant < (rem < d - rem ? rem : d - rem) * POW2_52) return frac(Number(`${neg ? "-" : ""}${mant}e${exp}`))
   if (MAX_SAFE * d < mant) return fail("unsafeNumber", what)

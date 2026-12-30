@@ -21,7 +21,7 @@ const check = (condition, message) => {
 // is), signs, radix prefixes, trailing junk, exponents, `Infinity` spellings, non-ASCII digits, non-BMP and lone
 // surrogates, the safe-integer boundary, overflow and underflow.
 const STRINGS = [
-  "", " ", "0", "-0", "+0", "00012", "0.0", "-0.0",
+  "", " ", "0", "-0", "+0", "00012", "0.0", "-0.0", " -0 ", "-0abc", "-0x0", "-0e5", "-.0", "-1e-400", "1e-400", "-", "-00",
   "12", "-12", "+12", "--12", "+-12", "  12abc", "12 ", "\t\n\u000B\u000C\r 12", " 12", "　12", "﻿12", "​12", "12 ", " 12 ",
   "0x1f", "0X1F", "-0x1f", "0x", "0xg", "0b101", "0B1", "0o17", "0O17", "0O8",
   "1e3", "1E3", "1e", "1e+", "1e-3", "1e-0", "12e1", "1.25e1", "0.5e1", ".5", "5.", ".", "-.5", ".e1", "1.5", "-1.5", "1.2.3", "4.5", "0.1", "1e-7",
@@ -139,6 +139,7 @@ const RADIXES = [
   { js: 8, lean: "(some (.int 8))" },
   { js: 36, lean: "(some (.int 36))" },
   { js: 0, lean: "(some (.int 0))" },
+  { js: -0, lean: "(some .negZero)" },
   { js: 1, lean: "(some (.int 1))" },
   { js: 37, lean: "(some (.int 37))" },
   { js: -16, lean: "(some (.int (-16)))" },
@@ -159,6 +160,7 @@ function kindOf(v) {
 }
 
 function lit(v) {
+  if (Object.is(v, -0)) return ".negZero"
   switch (kindOf(v)) {
     case "nan": return ".nan"
     case "posInf": return ".posInf"

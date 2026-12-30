@@ -818,7 +818,7 @@ the `SyntaxError` (the `thrown` channel; under the opaque thrown type the value
 policy of `TSL-E239` admits it). The message is the engine's text and has no model: an uncaught
 one is outside the model for the DRT, `error-message` (EL-COMP-009 §8.1), never a pass. A number's value is decided by the
 number rows of EL-COMP-006, never by its mathematical value alone: a token whose exact value
-is a safe integer is that `int` (both zeros are `int 0`); an exact integer beyond the safe
+is a safe integer is that `int` (`-0` is `negZero`); an exact integer beyond the safe
 range fails `unsafeNumber` (`JSON.parse("9007199254740993")` is `9007199254740992`, and
 `1e400` is `Infinity`: the digits are not the model's); a non-integral exact value fails
 `nonIntegral` (its rounding is not modelled; `1.50e1` is the integer 15). Such a failure is

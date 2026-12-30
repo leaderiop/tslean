@@ -3,7 +3,7 @@ import { keyCost } from "../counters.ts"
 import type { Answer, ReferenceCall } from "./call.ts"
 import type { Run } from "../run.ts"
 import { Undecided } from "../stops.ts"
-import { arr, isArr, isMap, isNum, isSet, keyEq, sharedPrefix } from "../values.ts"
+import { arr, canonicalKey, isArr, isMap, isNum, isSet, keyEq, sharedPrefix } from "../values.ts"
 import type { MapV, Seeding, Value } from "../values.ts"
 
 /** The rows of `TsLean.JsMap` and `TsLean.JsSet`, and of the plain objects, which share the carrier of a map. */
@@ -58,7 +58,7 @@ export function setOfArrayRow(call: ReferenceCall): Value {
   const seeding = new Seeds(call.run)
   for (const key of src.a) {
     seeding.seeds(key)
-    if (seeding.find(out, key) < 0) out.push(key)
+    if (seeding.find(out, key) < 0) out.push(canonicalKey(key))
   }
   return { k: "set", a: out, seeded: seeding }
 }
@@ -127,7 +127,7 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
       seeding.compared(pair.a[0], keys.length)
       entries[known] = [entries[known]![0], pair.a[1]]
     }
-    else entries.push([pair.a[0], pair.a[1]])
+    else entries.push([canonicalKey(pair.a[0]), pair.a[1]])
   }
   return { k: "map", e: entries, seeded: seeding }
 }

@@ -17,7 +17,7 @@ The foundational carrier is:
 
 ```lean
 inductive ModelError where
-  | unsafeNumber | nonIntegral | signOfZero | unsupported
+  | unsafeNumber | nonIntegral | unsupported
 
 inductive JsFault (ε : Type) where
   | thrown (error : ε)

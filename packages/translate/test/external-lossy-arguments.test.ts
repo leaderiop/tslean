@@ -14,7 +14,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { numberTerm, optionTerm, stringTerm } from "./support/value-printer.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands, and an encoding drops details
- * the member may read (which fraction, the sign of a zero, the key order of an object, what a callback does outside the
+ * the member may read (which fraction, the key order of an object, what a callback does outside the
  * model). Two such calls were equal in Lean and gave two results in Node. A detail the call fixes is now in the constant's
  * name; one only the run has ends the run in a model fault. */
 
@@ -80,7 +80,7 @@ const claim = (e: Emitted) => (name: string): string => {
   return `theorem ${name}_true${binder} (r : Bool) (h : ${applied}.run = some (.ok r)) : r = true := ${proof}`
 }
 
-type Fault = "nonIntegral" | "signOfZero"
+type Fault = "nonIntegral"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
   ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "variants", "recordOrNull", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
@@ -89,11 +89,10 @@ const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Faul
   ["counted", 2.5, 3.5, "nonIntegral", 3],
   // The answer of a comparator is read by its sign, which a fraction does not have in the model.
   ["sortedAlways", 0.25, -0.75, "nonIntegral", 2],
-  ...["locale", "localeOfList", "angle"].map((fn) => [fn, 0, -0, "signOfZero", 2] as const),
 ]
 /** Functions of a number and a text, each with a text whose search matches where the callback reads the number. */
 const REPLACED: readonly (readonly [fn: string, text: string])[] = [["replaced", "abc"], ["replacedAll", "abc"], ["replacedAt", "abc"], ["replacedAllAt", "ab"], ["replacedPadded", "abc"], ["replacedRest", "abc"]]
-const FAULT = { nonIntegral: ".nonIntegral", signOfZero: ".signOfZero" }
+const FAULT = { nonIntegral: ".nonIntegral" }
 const guard = (e: Emitted, fn: string, x: number, arm: string, more = ""): string => {
   const at = fn === "chained" ? `(some ${numberTerm(x)})` : numberTerm(x)
   return `-- ${fn}(${Object.is(x, -0) ? "-0" : x})\n#guard (match (${fn}${errorType(e, fn)} ${at}${more}).run with | ${arm} => true | _ => false)`
@@ -152,7 +151,9 @@ describe("an external over an operand whose encoding dropped what the member rea
       expect(js[name]!([(u: { readonly k: string }) => u.k]), name).toBe(false)
       const [first, second] = constantsOf(e.text, name)
       expect(first, name).toMatch(/^ext_es_/)
-      expect(second, name).not.toBe(first)
+      // The model has 0 and -0 apart, so the two calls of `sameAngle` are one constant at two operands (T-P6-683).
+      if (name === "sameAngle") expect([second, /negZero|JsNum\.neg/.test(bodyOf(e.text, name))]).toEqual([first, true])
+      else expect(second, name).not.toBe(first)
     }
     // Negative control: with the constant of the first call in the second, as before the task, each theorem is proved. Two different fractions
     // are two operands besides (T-P6-680), so there the operand of the first call goes into the second too.
@@ -193,8 +194,8 @@ describe("an external over an operand whose encoding dropped what the member rea
       guard(e, "lookup", 0.25, FAILS("nonIntegral")),
       guard(e, "lookup", 2, "some (.ok _)"),
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),
-      // Both zeros print and compare alike; moved elements and a callback that is never called stop nothing.
-      ...["fixed", "list", "record", "found"].map((fn) => guard(e, fn, -0, "some (.ok _)")),
+      // No zero stops the model, which has both; nor do moved elements and a callback that is never called.
+      ...["fixed", "list", "record", "found", "locale", "localeOfList", "angle"].map((fn) => guard(e, fn, -0, "some (.ok _)")),
       ...["moved", "neverCalled", "neverIndexed", "neverMatched", "fromMap", "fromWritten"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
     ]
     const outcome = await lean(probe(e, answering, guards), { name: "LossyExternalsRun" })

@@ -35,9 +35,10 @@ const v = (json: unknown): TslValue => fromJson(json)
 const eq = (node: unknown, lean: unknown, ty: TsirType | null = null) => compareValues(v(node), v(lean), ty, types)
 
 describe("compareValues: the EL-COMP-009 equivalences (and only those)", () => {
-  it("-0 equals int 0 (§2), and only zero", () => {
-    expect(eq({ negZero: true }, { int: "0" }, NUM)).toBeNull()
-    expect(eq({ int: "0" }, { negZero: true }, NUM)).toBeNull()
+  it("-0 equals -0 alone (§2)", () => {
+    expect(eq({ negZero: true }, { negZero: true }, NUM)).toBeNull()
+    expect(eq({ negZero: true }, { int: "0" }, NUM)).not.toBeNull()
+    expect(eq({ int: "0" }, { negZero: true }, NUM)).not.toBeNull()
     expect(eq({ negZero: true }, { int: "1" }, NUM)).not.toBeNull()
     expect(eq({ negZero: true }, { frac: "5e-1" }, NUM)).not.toBeNull()
     expect(eq({ negZero: true }, "NaN", NUM)).not.toBeNull()
@@ -224,10 +225,9 @@ describe("seeded comparator mutants (every one must be detected)", () => {
     // Property over INDEPENDENT samples of each declared type: agreement iff
     // the canonical tsl-value/0 forms are equal after folding exactly the
     // §2/§7.4 equivalences that can arise between two TS-side encodings
-    // (-0 = 0, and the one optional field `R.opt` absent = undefined).
+    // (the one optional field `R.opt` absent = undefined).
     const tys: TsirType[] = [NUM, STR, R, T, { k: "map", key: STR, value: NUM }, { k: "set", elem: NUM }, { k: "array", elem: { k: "option", some: STR, none: "undef" }, readonly: true }]
     const canon = (j: unknown): string => JSON.stringify(j, (_k, x: unknown) => {
-      if (isObj(x) && "negZero" in x) return { int: "0" }
       if (isObj(x) && "rec" in x) return { rec: (x.rec as [string, unknown][]).filter(([k, y]) => !(k === "opt" && isObj(y) && "undef" in y)) }
       return x
     })
@@ -422,9 +422,9 @@ describe("the post-state channel: okPost / throwPost (T-RUN-06, ADR-EL-012, ADR-
     expect(detail(okN([{ int: "1" }, { int: "2" }]), okL([{ int: "1" }]), sig)).toBe("post-state of the wrong size: 2 declared-mutated parameter(s), the oracle answered 1 value(s), Node captured 2")
   })
 
-  it("post-state equivalences are the value equivalences: -0 = 0, a Lean fraction without digits, absent = undefined optional", () => {
-    expect(label(okN([{ negZero: true }]), okL([{ int: "0" }]), SIG1)).toBe("agree:ok")
-    expect(label(throwN([{ int: "0" }]), throwL([{ negZero: true }]), SIG1)).toBe("agree:throw")
+  it("post-state equivalences are the value equivalences: a Lean fraction without digits, absent = undefined optional", () => {
+    expect(label(okN([{ negZero: true }]), okL([{ int: "0" }]), SIG1)).toBe("divergence:post/ok")
+    expect(label(throwN([{ int: "0" }]), throwL([{ negZero: true }]), SIG1)).toBe("divergence:post/throw")
     expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "15e-1" }]), SIG1)).toBe("agree:ok")
     expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "25e-1" }]), SIG1)).toBe("divergence:post/ok")
     expect(label(okN([{ int: "2" }]), okL([{ frac: "15e-1" }]), SIG1)).toBe("divergence:post/ok")

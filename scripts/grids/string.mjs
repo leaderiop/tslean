@@ -38,6 +38,7 @@ const NEEDLES = ["", "b", "😀", "\uD800", "z"]
 // expected to fail the model wherever the model truncates like JS).
 const indexArgs = (s) => [
   { js: 0, lean: ".int 0" },
+  { js: -0, lean: ".negZero" },
   { js: 1, lean: ".int 1" },
   { js: 2, lean: ".int 2" },
   { js: s.length, lean: `.int ${s.length}` },
@@ -53,6 +54,7 @@ const indexArgs = (s) => [
 // Pair arguments for the two-index ops (slice/substring).
 const pairIndices = (s) => [
   { js: 0, lean: "(some (.int 0))" },
+  { js: -0, lean: "(some .negZero)" },
   { js: 1, lean: "(some (.int 1))" },
   { js: -1, lean: "(some (.int (-1)))" },
   { js: s.length, lean: `(some (.int ${s.length}))` },
@@ -78,6 +80,7 @@ const okStr = (s) => `some (.ok ${lit(s)})`
 function litNum(v) {
   if (typeof v === "number" && Number.isNaN(v)) return ".nan"
   check(Number.isInteger(v), `expected an integral result, got ${v}`)
+  if (Object.is(v, -0)) return ".negZero"
   return `(.int ${v < 0 ? `(${v})` : v})`
 }
 
@@ -301,6 +304,7 @@ function generate() {
     { js: 2, lean: "some (.int 2)" },
     { js: 100, lean: "some (.int 100)" },
     { js: NaN, lean: "some .nan" },
+    { js: -0, lean: "some .negZero" },
     { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
     { js: -Infinity, lean: "some .negInf" },
@@ -366,6 +370,7 @@ function generate() {
     { js: 1, lean: "some (.int 1)" },
     { js: 100, lean: "some (.int 100)" },
     { js: NaN, lean: "some .nan" },
+    { js: -0, lean: "some .negZero" },
     { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
   ]
@@ -417,6 +422,7 @@ function generate() {
     { js: 100, lean: "some (.int 100)" },
     { js: -1, lean: "some (.int (-1))" },
     { js: NaN, lean: "some .nan" },
+    { js: -0, lean: "some .negZero" },
     { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
   ]
@@ -460,6 +466,7 @@ function generate() {
     { js: 3, lean: ".int 3" },
     { js: -1, lean: ".int (-1)" },
     { js: NaN, lean: ".nan" },
+    { js: -0, lean: ".negZero" },
     { js: 2.5, lean: `(${fractionLiteral(2.5)})`, frac: true },
     { js: Infinity, lean: ".posInf" },
     { js: -Infinity, lean: ".negInf" },
@@ -502,6 +509,7 @@ function generate() {
     { js: 0, lean: ".int 0" },
     { js: -1, lean: ".int (-1)" },
     { js: NaN, lean: ".nan" },
+    { js: -0, lean: ".negZero" },
     { js: 5, lean: ".int 5" },
     { js: 7, lean: ".int 7" },
     { js: 1.5, lean: `(${fractionLiteral(1.5)})`, frac: true },

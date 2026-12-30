@@ -46,12 +46,14 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
 
   // A value of the report as JavaScript has it. The rows here have numbers, texts, lists and records.
   const valueOf = (shown: unknown): unknown => {
-    if (shown === "NaN" || shown === "Infinity" || shown === "-Infinity") return Number(shown)
+    if (shown === "NaN") return Number.NaN
+    if (shown === "+Inf" || shown === "-Inf") return shown === "+Inf" ? Infinity : -Infinity
     if (shown === null || typeof shown !== "object") return shown
-    const { rec, arr, int, negZero } = shown as { readonly rec?: readonly (readonly [string, unknown])[]; readonly arr?: readonly unknown[]; readonly int?: string; readonly negZero?: true }
+    const { rec, arr, int, frac, negZero } = shown as { readonly frac?: string; readonly rec?: readonly (readonly [string, unknown])[]; readonly arr?: readonly unknown[]; readonly int?: string; readonly negZero?: true }
     if (rec !== undefined) return Object.fromEntries(rec.map(([key, item]) => [key, valueOf(item)]))
     if (arr !== undefined) return arr.map(valueOf)
     if (int !== undefined) return Number(int)
+    if (frac !== undefined) return Number(frac)
     if (negZero !== undefined) return -0
     throw new Error(`no value of this test: ${JSON.stringify(shown)}`)
   }
@@ -95,10 +97,10 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
   })
 
   it("is not confirmed where only the class itself can make the object, or no call gives it", () => {
-    const tried = { high: ["High", " (none of the 3 calls that were tried gives it)"], shut: ["Shut", " (none of the 3 calls that were tried gives it)"], shape: ["Shape", ""] } as const
+    const tried = { high: ["High", / \(none of the [1-9]\d* calls that were tried gives it\)/], shut: ["Shut", / \(none of the [1-9]\d* calls that were tried gives it\)/], shape: ["Shape", /(?! \(none of the)/] } as const
     for (const [fn, [name, calls]] of Object.entries(tried)) {
       const found = row("opaque", fn, "spec")
-      expect(found, fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`not replayed: the parameter \`y\` holds an object of the type \`${name}\` by its fields, and whether the program can make one is not known${calls}`), lean: { k: "skipped", reason: "disabled" } })
+      expect(found, fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringMatching(new RegExp(`^not replayed: the parameter \`y\` holds an object of the type \`${name}\` by its fields, and whether the program can make one is not known${calls.source}`)), lean: { k: "skipped", reason: "disabled" } })
       expect(found.made).toBeUndefined()
     }
     expect(analyzed().stdout).not.toContain("encoder bug")

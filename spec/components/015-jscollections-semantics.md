@@ -81,8 +81,8 @@ of a map entry*), which the form does not change.
 ECMA-262 §24.1.1.1 iterates the argument in order and `set`s each entry, so a copy
 holds the source's entries in the source's order, and an entries array with a
 duplicated key keeps the key's **first** position and its **last** value (the rows of
-`scripts/grids/collections.mjs` are Node's own results, `-0` folded into `0` and `NaN`
-keys found). Under value semantics the copy is the same value: `JsMap.copy` is the
+`scripts/grids/collections.mjs` are Node's own results: a key `-0` comes in as `0`, a value `-0` stays, and `NaN`
+keys are found). Under value semantics the copy is the same value: `JsMap.copy` is the
 identity (`@[simp] copy_eq`, `rfl`), a named function so the row has a name to emit.
 
 The values land at the constructed map's value type (T-P6-396), as the elements of an

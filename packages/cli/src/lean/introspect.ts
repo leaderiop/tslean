@@ -42,7 +42,6 @@ import type { AuditFinding } from "./kernel-audit.ts"
 import { SHOWN_LEAN } from "./shown.ts"
 import { visible } from "./visible.ts"
 import type { LeanToolchain } from "./toolchain.ts"
-import { ZEROS_LEAN } from "./zeros.ts"
 
 const lit = (s: string): string => JSON.stringify(s)
 
@@ -93,7 +92,6 @@ export const askedLean = (proofLib: string | null, corpusNames: readonly string[
 /** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it (`judge-library.ts`). */
 export const INTROSPECT_LEAN = `${SHOWN_LEAN}
 ${ANSWERS_LEAN}
-${ZEROS_LEAN}
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -762,7 +760,6 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
   report s!"TSL_KERNEL {kernel.compress}"
   let beside : Name → Bool := fun n => untrusted n && !(inLibraries env n && match env.find? n with | some (.inductInfo _) => true | _ => false)
   let world : TslAnswers.World := { stopping := stopping env untrusted, holds := (canHoldStop env · untrusted != some false), isOutcome := (canHoldStop env · beside != some false), ours := inLibraries env, untrusted, fault := jsFault }
-  let zeros : TslZeros.World := { holds := fun e => canHoldStop env e untrusted \`TsLean.JsNum != some false || canHoldStop env e untrusted \`TsLean.TslValue != some false, ours := inLibraries env, untrusted }
   let shownIn ← IO.mkRef ({} : NameMap (Array Name × Array String))
   let mut hypDefs : NameSet := {}
   -- By the name an assumption has in the register (its definition, else its text): the propositions that have it, each with the
@@ -795,11 +792,10 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       alike := alike.push (if at_ == 0 then [] else [("alike", Json.mkObj [("number", toJson (at_ + 1)), ("theorem", Json.str first.toString)])])
     let stmt := ← MetaM.run' <| TslInspect.shown ci.type s!"the statement of {n}, which Lean cannot print"
     let inNode ← limited (MetaM.run' (TslAnswers.holdsInNode world ci.type))
-    let zero ← limited (MetaM.run' (TslZeros.inStatement zeros ci.type))
     let hides ← hiddenOf untrusted ours shownIn ci.type
     let whole ← if hides.isEmpty then pure Json.null
       else Json.str <$> limited (MetaM.run' <| TslShown.full ci.type s!"the statement of {n}, which Lean cannot print in full")
-    let j := Json.mkObj <| (if zero then [("zeros", Json.bool true)] else []) ++ [
+    let j := Json.mkObj <| [
       ("name", Json.str n.toString), ("module", Json.str mod), ("line", toJson ranges.range.pos.line),
       ("axioms", Json.arr (((axioms.map toString).qsort (· < ·)).map Json.str)),
       ("hypotheses", Json.arr ((hyps.zip alike).map fun (h, other) => Json.mkObj ([
@@ -882,8 +878,6 @@ export interface IntrospectedTheorem {
   /** Does the statement hold in Node wherever the model has it, though the model may stop (T-P6-593)? `false`: it may not, or it was not
    * followed to its end. */
   readonly inNode: boolean
-  /** The statement compares values that can hold a zero: there 0 and -0 are one value (T-P6-680). */
-  readonly zeros?: true
   /** What the statement uses and its text does not show (T-P6-469): a constant of a library that is not `TsLean` or the generated one, an
    * instance that is not one of Lean, an implicit argument that nothing shown fixes. `in`: the definition of the library that uses it. */
   readonly hides: readonly { readonly what: string; readonly in: string | null }[]

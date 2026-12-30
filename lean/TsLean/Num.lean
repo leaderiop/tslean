@@ -21,12 +21,13 @@ structure Fraction where
 /-- A modeled JavaScript number (ECMA-262 §6.1.6).
 
 `int i` is an integral Number with mathematical value `i` — not restricted to
-safe integers, since binary64 represents e.g. `2^60` exactly. `frac` is a
-finite non-integral Number, with which the model does not compute (§1).
-Both ECMAScript zeros decode as `int 0` (§2); operations that would observe a
-zero's sign fail or are refused instead. -/
+safe integers, since binary64 represents e.g. `2^60` exactly. `int 0` is the
+zero with the sign plus and `negZero` is -0 (§2). `frac` is a
+finite non-integral Number, with which the model does not compute (§1). What
+each operation does with -0 is proven in `TsLean.Tests.MinusZero`. -/
 inductive JsNum where
   | int (value : Int)
+  | negZero
   | frac (value : Fraction)
   | nan
   | posInf
@@ -34,6 +35,9 @@ inductive JsNum where
   deriving Repr, DecidableEq
 
 namespace JsNum
+
+/-- The integer `i` of an operation whose exact result has the sign `negative`: `-0` where a zero is negative. -/
+def signed (negative : Bool) (i : Int) : JsNum := if i = 0 ∧ negative = true then .negZero else .int i
 
 /-- The Number 0.5, as an example of a fraction in a proof. -/
 def _root_.TsLean.Fraction.oneHalf : Fraction := ⟨false, 0, 0⟩
@@ -45,7 +49,7 @@ def _root_.TsLean.Fraction.neg (f : Fraction) : Fraction := { f with negative :=
 
 /-- `±m / 2^k` in its one form: an integer, or a fraction with an odd numerator. -/
 def ofScaled (neg : Bool) (m : Nat) : Nat → JsNum
-  | 0 => .int (if neg then -(m : Int) else m)
+  | 0 => signed neg (if neg then -(m : Int) else m)
   | k + 1 => if m % 2 = 0 then ofScaled neg (m / 2) k else .frac ⟨neg, m / 2, k⟩
 /-- The power of two that leaves 53 bits before the point of `a / b`, and at most 1074, the last place of a binary64 value. -/
 def scaleOf (a b : Nat) : Nat :=
@@ -55,7 +59,7 @@ def scaleOf (a b : Nat) : Nat :=
 def roundEven (a b : Nat) : Nat :=
   let q := a / b
   if b < 2 * (a % b) ∨ (2 * (a % b) = b ∧ q % 2 = 1) then q + 1 else q
-/-- The binary64 value of `±a / b` (ECMA-262 §6.1.6.1), for `0 < b` and `a / b < 2^53`; a zero is `int 0`. -/
+/-- The binary64 value of `±a / b` (ECMA-262 §6.1.6.1), for `0 < b` and `a / b < 2^53`; a zero has the sign of `neg`. -/
 def ofRatio (neg : Bool) (a b : Nat) : JsNum :=
   let k := scaleOf a b
   ofScaled neg (roundEven (a * 2 ^ k) b) k
@@ -79,12 +83,13 @@ domains. -/
 def isSafeInt (a : JsNum) : Prop :=
   match a with
   | .int i => safeInt i
+  | .negZero => True
   | _ => False
 
 /-- `Number.isInteger` (ECMA-262 §21.1.2.10; §4): true exactly for `int`. -/
 def isInteger (a : JsNum) : Bool :=
   match a with
-  | .int _ => true
+  | .int _ | .negZero => true
   | _ => false
 
 /-- `Number.isSafeInteger` (ECMA-262 §21.1.2.12; §4): `safe(i)` for `int i`,
@@ -92,12 +97,13 @@ false otherwise. -/
 def isSafeInteger (a : JsNum) : Bool :=
   match a with
   | .int i => decide (safeInt i)
+  | .negZero => true
   | _ => false
 
 /-- `Number.isFinite` (ECMA-262 §21.1.2.2; §4): true for `int` and `frac`. -/
 def isFinite (a : JsNum) : Bool :=
   match a with
-  | .int _ | .frac _ => true
+  | .int _ | .negZero | .frac _ => true
   | _ => false
 
 /-- `Number.isNaN` (ECMA-262 §21.1.2.4; §4): true exactly for `nan`. -/
@@ -108,16 +114,17 @@ def isNaN (a : JsNum) : Bool :=
 
 variable {ε : Type}
 
-/-- Total negation of a modeled number; `-0` folds to `int 0` (§2). -/
-private def flip (a : JsNum) : JsNum :=
+/-- Total negation of a modeled number: `-0` of 0, and 0 of -0 (§2). -/
+def flip (a : JsNum) : JsNum :=
   match a with
-  | .int i => .int (-i)
+  | .int i => if i = 0 then .negZero else .int (-i)
+  | .negZero => .int 0
   | .frac f => .frac f.neg
   | .nan => .nan
   | .posInf => .negInf
   | .negInf => .posInf
 
-/-- JS unary `-a` (§3); the negation of either zero is still `int 0` (§2). -/
+/-- JS unary `-a` (§3); the two zeros swap (§2). -/
 def neg (a : JsNum) : JsResult ε JsNum := pure (flip a)
 
 /-- JS `a + b` (§3; ECMA-262 §13.8.1).
@@ -136,6 +143,8 @@ def add (a b : JsNum) : JsResult ε JsNum :=
   | .int i, .int j =>
       if safeInt i ∧ safeInt j ∧ safeInt (i + j) then pure (.int (i + j))
       else failModel .unsafeNumber
+  | .negZero, .negZero => pure .negZero
+  | .negZero, .int i | .int i, .negZero => if safeInt i then pure (.int i) else failModel .unsafeNumber
   | .frac _, _ | _, .frac _ => failModel .nonIntegral
 
 /-- JS `a - b` (§3): exactly `a + (-b)`; in particular same infinities produce
@@ -144,23 +153,27 @@ def sub (a b : JsNum) : JsResult ε JsNum := add a (flip b)
 
 /-- JS `a * b` (§3; ECMA-262 §13.8.2).
 
-Checked integer multiplication; a zero product folds either zero sign (§2).
-A zero int times an infinity is `nan`, a nonzero int times an infinity follows
-the sign rule, and `frac` fails `nonIntegral` against everything but a zero
-int (where the exact product is `int 0`). -/
+Checked integer multiplication; a zero product has the product of the two
+signs (§2). A zero times an infinity is `nan`, a nonzero int times an infinity
+follows the sign rule, and `frac` fails `nonIntegral` against everything but a
+zero. -/
 def mul (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
   | .nan, _ | _, .nan => pure .nan
   | .int i, .int j =>
-      if safeInt i ∧ safeInt j ∧ safeInt (i * j) then pure (.int (i * j))
+      if safeInt i ∧ safeInt j ∧ safeInt (i * j) then pure (signed (decide (i < 0 ∨ j < 0)) (i * j))
       else failModel .unsafeNumber
+  | .negZero, .negZero => pure (.int 0)
+  | .negZero, .int i | .int i, .negZero => if safeInt i then pure (if i < 0 then .int 0 else .negZero) else failModel .unsafeNumber
+  | .negZero, .posInf | .posInf, .negZero | .negZero, .negInf | .negInf, .negZero => pure .nan
   | .int i, .posInf | .posInf, .int i =>
       if i = 0 then pure .nan else pure (if 0 < i then .posInf else .negInf)
   | .int i, .negInf | .negInf, .int i =>
       if i = 0 then pure .nan else pure (if 0 < i then .negInf else .posInf)
   | .posInf, .posInf | .negInf, .negInf => pure .posInf
   | .posInf, .negInf | .negInf, .posInf => pure .negInf
-  | .frac _, .int 0 | .int 0, .frac _ => pure (.int 0)
+  | .frac f, .int 0 | .int 0, .frac f => pure (signed f.negative 0)
+  | .frac f, .negZero | .negZero, .frac f => pure (signed (!f.negative) 0)
   | .frac _, _ | _, .frac _ => failModel .nonIntegral
 
 /-- JS `a / b` (§3; ECMA-262 §13.8.3).
@@ -168,24 +181,32 @@ def mul (a b : JsNum) : JsResult ε JsNum :=
 Safe integers: exact divisibility gives `Int.tdiv`, anything else widens to
 `frac`. An unsafe integer operand fails `unsafeNumber` — JavaScript would
 round the quotient to a nearby double, and `Number.isInteger(2^60 / 3)` is
-even `true`, so 'non-integral' would be wrong. Division by a zero divisor
-depends on the folded zero's sign (§2), hence `nan` for `0/0` and
-`signOfZero` otherwise. -/
+even `true`, so 'non-integral' would be wrong. A zero divisor
+gives `nan` for a zero dividend, and else the infinity that has the product of
+the two signs, the one of the zero included (§2). -/
 def div (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
   | .nan, _ | _, .nan => pure .nan
   | .int i, .int j =>
       if ¬safeInt i ∨ ¬safeInt j then failModel .unsafeNumber
       else if j = 0 then
-        if i = 0 then pure .nan else failModel .signOfZero
-      else if j ∣ i then pure (.int (Int.tdiv i j))
+        if i = 0 then pure .nan else pure (if 0 < i then .posInf else .negInf)
+      else if j ∣ i then pure (signed (decide (j < 0)) (Int.tdiv i j))
       else pure (ofRatio (decide (i < 0) != decide (j < 0)) i.natAbs j.natAbs)
   | .posInf, .posInf | .posInf, .negInf | .negInf, .posInf | .negInf, .negInf => pure .nan
   | .posInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .posInf else .negInf)
+      pure (if 0 ≤ j then .posInf else .negInf)
   | .negInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .negInf else .posInf)
-  | .int _, .posInf | .int _, .negInf => pure (.int 0)
+      pure (if 0 ≤ j then .negInf else .posInf)
+  | .negZero, .int j => if safeInt j then pure (if j = 0 then .nan else if j < 0 then .int 0 else .negZero) else failModel .unsafeNumber
+  | .int i, .negZero => if safeInt i then pure (if i = 0 then .nan else if i < 0 then .posInf else .negInf) else failModel .unsafeNumber
+  | .negZero, .negZero => pure .nan
+  | .posInf, .negZero => pure .negInf
+  | .negInf, .negZero => pure .posInf
+  | .negZero, .posInf => pure .negZero
+  | .negZero, .negInf => pure (.int 0)
+  | .int i, .posInf => pure (if i < 0 then .negZero else .int 0)
+  | .int i, .negInf => pure (if i < 0 then .int 0 else .negZero)
   | _, _ => failModel .nonIntegral
 
 /-- JS `a % b` (§3; ECMA-262 §13.8.4).
@@ -200,7 +221,10 @@ def mod (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
   | .nan, _ | _, .nan => pure .nan
   | .int i, .int j =>
-      if j = 0 then pure .nan else pure (.int (Int.tmod i j))
+      if j = 0 then pure .nan else pure (signed (decide (i < 0)) (Int.tmod i j))
+  | .int _, .negZero | .negZero, .negZero => pure .nan
+  | .negZero, .int j => pure (if j = 0 then .nan else .negZero)
+  | .negZero, .posInf | .negZero, .negInf => pure .negZero
   | .posInf, _ | .negInf, _ => pure .nan
   | .int i, .posInf | .int i, .negInf => pure (.int i)
   | _, _ => failModel .nonIntegral
@@ -212,9 +236,9 @@ The special-value steps of Number::exponentiate are exact in ECMAScript and
 are modeled exactly: a `nan` exponent gives `nan`, a zero exponent gives
 `int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the
 infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`),
-a negative finite base under a non-integral exponent `nan`. A folded zero
-(`int 0`, §2) under a negative odd exponent fails `signOfZero` (`0 ** -1` is
-`Infinity`, `-0 ** -1` is `-Infinity`); a `frac` whose value decides the
+a negative finite base under a non-integral exponent `nan`. A zero keeps
+its sign under an odd exponent (`(-0) ** -1` is `-Infinity`, `(-0) ** 3` is `-0`)
+and loses it under any other (§2); a `frac` whose value decides the
 result fails `nonIntegral`, as does an int power with a negative exponent (a
 fraction, or an underflow to zero). Of the implementation-approximated last
 step, only exact safe powers of a safe base are modeled, a documented engine
@@ -225,20 +249,21 @@ a power at all (`-1` and the infinities use the parity of `j`). -/
 def pow (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
   | _, .nan => pure .nan
+  | _, .negZero => pure (.int 1)
   | a, .int j =>
       if j = 0 then pure (.int 1)
       else match a with
         | .nan => pure .nan
         | .frac _ => failModel .nonIntegral
         | .posInf => pure (if 0 < j then .posInf else .int 0)
-        | .negInf => pure (if 0 < j then (if j % 2 = 0 then .posInf else .negInf) else .int 0)
+        | .negZero => pure (if 0 < j then (if j % 2 = 0 then .int 0 else .negZero) else if j % 2 = 0 then .posInf else .negInf)
+        | .negInf => pure (if 0 < j then (if j % 2 = 0 then .posInf else .negInf) else if j % 2 = 0 then .int 0 else .negZero)
         | .int i =>
             if i = 1 then pure (.int 1)
             else if i = -1 then pure (.int (if j % 2 = 0 then 1 else -1))
             else if i = 0 then
               (if 0 < j then pure (.int 0)
-               else if j % 2 = 0 then pure .posInf
-               else failModel .signOfZero)
+               else pure .posInf)
             else if j < 0 then failModel .nonIntegral
             else if safeInt i ∧ j < 53 then
               let exact := Int.pow i j.toNat
@@ -246,8 +271,12 @@ def pow (a b : JsNum) : JsResult ε JsNum :=
             else failModel .unsupported
   | .nan, _ => pure .nan
   | .frac _, _ => failModel .nonIntegral
-  | .int i, .frac _ =>
-      if i = 1 then pure (.int 1) else if i < 0 then pure .nan else failModel .nonIntegral
+  | .int i, .frac v =>
+      if i = 1 then pure (.int 1) else if i < 0 then pure .nan
+      else if i = 0 then pure (if v.negative then .posInf else .int 0) else failModel .nonIntegral
+  | .negZero, .posInf => pure (.int 0)
+  | .negZero, .negInf => pure .posInf
+  | .negZero, .frac v => pure (if v.negative then .posInf else .int 0)
   | .int i, .posInf =>
       pure (if i = 0 then .int 0 else if i = 1 ∨ i = -1 then .nan else .posInf)
   | .int i, .negInf =>
@@ -262,22 +291,30 @@ The pattern's integer rows are normative: safe operands floor the *exact*
 quotient (`Int.fdiv`), while an unsafe operand fails `unsafeNumber` because
 JavaScript floors the rounded quotient, not the exact one. The remaining rows
 compose the §3 division table with `floor`: NaN takes precedence, an infinity
-over a nonzero int follows the sign rule, `int / ∞` is `int 0`, and `i / 0` for
-`i ≠ 0` depends on the folded zero's sign, hence `signOfZero`. -/
+over a nonzero int follows the sign rule, `int / ∞` is a zero with the product
+of the signs, and `i / 0` for `i ≠ 0` the infinity with it. -/
 def floorDiv (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
   | .nan, _ | _, .nan => pure .nan
   | .int i, .int j =>
       if ¬safeInt i ∨ ¬safeInt j then failModel .unsafeNumber
       else if j = 0 then
-        if i = 0 then pure .nan else failModel .signOfZero
-      else pure (.int (Int.fdiv i j))
+        if i = 0 then pure .nan else pure (if 0 < i then .posInf else .negInf)
+      else pure (signed (decide (i = 0 ∧ j < 0)) (Int.fdiv i j))
   | .posInf, .posInf | .posInf, .negInf | .negInf, .posInf | .negInf, .negInf => pure .nan
   | .posInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .posInf else .negInf)
+      pure (if 0 ≤ j then .posInf else .negInf)
   | .negInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .negInf else .posInf)
-  | .int _, .posInf | .int _, .negInf => pure (.int 0)
+      pure (if 0 ≤ j then .negInf else .posInf)
+  | .negZero, .int j => if safeInt j then pure (if j = 0 then .nan else if j < 0 then .int 0 else .negZero) else failModel .unsafeNumber
+  | .int i, .negZero => if safeInt i then pure (if i = 0 then .nan else if i < 0 then .posInf else .negInf) else failModel .unsafeNumber
+  | .negZero, .negZero => pure .nan
+  | .posInf, .negZero => pure .negInf
+  | .negInf, .negZero => pure .posInf
+  | .negZero, .posInf => pure .negZero
+  | .negZero, .negInf => pure (.int 0)
+  | .int i, .posInf => pure (if i < 0 then .negZero else .int 0)
+  | .int i, .negInf => pure (if i < 0 then .int 0 else .negZero)
   | _, _ => failModel .nonIntegral
 
 /-- JS `Math.trunc(a / b)` recognized as a truncating division (§3.1).
@@ -290,14 +327,22 @@ def truncDiv (a b : JsNum) : JsResult ε JsNum :=
   | .int i, .int j =>
       if ¬safeInt i ∨ ¬safeInt j then failModel .unsafeNumber
       else if j = 0 then
-        if i = 0 then pure .nan else failModel .signOfZero
-      else pure (.int (Int.tdiv i j))
+        if i = 0 then pure .nan else pure (if 0 < i then .posInf else .negInf)
+      else pure (signed (decide (i < 0 ∨ j < 0) && !decide (i < 0 ∧ j < 0)) (Int.tdiv i j))
   | .posInf, .posInf | .posInf, .negInf | .negInf, .posInf | .negInf, .negInf => pure .nan
   | .posInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .posInf else .negInf)
+      pure (if 0 ≤ j then .posInf else .negInf)
   | .negInf, .int j =>
-      if j = 0 then failModel .signOfZero else pure (if 0 < j then .negInf else .posInf)
-  | .int _, .posInf | .int _, .negInf => pure (.int 0)
+      pure (if 0 ≤ j then .negInf else .posInf)
+  | .negZero, .int j => if safeInt j then pure (if j = 0 then .nan else if j < 0 then .int 0 else .negZero) else failModel .unsafeNumber
+  | .int i, .negZero => if safeInt i then pure (if i = 0 then .nan else if i < 0 then .posInf else .negInf) else failModel .unsafeNumber
+  | .negZero, .negZero => pure .nan
+  | .posInf, .negZero => pure .negInf
+  | .negInf, .negZero => pure .posInf
+  | .negZero, .posInf => pure .negZero
+  | .negZero, .negInf => pure (.int 0)
+  | .int i, .posInf => pure (if i < 0 then .negZero else .int 0)
+  | .int i, .negInf => pure (if i < 0 then .int 0 else .negZero)
   | _, _ => failModel .nonIntegral
 
 /-- JS `a < b` (§4; ECMA-262 §13.10.1).
@@ -313,8 +358,12 @@ def lt (a b : JsNum) : JsResult ε Bool :=
   | .frac _, .negInf => pure false
   | .posInf, .frac _ => pure false
   | .negInf, .frac _ => pure true
-  | .frac _, .frac _ | .frac _, .int _ | .int _, .frac _ => failModel .nonIntegral
+  | .frac _, .frac _ | .frac _, .int _ | .int _, .frac _ | .frac _, .negZero | .negZero, .frac _ => failModel .nonIntegral
   | .int i, .int j => pure (decide (i < j))
+  | .negZero, .int j => pure (decide (0 < j))
+  | .int i, .negZero => pure (decide (i < 0))
+  | .negZero, .negZero => pure false
+  | .negInf, .negZero => pure true
   | .posInf, _ => pure false
   | .negInf, .posInf => pure true
   | .negInf, .negInf => pure false
@@ -331,8 +380,11 @@ def le (a b : JsNum) : JsResult ε Bool :=
   | .frac _, .negInf => pure false
   | .posInf, .frac _ => pure false
   | .negInf, .frac _ => pure true
-  | .frac _, .frac _ | .frac _, .int _ | .int _, .frac _ => failModel .nonIntegral
+  | .frac _, .frac _ | .frac _, .int _ | .int _, .frac _ | .frac _, .negZero | .negZero, .frac _ => failModel .nonIntegral
   | .int i, .int j => pure (decide (i ≤ j))
+  | .negZero, .int j => pure (decide (0 ≤ j))
+  | .int i, .negZero => pure (decide (i ≤ 0))
+  | .negZero, .negZero => pure true
   | .negInf, _ => pure true
   | .posInf, .posInf => pure true
   | .posInf, _ => pure false
@@ -348,7 +400,7 @@ def ge (a b : JsNum) : JsResult ε Bool := le b a
 
 /-- JS `a === b` on numbers (§4; ECMA-262 §13.10.1).
 
-Mathematical equality on ints (either zero sign equal), NaN unequal to
+Mathematical equality on ints, the two zeros equal, NaN unequal to
 everything including itself, each infinity equal only to itself. `frac` is
 never equal to an int, an infinity, or NaN; `frac === frac` is not
 computed and fails `nonIntegral`. -/
@@ -358,6 +410,8 @@ def strictEq (a b : JsNum) : JsResult ε Bool :=
   | .frac _, .frac _ => failModel .nonIntegral
   | .frac _, _ | _, .frac _ => pure false
   | .int i, .int j => pure (decide (i = j))
+  | .negZero, .int i | .int i, .negZero => pure (decide (i = 0))
+  | .negZero, .negZero => pure true
   | .posInf, .posInf => pure true
   | .negInf, .negInf => pure true
   | _, _ => pure false
@@ -377,6 +431,7 @@ names; `frac` fails because the model does not write its digits. -/
 def toJsString (a : JsNum) : JsResult ε String :=
   match a with
   | .int i => toJsStringDigits i
+  | .negZero => pure "0"
   | .frac _ => failModel .nonIntegral
   | .nan => pure "NaN"
   | .posInf => pure "Infinity"
@@ -400,14 +455,14 @@ def toInt32 (a : JsNum) : JsResult ε Int :=
   match a with
   | .int i => pure (toInt32Wrap i)
   | .frac _ => failModel .nonIntegral
-  | .nan | .posInf | .negInf => pure 0
+  | .nan | .posInf | .negInf | .negZero => pure 0
 
 /-- JS `ToUint32` (ECMA-262 §6.2.6.1) on a modeled number (§6). -/
 def toUint32 (a : JsNum) : JsResult ε Nat :=
   match a with
   | .int i => pure (i % 4294967296).toNat
   | .frac _ => failModel .nonIntegral
-  | .nan | .posInf | .negInf => pure 0
+  | .nan | .posInf | .negInf | .negZero => pure 0
 
 /-- Shared shape of JS `|`, `&`, `^` (§6): both operands go through `ToInt32`,
 the bitwise op runs on the 32-bit patterns, and the result is read back as a
@@ -484,39 +539,44 @@ and an unsafe int stays an (unsafe) int — `abs` is exact at every magnitude. -
 def abs (a : JsNum) : JsResult ε JsNum :=
   match a with
   | .int i => pure (.int (if 0 ≤ i then i else -i))
+  | .negZero => pure (.int 0)
   | .frac f => pure (.frac { f with negative := false })
   | .nan => pure .nan
   | .posInf => pure .posInf
   | .negInf => pure .posInf
 
 /-- Whether the argument list contains `nan`. -/
-private def hasNan : List JsNum → Bool
+def hasNan : List JsNum → Bool
   | [] => false
   | .nan :: _ => true
   | _ :: xs => hasNan xs
 
 /-- Whether the argument list contains `frac`. -/
-private def hasFrac : List JsNum → Bool
+def hasFrac : List JsNum → Bool
   | [] => false
   | .frac _ :: _ => true
   | _ :: xs => hasFrac xs
 
 /-- One `Math.min` step over a pre-filtered list of ints and infinities. -/
-private def minStep : JsNum → JsNum → JsNum
+def minStep : JsNum → JsNum → JsNum
   | .posInf, candidate => candidate
   | _, .negInf => .negInf
   | .negInf, _ => .negInf
   | acc, .posInf => acc
   | .int i, .int j => .int (if i ≤ j then i else j)
+  | .negZero, .int j => if j < 0 then .int j else .negZero
+  | .int i, .negZero => if i < 0 then .int i else .negZero
   | _, candidate => candidate
 /-- One `Math.max` step over a pre-filtered list of ints and infinities. -/
-private def maxStep : JsNum → JsNum → JsNum
+def maxStep : JsNum → JsNum → JsNum
 
   | .negInf, candidate => candidate
   | _, .posInf => .posInf
   | .posInf, _ => .posInf
   | acc, .negInf => acc
   | .int i, .int j => .int (if i ≤ j then j else i)
+  | .negZero, .int j => if 0 ≤ j then .int j else .negZero
+  | .int i, .negZero => if 0 ≤ i then .int i else .negZero
   | _, candidate => candidate
 
 /-- JS `Math.min(...)` (§3.1; ECMA-262 §21.3.2.27). With no arguments the
@@ -535,13 +595,13 @@ def max (numbers : List JsNum) : JsResult ε JsNum :=
   if hasNan numbers then pure .nan
   else if hasFrac numbers then failModel .nonIntegral
   else pure (numbers.foldl maxStep JsNum.negInf)
-/-- JS `Math.sign(a)` (§3.1; ECMA-262 §21.3.2.25). `sign(-0) = -0` in
-JavaScript, but the folded zero means the model answers `int 0` (§2); any
-operation that would then observe the zero's sign is refused. `frac` fails
+/-- JS `Math.sign(a)` (§3.1; ECMA-262 §21.3.2.25). A zero is
+its own sign, `-0` too (§2). `frac` fails
 because the model does not read its sign. -/
 def sign (a : JsNum) : JsResult ε JsNum :=
   match a with
   | .int i => pure (.int (if i = 0 then 0 else if 0 < i then 1 else -1))
+  | .negZero => pure .negZero
   | .frac _ => failModel .nonIntegral
   | .nan => pure .nan
   | .posInf => pure (.int 1)
@@ -664,49 +724,79 @@ theorem add_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
   · rfl
   · next h => exact absurd ⟨hi, hj, hij⟩ h
 
+@[simp] theorem signed_false (i : Int) : signed false i = .int i := by simp [signed]
+
+theorem signed_ne {b : Bool} {i : Int} (h : i ≠ 0) : signed b i = .int i := by simp [signed, h]
+
 theorem sub_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
     (hij : safeInt (i - j)) :
     (sub (.int i) (.int j) : JsResult ε JsNum) = pure (.int (i - j)) := by
   simp only [sub, flip]
-  rw [add_int_safe hi (safeInt_neg hj) hij]
-  rfl
+  by_cases h : j = 0
+  · subst h; simp [add, hi]
+  · rw [ite_eq_right h, add_int_safe hi (safeInt_neg hj) hij]
+    rfl
+
+theorem sub_int_unsafe {ε : Type} {i j : Int} (h : ¬(safeInt i ∧ safeInt j ∧ safeInt (i - j))) :
+    (sub (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber := by
+  simp only [sub, flip]
+  by_cases h0 : j = 0
+  · subst h0
+    have : ¬ safeInt i := by simp only [safeInt, MAX_SAFE] at h ⊢; omega
+    simp [add, this]
+  · have h' : ¬(safeInt i ∧ safeInt (-j) ∧ safeInt (i + -j)) := by simp only [safeInt, MAX_SAFE] at h ⊢; omega
+    rw [ite_eq_right h0]; simp only [add, ite_eq_right h']
 
 theorem mul_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
-    (hij : safeInt (i * j)) :
+    (hij : safeInt (i * j)) (hz : i * j ≠ 0 ∨ (0 ≤ i ∧ 0 ≤ j)) :
     (mul (.int i) (.int j) : JsResult ε JsNum) = pure (.int (i * j)) := by
   simp only [mul]
-  split
-  · rfl
-  · next h => exact absurd ⟨hi, hj, hij⟩ h
+  rw [ite_eq_left ⟨hi, hj, hij⟩]
+  rcases hz with h | h
+  · rw [signed_ne h]
+  · rw [decide_eq_false (by omega), signed_false]
 
 theorem div_int_exact {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
-    (hj0 : j ≠ 0) (hd : j ∣ i) :
+    (hj0 : j ≠ 0) (hd : j ∣ i) (hz : i ≠ 0 ∨ 0 ≤ j) :
     (div (.int i) (.int j) : JsResult ε JsNum) = pure (.int (Int.tdiv i j)) := by
   simp only [div]
   rw [ite_eq_right (by simp only [safeInt, MAX_SAFE] at hi hj ⊢; omega),
     ite_eq_right hj0, ite_eq_left hd]
+  rcases hz with h | h
+  · rw [signed_ne]
+    intro h0
+    obtain ⟨k, rfl⟩ := hd
+    rw [Int.mul_tdiv_cancel_left _ hj0] at h0
+    simp [h0] at h
+  · rw [decide_eq_false (by omega), signed_false]
 
-theorem mod_int {ε : Type} {i j : Int} (hj : j ≠ 0) :
+theorem mod_int {ε : Type} {i j : Int} (hj : j ≠ 0) (hz : Int.tmod i j ≠ 0 ∨ 0 ≤ i) :
     (mod (.int i) (.int j) : JsResult ε JsNum) = pure (.int (Int.tmod i j)) := by
   simp only [mod]
   rw [ite_eq_right hj]
+  rcases hz with h | h
+  · rw [signed_ne h]
+  · rw [decide_eq_false (by omega), signed_false]
 
 theorem floorDiv_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
-    (hj0 : j ≠ 0) :
+    (hj0 : j ≠ 0) (hz : i ≠ 0 ∨ 0 ≤ j) :
     (floorDiv (.int i) (.int j) : JsResult ε JsNum) = pure (.int (Int.fdiv i j)) := by
   simp only [floorDiv]
   rw [ite_eq_right (by simp only [safeInt, MAX_SAFE] at hi hj ⊢; omega),
-    ite_eq_right hj0]
+    ite_eq_right hj0, decide_eq_false (by omega), signed_false]
 
 theorem truncDiv_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
-    (hj0 : j ≠ 0) :
+    (hj0 : j ≠ 0) (hz : Int.tdiv i j ≠ 0 ∨ (0 ≤ i ∧ 0 ≤ j)) :
     (truncDiv (.int i) (.int j) : JsResult ε JsNum) = pure (.int (Int.tdiv i j)) := by
   simp only [truncDiv]
   rw [ite_eq_right (by simp only [safeInt, MAX_SAFE] at hi hj ⊢; omega),
     ite_eq_right hj0]
+  rcases hz with h | h
+  · rw [signed_ne h]
+  · rw [decide_eq_false (show ¬(i < 0 ∨ j < 0) by omega), Bool.false_and, signed_false]
 
-theorem neg_int {ε : Type} (i : Int) :
-    (neg (.int i) : JsResult ε JsNum) = pure (.int (-i)) := rfl
+theorem neg_int {ε : Type} {i : Int} (h : i ≠ 0) :
+    (neg (.int i) : JsResult ε JsNum) = pure (.int (-i)) := by simp [neg, flip, h]
 
 theorem pow_int_safe {ε : Type} {i j : Int} (hi : safeInt i)
     (hj0 : 0 ≤ j) (hj53 : j < 53) (hbase : i ≠ 0 ∧ i ≠ 1 ∧ i ≠ -1)

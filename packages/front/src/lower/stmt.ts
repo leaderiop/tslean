@@ -819,7 +819,7 @@ type CaseLabel = { readonly value: LabelValue } | { readonly refusal: string }
  * `case -1:` lowers to a prefix minus over the literal `1`, and JavaScript compares it with `===` like any literal, so a
  * minus over an INTEGER literal folds into the negative label (T-CHK-33, C09.33) and `-0` into the label 0 (`-0 === 0`).
  * The model compares an integer label with `JsNum` `==` (an `int` equals only the same `int`; `nan`, `frac` and the
- * infinities equal no `int`), which is `===` for every integer label, negative or not. A minus over anything else (a
+ * infinities equal no `int`; the label 0 is compared with both zeros), which is `===` for every integer label, negative or not. A minus over anything else (a
  * constant, another minus, a sum) is not a literal; `NaN` and the infinities are names, not literals; a finite
  * non-integer is refused by name. */
 function caseLabel(ctx: LowerContext, node: Node): CaseLabel {

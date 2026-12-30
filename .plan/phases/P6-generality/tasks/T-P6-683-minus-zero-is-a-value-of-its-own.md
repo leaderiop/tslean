@@ -230,6 +230,37 @@ The model folds `-0` into `int 0`, so `A.zero = A.minus` is proved by `rfl` for 
 5. Repair the theorem of `FieldPathShape`.
 6. Take away the condition of T-P6-680 for 0 and -0, and the refusals that rest on the sign of a zero, each with its row.
 
+## The catch-all rows on a number (instruction 3)
+Read one by one in `lean/TsLean`, its `Lib`, and the text that the translator writes. "Row" says that -0 fell in the catch-all row and has a row of its own now. `TsLean.Tests.MinusZero` has a theorem for each function named here, and a function without one stops its build.
+
+| Function | What the catch-all row answers | Verdict on -0 |
+|---|---|---|
+| `JsNum.isSafeInt`, `isInteger`, `isSafeInteger`, `isFinite` | no | Row: yes |
+| `JsNum.isNaN`, `isFraction` | no | Right: -0 is neither |
+| `JsNum.add`, `mul`, `sub` | an infinity, NaN or a fraction on one side | Right with NaN and infinity in `add`; rows for -0 with an integer, with -0 and, in `mul`, with infinities and fractions |
+| `JsNum.div`, `floorDiv`, `truncDiv`, `mod` | the last row: a fraction, `nonIntegral` | Rows for -0 as dividend and as divisor. What is left has a fraction |
+| `JsNum.pow` | exponent NaN; base NaN; base a fraction | Rows: exponent -0 is 1; base -0 with an integer, a fraction and an infinity |
+| `JsNum.lt`, `le` | an infinity on one side | Rows for -0 with an integer, -0 and a fraction; the infinite rows are right |
+| `JsNum.strictEq` | no | Rows: -0 equals 0 and -0 |
+| `JsNum.hasNan`, `hasFrac` | goes on | Right |
+| `JsNum.minStep`, `maxStep` | the candidate | Rows: -0 is below 0 |
+| `JsKey.sameValueZero`, `Unknown.sameValueZero` | structural equality | Rows: -0 equals 0 |
+| `Array.sameValueZeroNumM` | `strictEq` | Right |
+| `Array.canonicalIndex?` | `none` | Row: index 0. The trial had `undefined` for `xs[-0]` here |
+| `Map.isIndexEntry`, `entryIndex`, `ownEntries` | the key is no string | Right |
+| `Unknown.asNum`, `asStr`, …, `isNull`, `isUndef`, `hasProperty`, `ownFields` | another kind | Right: they look at the kind |
+| `JsStrNum.lt`, `le` | both to numbers, then `JsNum.lt` and `le` | Right |
+| `JsString.indexOf`, `lastIndexOf`, `includes` and the others with a position | no fraction: a second match that names each kind | Rows in the second match |
+| `JsDate.utc` | not all are integers: `nonIntegral` | `integer?` has a row: -0 is 0 |
+| `JsDate.validTime` | no | Right: a time value is never -0 (TimeClip) |
+| `JsDate.utcField`, `localField`, `getTimezoneOffset`, the setters, `encCell` | the date is invalid | Right by `Cell.valid` |
+| `Oracle.keyAdmits` | the key has another kind | Row: no key is -0 |
+| `Json.dNum` and the other decoders | another kind | Right |
+| `External.items`, `nilable`, `key` | nothing to check | Right; `whole` has a row |
+| Written text: truthiness of a number | true | Row: false |
+| Written text: `===` against the label 0 of a `switch` | `==` of `JsNum` | `x == 0 \|\| x == -0` |
+| Written text: a union of kinds, a variant, an option | another constructor | Right: they look at the constructor |
+
 ## Acceptance criteria
 - [ ] The list of the catch-all rows stands here
 - [ ] The programs of T-P6-680 with 0 and -0 are not PROVEN; red before the change

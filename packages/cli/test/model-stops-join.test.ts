@@ -28,7 +28,7 @@ describe("the places of a function", () => {
     ])
   })
   it("never drops a reason that no place has", () => {
-    expect(places([source("f", lean(["nonIntegral", "signOfZero"], { [ADD]: ["nonIntegral"] }), [op("+", 3, [ADD])])])).toEqual([[3, "+", null, "nonIntegral"], [null, "its definition", null, "signOfZero"]])
+    expect(places([source("f", lean(["nonIntegral", "unsafeNumber"], { [ADD]: ["nonIntegral"] }), [op("+", 3, [ADD])])])).toEqual([[3, "+", null, "nonIntegral"], [null, "its definition", null, "unsafeNumber"]])
   })
   it("names a call of a function that may stop, and none of one that cannot", () => {
     const g = source("g", lean(["unsafeNumber"], { [ADD]: ["unsafeNumber"] }), [op("+", 1, [ADD])])
@@ -95,7 +95,7 @@ describe("the places of a function", () => {
 
 it("prints the places in words, the reasons in one order", () => {
   expect(stopsText([
-    { operation: "/", through: null, line: 4, reasons: ["nonIntegral", "signOfZero", "unsafeNumber"] },
+    { operation: "/", through: null, line: 4, reasons: ["nonIntegral", "unsafeNumber"] },
     { operation: "the end of the body", through: null, line: null, reasons: ["unsupported"] },
-  ])).toBe("line 4 / (a fraction, the sign of a zero, a number beyond 2^53); the end of the body (a case that the model does not cover)")
+  ])).toBe("line 4 / (a fraction, a number beyond 2^53); the end of the body (a case that the model does not cover)")
 })

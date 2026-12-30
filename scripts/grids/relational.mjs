@@ -18,7 +18,7 @@ const check = (condition, message) => {
 const STRINGS = ["", "a", "ab", "abc", "abd", "B", "b", "\u{1F600}", "！", "￿", "\uD800", "\uDC00", "a\uD800", "10", "9", "09", " 12 ", "-1", "Infinity", "abc1"]
 
 // Numbers the model represents exactly: safe integers (negative, zero, the boundary), NaN and both infinities.
-const NUMBERS = [0, 1, 9, 10, 12, -1, -3, 9007199254740991, NaN, Infinity, -Infinity]
+const NUMBERS = [0, -0, 1, 9, 10, 12, -1, -3, 9007199254740991, NaN, Infinity, -Infinity]
 
 const units = (s) => `(JsString.ofUnits #[${Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(", ")}])`
 /** A comment-safe rendering of a grid string: printable ASCII as is, every other code unit as `\\uXXXX`. */
@@ -30,7 +30,7 @@ const show = (s) => `"${Array.from({ length: s.length }, (_, i) => {
 /** Whether the number model holds `v` exactly (EL-COMP-006 §1): a safe integer, NaN or an infinity. */
 const exact = (v) => Number.isNaN(v) || v === Infinity || v === -Infinity || Number.isSafeInteger(v)
 
-const numLit = (v) => (Number.isNaN(v) ? ".nan" : v === Infinity ? ".posInf" : v === -Infinity ? ".negInf" : `(.int (${v}))`)
+const numLit = (v) => (Number.isNaN(v) ? ".nan" : v === Infinity ? ".posInf" : v === -Infinity ? ".negInf" : Object.is(v, -0) ? ".negZero" : `(.int (${v}))`)
 
 /** One operand: its Lean `JsStrNum` term and its comment rendering. */
 const str = (s) => ({ js: s, lean: `(JsStrNum.str ${units(s)})`, show: show(s) })

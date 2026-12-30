@@ -58,10 +58,10 @@ describe("the numbers of the model", () => {
     const values = [0, -0, 1, -1, 0.5, -2.5, 1.5e-300, Number.EPSILON, 5e-324, NaN, Infinity, -Infinity, 2 ** 53, 2 ** 60, 1e21, 1e300, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER, 2 ** 53 + 2, -(2 ** 70)]
     for (const v of values) {
       const text = leanNumLiteral(v)
-      const expected = text === "TsLean.JsNum.nan" ? "NaN" : text === "TsLean.JsNum.posInf" ? "Infinity" : text === "TsLean.JsNum.negInf" ? "-Infinity" : text.includes("JsNum.frac") ? String(v) : /^\(TsLean\.JsNum\.int \(?(-?\d+)\)?\)$/.exec(text)![1]!
+      const expected = text === "TsLean.JsNum.negZero" ? "-0" : text === "TsLean.JsNum.nan" ? "NaN" : text === "TsLean.JsNum.posInf" ? "Infinity" : text === "TsLean.JsNum.negInf" ? "-Infinity" : text.includes("JsNum.frac") ? String(v) : /^\(TsLean\.JsNum\.int \(?(-?\d+)\)?\)$/.exec(text)![1]!
       expect(show(numberOf(v)), `${v}`).toBe(expected)
     }
-    expect(shown(lit(-0))).toBe("0")
+    expect(shown(lit(-0))).toBe("-0")
     expect(shown(lit(null, NUM))).toBe("NaN")
     expect(shown(libConst("lib:es/Number#MAX_SAFE_INTEGER"))).toBe("9007199254740991")
     expect(shown(libConst("lib:es/Math#PI"))).toBe(String(Math.PI))
@@ -70,16 +70,15 @@ describe("the numbers of the model", () => {
 
   // The operands with no non-integral number: the model is JavaScript's own arithmetic wherever it has an answer.
   const MAX = Number.MAX_SAFE_INTEGER
-  const OPERANDS = [0, 1, -1, 2, 7, -7, 1000, 3037000500, MAX, -MAX, MAX + 1, 2 ** 60, NaN, Infinity, -Infinity]
+  const OPERANDS = [0, -0, 1, -1, 2, 7, -7, 1000, 3037000500, MAX, -MAX, MAX + 1, 2 ** 60, NaN, Infinity, -Infinity]
   const unsafe = (x: number): boolean => Number.isFinite(x) && Math.abs(x) > MAX
-  const modelNumber = (x: number): string => (Number.isNaN(x) ? "NaN" : x === Infinity ? "Infinity" : x === -Infinity ? "-Infinity" : Number.isInteger(x) ? BigInt(x).toString() : String(x))
-  /** Whether the model has no answer where JavaScript has one: an unsafe operand or result of two integers, or a
-   * division by zero (whose result depends on the sign of the zero the model folds). An infinity or a NaN absorbs the
+  const modelNumber = (x: number): string => (Object.is(x, -0) ? "-0" : Number.isNaN(x) ? "NaN" : x === Infinity ? "Infinity" : x === -Infinity ? "-Infinity" : Number.isInteger(x) ? BigInt(x).toString() : String(x))
+  /** Whether the model has no answer where JavaScript has one: an unsafe operand or result of two integers. An infinity or a NaN absorbs the
    * other operand before the safe range is looked at. */
   const refused = (op: string, a: number, b: number, r: number): boolean => {
     const ints = Number.isFinite(a) && Number.isFinite(b)
     if (op === "add" || op === "sub" || op === "mul") return ints && (unsafe(a) || unsafe(b) || unsafe(r))
-    if (op === "div") return (ints && (unsafe(a) || unsafe(b))) || (b === 0 && !Number.isNaN(a) && a !== 0)
+    if (op === "div") return ints && (unsafe(a) || unsafe(b))
     return false
   }
   const JS: Record<string, (a: number, b: number) => number | boolean> = {
@@ -104,14 +103,14 @@ describe("the numbers of the model", () => {
           const r = f(a, b)
           const expr = num(op, lit(a), lit(b))
           const result = run(expr)
-          const label = `${a} ${op} ${b}`
+          const label = `${modelNumber(a)} ${op} ${modelNumber(b)}`
           if (typeof r === "number" && refused(op, a, b, r)) {
             expect(result.verdict.k, label).toBe("fails")
             failed++
             continue
           }
           expect(result.verdict.k, label).toBe("completes")
-          const want = typeof r === "number" ? (Number.isInteger(r) || !Number.isFinite(r) ? modelNumber(Object.is(r, -0) ? 0 : r) : String(r)) : String(r)
+          const want = typeof r === "number" ? (Number.isInteger(r) || !Number.isFinite(r) ? modelNumber(r) : String(r)) : String(r)
           expect(show(result.value), label).toBe(want)
           answered++
         }
@@ -126,8 +125,9 @@ describe("the numbers of the model", () => {
     expect(shown(num("div", lit(7), lit(2)))).toBe("3.5")
     expect(shown(num("div", lit(-7), lit(2)))).toBe("-3.5")
     expect(shown(num("div", lit(0), lit(0)))).toBe("NaN")
-    expect(failureOf(num("div", lit(1), lit(0)))).toMatch(/division by zero/)
-    expect(failureOf(num("div", lit(1), lit(0)))).toMatch(/at 3:7/)
+    expect(shown(num("div", lit(1), lit(0)))).toBe("Infinity")
+    expect(shown(num("div", lit(1), lit(-0)))).toBe("-Infinity")
+    expect(failureOf(num("div", lit(MAX + 1), lit(2)))).toMatch(/beyond the safe range.*at 3:7/s)
   })
 
   it("floor division and the remainder keep the sign JavaScript gives them", () => {
@@ -137,16 +137,25 @@ describe("the numbers of the model", () => {
     expect(shown(num("floorDiv", lit(Infinity), lit(2)))).toBe("Infinity")
     expect(shown(num("floorDiv", lit(5), lit(Infinity)))).toBe("0")
     expect(failureOf(num("floorDiv", lit(MAX + 1), lit(2)))).toMatch(/beyond the safe range/)
-    expect(failureOf(num("floorDiv", lit(1), lit(0)))).toMatch(/division by zero/)
+    expect(shown(num("floorDiv", lit(1), lit(0)))).toBe("Infinity")
+    expect(shown(num("floorDiv", lit(-0), lit(5)))).toBe("-0")
+    expect(shown(num("mod", lit(-4), lit(2)))).toBe("-0")
     expect(shown(num("mod", lit(-7), lit(2)))).toBe("-1")
     expect(shown(num("mod", lit(7), lit(-2)))).toBe("1")
     expect(shown(num("mod", lit(MAX + 1), lit(3)))).toBe(String((BigInt(MAX) + 1n) % 3n))
     expect(shown(num("mod", lit(5), lit(Infinity)))).toBe("5")
     expect(shown(num("mod", lit(Infinity), lit(5)))).toBe("NaN")
     expect(shown(num("neg", lit(5)))).toBe("-5")
-    expect(shown(num("neg", lit(0)))).toBe("0")
+    expect(shown(num("neg", lit(0)))).toBe("-0")
+    expect(shown(num("neg", lit(-0)))).toBe("0")
     expect(shown(num("neg", lit(Infinity)))).toBe("-Infinity")
     expect(shown(num("neg", lit(0.5)))).toBe("-0.5")
+  })
+
+  it("the two zeros are equal by themselves and different inside an object, as in Lean; a message tells them apart", () => {
+    const [zero, minus] = [numberOf(0), numberOf(-0)]
+    expect([strictEquals(zero, minus), strictEquals(arr([zero]), arr([minus])), strictEquals(arr([minus]), arr([minus]))]).toEqual([true, false, true])
+    expect(failureOf(num("div", lit(-0), lit(0.5)))).toMatch(/`-0 \/ <a non-integral number>`/)
   })
 
   // The non-integral number: its value is erased, so an operation that needs the value fails and one that does not is decided.

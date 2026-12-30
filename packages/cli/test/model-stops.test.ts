@@ -10,7 +10,7 @@ import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./supp
 
 removeScratch()
 
-type Reason = "nonIntegral" | "signOfZero" | "unsafeNumber" | "unsupported" | "outside" | "given"
+type Reason = "nonIntegral" | "unsafeNumber" | "unsupported" | "outside" | "given"
 interface Stop { readonly operation: string; readonly through: string | null; readonly line: number | null; readonly reasons: readonly Reason[] }
 interface Row { readonly id: string; readonly modelFault: string; readonly stops: readonly Stop[] | null }
 
@@ -20,7 +20,7 @@ const FRACTION: readonly Reason[] = ["nonIntegral"]
 const SUM: readonly Reason[] = ["nonIntegral", "unsafeNumber"]
 
 const CASES: readonly Case[] = [
-  { name: "half", source: "export const half = (x: number): number => x / 2", stops: [["/", ["nonIntegral", "signOfZero", "unsafeNumber"]]] },
+  { name: "half", source: "export const half = (x: number): number => x / 2", stops: [["/", ["nonIntegral", "unsafeNumber"]]] },
   { name: "sum", source: "export const sum = (a: number, b: number): number => a + b", stops: [["+", SUM]] },
   // One place for each operation of a line.
   { name: "twoSums", source: "export const twoSums = (a: number, b: number): number => a + b + 1", stops: [["+", SUM]] },
@@ -37,7 +37,7 @@ const CASES: readonly Case[] = [
   { name: "hands", source: "export const hands = (xs: readonly number[], f: (n: number) => string): string[] => xs.map(f)", stops: [["f", ["given"]]] },
   // What it gives cannot stop, so it cannot either.
   { name: "gives", source: "export const gives = (): string => given(() => \"a\")", stops: [] },
-  { name: "caller", source: "export const caller = (a: number): number => half(a)", stops: [["half", ["nonIntegral", "signOfZero", "unsafeNumber"], "half"]] },
+  { name: "caller", source: "export const caller = (a: number): number => half(a)", stops: [["half", ["nonIntegral", "unsafeNumber"], "half"]] },
   { name: "loop", source: "export function loop(xs: readonly string[]): string { let out = \"\"; for (const x of xs) { if (x.length > 3) out = x } return out }", stops: [[">", FRACTION]] },
   { name: "narrowed", source: "export function narrowed(o: { readonly a?: string }): string { return o.a === undefined ? \"\" : o.a }", stops: [["o.a", ["unsupported"]]] },
   // A function that comes in through the result: the caller supplies it later.
@@ -108,7 +108,7 @@ describe("where the model may stop (T-P6-429)", () => {
   })
 
   it("prints the place and the reasons in words", () => {
-    expect(lineOf("half")).toContain(" · may stop: line 1 / (a fraction, the sign of a zero, a number beyond 2^53)")
+    expect(lineOf("half")).toContain(" · may stop: line 1 / (a fraction, a number beyond 2^53)")
     expect(lineOf("twoSums")).toContain(" · may stop: line 3 + (a fraction, a number beyond 2^53)")
     expect(lineOf("parsed")).toContain("parseFloat (a number beyond 2^53, a case that the model does not cover)")
     expect(lineOf("given")).toContain("f (where the function given stops)")
@@ -136,9 +136,8 @@ describe("where the model may stop (T-P6-429)", () => {
 
   it("says which numbers the model holds", () => {
     const note = report.assumptions.find((a) => a.id.startsWith("a:trust-1"))!.statement
-    expect(note).toMatch(/^caller: numeric inputs range over all JS numbers; the model holds /)
-    expect(note).toContain("whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality")
-    expect(note).toContain("for 0 and -0 are equal in it")
+    expect(note).toMatch(/^no assumption, a note: caller: numeric inputs range over all JS numbers; the model has a value of its own for each of them, /)
+    expect(note).toContain("two numbers that are proven equal are one number in Node")
   })
 })
 

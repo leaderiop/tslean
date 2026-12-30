@@ -128,7 +128,7 @@ const HAND_WRITTEN_BY_WHAT_IT_HIDES: Readonly<Record<string, string>> = {
     null-and-undefined-option number-literal-unions optional-chain-calls optional-chain-tag
     optional-element-both-nils oracle-post-state port-operation-argument record-member-codec
     record-plain-map-reads shapes shared-member-variants splice-rebinding string-or-array-unions string-trim
-    support/false-theorems.ts support/runs-as-node.ts support/unsound-programs.ts unchecked-index-names
+    support/false-theorems.ts support/unsound-programs.ts unchecked-index-names
     unchecked-index-uses undefined-initialised-local union-keyed-maps unknown-constructor-match
     unknown-inspection unknown-passthrough-params unknown-record-entries
   `,

@@ -33,7 +33,7 @@ def round (a : JsNum) : JsResult ε JsNum := JsNum.round a
 /-- JS `Math.abs(a)` (EL-COMP-006 §3.1). -/
 def abs (a : JsNum) : JsResult ε JsNum := JsNum.abs a
 
-/-- JS `Math.sign(a)` (EL-COMP-006 §3.1; the zero sign folds per §2). -/
+/-- JS `Math.sign(a)` (EL-COMP-006 §3.1; of a zero, that zero, §2). -/
 def sign (a : JsNum) : JsResult ε JsNum := JsNum.sign a
 
 /-- JS `Math.min(...)` (EL-COMP-006 §3.1). -/

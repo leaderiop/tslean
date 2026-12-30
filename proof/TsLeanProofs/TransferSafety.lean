@@ -102,11 +102,8 @@ theorem transfer_two_exact (x y k : Int) :
         Option.getDM, twoLedger, hk, hxk, TsLean.Array.mapM, hsub, hadd, applyCredit, findM_name,
         hab, hba]
       rfl
-  · have hsub : (JsNum.sub (.int x) (.int k) : JsResult Fx JsNum) = failModel .unsafeNumber := by
-      unfold JsNum.sub
-      show JsNum.add (.int x) (.int (-k)) = _
-      simp only [JsNum.add]
-      rw [ite_eq_right (fun h => hx h.1)]
+  · have hsub : (JsNum.sub (.int x) (.int k) : JsResult Fx JsNum) = failModel .unsafeNumber :=
+      JsNum.sub_int_unsafe (fun h => hx h.1)
     rw [ite_eq_right (fun h => hx h.1)]
     simp [runTransfer, transfer, TsLean.Lib.Effect.mapM, JsNum.le, JsNum.lt, lookupBalance_eq,
       Option.getDM, twoLedger, hk, hxk, TsLean.Array.mapM, hsub]

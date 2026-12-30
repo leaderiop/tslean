@@ -33,6 +33,7 @@ export function mutateArg(xs: number[]): number { xs.push(1); return 0 }
 export function typeError(n: number): number { if (n > 5) throw new TypeError("too big"); return 0 }
 export function spin(n: number): number { while (n > 0) { /* never */ } return 0 }
 export function negZero(n: number): number { return -0 }
+export function lostSign(n: number): number { return -0 }
 export function quarter(n: number): number { return n / 4 }
 export function offQuarter(n: number): number { return n / 4 }
 export function echo(s: string): string { return s }
@@ -70,21 +71,24 @@ export default function quadruple(n: number): number { return n * 4 }
 const FAKE_ORACLE = `
 const zero = { int: "0" }
 const initRec = (v) => ({ rec: [["a", { int: "6" }], ["b", v], ["c", "x"]] })
-const num = (v) => v === "NaN" ? NaN : v === "+Inf" ? Infinity : v === "-Inf" ? -Infinity : "negZero" in v ? 0 : "int" in v ? Number(v.int) : null
+const num = (v) => v === "NaN" ? NaN : v === "+Inf" ? Infinity : v === "-Inf" ? -Infinity : "negZero" in v ? -0 : "int" in v ? Number(v.int) : null
+const whole = (n) => Object.is(n, -0) ? { negZero: true } : { int: String(n) }
 const models = {
   extraField: () => ({ ok: { rec: [["a", { int: "1" }]] } }),
   classInstance: () => ({ ok: { rec: [["a", { int: "1" }]] } }),
   mutateArg: () => ({ ok: zero }),
   typeError: () => ({ ok: zero }),
   spin: () => ({ ok: zero }),
-  negZero: () => ({ ok: zero }),
+  negZero: () => ({ ok: { negZero: true } }),
+  // Planted: the model answers 0 where Node answers -0.
+  lostSign: () => ({ ok: zero }),
   quarter: ([v]) => {
     const n = num(v)
     if (n === null) return { fail: "nonIntegral" }
     if (Number.isNaN(n)) return { ok: "NaN" }
     if (!Number.isFinite(n)) return { ok: n > 0 ? "+Inf" : "-Inf" }
     if (!Number.isSafeInteger(n)) return { fail: "unsafeNumber" }
-    return { ok: n % 4 === 0 ? { int: String(n / 4) } : { frac: String(n / 4) } }
+    return { ok: n % 4 === 0 ? whole(n / 4) : { frac: String(n / 4) } }
   },
   // Planted: a fraction that is off by its last place, which a comparison of the kinds does not see.
   offQuarter: ([v]) => {
@@ -108,7 +112,7 @@ const models = {
     const n = num(v)
     if (n === null || (Number.isFinite(n) && !Number.isSafeInteger(n * 2))) return { fail: "nonIntegral" }
     if (!Number.isFinite(n)) return { ok: v }
-    return { ok: Object.is(n * 2, -0) || v.negZero ? { negZero: true } : { int: String(n * 2) } }
+    return { ok: whole(n * 2) }
   },
   initPair: ([v]) => ({ ok: { arr: [initRec(v), initRec(v)] } }),
   initExtra: ([v]) => ({ ok: initRec(v) }),
@@ -122,17 +126,17 @@ const models = {
   quadruple: ([v]) => {
     const n = num(v)
     if (n === null || !Number.isSafeInteger(n) || !Number.isSafeInteger(n * 4)) return { fail: "nonIntegral" }
-    return { ok: Object.is(n * 4, -0) ? { negZero: true } : { int: String(n * 4) } }
+    return { ok: whole(n * 4) }
   },
 }
 // Backward-mode models (T-RUN-06): the answer carries the post-state of each mutated parameter. A non-integer input
 // is outside the model (the fake only knows integers).
 const intOf = (r) => { const n = num(r.rec[0][1]); return n !== null && Number.isSafeInteger(n) ? n : null }
-const recA = (n) => ({ rec: [["a", { int: String(n) }]] })
+const recA = (n) => ({ rec: [["a", whole(n)]] })
 const withInt = (arg, f) => { const n = intOf(arg); return n === null ? { fail: "nonIntegral" } : f(n) }
 Object.assign(models, {
-  bump: ([c]) => withInt(c, (n) => ({ okPost: [{ int: String(n + 1) }, [recA(n + 1)]] })),
-  bumpWrongPost: ([c]) => withInt(c, (n) => ({ okPost: [{ int: String(n + 1) }, [recA(n)]] })),
+  bump: ([c]) => withInt(c, (n) => ({ okPost: [whole(n + 1), [recA(n + 1)]] })),
+  bumpWrongPost: ([c]) => withInt(c, (n) => ({ okPost: [whole(n + 1), [recA(n)]] })),
   bumpNoPost: ([c]) => withInt(c, (n) => ({ ok: { int: String(n + 1) } })),
   bumpThenThrow: ([c]) => withInt(c, (n) => ({ throwPost: ["x", [recA(n + 1)]] })),
   bumpThenThrowWrongPost: ([c]) => withInt(c, (n) => ({ throwPost: ["x", [recA(n)]] })),
@@ -188,7 +192,13 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
   const run = (functions: DrtFunction[], cases = 40, timeoutMs = 2000, drt = runDrt) =>
     drt({ functions, codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
 
-  it("the granted equivalences agree: -0, fraction magnitudes, lone surrogates, thrown records", async () => {
+  it("an answer of -0 where the model has 0 is a divergence (T-P6-683)", async () => {
+    const report = await run([fn("lostSign", [NUM], NUM)], 5)
+    expect(report.divergences.map((d) => [d.key, d.status])).toEqual([["v:fx.ts#lostSign", "confirmed"]])
+    expect(report.verdict).toBe("fail")
+  })
+
+  it("equal values agree: -0, fraction magnitudes, lone surrogates, thrown records", async () => {
     const report = await run([
       fn("negZero", [NUM], NUM), fn("quarter", [NUM], NUM), fn("echo", [{ k: "str" }], { k: "str" }),
       fn("throwsRecord", [NUM], NUM, { throws: { k: "ref", decl: THROWN } }),

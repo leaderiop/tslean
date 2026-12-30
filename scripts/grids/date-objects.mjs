@@ -30,6 +30,7 @@ const int = (n) => (n < 0n ? `(${n})` : `${n}`)
 
 function lit(v) {
   if (Number.isNaN(v)) return ".nan"
+  if (Object.is(v, -0)) return ".negZero"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
   if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
@@ -47,7 +48,7 @@ const DATES = [0, 1, -1, 999, -1000, 86399999, -86400000, 951782400000, 17091648
 const NUMBERS = [...DATES, MAX_TIME + 1, -MAX_TIME - 1, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0, 1e15, -1e15]
 /** Receivers of the setters. */
 const RECEIVERS = [0, -1, 1709164800123, -62167219200001, 8640000000000000, -8640000000000000, Number.NaN]
-const FIELDS = [0, 1, -1, 11, 12, 23, 24, 28, 29, 31, 32, 59, 60, 999, 1000, 1970, 2024, 275760, -271821, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
+const FIELDS = [0, -0, 1, -1, 11, 12, 23, 24, 28, 29, 31, 32, 59, 60, 999, 1000, 1970, 2024, 275760, -271821, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
 
 /** The setters, with how many optional arguments each takes after its first, and the Lean spelling of a call. */
 const SETTERS = [

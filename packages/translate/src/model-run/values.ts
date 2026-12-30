@@ -1,5 +1,5 @@
 import type { TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { sameValueZero, strictEq } from "./numbers.ts"
+import { int, sameValueZero, strictEq } from "./numbers.ts"
 import type { Num } from "./numbers.ts"
 
 /** The values of a run, the scopes that hold them, and how a block ends. */
@@ -124,9 +124,11 @@ export function truthy(v: Value): boolean {
   return true
 }
 
+const isMinusZero = (v: Value): boolean => isNum(v) && v.k === "int" && v.minus === true
+
 /** Lean's structural `==` below the top level (derived `BEq`/`DecidableEq`): a `frac` equals one of the same value, a `nan` a `nan`. */
 function structuralEq(a: Value, b: Value): boolean {
-  if (isNum(a) && isNum(b)) return a.k === b.k && ((a.k !== "int" && a.k !== "frac") || a.v === (b as { readonly v: bigint | number }).v)
+  if (isNum(a) && isNum(b)) return a.k === b.k && ((a.k !== "int" && a.k !== "frac") || a.v === (b as { readonly v: bigint | number }).v) && isMinusZero(a) === isMinusZero(b)
   if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return a === b
   if (a.k === "big" && b.k === "big") return a.v === b.v
   if (isArr(a) && isArr(b)) return a.a.length === b.a.length && a.a.every((x, i) => structuralEq(x, b.a[i]))
@@ -147,6 +149,9 @@ export function strictEquals(a: Value, b: Value): boolean {
   return structuralEq(a, b)
 }
 
+/** `JsKey.canonical`: the key that a map or a set keeps for `key`. */
+export const canonicalKey = (key: Value): Value => (isMinusZero(key) ? int(0n) : key)
+
 /** `JsKey.sameValueZeroM`: numbers by SameValueZero (two `frac` fail), strings and booleans exactly. */
 export function keyEq(a: Value, b: Value): boolean {
   if (isNum(a) && isNum(b)) return sameValueZero(a, b)
@@ -161,6 +166,7 @@ export function show(v: Value): string {
   if (v === undefined) return "undefined"
   if (v === null) return "null"
   if (typeof v === "boolean") return String(v)
+  if (isMinusZero(v)) return "-0"
   switch (v.k) {
     case "int": return v.v.toString()
     case "frac": return String(v.v)
