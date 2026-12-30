@@ -3,7 +3,7 @@ id: T-P6-587
 title: "A test file starts only when its known memory fits beside those that run, so the large ones never meet"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:15Z
 size: M
@@ -108,3 +108,15 @@ On the coordinator's order. The code of obj-O2 is ported onto T-P6-703 (`tsl/T-P
 - **Computed, not measured:** 12 GiB at most for `cli` with 8 files (26.9 without the rule), 2,045 s for 2,308 with 4 files.
 - **Open:** the memory and the time of `cli` in the first landing with it. The 12 GiB are the test files alone; with the runner it can be 13.1. If the landing shows that, `WIDE_MEMORY` goes from 12 to 13.
 - **Landing:** together with T-P6-703 or after it, never before. The topmost code commit, the message of a crashed TypeScript process, touches `packages/front` and `packages/cli`.
+
+### 2026-12-30T15:07Z · obj-O1-rev-262 · review → done
+- **Did:** read the three code commits, approved: which files fit beside each other (`file-memory.mjs`, `eachOf`), eight files at a time for cli in a landing, and the message of a TypeScript process that crashed.
+- **Can a large file wait for ever?** No. After 20 that passed it nothing starts before it, the running ones end, and beside nothing any file fits. While nothing runs the answer is never "none".
+- **A file without a record** counts as the largest known one, in the vitest that nobody can steer too. Many new files make a suite slower, not larger.
+- **`eachOf` starts nothing after an error.** Its two uses in `scripts/test-record.mjs` have no rule for the memory and lose nothing.
+- **Run by me on 850ce0d68, whose code commits this head has unchanged ("="):** 15 test files (`test-reuse*`, `test-record*`, `run-check*`, `gate-table`, `gates-on-the-repository`, `check-slots`, `front-doors`, both `ended-checker`), 677 of 677; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Hand mutants by me on 0df7cfd3d, each red:** every file fits; a file alone does not fit; no end to the passing; an unknown file takes nothing; the peaks are not read; the vitest is not told. The 18 rows of the task are green without them.
+- **Open, not a condition here:** that cli stays at 12 GiB with eight files, and its time, are computed and not measured. With the runner it may be up to 13.1, while the guard counts 12 for a wide suite (`WIDE_MEMORY`). The first landing with this change is read for it.
+- **Lands with T-P6-703 or after it, never before.**
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** c17775d73, and a move of it whose range-diff shows only "=".
