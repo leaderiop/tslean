@@ -95,6 +95,7 @@ export const DOCUMENT_READERS = [
   ["spec/README.md", named("tests", "check-step-10-adapter check-step-10-plan-lint")],
   ["spec/process/", named("tests", "check-dod-table")],
   ["spec/subset/", named("tests", "run-check-known-failures")],
+  ["docs/unsupported-features.md", named("packages/front/test", "construct-coverage")],
 ]
 /**
  * The tests that read the task files of this repository as they are (T-P6-601), so a change of a task alone can make them red: `scripts/plan-checks.mjs` runs
