@@ -16,6 +16,7 @@
  * and load the front end only because the tools import it. They are named here with the reason, and again at the end of the gate. The full check runs them
  * first (test-reuse.mjs). A change of scripts/ asks for them as before.
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import path from "node:path"

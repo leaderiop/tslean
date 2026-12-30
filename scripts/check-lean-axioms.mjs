@@ -40,6 +40,7 @@
  * clean, 1 findings, a compiled file that its build did not make, or an audit
  * that did not complete, 2 usage. */
 
+import "./lib/handed-over.mjs"
 import { LeanToolchainError, LeanToolchainMissing, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { alteredLine, alteredModules, auditLibrary, formatAuditFinding, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
 

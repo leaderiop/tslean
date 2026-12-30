@@ -10,6 +10,7 @@
  * Exit 0: no value that Node does not give, and no true claim that fails in the model. 1: each such function is listed as `<program>.<function>`,
  * and the programs stay in the directory that is named. 2: usage.
  */
+import "./lib/handed-over.mjs"
 import "./lib/memory-limit.mjs"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"

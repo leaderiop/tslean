@@ -15,6 +15,7 @@ import { registerHooks } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { Worker } from "node:worker_threads"
+import { endWith } from "./end-of-output.mjs"
 import { readBlob, sha256, writeBlob } from "./output-store.mjs"
 
 const root = process.cwd()
@@ -185,7 +186,7 @@ process.on("message", async (job) => {
     // No answer of the program, and the same words each time: with this process ended the job is asked once more, and never stored (T-P6-578).
     if (error?.name === "CheckerEndedError") {
       console.error(error.message)
-      process.exit(1)
+      return endWith(1)
     }
     answer = failure(error)
   }

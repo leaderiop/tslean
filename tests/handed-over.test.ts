@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process"
+import { execFile, spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -9,47 +9,81 @@ import { outputOf } from "./support/run-command.mjs"
 /** A script that prints a report and then calls `process.exit` loses the end of it when its reader is late (T-P6-714). */
 
 /**
- * These print a few lines at most before `process.exit`: how they are used, one refusal, or what was skipped. Without their ending, as a list is no test of a script
- * (tests/affected-tests.test.ts takes the name of a file for one).
+ * These call `process.exit` themselves, so often, and lose nothing by it (T-P6-723). A reason that was only read was wrong twice, so each has a row that runs it. Without their
+ * ending, as a list is no test of a script (tests/affected-tests.test.ts takes the name of a file for one).
  */
-const FEW_LINES = [
-  "canary-known",
-  "check-lean-axioms",
-  "compare-outputs",
-  "gate-together",
-  "gate",
-  "gen-lean-tokens",
-  "gen-lookalikes",
-  "heavy",
-  "lib/check-slots",
-  "lib/output-worker",
-  "lib/qadi-snapshot",
-  "lib/shared-modules-run",
-  "lib/worker-result",
-  "mutation-demo",
-  "mutation-guard-census",
-  "qadi-census",
-  "qadi-pin",
-  "random-unions",
-  "run-generators",
-  "spec-changes-compare",
-  "take-made",
-  "test-record",
-  "tests-of-packages",
-  "throw-free",
-  "tsl-census-against-node",
-].map((name) => `scripts/${name}.mjs`)
-/** These print a line for each finding, and there are few. */
-const FEW_FINDINGS = ["check-contracts", "check-doc-examples", "check-ir-doc", "check-source-maps", "check-subset-rules"].map((name) => `spec/scripts/${name}.mjs`)
-/** It waits for its output at its end, since its workers would wait for a blocked one. Its row is in test-record.test.ts. */
-const WAITS_AT_ITS_END = "scripts/lib/test-record-run.mjs"
+const BY_THEMSELVES = Object.fromEntries(
+  Object.entries({
+    // The shared end of the scripts that may not wait for each line: heavy-killed.test.ts and test-record.test.ts run it.
+    "lib/end-of-output": 1,
+    // An option they do not know, in one line; and a signal, which ends them also while nobody reads.
+    gate: 3,
+    "gate-together": 2,
+    // How it is used, before anything runs, and a signal, both below; else after `outputTaken` (heavy-killed.test.ts).
+    heavy: 4,
+    // A signal: check-slots below, qadi-snapshot in its own test file.
+    "lib/check-slots": 1,
+    "lib/qadi-snapshot": 1,
+    // One line after what a census worker has printed, which its caller reads as it comes.
+    "lib/worker-result": 2,
+  }).map(([name, count]) => [`scripts/${name}.mjs`, count]),
+)
 
-it("a script that calls process.exit hands its lines over, or is known to print only a few", () => {
+it("a script that calls process.exit hands its lines over, or stands on the list of those that are shown to lose none", () => {
   const files = outputOf("git", ["ls-files", "--cached", "--others", "--exclude-standard", "scripts/*.mjs", "scripts/**/*.mjs", "spec/scripts/*.mjs"]).trim().split("\n")
-  const texts = files.map((file) => ({ file, text: readFileSync(file, "utf8") })).filter(({ text }) => /\bprocess\.exit\(/.test(text))
-  const without = texts.filter(({ text }) => !/^import "\.\/(?:lib\/)?handed-over\.mjs";?$/m.test(text)).map(({ file }) => file)
-  expect([...new Set(without)].sort()).toEqual([...FEW_LINES, ...FEW_FINDINGS, WAITS_AT_ITS_END].sort())
+  const texts = files.map((file) => ({ file, text: readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, "") }))
+  const without = texts.filter(({ text }) => !/^import "(?:\.\/|(?:\.\.\/)+scripts\/)(?:lib\/)?handed-over\.mjs";?$/m.test(text))
+  expect(Object.fromEntries(without.map(({ file, text }) => [file, text.match(/\bprocess\.exit\(/g)?.length ?? 0]).filter(([, count]) => count !== 0))).toEqual(BY_THEMSELVES)
 })
+
+/** Starts `args` with Node, reads nothing for a while, and then all. `signal`: sent before anything is read. */
+async function late(args: string[], { signal, env }: { signal?: NodeJS.Signals; env?: Record<string, string> } = {}) {
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } })
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  if (signal !== undefined) {
+    const ended = new Promise((resolve) => child.on("exit", (code) => resolve(code)))
+    child.kill(signal)
+    const code = await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 10_000, "still runs"))])
+    child.kill("SIGKILL")
+    child.stdout.destroy()
+    child.stderr.destroy()
+    return { code, text: "" }
+  }
+  let text = ""
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (text += chunk))
+  return { code: await new Promise((resolve) => child.on("close", resolve)), text }
+}
+it.each<[string, string[], RegExp]>([
+  ["gate, an option it does not know", ["scripts/gate.mjs", "--no-such-option"], /^gate: Unknown option [^\n]*; node scripts\/gate\.mjs --help\n$/],
+  ["gate, a check it does not know", ["scripts/gate.mjs", "--only", "nothing", "--asked-by", "HEAD", "--front", "first"], /^gate: there is no check nothing, so nothing ran; the checks are [^\n]*\n$/],
+  ["gate-together, an option it does not know", ["scripts/gate-together.mjs", "--no-such-option"], /^together: Unknown option [^\n]*; node scripts\/gate-together\.mjs --help\n$/],
+  ["heavy, how it is used", ["scripts/heavy.mjs", "--kind", "other"], /^heavy: usage: (?:[^\n]*\n){4}$/],
+])("all of it arrives when the reader is late: %s", async (_title, args, whole) => {
+  expect(await late(args)).toEqual({ code: 2, text: expect.stringMatching(whole) })
+}, 60_000)
+it("the end of a census worker whose server was killed: what it printed and its own line arrive", async () => {
+  const script = `
+    import { spawn } from "node:child_process"
+    import { watchServers } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/worker-result.mjs")).href)}
+    const end = watchServers()
+    process.kill(spawn("sleep", ["60"]).pid, "SIGKILL")
+    console.log("a result")
+    await end()`
+  expect(await late(["--input-type=module", "-e", script])).toEqual({ code: 137, text: expect.stringMatching(/^(?=[^]*a result\n)(?=[^]*the TypeScript server was ended by SIGKILL\n)/) })
+}, 60_000)
+it("a run that waits for a slot, or holds one, ends by a signal also when it has printed more than anybody has read", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "tsl-handed-over-"))
+  try {
+    const script = `
+      import { acquireSlot } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}
+      await acquireSlot({ dir: ${JSON.stringify(dir)}, slots: 1 })
+      for (let i = 1; i <= 5000; i++) console.log("a line of the usual length in a report, and this is its number: " + i)
+      setInterval(() => {}, 1000)`
+    expect(await late(["--input-type=module", "-e", script], { signal: "SIGTERM" })).toEqual({ code: 143, text: "" })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 60_000)
 
 /** What stands before the report: a child of Node with the same output that has printed. It says so by a file, whose name it gets. */
 const child = (more: string) => `const child = (await import("node:child_process")).spawn(process.execPath, ["-e", 'console.log("from the child"); require("node:fs").writeFileSync(process.argv[1], ""); setTimeout(() => {}, 8000)', process.argv[2] + "-child"], { stdio: "inherit" })

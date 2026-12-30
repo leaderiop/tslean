@@ -13,6 +13,7 @@
  * files regenerated at it (`node scripts/tsl-census.mjs`, `node scripts/qadi-census.mjs --out .reports/pilot`)
  * are one diff, never ridden along with a translator change.
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"

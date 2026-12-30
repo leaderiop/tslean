@@ -11,6 +11,7 @@
 import { subscribe } from "node:diagnostics_channel"
 import path from "node:path"
 import { createVitest } from "vitest/node"
+import { endWith } from "./end-of-output.mjs"
 import { sharing } from "./shared-modules-plugin.mjs"
 
 const [file, settings] = process.argv.slice(2)
@@ -36,6 +37,5 @@ const retried = testModules.flatMap((module) => [...module.children.allTests()])
 console.log(JSON.stringify({ ...counts, retried }))
 // The output is a socket, full after about 170 lines when the caller is late to read. The rest waits in this process, and its end would throw it away: a green file
 // was red without its totals (T-P6-714).
-await Promise.all([process.stdout, process.stderr].map((stream) => new Promise((done) => stream.write("", () => done()))))
 // A test may leave a handle open; vitest ends its own run the same way.
-process.exit(green ? 0 : 1)
+await endWith(green ? 0 : 1)

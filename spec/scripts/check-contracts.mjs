@@ -1,5 +1,6 @@
 // DoD 16 — contract layer integrity (DP-M09, §59): cited contracts exist,
 // are well-formed contract/0, reviewed, and their consumers exist.
+import "../../scripts/lib/handed-over.mjs";
 import fs from "node:fs";
 import path from "node:path";
 

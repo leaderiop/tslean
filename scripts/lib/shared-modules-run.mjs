@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { createVitest } from "vitest/node"
+import { endWith } from "./end-of-output.mjs"
 import { sharing } from "./shared-modules-plugin.mjs"
 
 const [list, settings] = process.argv.slice(2)
@@ -19,4 +20,4 @@ const environment = project.vite.environments.ssr
 // By the name a test file asks for them with, from the root: a path of the disk would be looked for below the root first.
 for (const file of files) await project._fetcher(`/${path.relative(process.cwd(), file)}`, undefined, environment, false, {})
 await vitest.close()
-process.exit(0)
+await endWith(0)

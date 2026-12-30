@@ -45,6 +45,7 @@ import os from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declared-inputs.mjs"
+import { endWith } from "./lib/end-of-output.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
 import { beginning, countedSince, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow } from "./lib/shadow-extractions.mjs"
@@ -62,12 +63,12 @@ const root = process.cwd()
 const directory = values.records ?? recordDirectory()
 if (directory === null && command !== "run") {
   console.log("test-record: no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
-  process.exit(0)
+  await endWith(0)
 }
 const noTools = directory === null ? null : withoutTools()
 if (noTools !== null) {
   console.error(`test-record: ${noTools}`)
-  process.exit(2)
+  await endWith(2)
 }
 const jobs = Number(values.jobs ?? process.env.TSL_VITEST_WORKERS ?? 4)
 if (!Number.isInteger(jobs) || jobs < 1) throw new Error("--jobs must be an integer from 1")
@@ -381,6 +382,6 @@ function extractions() {
 const commands = { run, on, extractions, measure: measureAll, keys, shadow, replay, prove, edits }
 if (!Object.hasOwn(commands, command)) {
   console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|extractions|replay|prove|edits … (see the head of the file)")
-  process.exit(2)
+  await endWith(2)
 }
 await commands[command]()

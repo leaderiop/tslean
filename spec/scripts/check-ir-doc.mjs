@@ -1,5 +1,6 @@
 // DoD 12 — IR format spec <-> src/elir.ts node-kind bidirectionality (EL-COMP-002).
 // Same discipline as DoD 10: the format document and the mechanism cannot drift.
+import "../../scripts/lib/handed-over.mjs";
 import fs from "node:fs";
 
 const DOC = "spec/components/002-effect-ir-v1.md";

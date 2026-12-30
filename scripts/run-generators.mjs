@@ -13,6 +13,7 @@
  * low weight, and gives way to a landing. A step that is green here is recorded, and the gate takes the record while no input of the step has changed. When a file is old, the
  * new one takes its place in the worktree (scripts/take-made.mjs) and the step runs once more: it is recorded only when its own run is equal to the file.
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import { heldAdmission } from "./lib/check-slots.mjs"
 import { asksFor, insideSlot, MAKERS } from "./lib/gate-rules.mjs"

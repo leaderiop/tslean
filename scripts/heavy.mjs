@@ -36,8 +36,9 @@
  * part has its own result and record. A waiting stress part lets every other run pass for 15 min, because no merge waits for it.
  *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
- * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
- * slot stays taken until the group is gone. Own exit codes: 2 usage, 5 the
+ * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group and the scope
+ * of the command, and the slot stays taken until the group is gone. If that is killed too, the next run that waits ends the scope (T-P6-723). A late reader of the
+ * output loses nothing: with its slot free, this process waits until all is taken. Own exit codes: 2 usage, 5 the
  * folder of temporary files has no room, or it cannot be told (T-P6-482), 6 started inside another heavy run, 127 no such command.
  */
 import { spawn, spawnSync } from "node:child_process"
@@ -47,6 +48,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, WIDE_MEMORY, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { endWith, outputTaken } from "./lib/end-of-output.mjs"
 import { isGenerator } from "./lib/generators.mjs"
 import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -107,11 +109,11 @@ function alive(pid) {
 
 /**
  * A shell in its own session that waits for the end of our pipe, which closes only when this process is gone, then ends
- * the command's group: TERM, and KILL after 10 s.
+ * the command's group: TERM, and KILL after 10 s. Then it ends the scope of the command too, for what has a group of its own (T-P6-723).
  */
-function watchdog(group) {
-  const script = 'read _; kill -s TERM -- "-$1"; n=0; while [ $n -lt 10 ] && kill -s 0 -- "-$1"; do sleep 1; n=$((n+1)); done; kill -s KILL -- "-$1"'
-  const child = spawn("sh", ["-c", script, "sh", String(group)], { detached: true, stdio: ["pipe", "ignore", "ignore"] })
+function watchdog(group, unit) {
+  const script = 'read _; kill -s TERM -- "-$1"; n=0; while [ $n -lt 10 ] && kill -s 0 -- "-$1"; do sleep 1; n=$((n+1)); done; kill -s KILL -- "-$1"; [ -z "$2" ] || systemctl --user kill --signal=SIGKILL "$2"'
+  const child = spawn("sh", ["-c", script, "sh", String(group), unit ?? ""], { detached: true, stdio: ["pipe", "ignore", "ignore"] })
   child.on("error", (error) => console.error(`heavy: no watchdog: ${error.message}`))
   child.stdin.on("error", () => {}) // the shell was stopped first
   return () => child.kill("SIGKILL")
@@ -183,7 +185,7 @@ if (argv.length === 1 && argv[0] === "--status") {
   const guard = [await describeGuard(bounds), ...("memoryWaitMs" in bounds ? [describeMemory()] : [])].join(", ")
   reapStaleSlots(dir)
   console.log([`queue ${dir}, ${guard}`, ...describeQueue(dir)].join("\n"))
-  process.exit(0)
+  await endWith(0)
 }
 
 /** Prints how much of the front suite the merge of the working tree waits for, and gives the exit code: 0 its first part, 3 all of it. */
@@ -205,7 +207,7 @@ function whichParts(base) {
   else console.log(`heavy: FRONT SUITE, WHOLE: the merge waits for the stress tests too, so run the suite of ${SPLIT_PACKAGE} whole, without --part.\n${reasons.map((reason) => `  ${reason}`).join("\n")}`)
   return reasons.length === 0 ? 0 : 3
 }
-if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))
+if (argv[0] === "--parts" && argv.length <= 2) await endWith(whichParts(argv[1] ?? "main"))
 
 const { kind, train: asksFirst, fresh, wide, command, stress } = parse(argv)
 
@@ -254,13 +256,13 @@ function commandOfSuite() {
 }
 
 /** The key of this suite now. Ends this process, which frees its slot, when a green record answers for it. */
-function lookUp() {
+async function lookUp() {
   if (records === null) return null
   const suite = suiteKey(command)
   const record = everyFile || suite.key === undefined ? null : readRecord(records, suite.key)
   if (record === null) return suite
   console.log(`heavy: REUSED ${describeRecord(record)}. Nothing was run; --fresh runs it.`)
-  process.exit(0)
+  await endWith(0)
 }
 
 /** This run, in its marks on the records. */
@@ -288,23 +290,26 @@ function keep(suite, startedAt, exitCode, output) {
 }
 
 /** Ends this process, which frees its slot, when a run could not write its temporary files. */
-function requireRoom() {
+async function requireRoom() {
   const short = noRoom()
-  if (short !== null) fail(NO_ROOM, short)
+  if (short === null) return
+  console.error(`heavy: ${short}`)
+  await endWith(NO_ROOM)
 }
 
-const before = lookUp()
+const before = await lookUp()
 if (before !== null && !everyFile) {
   console.error(`heavy: nothing to reuse: ${before.unknown ?? `no green record for key ${before.key.slice(0, 16)} (command, code, packages, tools, machine and environment)`}`)
 }
 
-requireRoom()
+await requireRoom()
 
 let child
 let interrupted = null // the signal from outside, once there was one
+let ended = false // the command has ended and the slot is free: only the reader of the output is waited for
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
-    if (child === undefined) process.exit(128 + os.constants.signals[signal]) // still waiting: the exit handler removes the ticket
+    if (child === undefined || ended) process.exit(128 + os.constants.signals[signal]) // still waiting, or nothing runs any more: the exit handler removes the ticket
     interrupted = signal
     try {
       process.kill(-child.pid, signal)
@@ -386,6 +391,8 @@ async function queueAndRun(again) {
     signals: false,
     ...startGuard(kind, train),
     settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
+    leftMs: knob("TSL_HEAVY_LEFT_MS", undefined),
+    nameHoldersMs: knob("TSL_HEAVY_NAME_HOLDERS_MS", undefined),
     pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
     owner: { label: `${command.join(" ")} in ${process.cwd()}`, ...(wide && train ? { mayTake: WIDE_MEMORY } : {}) },
     log: (message) => console.error(`heavy: ${message}`),
@@ -394,8 +401,8 @@ async function queueAndRun(again) {
   const startedAt = Date.now()
   const head = headNow()
   if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
-  const suite = lookUp()
-  requireRoom()
+  const suite = await lookUp()
+  await requireRoom()
   const plain = commandOfSuite()
   // The script sets the variables itself, after it has made the keys of the records.
   const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
@@ -411,6 +418,7 @@ async function queueAndRun(again) {
   const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
   const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train) })
   console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
+  if (scope !== null) slot.update({ unit: scope.unit }) // before the command starts: whoever finds this run killed has the name
   const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
   const running = spawn(program, programArguments, { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
   let output = ""
@@ -420,11 +428,13 @@ async function queueAndRun(again) {
   })
   running.on("error", (error) => {
     slot.release()
-    fail(127, `cannot start "${command[0]}": ${error.message}`)
+    ended = true
+    console.error(`heavy: cannot start "${command[0]}": ${error.message}`)
+    void endWith(127)
   })
   if (running.pid !== undefined) {
     child = running
-    const stopWatchdog = watchdog(running.pid)
+    const stopWatchdog = watchdog(running.pid, scope?.unit)
     let death = null // `{ peak }` of a run that died of its memory
     const stopWatch = scope !== null ? () => {} : watchTree(running.pid, { limit, over: (seen) => {
       death = { peak: seen }
@@ -462,7 +472,8 @@ async function queueAndRun(again) {
         console.error(`heavy: ${describeDeath({ limit, peak: death.peak, live: liveFiles(live) })}`)
         if (suite !== null) keep(suite, startedAt, OUT_OF_MEMORY, output)
         slot.release()
-        process.exit(OUT_OF_MEMORY)
+        ended = true
+        await endWith(OUT_OF_MEMORY)
       }
       if (suite !== null) {
         // What the suite left running may hold the pipe open: its last lines are already on the way.
@@ -470,6 +481,8 @@ async function queueAndRun(again) {
         if (signal === null && !interrupted) keep(suite, startedAt, status, output)
       }
       slot.release()
+      ended = true
+      await outputTaken()
       // Told to end for a landing, and then from outside too: 0 would say that the suite is green.
       if (signal === null) process.exit(told && status === 0 ? 128 + os.constants.signals[interrupted] : status)
       process.removeAllListeners(signal)

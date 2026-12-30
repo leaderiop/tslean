@@ -375,23 +375,29 @@ describe("the stop of a worker's process group (D-20 decision 1)", () => {
     const controller = new AbortController()
     const stops: number[] = []
     const running = spawnWorker(process.execPath, ["-e", LINGER, pidFile], { signal: controller.signal, stop: (pid: number, options: Json) => (stops.push(pid), stopWorker(pid, { ...options, grace: 2000 })) })
-    const written = () => existsSync(pidFile) && readFileSync(pidFile, "utf8").endsWith("\n") // The file is there before its text (T-P6-641).
-    for (let i = 0; i < 600 && !written(); i++) await pause(50)
-    const grandchild = Number(readFileSync(pidFile, "utf8"))
-    expect(alive(grandchild)).toBe(true)
-    // The worker is the grandchild's parent (cleaned up below whatever happens).
-    const stat = readFileSync(`/proc/${grandchild}/stat`, "utf8")
-    const worker = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
-    controller.abort(new Error("over budget"))
-    // Bounded: a stop that missed the worker would leave it running for ever.
-    const status = await Promise.race([running, pause(10_000).then(() => "still running")])
+    const pids: number[] = []
+    // Whatever fails from here on, the worker does not go on: it has a group of its own, and one that was left ran for 26 hours (T-P6-723).
     try {
+      const written = () => existsSync(pidFile) && readFileSync(pidFile, "utf8").endsWith("\n") // The file is there before its text (T-P6-641).
+      for (let i = 0; i < 400 && !written(); i++) await pause(50) // Shorter than the limit of the row, which would leave no time for what follows.
+      const grandchild = Number(readFileSync(pidFile, "utf8"))
+      pids.push(grandchild)
+      expect(alive(grandchild)).toBe(true)
+      // The worker is the grandchild's parent.
+      const stat = readFileSync(`/proc/${grandchild}/stat`, "utf8")
+      const worker = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
+      pids.push(worker)
+      controller.abort(new Error("over budget"))
+      // Bounded: a stop that missed the worker would leave it running for ever.
+      const status = await Promise.race([running, pause(5000).then(() => "still running")])
       expect(status).toBe("aborted")
       expect(stops).toEqual([worker])
       for (let i = 0; i < 40 && alive(grandchild); i++) await pause(50)
       expect(alive(grandchild)).toBe(false)
     } finally {
-      for (const pid of [worker, grandchild]) {
+      controller.abort(new Error("the row has ended"))
+      await Promise.race([running, pause(3000)])
+      for (const pid of pids) {
         try {
           process.kill(pid, "SIGKILL")
         } catch {

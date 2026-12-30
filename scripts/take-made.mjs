@@ -9,6 +9,7 @@
  *
  * Exit codes: 0 taken, 1 there is nothing to take, 2 usage.
  */
+import "./lib/handed-over.mjs"
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { clearLeft, leftFiles, leftFolder } from "./lib/left-files.mjs"

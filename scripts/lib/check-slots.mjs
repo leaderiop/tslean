@@ -38,6 +38,7 @@
  *
  * An owner that recorded the process group of its command (`group`) is dead only
  * when that group is gone too: the machine is still busy while the command runs.
+ * One that recorded the scope of its command (`unit`) leaves nothing behind when it is killed (T-P6-723, `scopeLeftBy`).
  *
  * What takes memory without a place here says so in a note `beside-<pid>-<rand>` (`noteBeside`, T-P6-733). It holds no place and waits for nothing.
  */
@@ -410,6 +411,62 @@ function processProvablyDead(owner) {
   return isZombie(owner.pid)
 }
 
+/** The scope that `scoped` made for the command of a queued run, with the number of that `heavy.mjs` in its name. */
+const UNIT_NAME = /^tsl-(?:low|run)-(\d+)-[0-9a-f]{8}\.scope$/
+
+/**
+ * The scope that a run which was killed has left, or null (T-P6-723). It is ended, so nothing here may be a guess: the record names it, with the number of its own `heavy.mjs`, and no
+ * process has that number now but perhaps the killed one, which nobody has collected. A number that another process has now is a doubt.
+ */
+export function scopeLeftBy(owner) {
+  if (owner === null || typeof owner !== "object" || owner.host !== os.hostname() || typeof owner.procStart !== "string" || typeof owner.unit !== "string") return null
+  if (!Number.isInteger(owner.pid) || Number(UNIT_NAME.exec(owner.unit)?.[1]) !== owner.pid) return null
+  return !pidAlive(owner.pid) || (isZombie(owner.pid) && processStart(owner.pid) === owner.procStart) ? owner.unit : null
+}
+
+/** Ends that scope. Whatever is stopped in it ends too. */
+function endScopeLeftBy(owner) {
+  const unit = scopeLeftBy(owner)
+  if (unit !== null) spawnSync("systemctl", ["--user", "kill", "--signal=SIGKILL", unit], { stdio: "ignore", timeout: 10_000 })
+  return unit
+}
+
+/** How long the watchdog of a killed `heavy.mjs` has to end the run (it sends SIGKILL after 10 s) before a run that waits does it. */
+const LEFT_MS = 20_000
+/** After this time a run that waits says what holds the slots. */
+const NAME_HOLDERS_MS = 60_000
+
+/** The processes of a queued run: those of the group of its command, and those in its scope. Null when `ps` does not say. */
+function processesOf(owner) {
+  const { status, stdout } = spawnSync("ps", ["-eo", "pid=,pgid=,stat="], { encoding: "utf8", maxBuffer: 1 << 26 })
+  if (status !== 0) return null
+  const inScope = (pid) => {
+    if (typeof owner.unit !== "string") return false
+    try {
+      return readFileSync(`/proc/${pid}/cgroup`, "utf8").includes(`/${owner.unit}`)
+    } catch {
+      return false // it has ended
+    }
+  }
+  return stdout.trim().split("\n").map((line) => line.trim().split(/\s+/)).filter(([pid, group]) => Number(group) === owner.group || inScope(pid)).map(([pid, , state]) => ({ pid: Number(pid), state: state[0] }))
+}
+
+const STATES = { R: "running", S: "sleeping", D: "waiting for the disk", T: "stopped", t: "stopped by a tracer", Z: "ended, not collected", I: "idle" }
+
+/** Which run holds the slot `name` and what its processes do, for one that waits; of a run that was killed, also how the slot gets free. */
+export function describeHolder(name, owner) {
+  if (owner === null) return `${name}: its record cannot be read, so it counts as live. When no run of it is left: rm -r of that folder`
+  const processes = processesOf(owner)
+  const states = new Map()
+  for (const { state } of processes ?? []) states.set(state, (states.get(state) ?? 0) + 1)
+  const counted = processes === null ? "its processes could not be read" : processes.length === 0 ? "no process of its command" : [...states].map(([state, count]) => `${count} ${STATES[state] ?? `in state ${state}`}`).join(", ")
+  const said = `${name}: ${describeOwner(owner)}: ${counted}`
+  if (!processProvablyDead(owner)) return said
+  if (scopeLeftBy(owner) !== null) return `${said}. Its heavy.mjs was killed; what is left is ended after ${LEFT_MS / 1000} s`
+  const left = (processes ?? []).map(({ pid }) => pid)
+  return `${said}. Its heavy.mjs is gone and its record names no scope that surely is its own, so nothing is ended here. To free the slot, look at these processes and end them: ${left.join(" ") || "none found"}`
+}
+
 function readOwner(dir) {
   try {
     const owner = JSON.parse(readFileSync(path.join(dir, "owner.json"), "utf8"))
@@ -453,6 +510,7 @@ export function reapSlot(dir, name, judged = readOwner(path.join(dir, name))) {
   }
   const recheck = readOwner(claimed)
   if (recheck !== null && recheck.token === judged.token && ownerProvablyDead(recheck)) {
+    endScopeLeftBy(recheck) // a process with a group of its own is in no group that was looked at
     rmSync(claimed, { recursive: true, force: true })
     return true
   }
@@ -716,7 +774,8 @@ export class SlotTimeoutError extends Error {}
  * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
  * With `generator: true` too it waits for no suite of a task and no landing, only for another generator, and a suite of a task gives way to it (T-P6-662).
  * `since` is when the run came to the queue first, if it was there before (a suite that gave way): its place and its waiting time count from then.
- * `slot.update(fields)` adds fields to the owner record (the process group of the command).
+ * `slot.update(fields)` adds fields to the owner record (the process group of the command, and its scope).
+ * While it waits it ends the scope of a run whose `heavy.mjs` was killed `leftMs` ago or longer, and after `nameHoldersMs` it says what holds the slots (T-P6-723).
  */
 export async function acquireSlot(opts = {}) {
   const dir = opts.dir ?? defaultSlotDir()
@@ -885,6 +944,22 @@ export async function acquireSlot(opts = {}) {
   held = { pending: true }
 
   let lastLog = 0
+  let named = false
+  const killedSince = new Map() // the token of a run that was killed: since when this one knows it
+  /** Ends what killed runs have left once their watchdogs have had their time. */
+  const endLeftScopes = () => {
+    for (const name of occupants(dir)) {
+      const left = readOwner(path.join(dir, name))
+      if (scopeLeftBy(left) === null) continue
+      const since = killedSince.get(left.token) ?? performance.now()
+      killedSince.set(left.token, since)
+      if (performance.now() - since < (opts.leftMs ?? LEFT_MS)) continue
+      const unit = endScopeLeftBy(left)
+      if (unit === null) continue
+      killedSince.set(left.token, performance.now())
+      log(`${name}: its heavy.mjs (pid ${left.pid}) was killed and its command went on: ended ${unit}`)
+    }
+  }
   try {
     if (kind !== null) {
       const ticket = path.join(dir, `wait-${unique()}`)
@@ -893,6 +968,7 @@ export async function acquireSlot(opts = {}) {
     }
     for (;;) {
       reapStaleSlots(dir)
+      endLeftScopes()
       let reason = null
       if (kind === null) {
         // One that stands back leaves the others all their places, as in the queue.
@@ -915,6 +991,10 @@ export async function acquireSlot(opts = {}) {
       if (Date.now() - lastLog > 30_000) {
         lastLog = Date.now()
         log(`waiting for a check slot (${total}; held by ${describeHolders()})`)
+      }
+      if (!named && Date.now() - waitStart >= (opts.nameHoldersMs ?? NAME_HOLDERS_MS)) {
+        named = true
+        for (const name of occupants(dir)) log(describeHolder(name, readOwner(path.join(dir, name))))
       }
       const poll = opts.pollMs ?? 200
       await sleep(poll + Math.floor(Math.random() * (poll / 2)))

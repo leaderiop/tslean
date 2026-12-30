@@ -1,5 +1,6 @@
 // DoD 10 — subset rules <-> extractor diagnostics bidirectionality (MOD-EL-002 R-4).
 // Heitmeyer discipline: the rule document and the mechanism cannot drift.
+import "../../scripts/lib/handed-over.mjs";
 import fs from "node:fs";
 
 const DOC = "spec/subset/002-supported-subset-v1.md";

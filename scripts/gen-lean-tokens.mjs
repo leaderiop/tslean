@@ -10,6 +10,7 @@
 // UTF-16 code units and the file carries no timestamp. The table also has the
 // words that are no token and that a parser reads as syntax at one of the
 // places where a name is written (`let rec`; T-P6-276).
+import "./lib/handed-over.mjs"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"

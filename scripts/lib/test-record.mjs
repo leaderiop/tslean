@@ -524,7 +524,7 @@ function sharedSettings(tree) {
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
   return partsText({
-    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c", "noted-extractions.mjs", "extraction-recorder.mjs"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
+    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "end-of-output.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c", "noted-extractions.mjs", "extraction-recorder.mjs"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
     packages: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
     tools: [process.versions, toolVersions(root, runEnvironment(env))],

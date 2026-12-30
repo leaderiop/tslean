@@ -16,6 +16,7 @@
  * that the front end imports, what TypeScript says after that is a consequence: every value that came from the module has the type `any`. Those
  * errors are counted and not compared (113 of them on 2026-12-28, 18 of which our own commits had changed within a day), and the tests are not run.
  */
+import "./lib/handed-over.mjs"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"

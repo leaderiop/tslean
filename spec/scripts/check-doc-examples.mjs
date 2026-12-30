@@ -6,6 +6,7 @@
 // at DP-1; recorded standing gap in spec/process/definitions-of-done.md.
 // ```ts fences are reference-only by convention and are not compiled
 // (qadi AGENTS §12 fence-language rule; the lesson of its CCR-QD-077).
+import "../../scripts/lib/handed-over.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

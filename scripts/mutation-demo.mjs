@@ -28,6 +28,7 @@
  *
  * Deterministic, regenerable: node scripts/mutation-demo.mjs
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"

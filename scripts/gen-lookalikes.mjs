@@ -9,6 +9,7 @@
 // one that it is confused with, decompose again. Lean has none of the tables for that, so all steps are done here,
 // character by character, with the Unicode data of the running Node. Hangul syllables are left out: Lean needs no
 // table of 11,172 rows for texts that differ only in how a syllable is composed.
+import "./lib/handed-over.mjs"
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 

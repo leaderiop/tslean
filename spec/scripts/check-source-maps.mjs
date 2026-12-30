@@ -1,5 +1,6 @@
 // DoD 14 — source-map traceability (DP-M06): every committed map regenerates
 // byte-identically, and every gated theorem's proofSpan resolves in its proof file.
+import "../../scripts/lib/handed-over.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 

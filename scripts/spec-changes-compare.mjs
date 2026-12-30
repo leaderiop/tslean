@@ -6,6 +6,7 @@
  * the header rows of each document are in spec/changes/before-records.md; the rest of each document is as it was, but for one line in their place; each
  * row of the fixtures is in one file of fixtures/provenance/, and the rest of fixtures/README.md is as it was, but for one line. Exit code 1 for a difference.
  */
+import "./lib/handed-over.mjs"
 import { execFileSync } from "node:child_process"
 
 const [before, after] = process.argv.slice(2)

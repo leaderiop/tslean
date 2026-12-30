@@ -24,6 +24,7 @@
  * Usage: node scripts/qadi-census.mjs [--out <dir>]
  *   env: QADI_ROOT (default ../qadi), QADI_PIN (default scripts/qadi-pin.json), QADI_SRC (explicit mode)
  */
+import "./lib/handed-over.mjs"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
