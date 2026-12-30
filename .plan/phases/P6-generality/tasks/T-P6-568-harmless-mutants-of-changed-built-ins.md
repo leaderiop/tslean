@@ -3,7 +3,7 @@ id: T-P6-568
 title: "The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-29T17:29Z
 size: S
@@ -90,8 +90,20 @@ T-P6-490 has 302 mutants by hand. The 248 that can let a false result through ar
 - x-module, extract.ts: `ofBuiltIns.filter((assumption) => assumption.span.file === module.path)` becomes `ofBuiltIns`
 
 ## Acceptance criteria
-- [ ] Each of the 54 is killed or has its reason here
+- [x] Each of the 54 is killed or has its reason here
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T12:07Z · obj-O5 · claimed → review
+- **Run:** 24 of the 54 apply to the code of today and ask a question of their own. 20 are killed as they are; the four that lived:
+  - `n-write-real`: a row, `{ const Math: any = {}; Math.f = any }` beside a write to a `Date` (a `Math` of the program brings no code to a built-in).
+  - `foreign-dropped`: a row, `any(Number)` as a statement, and the same with the result kept, which is refused.
+  - `n-global-side` and `n-bytype-named`: the two conditions are gone from `built-in-writes.ts`. Without them the rule can only record more writes, and none of the rows sees a difference. A constructor or an instance that is written to is asked by its static side at the same place anyway.
+- **No longer there** (19), since 389b96121 or later: g-packages, g-new-only, g-receiving-real, g-rec-side, g-rec-name, p-declared, p-other, p-here, p-require-here, p-load-own, p-export-type, p-export-from, p-export-local, d-null; the condition of n-proto-side; global-write-side is n-global-side now; n-takes-member, n-mi-builds and u-order were written anew, and the first two of them ran in the new form.
+- **Not run, the same question as another one:** v-base-class, v-this, v-held-own (v-new); whole-gets-escaped (whole-gets-real); n-write-escaped, n-readout-open (readout-open), n-script-init2 (stored-empty), n-global-first, n-global-name (n-global-side, whose condition is gone).
+- **Not run, for they change a text or an order:** escape-first, mi-message, msg-from, u-order. **Only the time:** c-value-seen.
+- None lets a false result through.
+- **Checks:** `changed-built-in`, its table, `missing-answers`, `same-node-guard` and the `lower-panic` files: 1922 of 1922; the two new mutants' rows kill them; `record-tsir --check` and the static steps: see the message to the reviewer.
+- **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
