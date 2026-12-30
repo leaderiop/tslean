@@ -3,7 +3,7 @@ id: T-P6-706
 title: "Every run of ours has a limit on its memory, and says so when it reaches it"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T14:37Z
 size: M
@@ -72,3 +72,11 @@ On top of T-P6-703, which changes the same function (`mayStepAside`). T-P6-703 d
 ### 2026-12-30T14:37Z · obj-O7-rev-421 · filed and claimed
 - **Cause:** read in the kernel log and the journal of the user, and confirmed by the owner of the run, who sent the command.
 - **Next:** build on `tsl/T-P6-703`.
+
+### 2026-12-30T15:04Z · obj-O7-rev-421 · claimed → review
+- **Did:** `limitHere` in `scripts/lib/memory-scope.mjs` takes the place of `stepAside`: it moves a process into a scope with a limit and no swap, unless it has a limit. The global setup of vitest and `scripts/lib/memory-limit.mjs` (one line in 9 scripts) call it. `scripts/low.mjs` starts anything else.
+- **Says so:** a small shell in the scope waits for the end of the process and reads what the kernel counted, so the line comes also when the kernel ended the process itself.
+- **Checks:** `tests/memory-scope.test.ts`, 77 rows with real scopes, among them one for each way to reach a limit. 42 neighbouring test files below a gate process, 1,563 rows: 18 were red, for the census scripts and the list of source rows; repaired, and the 6 files concerned run again, 387 rows green. A real run of one test file got 8 GiB, no swap, and kept its weight of 20.
+- **Records:** the record of a test file measured by hand names the same paths as on T-P6-703, and the two new scripts, which that test reads.
+- **Not done:** the deliberate mistakes. The automatic check of the session blocked that run, since it takes the limits out of the code, and it was not tried in another way.
+- **Changes for others:** a run in a scope with a weight alone now leaves it for one with a limit. A plain `vitest run` below a gate has a limit too, of 8 to 16 GiB: read in the first landing whether one reaches it.
