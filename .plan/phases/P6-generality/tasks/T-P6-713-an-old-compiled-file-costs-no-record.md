@@ -3,7 +3,7 @@ id: T-P6-713
 title: "About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T16:00Z
 size: S
@@ -82,3 +82,14 @@ A green run of a test file that starts `ts-lean verify` leaves a record with a k
 - **The step itself, run in the repository** (`run-check.mjs --step 80-old-compiled-files`), with one line added to `lean/TsLean/Tests/Array.lean` after it was compiled, and `TsLean.Tests.GridDateZones` left half built by a build that I ended. Lake's answer had 109 repeated messages and two modules to build. The step removed these two, `TsLean.Tests.Array` and `TsLean.Tests.GridDateZones`, and nothing else; 1.8 s. On the tree before that, with nothing old, it removed nothing, 1.3 s.
 - **Checked:** `old-compiled`, 22 rows, and the types of the packages, before the rebase. The rebase onto the round of place 1 (7a25e493d) changed none of the four commits. Not run after it: any test. The reviewer runs the static steps.
 - **The second criterion** is looked at by obj-O3 in the first full check of main after the landing: the line "not made from the sources" must be gone from the reasons that `test-reuse` prints, or each file is named here with its reason.
+
+### 2026-12-30T17:27Z · obj-O1-rev-430 · review → done (head 63babedcc)
+- **Did:** read the whole change in three rounds (42e4c0edb, ec9954ec0, a0e2c8bb2) and its move onto 7a25e493d, where `git range-diff` calls the four commits equal. Four findings at 42e4c0edb (it deleted through links, took no lock, removed before an odd answer of Lake was refused, and knew the sources by hand) and one at ec9954ec0 (a repeated warning made the step red) are repaired.
+- **Acceptance:** the first and the third criterion are met. The second one, a full check of main, can only be looked at after the landing; obj-O3 does that, by the author's entry. It stays unticked. Whole suites: in the gate.
+- **Probes:** in temporary Lake packages, on a0e2c8bb2. A link at `.lake`, at `.lake/build` or at `ir/A`: it throws, and the other package keeps every file. A build that holds the lock: it waits, then removes nothing. A killed Lake, exit 1, a lakefile that cannot be read: it throws, nothing is removed. Another source folder, all up to date: nothing is removed. An old module beside an up-to-date one with a warning, a long warning, an `#eval`, or an `#eval` that prints a line like Lake's own: the old module and its importer go, the other stays.
+- **Commands:** on 63babedcc, in the low slice: `npx vitest run --maxWorkers=2` on `old-compiled`, `vitest-projects`, `mutation-scope`, `check-steps-fail`, `lean-files-are-built`, `pipe-11-lean-run`, `gate-table`, `gate-readers`, `import-layers-translate` and `source-rows-guard`: 10 files, 240 passed. The static steps by `scripts/run-check.mjs --step`: the partial run passed.
+- **By the author, not repeated by me:** the run of the step in the repository with an old and a half-built module; I read its output: both removed, nothing else.
+- **Not run by me:** a whole suite, a gate, `pnpm check`, mutants. The author planted none either.
+- **Limits:** the saving in a full check of main is an estimate until the second criterion is looked at.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 63babedcc, and a move of it for which `git range-diff` shows equal patches. Its base 7a25e493d was not on main yet when this was written.
