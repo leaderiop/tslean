@@ -3,9 +3,9 @@ id: T-P6-721
 title: "An eval whose text only reads a name does not refuse the functions of its file"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-30T20:22Z
 size: S
 priority: normal
 depends_on: [T-P6-682]
@@ -13,11 +13,13 @@ human_gate: null
 touches:
   - "packages/front/src/lower/written-names.ts"
   - "packages/front/test/written-name.test.ts"
+  - "packages/front/test/exports-object.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-721.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-721
 ---
 
 # T-P6-721 — An eval that only reads
@@ -46,3 +48,6 @@ Since T-P6-682 (`TSL-E253`) a direct `eval` makes the name of each function and 
 - [ ] The specification of `TSL-E253` says which texts are exempt, and why.
 
 ## Log
+
+### 2026-12-30T20:22Z · obj-O9 · todo → claimed
+- Branch `tsl/T-P6-721`. The first trials were made on 2026-12-30 beside T-P6-682, so the branch has commits already.
