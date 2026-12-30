@@ -3,7 +3,7 @@ id: T-P6-729
 title: "A check says before it runs anything that its installed packages are not those of a fresh installation; a gate and main's check stop there"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T20:29Z
 size: S
@@ -42,6 +42,16 @@ No check runs for long on installed packages that make every record of the other
 5. No script that is in every key changes, so no record ends.
 
 ## Acceptance
-- [ ] Rows for: the same value; another value in a tree updated in place, also when other old trees share it; no fresh one known yet; a fresh one that differs; a copied tree; a landing and main's check stop, a run by hand goes on.
-- [ ] On this machine: a tree with the old value of `tsl-sentinel` is named, a fresh one is not.
+- [x] Rows for: the same value; another value in a tree updated in place, also when other old trees share it; no fresh one known yet; a fresh one that differs; a copied tree; a landing and main's check stop, a run by hand goes on.
+- [x] On this machine: a tree with the old value of `tsl-sentinel` is named, a fresh one is not.
 - [ ] `pnpm check` exits 0
+
+## Handoff log
+- 2026-12-30 (a091-successor-2, obj-O3): to review, code at 36c47af67.
+  - `withoutTools` of `scripts/lib/required-tools.mjs`, which the gate, the gate for several branches, `run-check.mjs` and `test-record.mjs` ask before anything else, starts `scripts/same-installation.mjs`. So none of those four files changes, and none that is in every key.
+  - The notes stand in `~/.cache/tslean/installations/<lock file and package.json files>/<worktree>.json`. Cost: 0.6 s for each such command.
+  - Who stops: `mayGoFirst` of `scripts/lib/memory-scope.mjs`, a gate that judges a whole change and what the sentinel starts. The row that a run by hand goes on asks `ending` directly, since the test itself may run below a gate.
+  - Not found by it: old packages while no fresh installation for this lock file has asked yet. The first gate or check of a fresh tree ends that.
+  - Run by me on 36c47af67: static-steps, source-readers, both test files (18 rows), `check-gate-readers.mjs --any --since 0`, step 61: green. Before that the new file was red alone three times: its rows took the calendar, which that run moves; they take the time of the files now.
+  - On this machine: `tsl-O1-loaders-mut` is named; `tsl-O3-713` and `tsl-landing-1` are not.
+  - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate, a full check (left to the sentinel, §9.2).
