@@ -1,33 +1,41 @@
 ---
 id: T-P6-720
-title: "The second run that proves a list of declared inputs does not hold up a landing"
+title: "The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T18:26Z
 size: S
 priority: normal
-depends_on: [T-P6-719]
+depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/noted-extractions.mjs"
+  - "scripts/lib/extraction-recorder.mjs"
+  - "scripts/lib/asked-again.mjs"
   - "scripts/lib/declared-inputs.mjs"
-  - "scripts/lib/test-reuse.mjs"
-  - "scripts/run-check.mjs"
+  - "scripts/lib/front-doors.mjs"
+  - "scripts/lib/test-record.mjs"
+  - "scripts/check-extract-callers.mjs"
   - "tests/declared-inputs.test.ts"
-  - "tests/test-reuse.test.ts"
+  - "tests/noted-extractions.test.ts"
+  - "tests/test-record.test.ts"
+  - "tests/tests-of-packages.test.ts"
 kpis: []
 adrs: []
 evidence: []
 ccr: null
 ---
 
-# T-P6-720 — The proof of a list does not hold up a landing
+# T-P6-720 — The lists of declared inputs are shorter
 
 > **Filed 2026-12-30T18:20Z under PROTOCOL §16** (O7) from the study of script-tests that the coordinator ordered.
 
 ## Goal
-A landing waits for one green run of each script test. The second run, which only proves that a hand-written list of inputs is complete, is made by the check of main.
+A change of `packages/front` or `packages/tsir` runs none of the tests of our own tools that do not read them. Before, it ran all thirteen files with a list by hand, twice each.
+
+**Decided by the coordinator on 2026-12-30:** the second run stays in every landing, and no proof is kept by content. The sections about both below are the study that led to it.
 
 ## Why
 Measured in the gate of landing place 1 of 2026-12-30 (7a25e493d; every file ran, as the settings had changed): 1,747 s on the clock, 4,640 s of processor time, 7.8 of 40 GiB of memory. It is the longest suite of that gate.
@@ -69,11 +77,12 @@ The second run is made only when the list, the test file or something it loads h
 Where the list and the shared part both stand, neither run is made. That saves more than leaving out the second one, and takes no proof away: the second run itself shows whether the shorter list is complete.
 
 ## Scope
-1. In a landing a declared file runs once, in the view with the spoiled files. Its record has no key and says why.
-2. The check of main makes both runs, as now.
-3. The output names the second run and its time, which it hides today.
+1. `askAgain` leaves `noted-extractions.mjs` for a module that only its own test loads.
+2. What makes the notes leaves it too; a run loads that by its path. What reads them imports nothing of our packages.
+3. It ends every record, so it lands in a round that ends them all.
 
 ## Acceptance criteria
-- [ ] A row: a landing makes one run, and its record is not reused.
-- [ ] A row: the check of main makes both, and an incomplete list is still red there.
-- [ ] Clock and processor time of the suite before and after.
+- [ ] Both runs of every declared file are green with the shorter lists.
+- [ ] A row: no list holds a source of the front end or of tsir, but for the files that need them, each named with its reason.
+- [ ] A change of the front end still runs `tests/noted-extractions.test.ts` (T-P6-643), and the guards that name the old module name the new ones.
+
