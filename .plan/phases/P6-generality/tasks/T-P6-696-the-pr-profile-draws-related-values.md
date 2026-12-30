@@ -12,6 +12,7 @@ depends_on: [T-P6-458]
 human_gate: null
 ccr: CCR-EL-694
 touches:
+  - "scripts/lib/gate-rules.mjs"
   - ".reports/tsl/census/generality/against-node.md"
   - ".reports/tsl/census/generality/census.json"
   - ".reports/tsl/census/generality/report.md"
