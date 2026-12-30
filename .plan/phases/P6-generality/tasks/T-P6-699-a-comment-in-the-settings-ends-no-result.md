@@ -41,7 +41,7 @@ Since 2026-12-24, 279 commits touched `vitest.config.ts`, `check-profile.mjs` or
 Not taken: a key of the settings computed for each file from the loaded configuration. It has to say what functions and plugins are (the sequencer, the tags, the watch triggers), and what it does not see would keep a result that is wrong. Of the 9 changes in code, those looked at concern all files or all but the scenarios.
 
 ## Instructions
-1. `settingsText` leaves out a line that is a comment from end to end: `withoutComments` finds nothing else in it, and it begins as a comment does. A comment behind code still counts, and so does everything that is not understood.
+1. `settingsText` leaves out a line that holds nothing but comments. The parser that vitest brings with it says what a comment is, so a line of a template or of a string counts. So does a comment behind code, one for a tool (it begins with `@` or `#`), and the whole of a text that does not parse.
 2. The view of a declared test file is made from the same text, so it sees what its key holds.
 
 ## Acceptance criteria
