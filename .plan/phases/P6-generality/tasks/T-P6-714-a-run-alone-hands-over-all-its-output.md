@@ -29,6 +29,7 @@ touches:
   - "scripts/tsl-census.mjs"
   - "scripts/lib/step-child.mjs"
   - "scripts/lib/handed-over.mjs"
+  - "scripts/low.mjs"
   - "tests/handed-over.test.ts"
   - "scripts/lib/record-key.mjs"
   - "scripts/check-steps/14-determinism.mjs"
