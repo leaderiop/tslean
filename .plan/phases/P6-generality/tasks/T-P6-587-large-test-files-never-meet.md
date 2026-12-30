@@ -24,6 +24,8 @@ touches:
   - "scripts/lib/file-memory.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "tests/gate-table.test.ts"
+  - "tests/gates-on-the-repository.test.ts"
+  - "packages/smt/test/support/solver-bound.ts"
 kpis: []
 adrs: []
 evidence: []
