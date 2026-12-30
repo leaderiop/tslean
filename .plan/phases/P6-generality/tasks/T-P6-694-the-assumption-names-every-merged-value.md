@@ -18,6 +18,8 @@ touches:
   - "packages/front/test/function-parameter-determinism.test.ts"
   - "packages/cli/test/merged-values.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
   - "spec/components/013-tsl-report.md"

@@ -8,7 +8,7 @@ owner: obj-O1
 claimed_at: 2026-12-30T01:19Z
 size: L
 priority: critical-path
-depends_on: [T-P6-293]
+depends_on: [T-P6-293, T-P6-694]
 human_gate: null
 touches:
   - "lean/TsLean/Num.lean"
