@@ -1,7 +1,7 @@
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "./tsapi.ts"
 import { SyntaxKind, certain, isEsLibraryPath, isTypeNode } from "./tsapi.ts"
-import { isDeclaredName, isFunctionLike, outermost } from "./lower/syntax-shape.ts"
+import { isAssignmentTarget, isDeclaredName, isFunctionLike, outermost, strip } from "./lower/syntax-shape.ts"
 import { isWritten } from "./lower/written-names.ts"
 
 /**
@@ -25,7 +25,7 @@ export interface SharedName {
   readonly also?: string
 }
 
-type Children = Node & { readonly name?: Node; readonly modifiers?: readonly Node[]; readonly token?: SyntaxKind; readonly text?: string; forEachChild(visit: (child: Node) => void): void }
+type Children = Node & { readonly name?: Node; readonly propertyName?: Node; readonly modifiers?: readonly Node[]; readonly token?: SyntaxKind; readonly text?: string; forEachChild(visit: (child: Node) => void): void }
 const seen = (node: Node): Children => node as Children
 
 /** What declares a name that has a value. A class and an enum are a type too. */
@@ -110,10 +110,12 @@ const NAMED_SCRIPTS = 5
 const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["globalThis", "window", "self", "global"])
 /** They stand for a value, and no declaration says so. */
 const WITHOUT_DECLARATION: ReadonlySet<string> = new Set(["undefined", "arguments"])
-/** The library of the language, without that of a page. */
-const isOfTheLanguage = (path: string): boolean => isEsLibraryPath(path) && !/[\\/]lib\.(?:dom|webworker|scripthost)\b[^\\/]*$/i.test(path)
+/** The library of a page, and that of the language. */
+const isOfThePage = (path: string): boolean => isEsLibraryPath(path) && /[\\/]lib\.(?:dom|webworker|scripthost)\b[^\\/]*$/i.test(path)
+const isOfTheLanguage = (path: string): boolean => isEsLibraryPath(path) && !isOfThePage(path)
 
 interface Access {
+  readonly expression: Node
   readonly argumentExpression?: Node
 }
 
@@ -130,7 +132,8 @@ export interface ScriptFiles {
  * The files without import and export of which it matters that each is a module of its own, as Node loads it. A web page can load them as scripts, in
  * one scope, and then code can change what one of them declares, from another file or as a property of the global object. **The default is that it
  * matters.** It does not where there is one such file and every name that the program uses is its own, one that it imports, or one of the language that
- * does not give the global object and does not make code. What the program writes to an object that the source does not show is asked in
+ * does not give the global object and does not make code. A member that only a page has counts, whatever object it is read from, and so does each member
+ * of `any`: an event and an element lead to the global object. What the program writes to an object that the source does not show is asked in
  * {@link scriptFilesAssumption}.
  */
 export function scriptFiles(files: ReadonlyArray<SourceFile>, adapter: CheckerAdapter, shown: (path: string) => string): ScriptFiles {
@@ -146,7 +149,7 @@ function reachesGlobals(file: SourceFile, adapter: CheckerAdapter): boolean {
     // (`C` of `extends C` is a value, and the checker counts it as a type node.)
     const isValue = node.kind === SyntaxKind.ExpressionWithTypeArguments && seen(node.parent).token !== SyntaxKind.ImplementsKeyword
     if (found || (isTypeNode(node) && !isValue) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration) return
-    if (node.kind === SyntaxKind.ThisKeyword ? isGlobalThis(node, file) : node.kind === SyntaxKind.Identifier && isOpen(node, adapter)) found = true
+    if (node.kind === SyntaxKind.ThisKeyword ? isGlobalThis(node, file) : (node.kind === SyntaxKind.Identifier && isOpen(node, adapter)) || isMemberOfPage(node, adapter)) found = true
     else seen(node).forEachChild(visit)
   }
   visit(file)
@@ -163,6 +166,38 @@ function isOpen(node: Node, adapter: CheckerAdapter): boolean {
   if (GLOBAL_OBJECTS.has(text)) return !readsTheLanguage(node, adapter)
   if (text === "console") return accessOf(node) === undefined
   return !isDeclaredByTheLanguage(symbol, adapter)
+}
+/** `node` takes a member out of an object, and only the library of a page declares it, or the object is `any`. */
+function isMemberOfPage(node: Node, adapter: CheckerAdapter): boolean {
+  if (isAccess(node)) {
+    const object = strip((node as unknown as Access).expression)
+    // (What `console` has is harmless, and it stands in the library of a page.)
+    return seen(object).text !== "console" && isPageMember(object, nameOf(keyOf(node), node.kind === SyntaxKind.PropertyAccessExpression, adapter), adapter)
+  }
+  // `const { write } = document` and `({ write } = document)`
+  if (node.kind === SyntaxKind.BindingElement && node.parent.kind === SyntaxKind.ObjectBindingPattern) return isPageMember(node.parent, patternName(node, adapter), adapter)
+  if ((node.kind !== SyntaxKind.PropertyAssignment && node.kind !== SyntaxKind.ShorthandPropertyAssignment) || !isAssignmentTarget(node.parent)) return false
+  // What comes to a pattern inside another one, or to that of a loop, is not asked.
+  const { operatorToken, right } = outermost(node.parent).parent as unknown as { readonly operatorToken?: Node; readonly right?: Node }
+  return operatorToken === undefined || isPageMember(right!, patternName(node, adapter), adapter)
+}
+function patternName(element: Node, adapter: CheckerAdapter): string | undefined {
+  const name = seen(element).propertyName ?? seen(element).name!
+  return nameOf(name, name.kind === SyntaxKind.Identifier, adapter)
+}
+/** The text of a key, also where a constant holds it. */
+function nameOf(key: Node, isName: boolean, adapter: CheckerAdapter): string | undefined {
+  if (isName || key.kind === SyntaxKind.StringLiteral) return seen(key).text
+  const type = certain(() => adapter.typeAt(key.kind === SyntaxKind.ComputedPropertyName ? (key as unknown as Access).expression : key))
+  const value = type === undefined ? undefined : certain(() => adapter.literalValue(type))
+  return typeof value === "string" ? value : undefined
+}
+function isPageMember(object: Node, name: string | undefined, adapter: CheckerAdapter): boolean {
+  const type = certain(() => adapter.typeAt(object))
+  if (type === undefined || certain(() => adapter.typeFacts(type)).has("any") || certain(() => adapter.typeFacts(type)).has("error")) return true
+  const symbol = name === undefined ? undefined : certain(() => adapter.propertyNamed(adapter.nonNullable(type) ?? type, name))
+  const paths = symbol === undefined ? [] : certain(() => adapter.declarationPaths(symbol))
+  return paths.length > 0 && paths.every(isOfThePage)
 }
 const LABELS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement])
 const isOfTheProgram = (symbol: SymbolRef | undefined, adapter: CheckerAdapter): boolean =>

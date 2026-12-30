@@ -190,12 +190,15 @@ file. With two or more of them it always stands. With one it stands unless the s
 
 - every name that a running file uses is declared by the program, imported, or one of the language itself. A name of a page (`document`, `frames`,
   `setTimeout`) or one that the program only declares is none of these; reading a member of `console` is harmless;
+- no member is taken that only the library of a page declares, or that nothing declares because the object is `any`: an event or an element that a
+  function is given leads to the global object (`e.view`, `e.ownerDocument`);
 - `eval` and `Function` are not used, and `globalThis`, `window`, `self` and `global` only to read a name of the language (`globalThis.Math`);
 - `this` stands in a class, or in a function of a module that is no arrow function;
 - no object that the source does not show is written, except by a member name that the file does not declare, and no constructor is taken from such an
   object: it can make code of a text (the search of EL-COMP-007 §10).
 
-**Not covered:** code that is no part of the project, such as other scripts of the page or a package, can change the names of such a file as well. One
+**Not covered:** code that is no part of the project, such as other scripts of the page or a package, can change the names of such a file as well. So can a function, a class or an object with a setter that such code hands in, when it makes code of what it
+is given (`run("…")` with a parameter `run`). One
 file whose program passes the test above has no entry, and a page that loads it as a script beside such code is outside the claim. Load it as a module.
 The rule is `scriptFiles` in `packages/front/src/script-files.ts`; its test runs each form in Node and as scripts in one context.
 
