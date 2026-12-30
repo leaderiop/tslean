@@ -32,14 +32,14 @@ const BY_DEBUGGER = `${UNREAD_CODE}.debugger`
 const TAKES_A_TEXT: ReadonlySet<string> = new Set(["setTimeout", "setInterval", "setImmediate"])
 const TEXT = "a text that a timer can get in the place of a function"
 /** Names of a CommonJS file. `require` is judged where it is called, and `module-init.ts` finds one that is handed on. `undefined` and `arguments` are
- * declared by nobody. */
-const NO_HOST: ReadonlySet<string> = new Set(["require", "module", "exports", "__filename", "__dirname", "undefined", "arguments", "globalThis"])
+ * declared by nobody, and `NaN` and `Infinity` are numbers. */
+const NO_HOST: ReadonlySet<string> = new Set(["require", "module", "exports", "__filename", "__dirname", "undefined", "arguments", "NaN", "Infinity", "globalThis"])
 
 interface ImportView {
   readonly isTypeOnly?: boolean
   readonly moduleSpecifier?: Node
   readonly moduleReference?: Node & { readonly expression?: Node }
-  readonly importClause?: Node & { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean }
+  readonly importClause?: Node & { readonly phaseModifier?: SyntaxKind }
   readonly expression?: Node
   readonly arguments?: readonly Node[]
 }
@@ -137,7 +137,7 @@ class Finder {
       case SyntaxKind.ImportDeclaration:
       case SyntaxKind.ExportDeclaration:
         // `import { type T } from "pkg"` runs the package: Node takes the names away and leaves the import.
-        return view.moduleSpecifier === undefined || view.isTypeOnly === true || view.importClause?.isTypeOnly === true || view.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? undefined : this.#module(view.moduleSpecifier)
+        return view.moduleSpecifier === undefined || view.isTypeOnly === true || view.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? undefined : this.#module(view.moduleSpecifier)
       case SyntaxKind.ImportEqualsDeclaration:
         return view.moduleReference?.expression === undefined || view.isTypeOnly === true ? undefined : this.#module(view.moduleReference.expression)
       case SyntaxKind.CallExpression: {

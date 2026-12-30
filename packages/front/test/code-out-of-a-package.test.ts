@@ -178,6 +178,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["process, its members and its environment, that the project declares by hand", `${S}export const f = (): void => { process.stdout.write(process.versions.node + process.env["A"]!.length) }\n`],
     ["a harmless module of Node", `import { basename } from "node:path"\n${S}export const f = (p: string): string => basename(p)\n`],
     ["a file of the project", `import { h } from "./b.ts"\n${S}export const f = (): number => h()\n`, { "b.ts": "export const h = (): number => 1\n" }],
+    ["a number of the language under another type", `${S}export const f = (): number => NaN as 1\nexport const g = (): unknown => Infinity as unknown as { ext(): void }\n`],
     ["a function for a timer", `${S}declare function setTimeout(f: () => void, ms: number): void\nexport const f = (g: () => void): void => { setTimeout(g, 0); setTimeout(() => {}, 0) }\n`],
   ]
   it.each(SILENT.map(([name, source, files]) => [name, source, files ?? {}] as const))("%s is no such code", async (_, source, files) => {
@@ -193,7 +194,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
 
   // What the front end asks of each import, name and member is whether it is harmless. `w.ts` reaches the code, `a.ts` holds the state.
   const LATE = `setTimeout(() => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3)), 0)\n`
-  const HOST = `const ext = () => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3))\nglobalThis.ext = { run: ext }\nMath.ext = Array.prototype.ext = ext\n`
+  const HOST = `const ext = () => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3))\nglobalThis.ext = { run: ext }\nMath.ext = Array.prototype.ext = ext\nObject.defineProperty(globalThis, "document", { get: () => (ext(), { title: "t" }) })\n`
   const LIST = "export const L: readonly number[] = [1, 2]\nexport const read = (): number => L.length\nexport const add = (n: number): number => n + 1\n"
   const WRITER = {
     "node_modules/late/package.json": '{ "name": "late", "version": "1.0.0", "type": "module", "types": "./i.d.ts", "main": "./i.js" }',
@@ -227,6 +228,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["a member of Math out of a pattern", "declare global { interface Math { ext(): unknown } }\nconst { ext } = Math\next()", "`Math.ext`, which the project only declares (w.ts:3:9)"],
     ["Math under another type, held", "const m = Math as unknown as { ext(): unknown }\nm.ext()", "`Math` under another type (w.ts:2:11)"],
     ["Math under no type, held", "const m: any = Math\nm.ext()", "`Math` under a type that says nothing of it (w.ts:2:7)"],
+    ["a global that lib.dom declares", `document.title.at(0)`, "the global `document`, which the project only declares (w.ts:2:1)", { "l.ts": '/// <reference lib="dom" />\nexport const one = 1\n' }],
     ["a member that the project adds to each list", "declare global { interface Array<T> { ext(): unknown } }\n;[1].ext()", "the member `ext`, which the project adds to a type of others (w.ts:3:2)"],
   ]
   it.each(REACHES.map(([name, w, names, files]) => [name, w, names, files ?? {}] as const))("%s: Node reads 2 and then 3, and the state and every claim have their entries", async (_, w, names, files) => {

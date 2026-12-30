@@ -546,7 +546,7 @@ process.stdout.write(JSON.stringify(out))`
   })
 
   it.each(["void pkg.tag`x`", 'void ["a"].map(pkg.text)', "class E extends pkg.Box<number> {}; void new E(1)", "const { list } = pkg; void list(1)", "void pkg"])("the entry names the package of `%s`, and none of a type", async (body) => {
-    const dir = write(`names ${body}`, { "a.ts": program(`${body}; void [${F}]`, 'import * as pkg from "pkg"\nimport type { Ref } from "pkg"\nimport { type Way } from "typed"\nexport type Both = Ref | Way'), "node_modules/typed/package.json": JSON.stringify({ name: "typed", version: "1.0.0", types: "./index.d.ts" }), "node_modules/typed/index.d.ts": "export interface Way { readonly a: number }\n" })
+    const dir = write(`names ${body}`, { "a.ts": program(`${body}; void [${F}]`, 'import * as pkg from "pkg"\nimport type { Ref } from "pkg"\nimport type { Way } from "typed"\nexport type Both = Ref | Way'), "node_modules/typed/package.json": JSON.stringify({ name: "typed", version: "1.0.0", types: "./index.d.ts" }), "node_modules/typed/index.d.ts": "export interface Way { readonly a: number }\n" })
     expect((await verdictOf(dir)).unread).toEqual([expect.stringMatching(/such code: the package `pkg` \(a\.ts:1:1\)$/)])
   })
 })

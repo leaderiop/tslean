@@ -66,6 +66,16 @@ const PLAIN_LIBRARY: ReadonlySet<string> = new Set(["Math", "JSON"])
 const LEADS_ON: ReadonlySet<string> = new Set(["constructor", "__proto__"])
 /** A text that names one of them, as a step of a path too: a package that gets it can read Function. */
 const ASKS_FOR_FUNCTION = /(?:^|[^\w$])(?:constructor|__proto__)(?:$|[^\w$])/
+/** Where the checker has no answer for a name, the source does not show what is asked (T-CHK-13). */
+function isShown(shows: () => boolean): boolean {
+  try {
+    return shows()
+  } catch (error) {
+    if (!(error instanceof CheckerPanicError)) throw error
+    return false
+  }
+}
+
 /** The text of a file that can hold such a name: written out, or with an escape in it. */
 const MAY_ASK = /["'`][^\n]*(?:constructor|__proto__)|\\[ux]/
 /** Texts of these characters alone are no program that writes: no call, no assignment, no second word. `--` is one. */
@@ -107,15 +117,6 @@ export class VisibleCalls {
   /** The places that call a value which the source does not show to be a function of the program or the library. */
   find(): readonly Node[] {
     const found = new Set<Node>()
-    // Where the checker has no answer for a name, the source does not show what is called (T-CHK-13).
-    const isShown = (shows: () => boolean): boolean => {
-      try {
-        return shows()
-      } catch (error) {
-        if (!(error instanceof CheckerPanicError)) throw error
-        return false
-      }
-    }
     const queue: Node[] = [...this.files]
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
       const at = node
@@ -236,12 +237,14 @@ export class VisibleCalls {
   // --- a package that is asked for Function --------------------------------
 
   /** The calls of the program that give a package the name of Function, as it stands in the source: `get(C, "constructor")`, also as a step of a
-   * path, in a list or an object, or in a `const` (T-P6-521). What the package gives back there makes code out of a text. */
+   * path, in a list or an object, or in a `const` (T-P6-521). What the package gives back there makes code out of a text. Where the checker has no
+   * answer about a call, it is one of them. */
   askingForFunction(): readonly Node[] {
     const found: Node[] = []
     const queue: Node[] = this.files.filter((file) => MAY_ASK.test((file as unknown as { readonly text?: string }).text ?? ""))
     for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-      if (this.asksForFunction(node)) found.push(node)
+      const at = node
+      if (!isShown(() => !this.asksForFunction(at))) found.push(at)
       pushAll(queue, [...children(node)].reverse())
     }
     return found

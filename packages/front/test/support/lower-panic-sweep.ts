@@ -194,6 +194,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-changed-built-in", package: "given" },
   // T-P6-609: the ways in which code gets the exports object of a CommonJS file, so a lost read never leaves an export that is written.
   { fixture: "panic-exports-object" },
+  // T-P6-521: what the search for code that nobody read asks.
+  { fixture: "panic-unread-code" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
