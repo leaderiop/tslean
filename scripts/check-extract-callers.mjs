@@ -65,7 +65,7 @@ export const ALLOWLIST = Object.freeze([
       "T-P6-363: the faults planted for that writer: it asks for a program that TypeScript accepts as ill-typed, to see the writer refuse it",
   },
   {
-    file: "scripts/lib/noted-extractions.mjs",
+    file: "scripts/lib/asked-again.mjs",
     reason:
       "T-P6-520: it makes a request again that a test made, through the door that the test used; a listed file above or a test of the front end may have used the untyped one. The answer is hashed for the comparison and given to nobody else; a use of it for anything more ends this entry",
   },

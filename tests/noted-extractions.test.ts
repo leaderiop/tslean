@@ -2,7 +2,10 @@ import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFile
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
-import { askedOf, canonicalText, noteInto, readNotes, withoutPlaceInHash } from "../scripts/lib/noted-extractions.mjs"
+// A row starts it by its path. This import has the front end on the list of the file, so its changes run it (T-P6-643).
+import "../scripts/lib/asked-again.mjs"
+import { canonicalText, withoutPlaceInHash } from "../scripts/lib/extraction-recorder.mjs"
+import { askedOf, noteInto, readNotes } from "../scripts/lib/noted-extractions.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /**
@@ -261,7 +264,7 @@ describe("the notes of the front end", () => {
     expect(new Set([own, repository, ownWhole, repositoryWhole].flatMap((each) => [each!.name, each!.hash])).size).toBe(8)
     const script = path.join(dir, "again.mjs")
     writeFileSync(script, `
-      const { askAgain } = await import(${JSON.stringify(path.join(REPO, "scripts/lib/noted-extractions.mjs"))})
+      const { askAgain } = await import(${JSON.stringify(path.join(REPO, "scripts/lib/asked-again.mjs"))})
       const answers = []
       for (const request of ${JSON.stringify([own!.request, repository!.request, { ...repository!.request, tsconfig: "packages/no-such/tsconfig.json" }, ownWhole!.request, repositoryWhole!.request])}) answers.push(await askAgain(request))
       console.log(JSON.stringify(answers))`)

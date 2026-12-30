@@ -65,6 +65,10 @@ describe("the declarations", () => {
       const table = how.reads.includes("scripts/gate.mjs") ? [] : ["scripts/lib/gate-rules.mjs"]
       for (const other of [...table, "scripts/tsl-census-generality.mjs", "scripts/check-steps/10-plan-lint.mjs"]) expect(list.looks, file).not.toContain(other)
       expect(list.lists, file).not.toContain("scripts")
+      const ours = list.looks.filter((name) => /^packages\/(?:front|tsir)\/src\//.test(name))
+      // One traces a run that opens the front end, the next makes the lists of all, and the third runs Lean's cache through the support of packages/translate.
+      const needs: Record<string, RegExp> = { "tests/noted-extractions-traced.test.ts": /./, "tests/declared-inputs.test.ts": /./, "tests/test-reuse-answers.test.ts": /^packages\/tsir\// }
+      expect(ours.filter((name) => !needs[file]?.test(name)), `${file} is a test of the tools: it reads nothing of these packages (T-P6-720)`).toEqual([])
     }
   })
 })

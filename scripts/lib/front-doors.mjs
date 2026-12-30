@@ -53,7 +53,7 @@ export const LISTED = `${FRONT}registry`
 const holdsFront = (folder) => folder !== LISTED && (`${FRONT}`.startsWith(`${folder}/`) || `${folder}/`.startsWith(FRONT))
 
 /** What makes the notes. It is no part of the test. */
-const NOTES = "scripts/lib/noted-extractions.mjs"
+const NOTES = "scripts/lib/extraction-recorder.mjs"
 
 /** An installed package takes nothing of the front end: vitest and what it loads are on every list, with threads of their own. */
 const isOurs = (file) => !path.isAbsolute(file) && !file.split("/").includes("node_modules")

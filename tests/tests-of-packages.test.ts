@@ -96,7 +96,8 @@ describe("the readers of a change under packages/", () => {
     const known = new Map()
     const [noted, reuse] = ["tests/noted-extractions.test.ts", "tests/test-reuse.test.ts"]
     const from = { folders: new Set<string>(), tests: [noted, reuse], recordsOf: (file: string) => [record([file, "x"])], importsOf: (file: string) => new Set<string>(staticImports(tree, file, known)) }
-    expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [noted], left: [reuse] })
+    expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [noted], left: [] })
+    // Until T-P6-720 it read them too, by an import that nothing in it used.
     expect(DECLARED).toHaveProperty([reuse, "reads"])
   })
 })

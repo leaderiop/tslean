@@ -1478,15 +1478,16 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   it("says which process opened the front end, and the record whether each of them made notes of its extractions (T-P6-520)", async () => {
+    // Never written out behind an `import`: the scan for imports would take it for one of this file, and its list would hold our front end (T-P6-720).
     const FRONT = "packages/front/src/extract.ts"
     put(FRONT, 'export const noted = (globalThis as any)[Symbol.for("ts-lean.noted-extractions")]?.() !== undefined\n')
-    put("src/start.mjs", 'const { noted } = await import("../packages/front/src/extract.ts")\nconsole.log(noted)\n')
+    put("src/start.mjs", `const { noted } = await import("../${FRONT}")\nconsole.log(noted)\n`)
     const none = { asked: { none: "a process opened the front end and made no notes" } }
     const started = (env: string) => `  expect(execFileSync(process.execPath, ["src/start.mjs"], { encoding: "utf8"${env} })).toBe`
-    test("front", "  expect(noted).toBe(true)", 'import { noted } from "../packages/front/src/extract.ts"')
+    test("front", "  expect(noted).toBe(true)", `import { noted } from "../${FRONT}"`)
     test("front-child", `${started("")}("true\\n")`)
     test("front-lost", `${started(', env: { PATH: process.env.PATH }')}("false\\n")`)
-    test("front-both", `  expect(noted).toBe(true)\n${started(', env: { PATH: process.env.PATH }')}("false\\n")`, 'import { noted } from "../packages/front/src/extract.ts"')
+    test("front-both", `  expect(noted).toBe(true)\n${started(', env: { PATH: process.env.PATH }')}("false\\n")`, `import { noted } from "../${FRONT}"`)
     test("front-text", `  expect(fs.readFileSync("${FRONT}", "utf8")).toContain("noted")`)
     test("front-not", "  expect(1).toBe(1)")
     git("add", "-A")
