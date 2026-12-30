@@ -340,8 +340,7 @@ function askedTogether(mod: TsirModule, fields: ReadonlyMap<string, PoolSets>): 
     const test = o["k"] === "if" ? o["cond"] : o["k"] === "cond" ? o["test"] : undefined
     const inner = test === undefined ? asks : asksOf(test, asks)
     if (o["k"] === "logic" && !chained.has(o)) asksOf(o, asks)
-    // (A type asks nothing, and can be written out at very many places.)
-    for (const [key, x] of Object.entries(o).reverse()) if (key !== "type" && key !== "span") open.push({ node: x, asks: key === "then" ? inner : asks })
+    for (const [key, x] of Object.entries(o).reverse()) open.push({ node: x, asks: key === "then" ? inner : asks })
   }
   return [...found.values()]
 }

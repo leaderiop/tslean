@@ -55,7 +55,7 @@ describe("the literals that one branch asks of several fields of one value", () 
     expect(together(when(asks("s", "tag", "a", { negate: true }), [when(asks("s", "op", "b"), [])]))).toBeUndefined()
     expect(together(when(asks("s", "tag", "a"), [when(asks("s", "tag", "b"), [])]))).toBeUndefined()
   })
-  it("1,000 questions in one condition, and a type is not read", () => {
+  it("1,000 questions in one condition, and a type that many places share", () => {
     const chain = Array.from({ length: 1_000 }).reduce<object>((l) => and(l, asks("s", "tag", "a")), asks("s", "op", "b"))
     expect(together({ k: "return", value: chain })).toEqual([{ op: "b", tag: "a" }, { op: "b", tag: "" }])
     // Written out this type would have 2^40 parts.
@@ -114,6 +114,7 @@ describe("the texts of a string that is read as JSON", () => {
     expect(read({ k: "array", elem: STR, readonly: true })).toEqual(['["a"]', "[]"])
     expect(read(ref("E"), { k: "enum", id: "t:u#E", name: "E", members: ["x", "y"] })).toEqual(['"x"', '"y"'])
     expect(read(ref("A"), { k: "alias", id: "t:u#A", name: "A", target: NUM })).toEqual(["0", "1"])
+    expect(read({ k: "option", some: NUM, none: "undef" })).toEqual(["0", "1"])
     expect(read({ k: "map", key: STR, value: NUM })).toBeUndefined()
     expect(read(ref("R"), record("R", field("m", { k: "map", key: STR, value: NUM })))).toBeUndefined()
   })
