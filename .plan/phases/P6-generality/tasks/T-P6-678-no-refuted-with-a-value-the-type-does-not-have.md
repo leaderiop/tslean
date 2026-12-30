@@ -46,6 +46,7 @@ touches:
   - "spec/changes/CCR-EL-667.md"
   - "docs/cli.md"
   - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: []
