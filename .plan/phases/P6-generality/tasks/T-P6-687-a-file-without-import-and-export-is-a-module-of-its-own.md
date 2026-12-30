@@ -16,7 +16,6 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/lower/written-names.ts"
   - "packages/front/test/script-files.test.ts"
-  - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/counted-assumption-owner.test.ts"
   - "packages/cli/test/assumption-texts.test.ts"
@@ -24,6 +23,10 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-687.md"
   - "docs/getting-started.md"
+  - "packages/translate/test/recorded/**"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-script-files/**"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
@@ -56,7 +59,7 @@ None is false against Node, which gives 1. None of them was run in a page.
 3. The table of the families (T-P6-311) gets its row, with a program that makes the text false.
 
 ## Known price
-3 of the 747 programs of `compare-outputs` get the entry (c4b5ca66f → a330c6da7; TSIR alone, no outcome and no Lean text changes): `library-container-names/class`, `merged-enum-refused-part` and `refused-enum-member-names/tsconfig.panic.json`, each with two such files. A fourth one with two, `expression-chain-depth/loader`, is refused before. The two programs with one such file, `library-container-names/merged` and `container-reads`, have none.
+e4d40b828 → 6ce6ef654: 5 of 771 programs of `compare-outputs`, TSIR alone, no outcome and no Lean text: `library-container-names/class`, `library-container-names/merged`, `merged-enum-refused-part`, `refused-enum-member-names/tsconfig.panic.json` and `container-reads`. One program is new, `panic-script-files`. Three have two or more such files (`class`, `merged-enum-refused-part`, `tsconfig.panic.json`); `merged` and `container-reads` have exactly one.
 
 ## Acceptance criteria
 - [ ] Each row of the table that is extracted has the entry; one such file alone, without `eval` and `globalThis`, has none
@@ -91,4 +94,20 @@ None is false against Node, which gives 1. None of them was run in a page.
 - **Price**: 3 of 747 programs, TSIR alone, the same three. At 1ae639c91 there was a fourth, `container-reads`: `k["A"] = 90` counted, a literal key that the script does not declare.
 - **Mutants by hand**: 52, all killed.
 - **Checks at a330c6da7**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; 823 tests of `script-files`, `front-hygiene`, `counted-assumption-owner` and `builtin-facts-guard` pass.
+- Whole suites: in the gate.
+
+### 2026-12-30T20:45Z · obj-O9 · review, the third time: a list of what is harmless
+- Head: 6ce6ef654 on `tsl/T-P6-687`, rebased onto main e4d40b828 after T-P6-311, 556, 679 and 682 landed. This entry replaces the rule of the two before.
+- **Why**: a16a6959638695214 tried 32 programs at f0c46da18 where a page object comes in as a parameter; ten of the 29 in which the page gives 2 had no entry. The coordinator decided to turn the rule for one such file round completely, since a list of ways to reach the page can never be shown to be whole.
+- **The rule now** (`Harmless` in `packages/front/src/script-files.ts`): with one such file the entry stands unless every name and every member that the running files read is known to be harmless. That is one that the program declares with code, or that the library of the language declares, but for `eval`, `Function`, `constructor`, `Reflect`, `Proxy`, `globalThis` and `__proto__`; its type is a primitive or an object type of the program or the language, never `any`, `unknown`, `object`, a type parameter or a type of a page or a package, also as a part of a union. A pattern is a member read; an assigned object pattern and `...rest` are not harmless. The types that the source names are asked as well. The search of T-P6-490 still says where an object is written that the source does not show, and where code is made of a text.
+- **Rows**: the 32 programs of the review: 29 with the entry and 2 in the page; two that use a page object and change nothing, with the entry; one harmless, without. `import("data:…")` has the entry. Eight rows are JavaScript modules, where no type of a page has a name in the code and only the values have one.
+- **The table of the families** (instruction 3) has its row, and its program runs both files as scripts in one scope.
+- **More entries than needed**, knowingly: reading `globalThis.Math` or `console.log`, a type parameter, or `unknown` beside one such file gives the entry.
+- **Price**, e4d40b828 against 6ce6ef654: 5 of 771 programs of `compare-outputs`, TSIR alone, no outcome and no Lean text: `library-container-names/class`, `library-container-names/merged`, `merged-enum-refused-part`, `refused-enum-member-names/tsconfig.panic.json` and `container-reads`. One program is new, `panic-script-files`.
+- **Mutants by hand**, one for each condition, at 6ce6ef654: 62 of 67 killed. In the first run 29 of 67 survived:
+  - 24 have a row now that kills them (all in `packages/front/test/script-files.test.ts`): value, valueIface, kw any, t declared, short, short symbol, v known, p type, e type, b rest, b member, n string, n computed, n every, m nonnull, k alias, k page, k decl, y union, y inter, y none, class expr, arrow, write key.
+  - One condition is gone, `names.length > 0 &&` in `#isKnownMember`: a key without a type now gives `[undefined]`, and the mutant is `n empty`.
+  - Five survive. In all five the condition can only give an entry too many; the entry could go missing only without it. `n empty`: a key for which the checker gives no type is not known. `n undefined`: without the guard the member is looked up under no name and not found, the same answer. `y undefined`: a node without a type is not harmless; no such node is known. `y known`: an object type that a page or a package declares is not harmless; no program found that tells it apart. `write read`: an access that is not written gives the entry whatever its key is; no program found that tells it apart.
+- **PROTOCOL §7 at 6ce6ef654**: `static-steps` and `source-readers` (`--front first`) 0, `source-rows` and `guards` 0, `check-gate-readers.mjs --any --since 0` 0; `lower-panic-fixtures`, `deep-types-cost` and `construct-coverage` green. The first run of `lower-panic-fixtures`, on 3273fe0b4, was red: the panic sweep reached 19 lines of the rule with no fixture. Now `panic-script-files` reaches each question of `script-files.ts`, and a row faults each, once and again and again: the project is refused each time. `certain` stands at the three reads that had it at the caller, and is gone from two `typeFacts`, which ask the checker only for facts that the rule does not use.
+- **Tests at 6ce6ef654**: tsc 0; 14 files, 1720 of 1720, with all four files of the panic sweep; 575 recordings and the goldens are what the front end gives.
 - Whole suites: in the gate.
