@@ -15,6 +15,8 @@ touches:
   - "packages/smt/test/encode-flows.test.ts"
   - "packages/cli/test/analyze-call-of-another-module.test.ts"
   - "packages/cli/test/fixtures/analyze-call-of-another-module/**"
+  - "fixtures/README.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3, TSL-C6]
 adrs: []
 evidence: []
