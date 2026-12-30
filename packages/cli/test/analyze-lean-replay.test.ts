@@ -504,12 +504,11 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
     expect(rowOf(r.report, "ignored", "no-fail")).toMatchObject(skipped(handed))
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
-    const unmade = "not replayed: the parameter `low` holds an object of the type `Low` by its fields, and whether the program can make one is not known"
-    expect(rowOf(r.report, "Low.from", "no-fail")).toMatchObject({ ...skipped(unmade), reason: `${unmade} (3 further model(s) re-solved with the replayed inputs blocked, none confirmed)` })
-    expect(r.stdout).toContain(`(src/members.ts Low.from): ${unmade}. To compare them, write it as an exported function that takes the fields as a record.\n`)
+    // The constructor makes the object of this one (T-P6-648).
+    expect(rowOf(r.report, "Low.from", "no-fail")).toMatchObject({ verdict: "REFUTED", made: [{ at: "low", call: expect.stringMatching(/^new Low\(/) }], lean: { k: "agree" }, findings: [] })
     // Static methods, and functions that take a record.
     for (const fn of ["Low.less", "Low.plain", "Low.of", "field", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 17 }, leanOutcomes: { agree: 33, harness: 0, skipped: 17 } })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 16 }, leanOutcomes: { agree: 34, harness: 0, skipped: 16 } })
     expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
     // Not every declaration says how it is exported: a list, another name, a default export, the instance of a generic function.
     for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus", "renamed"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
