@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 190 |
-| `claimed` | 34 |
+| `claimed` | 29 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 10 |
-| `done` | 945 |
+| `review` | 6 |
+| `done` | 954 |
 | `dropped` | 31 |
 | **total** | **1225** |
 
@@ -965,7 +965,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `done` | obj-O5 |
 | [T-P6-491](phases/P6-generality/tasks/T-P6-491-the-configuration-of-a-package-is-code.md) | The packages of a workspace are fetched without running them, and their configuration is read behind the wall: a `lakefile.lean` is code of the library that runs before anything is shut off | process | M | ★ | T-P6-472, T-P6-515 |  | `done` | obj-O1 |
-| [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `claimed` | obj-O5 |
+| [T-P6-492](phases/P6-generality/tasks/T-P6-492-the-order-of-an-intersection.md) | With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted) | front | S |  | T-P6-488 |  | `done` | obj-O5 |
 | [T-P6-493](phases/P6-generality/tasks/T-P6-493-a-check-runs-only-what-changed.md) | A check of an unchanged commit still takes 305 seconds | process | M | ★ | T-P6-477, T-P6-480, T-P6-482, T-P6-483 |  | `done` | obj-O3-rev-409 |
 | [T-P6-494](phases/P6-generality/tasks/T-P6-494-the-gate-judges-new-readers.md) | A new test that reads a data file has no record when the gate asks, so the gate is green and the full check red | process | M |  | T-P6-493, T-P6-499 |  | `done` | obj-O1-rev-262 |
 | [T-P6-495](phases/P6-generality/tasks/T-P6-495-the-guards-list-is-empty.md) | 64 calls in 25 test files still start a command without a limit | process | M |  | T-P6-486, T-P6-506, T-P6-507, T-P6-666 |  | `claimed` | obj-O7-rev-421 |
@@ -994,7 +994,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-518](phases/P6-generality/tasks/T-P6-518-each-row-names-the-failure-of-the-model.md) | Each test row that expects a failure of the model names which one | translate | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-519](phases/P6-generality/tasks/T-P6-519-a-small-change-of-the-front-end.md) | One comment line in the front end costs a full check 6,176 processor seconds and 689 s | process | M | ★ | T-P6-493 |  | `done` | obj-O3-rev-409 |
 | [T-P6-520](phases/P6-generality/tasks/T-P6-520-only-the-extractions-run-again.md) | After a change of the front end only the extractions run again: a test whose noted extractions all give the same result keeps its record | process | L | ★ | T-P6-519, T-P6-594 |  | `done` | obj-O3-rev-409 |
-| [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `review` | obj-O1 |
+| [T-P6-521](phases/P6-generality/tasks/T-P6-521-code-out-of-a-package.md) | A package can hand back the built-in Function (`pkg.get(C, "constructor")(text)`), the text writes module state, and no entry says that packages do not | front | M | ★ | T-P6-467, T-P6-498 |  | `done` | obj-O1 |
 | [T-P6-522](phases/P6-generality/tasks/T-P6-522-modules-of-node-that-run-code.md) | A module of Node that runs a text or loads a file (`node:vm`, `createRequire`, `node:inspector`, `getBuiltinModule`) writes module state, and `read` is extracted with the old value | front | S | ★ | T-P6-467 |  | `done` | obj-O1 |
 | [T-P6-523](phases/P6-generality/tasks/T-P6-523-a-chain-of-names-is-followed-once.md) | Each read of a constant follows the whole chain of names behind it, and a long chain of answering functions ends in a stack overflow | front | S |  | T-P6-410 |  | `done` | obj-O7 |
 | [T-P6-524](phases/P6-generality/tasks/T-P6-524-one-file-one-verdict.md) | A real red of one test file makes the daily check call the records of other files wrong | process | S | ★ | — |  | `done` | obj-O3-375 |
@@ -1027,7 +1027,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-551](phases/P6-generality/tasks/T-P6-551-the-tests-of-a-changed-script.md) | The author of a changed script runs the tests that import it, before the review | process | S |  | — |  | `done` | obj-O2 |
 | [T-P6-552](phases/P6-generality/tasks/T-P6-552-census-reads-the-pragma-of-a-javascript-file.md) | The library census counts a JavaScript file as unchecked although its pragma has it checked | process | S |  | T-P6-538 |  | `done` | obj-O9 |
 | [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `done` | obj-O9 |
-| [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `review` | obj-O9 |
+| [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `done` | obj-O9 |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `done` | obj-O7 |
 | [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `review` | obj-O9 |
 | [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `done` | obj-O2 |
@@ -1111,7 +1111,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed | drt | M |  | T-P6-628 |  | `todo` | — |
 | [T-P6-638](phases/P6-generality/tasks/T-P6-638-a-remembered-red-alone-ends-with-its-inputs.md) | A remembered "red alone" ends when a file that the red run read has changed | process | S |  | T-P6-622 |  | `done` | obj-O3 |
 | [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628, T-P6-643 |  | `done` | obj-O6 |
-| [T-P6-640](phases/P6-generality/tasks/T-P6-640-a-module-whose-loading-throws-or-has-not-ended.md) | A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so | front | M | ★ | — |  | `review` | obj-O9 |
+| [T-P6-640](phases/P6-generality/tasks/T-P6-640-a-module-whose-loading-throws-or-has-not-ended.md) | A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-641](phases/P6-generality/tasks/T-P6-641-a-test-waits-for-what-a-file-says.md) | A test that reads what another process writes waits for the content, not for the file | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-642](phases/P6-generality/tasks/T-P6-642-flat-of-a-list-whose-elements-are-no-lists.md) | `xs.flat()` on a list whose elements are no lists is emitted, and Lean rejects the module | translate | S |  | T-P6-394 |  | `done` | obj-O6 |
 | [T-P6-643](phases/P6-generality/tasks/T-P6-643-analyze-runs-the-function-that-it-judges.md) | `analyze` can run another function than the one it judges: `export { g as f }` beside an own `f` | drt | M | ★ | T-P6-628 |  | `done` | obj-O6 |
@@ -1119,7 +1119,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-645](phases/P6-generality/tasks/T-P6-645-what-only-reads-sources-runs-first.md) | A test whose verdict rests only on reading source or test files runs at the start of the gate, and a guard keeps the list whole | process | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-646](phases/P6-generality/tasks/T-P6-646-missing-member-of-another-object-is-none-of-math.md) | A member that may be missing from another object is no use of a changed `Math` | front | S |  | T-P6-574, T-P6-652 |  | `done` | obj-O5 |
 | [T-P6-647](phases/P6-generality/tasks/T-P6-647-analyze-refutes-with-an-object-no-constructor-makes.md) | `analyze` says REFUTED with an object of a class that its constructor refuses | drt | S | ★ | T-P6-639 |  | `done` | obj-O6 |
-| [T-P6-648](phases/P6-generality/tasks/T-P6-648-a-counterexample-with-an-object-a-constructor-makes.md) | A counterexample that holds an object of a class is confirmed where a call of its constructor gives it | drt | M |  | T-P6-647 |  | `claimed` | obj-O6 |
+| [T-P6-648](phases/P6-generality/tasks/T-P6-648-a-counterexample-with-an-object-a-constructor-makes.md) | A counterexample that holds an object of a class is confirmed where a call of its constructor gives it | drt | M |  | T-P6-647 |  | `done` | obj-O6 |
 | [T-P6-649](phases/P6-generality/tasks/T-P6-649-the-extraction-of-packages-translate-does-not-end.md) | The extraction of our own package translate, with its tests, ends, or says which file it cannot do | front | M | ★ | T-P6-652 |  | `done` | obj-O7 |
 | [T-P6-650](phases/P6-generality/tasks/T-P6-650-a-replaced-module-takes-part-in-a-shared-worker.md) | A test that replaces a module does not trust that nobody loaded it before in the same worker | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-651](phases/P6-generality/tasks/T-P6-651-four-more-test-files-without-type-errors.md) | Four more test files have no type error, and a step without qadi is skipped and not red | process | S |  | T-P6-629 |  | `done` | obj-O7-rev-421 |
@@ -1148,8 +1148,8 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `done` | obj-O6 |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `done` | obj-O6 |
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `done` | obj-O7 |
-| [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `claimed` | obj-O5 |
-| [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `claimed` | obj-O6 |
+| [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `done` | obj-O5 |
+| [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `done` | obj-O6 |
 | [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `review` | obj-O9 |
 | [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `claimed` | obj-O1 |
 | [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `claimed` | obj-O6 |
@@ -1157,7 +1157,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `todo` | — |
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `todo` | — |
-| [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `claimed` | obj-O7 |
+| [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `done` | obj-O7 |
 | [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `review` | obj-O9 |
 | [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `claimed` | obj-O3 |
 | [T-P6-689](phases/P6-generality/tasks/T-P6-689-test-reuse-commands-says-what-it-reads.md) | test-reuse-commands.test.ts has a key again: its list names the script that it starts | process | S |  | — |  | `done` | obj-O7-rev-421 |
@@ -1165,7 +1165,7 @@ Sizes: S = 572, M = 493, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-691](phases/P6-generality/tasks/T-P6-691-two-tests-that-start-the-tracer-say-so.md) | Two test files that start the tracer say so, and are no longer red alone in each check | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-692](phases/P6-generality/tasks/T-P6-692-a-key-whose-type-is-a-type-parameter.md) | A write to a built-in object under a key whose type is a type parameter is assumed away, not refused | front | S |  | T-P6-677 |  | `claimed` | obj-O5 |
 | [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `review` | obj-O1 |
+| [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `done` | obj-O1 |
 | [T-P6-695](phases/P6-generality/tasks/T-P6-695-a-key-of-the-type-number.md) | A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused | front | M |  | T-P6-692 |  | `todo` | — |
 | [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `todo` | — |
 | [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `todo` | — |

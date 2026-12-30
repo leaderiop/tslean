@@ -9,6 +9,11 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.575 | 2026-12-30 | [CCR-EL-513](changes/CCR-EL-513.md) | T-P6-521 | components/005-tsir-v0, components/007-ownership-tier1, components/013-tsl-report | |
+| 1.574 | 2026-12-30 | [CCR-EL-667](changes/CCR-EL-667.md) | T-P6-678 | components/010-smt-analyzer, components/009-drt-encoding | |
+| 1.573 | 2026-12-29 | [CCR-EL-554](changes/CCR-EL-554.md) | T-P6-554 | components/007-ownership-tier1, components/013-tsl-report, components/005-tsir-v0, subset/002-supported-subset-v1 | |
+| 1.572 | 2026-12-29 | [CCR-EL-640](changes/CCR-EL-640.md) | T-P6-640 | components/007-ownership-tier1, components/013-tsl-report, components/008-tsl-diagnostics, components/005-tsir-v0 | |
+| 1.571 | 2026-12-30 | [CCR-EL-650](changes/CCR-EL-650.md) | T-P6-648 | components/010-smt-analyzer | |
 | 1.570 | 2026-12-30 | [CCR-EL-666](changes/CCR-EL-666.md) | T-P6-644 | components/009-drt-encoding, components/011-effect-adapter | |
 | 1.569 | 2026-12-30 | [CCR-EL-626](changes/CCR-EL-626.md) | T-P6-626 | components/005-tsir-v0, components/009-drt-encoding | |
 | 1.568 | 2026-12-30 | [CCR-EL-665](changes/CCR-EL-665.md) | T-P6-665 | components/005-tsir-v0 | |
