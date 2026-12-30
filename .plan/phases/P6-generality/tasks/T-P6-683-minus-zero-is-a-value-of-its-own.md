@@ -3,7 +3,7 @@ id: T-P6-683
 title: "-0 is a value of its own in the model, so that 0 and -0 are never provably equal"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-30T19:10Z
 size: L
@@ -296,3 +296,16 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **For the landing:** the change of `packages/drt` and `lean/TsLean` makes all 717 results of `drt-mutation` older than the library. Step 86 is green on the joined tree (exit 0) and says so; the round that ends all records has to run them again.
 - **Baseline-only:** no. **Flakes:** none seen.
 - **Next:** T-P6-741 (the size of one definition) is not a part of this.
+
+### 2026-12-30T23:09Z · obj-O1-rev-262 · review → done
+- **Did:** read the model, the translator, the solver, the comparator and the report, approved. `JsNum.negZero` stands beside `int 0`, `=` on `JsNum` is `Object.is`, and nothing folds on the way in or out.
+- **Programs other than the author's**, extracted, translated, and run in Node and in Lean:
+  - 188 functions at eleven numbers, 0 and -0 among them: operators, `Math`, lists, maps, sets, texts, `Number` and `JSON`, loops, comparisons. 28 of them call an external without a definition, where a comparison says nothing. Of the other 1760 rows, 1688 are equal, and in 72 the model stops, at a fraction or at a comparator that gives NaN; none of the 72 is at a zero. All 320 rows at a zero are equal.
+  - 56 functions for what takes a value from a type or a test: -0 has the type `0`, so a parameter, a field, a constant or a union of literals, `x === 0 ? 1 / x : 9`, a `switch` with the label 0 or -0, `typeof`, `find`, `filter`, defaults, stable sorts. 616 of 616 rows equal, 112 at a zero.
+- **The solver:** each of its 14 operators on numbers, evaluated by z3 on a grid of 17 numbers and compared with Node: 2414 terms, 1635 as Node, 765 left open by the encoding, 14 a quotient whose fraction part the caller gives. Control: without the sign rule 69 more are wrong, and without the row for -0 + -0 one.
+- **The list of catch-all rows:** `TsLean.Tests.MinusZero` has a theorem for each function and stops the build without one; read, and built here. Not covered by it is the text that the translator writes; the programs above are for that.
+- **By the author, not repeated:** the verify report (956 PROVEN), Semver and Tempo, `drt --profile pr`, test262, the 53 mistakes, the other 70 of the 106 test files.
+- **Run by me** on 4d2bbf2d4 (b3010012f adds one line to the entry above): the 36 test files that the change touches, 1815 of 1816; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **One red, not of this task:** a row of `pipeline.test.ts` (T-P6-448) found no `.lake/build/ir/TsLean/Map.c.o.export`. My tree was fresh, and it seems that another test still made the object files of the library while this one copied them; I did not prove that. The row alone is green twice.
+- **For the landing:** the change of the library makes the 717 results of `drt-mutation` older than it, as the author says.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
