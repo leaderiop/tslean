@@ -707,7 +707,7 @@ const noteInstances = (value, ours) => {
 const objectOf = async (call, ours) => {
   const args = [...call.args]
   await makeObjects(args, call.objects ?? [], ours)
-  const target = exportOf(await import(call.moduleUrl), { exportName: call.exportName })
+  const target = exportOf(exportsOf(await import(call.moduleUrl)), { exportName: call.exportName })
   if (typeof target !== "function") throw new Unmade(call.exportName + " is not a function")
   const object = target(...(call.rest === true ? spreadLast(args) : args))
   noteInstances(object, ours)
@@ -735,6 +735,9 @@ const findCall = async ({ calls, want }) => {
   }
   return best
 }
+// The exports as the program has them. Of what TypeScript writes as CommonJS, Node gives the object of the exports as \`default\`, and the names beside it are
+// copies from the load, so a later write of an export would not show (T-P6-627).
+const exportsOf = (m) => (m.__esModule === true && m.default?.__esModule === true ? m.default : m)
 // What a call calls: an export, or a member of an exported class (T-P6-610). Undefined for a member that is not there, or that needs an object and has none.
 // \`watch\` is given the object of a member before the member runs.
 function exportOf(mod, call, watch) {
@@ -885,7 +888,7 @@ const begins = new MessageChannel()
 begins.port1.once("message", () => {
   begins.port1.close()
   import(workerData.moduleUrl).then(
-    (m) => { mod = m; ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
+    (m) => { mod = exportsOf(m); ensureHandlers(); post({ ready: true }); try { keepCompiled() } catch {} },
     (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
   )
 })

@@ -27,8 +27,11 @@ for await (const line of createInterface({ input: process.stdin })) {
   console.log(fn.startsWith("v:apps/") ? JSON.stringify({ ok: { int: fn.endsWith("#b") ? "1" : "2" } }) : JSON.stringify({ error: "unknown function " + fn }))
 }
 `
+/** The compiler of a project, and one that writes nothing: then Node runs the sources, as before T-P6-627. */
+const NO_OUTPUT = "node_modules/.bin/tsc"
+const WRITES_NOTHING = { [NO_OUTPUT]: "#!/bin/sh\necho 'Version 5.4.2'\n" }
 /** A root as `ts-lean drt` reads it, with the TSIR of its sources. */
-async function rootOf(manifest: string): Promise<{ readonly root: string; readonly notEs: readonly string[] | undefined }> {
+async function rootOf(manifest: string, more: Readonly<Record<string, string>> = {}): Promise<{ readonly root: string; readonly notEs: readonly string[] | undefined }> {
   const root = mkdtempSync(join(tmpdir(), "tsl-drt-form-"))
   scratch.push(root)
   const write = (name: string, text: string): void => {
@@ -36,7 +39,8 @@ async function rootOf(manifest: string): Promise<{ readonly root: string; readon
     writeFileSync(join(root, name), text)
   }
   const options = { strict: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, types: [] }
-  for (const [name, text] of Object.entries({ "package.json": manifest, "tsconfig.json": JSON.stringify({ compilerOptions: options, include: ["apps/**/*"] }), ...SOURCES })) write(`fixtures/${name}`, text)
+  for (const [name, text] of Object.entries({ "package.json": manifest, "tsconfig.json": JSON.stringify({ compilerOptions: options, include: ["apps/**/*"] }), ...SOURCES, ...more })) write(`fixtures/${name}`, text)
+  if (more[NO_OUTPUT] !== undefined) chmodSync(join(root, "fixtures", NO_OUTPUT), 0o755)
   write("oracle", ORACLE)
   chmodSync(join(root, "oracle"), 0o755)
   const sources = join(root, "fixtures")
@@ -56,8 +60,15 @@ async function reportOf(root: string, more: readonly string[]): Promise<{ readon
 }
 
 describe("ts-lean drt names the files that Node ran in another module form (T-P6-626)", { timeout: 120_000 }, () => {
-  it.each([["in one process", []], ["in two processes", ["--jobs", "2"]]])("a CommonJS project, %s", async (_, more) => {
+  it.each([["in one process", []], ["in two processes", ["--jobs", "2"]]])("a CommonJS project runs as the output of its compiler, and no file is named, %s (T-P6-627)", async (_, more) => {
     const { root, notEs } = await rootOf("{}")
+    expect(notEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
+    const report = await reportOf(root, more)
+    expect(report).not.toHaveProperty("ranAsEs")
+    expect(report.blindSpots.join("\n")).not.toContain("the module form")
+  })
+  it.each([["in one process", []], ["in two processes", ["--jobs", "2"]]])("a CommonJS project without an output, %s", async (_, more) => {
+    const { root, notEs } = await rootOf("{}", WRITES_NOTHING)
     expect(notEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
     const report = await reportOf(root, more)
     expect(report.ranAsEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
@@ -72,7 +83,7 @@ describe("ts-lean drt names the files that Node ran in another module form (T-P6
     expect(await reportOf(root, [])).not.toHaveProperty("ranAsEs")
   })
   it("a root that is reached by a link: Node names the files by their real paths", async () => {
-    const { root } = await rootOf("{}")
+    const { root } = await rootOf("{}", WRITES_NOTHING)
     const link = `${root}-link`
     scratch.push(link)
     symlinkSync(root, link)

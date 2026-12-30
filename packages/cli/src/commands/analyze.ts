@@ -7,6 +7,7 @@ import type { LeanReplay, MadeInput, ReplayFault, ReplayFinding, ReplayTarget } 
 import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
+import { emittedForm, type EmittedForm } from "../pipeline/emitted-form.ts"
 import { mkdtempSync, realpathSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -894,7 +895,7 @@ export async function runAnalyze(
 }
 
 /** What the run asks of an extraction: the program, and what of it the front end refused. */
-type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "callableMembers" | "plainTypes" | "openTypes" | "classTypes" | "declaredValues" | "unreadRequires">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "callableMembers" | "plainTypes" | "openTypes" | "classTypes" | "declaredValues" | "unreadRequires" | "notEs">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -924,7 +925,7 @@ async function analyzeRun(
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
-  const { program, outcomes = [], listedExports, callableMembers, plainTypes, openTypes, classTypes, declaredValues, unreadRequires } = await (async () => {
+  const { program, outcomes = [], listedExports, callableMembers, plainTypes, openTypes, classTypes, declaredValues, unreadRequires, notEs = [] } = await (async () => {
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
@@ -1017,7 +1018,14 @@ async function analyzeRun(
   const needResult = (): void => {
     if (noResult !== undefined) throw new NoResult(noResult)
   }
+  // A project with files that are no ES modules for TypeScript runs from the output of its compiler, made at the first replay (T-P6-627).
+  let form: Promise<EmittedForm> | undefined
+  const formOf = (): Promise<EmittedForm> => (form ??= emittedForm({ tsconfig, sources: repoRoot, notEs, work: workspace("tslean-form-"), repository, signal: guard.signal }).then((made) => {
+    if (made.unavailable !== undefined) console.error(`analyze: ${made.unavailable}; Node runs its sources as ES modules`)
+    return made
+  }))
   const env: ReplayTargetOptions = {
+    ...(notEs.length === 0 ? {} : { fileInNode: async (source: string) => (await formOf()).fileOf(source) }),
     timeoutMs: REPLAY_CALL_TIMEOUT_MS,
     codec: valueCodec(programTypeTable(program.modules)),
     leanReplay: args.leanReplay,

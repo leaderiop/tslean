@@ -184,6 +184,8 @@ export interface ReplayTargetOptions {
    * every Lean side is then `skipped` (the oracle did not build, the toolchain is missing, a project has no oracle).
    * Default: no oracle (every Lean side is skipped). */
   readonly oracle?: (scope: string) => OracleCommand | { readonly unavailable: string } | Promise<OracleCommand | { readonly unavailable: string }>
+  /** The file that Node runs for a source file (`emittedForm`, T-P6-627), asked at the first attempt. Default: the source itself. */
+  readonly fileInNode?: (source: string) => Promise<string>
   /** Which oracle a request asks: requests of the same scope share one probe and one oracle process, and
    * `oracle` is called once per scope. Default: one scope, `""`. `analyze` has two: the analyzed program, and the
    * bench's scratch modules, which have an oracle of their own. */
@@ -197,6 +199,7 @@ export const NO_ORACLE = "no oracle configured"
 
 export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & { close(): void } {
   const off = options.leanReplay === "off"
+  const fileInNode = options.fileInNode ?? ((source: string) => Promise.resolve(source))
   const oracle = options.oracle ?? ((): { readonly unavailable: string } => ({ unavailable: NO_ORACLE }))
   // One probe (one oracle process) per run when the codec is given; else one per module, each with its own table.
   const probes = new Map<unknown, DifferentialProbe>()
@@ -218,17 +221,20 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
     const isOfProgram = options.modules?.includes(module) === true
     const file = resolve(request.modulePath)
     const root = file.endsWith(module.path) ? file.slice(0, -module.path.length) : undefined
+    const sourceOf = (of: TsirModule): string => (of === module ? file : `${root}${of.path}`)
+    const searched = isOfProgram && root !== undefined ? options.modules! : [module]
+    const inNode = new Map(await Promise.all(searched.map(async (of) => [of, await fileInNode(sourceOf(of))] as const)))
     return callsFor({
       types: (options.codec ?? valueCodec(programTypeTable([module]))).types,
-      modules: isOfProgram && root !== undefined ? options.modules : [module],
+      modules: searched,
       plain,
       open: options.openTypes ?? new Set(),
       classes: options.classTypes ?? new Set(),
       declared: options.declared ?? new Map(),
       unreadRequires: options.unreadRequires ?? new Map(),
       nameOf: (of, maker) => (noValue({ module: of, fn: maker }) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
-      fileOf: (of) => (of === module ? file : `${root}${of.path}`),
-      find: (calls, want) => probeOf(request).find(drtFunctionOf(request), calls, want),
+      fileOf: (of) => inNode.get(of) ?? sourceOf(of),
+      find: (calls, want) => probeOf(request).find({ ...drtFunctionOf(request), modulePath: inNode.get(module) ?? file }, calls, want),
       known,
     }, fn, args)
   }
@@ -258,7 +264,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.
       const refusal = fn.refused === null ? undefined : `no oracle entry: ${fn.refused}`
       const skipLean = "skipLean" in found ? found.skipLean : refusal
-      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: resolve(request.modulePath) }, input.args, skipLean, input.calls.length === 0 ? undefined : input.calls)
+      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: await fileInNode(resolve(request.modulePath)) }, input.args, skipLean, input.calls.length === 0 ? undefined : input.calls)
       const run: ReplayRun = { ...replayRunOf(probed), ...(input.shown.length === 0 ? {} : { made: input.shown }), ...(input.near === undefined ? {} : { near: { args: input.args, reason: notMade(input.near) } }) }
       // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
       return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
