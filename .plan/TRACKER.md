@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 45 |
+| `todo` | 192 |
+| `claimed` | 46 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1134,7 +1134,7 @@ Sizes: S = 560, M = 484, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-660](phases/P6-generality/tasks/T-P6-660-two-nodes-of-different-files-are-never-one.md) | Two nodes of different files are never taken for one node | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-661](phases/P6-generality/tasks/T-P6-661-a-row-of-lean-compiled-files-takes-no-11-gib.md) | A row of lean-compiled-files makes no module that imports itself, which took Lean 11 GiB | process | S | ★ | T-P6-615 |  | `done` | obj-O2 |
 | [T-P6-662](phases/P6-generality/tasks/T-P6-662-the-queue-makes-a-suite-give-way-to-a-landing.md) | A suite that no gate started gives its place to a landing that is held back, and goes on afterwards; one of them at a time while a gate runs | process | M | ★ | T-P6-447, T-P6-452 |  | `claimed` | obj-O3 |
-| [T-P6-663](phases/P6-generality/tasks/T-P6-663-relate-looks-at-a-type-once-and-never-drops-too-deep.md) | How an argument relates to a parameter type is asked once for each pair of types, and an answer 'too deep' refuses | front | M |  | T-P6-649 |  | `todo` | — |
+| [T-P6-663](phases/P6-generality/tasks/T-P6-663-relate-looks-at-a-type-once-and-never-drops-too-deep.md) | How an argument relates to a parameter type is asked once for each pair of types, and an answer 'too deep' refuses | front | M |  | T-P6-649 |  | `claimed` | obj-O7 |
 | [T-P6-664](phases/P6-generality/tasks/T-P6-664-the-global-object-under-another-type.md) | The global object and a `constructor` under another type can hold a function that gives a base | front | S | ★ | T-P6-653 |  | `claimed` | obj-O5 |
 | [T-P6-665](phases/P6-generality/tasks/T-P6-665-the-name-of-an-instance-does-not-double-with-each-level.md) | The name of an instance of a generic record does not double with each level, and two instances never share one | front | M |  | T-P6-649 |  | `claimed` | obj-O7 |
 | [T-P6-666](phases/P6-generality/tasks/T-P6-666-sixteen-more-test-files-start-no-command-without-a-limit.md) | Sixteen more test files start no command without a limit | process | S |  | T-P6-507 |  | `claimed` | obj-O7-rev-421 |

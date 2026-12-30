@@ -3,9 +3,9 @@ id: T-P6-663
 title: "How an argument relates to a parameter type is asked once for each pair of types, and an answer 'too deep' refuses"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-30T01:13Z
 size: M
 priority: normal
 depends_on: [T-P6-649]
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/deep-flow-relations.test.ts"
+  - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/deep-types-cost.test.ts"
 kpis: [TSL-S8]
 adrs: []
