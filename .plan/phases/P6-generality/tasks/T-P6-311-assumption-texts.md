@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-302, T-P6-303, T-P6-640]
 human_gate: null
 touches:
+  - "packages/cli/test/cast-assumption-report.test.ts"
   - "packages/cli/src/model-stops.ts"
   - "packages/cli/src/claims.ts"
   - "packages/front/src/external-reads.ts"
