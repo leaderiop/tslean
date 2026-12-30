@@ -152,6 +152,16 @@ describe("references: the one enumeration of what a declaration names", () => {
     expect(walks).toBe(1)
   })
 
+  it("the specs of a function count for its external uses and for local time, after its body, and not for its references (T-P6-711)", () => {
+    const parse = e({ k: "libCall", model: "lib:es/Date#parse", form: "Date.parse", receiver: null, args: [variable("l:s", STR)] })
+    const plain = fn(P, "f", [ret(ext("x:es/Math#f"))])
+    const f = { ...plain, specs: { requires: [ext("x:es/Math#g"), parse], ensures: [] } } as unknown as Fn
+    const index = indexProgram([mod(P, { functions: [f] })])
+    expect(index.externalUses(P).map((use) => use.ext)).toEqual(["x:es/Math#f", "x:es/Math#g"])
+    expect(ids(index.references(f.id))).toEqual(["x:es/Math#f"])
+    expect([plain, f].map((one) => programReadsLocalTime([mod(P, { functions: [one] })]))).toEqual([false, true])
+  })
+
   it("a declaration that stands in two modules refers to the functions of each (T-P6-711)", () => {
     const f = fn(P, "f", [ret(call("g"))])
     for (const path of [P, Q, P]) expect(indexProgram([mod(path, { functions: [f] })]).references(f.id)).toEqual([{ target: `v:${path}#g`, edge: "call" }])
