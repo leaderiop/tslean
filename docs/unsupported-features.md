@@ -726,6 +726,19 @@ export const yieldsBare = (): Effect.Effect<number> => Effect.gen(function* () {
 export const e252 = (): Effect.Effect<number> => Effect.gen(function* () { yield Effect.succeed(1) as never; return 1 })
 ```
 
+### TSL-E253: The program writes the name of a function, a class or a constant
+
+Instead: Declare a `let` for what changes. A comment that silences the error of TypeScript does not stop the write.
+
+```ts
+export function e253(): number {
+  const n = 1
+  // @ts-ignore TypeScript reports the write. JavaScript throws here when it runs.
+  n = 2
+  return n
+}
+```
+
 ### TSL-E260: A contract cannot be read
 
 Instead: Write `//@ requires <condition>`, `//@ ensures <condition on __result and the parameters>` or `//@ exact <parameter>`.
