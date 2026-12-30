@@ -3,7 +3,7 @@ id: T-P6-521
 title: "A package can hand back the built-in Function (`pkg.get(C, \"constructor\")(text)`), the text writes module state, and no entry says that packages do not"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-28T14:54Z
 size: M
@@ -37,6 +37,10 @@ touches:
   - "spec/changes/CCR-EL-513.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - "fixtures/golden/tsir/"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -243,15 +247,31 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 4. The text of the condition in EL-COMP-005 §2.1 and EL-COMP-007 §9 (CCR-EL-513).
 
 ## Acceptance criteria
-- [ ] No program of the list above is extracted without the condition; each that visibly asks for `Function` is refused, and the message names the place
-- [ ] The count stands here, and each changed recording, golden and census number has a cause
-- [ ] One list of packages and one wording for T-P6-467, T-P6-498 and this task
-- [ ] Hand-applied mutants of each new branch are killed
-- [ ] Step 89 green for both libraries
+- [x] No program of the list above is extracted without the condition; each that visibly asks for `Function` is refused, and the message names the place
+- [x] The count stands here, and each changed recording, golden and census number has a cause
+- [x] One list of packages and one wording for T-P6-467, T-P6-498 and this task
+- [x] Hand-applied mutants of each new branch are killed
+- [x] Step 89 green for both libraries
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T02:24Z · obj-O1 · claimed → review
+- Did: `unread-code.ts` judges code that nobody read, and `a:unread-code`, `a:unread-code.<name>.1` and `a:unread-code.debugger` say it. The last part, after the review: the global object is judged where it starts, by its name or as `this` of code that is not strict. The form that four guards ask for (one helper for places, `programConfig`, no list of built-in members). The special case for a pattern on the global object is gone: no test held it, and each such program tried is refused (TSL-E217, TSL-E244). `function-input-register.test.ts` writes a `package.json` of type module, because in a CommonJS file unread code can write every export (T-P6-609)
+- Acceptance, all on the head: `check-steps/89-generality-proofs.mjs` exit 0 (Semver 27, Tempo 82 theorems PROVEN). `record-tsir.mjs --check` exit 0, 514 recordings, and `gen-tsir-goldens.mjs --check` exit 0, 54 goldens, both on ef8031f54, the last change of code. `ts-lean drt --profile pr` PASS, 229 of 229 functions. `ts-lean verify --gate` pass, 956 theorems. `gate.mjs --only static-steps` and `test-lists` exit 0. vitest: 705 tests in seven files and 27 in `program-config.test.ts`, green
+- Not run: the whole front and cli suites and `pnpm check` (sentinel, §9.2)
+- Tree: d2f6266bc46a2d7814a9d22622190779e8af8c00 (4f1b507cd, `tsl/O1-code-c` and `tsl/O1-code-b`); base ef7421caf, the joined head of twelve
+- Baseline-only: no
+- Count, on 7212ce111 against its base: 766 programs with qadi, 84 do not load, before and after. `a:unread-code` on 819 of 31,851 declarations in 51 programs, `a:unread-code.debugger` in 118 programs. 5865 refusals; in qadi 509 before and after. The rule of the global object names nothing in any program. `value-of-a-claimed-literal/both` lost its entries, for `NaN` is no object of the host (agreed with the reviewer)
+- Count of the rule that came after it (77d278313: a file is strict by the imports and exports that Node keeps): **0** programs. It can only change a file that uses `this` and keeps no import and no export once those of types are dropped. Of 3682 files a search finds one, `tests/mutation-scope.test.ts`, and there `this` stands in a text
+- Probes: 55 hand mutants in three runs (38, 4, 13), 52 killed. The three survivors: `dom` is killed since it has a row, `clause` was written anew and its new condition is killed (both in the second run), and the special case for a pattern is removed
+- Regenerated artifacts: 51 recordings, only the new entries and the content hash that follows. One more recording, of the register test, by its ES module. 53 goldens, the same; in seven of them the entry of the keyed reads loses its sentence on packages, which the new entry says. DRT record: 53 content hashes and nothing else. Verify report: the new entries, no status changed; digest
+- Flakes: none
+- Evidence: `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, 4f1b507cd
+- Deviations: none
+- Open: T-P6-673 (a JavaScript file that loads the project), T-P6-674 (our own packages are in no count), T-P6-559
+- Next: a868d9042a7000864 reads the change since 77d278313. It asks the checker nothing new, so the panic sweep of 77d278313 stands
 
 ## Decided by the coordinator, 2026-12-30 (two assumptions, not one)
 1. `a:unread-code` stands on the claims that rest on module state. Counted before the second part: 45 of 671 programs, 787 of 20,977 declarations (qadi 21 of 115, zod 15 of 18), and no program newly refused.
