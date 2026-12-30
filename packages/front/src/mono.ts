@@ -431,7 +431,7 @@ export function encodeTypeInstance(type: TsirType): string {
   }
 }
 
-/** The longest key of an instantiation that is written out. The longest in the programs of the repository that is kept has 326 characters. */
+/** The longest key of an instantiation that is written out. The longest in the programs of the repository has 326 characters, apart from a fixture with 16 levels. */
 const INSTANCE_KEY_MAX = 512
 
 export interface InstanceKey {

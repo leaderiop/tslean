@@ -3,7 +3,7 @@ id: T-P6-665
 title: "The name of an instance of a generic record does not double with each level, and two instances never share one"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-29T23:51Z
 size: M
@@ -62,3 +62,19 @@ No wrong result, and no real program is known to show it.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-30T00:30Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-665` on 035263628 (T-P6-658 `done`, behind the big stack). A key of more than 512 characters is `args(<h>)`, `h` the whole SHA-256 digest of that key; a shorter key stays as it is. `instanceKey` gives the whole key too, and a name that another whole key has is refused. EL-COMP-005 §2 and CCR-EL-665 say so.
+- **Step 1, measured before the change:** the 743 recorded programs ask for 750 names, 10.6 ms together. The longest has 1,779 characters (fixture `mutation-mono`, `d16` with `Box` in itself 16 times, which is accepted), the next longest program 326 (`shared-types`), in the outside projects at most 135. Our own six packages (`src`): cli 417 names, front 226, translate 184, drt 127, smt 94, tsir 88; the longest has 118 characters, and no package needs more than 5.8 ms. No real program suffers.
+- **The coordinator's conditions, each with its row** in `deep-types-cost.test.ts`:
+  1. The digest is not cut, and a clash is refused: TSL-E108 for a type, TSL-E122 for a generic function. The row makes the digests equal, for nobody has two texts with one digest.
+  2. No user can write the name, for it has a `(`. It is the same in every run (the row extracts twice) and on every machine (the row has one fixed value).
+  3. The name begins with the generic: `Pair__args(…)`.
+- **Cost:** an interface, an alias and a union at 7, 14 and 30 levels: no function goes along each path. 30 levels alone take 0.36 s, 0.73 s and 0.21 s. A generic class is refused at any depth (TSL-E107), as before.
+- **Step 5, the other places that write a type out**, `verify` of a mixed program, exit 0, bytes at 7 → 14 levels: A.lean 72,133 → 125,989; TSIR 40,085 → 55,799; report 47,000 → 70,885; screen 11,367 → 18,508. At 30 levels: 271,562; 106,519; report 130,804; verdict pass, 30 s.
+- **Same output:** 1 of 743 programs changed (035263628 to 6df9e48b5): `mutation-mono`. Its ten names of 596 to 1,784 characters are two digests and eight names after a digest; the longest is now 494. Apart from the names of instances its modules, diagnostics and outcomes are equal (compared by a script). `mutation-mono.test.ts`: 60 of 60. No golden holds these names.
+- **Mistakes planted, all found:** no limit; a limit one less; the digest cut; the clash not asked for types; the clash not asked for functions.
+- **Limits:** library types with several arguments (`Effect`, `Result`) still double: T-P6-672. The comment in `packages/tsir/src/shared-types.ts` still names T-P6-665 for them; T-P6-672 rewrites that place.
+- **Commands:** 32 test files that name instances: 804 of 806; the two red rows were repaired, then the 4 files concerned 88 of 88, and `deep-types-cost` with `instance-names` 9 of 9. Type check of the packages ok. Static steps green on 6df9e48b5; after it only a comment, the CCR and this file changed.
+- **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
+- **Next:** review.
