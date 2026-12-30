@@ -467,7 +467,7 @@ function namesIn(functions: readonly TsirFunction[], words: ReadonlySet<string>,
     const { k, decl, record } = part as { readonly [key in "k" | "decl" | "record"]?: unknown }
     if (k === "record") for (const { name } of allFields(part as Extract<TsirTypeDecl, { k: "record" }>)) names.add(name)
     for (const id of [decl, record]) if (typeof id === "string" && !seen.has(id)) { seen.add(id); open.push(declOf(id)) }
-    open.push(...Object.values(part))
+    pushAll(open, Object.values(part))
   }
   return names
 }

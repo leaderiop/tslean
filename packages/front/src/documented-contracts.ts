@@ -101,7 +101,7 @@ export function namesModule(text: string, imported: ReadonlySet<string>, names: 
 }
 
 /** What has a version of its own that a comment asks for. */
-const TOOLS: ReadonlySet<string> = new Set(["node", "nodejs", "node.js", "npm", "pnpm", "yarn", "bun", "deno", "typescript", "tsc", "ecmascript"])
+const TOOLS: ReadonlySet<string> = new Set("node nodejs node.js npm pnpm yarn bun deno typescript tsc ecmascript".split(" "))
 
 /** Whether `text` says which version of something is needed, of a tool or of what the file imports from: `node >= 18`, `typescript ^5.2`. */
 export function isVersion(text: string, imported: ReadonlySet<string>, names: ReadonlySet<string>): boolean {
