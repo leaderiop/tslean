@@ -3,32 +3,41 @@ id: T-P6-697
 title: "A contract that ts-lean does not read is named in the report, wherever it stands"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T14:22Z
 size: M
 priority: normal
 depends_on: [T-P6-681]
 human_gate: null
 touches:
-  - "packages/front/src/annotation-places.ts"
+  - "packages/front/src/documented-contracts.ts"
   - "packages/front/src/comments.ts"
   - "packages/front/src/specs.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/member-specs.test.ts"
+  - "packages/front/test/declared-values.test.ts"
   - "packages/front/test/unread-contracts.test.ts"
   - "packages/cli/src/commands/**"
+  - "packages/cli/src/pipeline/extract.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/src/class-objects.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/cli/src/lean-comparison.ts"
+  - "packages/cli/test/lean-comparison.test.ts"
   - "packages/cli/test/unread-annotations.test.ts"
   - "packages/cli/test/analyze-declared-values.test.ts"
   - "packages/cli/test/fixtures/analyze-declared-values/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-690.md"
   - "docs/cli.md"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-690               # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-697 — a contract that is not read is named
@@ -71,3 +80,6 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T14:22Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- What names a contract to the user is spread over the command line's files: the row of the report (`replay-target.ts`, `class-objects.ts`), the advice (`lean-comparison.ts`) and the extraction step (`pipeline/`). They join `touches`; `annotation-places.ts` does not change.
