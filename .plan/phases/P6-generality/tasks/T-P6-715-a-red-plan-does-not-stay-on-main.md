@@ -3,7 +3,7 @@ id: T-P6-715
 title: "Commits made under the lock that make the plan red do not stay on main"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T16:17Z
 size: S
@@ -73,3 +73,12 @@ On 2026-12-30 a task file with a priority that the plan does not know came to ma
 - **Left:** a moment between the question and the signal, and the case that the number was given again and its new first process has ended too while others of its group run.
 - **Deliberate mistakes: none,** as the script ends processes. Please none in the review either.
 - **`touches`** on main has `scripts/lib/main-lock.mjs` since ab31a5a90. No file of the record keys is changed.
+
+### 2026-12-30T17:40Z · obj-O1-rev-262 · review → done
+- **Did:** read the four commits after 7bf5a9758, approved. No mistakes planted, as the script ends processes: that the rows catch a wrong condition is READ, not shown.
+- **Whose group:** right by reading. Until Node has told of the exit, the number is the command's. After that its first process is gone, and Linux gives a number again only when no process and no group has it. So a process with that number of its own is another program. What stays is what the author names, and a moment between the question and the signal.
+- **A signal that comes after the command has ended** no longer changes the exit code and starts no timer. What the command left in its group is still ended.
+- **`ORIG_HEAD`** is asked right after the reset, and the commit that went back with the others gets a name.
+- **Run by me on 4efcb83d6:** `with-main-lock` 47 of 47; `static-steps`, `guards`, `source-readers`, `source-rows` 0. c3b8c29e0 alone on 7bf5a9758: its row red 0 of 10, the file 40 of 40.
+- **For the landing:** 4efcb83d6 changes `.plan/TRACKER.md` too. It is generated: make it anew on the join.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
