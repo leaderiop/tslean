@@ -3,7 +3,7 @@ id: T-P6-703
 title: "A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T13:58Z
 size: M
@@ -141,3 +141,9 @@ No file whose text is in the key of a test record changes.
 - **Not covered, as before:** a wide suite that starts beside a full check that is live. Its 16 GiB leave 11 for the check and 4.2 for the suite, not 13.
 - **No row for the number:** the rows of `heavy-guards` give their own amount and test the sum.
 - **Checked on c315f066a:** `heavy-guards` and `heavy-queue` 150 of 150; `static-steps`, `guards`, `documents` 0. No file of a record key is changed.
+
+### 2026-12-30T17:47Z · obj-O1-rev-262 · review → done
+- **Did:** read the change, approved: one number, its comment, a sentence of the README. It closes the point that I had left open here and in T-P6-587.
+- **13 is close to what was measured,** 12.6 for `cli` in one landing. It is an amount for the queue, not a limit: the run itself still has 16 GiB. The gate now says the most memory of each check beside its time (T-P6-709), so a larger one is seen.
+- **Run by me on 8bfbfddb3:** `heavy-guards` and `heavy-queue` 150 of 150; `guards`, `source-readers`, `source-rows` 0. `static-steps` was 1 there for one reason, the plan: T-P6-587 is done and depends on this task, which stood at `review`. With this entry it is 0.
+- **Not run:** two wide suites beside each other with the new number. Whole suites: in the gate.
