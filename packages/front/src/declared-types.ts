@@ -4,7 +4,7 @@ import type { DeclarationOutcome } from "./lower/module.ts"
 import type { LoadedProject } from "./project.ts"
 import { declarationPackage, isEsLibraryPath } from "./origin.ts"
 import { relativeToRoot } from "./span.ts"
-import { hasOneIn, holderIn, isModule, textOf } from "./lower/syntax-shape.ts"
+import { hasOneIn, holdersIn, isModule, textOf } from "./lower/syntax-shape.ts"
 import { CheckerPanicError, SyntaxKind, certain, type Node, type SourceFile } from "./tsapi.ts"
 
 /**
@@ -82,7 +82,7 @@ const isAddition = (node: Node): boolean => {
  * A name of a module (`typeof b`, `import("./b.ts")`) is one of all that the module exports. */
 function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean): ReadonlySet<string> | undefined {
   const own = new Map([...files.values()].filter((file) => !file.isDeclarationFile).map((file) => [file.fileName, file]))
-  const statementWith = new Map([...own].map(([name, file]) => [name, holderIn<Node>([...file.statements], (statement) => statement)] as const))
+  const statementsWith = new Map([...own].map(([name, file]) => [name, holdersIn<Node>([...file.statements], (statement) => statement)] as const))
   /** The files all of whose statements are reached. */
   const whole = new Set<string>()
   const seen = new Set<string>()
@@ -115,8 +115,7 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
       for (const declaration of certain(() => adapter.declarationsOf(named, (path) => own.has(path)))) {
         const file = own.get((declaration.getSourceFile() as SourceFile).fileName)!
         if (declaration.kind !== SyntaxKind.SourceFile) {
-          const node = statementWith.get(file.fileName)!(declaration)
-          if (node !== undefined) reach({ node, file })
+          for (const node of statementsWith.get(file.fileName)!(declaration)) reach({ node, file })
         } else if (!whole.has(file.fileName)) {
           whole.add(file.fileName)
           for (const node of file.statements) reach({ node, file })

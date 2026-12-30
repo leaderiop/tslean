@@ -432,3 +432,16 @@ const [extra, given] = OTHER(type)
     }
   })
 })
+
+/** The parser lists a `@typedef` before the statement whose comment it stands in, and that one goes round it: who names the type reaches both. A
+ * speed-up of the search must not lose the second one (T-P6-686). */
+it.each([["in the comment of a function that is refused", "", ["d.d.ts"]], ["with a statement between the two", "export const y = 1\n", []]] as const)("a `@typedef` %s names the files that the function reads, or none", async (_, between, files) => {
+  const { declaredTypes } = await judged(write({
+    "tsconfig.json": programConfig({ compilerOptions: { target: "ES2025", lib: ["es2025"], strict: true, allowJs: true, checkJs: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [] }, files: ["a.ts", "c.js"] }),
+    "d.d.ts": "export declare const d: number\n",
+    "d.js": "export const d = 1\n",
+    "c.js": `import { d } from "./d.js"\n/** @typedef {number} Num */\n${between}export function* host() { yield d }\n`,
+    "a.ts": 'import type { Num } from "./c.js"\nexport function f(n: Num): number { return n }\n',
+  }))
+  expect((declaredTypes ?? []).flatMap(({ files: named }) => named)).toEqual(files)
+})

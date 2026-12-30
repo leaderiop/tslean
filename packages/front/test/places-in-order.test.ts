@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { begunBy, firstAround, hasOneIn, holderIn } from "../src/lower/syntax-shape.ts"
+import { allAround, begunBy, hasOneIn, holdersIn } from "../src/lower/syntax-shape.ts"
 
 /** The searches by halves answer what a search through everything answers (T-P6-640, T-P6-554): each is held against that one. */
-type Placed = Parameters<ReturnType<typeof holderIn>>[0]
+type Placed = Parameters<ReturnType<typeof holdersIn>>[0]
 type Place = { readonly start: number; readonly end: number }
 /** Numbers from 0 to `below` - 1, the same in each run. */
 function numbers(seed: number): (below: number) => number {
@@ -19,7 +19,7 @@ describe("searches in the order of the source", () => {
     expect(begunBy([], (item: number) => item, 4)).toBe(0)
   })
 
-  it("holderIn answers the first node in the list that goes round another, in any order and over each other, and none in another file", () => {
+  it("holdersIn answers the nodes that go round another, as they are listed, in any order and over each other, and none in another file", () => {
     const next = numbers(7)
     const answers = { found: 0, several: 0, none: 0 }
     for (let round = 0; round < 300; round += 1) {
@@ -28,19 +28,19 @@ describe("searches in the order of the source", () => {
         return nodeAt(pos, pos + 1 + next(12))
       }
       const nodes = Array.from({ length: next(12) }, node)
-      const holder = holderIn(nodes, (each) => each)
+      const holder = holdersIn(nodes, (each) => each)
       for (let i = 0; i < 30; i += 1) {
         const asked = node()
         const all = nodes.filter((each) => asked.pos >= each.pos && asked.end <= each.end)
-        expect(holder(asked)).toBe(all[0])
-        expect(holder(nodeAt(asked.pos, asked.end, { fileName: "b.ts" }))).toBeUndefined()
+        expect(holder(asked)).toEqual(all)
+        expect(holder(nodeAt(asked.pos, asked.end, { fileName: "b.ts" }))).toEqual([])
         answers[all.length === 0 ? "none" : all.length === 1 ? "found" : "several"] += 1
       }
     }
     expect(Math.min(...Object.values(answers)), JSON.stringify(answers)).toBeGreaterThan(300)
   })
 
-  it("hasOneIn and firstAround answer as a search through all places does, for places in each other and across each other", () => {
+  it("hasOneIn and allAround answer as a search through all places does, for places in each other and across each other", () => {
     const next = numbers(11)
     const answers = { inside: 0, around: 0, nested: 0 }
     for (let round = 0; round < 300; round += 1) {
@@ -49,13 +49,13 @@ describe("searches in the order of the source", () => {
         return { start, end: start + next(15) }
       }
       const places = Array.from({ length: next(12) }, place)
-      const [inside, around] = [hasOneIn(places), firstAround(places)]
+      const [inside, around] = [hasOneIn(places), allAround(places)]
       for (let i = 0; i < 30; i += 1) {
         const asked = place()
         const all = places.filter((each) => each.start <= asked.start && asked.end <= each.end)
         const has = places.some((each) => asked.start <= each.start && each.end <= asked.end)
         expect(inside(asked)).toBe(has)
-        expect(around(asked)).toBe(all[0])
+        expect(around(asked)).toEqual(all)
         answers.inside += has ? 1 : 0
         answers.around += all.length > 0 ? 1 : 0
         answers.nested += all.length > 1 ? 1 : 0

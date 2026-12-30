@@ -1,6 +1,6 @@
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 import { PredicateUses } from "./predicate-uses.ts"
-import { firstAround, textOf } from "./lower/syntax-shape.ts"
+import { allAround, textOf } from "./lower/syntax-shape.ts"
 import { spanOf } from "./span.ts"
 import { certain, CheckerPanicError, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type TypeRef } from "./tsapi.ts"
 
@@ -285,7 +285,8 @@ function openOf(fn: Written, predicate: Predicate, adapter: CheckerAdapter): Ope
 export function predicateAssumptions(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string, extracted: ReadonlyMap<string, readonly SourceSpan[]>): Assumption[] {
   const found: { readonly span: SourceSpan; readonly note: string }[] = []
   const calls: Node[] = []
-  const outerOf = firstAround(extracted.get(spanOf(sourceFile, sourceFile, repoRoot).file) ?? [])
+  const around = allAround(extracted.get(spanOf(sourceFile, sourceFile, repoRoot).file) ?? [])
+  const outerOf = (span: SourceSpan): SourceSpan | undefined => around(span)[0]
   const walk = (node: Node): void => {
     const { body, type } = node as unknown as Written
     if (body !== undefined && type?.kind === SyntaxKind.TypePredicate) {

@@ -134,30 +134,27 @@ export function hasOneIn(ranges: readonly Range[]): (place: Range) => boolean {
   return (place) => (ends[begunBy(sorted, ({ start }) => start, place.start - 1)] ?? Infinity) <= place.end
 }
 
-/** Asks for the first of `ranges`, all of one file and in any order, that a place stands in. */
-export function firstAround<R extends Range>(ranges: readonly R[]): (place: Range) => R | undefined {
+/** Asks for those of `ranges`, all of one file and in any order, that a place stands in, as they are listed. */
+export function allAround<R extends Range>(ranges: readonly R[]): (place: Range) => readonly R[] {
   const sorted = ranges.map((range, at) => ({ range, at })).sort((a, b) => a.range.start - b.range.start)
   // The greatest end of each and of all that begin before it: where it is too small, none of them goes round the place.
   const ends: number[] = []
   for (const { range } of sorted) ends.push(Math.max(range.end, ends.at(-1) ?? 0))
   return (place) => {
-    let first: (typeof sorted)[number] | undefined
-    for (let i = begunBy(sorted, ({ range }) => range.start, place.start) - 1; i >= 0 && ends[i]! >= place.end; i -= 1) {
-      const each = sorted[i]!
-      if (place.end <= each.range.end && (first === undefined || each.at < first.at)) first = each
-    }
-    return first?.range
+    const found: (typeof sorted)[number][] = []
+    for (let i = begunBy(sorted, ({ range }) => range.start, place.start) - 1; i >= 0 && ends[i]! >= place.end; i -= 1) if (place.end <= sorted[i]!.range.end) found.push(sorted[i]!)
+    return found.sort((a, b) => a.at - b.at).map(({ range }) => range)
   }
 }
 
-/** Asks for the first of `items` whose node is a given one or has it inside. They are nodes of one file, in any order: in JavaScript the parser puts
- * what it makes of a `@typedef`, an `@overload` or an `@import` before the statement whose comment it stands in, and that one goes round it.
- * A search through all of them for each name costs the square of the file. */
-export function holderIn<T>(items: readonly T[], nodeOf: (item: T) => Placed): (inner: Placed) => T | undefined {
+/** Asks for those of `items` whose node is a given one or has it inside, as they are listed. They are nodes of one file, in any order: in JavaScript
+ * the parser puts what it makes of a `@typedef`, an `@overload` or an `@import` before the statement whose comment it stands in, and that one
+ * goes round it. A search through all of them for each name costs the square of the file. */
+export function holdersIn<T>(items: readonly T[], nodeOf: (item: T) => Placed): (inner: Placed) => readonly T[] {
   const [first] = items
-  if (first === undefined) return () => undefined
-  const find = firstAround(items.map((item) => ({ start: nodeOf(item).pos, end: nodeOf(item).end, item })))
-  return (inner) => (sameFile(inner, nodeOf(first)) ? find({ start: inner.pos, end: inner.end })?.item : undefined)
+  if (first === undefined) return () => []
+  const find = allAround(items.map((item) => ({ start: nodeOf(item).pos, end: nodeOf(item).end, item })))
+  return (inner) => (sameFile(inner, nodeOf(first)) ? find({ start: inner.pos, end: inner.end }).map(({ item }) => item) : [])
 }
 
 export function textOf(node: Node | undefined): string | undefined {

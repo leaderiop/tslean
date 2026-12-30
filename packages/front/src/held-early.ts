@@ -4,7 +4,7 @@ import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { children, firstAround, hasModifier, holderIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
+import { allAround, children, hasModifier, holdersIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
 import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
@@ -223,8 +223,8 @@ class Holders {
   private readonly sorted: readonly Unit[]
   private readonly numbers = new Map<Unit, number>()
   private readonly spans = new Map<string, FileSpan>()
-  private readonly unitWith: ReadonlyMap<string, (inner: Node) => Unit | undefined>
-  private readonly lineWith: ReadonlyMap<string, (place: Pick<SourceSpan, "start" | "end">) => { readonly unit: Unit } | undefined>
+  private readonly unitWith: ReadonlyMap<string, (inner: Node) => readonly Unit[]>
+  private readonly lineWith: ReadonlyMap<string, (place: Pick<SourceSpan, "start" | "end">) => readonly { readonly unit: Unit }[]>
   /** The values that can be missing somewhere. */
   private readonly values: Units
   private readonly reached = new Map<Unit, Units>()
@@ -251,8 +251,8 @@ class Holders {
     this.files = files
     this.accessors = accessorNames(files.values())
     for (const [path, file] of files) this.units.set(path, unitsOf(path, file, (member) => this.isField(member)))
-    this.unitWith = new Map([...this.units].map(([path, units]) => [path, holderIn(units, ({ node }) => node)]))
-    this.lineWith = new Map([...this.units].map(([path, units]) => [path, firstAround(units.map((unit) => ({ start: unit.statement.pos, end: unit.statement.end, unit })))]))
+    this.unitWith = new Map([...this.units].map(([path, units]) => [path, holdersIn(units, ({ node }) => node)]))
+    this.lineWith = new Map([...this.units].map(([path, units]) => [path, allAround(units.map((unit) => ({ start: unit.statement.pos, end: unit.statement.end, unit })))]))
     this.sorted = [...this.units.values()].flat().sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
     for (const [number, unit] of this.sorted.entries()) {
       this.numbers.set(unit, number)
@@ -280,12 +280,12 @@ class Holders {
   }
 
   private unitAt(path: string, declaration: Node): Unit | undefined {
-    return this.unitWith.get(path)?.(declaration)
+    return this.unitWith.get(path)?.(declaration)[0]
   }
 
   /** The first unit of the statement at `at`. */
   private lineAt(path: string, at: number): Unit | undefined {
-    return this.lineWith.get(path)?.({ start: at, end: at + 1 })?.unit
+    return this.lineWith.get(path)?.({ start: at, end: at + 1 })[0]?.unit
   }
 
   /** Whether nobody can have a value of the file before its code has ended, but by the name: only an ES module is not handed out half loaded. */
