@@ -128,3 +128,7 @@ Rows 1 to 22, 24, 32 to 34 and 50 of appendix H. TScert's best public asset is a
 - **Correcting the documents is right:** an opaque external states no result, and no rule changed. A `Proxy` beside a class is T-P6-631.
 - **Ran:** construct-coverage 9 of 9; on 86669702d also gate-table and step-lanes, 61 of 61. The branch joins main without a conflict.
 - **Not run by me:** the gate parts, the unsound programs, the false theorems, the full check. The author's gate parts were green on 7e58e9462, before the second round.
+
+### 2026-12-30T03:01Z · landing-2 · note after the landing
+- **One row more, e10c031e7:** `docs/unsupported-features.md` asks for `packages/front/test/construct-coverage.test.ts`, in DOCUMENT_READERS of `scripts/lib/gate-rules.mjs`. The check `gate-readers` was red for it in the gate of the landing: the test compares that page, and no rule ran it when only the page changes.
+- **Reviewed:** the coordinator and a16a6959638695214 said yes to the row before the landing. The test starts no Lean, and the row can only add a run.
