@@ -3,7 +3,7 @@ id: T-P6-452
 title: "A test file that leaves a process alive holds its traced run for ever, and nothing names it: the run ends what is left, is red, and names the file and each process"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-28T00:17Z
 size: M
@@ -72,9 +72,10 @@ In the night of 2026-12-28 `tests/worker-result.test.ts` (T-P6-446) held the gat
 5. Only processes that the run started are ended.
 
 ## Acceptance criteria
-- [ ] Rows for 1 to 5; hand mutants
-- [ ] Hand mutants of `packages/front/test/support/kept-checker.ts` as T-P6-477 changed it (owed by that task, which lands without them; like those above they wait for the owner's answer, and nobody runs them before)
+- [x] Rows for 1 to 5; hand mutants
+- [x] Hand mutants of `packages/front/test/support/kept-checker.ts` as T-P6-477 changed it (owed by that task, which lands without them; like those above they wait for the owner's answer, and nobody runs them before)
   - Run on 2026-12-28 in the closed box, as the user allowed for these 18 alone: 10 caught, 8 not (k1, k6, k8, k9, k12, k16, k17, k18). Six of the eight have a row now and are red with it, again in the box (3b1f15324). The line of k1 is covered by those beside it and is taken out there.
+  - k8 is caught (box, 2026-12-29, the entry of 18:45Z in T-P6-477). Before that:
   - **k8 open:** by reading red in `packages/front/test/extract-cache.test.ts` ("no program is opened in the kept checker"), not run. The user is asked.
 - [x] The measured time that good runs need after the end of the runner
 - [x] Which test files of today leave a process, and what was done about each
@@ -187,3 +188,23 @@ The runner starts only from the command that made this check, with the same word
   - the wait has no end: would show that a row notices when a process that never gets through its start holds the run for ever.
 - **Not run, and never:** the two of the note at the top. Each has a row that watches its rule: "what is ended is what the tracer traces, and no process beside it" (`tests/test-record.test.ts`, never seen red), and the first row of `tests/leftovers.test.ts` (a process with another mark lives on).
 - After the 5 s of that wait 1f463cb16 answered "none left", which nobody knew. fbed9bdf3 names the process as not known, does not end it, and the run is red.
+
+### 2026-12-30T01:17Z · obj-O3 (a091-successor-2) · claimed → review
+- **Allowed by the user** on 2026-12-29 at about 18:35 ("yes, run the deliberate mistakes"), passed on by the coordinator; I have it only through the coordinator. Limits: inside the closed box written in T-P6-452 and nowhere else, its six lines first and without a mutant, one mutant at a time, low weight, never in a quiet window, no other way round a refused call.
+- **The box without a mutant:** all six lines hold on 422fbbcef, 675 tests green, 14 skipped in 13 files (13 rows of `memory-scope.test.ts` that need systemd, one of `test-reuse.test.ts`). No mutant has a skipped row as its only judge.
+- **Hand mutants, 46:** 21 caught on 25f8af85b. The other 25 ran on 422fbbcef: 15 caught, 8 lived, 2 without an answer (their row met its own time limit, which counts for nothing). In all 8 the code was right and a row was missing, or nothing depended on it:
+  - `second-look` (the loop in `endMarked` that looks again after something was ended; not the forbidden one of nearly the same name): row in `leftovers.test.ts`.
+  - `spent-runs-again` (a run that left a process alive is made again, and is green if the second leaves none): row in `test-record.test.ts`.
+  - `mark-in-the-key`, `ended-run-gets-grace`, `tracer-counts-the-dead`: rows in `test-record.test.ts`.
+  - `longest-is-not-asked`, `longest-of-a-red-run`: one row in `shadow-extractions.test.ts`, which already stands between the reuse and `measureFile`.
+  - `modules-of-a-spent-run` changes nothing: a run that left something ends with 124 and a late one with 128, so `ended` is never 0 then. Judged by reading, by me and a16a6959638695214; the condition is taken out of `shared-modules.mjs`.
+  - Without an answer: `worker-output-held`, `tracer-waits-for-all`. The four rows "a process that a green test leaves alive" give the run a limit of 60 s now, so that its end says what was wrong.
+  - Second round, the 9 that were left to show, in the box on 422fbbcef with the new rows: 9 of 9 caught, each by the row written for it, by an assertion; green before and after without a mutant, line 6 held (2026-12-30, 01:17Z).
+- **Not run, the user's yes does not cover them,** and the task does not wait for them (coordinator): a starting process is not waited for; the second look between environment and command left out; the wait has no end. Rows watch the rules: those of 1f463cb16 and fbed9bdf3 in `tests/leftovers.test.ts`.
+- **Not run, and never outside the box:** `TracerPid` in `end_all` and the mark in `marked`. The row "what is ended is what the tracer traces, and no process beside it" watches the first; it was never seen red, because only that mutant would make it so. The first row of `tests/leftovers.test.ts` watches the second.
+- Stands on `tsl/O3-stack-next` (on 00295a3c6, the stack of T-P6-574 and others) with T-P6-638, T-P6-447, T-P6-452 and T-P6-662, which land together, since each ends the kept results. a16a6959638695214 read the whole range-diff.
+- The rebase joined this with T-P6-603 and T-P6-638: a red answer carries the output (603), what the run read (638) and what it spent (452). **A remembered "red alone" counts as `keyless` in `check-gate-readers.mjs`, and that is right:** it names what it read. The entry in T-P6-603 that `unmeasured` excuses such a record is out of date.
+- Two rows of `test-reuse.test.ts` and one of `declared-inputs.test.ts` expected the older text of a red run; the text has the place of the output now (T-P6-603). The rows ask for it.
+- Acceptance, on 0292f8372 (the rebased stack): the 65 test files that the stack changes or that name its scripts, 3,076 rows, all green. After it only PROTOCOL §9.2, `test-record.test.ts` and this entry changed: `check-plan` 270 green, and `test-record`, `test-reuse` and `blocking-calls-guard` whole on 49e865276, 364 green. Static steps green on 4880a81ec, and again on the last head before this entry. An earlier run, on 76012401c, had 6 red of 3,061: three rows expected the older text of a red run, one command had no limit (all four repaired), and two rows of `noted-extractions.test.ts` were red on main until T-P6-667 ("asked again give the same answer…" and "hold a program that a test wrote…"). 81dee484e was committed while the last files of that run still ran; the run on the rebased head has none of this.
+- Whole suites: none judges this change; it is tools, tests and text.
+- Not run: `pnpm check`, a gate.

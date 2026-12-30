@@ -3,7 +3,7 @@ id: T-P6-447
 title: "Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-27T22:52Z
 size: M
@@ -69,9 +69,9 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 
 ## Acceptance criteria
 - [ ] The measurement of 1, and the wait of runs of a landing before and after
-- [ ] Rows for 2, 3, 5 and 6; hand mutants
-- [ ] A row for each side of 7: a gate may, a task worktree may not
-- [ ] Rows for 8: the parts together say what one run says; nothing of an earlier part counts on another tree; a kill whose tests were not green since still needs that
+- [x] Rows for 2, 3, 5 and 6; hand mutants
+- [x] A row for each side of 7: a gate may, a task worktree may not
+- [x] Rows for 8: the parts together say what one run says; nothing of an earlier part counts on another tree; a kill whose tests were not green since still needs that
 - [x] No test file red from priority alone in the comparison of 4 (both weights were compared for eight files only; the rest rests on the run of all files at weight 5)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -141,3 +141,13 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 - A scope that begins or ends inside the window of the measurement counts as busy (row "a group that is in one reading only"). This can only delay a start.
 - `ownStress` is there so that a gate that is ended by a signal takes its stress part with it (row in `tests/gate.test.ts`). That the stress part does not stand back comes from `belowGate`, not from `ownStress`.
 - Branch `tsl/T-P6-452-on-479`, together with T-P6-452. It is rebased once more when T-P6-479 is final.
+
+### 2026-12-30T01:17Z · obj-O3 (a091-successor-2) · claimed → review
+- **Allowed by the user** on 2026-12-29 at about 18:35 ("yes, run the deliberate mistakes"), passed on by the coordinator; I have it only through the coordinator. Limits: inside the closed box written in T-P6-452 and nowhere else, its six lines first and without a mutant, one mutant at a time, low weight, never in a quiet window, no other way round a refused call.
+- **The box without a mutant:** all six lines hold on 422fbbcef, 675 tests green, 14 skipped in 13 files (13 rows of `memory-scope.test.ts` that need systemd, one of `test-reuse.test.ts`). No mutant has a skipped row as its only judge.
+- **Hand mutants:** 12 of 12 caught, on 8688504. Since then T-P6-662 has changed `heavy.mjs` and `check-slots.mjs`, and the mutants did not run again on that.
+- Stands on `tsl/O3-stack-next` (on 00295a3c6, the stack of T-P6-574 and others) with T-P6-638, T-P6-447, T-P6-452 and T-P6-662, which land together, since each ends the kept results. a16a6959638695214 read the whole range-diff.
+- Acceptance, on 0292f8372 (the rebased stack): the 65 test files that the stack changes or that name its scripts, 3,076 rows, all green. After it only PROTOCOL §9.2, `test-record.test.ts` and this entry changed: `check-plan` 270 green, and `test-record`, `test-reuse` and `blocking-calls-guard` whole on 49e865276, 364 green. Static steps green on 4880a81ec, and again on the last head before this entry. An earlier run, on 76012401c, had 6 red of 3,061: three rows expected the older text of a red run, one command had no limit (all four repaired), and two rows of `noted-extractions.test.ts` were red on main until T-P6-667 ("asked again give the same answer…" and "hold a program that a test wrote…"). 81dee484e was committed while the last files of that run still ran; the run on the rebased head has none of this.
+- Whole suites: none judges this change; it is tools, tests and text.
+- Not run: `pnpm check`, a gate.
+- Open: how long a landing waits, to be read from the first landings after the merge.
