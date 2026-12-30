@@ -1,0 +1,80 @@
+---
+id: T-P6-706
+title: "Every run of ours has a limit on its memory, and says so when it reaches it"
+phase: P6
+lane: process
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T14:37Z
+size: M
+priority: critical-path
+depends_on: ["T-P6-703"]
+human_gate: null
+touches:
+  - "scripts/low.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/memory-limit.mjs"
+  - "scripts/lib/stand-back.mjs"
+  - "scripts/record-tsir.mjs"
+  - "scripts/compare-outputs.mjs"
+  - "scripts/throw-free.mjs"
+  - "scripts/lean-scenarios.mjs"
+  - "scripts/tsl-census.mjs"
+  - "scripts/tsl-census-e2e.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "scripts/tsl-census-against-node.mjs"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-loop-examples.mjs"
+  - "scripts/gen-tsir-goldens.mjs"
+  - "scripts/gen-unsupported-features.mjs"
+  - "scripts/random-unions.mjs"
+  - "scripts/drt-mutation.mjs"
+  - "scripts/check-steps/README.md"
+  - ".plan/PROTOCOL.md"
+  - "tests/memory-scope.test.ts"
+  - "tests/low.test.ts"
+  - "vitest.config.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-706 — Every run of ours has a limit on its memory
+
+> **Filed 2026-12-30T14:37Z under PROTOCOL §16** (O7, O5) on the coordinator's order.
+
+## Goal
+A run that grows without end dies alone, whoever started it, and says why in one line.
+
+## Why
+On 2026-12-30 from 15:28:35 to 15:31:58 local time one Node process took 67.9 GiB of memory and 17.2 GiB of swap, beside a landing and the full check of main, until the kernel ended it for the whole machine (`constraint=CONSTRAINT_NONE`, `global_oom`). It did not come past a limit: it had none. It was an exploring script, started with the line that scripts/check-steps/README.md gives for work by hand, `systemd-run --user --scope … -p CPUWeight=…`, which sets a weight and nothing else.
+
+What has no limit today:
+- that line, and whatever is started with it;
+- every plain `vitest run` outside the queue: `stepAside` (T-P6-447) moves it into a scope with a weight alone, and leaves it where it is when it has a weight already;
+- the scripts that run our packages or Lean and are started by hand.
+
+`heavy.mjs` (16 and 40 GiB) and `run-check.mjs` have one. From 2026-12-29 00:00 to 2026-12-30 16:00 the journal has about 6,600 scopes that somebody started by hand. Four took more than 16 GiB (18, 21, 52 and 67), about 85 took 8 or more.
+
+## Scope
+1. `node scripts/low.mjs [--memory <GiB>] -- <command>` for work by hand: low weight, 16 GiB, no swap. It replaces the bare `systemd-run` line in README and PROTOCOL §14.
+2. A plain `vitest run` gets a limit too, also one in a scope that has only a weight (it keeps that weight), and also below a gate (with the normal weight there). The limit comes from the memory that the records of its test files give, between 8 and 16 GiB; 16 when a file has no record.
+3. The scripts that run our packages by hand put themselves into such a scope, one line each. A row finds a new script without it.
+4. Swap counts: none is allowed, as in the queue.
+5. Whoever reaches the limit says so in one line with the limit and the peak, also when the kernel ended the main process itself, and the exit code is not 0.
+
+Not in scope: `gate.mjs` and `gate-together.mjs` themselves. They start only runs that have a limit of their own after this.
+
+## Acceptance criteria
+- [ ] A row for each of 1, 2, 3 and 5 with a real scope and a process that grows past a small limit.
+- [ ] A run in a scope that has a limit already stays where it is.
+- [ ] Without systemd, and on CI, everything runs as before.
+
+## Notes
+On top of T-P6-703, which changes the same function (`mayStepAside`). T-P6-703 does not wait for this.
+
+## Handoff log
+### 2026-12-30T14:37Z · obj-O7-rev-421 · filed and claimed
+- **Cause:** read in the kernel log and the journal of the user, and confirmed by the owner of the run, who sent the command.
+- **Next:** build on `tsl/T-P6-703`.
