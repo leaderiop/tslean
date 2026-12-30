@@ -131,8 +131,21 @@ describe("a program whose types mention a type of many levels twice at each leve
     const [small, large] = [await callsAt(5, annotated(5)), await callsAt(10, annotated(10))]
     expect([small.refused, large.refused, small.clauses, large.clauses]).toEqual([[], [], 3, 3])
     // The type is written out as a text without shared parts, up to `WRAPPER_TYPE_MAX_NODES`: what writes it, and what reads each node of its syntax.
-    const names = alongEachPath(small, large).map(({ name }) => name.replace(/@\d+$/, "").trim())
-    expect([...new Set(names)].toSorted()).toEqual(["front/src/nesting.ts", "front/src/nesting.ts children", "front/src/specs.ts emit", "front/src/specs.ts renderNested", "front/src/types/other-modules.ts", "front/src/types/other-modules.ts visit"])
+    // Names declared twice are looked for in that text too: an annotation can bind a name twice (T-P6-679).
+    const often = alongEachPath(small, large)
+    const plain = (name: string): string => name.replace(/@\d+$/, "").trim()
+    expect([...new Set(often.map(({ name }) => plain(name)))].toSorted()).toEqual([
+      "front/src/declared-twice.ts", "front/src/declared-twice.ts #visit", "front/src/declared-twice.ts #visitAll", "front/src/declared-twice.ts eachChild", "front/src/declared-twice.ts viewOf",
+      "front/src/lower/syntax-shape.ts", "front/src/lower/syntax-shape.ts hasModifier", "front/src/lower/syntax-shape.ts isFunctionLike", "front/src/lower/syntax-shape.ts modifiersOf",
+      "front/src/nesting.ts", "front/src/nesting.ts children", "front/src/specs.ts emit", "front/src/specs.ts renderNested", "front/src/tsapi.ts", "front/src/types/other-modules.ts", "front/src/types/other-modules.ts visit",
+    ])
+    // Others call some of these too, so each has a limit: one call for each node more. (A second one for each node gives 2.) What `tsapi.ts` has here is
+    // the read of the imported name `SyntaxKind`, 33 for each node.
+    const more = (name: string): number => large.calls.get(name)! - (small.calls.get(name) ?? 0)
+    const nodes = more(often.find(({ name }) => name.startsWith("front/src/nesting.ts children@"))!.name)
+    // A pair in the text has four nodes, and there are 2^levels.
+    expect(nodes).toBeLessThan(4.1 * (2 ** 10 - 2 ** 5))
+    expect(often.map(({ name }) => ({ name, perNode: more(name) / nodes })).filter(({ name, perNode }) => perNode > (plain(name) === "front/src/tsapi.ts" ? 36 : 1.1))).toEqual([])
   })
 })
 
