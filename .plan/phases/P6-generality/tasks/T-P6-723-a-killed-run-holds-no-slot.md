@@ -51,6 +51,7 @@ touches:
   - "scripts/lib/end-of-output.mjs"
   - "tests/heavy-killed.test.ts"
   - "scripts/check-steps/51-lake-tslean-tests.mjs"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
