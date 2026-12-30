@@ -51,7 +51,7 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
   it("counts wherever the word stands in a comment, and wherever its condition is", async () => {
     const rows: readonly (readonly [string, string, string, number])[] = [
       // Behind the word, in the next `//` line, below an empty line, in several lines.
-      ["// @requires\n//   n >= 1", "4", "n >= 1", 1], ["// @requires\n//\n// n >= 1", "4", "n >= 1", 1], ["/**\n * @requires\n *\n * n >= 1\n */", "4", "n >= 1", 2], ["// @requires n >= 1 &&\n//   a >= 1", "4", "n >= 1 && a >= 1", 1], ["// @requires\r\n// n >= 1", "4", "n >= 1", 1],
+      ["// @requires\n//   n >= 1", "4", "n >= 1", 1], ["// @requires\n//\n// n >= 1", "4", "n >= 1", 1], ["/**\n * @requires\n *\n * n >= 1\n */", "4", "n >= 1", 2], ["// @requires n >= 1 &&\n//   a >= 1", "4", "n >= 1 && a >= 1", 1], ["// @requires\r\n// n >= 1", "4", "n >= 1", 1], ["// @requires n >= 1 @returns x\n// or more", "4", "n >= 1", 1], ["// @requires n >= 1 &&\n// a >= 1 @returns x\n// or more", "4", "n >= 1 && a >= 1", 1],
       ["/** (@requires n >= 1) */", "6", "n >= 1)", 1], ["/** Adds.@requires n >= 1 */", "10", "n >= 1", 1], ["/** Reads {@requires n >= 1}. */", "12", "n >= 1}.", 1], ["/** `@REQUIRES n` */", "6", "n`", 1],
       // Words that nobody can tell from a condition.
       ["/** @requires a network */", "5", "a network", 1], ["/** @requires lodash */", "5", "lodash", 1], ["/** @requires n > 0. Then prose. */", "5", "n > 0. Then prose.", 1], ["/** @requires node >= 18 */", "5", "node >= 18", 1],
@@ -60,6 +60,8 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
     ]
     for (const [text, column, said, line] of rows) expect(await read(`${text}\n${f}\n`), text).toEqual({ said: [`a.ts:${String(line)}:${column} TSL-E264 advisory @requires ${said}`], unread: { f: comment(said, line) } })
     expect(await read(`/** @requires */\n${f}\n`)).toEqual({ said: ["a.ts:1:5 TSL-E264 advisory @requires"], unread: { f: "comment `@requires` on line 1" } })
+    // The word of an annotation itself is not named a second time.
+    expect((await read(`/*@requires n >= 1 */\n${f}\n`)).said.map((line) => line.split(" ")[1])).toEqual(["TSL-E261"])
     // Where it stands at no function it can be meant for each.
     expect(await read(`${f}\n/** @requires a network */\n`)).toEqual({ said: ["a.ts:2:5 TSL-E264 advisory @requires a network"], unread: { f: comment("a network", 2) } })
   })
