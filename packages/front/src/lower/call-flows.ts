@@ -240,8 +240,11 @@ const heavier = (first: Settled | undefined, next: Settled): Settled => (first =
 
 const firstResidual = (verdicts: readonly Settled[]): Settled | undefined => verdicts.filter((verdict) => verdict.k === "residual").reduce<Settled | undefined>(heavier, undefined)
 
-/** The answer for the pair `key`: `settle` is asked once, and a pair that is open counts as related. A "related" that rests on an open
- * pair holds only while that one can still be related. An answer that is not related holds whatever the open pairs turn out to be. */
+/** The answer for the pair `key`: `settle` is asked once, and a pair that is open counts as related. Of related, residual and flow,
+ * a record has the last one among its parts and a union the first, so what an open pair turns out to be can only move an answer towards a flow.
+ * A flow is therefore final, and "related" and a residual that rest on an open pair hold only while that one can still be related. (A union in a
+ * constraint can name a flow for a residual, `relateToUnion`. The residual would have left the answer to the reading with the type parameter
+ * filled in, so a call can be refused that this one accepts, never the other way.) */
 function answerOnce(walk: Walk, key: string, declared: CheckerType, depth: number, settle: () => Settled): Settled {
   const pairs = walk.pairs
   const known = pairs.answers.get(key)
@@ -262,7 +265,7 @@ function answerOnce(walk: Walk, key: string, declared: CheckerType, depth: numbe
   pairs.rests = Infinity
   const verdict = settle()
   pairs.open.delete(key)
-  const rests = verdict.k === "related" && pairs.rests < own ? pairs.rests : Infinity
+  const rests = verdict.k !== "flow" && pairs.rests < own ? pairs.rests : Infinity
   // What rested on this pair rests now on what the pair itself rests on, or on nothing.
   for (const resting of verdict.k === "related" ? pairs.resting.slice(from) : pairs.resting.splice(from)) {
     if (verdict.k === "related") {

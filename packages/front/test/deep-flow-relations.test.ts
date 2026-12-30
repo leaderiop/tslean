@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { below } from "../../../tests/support/random.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import { missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
 import { memoInTests } from "./support/extract-cache.ts"
@@ -301,11 +302,7 @@ export function growing(x: Chain, t: Len): void { l.growing(x, t) }
     // Records R0<T>, R1<T>, … whose fields lead to each other; some hold a `T`. A plain search over the edges says which of them reach one.
     const COUNT = 7
     const PROGRAMS = 60
-    let seed = 663
-    const next = (below: number): number => {
-      seed = (seed * 48271) % 2147483647
-      return seed % below
-    }
+    const next = below(663)
     const programs = Array.from({ length: PROGRAMS }, () => Array.from({ length: COUNT }, () => ({ holds: next(6) === 0, to: Array.from({ length: next(4) }, () => ({ at: next(COUNT) })) })))
     const reaches = (records: (typeof programs)[number], from: number, met = new Set<number>()): boolean => {
       if (met.has(from)) return false
@@ -332,5 +329,50 @@ export function growing(x: Chain, t: Len): void { l.growing(x, t) }
     expect(expected.filter((flow) => flow).length).toBeGreaterThan(10)
     expect(expected.filter((flow) => !flow).length).toBeGreaterThan(10)
     expect(said).toEqual(expected)
+  })
+
+  it("a type that is refused does not hide a flow, in unions and in types that recur through each other", { timeout: 300_000 }, async () => {
+    // Each record has the fields of its own only, and the argument has those of all, so it fits every member of a union. `Cond<T>` is refused.
+    type Said = 0 | 1 | 2
+    const [RELATED, REFUSED, FLOW] = [0, 1, 2] as const
+    interface Shape { readonly flow: boolean; readonly refused: boolean; readonly to: readonly (readonly number[])[] }
+    // The first one: 1 is a flow by its own field and hidden in the union by 2, and 3, which leads back to 1, is refused by its own field.
+    const masked: readonly Shape[] = [
+      { flow: false, refused: false, to: [[1, 2], [3]] },
+      { flow: true, refused: false, to: [[3]] },
+      { flow: false, refused: true, to: [] },
+      { flow: false, refused: true, to: [[1]] },
+    ]
+    const next = below(663)
+    const COUNT = 5
+    const random = Array.from({ length: 200 }, (): readonly Shape[] => Array.from({ length: COUNT }, () => ({ flow: next(5) === 0, refused: next(3) === 0, to: Array.from({ length: 1 + next(3) }, () => (next(3) === 0 ? [next(COUNT), next(COUNT)] : [next(COUNT)])) })))
+    const programs = [masked, ...random]
+    // All start as related and are asked until nothing moves: a record says the last of its fields, a union the first of its members.
+    const saidOf = (records: readonly Shape[]): Said => {
+      let said: readonly Said[] = records.map(() => RELATED)
+      for (;;) {
+        const now = records.map(({ flow, refused, to }) => Math.max(flow ? FLOW : refused ? REFUSED : RELATED, ...to.map((members) => Math.min(...members.map((at) => said[at]!)))) as Said)
+        if (now.every((each, at) => each === said[at])) return now[0]!
+        said = now
+      }
+    }
+    const library = programs.map((records, p) => `${records.map(({ flow, refused, to }, r) => `export interface R${p}x${r}<T> { readonly n: number${to.map((members, i) => `; readonly f${r}_${i}: ${members.map((at) => `R${p}x${at}<T>`).join(" | ")} | undefined`).join("")}${refused ? `; readonly c${r}: Cond<T>` : ""}${flow ? `; readonly v${r}: T` : ""} }`).join("\n")}
+export declare function take${p}<T extends { readonly length: number }>(x: R${p}x0<T>): void`)
+    const source = programs.map((records, p) => `export interface N${p} { readonly n: number${records.map(({ flow, refused, to }, r) => `${to.map((_, i) => `; readonly f${r}_${i}: N${p} | undefined`).join("")}${refused ? `; readonly c${r}: number` : ""}${flow ? `; readonly v${r}: Nums` : ""}`).join("")} }
+export function call${p}(x: N${p}): void { l.take${p}<Nums>(x) }`)
+    const dir = mkdtempSync(join(tmpdir(), "tsl-refused-relations-"))
+    dirs.push(dir)
+    mkdirSync(join(dir, "node_modules", "deep-lib"), { recursive: true })
+    writeFileSync(join(dir, "node_modules", "deep-lib", "package.json"), JSON.stringify({ name: "deep-lib", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+    writeFileSync(join(dir, "node_modules", "deep-lib", "index.d.ts"), `export type Cond<T> = T extends string ? string : number\n${library.join("\n")}\n`)
+    writeFileSync(join(dir, "input.ts"), `import * as l from "deep-lib"\nexport type Nums = readonly number[]\n${source.join("\n")}\n`)
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...FLAGS, module: "esnext", moduleResolution: "bundler" }, files: ["input.ts"] }))
+    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const flows = programs.map((_, p) => program.diagnostics.some(({ message }) => message.includes(`structural flow of argument 1 of deep-lib/deep-lib#take${p} `)))
+    const expected = programs.map(saidOf)
+    for (const kind of [RELATED, REFUSED, FLOW]) expect(expected.filter((each) => each === kind).length, String(kind)).toBeGreaterThan(10)
+    // Where the plain reading says refused, a flow may be named instead: in a constraint a member that finds nothing is left out of its union
+    // (`relateToUnion`), and one that leads back to an open pair can be such a member. That refuses more, never less.
+    expect(programs.flatMap((_, p) => (flows[p] === (expected[p] === FLOW) || (flows[p] && expected[p] === REFUSED) ? [] : [`${p}: ${flows[p] ? "a flow" : "none"}, expected ${expected[p]}`]))).toEqual([])
   })
 })
