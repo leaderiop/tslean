@@ -3,11 +3,11 @@ id: T-P6-336
 title: "A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T13:05Z
 size: S
-priority: normal
+priority: critical-path
 depends_on: [T-P6-251]
 human_gate: null
 touches:
@@ -63,3 +63,7 @@ T-P6-251 refuses the call in the translator (`refuseKind`, the `call` case of `p
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T13:05Z · obj-O6 · plan amendment (PROTOCOL §6.3), on the coordinator's order
+- The class, not the two messages: every `internal(...)` of the flow walk that a program the checker accepts can reach becomes a located refusal of the one function, and the rest of the project is extracted. What only a fault of ts-lean can reach stays an internal error. The handoff lists which is which.
+- Before the rest of T-P6-273, since one such line costs a user the whole project.
