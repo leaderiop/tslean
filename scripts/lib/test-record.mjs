@@ -1003,7 +1003,7 @@ export function completeList(root, tree, file, { looks, lists, opened = null }, 
  * Is what a run read under `.lake/build` made from the sources as they are? A list names the sources in its place, so a test that
  * starts an old program, or imports an old module, without a build of its own says nothing about them. Lake itself answers.
  */
-async function builtFromSources(root, tree, looks, env, signal) {
+export async function builtFromSources(root, tree, looks, env, signal) {
   const targets = new Set()
   for (const name of looks) {
     if (!name.startsWith(".lake/build/") || [ABSENT, FOLDER].includes(tree.state(name))) continue

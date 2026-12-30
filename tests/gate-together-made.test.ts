@@ -246,6 +246,22 @@ writeFileSync("made/list", text)
     expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("sum new\n")
   })
 
+  it("what the records say already is asked before a command writes: red there, nothing else runs (T-P6-718)", () => {
+    const judged: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n", "last/x": "1" }] }
+    const made = joint([judged])
+    const file = trap(made)
+    writeFileSync(path.join(made.dir, "red-early"), "1")
+    const red = made.together(...all(judged))
+    expect(red.out).toContain("REFUSED: judges is red before any generator")
+    expect(red.status).toBe(3)
+    expect(started(made.ran())).toEqual(["early"])
+    expect(existsSync(file), "no command wrote").toBe(true)
+    // Another exit code is no answer: the gate asks later.
+    writeFileSync(path.join(made.dir, "red-early"), "2")
+    expect(made.together(...all(judged)).out).toContain("no answer of judges before the generators (exit code 2)")
+    expect(existsSync(file)).toBe(false)
+  })
+
   it("an answer that git has dropped is asked for again", () => {
     const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
     const made = joint([quiet])
@@ -305,6 +321,31 @@ writeFileSync("made/list", text)
     expect(ran.slice(at)).toContain("start a")
     expect(ran.join("\n")).not.toContain("WRONG")
     expect(made.landed().at(-1)).toMatch(/regenerate both trackers/)
+  })
+
+  it("a kept answer of a generator is asked for with the packages of its tree, also when main gets others on the way (T-P6-718)", async () => {
+    const both: Branch = { task: A, commits: [{ "a/one": "1", "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
+    // Like the real one it reads what is installed once, at its first question.
+    const made = joint([both], ({ primary, commit }) => {
+      commit(primary, { "scripts/lib/made-record.mjs": `import { appendFileSync, existsSync, readFileSync } from "node:fs"
+const lockOf = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim() : "none")
+export const madeAnswers = () => {
+  let packages
+  return () => {
+    packages ??= lockOf("node_modules/.pnpm/lock.yaml")
+    appendFileSync(process.env.GATE_NOTES + "/ran.txt", "asked with " + packages + " at " + lockOf("pnpm-lock.yaml") + "\\n")
+  }
+}
+export const recorded = (maker) => maker.run
+` })
+    })
+    put(made.dir, "hold-a", "")
+    const child = made.startTogether("--merge", ...all(both))
+    await until(() => runs(made).includes("start a"))
+    made.commit(made.primary, { "pnpm-lock.yaml": "1\n" })
+    rmSync(path.join(made.dir, "hold-a"))
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(0)
+    expect(runs(made).split("\n").filter((line) => line.startsWith("asked "))).toEqual(["asked with none at none", "asked with 1 at 1"])
   })
 
   it("the commits of a task that is not named, and not done, do not land under the name of the branch above them", () => {

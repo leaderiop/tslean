@@ -1,0 +1,215 @@
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
+import { madeAnswers, recorded, runRecorded } from "../scripts/lib/made-record.mjs"
+import { buildTracer } from "../scripts/lib/test-record.mjs"
+import { type Branch, branchOf, git, joint, type Joint, put, type World } from "./support/gate-world.ts"
+import { runCommand } from "./support/run-command.mjs"
+
+/** T-P6-718: that a generator moves nothing is kept by the content of all it reads, on stand-ins in repositories of their own. */
+
+let tools: string
+let cache: string
+let env: NodeJS.ProcessEnv
+beforeAll(() => {
+  tools = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-made-tools-")))
+  buildTracer(tools)
+})
+afterAll(() => rmSync(tools, { recursive: true, force: true }))
+beforeEach(() => {
+  cache = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-made-cache-")))
+  // The tracer is made once, not for each row.
+  const records = path.join(cache, "tslean", "made-record")
+  mkdirSync(records, { recursive: true })
+  for (const name of readdirSync(tools)) copyFileSync(path.join(tools, name), path.join(records, name))
+  const { TSL_CHECK_FRESH: _fresh, TSL_CHECK_PROFILE: _profile, GITHUB_ACTIONS: _ci, ...rest } = process.env
+  env = { ...rest, XDG_CACHE_HOME: cache }
+})
+afterEach(() => rmSync(cache, { recursive: true, force: true }))
+
+/** Reads `in/a`, through a module, and `in/b` in another process; writes `out/list` without a look at the old one. */
+const GENERATOR = `
+import { execFileSync } from "node:child_process"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { first } from "./helper.mjs"
+if (first === "fails\\n") process.exit(7)
+const second = execFileSync("cat", ["in/b"], { encoding: "utf8" })
+mkdirSync("out", { recursive: true })
+writeFileSync("out/list", first + second)
+if (first === "outside\\n") writeFileSync("elsewhere", "1")
+if (first === "changes\\n") writeFileSync("in/b", second)
+`
+const maker = { check: "c", run: ["node", "generate.mjs"], writes: [["out/", null]] }
+
+describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
+  let root: string
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-made-")))
+    put(root, "generate.mjs", GENERATOR)
+    put(root, "helper.mjs", 'import { readFileSync } from "node:fs"\nexport const first = readFileSync("in/a", "utf8")\n')
+    put(root, "in/a", "a\n")
+    put(root, "in/b", "b\n")
+    put(root, "other", "1")
+    put(root, "out/list", "a\nb\n")
+    put(root, "node_modules/.pnpm/lock.yaml", "")
+    put(root, "packages/.keep", "")
+    put(root, ".gitignore", "node_modules/\n.tmp/\n")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "0")
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  const run = (of = maker) => runRecorded({ root, command: insideSlot(of.run), patterns: of.writes.map(([pattern]) => pattern as string), env })
+  const known = (of = maker, variables = env) => madeAnswers(root, variables)(of) !== undefined
+
+  it("is kept for the same content, and the list has what it read by an import and in another process", async () => {
+    expect(known()).toBe(false)
+    expect(await run()).toEqual({ code: 0, kept: true })
+    expect(known()).toBe(true)
+    const { looks } = madeAnswers(root, env)(maker)!
+    expect(looks).toEqual(expect.arrayContaining(["generate.mjs", "helper.mjs", "in/a", "in/b", "out/list"]))
+  })
+
+  it.each([
+    ["a file that it read", "in/a"],
+    ["one that a process of it read", "in/b"],
+    ["its script", "generate.mjs"],
+    ["what its script imports", "helper.mjs"],
+    ["what it wrote, though it never looked at that", "out/list"],
+  ])("ends with a change of %s, and is there again when that is taken back", async (_title, file) => {
+    expect((await run()).kept).toBe(true)
+    const text = readFileSync(path.join(root, file), "utf8")
+    put(root, file, `${text}\n`)
+    expect(known()).toBe(false)
+    put(root, file, text)
+    expect(known()).toBe(true)
+  })
+
+  it("ends with a file among its outputs that it does not make, and stays with a change of what it does not read", async () => {
+    expect((await run()).kept).toBe(true)
+    put(root, "other", "2")
+    put(root, "new/one", "1")
+    expect(known()).toBe(true)
+    put(root, "out/old", "1")
+    expect(known()).toBe(false)
+  })
+
+  it("is not that of another command, of another row of the table, of other packages or of another environment, and is not asked with TSL_CHECK_FRESH", async () => {
+    expect((await run()).kept).toBe(true)
+    expect(known({ ...maker, run: ["node", "generate.mjs", "--more"] })).toBe(false)
+    expect(known({ ...maker, writes: [["out/", null], ["more/", null]] })).toBe(false)
+    expect(known(maker, { ...env, TSL_MADE_WITH: "1" })).toBe(false)
+    expect(known(maker, { ...env, TSL_CHECK_FRESH: "1" })).toBe(false)
+    expect(known(maker, { ...env, TSL_HEAVY_TOKEN: "a place in the queue" })).toBe(true)
+    put(root, "node_modules/.pnpm/lock.yaml", "2")
+    expect(known()).toBe(false)
+  })
+
+  it.each([
+    ["a file moved", { "out/list": "old\n" }, 0, "files moved"],
+    ["it wrote a file that its row does not name", { "in/a": "outside\n", "out/list": "outside\nb\n" }, 0, "files moved"],
+    ["it was red", { "in/a": "fails\n" }, 7, "it was red"],
+    ["an input changed while it ran, to the same content", { "in/a": "changes\n", "out/list": "changes\nb\n" }, 0, "in/b"],
+  ])("is not kept when %s", async (_title, files, code, why) => {
+    for (const [file, text] of Object.entries(files)) put(root, file, text)
+    const answer = await run()
+    expect(answer.code).toBe(code)
+    expect(answer.kept).toContain(why)
+    expect(known()).toBe(false)
+  })
+
+  it("a red run ends the older answers of its command", async () => {
+    expect((await run()).kept).toBe(true)
+    const text = readFileSync(path.join(root, "generate.mjs"), "utf8")
+    put(root, "generate.mjs", "process.exit(1)\n")
+    expect((await run()).code).toBe(1)
+    put(root, "generate.mjs", text)
+    expect(known()).toBe(false)
+  })
+
+  it("is not kept when it asks git, and what it said stands", async () => {
+    put(root, "generate.mjs", 'import { execFileSync } from "node:child_process"\nexecFileSync("git", ["status"])\n')
+    const { code, kept } = await run()
+    expect(code).toBe(0)
+    expect(kept).toContain("asks git about this repository")
+    expect(known()).toBe(false)
+  })
+
+  it("runs without a record where nothing can be kept", async () => {
+    put(root, "in/a", "new\n")
+    rmSync(path.join(root, "node_modules"), { recursive: true })
+    expect((await run()).kept).not.toBe(true)
+    expect(readFileSync(path.join(root, "out/list"), "utf8")).toBe("new\nb\n")
+  })
+})
+
+describe("in the table of the gate (T-P6-718)", () => {
+  it("each maker without a step runs so, with its place of the queue before it", () => {
+    const short = MAKERS.filter(({ step }) => step === undefined)
+    expect(short.length).toBeGreaterThan(5)
+    for (const each of short) {
+      const words = recorded(each)
+      const at = words.indexOf("scripts/make-recorded.mjs")
+      expect([...words.slice(0, at - 1), ...words.slice(at + 2)]).toEqual(each.run)
+      expect(JSON.parse(words[at + 1]!)).toEqual(each.writes.map(([pattern]) => pattern))
+      expect(recorded(each, true)).toEqual(words.slice(at - 1))
+    }
+  })
+})
+
+describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 240_000 }, () => {
+  const [A, B] = ["T-P0-02", "T-P0-03"] as const
+  const a: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
+  /** With the real records, queue and `run-generators.mjs`, and what is installed. */
+  const real = ({ primary, commit }: World): void => {
+    const by = (file: string): string => JSON.stringify(pathToFileURL(path.resolve(file)).href)
+    for (const file of ["scripts/lib/made-record.mjs", "scripts/lib/generators.mjs"]) put(primary, file, `export * from ${by(file)}\n`)
+    put(primary, "scripts/heavy.mjs", `import ${by("scripts/heavy.mjs")}\n`)
+    // It notes each start of a generator, outside the tracer: a note by the generator itself would be one of its files.
+    put(primary, "scripts/make-recorded.mjs", `import { appendFileSync } from "node:fs"\nappendFileSync(process.env.GATE_NOTES + "/made.txt", "1")\nawait import(${by("scripts/make-recorded.mjs")})\n`)
+    copyFileSync(path.resolve("scripts/run-generators.mjs"), path.join(primary, "scripts/run-generators.mjs"))
+    commit(primary, { ".gitignore": ".tmp/\nnode_modules/\n", "packages/.keep": "" })
+  }
+  const install = (dir: string): void => put(dir, "node_modules/.pnpm/lock.yaml", "")
+  const command = (made: Joint, cwd: string, ...args: string[]) => {
+    const settings = { GATE_NOTES: made.dir, TSL_SLOT_DIR: path.join(made.dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "" }
+    const { code, stdout, stderr } = runCommand("node", args, { cwd, env: { ...env, ...settings } })
+    return { status: code, out: stdout + stderr }
+  }
+  const runs = (made: Joint): number => readFileSync(path.join(made.dir, "made.txt"), "utf8").length
+
+  it("run-generators.mjs asked in another worktree: the gate runs no generator, and neither does a second start with other files in main", () => {
+    const made = joint([a], real)
+    const ahead = path.join(made.dir, "ahead")
+    git(made.primary, "worktree", "add", "-q", "--detach", ahead, branchOf(A))
+    for (const dir of [ahead, made.joint]) install(dir)
+    const first = command(made, ahead, "scripts/run-generators.mjs")
+    expect(first.out).toContain("green: node make.mjs (")
+    expect(first.status).toBe(0)
+    expect(runs(made)).toBe(1)
+    const again = command(made, ahead, "scripts/run-generators.mjs")
+    expect(again.out).toContain("no generator has to run, so no place in the queue is taken")
+    expect(again.status).toBe(0)
+    const gate = command(made, made.joint, "scripts/gate-together.mjs", branchOf(A))
+    expect(gate.out).toContain("node make.mjs: not run, it moved nothing when all that it reads was the same")
+    made.commit(made.primary, { "b/new": "1" })
+    const second = command(made, made.joint, "scripts/gate-together.mjs", "--merge", branchOf(A))
+    expect(second.out).toContain("node make.mjs: not run, it moved nothing")
+    expect(second.out).toContain("MERGED")
+    expect(runs(made), "no generator ran again").toBe(1)
+  })
+
+  it("a layer whose files move is asked, and the files land", () => {
+    const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
+    const made = joint([a, quiet], real)
+    install(made.joint)
+    const { status, out } = command(made, made.joint, "scripts/gate-together.mjs", "--merge", branchOf(A), branchOf(B))
+    expect(out).toContain("this answer is not kept: files moved")
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nsum 2\n")
+  })
+})

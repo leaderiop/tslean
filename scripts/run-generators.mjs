@@ -6,6 +6,7 @@
  *   node scripts/run-generators.mjs --long [<base>]   those that take minutes: when a round is prepared, while the gate before it runs
  *
  * What counts as changed is asked again before each one, since one reads what another wrote. When none is asked for at the start, no place is taken.
+ * One that moved nothing when all that it reads was the same does not run again (T-P6-718), here or in the gate; when that is so of all of them, no place is taken.
  * The first one that is red ends the command with its exit code. Nothing is committed: the caller reads what has moved.
  *
  * The long ones are check-steps that make files and compare them (T-P6-684), and the gate runs them anyway, beside its other checks. `--long` runs them before that at a
@@ -17,6 +18,7 @@ import { heldAdmission } from "./lib/check-slots.mjs"
 import { asksFor, insideSlot, MAKERS } from "./lib/gate-rules.mjs"
 import { ALL_GENERATORS } from "./lib/generators.mjs"
 import { leftFiles } from "./lib/left-files.mjs"
+import { madeAnswers, recorded } from "./lib/made-record.mjs"
 
 const say = (text) => console.log(`run-generators: ${text}`)
 function fail(code, message) {
@@ -53,14 +55,28 @@ if (!makers.some((maker) => asksFor(maker, first))) {
   say(`no ${long ? "long " : ""}generator is asked for by the ${first.length} files changed since ${from.slice(0, 9)}, so no place in the queue is taken`)
   process.exit(0)
 }
+const movesNothing = madeAnswers(process.cwd())
+const isKnown = (maker) => !long && movesNothing(maker) !== undefined
+const known = (maker) => say(`not run, it moved nothing when all that it reads was the same: ${insideSlot(maker.run).join(" ")}`)
+// What moves nothing asks for no other one: when each has its answer, they all have.
+const asked = makers.filter((maker) => asksFor(maker, first))
+if (asked.every(isKnown)) {
+  asked.forEach(known)
+  say("green: no generator has to run, so no place in the queue is taken")
+  process.exit(0)
+}
 // Without a place yet: the queue starts this script again, and knows it for a generator by its words.
 if (heldAdmission() === null) process.exit(run([process.execPath, "scripts/heavy.mjs", "--kind", "suite", "--", ...ALL_GENERATORS, ...(long ? ["--long"] : []), ...argv]))
 
 const ran = []
 for (const maker of makers) {
   if (!asksFor(maker, changed())) continue
-  const command = long ? ["node", "scripts/run-check.mjs", "--step", "--kept", maker.step] : insideSlot(maker.run)
-  const words = command.join(" ")
+  if (isKnown(maker)) {
+    known(maker)
+    continue
+  }
+  const command = long ? ["node", "scripts/run-check.mjs", "--step", "--kept", maker.step] : recorded(maker, true)
+  const words = (long ? command : insideSlot(maker.run)).join(" ")
   say(`RUNS ${words}`)
   const startedAt = Date.now()
   let code = run(command, long ? { TSL_PARTIAL_OK: "1" } : {})
@@ -70,6 +86,6 @@ for (const maker of makers) {
   if (code !== 0) fail(code, `RED: ${words} ended with exit code ${code} after ${seconds} s; the generators behind it did not run`)
   ran.push(`${words} (${seconds} s${moved.length > 0 ? `, MOVED ${moved.join(", ")}: read and commit` : ""})`)
 }
-say(`green: ${ran.join(", ")}`)
+say(`green: ${ran.length === 0 ? "no generator had to run" : ran.join(", ")}`)
 const later = long ? [] : MAKERS.filter((maker) => maker.step !== undefined && asksFor(maker, changed()))
 if (later.length > 0) say(`the gate makes and compares ${later.map(({ step }) => step).join(", ")} itself; to have that before: ${ALL_GENERATORS.join(" ")} --long`)

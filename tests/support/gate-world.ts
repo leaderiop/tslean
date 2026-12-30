@@ -91,7 +91,7 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel, matchesAny, runOnce } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, runOnce } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
 export const CHECKS = [
@@ -226,6 +226,8 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   }
   put(primary, "scripts/lib/gate-rules.mjs", RULES)
   put(primary, "scripts/lib/temporary-room.mjs", ROOM)
+  // No answer of a generator is kept: these tests run under the tracer themselves. tests/made-record.test.ts puts the real ones here.
+  put(primary, "scripts/lib/made-record.mjs", "export const madeAnswers = () => () => undefined\nexport const recorded = (maker) => maker.run\n")
   put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
   put(primary, "scripts/same-installation.mjs", SAME)
   put(dir, "bin/package.json", '{"type":"module"}')
@@ -315,8 +317,10 @@ const frontMatter = ({ task, status = "done", priority = "normal", depends = "",
 export const branchOf = (task: string): string => `tsl/${task}-x`
 
 /** A world with these branches beside each other, each finished, and a worktree of its own for them together. */
-export function joint(branches: readonly Branch[]): Joint {
+/** `before` changes the repository before the branches are made. */
+export function joint(branches: readonly Branch[], before: (made: World) => void = () => undefined): Joint {
   const made = world()
+  before(made)
   const { dir, primary, commit } = made
   commit(primary, Object.fromEntries(branches.map((branch) => [fileOf(branch.task), frontMatter({ ...branch, status: "review" })])))
   const start = git(primary, "rev-parse", "main")

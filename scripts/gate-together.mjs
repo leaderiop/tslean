@@ -42,7 +42,8 @@ import { processStart } from "./lib/check-slots.mjs"
 import { leftFiles } from "./lib/left-files.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
-import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
+import { madeAnswers, recorded } from "./lib/made-record.mjs"
+import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, pick, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { touchesDiff } from "./check-plan.mjs"
@@ -197,6 +198,7 @@ async function requirePackages() {
   if ((await run([process.execPath, "scripts/same-installation.mjs", "--just-installed"])) !== 0) refuse("what was installed is not what the lock file of this tree asks for: read above")
   installed = packages
   writeFileSync(INSTALLED, JSON.stringify({ packages }))
+  movesNothing = madeAnswers(root) // the old one has read what was installed before
 }
 const MANY = 20
 /** The first of `lines`; all of them are in the file that it names when there are more. */
@@ -239,7 +241,11 @@ function claims(maker, files, from, to) {
 // The answers of the makers, for the next start in this worktree (T-P6-509). An answer holds for a tree that differs in the plan alone, and for the same
 // command, Node, installed packages and variables of ours. The check behind a maker does not find an old answer: it gives an old tree, which can have its
 // green record. A command that failed has no answer.
+//
+// That a maker moves nothing is kept by the content of all it reads, for every worktree and for `run-generators.mjs` too (T-P6-718, scripts/lib/made-record.mjs). A maker
+// with a `step` has the record of its check-step instead.
 const ANSWERS = path.join(records, "makers.kept")
+let movesNothing = madeAnswers(root)
 const KEPT = 60
 const isThere = (commit) => {
   try {
@@ -273,12 +279,15 @@ async function make(maker, at) {
   git("switch", "-q", "--detach", at)
   const by = askedBy(maker, at)
   const known = answerOf(by, at)
+  // The packages are in the key of what is kept, so they are those of this tree before the question.
+  if (known === undefined) await requirePackages()
   if (known !== undefined) {
     say(`${maker.run.join(" ")}: not run, it has been asked on the same tree`)
     if (known.made !== null) git("cherry-pick", "--allow-empty", known.made)
+  } else if (maker.step === undefined && movesNothing(maker) !== undefined) {
+    say(`${maker.run.join(" ")}: not run, it moved nothing when all that it reads was the same`)
   } else {
-    await requirePackages()
-    const code = await run(maker.run)
+    const code = await run(maker.step === undefined ? recorded(maker) : maker.run)
     git("add", "-A")
     if (git("diff", "--cached", "--name-only") !== "") git("commit", "-q", "-m", "made again")
     if (code !== 0) return { failed: true }
@@ -600,6 +609,21 @@ async function explainOne(entry, values) {
   else entry.why = `${check} is red only with ${others.length === 1 ? `these two together, ${names} and this one` : `this one and one or more of ${names} together`}. This one is not at fault alone; it goes because it is the later one\n    log: ${log}`
 }
 
+/**
+ * What a check says of the records and the tables alone (`early` in CHECKS), before a maker has run: a row that is missing is missing from the start (T-P6-718). The worktree is on the last of
+ * `layers`, without what the makers would write. It judges the records there are, also those of the runs ahead; one that a suite of the gate writes is asked there.
+ */
+async function askRecords(layers) {
+  await requirePackages()
+  const paths = [...new Set(layers.flatMap((entry) => entry.paths))]
+  for (const { check } of pick(paths).filter(({ check }) => check.early !== undefined)) {
+    const command = check.early(0)
+    const code = await run(command)
+    if (code === 1) refuse(`${check.name} is red before any generator, and nothing else was run: read above, repair it and give the same command. It was: ${command.join(" ")}`)
+    if (code !== 0) say(`no answer of ${check.name} before the generators (exit code ${code}); the gate asks it`)
+  }
+}
+
 // --- all of it -----------------------------------------------------------------
 
 /** The commits of a range as a rebase leaves them, oldest first. */
@@ -650,6 +674,7 @@ async function together(values) {
     const left = entries.filter(({ name }) => !out.some((gone) => gone.name === name))
     // Whoever cannot land stops the command: that is said of all of them before the first maker, which can take minutes (T-P6-509).
     const early = asked || values["go-on"] ? [] : await stack(left, main, [], out, values, place)
+    if (out.length === 0 && early.length > 1) await askRecords(early)
     layers = out.length > 0 && early.length > 0 ? early : await stack(left, main, layers, out, values)
     // A gate can take an hour, and whoever asked for all of them does not want it for a part (T-P6-471). Once it has run, the others go on.
     if (!asked && out.length > 0 && !values["go-on"]) {

@@ -32,6 +32,10 @@ beforeEach(() => {
     const script = insideSlot(maker.run).find((word: string) => word.startsWith("scripts/"))
     if (script !== undefined) generator(path.basename(script, ".mjs"))
   }
+  // The records of what moved nothing have a test file of their own (tests/made-record.test.ts): this one can itself run under the tracer, and no process has two.
+  put("scripts/make-recorded.mjs", `import { spawnSync } from "node:child_process"
+process.exitCode = spawnSync(process.argv[3], process.argv.slice(4), { stdio: "inherit" }).status
+`)
   // A step is red when the file `red-<step>` is there; with `old-<step>` too, until `made.txt` is new, and then it leaves a new one.
   const left = JSON.stringify(pathToFileURL(path.resolve("scripts/lib/left-files.mjs")).href)
   generator("run-check", `const { leave } = await import(${left})
@@ -72,7 +76,7 @@ const names = () => ran().map(([name]) => name)
 function start(...args: string[]) {
   const { code, stdout, stderr } = runCommand("node", ["scripts/run-generators.mjs", ...args], {
     cwd: root,
-    env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1" },
+    env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, TSL_CHECK_FRESH: "1", TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1" },
   })
   return { code, out: stdout + stderr }
 }

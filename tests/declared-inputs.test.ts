@@ -61,7 +61,9 @@ describe("the declarations", () => {
     for (const [file, how] of Object.entries(DECLARED)) {
       if (!("reads" in how)) continue
       const list = declaredList(REPO, tree, file, how)
-      for (const other of ["scripts/lib/gate-rules.mjs", "scripts/tsl-census-generality.mjs", "scripts/check-steps/10-plan-lint.mjs"]) expect(list.looks, file).not.toContain(other)
+      // One that runs the gate has its table too.
+      const table = how.reads.includes("scripts/gate.mjs") ? [] : ["scripts/lib/gate-rules.mjs"]
+      for (const other of [...table, "scripts/tsl-census-generality.mjs", "scripts/check-steps/10-plan-lint.mjs"]) expect(list.looks, file).not.toContain(other)
       expect(list.lists, file).not.toContain("scripts")
     }
   })
