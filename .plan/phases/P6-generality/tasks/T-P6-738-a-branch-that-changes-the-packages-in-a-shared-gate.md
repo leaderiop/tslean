@@ -3,7 +3,7 @@ id: T-P6-738
 title: "A branch that changes the packages may stand in a shared gate, which installs them itself"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T21:43Z
 size: S
@@ -46,6 +46,18 @@ Alone it needs a gate that runs everything, and the round after it another one: 
 5. When main changes the packages meanwhile, the command installs them too, and no longer stops for it.
 
 ## Acceptance
-- [ ] Rows: such a branch lands with another one, installed once, before the first command; a second one goes out; the search installs for each tree and names the branch at fault; a failed installation, or packages that are not those of the lock file, stop it; main changes the packages meanwhile
-- [ ] One trial with the real pnpm and the lock file of T-P6-717
+- [x] Rows: such a branch lands with another one, installed once, before the first command; a second one goes out; the search installs for each tree and names the branch at fault; a failed installation, or packages that are not those of the lock file, stop it; main changes the packages meanwhile
+- [x] One trial with the real pnpm and the lock file of T-P6-717
 - [ ] `pnpm check` exits 0
+
+## Handoff log
+- 2026-12-30 (a091-successor-2, obj-O3): to review, code in the commit before this one.
+  - `requirePackages` in `scripts/gate-together.mjs` is the one place that installs. It is asked before each maker, before the gate, before each tree of the search, and after the last question. The full form of the search was chosen: each tree has the packages of its own lock file.
+  - The key of a maker's answer now holds the lock file of the tree, and no longer that of `node_modules`: these are the same by then.
+  - When main changes the packages, before or during the command, they are installed. Before, the command refused.
+  - An installation that did not end leaves a note without a value, and the next start installs again. Packages that a person put there and that are not those of the tree are replaced.
+  - `--just-installed` compares with fresh installations only: old packages in another worktree are no doubt about a fresh one.
+  - PROTOCOL §9.2, "What goes out before anything runs", says the new rule. A changed patch in `patches/` is seen by its hash in the lock file.
+  - **The real pnpm:** the whole command with `--merge` on fake checks, with the lock files of main and of T-P6-717 and the real `same-installation.mjs`. Each check noted minimatch 11.0.25 or 11.0.10, always that of its tree's lock file. The search named the right branch; three installations of 1.4 to 3.1 s. An installation without scripts has the same key as the sentinel's and those of both landing places.
+  - Run by me: static-steps, source-readers, the seven gate test files with same-installation (205 passed), `check-gate-readers.mjs --any --since 0`: green.
+  - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate with the real checks, a full check.
