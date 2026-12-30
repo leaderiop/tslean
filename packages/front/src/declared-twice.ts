@@ -25,13 +25,13 @@ export interface Place {
   readonly what: string
 }
 
-type Form =
+type Role =
   | "constant" | "variable" | "var" | "parameter" | "caught error" | "function" | "class" | "enum" | "const enum" | "namespace" | "interface" | "type" | "type parameter" | "import"
   | "property" | "method" | "getter" | "setter" | "constructor" | "enum member" | "export" | "label"
 /** What a name can mean, each beside the others. */
 type Meaning = "value" | "type" | "namespace"
 interface Entry extends Place {
-  readonly form: Form
+  readonly role: Role
   /** `undefined`: an import, whose target says it. */
   readonly means: readonly Meaning[] | undefined
   readonly hasBody: boolean
@@ -125,7 +125,7 @@ function hasValue(body: Node | undefined): boolean {
   return found
 }
 
-const pairOf = (a: Entry, b: Entry): string => [a.form, b.form].sort().join(" ")
+const pairOf = (a: Entry, b: Entry): string => [a.role, b.role].sort().join(" ")
 /** The pairs that are one thing for TypeScript, each in the order of the alphabet. */
 const ONE_THING: ReadonlySet<string> = new Set([
   "function function", "interface interface", "class interface", "namespace namespace", "class namespace", "function namespace", "enum namespace", "enum enum", "const enum const enum",
@@ -133,7 +133,7 @@ const ONE_THING: ReadonlySet<string> = new Set([
 /** A `var` that is written again is the variable that there is. Its types can differ under a silenced error; no `var` is translated (TSL-E231). */
 const ONE_VARIABLE: ReadonlySet<string> = new Set(["var var", "parameter var", "caught error var"])
 
-const MEMBERS: ReadonlyMap<SyntaxKind, Form> = new Map<SyntaxKind, Form>([
+const MEMBERS: ReadonlyMap<SyntaxKind, Role> = new Map<SyntaxKind, Role>([
   [SyntaxKind.PropertyDeclaration, "property"], [SyntaxKind.PropertySignature, "property"], [SyntaxKind.MethodDeclaration, "method"], [SyntaxKind.MethodSignature, "method"],
   [SyntaxKind.GetAccessor, "getter"], [SyntaxKind.SetAccessor, "setter"], [SyntaxKind.Constructor, "constructor"],
 ])
@@ -161,11 +161,11 @@ class Search {
     this.#close(module)
     // What a file declares under one name is one export of it, and asked about where it is declared.
     this.#judge(exports, (a, b) => {
-      if (a.form === "export" && b.form === "export") return false
+      if (a.role === "export" && b.role === "export") return false
       const means = this.#meansOf(b)
-      if (a.exported === "default" || b.exported === "default") return a.form === "function" && b.form === "function" && !(a.hasBody && b.hasBody)
+      if (a.exported === "default" || b.exported === "default") return a.role === "function" && b.role === "function" && !(a.hasBody && b.hasBody)
       // Two `var` of one name are one variable, and yet two exports of it.
-      return a.form === b.form ? a.form !== "var" : (a.form !== "export" && b.form !== "export") || !this.#meansOf(a).some((one) => means.includes(one))
+      return a.role === b.role ? a.role !== "var" : (a.role !== "export" && b.role !== "export") || !this.#meansOf(a).some((one) => means.includes(one))
     })
     this.#stars(exports)
     return this.found
@@ -190,17 +190,17 @@ class Search {
   #isOneThing(a: Entry, b: Entry): boolean {
     const pair = pairOf(a, b)
     // Not the names of a pattern that is caught: JavaScript has an error for them.
-    if (ONE_VARIABLE.has(pair)) return ![a, b].some(({ form, node }) => form === "caught error" && node.parent.kind === SyntaxKind.BindingElement)
+    if (ONE_VARIABLE.has(pair)) return ![a, b].some(({ role, node }) => role === "caught error" && node.parent.kind === SyntaxKind.BindingElement)
     if (pair === "import import") return false
     const means = this.#meansOf(b)
     if (!this.#meansOf(a).some((one) => means.includes(one))) return true
     // A class that `declare` says can be a function as well.
-    if (pair === "class function") return (a.form === "class" ? a : b).isAmbient
+    if (pair === "class function") return (a.role === "class" ? a : b).isAmbient
     if (!ONE_THING.has(pair) || a.exported !== b.exported) return false
     // Of the overloads of a function one has a body, and `declare` stands at all or at none.
     if (pair === "function function") return !(a.hasBody && b.hasBody) && a.isAmbient === b.isAmbient
     // The body of a namespace runs where it stands: after what it adds to.
-    return !(a.form === "namespace" && !a.isAmbient && this.#meansOf(a).includes("value") && (b.form === "function" || b.form === "class") && !b.isAmbient)
+    return !(a.role === "namespace" && !a.isAmbient && this.#meansOf(a).includes("value") && (b.role === "function" || b.role === "class") && !b.isAmbient)
   }
 
   /** Overloads with one body, a getter with its setter, and a property that two bodies of one type declare alike. */
@@ -245,30 +245,30 @@ class Search {
 
   /* ---------------- what declares ---------------- */
 
-  #entry(node: Node, form: Form, declaration: Node, means: readonly Meaning[] | undefined, isAmbient: boolean, within?: Node, isInside = false): Entry {
+  #entry(node: Node, role: Role, declaration: Node, means: readonly Meaning[] | undefined, isAmbient: boolean, within?: Node, isInside = false): Entry {
     // In a namespace or a module that `declare` says, every name is exported.
     const exported = isInside ? "yes" : hasModifier(declaration, SyntaxKind.DefaultKeyword) ? "default" : hasModifier(declaration, SyntaxKind.ExportKeyword) ? "yes" : "no"
-    const what = form === "var" ? "a `var`" : `${/^[aeiou]/.test(form) ? "an" : "a"} ${form}`
-    return { node, form, what, means, hasBody: viewOf(declaration).body !== undefined, exported, isAmbient, within }
+    const what = role === "var" ? "a `var`" : `${/^[aeiou]/.test(role) ? "an" : "a"} ${role}`
+    return { node, role, what, means, hasBody: viewOf(declaration).body !== undefined, exported, isAmbient, within }
   }
   /** The names of a pattern, or the one name. */
-  #bind(name: Node, form: Form, statement: Node, scope: Scope, isAmbient: boolean, isInside = false): void {
+  #bind(name: Node, role: Role, statement: Node, scope: Scope, isAmbient: boolean, isInside = false): void {
     if (name.kind === SyntaxKind.Identifier) {
-      const entry = this.#entry(name, form, statement, VALUE, isAmbient, undefined, isInside)
+      const entry = this.#entry(name, role, statement, VALUE, isAmbient, undefined, isInside)
       scope.add(textOf(name), entry)
       // A `var` in a block is one of the function, and it passes the names of each block on its way.
-      if (form === "var") for (let at = scope.parent; at !== undefined; at = at.parent) at.add(textOf(name), entry)
+      if (role === "var") for (let at = scope.parent; at !== undefined; at = at.parent) at.add(textOf(name), entry)
       return
     }
     for (const element of viewOf(name).elements ?? []) {
       const inner = viewOf(element).name
-      if (inner !== undefined) this.#bind(inner, form, statement, scope, isAmbient, isInside)
+      if (inner !== undefined) this.#bind(inner, role, statement, scope, isAmbient, isInside)
     }
   }
   #variables(list: Node, statement: Node, scope: Scope, isAmbient: boolean, isInside: boolean): void {
     const binding = bindingKind(list)
-    const form: Form = binding === "var" ? "var" : binding === "let" ? "variable" : "constant"
-    for (const declaration of viewOf(list).declarations ?? []) this.#bind(viewOf(declaration).name!, form, statement, scope, isAmbient, isInside)
+    const role: Role = binding === "var" ? "var" : binding === "let" ? "variable" : "constant"
+    for (const declaration of viewOf(list).declarations ?? []) this.#bind(viewOf(declaration).name!, role, statement, scope, isAmbient, isInside)
     this.#visitAll(list, scope, isAmbient)
   }
   #typeParameters(node: Node, scope: Scope): void {
@@ -285,8 +285,8 @@ class Search {
   #visit(node: Node, scope: Scope, isAround: boolean): void {
     const { name, body, block } = viewOf(node)
     const isAmbient = isAround || hasModifier(node, SyntaxKind.DeclareKeyword)
-    const declare = (form: Form, means: readonly Meaning[] | undefined): void => {
-      if (name?.kind === SyntaxKind.Identifier) scope.add(textOf(name), this.#entry(name, form, node, means, isAmbient, undefined, isAround))
+    const declare = (role: Role, means: readonly Meaning[] | undefined): void => {
+      if (name?.kind === SyntaxKind.Identifier) scope.add(textOf(name), this.#entry(name, role, node, means, isAmbient, undefined, isAround))
     }
     const type = (): Scope => (name === undefined ? new Scope() : scope.of(`type ${textOf(name)}`))
     if (node.kind === SyntaxKind.FunctionDeclaration) declare("function", VALUE)
@@ -383,17 +383,17 @@ class Search {
 
   /** The members of a class, an interface or a type in braces. Those of a class and of the interfaces with its name are of one type. */
   #members(node: Node, members: Scope, isAmbient: boolean): void {
-    const add = (name: Node, form: Form, member: Node): void => {
-      const key = form === "constructor" ? "():constructor" : keyOf(name, true)
+    const add = (name: Node, role: Role, member: Node): void => {
+      const key = role === "constructor" ? "():constructor" : keyOf(name, true)
       if (key === undefined) return
       // A name with `#` is one of the class, static or not.
       const isStatic = hasModifier(member, SyntaxKind.StaticKeyword) && name.kind !== SyntaxKind.PrivateIdentifier
-      members.add(isStatic ? `static${key}` : key, this.#entry(name, form, member, VALUE, isAmbient, node))
+      members.add(isStatic ? `static${key}` : key, this.#entry(name, role, member, VALUE, isAmbient, node))
     }
     for (const member of viewOf(node).members ?? []) {
-      const form = MEMBERS.get(member.kind)
-      if (form !== undefined) add(viewOf(member).name ?? member, form, member)
-      if (form !== "constructor") continue
+      const role = MEMBERS.get(member.kind)
+      if (role !== undefined) add(viewOf(member).name ?? member, role, member)
+      if (role !== "constructor") continue
       // `constructor(readonly x: number)` declares a property.
       for (const parameter of viewOf(member).parameters ?? []) if ((viewOf(parameter).modifiers ?? []).length > 0) add(viewOf(parameter).name!, "property", parameter)
     }
@@ -422,7 +422,7 @@ class Search {
 
   #exports(statement: Node, exports: Scope): void {
     const { name, declarationList, exportClause } = viewOf(statement)
-    const add = (exported: string, at: Node, form: Form, means?: readonly Meaning[]): void => exports.add(`:${exported}`, this.#entry(at, form, statement, means, false))
+    const add = (exported: string, at: Node, role: Role, means?: readonly Meaning[]): void => exports.add(`:${exported}`, this.#entry(at, role, statement, means, false))
     if (statement.kind === SyntaxKind.ExportAssignment) return add("default", statement, "export")
     if (statement.kind === SyntaxKind.ExportDeclaration) {
       if (exportClause?.kind === SyntaxKind.NamespaceExport) return add(textOf(viewOf(exportClause).name!), viewOf(exportClause).name!, "export", [...VALUE, ...NAMESPACE])
@@ -437,9 +437,9 @@ class Search {
       return
     }
     const isType = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration
-    const form: Form = declarationList !== undefined && bindingKind(declarationList) === "var" ? "var" : "constant"
+    const role: Role = declarationList !== undefined && bindingKind(declarationList) === "var" ? "var" : "constant"
     for (const one of declarationList === undefined ? [name] : (viewOf(declarationList).declarations ?? []).map((declaration) => viewOf(declaration).name)) {
-      if (one?.kind === SyntaxKind.Identifier) add(textOf(one), one, form, isType ? TYPE : BOTH)
+      if (one?.kind === SyntaxKind.Identifier) add(textOf(one), one, role, isType ? TYPE : BOTH)
     }
   }
   /** Two `export *` that bring one name from two places: an ES module has none of them then, and TypeScript takes the first. */
