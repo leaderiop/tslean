@@ -3,7 +3,7 @@ id: T-P6-458
 title: "A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-28T02:39Z
 size: M
@@ -203,3 +203,17 @@ A third module that gives an `F` to a function of `E` is refused `TSL-E512` (`F 
 - **DRT mutation report:** the Lean of recursive types changed, so 147 of 717 results were outdated. They are repeated (`drt-mutation.mjs --jobs 3 --scope program`): no status moved, 672 killed, none survives. `apps/predicate-tree.ts#evalTreeDirect:rel-swap:ge->le:0` is killed by the nightly profile alone now; the pr profile had found it by one case of 600. The fields are in the order of their names, so the same seed probably draws other values.
 - **Not run:** the whole suites (the gate), and the comparison of all statements of the proof library (`statements.lean`), which was last run before these moves.
 - **Flakes:** none. **Baseline-only:** no.
+
+### 2026-12-30T11:41Z · obj-O1-rev-430 · review → done (head 12b69a0fe)
+- **Did:** read the move from 3f403f029, my last head, to main 3ef05d720. Approved.
+- **Acceptance:** as in my entry of 2026-12-28. Whole suites: in the gate. `pnpm check` stays open (PROTOCOL §9.2).
+- **Tree:** 12b69a0fe.
+- **Read:** the range-diff 3f403f029 to 12b69a0fe: 21 of 24 commits "=", the other three differ where T-P6-635 and T-P6-357 changed the same lines. The five commits after them, and the joined `locate.ts`, `commands/verify.ts` and `pipeline/verify.ts` as a whole. What a theorem rests on is looked up through `declarationsBehind`, which gives at least every declaration that `entryOf` gave, so the join hides no unknown name.
+- **Probes:** a project of my own through `verify`: three modules with one recursive type, two of them named `theorem` and `structure`, functions named `end` and `open`, and two theorems over them. Both PROVEN; `about` and `deps` name the right types.
+- **Report against main 3ef05d720:** the same 956 theorems, no status and no assumption differs. The three aliases of `apps/simplify-policy.ts` are the only declarations that lose their theorems. DRT mutation report: the same 717 mutants, no status differs.
+- **Commands:** 9 test files (`pipeline`, `cross-module-ref`, `verify-matcher-deps`, `equal-recursive-types`, `shared-types`, four guards of `tests/`): 255 passed. The static steps passed (partial run).
+- **By the author, not repeated by me:** 32 test files, 1399 passed, on de7cf5f83; the recordings, goldens and corpus Lean; the 147 DRT mutants.
+- **Not run by me:** whole suites, the DRT mutants, `random-recursive-types.test.ts`.
+- **Limits:** the comparison of all statements of the proof library was not run after the moves. `apps/predicate-tree.ts#evalTreeDirect:rel-swap:ge->le:0` is killed by the nightly profile alone (T-P6-696).
+- **Recordings, regenerated artifacts, flakes, baseline-only:** those that the handoff names; no flakes.
+- **Valid for:** 12b69a0fe, and a move of it whose range-diff shows only "=" outside of generated files.
