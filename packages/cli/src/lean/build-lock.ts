@@ -120,7 +120,7 @@ locked() {
       inode=$(ls -di "$folder" | { read -r number _; echo "$number"; })
       while read -r _ kind _ _ pid place _; do
         case "$kind $place" in
-          "FLOCK "*":$inode") [ "$pid" = $$ ] || ! ls -l "/proc/$pid/fd" | grep -qF -- "-> $folder" || holder="$folder: process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
+          "FLOCK "*":$inode") [ "$pid" = $$ ] || ! ls -ln "/proc/$pid/fd" | grep -qF -- "-> $folder" || holder="$folder: process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
         esac
       done < /proc/locks
     done <<END

@@ -587,9 +587,14 @@ export function keyMaker(tree, shared, settings = settingsOf(tree)) {
   return Object.assign(keyOf, { marks })
 }
 
-/** Why no record of a file counts, for the log: the first input that is not as it was in the newest one of `dir`, `known`, and how many more there are. */
-export function whyNoRecord(dir, known, keyOf) {
-  if (known === undefined) return "it has no record"
+/**
+ * Why no record of a file counts, for the log: the first input that is not as it was, and how many more there are. It is held against the newest record of `dir` that was made on
+ * this machine with this environment, and only without one against the newest of all, `newest`: a run by hand can have another time zone or fewer processors, and nothing has changed here by that.
+ */
+export function whyNoRecord(dir, newest, keyOf) {
+  if (newest === undefined) return "it has no record"
+  const isHere = ({ marks, ...record }) => marks !== undefined && !changedParts(marks.shared, keyOf.marks(record).shared).some((part) => /^the (?:machine|environment)\b/.test(part))
+  const known = readRecords(dir, newest.file).sort((a, b) => b.endedAt - a.endedAt).find(isHere) ?? newest
   const { marks, looks, lists } = known
   if (marks === undefined) return "its record does not say what changed"
   const now = keyOf.marks(known)
@@ -598,6 +603,8 @@ export function whyNoRecord(dir, known, keyOf) {
     ...(marks.settings === now.settings ? [] : ["the settings"]),
     ...[...looks, ...lists.map((name) => `${name}/`)].filter((_, at) => marks.inputs.slice(at * MARK, (at + 1) * MARK) !== now.inputs.slice(at * MARK, (at + 1) * MARK)),
   ]
+  if (changed.length === 0 && known.none !== null) return `its last run with these inputs had no key: ${known.none}`
+  if (changed[0] === "the machine") return `its newest record is of a run with another time zone, other processors or another system, in ${path.basename(known.root)}`
   if (changed.length === 0 && !isUnmarked(dir, known.file, known.list, keyOf(known), known.startedAt)) return "a run that did it again has not ended green"
   return changed.length === 0 ? "its record cannot be read, or an input changed that has the same mark" : `${changed[0]} changed${changed.length === 1 ? "" : `, and ${changed.length - 1} more`}`
 }

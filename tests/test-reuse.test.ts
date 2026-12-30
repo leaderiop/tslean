@@ -104,6 +104,24 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(out.at(-2)).toBe(line)
   })
 
+  it("the log holds a file against the newest record that was made here, not against one of a run in another time zone (T-P6-737)", async () => {
+    await recorded()
+    const [record] = readRecords(store, LEAF)
+    const shared = record.marks.shared.split("\n").map((line: string) => (/^machine\b/.test(line) ? `${line}0` : line)).join("\n")
+    expect(shared).not.toBe(record.marks.shared)
+    const looks = [...record.looks, "packages/p/src/nobody.ts"]
+    const elsewhere = { ...record, looks, key: "0".repeat(64), endedAt: Date.now(), root: "/w/other", marks: { ...record.marks, shared } }
+    writeRecord(store, elsewhere)
+    put("packages/p/src/deep.ts", "export const deep = 7 // seven\n")
+    await (await start({ fresh: "--fresh" })).settle(green())
+    expect(out.at(-1)).toBe("test-reuse: no record counts for 1 files: 1 × packages/p/src/deep.ts changed")
+    // Without one that was made here, it says what is so: nothing of this machine has changed.
+    rmSync(path.join(store, LEAF.replaceAll("/", "__")), { recursive: true })
+    writeRecord(store, elsewhere)
+    await (await start({ fresh: "--fresh" })).settle(green())
+    expect(out.at(-1)).toBe("test-reuse: no record counts for 1 files: 1 × its newest record is of a run with another time zone, other processors or another system, in other")
+  })
+
   it("a comment line in the settings ends no record (T-P6-699)", async () => {
     await recorded()
     put("vitest.config.ts", `// Why the project has these files.\n${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}`)

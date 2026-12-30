@@ -3,6 +3,7 @@ import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtemp
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { WAITING } from "../packages/cli/src/lean/build-lock.ts"
 import {
   buildTracer, changedParts, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
@@ -81,6 +82,13 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(stdout).toBe("1\n3\n")
     expect(looks).toEqual(expect.arrayContaining(["a/one.txt", "b/three.txt"]))
     expect(looks).not.toContain("a/two.txt")
+    expect(none).toBeNull()
+  })
+
+  it("a build that waits for another one asks no user database for the names of the owners, which would take the key of its test (T-P6-737)", () => {
+    const look = /ls -\w+ "\/proc\/\$pid\/fd"/.exec(WAITING)![0]
+    const { stdout, none } = trace(`pid=$$; ${look}`)
+    expect(stdout).toContain(" -> ")
     expect(none).toBeNull()
   })
 
