@@ -3,7 +3,7 @@ id: T-P6-521
 title: "A package can hand back the built-in Function (`pkg.get(C, \"constructor\")(text)`), the text writes module state, and no entry says that packages do not"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-28T14:54Z
 size: M
@@ -286,3 +286,18 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 4. The six configurations of our own packages do not load, with or without this task: `tsc` refuses each of them alone, for the hand-written declarations of Node are spread over the packages and the repository has no `@types/node`. T-P6-674. Our own code is measured here with the configuration `packages/zz-price` above.
 5. The rule is turned round: an import that stays in the JavaScript, a name and a member of an object of the host are code that nobody read unless they are shown to be harmless. Counted again with all parts: `a:unread-code` in 49 programs and on 817 of 20,977 declarations, `a:unread-code.debugger` in 115 programs with 5429 declarations, and no program newly refused (5677 refusals before and after).
 6. The sources of `cli` and `drt` give 559 extracted declarations, 555 before. The 25 constants that were lost there are still refused: `process` is handed on, `globalThis` is held under another type, and listeners are given to it (T-P6-559).
+
+### 2026-12-30T02:29Z · obj-O1-rev-430 · review → done (head 4f1b507cd)
+- **Did:** read the whole change of source, the tests, the spec and the docs over several heads, tried about 200 programs of mine beside Node, and sent the author each program that gave a claim without the condition. No code changed by me.
+- **Acceptance:** the criteria hold. Whole suites: in the gate. `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- **Found by me and repaired:** gaps in how a member of the host, a type of a package, an optional member and a cast were read (closed at 175af79f9 and before); `globalThis.valueOf()`; `this` of a callback in a file that is not strict; the same in a file whose only imports and exports are types; `this` in a key in brackets of a class.
+- **Tree:** 4f1b507cd on ef7421caf, clean but for `.reports/tsl/smt/`. The three files with conflicts of the move (`extract.ts`, `verify.ts`, spec 013) keep both sides.
+- **Probes:** on 4f1b507cd seven of my program files again: no row that Node shows changing the list is without the condition, but those that the spec names as limits (a built-in that was changed, `a:realm.1`). A pattern on the global object counts as handing it on since ef8031f54, which is the stricter answer.
+- **Recordings, regenerated artifacts:** compared by a script of mine without the entries `a:unread-code…` and `a:keyed-reads…` and without the hashes: 50 recordings and 53 goldens are equal to those before. The one recording under a new name (the register test, an ES module now) I did not compare. The verify report differs from that of ef7421caf in the new entries and in nine texts of the keyed reads; no status of a theorem or a declaration changed.
+- **Mutants:** none by me.
+- **Commands:** on 4f1b507cd ten test files, 803 passed (`code-out-of-a-package`, `values-of-a-package`, `node-modules-that-run-code`, `program-config`, `same-node-guard`, `builtin-facts-guard`, `source-rows-guard`, `import-layers-translate`, `translate-front-free-guard`, `function-input-register`); the static steps passed; the panic rows of the fixture `panic-unread-code`, 6 passed. The whole panic sweep on 77d278313, 563 passed: since then the source changed in form and by one branch taken out, and nothing new is asked of the checker.
+- **By the author, not repeated by me:** 55 hand mutants, the count over 766 programs on 7212ce111, step 89, the DRT record, `record-tsir --check` and `gen-tsir-goldens --check`.
+- **Not run by me:** the whole suites; the whole panic sweep on this head; `pnpm check`.
+- **Limits:** those of EL-COMP-005 §2.1. A JavaScript file behind a declaration of the project that loads the project is named and not refused (T-P6-673).
+- **Flakes, baseline-only:** none.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=". The commit below this one is the author's handoff, which main has already; a rebase drops it.
