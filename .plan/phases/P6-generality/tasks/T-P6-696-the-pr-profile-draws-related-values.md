@@ -3,9 +3,9 @@ id: T-P6-696
 title: "The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: M
 priority: normal
 depends_on: [T-P6-458]

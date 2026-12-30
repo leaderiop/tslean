@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 188 |
-| `claimed` | 29 |
+| `todo` | 187 |
+| `claimed` | 30 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1167,7 +1167,7 @@ Sizes: S = 577, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `done` | obj-O1 |
 | [T-P6-695](phases/P6-generality/tasks/T-P6-695-a-key-of-the-type-number.md) | A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused | front | M |  | T-P6-692 |  | `todo` | — |
-| [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `todo` | — |
+| [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `claimed` | obj-O5 |
 | [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `claimed` | obj-O6 |
 | [T-P6-698](phases/P6-generality/tasks/T-P6-698-function-with-fewer-parameters-stored-by-a-library-call.md) | A function with fewer parameters that a library call stores is converted to the type of its place | translate | S |  | T-P6-291 |  | `done` | obj-O6 |
 | [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
