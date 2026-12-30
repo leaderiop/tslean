@@ -73,3 +73,17 @@ Of 8,619 functions that say they throw nothing, 894 are compared for the throw a
 - **Limits:** not seen are `-0` for `0`, one fraction for another, a missing key for one that holds `undefined` (the model has one value for each pair), and a key of Node's record that its type does not name.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** one recording, of the fixture `throw-free-compared`; the rest none.
 - **Valid for:** 2b86985ac, and a move of it whose `git range-diff` shows only equal patches.
+
+### 2026-12-30T16:20Z · obj-O1-rev-430 · review of a repair after done (head 29233bf2e)
+- **Did:** review of 091b39419 and 29233bf2e on c70c08df8, approved. They change the support of the test, its fixture with one recording, and one list of names in the test. The product, the limit of 300 s and the choice of what is compared (`without`) do not change.
+- **Why:** Lean's derived equality of a group of 113 types took share 1 of `throw-free` over its limit. The equality of each type is written out now.
+- **Can a difference be hidden now?** No way found. A record compares every field of its declaration, in the spelling and from the list that the translator writes the structure from (`structureFields`, `projName`). A union has one line for each variant and says `false` for two different ones; a variant without a line is an error of Lean ("Missing cases", tried), and so is a type without an equality. Two declarations share an equality only when they are one Lean type.
+- **Acceptance:** as before; each 7 made an 8 is found in the three new rows too. Whole suites: in the gate.
+- **Tree:** 29233bf2e, worktree /home/yopu/Project/Perso/tsl-O1-rev-430.
+- **Probes:** a mutual group in this pattern, written by hand in Lean: equal, different three levels down, and different variants are told apart.
+- **Commands:** `throw-free-compared`, `value-printer-guard`, `gate-table`, `vitest-projects`, `translate-front-free-guard`, `source-rows-guard`: 189 passed.
+- **By the author, not repeated by me:** share 1 asked anew, green in 164 s on the first state of 091b39419; the deliberate mistakes.
+- **Not run by me:** `pnpm check`, whole suites, the static steps, the six shares. The gate's `throw-free` has to be green on the round with 29233bf2e.
+- **Limits:** a union of one variant that needs a written equality would be an error of Lean ("Redundant alternative"): loud, and nothing is hidden. The limits of the entry above stay.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one recording, of the fixture; the rest none.
+- **Valid for:** 29233bf2e, and a move of it whose `git range-diff` shows only equal patches.
