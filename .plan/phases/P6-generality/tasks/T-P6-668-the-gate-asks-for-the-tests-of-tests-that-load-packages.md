@@ -19,6 +19,7 @@ touches:
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
   - "tests/tests-of-packages.test.ts"
+  - "tests/test-reuse-commands.test.ts"
   - "tests/declared-inputs.test.ts"
   - "vitest.config.ts"
 kpis: []
