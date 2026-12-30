@@ -4,7 +4,7 @@ title: "Three programs that we call translated and that Lean refuses: a generato
 phase: P6
 lane: translate
 status: todo
-owner: null
+owner: obj-O6
 claimed_at: null
 size: M
 priority: critical-path

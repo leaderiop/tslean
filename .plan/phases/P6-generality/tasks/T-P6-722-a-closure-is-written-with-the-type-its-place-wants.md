@@ -18,6 +18,7 @@ touches:
   - "packages/cli/test/**"
   - "scripts/lean-of-recordings.mjs"
   - "tests/**"
+  - "vitest.config.ts"
   - ".github/workflows/nightly.yml"
   - ".reports/tsl/nightly/README.md"
   - "lean/TsLeanCorpus/**"
