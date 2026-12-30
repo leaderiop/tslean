@@ -374,8 +374,10 @@ describe("an import attribute that Node does not take", () => {
 
   it("a JSON file without the attribute, which Node does not load: the file itself is refused", async () => {
     const text = 'import "./d.json"\nexport const f = (): number => 1\n'
-    const { program } = await extractProgram("tsconfig.json", { repoRoot: project(text, BUNDLER) })
+    const root = project(text, BUNDLER)
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: root })
     expect(program.diagnostics.map(({ code, span }) => [code, span.file])).toEqual([["TSL-E242", "d.json"]])
+    expect(await entryOf(root)).toEqual([])
     expect(compiled(text)).toBe("ERR_IMPORT_ATTRIBUTE_MISSING")
   })
 
@@ -404,8 +406,12 @@ describe("an import attribute that Node does not take", () => {
       const result = inNode(root)
       expect(/ERR_IMPORT_ATTRIBUTE_MISSING/.exec(result)?.[0] ?? result).toBe(node)
     })
-    it("not for a require, which takes it", async () => {
-      const root = projectOf({ files: { ...DEP, "a.ts": 'import { f as g } from "./c.cts"\nexport const f = (): number => g()\n', "c.cts": 'import d = require("dep")\nexport const f = (): number => 1\n' }, options: { resolveJsonModule: true } })
+    it.each<[string, string, string]>([
+      ["a require", "c.cts", 'import d = require("dep")'],
+      ["an import that becomes one", "c.cts", 'import d from "dep"'],
+      ["an import(), whose options say it", "c.mts", 'const d = (): unknown => import("dep", { with: { type: "json" } })'],
+    ])("not for %s", async (_, file, first) => {
+      const root = projectOf({ files: { ...DEP, "a.ts": `import { f as g } from "./${file}"\nexport const f = (): number => g()\n`, [file]: `${first}\nexport const f = (): number => 1\n` }, options: { resolveJsonModule: true, esModuleInterop: true } })
       expect(errorsOf(root)).toEqual([])
       expect(await entryOf(root)).toEqual([])
     })
