@@ -720,7 +720,8 @@ A flow is refused with `TSL-E305` located at the argument. Where a rule meets a 
 cannot relate (a rest element, a callback's result, an index signature's value) it yields a
 residual for that type. Each pair of an argument type and a parameter type is related once: a
 pair that is met again below itself, in a recursive type, adds nothing there, since a flow lies at
-a finite depth and is found on another way. A type that grows at each level (`interface G<T> {
+a finite depth and is found on another way. What was related or a residual only because of that is
+not kept for the other ways. A type that grows at each level (`interface G<T> {
 next: G<T[]> }`) has no last pair: past 100 levels or 2,000 pairs the type was not read to its end,
 which is a residual, and one that refuses also where the parameter's declared type mentions a
 constrained type parameter (T-P6-663). A residual is handled as follows:
