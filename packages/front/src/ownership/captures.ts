@@ -236,7 +236,7 @@ export function assignedIdentifiers(root: Node): readonly Node[] {
 }
 
 const writesMemo = new WeakMap<Node, ReadonlyMap<string, readonly Node[]>>()
-/** The {@link assignedIdentifiers} of a function, a statement or a file, by name: each closure, or each variable, in it asks for those of one name. */
+/** The {@link assignedIdentifiers} of a function or a statement, by name: each closure, or each variable, in it asks for those of one name. */
 export function writesByName(owner: Node): ReadonlyMap<string, readonly Node[]> {
   const known = writesMemo.get(owner)
   if (known !== undefined) return known

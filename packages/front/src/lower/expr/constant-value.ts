@@ -1,7 +1,7 @@
 import { distinctValues, logicValues, type Diagnostic } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../../tsapi.ts"
-import { writesByName } from "../../ownership/captures.ts"
+import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { exactStringLiteralOf } from "../../types.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
@@ -270,8 +270,9 @@ function isWrittenAgain(ctx: ValueContext, declaration: Node, name: string): boo
   const known = writtenAgain.get(declaration)
   if (known !== undefined) return known
   const file = sourceFileOf(ctx, declaration)
-  const written = file === undefined || (writesByName(file as never).get(name) ?? []).some((target) => {
+  const written = file === undefined || assignedIdentifiers(file as never).some((target) => {
     const node = target as unknown as Node
+    if (textOfName(node) !== name) return false
     const shorthand = node.parent?.kind === SHORTHAND_PROPERTY_ASSIGNMENT ? certain(() => ctx.adapter.shorthandValueSymbol(node.parent!)) : undefined
     const assigned = shorthand ?? certain(() => ctx.adapter.symbolAt(node))
     // A name that resolves to nothing may be this one.

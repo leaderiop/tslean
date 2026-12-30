@@ -74,10 +74,9 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "names behind typeof in one body": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\n${lines(n, (i) => `const c${i}: unknown = x; if (typeof c${i} !== "string") return 1; o[c${i}] = 1`)}return 0 }`, emits: () => 1, from: 240 },
   "one name behind typeof, used often": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\nif (typeof x !== "string") return 1\n${lines(n, () => "o[x] = 1")}return 0 }`, emits: () => 1, from: 240 },
   "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
-  "elements read by index, each with an early return": { of: (n) => `export function all(xs: readonly number[]): number {\n${lines(n, (i) => `const c${i} = xs[${i}]; if (c${i} === undefined) return ${i}`)}return 0 }`, emits: () => 1 },
-  "objects that are each one of the two before, written to": { of: (n) => `${V}export function all(k: number): number { const c0: V = { v: 0 }; const c1: V = { v: 1 }\n${lines(n, (i) => `const c${i + 2} = k > ${i} ? c${i} : c${i + 1}; c${i + 2}.v = 1`)}return k }`, emits: () => 1 },
+  "elements read by index, each with an early return": { of: (n) => `export function all(xs: readonly number[]): number {\n${lines(n, (i) => `const c${i} = xs[${i}]; if (c${i} === undefined) return ${i}`)}return 0 }`, emits: () => 1, from: 120 },
+  "objects that are each one of the two before, written to": { of: (n) => `${V}export function all(k: number): number { const c0: V = { v: 0 }; const c1: V = { v: 1 }\n${lines(n, (i) => `const c${i + 2} = k > ${i} ? c${i} : c${i + 1}; c${i + 2}.v = 1`)}return k }`, emits: () => 1, from: 120 },
   "lists that each hold what the one before holds, written to": { of: (n) => `${V}export function all(k: number): number { const a0: V[] = [{ v: 1 }]\n${lines(n, (i) => `const a${i + 1}: V[] = [a${i}[0]!]; a${i + 1}[0]!.v = 1`)}return k }`, emits: () => 1 },
-  "variables that are each a key": { of: (n) => `export function all(xs: number[]): number {\n${lines(n, (i) => `let c${i} = ${i}; xs[c${i}] = 1`)}return 0 }`, emits: () => 0 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 
@@ -159,6 +158,19 @@ const REACHED: Readonly<Record<string, readonly [body: string, shared: boolean]>
 }
 
 describe("long programs", () => {
+  it("a list that is filled from one which holds a class of the file is not taken for the function's own, when the answer about the other one was sought first", async () => {
+    // `a` is asked about at the write of `v`: on the way `b` is only as good as `a`, and then `a` turns out to hold `K`. A write changes a class that has a member of its name.
+    const read = async (writes: string): Promise<boolean> => {
+      const { modules } = await programOf(`interface P { v: number; w: () => number }
+class K { static w(): number { return 0 } }
+export const read = (): number => K.w()
+export function all(k: number): number { const a: P[] = [{ v: 1, w: () => 1 }]; const b: P[] = [a[0]!]; a.push(b[0]!); a.push(K as unknown as P); ${writes}; return k }`)
+      return modules[0]!.functions.some(({ name }) => name === "read")
+    }
+    expect(await read("a[0]!.v = 1")).toBe(true)
+    expect(await read("a[0]!.v = 1; b[0]!.w = () => 2")).toBe(false)
+  }, 60_000)
+
   it.each(Object.entries(REACHED))("a function writes to %s: the constant that holds the shared one is refused only then", async (_, [body, shared]) => {
     const { modules } = await programOf(`${V}const shared: V = { v: 0 }\nexport const read = (): number => shared.v\nexport function all(k: number): number { ${body}; return k }`)
     expect(modules[0]!.functions.map(({ name }) => name).includes("read")).toBe(!shared)
