@@ -1,4 +1,4 @@
-import { deeper, walked } from "@ts-lean/tsir"
+import { deeper, pushAll, walked } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
 import { resolveTraced } from "./lean-key.ts"
 import type { DeclarationScope } from "./scope.ts"
@@ -167,7 +167,7 @@ function paired(x: Place | undefined, y: Place | undefined, waiting: (readonly [
     }
     // The longer one is a row: it is opened, and the other waits for its first part.
     for (const [place, other, side] of [[a, b, left], [b, a, right]] as const) {
-      if (place.k === "row" && sizeOf(place) > sizeOf(other)) side.push(...place.parts.toReversed())
+      if (place.k === "row" && sizeOf(place) > sizeOf(other)) pushAll(side, place.parts.toReversed())
       else side.push(place)
     }
   }

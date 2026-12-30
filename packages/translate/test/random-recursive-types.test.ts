@@ -6,6 +6,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { canonicalShape, typeText } from "../src/shapes.ts"
 import type { Shape } from "../src/shapes.ts"
+import { below } from "../../../tests/support/random.ts"
 import { moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-458: two declarations have one shape if, and only if, they unroll to the same type. The other tests name the cases; this one draws
@@ -14,16 +15,6 @@ import { moduleOf } from "./support/translate-one.ts"
 
 type Decl = TsirTypeDecl
 type Draw = (below: number) => number
-
-function draws(seed: number): Draw {
-  let state = seed >>> 0
-  return (below) => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) % below
-  }
-}
 
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
@@ -169,7 +160,7 @@ describe("the shapes of random groups of types that hold each other", () => {
     ["any few declarations", 300, 1, (module: string, draw: Draw) => anyGroup(module, 2 + draw(4), draw)],
     ["rings of records written alike", 150, 2, (module: string, draw: Draw) => ring(module, 3 + draw(9), draw)],
   ])("%s: one shape for two declarations exactly where they unroll to one type, whatever else is there", (_, rounds, seed, group) => {
-    const draw = draws(seed)
+    const draw = below(seed)
     const seen = { one: 0, two: 0, none: 0 }
     for (let round = 0; round < rounds; round++) {
       const first = group("a.ts", draw)
