@@ -47,9 +47,13 @@ export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file) || file === "sp
 /** `vitest.config.ts` when only rows of its list of test files changed (`waitsForStress` in scripts/lib/stress-lane.mjs): 121 of 184 merges. */
 export const CONFIG_ROWS = "vitest.config.ts, rows only"
 
-/** The task files, the trackers and the list of objectives. Not all of .plan/: tests and tools read other files there, PROTOCOL.md and the JSON files. */
-export const PLAN_PATHS = [".plan/phases/", ".plan/TRACKER.md", ".plan/OBJECTIVES.md", ".tasks/epics/", ".tasks/TRACKER.md"]
-export const isTaskFile = (file) => PLAN_PATHS.some((known) => (known.endsWith("/") ? file.startsWith(known) && file.endsWith(".md") : file === known))
+/**
+ * The files that the checks of the plan answer for (`scripts/plan-checks.mjs`): the protocol (T-P6-724), the task files, the trackers and the list of objectives. A change of these alone
+ * needs no full check. Not all of .plan/: tools and check-steps read other files there, such as the JSON files. `scripts/check-gate-readers.mjs` is red when a test that is not in
+ * `PLAN_READERS` reads one of them.
+ */
+export const PLAN_PATHS = [".plan/PROTOCOL.md", ".plan/phases/", ".plan/TRACKER.md", ".plan/OBJECTIVES.md", ".tasks/epics/", ".tasks/TRACKER.md"]
+export const isPlanDocument = (file) => PLAN_PATHS.some((known) => (known.endsWith("/") ? file.startsWith(known) && file.endsWith(".md") : file === known))
 
 const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)
 
@@ -101,7 +105,7 @@ export const DOCUMENT_READERS = [
   ["docs/unsupported-features.md", named("packages/front/test", "construct-coverage")],
 ]
 /**
- * The tests that read the task files of this repository as they are (T-P6-601), so a change of a task alone can make them red: `scripts/plan-checks.mjs` runs
+ * The tests that read the files of `PLAN_PATHS` in this repository as they are (T-P6-601), so a change of a task or of the protocol alone can make them red: `scripts/plan-checks.mjs` runs
  * them. `scripts/check-gate-readers.mjs` is red when the record of another test says that it read one.
  */
 export const PLAN_READERS = named("tests", "check-plan check-step-10-adapter check-step-10-plan-lint lean-canary qadi-figure-guard unsound-programs-open-tasks")

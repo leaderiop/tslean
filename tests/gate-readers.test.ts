@@ -252,11 +252,12 @@ describe("the guard over the records (T-P6-480)", () => {
     const records = new Map([
       ["tests/new.test.ts", { looks: ["src/a.ts", ".plan/phases/P6/tasks/T-P6-1.md"] }],
       ["tests/tracker.test.ts", { looks: [".tasks/TRACKER.md"] }],
-      ["tests/other.test.ts", { looks: [".plan/PROTOCOL.md", ".plan/mutation-scope.json", ".plan/phases/.gitattributes"] }],
+      ["tests/other.test.ts", { looks: [".plan/mutation-scope.json", ".plan/phases/.gitattributes"] }],
+      ["tests/law.test.ts", { looks: [".plan/PROTOCOL.md"] }],
       ["tests/lean-canary.test.ts", { looks: [".plan/phases/P6/tasks/T-P6-1.md"] }],
       ["tests/load-flakes.test.ts", { looks: [".plan/TRACKER.md"] }],
     ])
-    expect(planLeftOut(records)).toEqual([{ test: "tests/new.test.ts", file: ".plan/phases/P6/tasks/T-P6-1.md" }, { test: "tests/tracker.test.ts", file: ".tasks/TRACKER.md" }])
+    expect(planLeftOut(records)).toEqual([{ test: "tests/new.test.ts", file: ".plan/phases/P6/tasks/T-P6-1.md" }, { test: "tests/tracker.test.ts", file: ".tasks/TRACKER.md" }, { test: "tests/law.test.ts", file: ".plan/PROTOCOL.md" }])
     // The one that was forgotten first: a task that closes made it red, and the plan checks were green.
     expect(planLeftOut(records, { readers: [] }).map(({ test }) => test)).toContain("tests/lean-canary.test.ts")
   })

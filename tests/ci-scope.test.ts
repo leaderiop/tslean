@@ -40,6 +40,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe("a push runs the checks of the plan", () => {
   it.each([
     ["a task", [TASK]],
+    ["the protocol", [".plan/PROTOCOL.md"]],
+    ["the protocol and a task", [".plan/PROTOCOL.md", TASK]],
     ["the trackers and the list of objectives", [".plan/TRACKER.md", ".tasks/TRACKER.md", ".plan/OBJECTIVES.md"]],
     ["a task of the other root, with a name git would quote", [".tasks/epics/TRK/tasks/T-TRK-1-é \"x\".md"]],
   ])("when it changes %s", (_, files) => {
@@ -59,7 +61,7 @@ describe("a push runs the checks of the plan", () => {
 
 describe("a push runs the whole check", () => {
   it.each([
-    "src/a.ts", "README.md", ".plan/PROTOCOL.md", ".plan/mutation-scope.json", ".tasks/FINDINGS.md", ".tasks/decisions/D-01.md",
+    "src/a.ts", "README.md", ".plan/PROTOCOL.md.mjs", "docs/PROTOCOL.md", ".plan/mutation-scope.json", ".tasks/FINDINGS.md", ".tasks/decisions/D-01.md",
     ".plan/phases/P6/tool.mjs", ".plan/TRACKER.md.ts", "x/.plan/TRACKER.md", ".plan/phasesx/a.md",
   ])("when it changes %s beside a task", (file) => {
     commit(TASK, file)

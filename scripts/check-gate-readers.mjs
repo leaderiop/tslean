@@ -1,6 +1,6 @@
 /**
  * Does the gate before a merge choose every test file that reads a data file (T-P6-480), or that lists the test files (T-P6-494)? And do the checks of the
- * plan have every test that reads a task file (T-P6-601)?
+ * plan have every test that reads a task file or the protocol (T-P6-601)?
  *
  * `scripts/lib/gate-rules.mjs` says which checks a changed path asks for. When a rule for a golden, a report or another data file leaves a
  * reader out, that test can turn red on `main` and no gate has said so. The records of the tests hold what each of them reads (T-P6-374), so
@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { checkProfile, excludedTests } from "./lib/check-profile.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
-import { DATA_READERS, DOCUMENT_READERS, isTaskFile, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
+import { DATA_READERS, DOCUMENT_READERS, isPlanDocument, matchesAny, pick, PLAN_READERS, SOURCE_ROWS, unknownPaths } from "./lib/gate-rules.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import { belowGate } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -74,10 +74,10 @@ export function leftOut(tracked, records, { choose = pick, unknown = unknownPath
   })
 }
 
-/** The tests that read a task file and are not among the checks of the plan: `[{ test, file }]`. A push of tasks alone would be green, and the next one of code red. */
+/** The tests that read a task file, a tracker or the protocol and are not among the checks of the plan: `[{ test, file }]`. A push of tasks alone would be green, and the next one of code red. */
 export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ONLY } = {}) =>
   [...records].filter(([test]) => !readers.includes(test) && !ignore.has(test)).flatMap(([test, { looks }]) => {
-    const file = looks.find(isTaskFile)
+    const file = looks.find(isPlanDocument)
     return file === undefined ? [] : [{ test, file }]
   })
 

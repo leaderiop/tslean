@@ -1,9 +1,9 @@
 /**
- * What a run of .github/workflows/check.yml checks (T-P6-601): `pnpm check` takes about 97 minutes there, and most pushes to `main` change only task files.
+ * What a run of .github/workflows/check.yml checks (T-P6-601): `pnpm check` takes about 97 minutes there, and most pushes to `main` change only the plan: task files, or the protocol.
  *
  *   node scripts/ci-scope.mjs   decides from the event of GitHub: `kind=plan` or `kind=whole` into GITHUB_OUTPUT, the reason into the summary
  *
- * `plan` needs a proof: a push to `main` whose every commit changes task files alone. WHATEVER IS NOT CLEAR IS `whole`. The workflow runs the whole check
+ * `plan` needs a proof: a push to `main` whose every commit changes the plan alone (`PLAN_PATHS` of scripts/lib/gate-rules.mjs). WHATEVER IS NOT CLEAR IS `whole`. The workflow runs the whole check
  * also when this script fails or says nothing.
  *
  * A GREEN PLAN RUN SAYS NOTHING ABOUT THE CODE. It is one push that is judged here, not `main`: the push of code before it can be red, or still running.
@@ -11,9 +11,9 @@
 import { spawnSync } from "node:child_process"
 import { appendFileSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { isTaskFile } from "./lib/gate-rules.mjs"
+import { isPlanDocument } from "./lib/gate-rules.mjs"
 
-/** A file that is there, as text, or none: a link or a program is no task file. */
+/** A file that is there, as text, or none: a link or a program is no document of the plan. */
 const PLAIN = new Set(["100644", "000000"])
 
 const COMMIT = /^[0-9a-f]{40}$/
@@ -44,8 +44,8 @@ function commitsOf(git, ...words) {
   return commits
 }
 
-/** The first change that is not of a task file, as text. */
-const otherOf = (changes) => changes.find(({ file, modes }) => !isTaskFile(file) || modes.some((mode) => !PLAIN.has(mode)))
+/** The first change that is not of a document of the plan, as text. */
+const otherOf = (changes) => changes.find(({ file, modes }) => !isPlanDocument(file) || modes.some((mode) => !PLAIN.has(mode)))
 
 /** `{ kind, why }` for the event `name` with its `payload`, in the checkout `root`. */
 export function scopeOf(name, payload, root) {
@@ -64,13 +64,13 @@ export function scopeOf(name, payload, root) {
     if (changes.length === 0) return whole("the push changes no file")
     const other = otherOf(changes)
     if (other !== undefined) return whole(`a commit of the push changes ${JSON.stringify(other.file)}`)
-    return { kind: "plan", why: `every commit of ${before.slice(0, 9)}..${after.slice(0, 9)} changes task files alone` }
+    return { kind: "plan", why: `every commit of ${before.slice(0, 9)}..${after.slice(0, 9)} changes the plan alone` }
   } catch (error) {
     return whole(`the push cannot be read: ${error.message}`)
   }
 }
 
-/** The newest commit that changes anything else than task files, by the same rule, as `<commit> <subject>`; null when it is not among the last `among`. */
+/** The newest commit that changes anything else than the plan, by the same rule, as `<commit> <subject>`; null when it is not among the last `among`. */
 export const lastCode = (root, among = 2000) => commitsOf(gitIn(root), "-n", String(among), "HEAD").find(({ changes }) => otherOf(changes) !== undefined)?.commit ?? null
 
 export function summaryOf({ kind, why }, code) {

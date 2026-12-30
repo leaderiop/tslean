@@ -1,11 +1,11 @@
 /**
- * All the checks of the plan: the one command for whoever has a change of task files alone (T-P6-601). GitHub runs it for such a push
+ * All the checks of the plan: the one command for whoever has a change of the plan alone, of task files or the protocol (T-P6-601, T-P6-724). GitHub runs it for such a push
  * (scripts/ci-scope.mjs), the gate before every merge, and the sentinel (PROTOCOL §9.2).
  *
  *   node scripts/plan-checks.mjs                    on `main`: the trackers have to be fresh
  *   node scripts/plan-checks.mjs --branch <task>…   on the branch of these tasks: the trackers are made at the landing, and the changed files stay inside `touches`
  *
- * The tests are those that read the task files as they are: `PLAN_READERS` of scripts/lib/gate-rules.mjs, which scripts/check-gate-readers.mjs holds against
+ * The tests are those that read these files as they are: `PLAN_READERS` of scripts/lib/gate-rules.mjs, which scripts/check-gate-readers.mjs holds against
  * the records of what each test reads. All checks run, also after a red one. Exit code 1: one is red. GREEN SAYS NOTHING ABOUT THE CODE.
  */
 import { spawnSync } from "node:child_process"
