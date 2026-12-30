@@ -7,5 +7,5 @@ overrides:
   vitest: 5.0.3
   vite: 8.3.7
   # Stryker 10.3.0, the last one, still asks for ~10.2.4, and its typed-rest-client for exactly qs 6.15.1.
-  "@stryker-mutator/core>minimatch": 11.0.10
+  "@stryker-mutator/core>minimatch": 11.0.25
   "typed-rest-client>qs": 6.16.1
