@@ -3,9 +3,9 @@ id: T-P6-677
 title: "An enum of several members, one of them `1e999`, still counts as a change of some built-in object"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: S
 priority: normal
 depends_on: [T-P6-653]

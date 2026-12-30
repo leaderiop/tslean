@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 50 |
+| `todo` | 192 |
+| `claimed` | 51 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1148,7 +1148,7 @@ Sizes: S = 562, M = 485, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `claimed` | obj-O6 |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `claimed` | obj-O6 |
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `claimed` | obj-O7 |
-| [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `todo` | — |
+| [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `claimed` | obj-O5 |
 | [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `claimed` | obj-O6 |
 | [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `review` | obj-O9 |
 | [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293 |  | `claimed` | obj-O1 |
