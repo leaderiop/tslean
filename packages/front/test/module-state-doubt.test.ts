@@ -61,6 +61,23 @@ type Program = readonly [title: string, files: Readonly<Record<string, string>>,
 
 /** The state, then its reader: a write can change it. */
 const DOUBTED: readonly Program[] = [
+  // `under` is in the model and runs `f` on the list; what refused code reaches can so run a method on any object (T-P6-690).
+  ["hands to a parameter, where a modelled function that refused code calls chooses what a function runs on", { "a.ts": `export const K: { n: number } = { n: 1 }
+export const read = (): number => K.n
+export class C { n: number = 1; set(): void { ${REFUSED} this.n = 2 } }
+export function under(f: (n: number) => number, xs: number[]): number[] { return xs.map(f, xs) }
+export function calls(f: (n: number) => number): number[] { ${REFUSED} return under(f, [1]) }
+export function go(f: (o: { n: number }) => void): void { ${REFUSED} f(K) }` }, ["K", "read"]],
+  ["writes a parameter, and calls what uses the module of the state as an object (T-P6-690)", { "a.ts": `export const K: { x: number } = { x: 1 }
+export const read = (): number => K.x`, "b.ts": `import * as ns from "./a.ts"
+export function uses(): number { const all: object = ns; return 1 }
+export function writes(o: { x: number }): void { o.x = 2; uses() }` }, ["K", "read"]],
+  // `grow` is in the model and changes only its own list; what it writes is what refused code that calls it can write (T-P6-690).
+  ["hands to a parameter, where the only write is in a modelled function that refused code calls", { "a.ts": `export const K: number[] = [1]
+export const read = (): number => K.length
+export function grow(n: number): number { let xs: number[] = []; xs.push(n); return xs.length }
+export function calls(n: number): number { ${REFUSED} return grow(n) }
+export function go(f: (o: number[]) => void): void { ${REFUSED} f(K) }` }, ["K", "read"]],
   ["hands to a parameter", { "a.ts": `export const K = { x: 1 }
 export const read = (): number => K.x
 export const w = (o: { x: number }): void => { o.x = 2 }

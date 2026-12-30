@@ -4,7 +4,6 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
-import { reference } from "../../translate/src/model-run/costs.ts"
 import { extractProgram } from "../src/extract.ts"
 import { callsMade } from "./support/calls-made.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -79,7 +78,7 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
 }
 
 /** Each constant calls a function that calls the one before, so the last one runs `n` calls when the file loads: that work is what the program
- * asks for, and grows with the square. All the rest must not. */
+ * asks for, and grows with the square. */
 const calling = (n: number): string => lines(n, (i) => `const k${i}: number = Math.max(${i}, 1)\nfunction r${i}(n: number): number { return ${i === 0 ? "k0" : `r${i - 1}(n) + k${i}`} }\nexport const u${i}: number = r${i}(1)`)
 
 /** Constants, each of which holds the function that throws of the one before (T-P6-351). */
@@ -166,19 +165,13 @@ describe("long programs", () => {
     expect(many / few).toBeLessThan(5)
   }, 60_000)
 
-  it("constants that call a function when the file loads: beside the run itself, four times as many take four times the steps", async () => {
-    const [short, long] = [60, 240].map(calling)
-    expect(await emitted(short!)).toBe(180)
-    // Without the run: the calls that the program makes are its own.
-    reference.enabled = false
-    try {
-      const few = await callsMade(() => emitted(short!))
-      const many = await callsMade(() => emitted(long!))
-      expect(many / few).toBeLessThan(5)
-    } finally {
-      reference.enabled = true
-    }
-  }, 120_000)
+  // The translator runs what each of them calls, and that is what the program asks for: `packages/translate/test/initialiser-reach.test.ts` counts the rest.
+  it("constants that call a function when the file loads: four times as many are extracted in four times the steps", async () => {
+    await programOf(calling(60))
+    const few = await callsMade(() => programOf(calling(60)))
+    const many = await callsMade(() => programOf(calling(240)))
+    expect(many / few).toBeLessThan(5)
+  }, 60_000)
 
   it("functions that answer what each other answers: each has the answers of all, also the one that another was asked about first", async () => {
     const { modules } = await programOf(`${FN}export function a(p: F, k: number): F { return k > 0 ? b(p, k - 1) : p }
