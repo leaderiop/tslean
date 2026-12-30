@@ -107,10 +107,10 @@ describe("a call of a local whose declared type wraps a function (T-FLOW-15)", (
     }
   })
 
-  it("a local that is no callable still throws an internal error: no front produces it (TypeScript rejects the call, see the sweep)", () => {
+  it("a local that is no callable has no declared parameters: a type predicate can claim that it is a function (T-P6-336)", () => {
     for (const type of [NUM, optionOf(NUM), REC, ALIAS("Cyc"), { k: "array", elem: NUM, readonly: false } as TsirType]) {
-      const { fn } = callOfParameter(type)
-      expect(() => functionFlows(fn, context, NO_LIBRARY_FACTS)).toThrow(/ts-lean internal error: call of local l:g, which is not a function value/)
+      const { fn, r, n } = callOfParameter(type)
+      expect(landed(functionFlows(fn, context, NO_LIBRARY_FACTS), [r, n])).toEqual([null, null])
     }
   })
 
@@ -159,10 +159,11 @@ describe("a call of a module constant whose declared type wraps a function (T-FL
     })
   }
 
-  it("a constant that is no function has no signature, and a call of it throws (no front produces it)", () => {
+  it("a constant that is no function has an empty signature, as such a local has none (T-P6-336)", () => {
     const m = module(NUM)
-    expect(programFlowContext([m]).signature("v:input.ts#G")).toBeUndefined()
-    expect(() => programFlows(program(m), NO_LIBRARY_FACTS)).toThrow(/call of unknown function v:input.ts#G/)
+    expect(programFlowContext([m]).signature("v:input.ts#G")).toEqual([])
+    const call = (m.functions[0]!.body[0] as { value: Extract<TsirExpr, { k: "call" }> }).value
+    expect(landed(programFlows(program(m), NO_LIBRARY_FACTS).get("v:input.ts#caller")!, call.args)).toEqual([null, null])
   })
 
   // T-FLOW-17 (item (d) of the T-FLOW-15 review): a constant whose type TSIR cannot see into (`opaque`, `lib`) is a callee
@@ -184,7 +185,7 @@ describe("a call of a module constant whose declared type wraps a function (T-FL
     })
   }
 
-  it("a callee that is neither a function nor an opaque value keeps the internal error (the unknown function, and the non-callable)", () => {
+  it("a callee that no declaration binds keeps the internal error", () => {
     // An id no declaration carries: still an internal error, whatever the other constants are.
     const m = module(OPAQUE)
     const stray = { ...m, functions: [{ ...m.functions[0]!, body: [ret(callOf("v:input.ts#Nowhere", [varOf("r", REC), varOf("n", NUM)]))] }] }

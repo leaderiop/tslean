@@ -569,6 +569,23 @@ describe("record slots (required and optional alike)", () => {
     expect(only(flows, mergedM).to).toEqual(optionOf(STR))
   })
 
+  it("a write to a field that the variants have at different types lands at the one the program knows of, and is an internal error without it (T-P6-336)", () => {
+    const variant = (tag: string, type: TsirType): TsirTypeDecl => ({ k: "record", id: `t:${tag}` as never, name: tag, fields: [{ name: "f", type, optional: false }], exact: true })
+    const decls: readonly TsirTypeDecl[] = [
+      variant("va", NUM),
+      variant("vb", STR),
+      { k: "union", id: "t:V" as never, name: "V", tagField: "k", variants: [{ tag: "a", record: "t:va" as never }, { tag: "b", record: "t:vb" as never }] },
+    ]
+    const value = leaf()
+    const target = { k: "field", base: { k: "local", local: local("u") }, name: "f" } as const
+    const program = programOf(decls, [fn({ params: [typed("u", rec("t:V"))], body: [{ k: "assign", target, value }] })], [])
+    for (const [decl, to] of [["t:va", NUM], ["t:vb", STR]] as const) {
+      const flows = programFlows(program, NO_LIBRARY_FACTS, (place) => (place === target ? rec(decl) : undefined)).get("v:input.ts#probe") as DeclFlows
+      expect(only(flows, value)).toMatchObject({ rule: "place", to })
+    }
+    expect(() => programFlows(program, NO_LIBRARY_FACTS)).toThrow(/internal error: record slot f has different types in the variants/)
+  })
+
   it("a slot that does not exist is an internal error, never `no site`", () => {
     expect(() => flowsOf(fn({ body: [exprStmt({ k: "object", decl: "t:noted" as never, fields: [{ name: "ghost", value: leaf() }], type: rec("t:noted"), span })] }), DECLS)).toThrow(/internal error: record slot ghost not found/)
   })
@@ -627,7 +644,6 @@ describe("parameters", () => {
   it("an unknown callee is an internal error, never `no site`", () => {
     expect(() => flowsOf(fn({ body: [exprStmt({ k: "call", callee: local("ghost"), args: [leaf()], ...meta })] }))).toThrow(/internal error: call of unknown local l:ghost/)
     expect(() => flowsOf(fn({ body: [exprStmt({ k: "call", callee: "v:input.ts#nowhere" as never, args: [leaf()], ...meta })] }))).toThrow(/internal error: call of unknown function/)
-    expect(() => flowsOf(fn({ params: [typed("n", NUM)], body: [exprStmt({ k: "call", callee: local("n"), args: [leaf()], ...meta })] }))).toThrow(/not a function value/)
   })
 
   const MODEL = "lib:es/Probe#m" as never
@@ -713,7 +729,8 @@ describe("declarations and the program", () => {
     expect(context.signature("v:input.ts#probe")).toEqual([STR, BOOL])
     expect(context.signature("v:other.ts#h")).toEqual([NUM])
     expect(context.signature("v:input.ts#H")).toEqual([STR])
-    expect(context.signature("v:input.ts#K")).toBeUndefined()
+    // A constant that is no function declares no parameter (T-P6-336); only an id that no declaration carries has no signature.
+    expect(context.signature("v:input.ts#K")).toEqual([])
     expect(context.signature("v:nowhere.ts#f")).toBeUndefined()
     expect(context.variantTags?.("t:va")).toEqual(new Set(["_tag"]))
     expect(context.variantTags?.("t:r")).toBeUndefined()

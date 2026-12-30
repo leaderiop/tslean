@@ -2,6 +2,7 @@ import { alignFunctionParams, allFields, deeper, givenArguments, idName, logicLe
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { calledOperands, taken, type FunctionSources } from "./function-sources.ts"
 import type { LateRefusal } from "./diagnostics.ts"
+import { writtenType } from "./lower/receiver-mutation.ts"
 import { localTypes, RelatedPairs, typeKey } from "./ownership/exact.ts"
 
 /** A function that is given more arguments than its type shows (T-P6-303; EL-COMP-013 §3).
@@ -200,7 +201,7 @@ export function callbackArguments(program: TsirProgram, origins: FunctionSources
   const decls = declsOf(program)
   const table = new Map<string, TsirTypeDecl>(program.modules.flatMap((module) => module.types.map((type) => [String(type.id), type] as const)))
   const constants = new Map(program.modules.flatMap((module) => module.constants).map((constant) => [String(constant.id), constant.type]))
-  const flows = programFlows(program, BUILTIN_FLOW_FACTS)
+  const flows = programFlows(program, BUILTIN_FLOW_FACTS, writtenType)
   const stated = new Map<string, readonly FurtherArguments[]>()
   const functions = new Map(program.modules.flatMap((module) => module.functions).map((fn) => [String(fn.id), fn]))
   // Where a function goes from the type that hides its rest list is not followed: any place that gives one of that type more counts.

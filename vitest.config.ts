@@ -342,6 +342,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/field-added-by-predicate.test.ts",
   "packages/translate/test/predicate-over-a-present-undefined.test.ts",
   "packages/translate/test/record-claimed-as-text.test.ts",
+  "packages/translate/test/call-of-a-claimed-function.test.ts",
   "packages/translate/test/port-operation-argument.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/accepted-then-rejected.test.ts",

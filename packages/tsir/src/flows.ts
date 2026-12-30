@@ -362,6 +362,9 @@ export interface ProgramFlowContext {
   /** The fields a record leaves out: its constants, and the discriminant of each union that has it as a variant. None is a record slot, so an
    *  `object` of that record lands nothing at one. Omitted: no variant records. */
   variantTags?(record: string): ReadonlySet<string> | undefined
+  /** The type of the value that a field place writes into, as the checker reads it there. A union local is written at one of its variants, and a
+   *  place says only the declared type of its local (T-P6-336). Omitted, or `undefined`: nothing more is known. */
+  written?(place: Place): TsirType | undefined
 }
 
 const internal = (message: string): never => {
@@ -679,10 +682,10 @@ class Enumeration {
       const local = this.locals.get(callee)
       if (local === undefined) return internal(`call of unknown local ${callee}`)
       const callable = callableOf(this.context.types, local)
-      if (callable === undefined) return internal(`call of local ${callee}, which is not a function value`)
       // A local TSIR cannot type (a for-of binding over a library iterable, a catch binding, an opaque or library
-      // value) has no declared parameters: no site, exactly as for an assignment to such a place (`UNKNOWN_LOCAL`).
-      if (callable === "unknown") return []
+      // value) has no declared parameters: no site, exactly as for an assignment to such a place (`UNKNOWN_LOCAL`). Nor has a value
+      // that is no function where a type predicate claims one (T-P6-336): the translator refuses the call (`emitCall`).
+      if (callable === "unknown" || callable === undefined) return []
       params = callable.params
     } else {
       params = this.context.signature(callee)
@@ -790,8 +793,10 @@ class Enumeration {
         // other (a library or opaque value's property, which the front refuses to assign today, TSL-E314) lands at a
         // type TSIR cannot know. The site exists with an opaque target; nothing converts or checks at it.
         if ((shape.k === "array" || shape.k === "tuple") && place.name === "length") return { k: "num" }
-        if (recordsOf(base, { resolve: (id) => this.context.types.decl(id) }).length === 0) return UNKNOWN_LOCAL
-        return this.slotOf(base, place.name)
+        const records = recordsOf(base, { resolve: (id) => this.context.types.decl(id) }).length
+        if (records === 0) return UNKNOWN_LOCAL
+        // The variants of a union can have the field at different types: the write is into the one that the checker knows of.
+        return this.slotOf((records > 1 ? this.context.written?.(place) : undefined) ?? base, place.name)
       }
       case "index": {
         const base = this.shape(this.baseType(place.base))
@@ -831,7 +836,7 @@ export function constantFlows(constant: TsirConst, context: ProgramFlowContext, 
 }
 
 /** The one place a `ProgramFlowContext` is built (D-02 Decision 3): same-program signatures by `v:` id (functions,
- *  and constants whose type resolves to a `fn`; a constant of a type TSIR cannot see into has an empty signature), and the
+ *  and constants; one whose type resolves to no `fn` has an empty signature), and the
  *  discriminant field of every union variant record. Exactness, the translator and the SMT encoder all enumerate in this context, so they cannot disagree on a site's target.
  *  `types` defaults to the table of `modules`; a caller that already holds that table may pass it. */
 export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: TypeTable = programTypeTable(modules)): ProgramFlowContext {
@@ -841,8 +846,8 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
     for (const constant of module.constants) {
       const callable = callableOf(types, constant.type)
       // A constant TSIR cannot type (`opaque`, `lib`) has no declared parameters, exactly as a local of such a type
-      // (`UNKNOWN_LOCAL`, `parameter`): its call lands its arguments at no site (T-FLOW-17).
-      if (callable !== undefined) signatures.set(constant.id, callable === "unknown" ? [] : callable.params)
+      // (`UNKNOWN_LOCAL`, `parameter`): its call lands its arguments at no site (T-FLOW-17). Nor has one that is no function (T-P6-336).
+      signatures.set(constant.id, callable === "unknown" || callable === undefined ? [] : callable.params)
     }
   }
   const tags = new Map<string, Set<string>>()
@@ -856,8 +861,8 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
   return { types, signature: (callee) => signatures.get(callee), variantTags: (record) => tags.get(record) }
 }
 
-export function programFlows(program: TsirProgram, library: LibraryFlowFacts): ReadonlyMap<string, DeclFlows> {
-  const context = programFlowContext(program.modules)
+export function programFlows(program: TsirProgram, library: LibraryFlowFacts, written?: ProgramFlowContext["written"]): ReadonlyMap<string, DeclFlows> {
+  const context: ProgramFlowContext = { ...programFlowContext(program.modules), ...(written === undefined ? {} : { written }) }
   const out = new Map<string, DeclFlows>()
   for (const module of program.modules) {
     for (const fn of module.functions) out.set(fn.id, functionFlows(fn, context, library))

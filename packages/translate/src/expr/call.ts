@@ -16,16 +16,20 @@ import { calleeType, claimedResult } from "./claims.ts"
 import { bothOption, localType, presentType } from "./declared-types.ts"
 import { holdsCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
-import { claimsAnotherKind, refuseKind } from "./type-relations.ts"
+import { refuseKind } from "./type-relations.ts"
 
 /** The call of a function of the program, or of a function value. */
 export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): Emission {
   const callee = String(expr.callee)
   const name = ctx.lean.local(callee)
-  // The callee is no expression of its own: a value of another kind that a type predicate claims is a function is refused here (T-P6-251).
+  // No constructor of the carrier holds a function to apply (T-P6-198: a name a type predicate claims is one).
+  if (holdsCarrier(callee, ctx)) return refuse("TSL-E500", `a call of ${inSource([callee])}, which holds an \`unknown\` value, has no emission: the carrier holds no function`)
+  // The callee is no expression of its own: a value that is no function where a type predicate claims one is refused here (T-P6-251), a text
+  // and a number too, which are of no kind that `claimsAnotherKind` names (T-P6-336). An option of an option is no such value: only a fault
+  // of ts-lean makes one, which `assertCalleeApplicable` reports below.
   const stored = localType(callee, ctx)
   const [value, called] = [stored === undefined ? undefined : presentType(stored, ctx), { k: "fn", params: [], result: expr.type, throws: null } as const]
-  if (value !== undefined && claimsAnotherKind(value, called, ctx)) return refuseKind(value, called, ctx)
+  if (value !== undefined && value.k !== "fn" && value.k !== "option") return refuseKind(value, called, ctx)
   if (isUnplaced(expr)) return refuse("TSL-E500", `the call of ${inSource([callee])} has no emission: a type predicate or a type claims that it takes its arguments in another way than it is declared, and they have no place in the parameters it declares`)
   // A local callee (`l:f`, a lambda bound in the body) is never a module
   // function, even when one has the same spelling (T-P0-54).
@@ -38,8 +42,6 @@ export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: D
   // A callee declared `F | null | undefined` (`TsLean.Nilable`, T-P6-56) is unwrapped through `val?` (either nil a
   // narrowing failure, as for an `Option`).
   const calleeDeclared = localType(callee, ctx)
-  // No constructor of the carrier holds a function to apply (T-P6-198: a name a type predicate claims is one).
-  if (holdsCarrier(callee, ctx)) return refuse("TSL-E500", `a call of ${inSource([callee])}, which holds an \`unknown\` value, has no emission: the carrier holds no function`)
   const calleeRef = calleeDeclared !== undefined && bothOption(calleeDeclared, ctx) !== undefined ? `(TsLean.Nilable.val? ${optionRef(callee, ctx)})` : optionRef(callee, ctx)
   const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${calleeRef}.getDM (${NARROW_FAIL})`, ctx) : undefined
   assertCalleeApplicable(callee, unwrapped !== undefined, ctx)

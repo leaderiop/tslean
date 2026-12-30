@@ -1,6 +1,7 @@
 import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
+import { writtenType } from "../lower/receiver-mutation.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 import { PROTOTYPE_KEYS } from "../prototype-keys.ts"
 
@@ -1870,7 +1871,7 @@ export function analyzeExactness(
 
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
-  const flows = programFlows(program, BUILTIN_FLOW_FACTS)
+  const flows = programFlows(program, BUILTIN_FLOW_FACTS, writtenType)
   const sitesOf = (decl: DeclId): readonly FlowSite[] => flows.get(decl)?.sites ?? []
   const holdsOpen = [...decls.values()].some((decl) => decl.k === "record" && !decl.exact)
   const { known, claimed: claimedKeys } = trustedKeys(program, [...flows.values()].flatMap((flow) => flow.sites), decls)

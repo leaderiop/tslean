@@ -989,7 +989,7 @@ enclosing context:
 | --- | --- | --- |
 | `declared` | `let.init`, when not `null` | `let.type` |
 | | a constant's `value` (path `value`) | the constant's `type` |
-| `place` | `assign.value` | local place: the local's declared type<br>field place: the record slot of the base place's type<br>index place: the element of the base place's array type (a map: its value; a tuple: the element at a literal index, or the common element type of a tuple whose elements are all one type; at any other index of a tuple the opaque type)<br>the base of a field or index place is looked through an option (a narrowed `o.opt`) to its payload<br>a property of a value that is no record: an array's or tuple's `length` is `num`; any other (a library or opaque value's property, an element of a string) has the opaque type, a site nothing converts or checks at |
+| `place` | `assign.value` | local place: the local's declared type<br>field place: the record slot of the base place's type; of a union local that is written, the slot of the variant the checker knows it holds there, since the variants can have the field at different types<br>index place: the element of the base place's array type (a map: its value; a tuple: the element at a literal index, or the common element type of a tuple whose elements are all one type; at any other index of a tuple the opaque type)<br>the base of a field or index place is looked through an option (a narrowed `o.opt`) to its payload<br>a property of a value that is no record: an array's or tuple's `length` is `num`; any other (a library or opaque value's property, an element of a string) has the opaque type, a site nothing converts or checks at |
 | `result` | `return.value` | the enclosing result |
 | | a lambda's expression body | the enclosing result |
 | `thrown` | `throw.value` | the enclosing function's declared `throws`; no site when it is `null` |
@@ -1003,6 +1003,7 @@ enclosing context:
 | | a `spread` item of an `array` | the array type |
 | `parameter` | `call.args`, callee `v:` | the declared parameter of the program's function (or of a function-valued constant) |
 | | `call.args`, callee `l:` | `params[i]` of the local's `fn` type |
+| | `call.args`, a local or constant whose declared type is no `fn` | no site: a type predicate can claim that the value is a function, and the translator refuses the call at its function (`TSL-E500`) |
 | | `libCall.args` of a port operation (`pkg:effect/Context#Service.op`, EL-COMP-011 §10) | `params[i]` of the `fn` type of the call's `receiver`, the operation called; from a rest parameter on, the element of its list (the arguments are the call's own, not packed); an **opaque site** when there is none |
 | | any other `libCall.args`, `extCall.args` | `LibraryFlowFacts.parameterTypes(call)[i]`; an argument the facts do not type is an **opaque site** |
 
@@ -1031,7 +1032,8 @@ array or tuple element, a set element, a map entry tuple, `str` for a string)
 and a `try` catch binding (the function's thrown type, else `opaque`). All
 locals of a declaration are collected before any site is computed, because a
 `let` may follow a use in a loop. A local, a callee or a record slot that
-cannot be found is an internal error, never "no site".
+no declaration binds is an internal error, never "no site": only a fault of
+ts-lean reaches it. A program that the checker accepts never ends the walk.
 
 **Types.** Alias chains are resolved through `packages/tsir/src/decls.ts`
 (§3) whenever a rule needs a record or array shape; the `to` of a site keeps the

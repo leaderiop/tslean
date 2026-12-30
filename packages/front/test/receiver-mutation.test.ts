@@ -854,3 +854,12 @@ describe("T-P6-296 a field write on a `let` of a union: the fixture", () => {
     expect(program.diagnostics.find((d) => d.message.includes(`\`s.n\` is assigned in place`) && d.message.includes("(and 1 more in this declaration)"))).toBeDefined()
   })
 })
+
+/** T-P6-336: the programs of the Lean test `packages/translate/test/call-of-a-claimed-function.test.ts`, which reads a recording and so runs no front end. */
+it("T-P6-336: a write to a field that the variants of a union have at different types, and a call of a claimed function, end no extraction", async () => {
+  const DIR = "packages/translate/test/fixtures/call-of-a-claimed-function"
+  const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+  const own = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`))
+  expect(own.length).toBeGreaterThan(30)
+  expect(own.filter((o) => o.status !== "extracted")).toEqual([])
+})

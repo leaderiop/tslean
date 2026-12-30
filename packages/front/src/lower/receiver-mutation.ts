@@ -211,6 +211,9 @@ export function recordWrittenValue(place: Place, written: TsirExpr): void {
   WRITTEN_VALUES.set(place, written)
 }
 
+/** The type of the value that `place` writes into, for the walk of the flows (`ProgramFlowContext.written`). */
+export const writtenType = (place: Place): TsirType | undefined => WRITTEN_VALUES.get(place)?.type
+
 /** A plain, writable record allocation reached WITHOUT passing through any call (T-P0-48 review F1): an object
  * literal, a spread literal (`{ ...q, n: 2 }`, `{ ...a, ...b }`), or a conditional or cast whose every arm is one.
  * `isFreshStorage` is not enough: it follows the returned operand of a call (`Object.freeze({ n: 1 })` returns
