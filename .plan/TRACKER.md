@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 188 |
-| `claimed` | 21 |
-| `in-progress` | 6 |
+| `claimed` | 18 |
+| `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 2 |
-| `done` | 982 |
+| `review` | 1 |
+| `done` | 987 |
 | `dropped` | 36 |
 | **total** | **1250** |
 
@@ -1163,12 +1163,12 @@ Sizes: S = 587, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-689](phases/P6-generality/tasks/T-P6-689-test-reuse-commands-says-what-it-reads.md) | test-reuse-commands.test.ts has a key again: its list names the script that it starts | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-690](phases/P6-generality/tasks/T-P6-690-what-still-grows-faster-than-a-file.md) | Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function | front | M |  | T-P6-686, T-P6-663, T-P6-672 |  | `done` | obj-O7 |
 | [T-P6-691](phases/P6-generality/tasks/T-P6-691-two-tests-that-start-the-tracer-say-so.md) | Two test files that start the tracer say so, and are no longer red alone in each check | process | S |  | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-692](phases/P6-generality/tasks/T-P6-692-a-key-whose-type-is-a-type-parameter.md) | A write to a built-in object under a key whose type is a type parameter is assumed away, not refused | front | S |  | T-P6-677 |  | `claimed` | obj-O5 |
+| [T-P6-692](phases/P6-generality/tasks/T-P6-692-a-key-whose-type-is-a-type-parameter.md) | A write to a built-in object under a key whose type is a type parameter is assumed away, not refused | front | S |  | T-P6-677 |  | `done` | obj-O5 |
 | [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `done` | obj-O1 |
 | [T-P6-695](phases/P6-generality/tasks/T-P6-695-a-key-of-the-type-number.md) | A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused | front | M |  | T-P6-692 |  | `todo` | — |
 | [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `claimed` | obj-O5 |
-| [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `claimed` | obj-O6 |
+| [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `done` | obj-O6 |
 | [T-P6-698](phases/P6-generality/tasks/T-P6-698-function-with-fewer-parameters-stored-by-a-library-call.md) | A function with fewer parameters that a library call stores is converted to the type of its place | translate | S |  | T-P6-291 |  | `done` | obj-O6 |
 | [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-700](phases/P6-generality/tasks/T-P6-700-analyze-meets-a-call-into-another-module.md) | `analyze` reports an internal error of ts-lean for a function that calls one of another module | smt | S | ★ | — |  | `done` | obj-O6 |
@@ -1179,12 +1179,12 @@ Sizes: S = 587, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `todo` | — |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `todo` | — |
-| [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `claimed` | obj-O7 |
+| [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `done` | obj-O7-rev-421 |
-| [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | T-P6-690, T-P6-708 |  | `claimed` | obj-O7 |
 | [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `dropped` | obj-O3 |
-| [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `review` | obj-O3 |
+| [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-716](phases/P6-generality/tasks/T-P6-716-the-report-says-which-values-a-claim-holds-equal.md) | The report and the docs say which values a claim holds equal, and what a function handed in must not do | evidence | S |  | T-P6-680, T-P6-694 |  | `todo` | — |
