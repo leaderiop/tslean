@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, runOnce, runsWhole, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, pick, runOnce, runsWhole, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
@@ -345,6 +345,37 @@ describe("the table (T-P6-385)", () => {
       expect(beside.find(({ name }) => name === "data-readers")).toMatchObject({ left: { "cli-suite": filesOf(alone, "data-readers").filter((file) => file.startsWith("packages/cli/")).length } })
       // The suite that got them is never green from before the change.
       for (const name of ["cli-suite", "translate-suite"]) expect(affecting(CHECKS.find((check) => check.name === name)!, [GOLDEN]), name).toEqual([GOLDEN])
+    })
+
+    it("no tracked data file loses a reader to a check that it does not make old, whichever check runs beside it", () => {
+      const files = outputOf("git", ["ls-files", "-z"], { cwd: ROOT }).split("\0").filter((file) => file !== "")
+      const readers = CHECKS.filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name))
+      const others = CHECKS.filter((check) => !readers.includes(check)).map((check) => ({ check, name: check.name, commands: typeof check.run === "function" ? check.run({ paths: files, tasks: ["T-X-1"], everything: false }) : check.run }))
+      const askedFor = (check: (typeof CHECKS)[number], file: string): string[] => (check.run as (of: object) => string[][])({ paths: [file], tasks: [], everything: false }).flat().filter((word) => word.endsWith(".test.ts"))
+      // One at a time: beside the suite of its package, which reads all code, a check that takes a file wrongly would not show.
+      const takers = new Map<string, (typeof CHECKS)[number][]>()
+      const takersOf = (name: string, test: string) => {
+        const key = `${name} ${test}`
+        if (!takers.has(key)) takers.set(key, others.filter((other) => runOnce([other, { name, commands: [["npx", "vitest", "run", test]] }]).at(-1)!.commands.length === 0).map(({ check }) => check))
+        return takers.get(key)!
+      }
+      const lost = new Set<string>()
+      let pairs = 0
+      for (const file of files) for (const reader of readers.filter(({ when }) => when !== ALWAYS && matchesAny(when, file))) for (const test of askedFor(reader, file)) {
+        pairs += 1
+        for (const taker of takersOf(reader.name, test)) if (affecting(taker, [file]).length === 0) lost.add(`${test} is left to ${taker.name}, which a change of ${file} does not make old`)
+      }
+      expect(pairs).toBeGreaterThan(5000)
+      expect([...takers.values()].flat().length).toBeGreaterThan(50)
+      expect([...lost]).toEqual([])
+    }, 120_000)
+
+    it("no reader of the table is a stress test: asked alone, the check would leave it to the front suite, which runs it behind the merge", () => {
+      const files = outputOf("git", ["ls-files", "-z"], { cwd: ROOT }).split("\0").filter((file) => file !== "")
+      const readers = jobsOf(files).filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name))
+      const asked = CHECKS.filter(({ name }) => readers.some((job) => job.name === name)).flatMap((check) => (check.run as (of: object) => string[][])({ paths: files, tasks: [], everything: false })).flat()
+      expect(asked.length).toBeGreaterThan(60)
+      expect(asked.filter((word) => STRESS_TESTS.includes(word))).toEqual([])
     })
 
     it("a file stays with its reader when the other check runs it in part, without what tests share, or behind the merge", () => {

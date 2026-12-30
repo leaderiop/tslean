@@ -687,13 +687,19 @@ export function runsWhole(command) {
 
 /**
  * The jobs of one gate, `{ name, commands }`, so that no two want one test file (T-P6-746): the `READERS` leave out what another check runs whole. No reader of a changed file is
- * lost by that: the suites read `CODE`, so none is green from before the change. `left` says of a job how many of its files it left to which check.
+ * lost by that: only a check that reads `CODE` takes one, so it is not green from before the change. `spec-readers` runs whole files too, and stays green when a fixture that they
+ * read changes. `left` says of a job how many of its files it left to which check.
+ * @template {{ name: string, commands: readonly Command[] }} Job
+ * @param {Job[]} jobs
+ * @returns {(Job & { left?: Record<string, number> })[]}
  */
 export function runOnce(jobs) {
   const isReader = ({ name }) => READERS.includes(name)
-  const others = jobs.filter((job) => !isReader(job)).flatMap(({ name, commands }) => commands.map((command) => ({ name, runs: runsWhole(command) })))
+  const takes = new Set(CHECKS.filter(({ reads }) => reads === CODE).map(({ name }) => name))
+  const others = jobs.filter((job) => !isReader(job) && takes.has(job.name)).flatMap(({ name, commands }) => commands.map((command) => ({ name, runs: runsWhole(command) })))
   return jobs.map((job) => {
     if (!isReader(job)) return job
+    /** @type {Record<string, number>} */
     const left = {}
     const commands = job.commands.flatMap((command) => {
       const isMine = (word) => {
