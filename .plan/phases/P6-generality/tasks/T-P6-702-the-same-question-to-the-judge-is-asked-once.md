@@ -76,3 +76,9 @@ Counted on 2026-12-30 for `proven-needs-every-step`, `verify-shipped-build` and 
 - **Limit:** the compiled files of both worktrees come from one copy, and Lake built only what had changed. That Lean can write other bytes for the same source was therefore not tried again; see the first count.
 - **What it means for a landing:** 684 s is the most for these three files, and only when all three have to run. A file whose record is reused costs nothing today either.
 - Not looked at: which of the runs through the wall also judge the wall (condition 6). Those stay real, so the saving will be smaller than 684 s; how much smaller is the first thing to find out, and the limit of 400 s holds for that number too.
+
+**2026-12-30, a091-successor-2: which runs also judge the wall (condition 6). The task stays: 85 of the 99 runs, 521 s, can use a kept answer.**
+- `verdict`, 67 runs, 296 s: none goes through the wall.
+- `proven-needs-every-step`, 18 runs, 225 s: all go through the wall. Its rows are about what `verify` says of a theorem when a step has failed; no row says anything of the wall. All ended with an answer.
+- `verify-shipped-build`, 14 runs, 163 s: these stay real. Its rows are about compiled files from elsewhere that are not used, and for that the wall is one of the means.
+- This is by the titles and the code of the rows. No row was run without its wall to see whether it notices.
