@@ -34,6 +34,7 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 ## Instructions
 1. The assumptions about the realm (`packages/front/src/ownership/realm.ts`, EL-COMP-007 §10) get the entry "the program runs in Node", once for a program and not for each function.
 2. The text of the assumptions stands in every recording. This lands **together with the next change that makes all recordings again**, so that it costs no regeneration of its own. Look for that change first; if there is none, leave this task waiting.
+3. **The change (coordinator, 2026-12-30):** it lands with T-P6-659, in the round of the next schema version: with T-P6-680 A or 683 B, if one of them brings it, otherwise behind T-P6-456 as the last change of the recordings. The recordings are made once for all of them. The code is prepared before, without the recordings.
 
 ## Acceptance criteria
 - [ ] A test holds that the assumptions of a program and the report name Node

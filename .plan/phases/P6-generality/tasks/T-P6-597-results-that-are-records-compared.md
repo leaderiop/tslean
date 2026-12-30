@@ -3,9 +3,9 @@ id: T-P6-597
 title: "A function whose result is a record is compared with Node by its value, not only for whether it throws"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: S
 priority: normal
 depends_on: [T-P6-573]
