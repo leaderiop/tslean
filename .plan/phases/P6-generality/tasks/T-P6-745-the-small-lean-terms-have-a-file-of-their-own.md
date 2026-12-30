@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/test/**"
+  - "packages/cli/test/cross-module-ref.test.ts"
 kpis: []
 adrs: []
 evidence: []
