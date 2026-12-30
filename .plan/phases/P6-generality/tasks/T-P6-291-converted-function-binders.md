@@ -97,3 +97,16 @@ and Lean stops with `Failed to infer type of binder p_1`. The conversion (`conve
 - Deviations: T-P6-698 was filed as a task behind this one. It has to come with it: `const fs: Unary[] = [f]; fs.push(f)` (`dropping`, T-P6-270) passed Lean only because the untyped parameter let the whole list have the type `Unit → …`.
 - Open: no target type was met that Lean cannot name. Not in the Lean fixture, since the front end refuses them: a rest function pushed into a list (`TSL-E214`), `fill` on a local list (`TSL-E313`). `map` with a callback that takes nothing is an external, as before.
 - Next: T-P6-273 stands on this branch.
+
+### 2026-12-30T13:08Z · obj-O6 · review → review (the gap that a16a6959638695214 found; on the repaired T-P6-458)
+- Did: a function inside the parameters or the result of a callback that the library runs has the type of its place too (`etaFunction` plans both with `calling`); only the callback itself keeps its arity. `etaRestFunction` did so already and is unchanged. The branch stands on faf1a9c81, the head of T-P6-458 whose two guards are repaired.
+- Acceptance: `converted-function-binders.test.ts` exit 0, now 81 functions, 13 of them of the review: 10 were refused by Lean before. On the new base: 66 test files of the translator, 2071 passed; 358 passed in those of externals, library calls, builders and containers; `gen-corpus-lean.mjs --check` exit 0, 161 files byte-identical; the gate groups `static-steps`, `source-readers`, `guards` and `source-rows` are all green.
+- Tree: 125d192b899a15a65bc3ffc29c9175bcabf79b89; on faf1a9c81
+- Baseline-only: no
+- Probes: a mutant for each of the two places, both killed.
+- Regenerated artifacts: one recording, of the fixture
+- Flakes: none
+- Evidence: the programs of the review stand in the fixture, but two that the front end refuses (`forEach` with a function that writes a captured local).
+- Deviations: none
+- Open: a function with one more optional parameter than its place has (`(n = 5) => …` stored as `() => number`) is refused with `TSL-E512`, before and after this change.
+- Next: T-P6-273 stands on this branch.
