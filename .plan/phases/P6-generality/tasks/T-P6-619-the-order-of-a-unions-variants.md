@@ -69,3 +69,6 @@ The product asks in one fixed order today, so its results are stable. Two things
 - Deviations: 1, above
 - Open: none
 - Next: whole suites are left to the gate.
+
+### 2026-12-30T00:05Z · obj-O6 · note
+- The gate group `source-rows` was red on b917797e6: `program-config.test.ts` allows no `skipLibCheck` in a program that a test of the front end writes. The option is taken out; the rows give the same.

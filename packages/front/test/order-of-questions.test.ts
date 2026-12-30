@@ -65,7 +65,7 @@ export const nothing = (flag: number) => (flag > 1 ? { t: "y" as const, v: 1 } :
 export const written = (x: Written): string => x.k
 export const schema = (x: FromSchema): string => x._tag
 `)
-      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, target: "es2024", module: "nodenext", noEmit: true, skipLibCheck: true, types: [] }, files: ["a.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, target: "es2024", module: "nodenext", noEmit: true, types: [] }, files: ["a.ts"] }))
       const [plain, reversed] = await twice(join(dir, "tsconfig.json"), dir)
       expect(reversed).toEqual(plain)
       const modules = plain[0] as TsirProgram["modules"]
