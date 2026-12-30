@@ -301,3 +301,12 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 - **Limits:** those of EL-COMP-005 §2.1. A JavaScript file behind a declaration of the project that loads the project is named and not refused (T-P6-673).
 - **Flakes, baseline-only:** none.
 - **Valid for:** this head, and a move of it whose range-diff shows only "=". The commit below this one is the author's handoff, which main has already; a rebase drops it.
+
+### 2026-12-30T12:16Z · obj-O1-rev-430 · done, the two commits after the join (head 6269b6dc6)
+- **Did:** read 12ec33f51 and 6269b6dc6 whole: the guards of the join, and the table that has the name of a stream in `scripts/lib/front-doors.mjs` with its row. The recording that 6269b6dc6 removes is named nowhere. No code changed by me.
+- **Acceptance:** yes, on one condition: the round that this lands in contains the repair of T-P6-554 (4f463b4af, or the equal patch d3b3f438b). Whole suites: in the gate.
+- **The red:** `packages/front/test/scale-sweep.test.ts`, 20,000 interfaces with an object literal each: 1140109 requests to the checker against 280009, 4.07 where 4 is allowed. It is a count and came out the same three times. By the author's counts at n = 800 it comes with 172dc8edb of T-P6-554 (44108 before it, 45709 from it on), and no commit of this task adds a request. With 4f463b4af on this head the file is green, 32 passed. I checked that this head has 172dc8edb and lacks the repair, and that the repair only puts the names of all open statements into one question.
+- **By the author on 6269b6dc6, not repeated by me:** static steps, test lists, `record-tsir --check` and `gen-tsir-goldens --check` exit 0; the guards, 73 files, 2406 passed; the whole tsir suite, the mutation scope and 98 files of cli and front, 12702 passed and the 1 red above.
+- **Not run by me:** any test on this head; the suites on this head with the repair (only the one file ran there, by the author); `pnpm check`.
+- **Flakes, baseline-only:** none.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=".
