@@ -1,6 +1,6 @@
 ---
 id: T-P6-692
-title: "A write to a built-in object under a key whose type is a type parameter is hidden from its users"
+title: "A write to a built-in object under a key whose type is a type parameter is assumed away, not refused"
 phase: P6
 lane: front
 status: claimed
@@ -31,7 +31,9 @@ evidence: []
 A write to a built-in object under a key that the source does not show refuses the users of every member that the key can name.
 
 ## Why
-`export const p = <K extends "Math">(k: K): void => { (globalThis as any)[k].abs = 1 }; p("Math")` changes `Math.abs`, and a function of another file that uses `Math.abs` is extracted without TSL-E244: its theorems are about a function that the program no longer has. `Source.namesOfKey` takes a part of the key's type for a name only where it is a literal, a text, `any` or `unknown`, and each other part for no name. The same with `K extends string`, `K extends "Math" | "JSON"`, `K extends PropertyKey`, `keyof T`, `T["k"]`, a conditional type, `NoInfer<K>`, `NonNullable<K>`, `string & {}` and `"Math" & { … }`.
+`export const p = <K extends "Math">(k: K): void => { (globalThis as any)[k].abs = 1 }; p("Math")` changes `Math.abs`, and a function of another file that uses `Math.abs` is extracted without TSL-E244. It is not silent: the function has the entries `a:realm.1.unshown`, with the place of the write, and `a:realm.1.abs.unshown`. But the source shows this write, so it is to be refused as with a `k: string`. `Source.namesOfKey` takes a part of the key's type for a name only where it is a literal, a text, `any` or `unknown`, and each other part for no name. The same with `K extends string`, `K extends "Math" | "JSON"`, `K extends PropertyKey`, `keyof T`, `T["k"]`, a conditional type, `NoInfer<K>`, `NonNullable<K>`, `string & {}` and `"Math" & { … }`.
+
+Two more of the kind, found in the search over every place that asks for the type of a key: a type that a caller claims (`k: "JSON"`, called with `"Math" as any`), and `Array[Symbol.species]`, which is `Array` itself.
 
 ## Instructions
 1. The forms as rows, red.

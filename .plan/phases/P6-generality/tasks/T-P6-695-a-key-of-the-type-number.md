@@ -1,6 +1,6 @@
 ---
 id: T-P6-695
-title: "A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is hidden from its users"
+title: "A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused"
 phase: P6
 lane: front
 status: claimed
@@ -29,10 +29,10 @@ evidence: []
 > **Filed 2026-12-30 under PROTOCOL §16** (O5) by obj-O5, by order of the coordinator. Found in T-P6-692.
 
 ## Goal
-No write to a built-in object under a key of the type `number` is silent: it refuses the users of the member, or they name what is assumed of the key.
+A write to a built-in object under a key of the type `number` refuses the users of the member where the object can be a built-in one and the source does not show the number.
 
 ## Why
-`export const p = (k: number): void => { (globalThis as any)[k].abs = 1 }; p("Math" as any)` changes `Math.abs`, and a function of another file that uses `Math.abs` is extracted without TSL-E244 and without a word on `k`. T-P6-692 believes no type of a key but this one: `Source.namesOfKey` answers no name for it.
+`export const p = (k: number): void => { (globalThis as any)[k].abs = 1 }; p("Math" as any)` changes `Math.abs`, and a function of another file that uses `Math.abs` is extracted without TSL-E244. **Corrected:** it is not silent, as this task said first. The function has the entry `a:realm.1.abs.unshown`, and `a:realm.1.unshown` names the place of the write. So instruction 3 is met by what is there, and instruction 2 would turn the assumption into a refusal. T-P6-692 believes no type of a key but this one: `Source.namesOfKey` answers no name for it.
 
 ## Instructions
 1. See what a number that is not believed costs: 13 of 515 recordings are outdated with it, 2 of them for another reason (`Math[method](x)`, solved in T-P6-692).
