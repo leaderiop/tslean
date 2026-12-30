@@ -3,7 +3,7 @@ id: T-P6-678
 title: "`analyze` says REFUTED only with values that the declared type has: `1 | 2`, a template type"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T01:04Z
 size: M
@@ -106,3 +106,16 @@ with `n: NaN`. The function is right: no caller can pass `NaN`. The same in a re
 - Deviations: (1) No task of its own for the walk that did not end: the count found that a type which repeats a part at every level (T-P6-382) was walked once for each path. Each part is asked once now, and a type with more than 1000 narrower parts is unread as a whole, with a row. (2) From the review by a868d9042a7000864: all calls that share an instance of a generic function count (`big<1 | 2>` beside `big<number>`), whichever comes last; the variant records of a union that is met again are noted; a list, a `Date` and a record in one union are told apart. (3) The rule for a `requires` that was not read holds for a block directly above the function or the member; T-P6-681 has the rest. (4) A brand, a hole of another type and a place where the TSIR has one type for several are "not decided", also for the wide one of the several.
 - Open: T-P6-681 reads the contracts of constructors and methods, and then such a member can be called again. In the comparison with Node the replies of an Effect port and the types that nobody can read keep the drawn values, and so does the corpus of the repository, whose goldens do not hold these facts (three such places, all brands of Effect).
 - Next: whoever makes up a value for a parameter asks `fitted` and `misfitOf` of `@ts-lean/tsir` with the place of the parameter.
+
+### 2026-12-30T03:56Z · obj-O1-rev-430 · review → done (head 9390e0e16)
+- **Did:** read the whole change on 8fd0a0286, and after it 60ec72fad and 9390e0e16, which only add nine entries to `UNREACHED` of the panic sweep. Approved.
+- **Acceptance:** the first four criteria are met. Whole suites: in the gate. `pnpm check` stays open (PROTOCOL §9.2).
+- **Tree:** the tests below ran on 8fd0a0286; no source changed after it.
+- **Probes:** programs of my own through `analyze`. A wrong generic function that is called with `1 | 2` and with `number` is REFUTED in both orders of the calls. A parameter of a record type stays unconfirmed, as the specification says. A generic function that calls a generic one is refused with TSL-E217. A union that is met again is `several`.
+- **Found in the review, repaired by the author:** on 81853ca6e a REFUTED row was lost, depending on the order in which a generic function is used.
+- **Commands:** 20 test files on 8fd0a0286: 844 of 845 passed. The red one was the list of the panic sweep, repaired by the two commits above. The static steps passed (partial run).
+- **By the author, not repeated by me:** `lower-panic-fixtures.test.ts` and `lower-panic.test.ts`, whole, on 9390e0e16: 398 passed, exit 0. `node scripts/record-tsir.mjs --check` on 8fd0a0286: 510 recordings as before. The mutants (46, 45 killed; 13, 12 killed) and the comparison of 31 programs (1706 rows, REFUTED 12 before and 9 after).
+- **Not run by me:** any test on 9390e0e16, whole suites, mutants.
+- **Limits:** a `requires` is not read where a `/** */` stands between it and the member, above a class or the first signature of an overload, or behind code on its line. There a call can still break it. T-P6-681 repairs this. The entries of `export-names.ts` in the sweep's list say "after the program is built", but `callableMembers` is asked in `onLoaded`, before lowering; the wording is corrected with T-P6-681.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one new recording by the author; no flakes, nothing baseline-only.
+- **Valid for:** 9390e0e16, and a move of it whose range-diff shows only "=". 60ec72fad falls away on a main that has T-P6-648.
