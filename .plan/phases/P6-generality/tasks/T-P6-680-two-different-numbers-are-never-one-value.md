@@ -3,7 +3,7 @@ id: T-P6-680
 title: "Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-30T01:19Z
 size: L
@@ -259,3 +259,15 @@ Arithmetic on fractions (T-P11-02 to T-P11-05), and `-0` as a value (T-P6-683).
 - Deviations: 1. `mutation-ledger.test.ts` as said above.
 - Open: T-P6-683 (-0 as a value, takes `zeros.ts` away), T-P6-716 (what the screen says of the merged values).
 - Next: a function of Lean that only passes a value on gets into `carries` with a theorem in `TsLean.Tests.Carries`; `zeros-carries.test.ts` holds the two lists together.
+
+### 2026-12-30T19:10Z · obj-O1-rev-430 · review → done (head 054ef6ce2)
+- **Did:** approved, no finding is open. My attacks on the earlier heads are answered: literals, the rule of `zeros`, the ways in which a program can show the sign of a zero.
+- **Acceptance:** all criteria but `pnpm check` are met. Whole suites: in the gate.
+- **Tree:** ea1bafe526d54b2d5ff1835d9a818e3b359bc5fe of 3f19ef00e, the last commit that is not of the task file alone; 054ef6ce2 adds the corrected handoff.
+- **Probes:** my statements about zeros give the same answers on 63bf99bc7 as on 2952ee286, before the move onto main. Of my 78 own rows 76 are green; the two others, `q_to_int_three` and `q_json`, get the boundary without need, which is the safe side and accepted. Own fuzz of literals beside Node on an earlier head: 25,997 ratios and 5,997 texts, none wrong.
+- **Commands:** on 63bf99bc7, 18 files of guards and neighbours: 2,455 passed. On 8b96305fb `lower-panic-fixtures`, `deep-types-cost`, `construct-coverage` and `zeros-carries`: 280 passed. On 3f19ef00e `two-numbers`: 108 passed; the static steps passed; `check-gate-readers.mjs --any --since 0` ok, 1,178 of 1,218 test files with a record that counts. After 63bf99bc7 only `two-numbers.test.ts` and the task file changed.
+- **By the author, not repeated by me:** the 53 mutants, 50 killed and 3 that change no answer. I read why for these three (`z-type`, `z-tag-holds`, `z-proj`) and agree. The builds, `drt --profile pr`, `verify --gate`, step 89, the 53 touched test files and the gate's `source-readers`, `source-rows` and `test-lists`, all on 63bf99bc7 or its content.
+- **Not run by me:** the generators, the DRT, whole suites, any mutant.
+- **Limits:** `zeros` can come without a need. `-0` is no value of the model until T-P6-683, which takes this rule away. On the join, two rows of `packages/cli/test/assumption-texts.test.ts` (0.25 beside 0.5, from T-P6-311) must become rows with 0 and -0.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** as the author's entry lists them, made by their scripts; they are made again on the joined head. No flake seen. Not baseline-only.
+- **Valid for:** 054ef6ce2, and a move of it whose range-diff shows only equal commits.
