@@ -57,3 +57,20 @@ A commit in the middle of a round then stands on main with older generated files
 - [ ] The price is in PROTOCOL §9.2, with the coordinator's decision
 - [ ] The clock of the generators on one real round, before and after. Less than half of the calculated gain: it does not land
 - [ ] `pnpm check` exits 0
+
+**2026-12-31, a091-successor-2: the answers, and the coordinator's decision. This takes the place of the scope above.**
+
+Main holds two commits "made again" of a shared landing (T-P6-614; T-P6-314 with T-P6-632), and the 66 logs of the landing places that are left show the same two cases. Nearly always the branch has brought the right files itself.
+
+Who needs the files of a lower tree, from `scripts/gate-together.mjs`:
+- Not the merge, not the trackers (no row of `MAKERS` writes them), not `foreign` (it asks before the generators run), and not the rebase of the next branch.
+- `--moved` and the commit behind a branch need them, but only when something has moved.
+- The search for the branch at fault needs them: a lower tree with an old file is red for that alone.
+- The revert of one task can leave old files today as well.
+
+**Decided (coordinator, 2026-12-31):** each generator runs once, on the top tree. Only when something moves, fails or is red does the command go layer by layer, as it does now. Accepted price: a commit in the middle of a round may hold an older generated file than its code, when a branch above it brings the right one. The top of the round is what is judged and pushed. PROTOCOL §9.2 gets this with the reason.
+
+Conditions:
+1. The log says which layers were not checked by themselves. The lines "git revert" for one task say that the generators must run after it.
+2. The search begins only after the layers were made. One row: the lower branch has the old file, the upper one brings the right one, and a check is red for another reason; the right branch is named.
+3. Measured on the second start of a real round, against 239 to 80 s and 204 to 50 s.
