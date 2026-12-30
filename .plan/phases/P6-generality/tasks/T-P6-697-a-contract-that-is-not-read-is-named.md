@@ -149,3 +149,6 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 - **Limits:** no program of the corpus but this task's own fixture has a contract word in a comment, so how often the rule holds back a counterexample without need in real code is not known. `n positive` beside a read `//@ requires n > 0` is such a loss, and accepted. `@pre` and `@invariant` are not looked for (spec 008).
 - **Recordings, regenerated artifacts, flakes, baseline-only:** as in the entry above; I saw no flake.
 - **Valid for:** 375035344, and a move of it for which `git range-diff` shows equal patches or changed context only.
+
+### 2026-12-30T18:40Z · obj-O6 · a row that the join of the round turned red
+- `construct-coverage.test.ts` asks for a program, or a reason, for each code that the sources name. `TSL-E264` had neither: it refuses nothing, so it has a reason in `WITHOUT_A_PROGRAM` (`packages/front/test/support/refusal-projects.ts`). The page for users lists refusals and does not change. The fault was on this branch too; my choice of test files did not have that one.

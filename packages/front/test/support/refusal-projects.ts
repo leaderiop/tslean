@@ -48,6 +48,7 @@ export const WITHOUT_A_PROGRAM: Readonly<Record<string, string>> = {
   // These two are about a write through a parameter, which `lower/receiver-mutation.ts` refuses before the ownership passes see it. Their own tests
   // keep them, and `fixtures/ownership/` has the programs. A field of a `let` that the function owns may be written, so `TSL-E300` and `TSL-E306` are given.
   ...Object.fromEntries(["TSL-E301", "TSL-E307"].map((code) => [code, "TSL-E313 or TSL-E314 refuses the write first"])),
+  "TSL-E264": "an advisory that refuses nothing: a contract in the words of a comment is not read (`unread-contracts.test.ts`)",
   "TSL-E501": "only for a TSIR that the front end does not make",
   "TSL-E503": "only for a TSIR that the front end does not make",
   "TSL-E505": "only for a TSIR that the front end does not make",
