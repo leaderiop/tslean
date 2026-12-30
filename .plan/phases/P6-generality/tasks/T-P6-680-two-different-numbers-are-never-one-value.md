@@ -24,6 +24,7 @@ touches:
   - "packages/drt/src/handed.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/**"
+  - "packages/cli/src/assumption-families.ts"
   - "packages/cli/src/claims.ts"
   - "packages/cli/test/**"
   - "lean/TsLean/Array.lean"
