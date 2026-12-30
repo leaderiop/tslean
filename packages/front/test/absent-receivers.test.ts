@@ -24,7 +24,7 @@ class K {
 }
 `
 /** What a function gets that does not get the absent value itself. */
-const GIVEN: Readonly<Record<string, unknown>> = { nullInChain: { b: null }, undefinedInChain: {}, elementInChain: { b: null }, callInChain: {}, afterChainOfNull: { b: null }, elementOfChain: [], keyOfChain: {}, callOfChain: [], dictionaryOfChain: {} }
+const GIVEN: Readonly<Record<string, unknown>> = { nullInChain: { b: null }, undefinedInChain: {}, elementInChain: { b: null }, callInChain: {}, afterChainOfNull: { b: null }, elementOfChain: [], keyOfChain: {}, callOfChain: [], reduceOfChain: [], dictionaryOfChain: {} }
 /** Each a function of the value `e`, with its type: Node throws a TypeError. */
 const REFUSED: Readonly<Record<string, readonly [type: string, body: string, code: string]>> = {
   field: ["R | undefined", "return e.v", "TSL-E214"],
@@ -38,7 +38,10 @@ const REFUSED: Readonly<Record<string, readonly [type: string, body: string, cod
   afterChainOfNull: ["{ readonly b: { readonly c: number } | null }", "return (e?.b).c", "TSL-E214"],
   elementOfChain: ["readonly { readonly c: number }[]", "return e?.[0].c", "TSL-E214"],
   keyOfChain: ["{ readonly b?: { readonly c: number } }", 'return e?.["b"].c', "TSL-E214"],
+  reduceOfChain: ["readonly number[]", "return e?.reduce((a: { c: number } | undefined, b) => (b > 0 ? { c: b } : a), undefined).c", "TSL-E214"],
   callOfChain: ["readonly { readonly c: number }[]", "return e?.find((x) => x.c > 0).c", "TSL-E214"],
+  defaultOfCall: ["readonly number[] | undefined", "return e.at(0) ?? 9", "TSL-E214"],
+  defaultOfGet: ["ReadonlyMap<string, number> | undefined", 'return e.get("a") ?? 9', "TSL-E214"],
   dictionaryOfChain: ["Readonly<Record<string, { readonly c: number }>>", "return e?.a.c", "TSL-E214"],
   element: ["readonly number[] | undefined", "return e[0]", "TSL-E214"],
   comparedElement: ["readonly number[] | null", "return e[0] === 1", "TSL-E214"],
@@ -75,6 +78,8 @@ const ACCEPTED: Readonly<Record<string, readonly [type: string, body: string]>> 
   chainOfClaim: ["R | undefined", "return e?.v!.length"],
   chainOfTested: ["{ readonly b?: { readonly c: number } } | undefined", "return e?.b === undefined ? 7 : e?.b.c"],
   chainOfSlices: ["readonly number[] | undefined", "return e?.slice(1).length"],
+  chainOfSum: ["readonly number[] | undefined", "return e?.reduce((a, b) => a + b).toFixed()"],
+  chainOfReduce: ["readonly number[] | undefined", "return e?.reduce((a, b) => ({ c: a.c + b }), { c: 0 }).c"],
   chainOfCalls: ["string | undefined", "return e?.trim().toUpperCase()"],
   tested: ["R | undefined", 'return e === undefined ? "z" : e.v'],
   tagOfTested: ["{ readonly k: 'a'; readonly v: number } | { readonly k: 'b'; readonly w: string } | null", 'return e !== null && e.k === "a"'],
