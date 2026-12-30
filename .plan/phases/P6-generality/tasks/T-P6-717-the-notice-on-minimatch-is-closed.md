@@ -3,7 +3,7 @@ id: T-P6-717
 title: "The security notice on minimatch below Stryker is closed"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T17:37Z
 size: S
@@ -49,6 +49,15 @@ Dependabot alert 32 (GHSA-p9q2-3w37-w9wr, CVE-2026-162207, medium, development o
 - The lock file is in the key of every test record. It lands in the round that ends all records, with T-P6-714, and not before.
 
 ## Acceptance criteria
-- [ ] The lock file changes in these three packages and the override alone.
-- [ ] `pnpm audit` names minimatch no more.
-- [ ] Point 3 of the scope, with the numbers in the log.
+- [x] The lock file changes in these three packages and the override alone.
+- [x] `pnpm audit` names minimatch no more.
+- [x] Point 3 of the scope, with the numbers in the log.
+
+### 2026-12-30T20:42Z · obj-O7-rev-421 · in-progress → review (code 3aa208e12)
+- **Changed:** the override in `pnpm-workspace.yaml` and, in the lock file, minimatch 11.0.10 to 11.0.25, brace-expansion 5.0.12 to 5.1.6, `@isaacs/nonrecursive-glob-match` 1.1.0 to 1.1.13. Nothing else in either file.
+- **Before the install:** `npm audit signatures` in an empty folder: 4 registry signatures and 3 attestations verified, with the hashes of the lock file. Installed with `pnpm install --frozen-lockfile --ignore-scripts`; the lock file stayed the same.
+- **The same files are chosen:** 125 patterns (those of our configuration, of Stryker's defaults, and 60 single source files), 9,611 paths, in the forms and with the options with which Stryker asks: 25,228,875 questions, 4,204,208 yes, none answered otherwise. Three builds were compared: 11.0.25 as it is loaded (`index.min.js`), its readable build (`./raw`), and 11.0.10.
+- **Stryker loads:** `@stryker-mutator/core`, the vitest runner and `typed-rest-client`. `stryker-lean-skip` and `stryker-coverage-copy`, which read the patched packages: 30 of 30.
+- **`pnpm audit`:** "No known vulnerabilities found".
+- **Not run:** a mutation run (D-21); whole suites. The gate parts run on this head next, and I send the result.
+- **Lands** in a round that ends all kept records, since the lock file is in the key of each. Every worktree then needs `pnpm install --frozen-lockfile`. The alert on GitHub closes only with the push of main.
