@@ -32,6 +32,9 @@ const changed = (program: readonly TsirModule[], name: string, change: (fn: Tsir
   return program.map((m) => ({ ...m, functions: m.functions.map((fn) => (fn.name === name ? change(fn, m.functions) : fn)) }))
 }
 
+/** The program with these functions alone to be called; the others stay in it, since these may use them (T-P6-710). */
+const only = (program: readonly TsirModule[], ...names: string[]): readonly TsirModule[] => program.map((m) => ({ ...m, functions: m.functions.map((fn) => (names.includes(fn.name) ? fn : { ...fn, exported: false })) }))
+
 describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }, () => {
   it("has the value of Node in Lean, or fails there in the model", async () => {
     const rows = named(await compareThrowFree(await modules(), OPTIONS))
@@ -95,24 +98,24 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
   })
 
   it("gets a longer limit once when it runs out of time at every call, if that is asked for", async () => {
-    const of = async (patient: boolean) => named(await compareThrowFree(await modules(), { ...OPTIONS, cases: 2, patient: (id) => patient && id.endsWith("#slow"), limits: [30, 20_000] })).get("slow")
+    const of = async (patient: boolean) => named(await compareThrowFree(only(await modules(), "slow"), { ...OPTIONS, cases: 2, patient: (id) => patient && id.endsWith("#slow"), limits: [30, 20_000] })).get("slow")
     expect(await of(false)).toMatchObject({ how: { k: "not compared", why: "Node: does not end" }, ran: 0 })
     expect(await of(true)).toMatchObject({ how: { k: "throw alone" }, ran: 2 })
   })
 
   it("is found when it is a member, or the constructor of its object, and Lean gives another value", async () => {
     const never = changed(await modules(), "Range.inOrder", (fn) => ({ ...fn, body: [{ k: "return", value: { k: "lit", value: false, type: fn.result, span: fn.span } }] as unknown as TsirFunction["body"] }))
-    const no = named(await compareThrowFree(never, OPTIONS)).get("Range.inOrder")!
+    const no = named(await compareThrowFree(only(never, "Range.inOrder"), OPTIONS)).get("Range.inOrder")!
     expect(no.same).toBe(0)
     expect(no.faults.join("\n")).toMatch(/#Range\.inOrder\(.*\): Node true, Lean another value/)
     // The constructor without its test: Node still throws, and Lean has an object.
-    const row = named(await compareThrowFree(changed(await modules(), "Above.constructor", unsaid), OPTIONS)).get("Above.next")!
+    const row = named(await compareThrowFree(only(changed(await modules(), "Above.constructor", unsaid), "Above.next"), OPTIONS)).get("Above.next")!
     expect(row.same).toBeGreaterThan(0)
     expect(row.faults).not.toEqual([])
     for (const fault of row.faults) expect(fault).toMatch(/#Above\.next\(.*Node throws .*low.*Lean another value/)
     // And with one that throws at every call.
     const always = changed(await modules(), "Above.constructor", (fn) => ({ ...fn, body: (fn.body[0] as unknown as { readonly then: TsirFunction["body"] }).then }))
-    expect(named(await compareThrowFree(always, OPTIONS)).get("Above.next")!.faults.join("\n")).toMatch(/#Above\.next\(.*Lean no object/)
+    expect(named(await compareThrowFree(only(always, "Above.next"), OPTIONS)).get("Above.next")!.faults.join("\n")).toMatch(/#Above\.next\(.*Lean no object/)
   })
 
   it("is found in a class that writes no constructor: in a member, in its initialiser, in the constructor of its base, and in a member of a filled object", async () => {
@@ -121,7 +124,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     const asked = ["Spread.isWide", "Wider.above", "Bare.gap"]
     const faulty = async (name: string, change: (fn: TsirFunction) => unknown): Promise<ReadonlyMap<string, Compared>> => {
       const program = changed(await modules(), name, (fn) => ({ ...fn, body: change(fn) as TsirFunction["body"] }))
-      return named(await compareThrowFree(program.map((m) => ({ ...m, functions: m.functions.map((fn) => (asked.includes(fn.name) ? fn : { ...fn, exported: false })) })), { ...OPTIONS, cases: 40 }))
+      return named(await compareThrowFree(only(program, ...asked), { ...OPTIONS, cases: 40 }))
     }
     const faultsOf = (rows: ReadonlyMap<string, Compared>, name: string): string => rows.get(name)!.faults.join("\n")
     const without = (fn: TsirFunction): unknown => [{ k: "return", value: { ...number(fn), value: false, type: fn.result }, span: fn.span }]
@@ -135,30 +138,30 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
 
   it("is found when it throws", async () => {
     const program = changed(await modules(), "checked", (fn) => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false } }))
-    const { faults } = named(await compareThrowFree(program, OPTIONS)).get("checked")!
+    const { faults } = named(await compareThrowFree(only(program, "checked"), OPTIONS)).get("checked")!
     expect(faults.join("\n")).toMatch(/#checked\(.*Node throws .*large.*Lean gives no answer/)
-    const row = named(await compareThrowFree(changed(await modules(), "checked", unsaid), OPTIONS)).get("checked")!
+    const row = named(await compareThrowFree(only(changed(await modules(), "checked", unsaid), "checked"), OPTIONS)).get("checked")!
     expect(row).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), tooLarge: 0, unanswered: {} })
     expect(row.faults).toHaveLength(OPTIONS.cases - row.same)
     for (const fault of row.faults) expect(fault).toMatch(/#checked\(.*Node throws .*large.*Lean another value/)
   })
 
   it("is found when it throws what a list that grew too long throws: only the list of the functions excuses that", async () => {
-    const row = named(await compareThrowFree(changed(await modules(), "tooMany", unsaid), OPTIONS)).get("tooMany")!
+    const row = named(await compareThrowFree(only(changed(await modules(), "tooMany", unsaid), "tooMany"), OPTIONS)).get("tooMany")!
     expect(row).toMatchObject({ how: { k: "value" }, same: expect.toSatisfy((n: number) => n > 0), unanswered: { [LIST_LIMIT]: expect.any(Number) } })
     expect(judge(row, undefined).wrong).toEqual([`${row.id}: ${LIST_LIMIT}; the list does not have it`])
     expect(judge(row, LIST_LIMIT)).toEqual({ wrong: [], gone: false })
   })
 
   it("is called with more values when the model fails at each of the first", async () => {
-    const row = named(await compareThrowFree(await modules(), { seed: EMPTY_FIRST, cases: 1 })).get("first")!
+    const row = named(await compareThrowFree(only(await modules(), "first"), { seed: EMPTY_FIRST, cases: 1 })).get("first")!
     expect(row).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     expect(row.same + row.stopped).toBe(41)
   })
 
   it("is found when Lean cannot be asked and Node throws", async () => {
     const program = changed(await modules(), "checked", (_, all) => ({ ...all.find((fn) => fn.name === "point")!, id: all.find((fn) => fn.name === "checked")!.id, name: "checked" }))
-    const row = named(await compareThrowFree(program, OPTIONS)).get("checked")!
+    const row = named(await compareThrowFree(only(program, "checked"), OPTIONS)).get("checked")!
     expect(row.unasked.join("\n")).toMatch(/#checked\(.*throws in Node, and Lean cannot be asked/)
     expect(judge(row, undefined).wrong).toHaveLength(1)
     expect(judge(row, UNASKED).wrong).toEqual([])
@@ -166,9 +169,9 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
 
   it("is found when Lean gives another value, or one where Node throws", async () => {
     const one = (fn: TsirFunction): TsirFunction => ({ ...fn, body: [{ k: "return", value: { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: fn.span } }] as unknown as TsirFunction["body"] })
-    const rows = named(await compareThrowFree(changed(changed(await modules(), "twice", one), "first", one), OPTIONS))
+    const rows = named(await compareThrowFree(only(changed(changed(await modules(), "twice", one), "first", one), "twice", "first"), OPTIONS))
     const other = changed(await modules(), "claimedTexts", (fn) => ({ ...fn, body: [{ k: "return", value: { k: "array", items: [], type: fn.result, span: fn.span } }] as unknown as TsirFunction["body"] }))
-    expect(named(await compareThrowFree(other, OPTIONS)).get("claimedTexts")!.faults.join("\n")).toMatch(/#claimedTexts\(.*another value/)
+    expect(named(await compareThrowFree(only(other, "claimedTexts"), OPTIONS)).get("claimedTexts")!.faults.join("\n")).toMatch(/#claimedTexts\(.*another value/)
     expect(rows.get("twice")!.faults.join("\n")).toMatch(/#twice\(.*another value/)
     expect(rows.get("first")!.faults.join("\n")).toMatch(/#first\(\[\]\): Node throws .*another value/)
   })

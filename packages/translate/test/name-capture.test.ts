@@ -404,9 +404,9 @@ describe("the fixture projects extracted by the untyped door are exactly the one
 
 describe("validator: invented names never meet source names (T-P2-40)", () => {
   it("the supply skips a name of the declaration, every name a declaration name extends, and the vocabulary", () => {
-    const supply = (reserved: readonly string[]): ((b: string) => string) => {
+    const supply = (reserved: readonly string[], root = DEFAULT_LEAN_ROOT): ((b: string) => string) => {
       let counter = 0
-      return reservingFresh((b) => `${b}_${++counter}`, new Set(reserved), DEFAULT_LEAN_ROOT)
+      return reservingFresh((b) => `${b}_${++counter}`, new Set(reserved), root)
     }
     expect(supply(["add_1"])("add")).toBe("add_2")
     // `loop_1_st` names nothing invented, but `loop_1` would derive it.
@@ -414,6 +414,8 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     expect(supply(["g_2_1", "g_2_2"])("g_2")).toBe("g_2_3")
     // A declaration without a clash keeps the counter's names.
     expect([supply(["x", "add"])("add"), supply([])("loop")]).toEqual(["add_1", "loop_1"])
+    // A counter gives a word of the vocabulary only where the root of the translation is spelled like one of its names (T-P6-710).
+    expect(supply([], "App_1")("App")).toBe("App_2")
     // The vocabulary can only be hit by an exact spelling; `Record_X` bases
     // (a function named so) still get names.
     expect(supply([])("Record_X")).toBe("Record_X_1")
@@ -515,20 +517,22 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
       // Adversarial: each function's first source local respelled as each
       // name the supply handed out in its module (bounded).
       const targets = [...new Set([...base.declarations.values()].filter((d) => d.module === mod.path && d.status === "emitted").flatMap((d) => (d.status === "emitted" ? d.invented : [])))].sort().slice(0, 12)
-      for (const fn of mod.functions) {
+      // All functions of the module take the name in one translation (T-P6-710): each is judged by itself, under its own name, and none can meet a local of another.
+      const locals = new Map(mod.functions.flatMap((fn) => {
         const local = [...new Set(JSON.stringify(fn.body).match(/"l:[A-Za-z_$][\w$]*"/g) ?? [])].map((m) => m.slice(3, -1))[0]
-        if (local === undefined) continue
-        for (const to of targets) {
-          const variant: TsirModule = { ...mod, functions: mod.functions.map((f) => (f === fn ? respell(f, local, to) : f)) }
-          const within = (modules: readonly TsirModule[]): Translation => translateWith(modules.map((m) => (m === mod ? variant : m)))
-          const translation = within(closure)
-          if (!whole) {
-            expect(emissionOf(translation, mod.path), `${mod.path} [${fn.name}: ${local}→${to}]`).toEqual(emissionOf(within(all), mod.path))
-            whole = true
-          }
-          checkModule(variant, translation, problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
-          respelled++
+        return local === undefined ? [] : [[fn, local] as const]
+      }))
+      if (locals.size === 0) continue
+      for (const to of targets) {
+        const variant: TsirModule = { ...mod, functions: mod.functions.map((fn) => (locals.has(fn) ? respell(fn, locals.get(fn)!, to) : fn)) }
+        const within = (modules: readonly TsirModule[]): Translation => translateWith(modules.map((m) => (m === mod ? variant : m)))
+        const translation = within(closure)
+        if (!whole) {
+          expect(emissionOf(translation, mod.path), `${mod.path} [first locals→${to}]`).toEqual(emissionOf(within(all), mod.path))
+          whole = true
         }
+        checkModule(variant, translation, problems, `${mod.path} [first locals→${to}]`)
+        respelled += locals.size
       }
     }
     expect(problems).toEqual([])
