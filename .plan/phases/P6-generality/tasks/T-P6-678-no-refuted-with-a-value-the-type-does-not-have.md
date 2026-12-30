@@ -15,12 +15,19 @@ touches:
   - "packages/tsir/src/index.ts"
   - "packages/tsir/test/declared-values.test.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/specs.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/missing-answers.test.ts"
   - "packages/front/src/types/declared-values.ts"
   - "packages/front/test/declared-values.test.ts"
   - "packages/smt/src/encode.ts"
   - "packages/smt/src/plan.ts"
   - "packages/smt/src/reify.ts"
+  - "packages/smt/src/solve.ts"
   - "packages/smt/test/declared-values.test.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/declared-values.test.ts"
@@ -67,10 +74,12 @@ with `n: NaN`. The function is right: no caller can pass `NaN`. The same in a re
 3. The search is inside the type first, so that a real counterexample is found and not lost.
 4. Where the type cannot be read, the answer is "not confirmed" with the reason, never REFUTED.
 5. The same in `drt`: the values that it draws for such a parameter, and those of the inputs that the solver makes.
-6. Say how many REFUTED rows of the recorded programs become something else.
+6. An object that a call makes counts only if the call keeps what the constructor or the static method requires. One whose `requires` was not read (`TSL-E261`; T-P6-681 reads it) is not called, and the report says so.
+7. Say how many REFUTED rows of the recorded programs become something else.
 
 ## Acceptance criteria
 - [ ] A row for each place of 1: a right function is not REFUTED, and a wrong one is, with a value of the type
+- [ ] No row is REFUTED by a call that breaks a `requires`, also inside another call and for the nearest object
 - [ ] `drt` draws only values of the type, each of a small union
 - [ ] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
