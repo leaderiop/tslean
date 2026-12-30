@@ -47,6 +47,8 @@ touches:
   - "docs/cli.md"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
+  - "packages/front/src/mono.ts"
+  - "packages/front/src/lower/module.ts"
   - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: []
@@ -82,7 +84,7 @@ with `n: NaN`. The function is right: no caller can pass `NaN`. The same in a re
 
 ## Acceptance criteria
 - [ ] A row for each place of 1: a right function is not REFUTED, and a wrong one is, with a value of the type
-- [ ] No row is REFUTED by a call that breaks a `requires`, also inside another call and for the nearest object
+- [ ] No row is REFUTED by a call that breaks a `requires` of a block directly above the function or the member, also inside another call and for the nearest object (any other place: T-P6-681)
 - [ ] `drt` draws only values of the type, each of a small union
 - [ ] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
