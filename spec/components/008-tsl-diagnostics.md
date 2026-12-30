@@ -389,23 +389,25 @@ emitted until registered here.
 
 | `TSL-E264` | spec | **Advisory.** A contract in the words of a comment, which ts-lean does not read (T-P6-697, CCR-EL-690; see below). | `/** @requires n >= 1 */` or `// @requires n >= 1` above a function | Write `//@ requires n >= 1` on a line of its own directly above the function, if it is meant as a contract. |
 
-**A contract in the words of a comment** is `@requires`, `@ensures` or `@exact` (also `@require` and `@ensure`, in any case) in a `//` or block
-comment that is no annotation, at the beginning of a line of the comment or behind a space. Its text ends at the next tag, at an empty line and with
-the comment. `@requires` is a tag of JSDoc too, so not each of them is a contract:
+**A contract in the words of a comment** is `@requires`, `@ensures` or `@exact` (also `@require` and `@ensure`, in any case) anywhere in a `//` or block
+comment, also in the line of an annotation behind its own `@`. A longer word (`@requires-x`) is another one, and other words (`@pre`) are not looked for.
+Its text goes on to the next tag that has a space before it, or to the end of the comment, over empty lines too, and from a `//` comment into the `//` lines directly below.
 
-| The text | Named as `TSL-E264` | A `requires`: its functions have no known inputs (EL-COMP-010) |
+The rule is that each one counts: it is named, and after a `requires` the inputs of its functions are not known (EL-COMP-010), so that no counterexample
+of them is confirmed. Its functions are those that a `//@` line at the same place would be of, or could be of where the syntax tree does not show it.
+Nothing is said, and nothing held back, only where the text is known to ask nothing that is unread:
+
+| Known to ask nothing | Example | But |
 | --- | --- | --- |
-| begins with `module:`, or is empty, or stands in backquotes or braces | no | no |
-| has an operator of a condition (`<`, `>`, `=`, `!`, `&&`, `\|\|`, `≤`, `≥`, `≠`), or speaks of a parameter of a function that it can be meant for | yes | yes |
-| is other prose, and the syntax tree shows its function | no: it can be a remark | yes, and the row quotes it |
-| is other prose, and the syntax tree shows no function | no | no |
+| an annotation of the function that is read says the same, token by token but for a point or a semicolon at the end | `n >= 1.` and `//@ requires n>=1` | `n >= 15` is not `n >= 1.5`, and a part is not the whole |
+| it is prose, and an annotation of the function with that tag is read | `n is positive` and `//@ requires n > 0` | a text with an operator of a condition, a call, `instanceof`, or a name alone is no prose |
+| it names a module: `module:x`, a path, `node:fs`, `@scope/name`, or what the file imports from | `@requires ./utils` | not when what follows can be a condition or speaks of a parameter, nor when the imported word is itself a parameter |
+| it says a version, in a comment with `@file`, `@fileoverview`, `@module` or `@packageDocumentation` | `@requires node >= 18` | not when it speaks of a parameter |
 
-It is no error, and fails no step: ts-lean cannot tell a contract from a remark for certain. It is of the functions that a `//@` line at the same
-place would be of, but for those that have the same text in an annotation that is read. On 2026-12-30 no comment in the sources of `fixtures/` and in
-the declaration files of the installed packages had such a tag, so what is prose is decided by the rows of the test and not by a count.
+It is no error, and fails no step: ts-lean cannot tell a contract from a remark for certain.
 
 **Declaration files.** Nothing is extracted from a `.d.ts` file, so an annotation there is `TSL-E261`, which says so, and a contract in the words of a
-comment there is `TSL-E264` when it has an operator. The declaration files asked are those of the project; the ones of a package below `node_modules` are not.
+comment there is `TSL-E264` by the same table. The declaration files asked are those of the project; the ones of a package below `node_modules` are not.
 
 Registered by T-PS-12 (CCR-EL-157). Emitted by the extraction spec pass
 (`attachSpecAnnotations`, `packages/front/src/specs.ts`), located on the

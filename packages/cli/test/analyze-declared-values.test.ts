@@ -107,15 +107,17 @@ describe("the values of a counterexample (T-P6-678)", { timeout: 300_000 }, () =
 
   it("a `requires` in the words of a comment leaves its function without a counterexample too, and the report names it (T-P6-697)", () => {
     const comment = (text: string, line: number) => `has a comment \`@requires ${text}\` on line ${String(line)} that ts-lean did not read, so which inputs it allows is not known`
-    for (const [fn, text, line] of [["documented", "n >= 1", 4], ["remarked", "n >= 1", 7], ["prose", "a positive number", 10]] as const) {
+    for (const [fn, text, line] of [["documented", "n >= 1", 4], ["remarked", "n >= 1", 7], ["prose", "a positive number", 10], ["below", "n >= 1", 13], ["beside", "n >= 1", 17], ["another", "n >= 15", 20]] as const) {
       expect(row("said", fn, "no-fail"), fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${fn}\` ${comment(text, line)}`) })
     }
-    expect(row("said", "levelOf", "spec")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`Level.constructor` was not called, since ts-lean did not read its comment `@requires at >= 1` on line 20") })
-    expect(row("said", "madeOf", "spec")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`Made.of` was not called, since it can run `Made.checked`, whose comment `@requires at >= 1` on line 23 such a call can break") })
+    expect(row("said", "levelOf", "spec")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`Level.constructor` was not called, since ts-lean did not read its comment `@requires at >= 1` on line 36") })
+    expect(row("said", "madeOf", "spec")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`Made.of` was not called, since it can run `Made.checked`, whose comment `@requires at >= 1` on line 39 such a call can break") })
     // A promise and the name of a module forbid no input.
     for (const fn of ["promised", "moduleNamed"]) expect(row("said", fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED" })
+    // Prose above an annotation that is read forbids no more than that.
+    expect(row("said", "settled", "spec")).toMatchObject({ verdict: "REFUTED" })
     expect(analyzed().stdout.split("\n").filter((line) => /src\/(?:said|declared)\./.test(line) && line.startsWith("spec annotation: ")).map((line) => line.split(" ").slice(2, 4).join(" "))).toEqual([
-      "src/declared.d.ts:3:1 TSL-E261", "src/said.ts:4:5 TSL-E264", "src/said.ts:7:4 TSL-E264", "src/said.ts:13:5 TSL-E264", "src/said.ts:20:7 TSL-E264", "src/said.ts:23:7 TSL-E264",
+      "src/declared.d.ts:3:1 TSL-E261", "src/said.ts:4:5 TSL-E264", "src/said.ts:7:4 TSL-E264", "src/said.ts:10:5 TSL-E264", "src/said.ts:13:4 TSL-E264", "src/said.ts:17:30 TSL-E264", "src/said.ts:20:5 TSL-E264", "src/said.ts:29:5 TSL-E264", "src/said.ts:36:7 TSL-E264", "src/said.ts:39:7 TSL-E264",
     ])
   })
 

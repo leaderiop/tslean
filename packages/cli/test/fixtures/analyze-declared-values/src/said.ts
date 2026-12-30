@@ -10,6 +10,22 @@ export function remarked(n: number): number { return n }
 /** @requires a positive number */
 export function prose(n: number): number { return n }
 
+// @requires
+//   n >= 1
+export function below(n: number): number { return n }
+
+//@ ensures __result >= 1 // @requires n >= 1
+export function beside(n: number): number { return n }
+
+/** @requires n >= 15 */
+//@ requires n >= 1.5
+export function another(n: number): number { return n }
+
+/** @requires n is no NaN */
+//@ requires n > 0
+//@ ensures __result > 1
+export function settled(n: number): number { return n }
+
 /** @ensures __result >= 1 */
 export function promised(n: number): number { return n }
 

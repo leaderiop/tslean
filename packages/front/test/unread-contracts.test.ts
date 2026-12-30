@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { documentedContracts } from "../src/documented-contracts.ts"
+import { documentedContracts, isCondition, isSameCondition } from "../src/documented-contracts.ts"
 import { extractTypeValid } from "../src/index.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -48,18 +48,51 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
     for (const [source, said, unread] of rows) expect(await read(`${source}\n`), source).toEqual({ said, unread })
   })
 
-  it("prose above a function is not named, but its inputs are not known; and a remark on the file, a module and a tag of something else are nothing", async () => {
-    expect(await read(`/** @requires a network */\n${f}\n`)).toEqual({ said: [], unread: { f: comment("a network", 1) } })
+  it("counts wherever the word stands in a comment, and wherever its condition is", async () => {
+    const rows: readonly (readonly [string, string, string, number])[] = [
+      // Behind the word, in the next `//` line, below an empty line, in several lines.
+      ["// @requires\n//   n >= 1", "4", "n >= 1", 1], ["// @requires\n//\n// n >= 1", "4", "n >= 1", 1], ["/**\n * @requires\n *\n * n >= 1\n */", "4", "n >= 1", 2], ["// @requires n >= 1 &&\n//   a >= 1", "4", "n >= 1 && a >= 1", 1], ["// @requires\r\n// n >= 1", "4", "n >= 1", 1],
+      ["/** (@requires n >= 1) */", "6", "n >= 1)", 1], ["/** Adds.@requires n >= 1 */", "10", "n >= 1", 1], ["/** Reads {@requires n >= 1}. */", "12", "n >= 1}.", 1], ["/** `@REQUIRES n` */", "6", "n`", 1],
+      // Words that nobody can tell from a condition.
+      ["/** @requires a network */", "5", "a network", 1], ["/** @requires lodash */", "5", "lodash", 1], ["/** @requires n > 0. Then prose. */", "5", "n > 0. Then prose.", 1], ["/** @requires node >= 18 */", "5", "node >= 18", 1],
+      // In the line of an annotation, and behind an `@` of something else.
+      ["//@ ensures __result >= 1 // @requires n >= 1", "30", "n >= 1", 1], ["/*@__PURE__ @requires n >= 1 */", "13", "n >= 1", 1], ["//@ts-ignore @requires n >= 1", "14", "n >= 1", 1],
+    ]
+    for (const [text, column, said, line] of rows) expect(await read(`${text}\n${f}\n`), text).toEqual({ said: [`a.ts:${String(line)}:${column} TSL-E264 advisory @requires ${said}`], unread: { f: comment(said, line) } })
+    expect(await read(`/** @requires */\n${f}\n`)).toEqual({ said: ["a.ts:1:5 TSL-E264 advisory @requires"], unread: { f: "comment `@requires` on line 1" } })
+    // Where it stands at no function it can be meant for each.
+    expect(await read(`${f}\n/** @requires a network */\n`)).toEqual({ said: ["a.ts:2:5 TSL-E264 advisory @requires a network"], unread: { f: comment("a network", 2) } })
+  })
+
+  it("is nothing where it is known to be no condition: a module, a version in the head of a file, another word, a text", async () => {
+    const imported = `import { x } from "lodash"\nexport const y: number = x`
+    const files = (text: string) => ({ "a.ts": text, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export declare const x: number\n" })
+    for (const name of ["module:n/a>b", "{@link module:n}", "./utils", "../x", "node:fs", "@scope/name", "lodash", "lodash for its lists"]) expect(await read(files(`${imported}\n/** @requires ${name} */\n${f}\n`)), name).toEqual({ said: [], unread: {} })
     const rows = [
-      `/** @requires module:n/a>b */\n${f}`, `/** @requires {@link module:n} */\n${f}`, `/** @requires */\n${f}`, `/** @required n >= 1 */\n${f}`, `/** Reads \`@requires n >= 1\` and {@requires n >= 1} */\n${f}`,
-      `/** requires n >= 1 */\n${f}`, `${f}\n/** @requires a network */`, `${f}\nexport const s = "/** @requires n >= 1 */"`, `/** @param n >= 1 */\n${f}`, `/** See me@requires.n */\n${f}`,
+      `/**\n * @file Things\n * @requires node >= 18\n */\n\n${f}`, `/** @packageDocumentation\n * @requires typescript ^5.2 */\n${f}`,
+      `/** @required n >= 1 */\n${f}`, `/** @requires-x n >= 1 */\n${f}`, `/** requires n >= 1 */\n${f}`, `${f}\nexport const s = "/** @requires n >= 1 */"`, `/** @param n >= 1 */\n${f}`,
     ]
     for (const source of rows) expect(await read(`${source}\n`), source).toEqual({ said: [], unread: {} })
   })
 
-  it("is nothing beside an annotation that says the same, and stays beside another", async () => {
-    expect(await read(`/** @requires n >= 1. */\n//@ requires n>=1\n${f}\n`)).toEqual({ said: [], unread: {} })
-    expect(await read(`/** @requires n >= 2 */\n//@ requires n >= 1\n${f}\n`)).toEqual({ said: ["a.ts:1:5 TSL-E264 advisory @requires n >= 2"], unread: { f: comment("n >= 2", 1) } })
+  it("is a condition where a module or a version speaks of a parameter, or has a condition behind it", async () => {
+    const rows: readonly (readonly [string, string, number])[] = [
+      ["/**\n * @file Things\n * @requires n >= 18\n */", "n >= 18", 3], ["/**\n * @file Things\n * @requires a network\n */", "a network", 3], ["/** @requires ./utils && n > 0 */", "./utils && n > 0", 1], ["/** @requires node:fs and n */", "node:fs and n", 1],
+      ["// @requires module:x\n// n > 0", "module:x n > 0", 1],
+    ]
+    for (const [text, said, line] of rows) expect((await read(`${text}\n${f}\n`)).unread, text).toEqual({ f: comment(said, line) })
+    const own = "export function g(lodash: boolean): number { return lodash ? 1 : 0 }"
+    expect((await read({ "a.ts": `import type { X } from "lodash"\nexport type Y = X\n/** @requires lodash */\n${own}\n`, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export type X = number\n" })).unread).toEqual({ g: comment("lodash", 3) })
+  })
+
+  it("is settled by an annotation that says the same, or by any where the comment has only prose, and stays beside another", async () => {
+    for (const [said, read1] of [["n >= 1.", "n>=1"], ["n is positive", "n > 0"], ["", "n > 0"], ["n >= 1.5;", "n >= 1.5"]]) expect(await read(`/** @requires ${said!} */\n//@ requires ${read1!}\n${f}\n`), said).toEqual({ said: [], unread: {} })
+    for (const [said, read1] of [["n >= 2", "n >= 1"], ["n >= 15", "n >= 1.5"], ["n >= 1", "n >= 1 && a >= 1"], ["n >= 1 && a >= 1", "n >= 1"], ["n >= 1 Then prose", "n >= 1"], ["isPositive(n)", "n > 0"], ["a", "n > 0"]]) {
+      expect(await read(`/** @requires ${said!} */\n//@ requires ${read1!}\n${f}\n`), said).toEqual({ said: [`a.ts:1:5 TSL-E264 advisory @requires ${said!}`], unread: { f: comment(said!, 1) } })
+    }
+    expect((await read(`// @requires n >= 1\n// a >= 1\n//@ requires n >= 1\n${f}\n`)).unread).toEqual({ f: comment("n >= 1 a >= 1", 1) })
+    // An annotation with another tag, or of another function, settles nothing.
+    expect((await read(`/** @requires n is positive */\n//@ ensures __result === n + a\n${f}\n//@ requires n > 0\nexport function g(n: number): number { return n }\n`)).unread).toEqual({ f: comment("n is positive", 1) })
     // Of two comments the first is quoted.
     expect((await read(`/** @requires n >= 2 @requires a >= 3 */\n${f}\n`)).unread).toEqual({ f: comment("n >= 2", 1) })
     // An annotation that is not read comes first in the row of the function.
@@ -75,15 +108,27 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
 })
 
 describe("what the words of a comment say (T-P6-697)", () => {
-  const conditions = (text: string): readonly boolean[] => documentedContracts(text).map(({ isCondition }) => isCondition)
-
-  it("is a condition with an operator, and not with an arrow or a path", () => {
-    for (const text of ["n > 0", "n<m", "a === b", "a != b", "!done", "a && b", "a || b", "n ≥ 1", "it is so that (!done)"]) expect(conditions(`// @requires ${text}`), text).toEqual([true])
-    for (const text of ["jsmin/parser", "a => b", "a -> b", "wow!", "a, b & c", "Array.isArray"]) expect(conditions(`// @requires ${text}`), text).toEqual([false])
+  it("can be a condition with an operator, a call or a name alone, and not in prose, with an arrow", () => {
+    for (const text of ["n > 0", "n<m", "a === b", "a != b", "!done", "a && b", "a || b", "n ≥ 1", "it is so that (!done)", "isOk(n)", "x instanceof Y", "ok", "o.ok", "xs[0].ok"]) expect(isCondition(text), text).toBe(true)
+    for (const text of ["", "a => b", "a -> b", "wow !", "a, b & c", "a positive number"]) expect(isCondition(text), text).toBe(false)
   })
 
-  it("ends at the next tag, at an empty line and with the comment", () => {
-    expect(documentedContracts("/**\r\n * @requires n >= 1\r\n *\r\n * Then prose. */").map(({ text }) => text)).toEqual(["n >= 1"])
+  it("is compared token by token", () => {
+    for (const [a, b] of [["n>=1", "n >= 1;"], ["s === 'a b'", "s==='a b'"], ["n >= 1. ", "n >= 1"]]) expect(isSameCondition(a!, b!), a).toBe(true)
+    for (const [a, b] of [["n >= 15", "n >= 1.5"], ["s === 'a b'", "s === 'ab'"], ["n >= 1", "n >= 1 && a"], ["n1 > 0", "n > 0"], ["typeof n", "typeofn"]]) expect(isSameCondition(a!, b!), a).toBe(false)
+  })
+
+  it("ends at the next tag and with the comment", () => {
+    expect(documentedContracts("/**\r\n * @requires n >= 1\r\n *\r\n * && a\r\n * @returns x */").map(({ text }) => text)).toEqual(["n >= 1 && a"])
     expect(documentedContracts("/* @exact p\n@Ensures x > 1*/").map(({ tag, text }) => [tag, text])).toEqual([["exact", "p"], ["ensures", "x > 1"]])
+  })
+
+  it("is read in time in proportion to the length of the comment", () => {
+    const timeOf = (text: string): number => {
+      const from = process.hrtime.bigint()
+      expect(documentedContracts(text).length).toBeGreaterThan(0)
+      return Number(process.hrtime.bigint() - from) / 1e6
+    }
+    for (const run of [" ", "*", "\n", " *\n", "/", "a", "@", "x.@requires "]) expect(timeOf(`/* @requires n${run.repeat(200_000 / run.length)}. */`), JSON.stringify(run)).toBeLessThan(10_000)
   })
 })

@@ -173,7 +173,7 @@ its place (`TSL-E264`), and `verify` counts them and gives the first five places
 fails for it, since it can be a remark. `analyze` confirms no counterexample of a function
 whose comment has a `@requires`, also in prose (`@requires a positive number`), because the input can be
 one that you do not allow; the row quotes the comment. `@requires module:x`, the tag of JSDoc,
-is not taken for a contract.
+and other names of modules are not taken for contracts, and a comment in prose counts no more once the function has a `//@ requires`.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, runs out of
