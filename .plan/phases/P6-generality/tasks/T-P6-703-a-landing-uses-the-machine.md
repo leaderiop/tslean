@@ -3,7 +3,7 @@ id: T-P6-703
 title: "A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T13:58Z
 size: M
@@ -115,3 +115,15 @@ No file whose text is in the key of a test record changes.
 - **Before:** 60 minutes, green (above). **After: open.** The next landing with this change shows it.
 - **Not measured: the 12 GiB** that the guard counts for a suite with eight files. Computed from the recorded peaks: front 10.6, translate 8.8, drt 6.7, and up to 1.1 for the runner. The first landing has to be read for it (`heavy: at most … GiB`); above 12 the number goes up, and the limit of 16 stays.
 - **For the reviewer:** `goneLandings` was silent at any conflict, since the rebase refused anyway. It knows the solved conflict now; without that, a landing that main took back would pass unseen in exactly these merges.
+
+### 2026-12-30T15:02Z · obj-O1-rev-262 · review → done
+- **Did:** read all nine commits, approved. The order of the suites, eight files for front, translate and drt, `--only` by hand, the kept readings (code of T-P6-656, which I had reviewed there), the guard of a landing, the old folders, the conflict of the trackers, the protocol.
+- **Conflict of the trackers:** main's text is taken for the two trackers alone. The proof after the rebase still holds with empty commits kept: one that became empty for another reason has no counterpart with the same change and is refused. `goneLandings` reads the same solved tree.
+- **Memory of a landing:** the admission is one at a time and looks again under its lock; what a wide suite may take is in its record from the first moment; the free memory is the lowest of the window with the present reading.
+- **Run by me on 9fc42c157:** 26 test files around the scripts, 1,181 of 1,181; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`: 0.
+- **Red once at place 1, in a join with this change:** `tests/gate.test.ts`, the row about a green early answer (`queued-2` where `early` was expected). A fault of the row: it took queued-4 for the suite that begins last, which was so before the new order. The author forced that order and got the same error. 0411c794d changes this file alone; read, and the row run by me five times on it, green, 14 to 17 s each
+- **By the author, not repeated by me:** the 13 deliberate mistakes, and 45 test files before the rebase. No mutant by me.
+- **Open, not a condition here:** the 12 GiB for a suite with eight files are computed and not measured, and the time of a gate afterwards. Both can only come from the next landing. If a suite runs out of memory there, it goes back to four files.
+- **Open:** a full check that has just started counts for nothing beyond the 11 GiB that are in the 16 of every suite, though it may grow to about 24. To be read in the first landing beside a check of the sentinel: the free memory and the waits for memory in the first minutes of both. If it is short there, the full check gets a `mayTake` of its own, like a wide suite.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** 0411c794d, and a move of it whose range-diff shows only "=".
