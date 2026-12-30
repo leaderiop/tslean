@@ -24,6 +24,8 @@ touches:
   - "tests/builtin-facts-guard.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/missing-answers.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
