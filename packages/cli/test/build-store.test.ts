@@ -170,10 +170,27 @@ describe("the store of built packages", () => {
     expect(kept.take(KEY, to, belongs)).toBe(true)
     expect(text(to)).toEqual(BUILD)
     expect(readdirSync(entries).sort()).toEqual([KEY, "new-1-0"])
-    const old = new Date(Date.now() - 2 * 86_400_000)
+    // Two days by the clock of the files: this process can have another date.
+    const old = new Date(lstatSync(join(entries, KEY)).mtimeMs - 2 * 86_400_000)
     utimesSync(join(entries, "new-1-0"), old, old)
     kept.put(OTHER, built(), belongs)
     expect(readdirSync(entries).sort()).toEqual([KEY, OTHER])
+  })
+
+  it.each([["ahead", 1000], ["behind", -1000]])("a run whose clock is 1000 days %s keeps what it built, and leaves what another run is making", (_, days) => {
+    const { kept, entries } = store()
+    put(entries, { "new-1-0/files/lib/lean/P.olean": "half" })
+    const real = Date.now
+    Date.now = () => real() + days * 86_400_000
+    try {
+      expect(kept.put(KEY, built(), belongs)).toBe(null)
+    } finally {
+      Date.now = real
+    }
+    expect(readdirSync(entries).sort()).toEqual([KEY, "new-1-0"])
+    const to = target()
+    expect(kept.take(KEY, to, belongs)).toBe(true)
+    expect(text(to)).toEqual(BUILD)
   })
 
   it("stays under its bound: the entry used longest ago goes first, and one that is too large is not kept", () => {

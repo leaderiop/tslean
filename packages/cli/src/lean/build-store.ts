@@ -209,7 +209,7 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
         const files = copyListed(from, join(made, FILES), paths)
         const size = files.reduce((sum, f) => sum + f.size, 0)
         if (size > bound) return `it is larger than the ${Math.round(bound / 2 ** 20)} MiB that all builds may take`
-        makeRoom(entries, bound - size)
+        makeRoom(entries, bound - size, lstatSync(made).mtimeMs)
         writeFileSync(join(made, LIST), `${JSON.stringify({ form: FORM, key, files })}\n`, "utf8")
         // The code of a run without a wall could change what was built here too, wherever it lies.
         if (kept.disturbed() !== null) return "a run with --trust-proof-build, or one that cleans up after it, came in"
@@ -227,15 +227,16 @@ export function buildStore(dir: string, bound = BOUND): BuildStore | null {
   }
 }
 
-/** Removes the entries used longest ago until the others take no more than `bound`, and what an ended run left half made. */
-function makeRoom(entries: string, bound: number): void {
+/** Removes the entries used longest ago until the others take no more than `bound`, and what an ended run left half made. `now` is the time of the
+ * folder that this run has just made: the clock of a process can be days from that of the files (T-P6-676). */
+function makeRoom(entries: string, bound: number, now: number): void {
   const kept: { readonly path: string; readonly used: number; readonly size: number }[] = []
   for (const name of readdirSync(entries)) {
     const path = join(entries, name)
     try {
       if (isKey(name)) kept.push({ path, used: lstatSync(join(path, LIST)).mtimeMs, size: readList(path, name).reduce((sum, f) => sum + f.size, 0) })
       // Nobody copies one build for a day.
-      else if (Date.now() - lstatSync(path).mtimeMs > 86_400_000) dropped(path)
+      else if (now - lstatSync(path).mtimeMs > 86_400_000) dropped(path)
     } catch (error) {
       if (!isFault(error)) throw error
       dropped(path)
