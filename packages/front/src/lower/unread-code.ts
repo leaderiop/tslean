@@ -2,18 +2,23 @@ import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { idName, pushAll } from "@ts-lean/tsir"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
-import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile } from "../tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type SymbolRef } from "../tsapi.ts"
+import { NODE_GLOBAL_MEMBERS } from "./node-global-members.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE } from "./node-globals.ts"
 import { isOfNode, startsCode } from "./node-modules.ts"
 import { projectCode } from "./project-code.ts"
-import { children, hasModifier, isDeclaredName, isFunctionLike, strip, textOf } from "./syntax-shape.ts"
+import { children, hasModifier, isAssignmentTarget, isDeclaredName, isFunctionLike, same, strip, textOf } from "./syntax-shape.ts"
 
 /** Code that a program runs and that nobody read (T-P6-521, EL-COMP-005 §2.1): a package, the code behind a declaration that the project wrote, a global
  * that is neither of the language nor of Node, another process or thread, and a text that is run as code.
  *
  * Such code needs no name of what it writes: a package that runs a text, or that loads a module a second time, reaches each list and object of the
  * project, and no type stops it. The question is therefore not what the program hands to it. It is whether the program reaches such code at all, and
- * then every claim that rests on module state rests on the condition too. */
+ * then every claim that rests on module state rests on the condition too.
+ *
+ * The rule asks what is harmless, and everything else is such code. An import that Node keeps is harmless where it loads a file that was read or a module
+ * of Node; a name, where a file that was read declares it with its value, or it is one of the language or of Node; a member of an object that the language
+ * or Node gives, where the library declares it or Node 26.13.0 has it. */
 export interface UnreadCode {
   readonly what: string
   readonly at: Node
@@ -34,27 +39,80 @@ interface ImportView {
   readonly isTypeOnly?: boolean
   readonly moduleSpecifier?: Node
   readonly moduleReference?: Node & { readonly expression?: Node }
-  readonly importClause?: Node & { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean; readonly name?: Node; readonly namedBindings?: Node & { readonly elements?: readonly Node[] } }
-  readonly exportClause?: Node & { readonly elements?: readonly Node[] }
+  readonly importClause?: Node & { readonly phaseModifier?: SyntaxKind; readonly isTypeOnly?: boolean }
   readonly expression?: Node
   readonly arguments?: readonly Node[]
 }
 
-/** Every place where the program reaches such code, but for a text that is run, which `module-init.ts` finds. In doubt a place is one. */
-export function unreadCode(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[]): readonly UnreadCode[] {
+/** Every place where the program reaches such code, but for a text that is run, which `module-init.ts` finds. In doubt a place is one.
+ * `importHelpers`: the compiler writes an import of `tslib` into the files that need it. */
+export function unreadCode(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[], importHelpers: boolean): readonly UnreadCode[] {
   const code = projectCode(sourceFiles)
-  const finder = new Finder(adapter, new Set(code.map(({ fileName }) => fileName.toLowerCase())))
-  return code.flatMap((file) => finder.of(file))
+  const finder = new Finder(adapter, new Set(code.map(({ fileName }) => fileName.toLowerCase())), sourceFiles)
+  const [first] = importHelpers ? code.flatMap((file) => children(file).slice(0, 1)) : []
+  const helpers = first === undefined ? [] : [{ what: "the package `tslib`, by the option `importHelpers`", at: first }]
+  return [...helpers, ...code.flatMap((file) => finder.of(file))]
+}
+
+/** `lib.dom.d.ts` and its kind speak of a host. */
+const isLanguagePath = (path: string): boolean => isEsLibraryPath(path) && !/\/lib\.(?:dom|webworker|scripthost)\b[^/]*$/i.test(path)
+const memberKey = (declaration: Node): string => `${(declaration.getSourceFile() as SourceFile).fileName}:${declaration.pos}`
+const isType = ({ kind }: Node): boolean => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration
+const isText = ({ kind }: Node): boolean => kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral
+const isJsx = ({ kind }: Node): boolean => kind === SyntaxKind.JsxOpeningElement || kind === SyntaxKind.JsxSelfClosingElement || kind === SyntaxKind.JsxClosingElement
+const isAccess = ({ kind }: Node): boolean => kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression
+const isCast = (node: Node): boolean => (node.kind === SyntaxKind.AsExpression || node.kind === SyntaxKind.TypeAssertionExpression) && textOf((node as unknown as { readonly type: { readonly typeName?: Node } }).type.typeName ?? node) !== "const"
+const IS_GLOBAL_OBJECT: ReadonlySet<string> = new Set(["globalThis", "global"])
+interface AccessView {
+  readonly expression: Node
+  readonly name?: Node
+  readonly argumentExpression?: Node
 }
 
 class Finder {
   readonly #adapter: CheckerAdapter
   /** The files of the project whose code is read, by their paths in small letters. */
   readonly #read: ReadonlySet<string>
+  /** The members that the project adds to a type, a namespace or a module of the library, of Node or of a package: by name, and each declaration. */
+  readonly #added = new Set<string>()
+  readonly #addedAt = new Set<string>()
 
-  constructor(adapter: CheckerAdapter, read: ReadonlySet<string>) {
+  constructor(adapter: CheckerAdapter, read: ReadonlySet<string>, sourceFiles: readonly SourceFile[]) {
     this.#adapter = adapter
     this.#read = read
+    for (const file of sourceFiles) if (!this.#isOfOthers(file.fileName)) this.#findAdded(children(file))
+  }
+
+  #isOfOthers(path: string): boolean {
+    return isEsLibraryPath(path) || declarationPackage(this.#adapter, path) !== undefined
+  }
+
+  #findAdded(statements: readonly Node[]): void {
+    for (const statement of statements) {
+      const view = statement as unknown as { readonly name?: Node; readonly members?: readonly Node[]; readonly body?: Node }
+      if (statement.kind === SyntaxKind.InterfaceDeclaration || (statement.kind === SyntaxKind.ClassDeclaration && view.name !== undefined && isAmbient(statement))) this.#add(view.name!, view.members!)
+      if (statement.kind !== SyntaxKind.ModuleDeclaration || view.body === undefined) continue
+      const inside = view.body.kind === SyntaxKind.ModuleBlock ? children(view.body) : [view.body]
+      this.#add(view.name!, inside.flatMap((each) => (each as unknown as { readonly declarationList?: { readonly declarations: readonly Node[] } }).declarationList?.declarations ?? [each]))
+      this.#findAdded(inside)
+    }
+  }
+
+  /** `owner` is declared outside of the project too, or is one of Node's by its name. */
+  #add(owner: Node, declarations: readonly Node[]): void {
+    const ofNode = NODE_GLOBALS.has(textOf(owner) ?? "") ? (NODE_GLOBAL_MEMBERS.get(textOf(owner)!) ?? new Set<string>()) : undefined
+    const isOfOthers = this.#answered(() => {
+      const symbol = certain(() => this.#adapter.symbolAt(owner))
+      return symbol !== undefined && this.#adapter.declarationPaths(symbol).some((path) => this.#isOfOthers(path))
+    }, true)
+    if (ofNode === undefined && !isOfOthers) return
+    for (const declaration of declarations) {
+      const name = (declaration as unknown as { readonly name?: Node }).name
+      const text = name === undefined ? undefined : textOf(name)
+      if (text === undefined || isType(declaration) || ofNode?.has(text) === true) continue
+      this.#added.add(text)
+      this.#addedAt.add(memberKey(declaration))
+    }
   }
 
   of(file: SourceFile): readonly UnreadCode[] {
@@ -64,7 +122,7 @@ class Finder {
       if ((node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) continue
       const what = this.#at(node)
       if (what !== undefined) found.push({ what, at: node })
-      if (node.kind !== SyntaxKind.ImportDeclaration && node.kind !== SyntaxKind.ExportDeclaration) pushAll(queue, [...children(node)].reverse())
+      if (node.kind !== SyntaxKind.ImportDeclaration && (node.kind !== SyntaxKind.ExportDeclaration || isOfNoModule(node))) pushAll(queue, [...children(node)].reverse())
     }
     return found
   }
@@ -74,40 +132,55 @@ class Finder {
     switch (node.kind) {
       case SyntaxKind.ImportDeclaration:
       case SyntaxKind.ExportDeclaration:
-        return view.moduleSpecifier === undefined || this.#takesOnlyTypes(view) ? undefined : this.#module(view.moduleSpecifier)
+        // `import { type T } from "pkg"` runs the package: Node takes the names away and leaves the import.
+        return view.moduleSpecifier === undefined || view.isTypeOnly === true || view.importClause?.isTypeOnly === true || view.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? undefined : this.#module(view.moduleSpecifier)
       case SyntaxKind.ImportEqualsDeclaration:
         return view.moduleReference?.expression === undefined || view.isTypeOnly === true ? undefined : this.#module(view.moduleReference.expression)
       case SyntaxKind.CallExpression: {
         const callee = strip(view.expression!)
         const [given] = view.arguments!.map(strip)
         if (given === undefined) return undefined
-        const isText = given.kind === SyntaxKind.StringLiteral || given.kind === SyntaxKind.NoSubstitutionTemplateLiteral
-        if (isText && (callee.kind === SyntaxKind.ImportKeyword || (callee.kind === SyntaxKind.Identifier && textOf(callee) === "require"))) return this.#module(given)
+        if (isText(given) && (callee.kind === SyntaxKind.ImportKeyword || (callee.kind === SyntaxKind.Identifier && textOf(callee) === "require"))) return this.#module(given)
         return callee.kind === SyntaxKind.Identifier && TAKES_A_TEXT.has(textOf(callee)!) && !this.#isFunction(given) ? TEXT : undefined
       }
       case SyntaxKind.Identifier:
-        return isDeclaredName(node) ? undefined : this.#global(node, textOf(node)!)
+        // `<a />`: what JSX calls is judged at the element.
+        if (node.parent !== undefined && isJsx(node.parent) && /^[a-z]/.test(textOf(node)!)) return undefined
+        if (isDeclaredName(node) && node.parent?.kind !== SyntaxKind.ShorthandPropertyAssignment) return undefined
+        return this.#global(node, textOf(node)!)
+      case SyntaxKind.JsxOpeningElement:
+      case SyntaxKind.JsxSelfClosingElement:
+      case SyntaxKind.JsxFragment:
+        return "the function that JSX calls"
+      case SyntaxKind.ExportSpecifier: {
+        const { propertyName, name, isTypeOnly } = node as unknown as { readonly propertyName?: Node; readonly name: Node; readonly isTypeOnly?: boolean }
+        return isTypeOnly === true ? undefined : this.#global(propertyName ?? name, textOf(propertyName ?? name)!)
+      }
+      case SyntaxKind.PropertyAccessExpression:
+      case SyntaxKind.ElementAccessExpression:
+        return this.#member(node)
+      case SyntaxKind.AsExpression:
+      case SyntaxKind.TypeAssertionExpression:
+        return this.#underAnotherType(node)
+      case SyntaxKind.VariableDeclaration: {
+        const { type, initializer } = node as unknown as { readonly type?: Node; readonly initializer?: Node }
+        const path = type?.kind === SyntaxKind.AnyKeyword && initializer !== undefined ? this.#hostPath(strip(initializer)) : undefined
+        return path === undefined ? undefined : `\`${path}\` under a type that says nothing of it`
+      }
+      case SyntaxKind.StringLiteral:
+      case SyntaxKind.NoSubstitutionTemplateLiteral:
+        // `Reflect.get(Math, "ext")`. A key in brackets is judged with its object.
+        return node.parent?.kind === SyntaxKind.ElementAccessExpression ? undefined : this.#addedMember(textOf(node), undefined)
+      case SyntaxKind.BindingElement: {
+        const { propertyName, name } = node as unknown as { readonly propertyName?: Node; readonly name: Node }
+        return this.#outOfPattern(node, propertyName ?? name)
+      }
+      case SyntaxKind.PropertyAssignment:
+      case SyntaxKind.ShorthandPropertyAssignment:
+        return isAssignmentTarget(node.parent!) ? this.#addedMember(textOf((node as unknown as { readonly name: Node }).name), undefined) : undefined
       default:
         return undefined
     }
-  }
-
-  /** Nothing of the import or the export is left at run time. A module that is imported for no name runs. */
-  #takesOnlyTypes({ isTypeOnly, importClause, exportClause }: ImportView): boolean {
-    if (isTypeOnly === true || importClause?.isTypeOnly === true || importClause?.phaseModifier === SyntaxKind.TypeKeyword) return true
-    const elements = importClause?.namedBindings?.elements ?? exportClause?.elements
-    if (elements === undefined || elements.length === 0 || importClause?.name !== undefined) return false
-    return elements.every((element) => {
-      const { isTypeOnly: isType, name } = element as unknown as { readonly isTypeOnly?: boolean; readonly name: Node }
-      return isType === true || this.#answered(() => this.#isType(name), false)
-    })
-  }
-
-  #isType(name: Node): boolean {
-    const symbol = certain(() => this.#adapter.symbolAt(name))
-    if (symbol === undefined) return false
-    const declarations = certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(symbol)))
-    return declarations.length > 0 && declarations.every(({ kind }) => kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration)
   }
 
   /** The code that the module of this name is, if nobody read it. */
@@ -131,16 +204,127 @@ class Finder {
     return this.#isGlobal(identifier) ? `the global \`${name}\`, which the project only declares` : undefined
   }
 
-  /** No file that is read declares the name, and the language does not. */
+  /** No file that is read declares the name with its value, and the language does not. */
   #isGlobal(identifier: Node): boolean {
     return this.#answered(() => {
-      const symbol = certain(() => (identifier.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.#adapter.shorthandValueSymbol(identifier.parent) : this.#adapter.symbolAt(identifier)))
-      // An import is judged where it stands.
-      if (symbol === undefined || this.#adapter.symbolFacts(symbol).has("alias")) return false
-      const declarations = certain(() => this.#adapter.declarationsOf(symbol))
-      if (declarations.length === 0) return false
-      return !this.#adapter.declarationPaths(symbol).some(isEsLibraryPath) && declarations.every(isAmbient)
+      const isExported = identifier.parent?.kind === SyntaxKind.ExportSpecifier
+      return this.#declarations(identifier).some((declaration) => {
+        const path = (declaration.getSourceFile() as SourceFile).fileName
+        // What `export { a }` names can come out of a package, by an import that is judged where it stands.
+        return !isType(declaration) && isAmbient(declaration) && !isLanguagePath(path) && !(isExported && declarationPackage(this.#adapter, path) !== undefined)
+      })
     }, true)
+  }
+
+  /** What declares the value that the name is; none for an import, which is judged where it stands. */
+  #declarations(identifier: Node): readonly Node[] {
+    const parent = identifier.parent
+    const found = certain(() => (parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? this.#adapter.shorthandValueSymbol(parent) : this.#adapter.symbolAt(identifier)))
+    if (found === undefined) return []
+    if (!this.#adapter.symbolFacts(found).has("alias")) return certain(() => this.#adapter.declarationsOf(found))
+    return parent?.kind === SyntaxKind.ExportSpecifier ? certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(found))) : []
+  }
+
+  /** `globalThis`, `global`, `globalThis.global`. */
+  #isGlobalObject(value: Node): boolean {
+    if (isAccess(value)) {
+      const { expression, name, argumentExpression } = value as unknown as AccessView
+      return IS_GLOBAL_OBJECT.has(textOf(name ?? strip(argumentExpression!)) ?? "") && this.#isGlobalObject(strip(expression))
+    }
+    return value.kind === SyntaxKind.Identifier && (textOf(value) === "globalThis" || (textOf(value) === "global" && this.#isGlobal(value)))
+  }
+
+  /** The object that the language or Node gives, by its path from the global object: `Math`, `process.stdout`, `import.meta`. None for what is named itself, or
+   * has a part that is. Node has nothing eight members deep; each part of a longer chain is asked for itself. */
+  #hostPath(value: Node, most = 8): string | undefined {
+    if (most === 0) return undefined
+    if (value.kind === SyntaxKind.MetaProperty) return value.getText().replaceAll(/\s/g, "") === "import.meta" ? "import.meta" : undefined
+    if (isAccess(value)) {
+      const { expression, name, argumentExpression } = value as unknown as AccessView
+      const own = strip(expression)
+      const key = name ?? strip(argumentExpression!)
+      const text = name !== undefined || isText(key) ? textOf(key) : undefined
+      if (this.#isGlobalObject(own)) return text === undefined || this.#isUnknownGlobal(key, text) ? undefined : text
+      const path = this.#hostPath(own, most - 1)
+      return path === undefined || (text !== undefined && !this.#isOfHost(own, path, key, text)) ? undefined : `${path}.${text ?? "?"}`
+    }
+    if (value.kind !== SyntaxKind.Identifier || NO_HOST.has(textOf(value)!) || this.#global(value, textOf(value)!) !== undefined) return undefined
+    return this.#answered(() => this.#declarations(value).some((declaration) => !isType(declaration) && isAmbient(declaration)), true) ? textOf(value) : undefined
+  }
+
+  #member(access: Node): string | undefined {
+    const { expression, name, argumentExpression } = access as unknown as AccessView
+    const key = name ?? strip(argumentExpression!)
+    const text = name !== undefined || isText(key) ? textOf(key) : undefined
+    const value = strip(expression)
+    if (this.#isGlobalObject(value)) {
+      if (text === undefined) return "a member of the global object that the source does not show"
+      return isAssignmentTarget(access) || !this.#isUnknownGlobal(key, text) ? undefined : `the global \`${text}\`, which the project only declares`
+    }
+    if (text === undefined) return undefined
+    const path = this.#hostPath(value)
+    if (path !== undefined && !isAssignmentTarget(access) && !this.#isOfHost(value, path, key, text)) return `\`${path}.${text}\`, which the project only declares`
+    return this.#addedMember(text, key)
+  }
+
+  /** A member of the global object that is none of the language and none of Node. Through a cast the checker knows no more than what the project wrote. */
+  #isUnknownGlobal(key: Node, name: string): boolean {
+    if (name === "Worker") return true
+    if (NODE_GLOBALS.has(name) || NODE_GLOBALS_ELSEWHERE.has(name) || NO_HOST.has(name)) return false
+    return this.#answered(() => {
+      const symbol = certain(() => this.#adapter.symbolAt(key))
+      return symbol === undefined || !this.#adapter.declarationPaths(symbol).some(isLanguagePath)
+    }, true)
+  }
+
+  /** The library, a package such as `@types/node` or Node itself says that the object at `path` has the member. */
+  #isOfHost(value: Node, path: string, key: Node, name: string): boolean {
+    if (path === "process.env" || path.startsWith("process.env.")) return true
+    if (NODE_GLOBAL_MEMBERS.get(path === "process.stdout" ? "process.stderr" : path)?.has(name) === true) return true
+    return this.#answered(() => {
+      const type = certain(() => this.#adapter.typeAt(value))
+      const members = [certain(() => this.#adapter.symbolAt(key)), type === undefined ? undefined : certain(() => this.#adapter.propertyNamed(type, name))]
+      return members.some((member) => member !== undefined && this.#adapter.declarationPaths(member).some((at) => this.#isOfOthers(at)) && !this.#isAdded(member))
+    }, false)
+  }
+
+  #isAdded(member: SymbolRef): boolean {
+    return certain(() => this.#adapter.declarationsOf(member)).some((declaration) => this.#addedAt.has(memberKey(declaration)))
+  }
+
+  /** `Math.ext()`, where the project declares `interface Math { ext(): … }`: a file that was not read put it there. `key`: where the checker is asked. */
+  #addedMember(name: string | undefined, key: Node | undefined): string | undefined {
+    if (name === undefined || !this.#added.has(name)) return undefined
+    const isOne = key === undefined || this.#answered(() => {
+      const symbol = certain(() => this.#adapter.symbolAt(key))
+      return symbol === undefined || this.#isAdded(symbol)
+    }, true)
+    return isOne ? `the member \`${name}\`, which the project adds to a type of others` : undefined
+  }
+
+  /** `const { ext } = Math`. */
+  #outOfPattern(element: Node, key: Node): string | undefined {
+    const name = textOf(key)
+    const { initializer } = element.parent!.parent as unknown as { readonly initializer?: Node }
+    const value = initializer === undefined ? undefined : strip(initializer)
+    if (name !== undefined && value !== undefined) {
+      if (this.#isGlobalObject(value)) return this.#isUnknownGlobal(key, name) ? `the global \`${name}\`, which the project only declares` : undefined
+      const path = this.#hostPath(value)
+      if (path !== undefined && !this.#isOfHost(value, path, key, name)) return `\`${path}.${name}\`, which the project only declares`
+    }
+    return this.#addedMember(name, undefined)
+  }
+
+  /** `const m = Math as unknown as { ext(): void }`: from there on nobody sees whose member `m.ext` is. A member that is read in place is judged there. */
+  #underAnotherType(cast: Node): string | undefined {
+    if (!isCast(cast)) return undefined
+    let outer = cast
+    while (outer.parent !== undefined && same(strip(outer.parent), strip(cast))) outer = outer.parent
+    if (outer.parent !== undefined && isAccess(outer.parent) && same((outer.parent as unknown as AccessView).expression, outer)) return undefined
+    if (!same(outer, cast) && outer.kind !== SyntaxKind.ParenthesizedExpression) return undefined
+    const value = strip(cast)
+    const path = this.#isGlobalObject(value) ? textOf(value) : this.#hostPath(value)
+    return path === undefined || path.startsWith("process.env") ? undefined : `\`${path}\` under another type`
   }
 
   /** The type says so. In a program that types well a text can stand there only under a type that was made up, and Node runs none. */
@@ -164,6 +348,9 @@ class Finder {
     }
   }
 }
+
+/** `export { a }`, without `from`. */
+const isOfNoModule = (node: Node): boolean => (node as unknown as ImportView).moduleSpecifier === undefined && (node as unknown as ImportView).isTypeOnly !== true
 
 function isAmbient(declaration: Node): boolean {
   if ((declaration.getSourceFile() as SourceFile).isDeclarationFile) return true

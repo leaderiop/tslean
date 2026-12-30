@@ -28,6 +28,7 @@
     "packages/front/src/lower/load-order.ts",
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/node-exports.ts",
+    "packages/front/src/lower/node-global-members.ts",
     "packages/front/src/lower/node-globals.ts",
     "packages/front/src/lower/node-modules.ts",
     "packages/front/src/lower/package-types.ts",

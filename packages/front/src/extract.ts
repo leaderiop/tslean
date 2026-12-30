@@ -11,7 +11,7 @@ import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclaredValues, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
-import { classFieldsDefined } from "./compiler-options.ts"
+import { classFieldsDefined, importsHelpers } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified, type LateRefusal } from "./lower/module.ts"
 import { unreadCode, unreadCodeAssumptions } from "./lower/unread-code.ts"
 import { spanOf } from "./span.ts"
@@ -335,7 +335,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // The declaration files whose types a result believes (T-P6-554).
       declaredTypes = declaredTypesOf(files, project, outcomes, options.repoRoot)
       // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
-      const unread = [...unreadCode(project.adapter, project.sourceFiles), ...runsText.map((at) => ({ what: "a text that is run as code, or a file that is loaded by a name the source does not show", at }))]
+      const unread = [...unreadCode(project.adapter, project.sourceFiles, importsHelpers(project.program)), ...runsText.map((at) => ({ what: "a text that is run as code, a file that is loaded while the program runs, or a part of Node that can do it", at }))]
       const underUnread = unread.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: unread.map(({ at }) => at) })
       const ofUnread = unreadCodeAssumptions(program, unread.map(({ what, at }) => ({ what, at: spanOf(at, at.getSourceFile() as SourceFile, options.repoRoot) })), new Set(underUnread.map(({ decl }) => decl)))
       for (const module of program.modules) {

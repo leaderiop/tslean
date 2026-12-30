@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
+import { NODE_GLOBAL_MEMBERS } from "../src/lower/node-global-members.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /* T-P6-521 (EL-COMP-005 §2.1, *Code that nobody read*): a package, the code behind a declaration of the project, a global of the host, another process or
@@ -51,7 +52,7 @@ export const watch = (file, line, name, value) => {
 declare module "node:child_process" { export interface Child { kill(s?: string): void } export const spawn: (f: string, a: string[]) => Child; export const exec: (f: string) => Child }
 declare module "node:vm" { export const runInThisContext: (s: string) => any }
 declare module "node:path" { export const basename: (p: string) => string }
-interface Process { kill(pid: number, signal?: string | number): void }
+interface Process { kill(pid: number, signal?: string | number): void; env: Record<string, string>; stdout: { write(s: string): void; ext(): void }; versions: { node: string } }
 declare var process: Process
 `,
 }
@@ -172,7 +173,9 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
   })
   const SILENT: readonly (readonly [string, string, Readonly<Record<string, string>>?])[] = [
     ["a type of a package", `import type { Shape } from "pkg"\n${S}export const f = (s: Shape): number => s.n\n`],
-    ["a type of a package without the word", `import { Shape } from "pkg"\n${S}export const f = (s: Shape): number => s.n\n`],
+    ["a re-export of a type", `export type { Shape } from "pkg"\n${S}`],
+    ["names of the language and of Node, and their members", `import { basename } from "node:path"\ndeclare const console: { log(x: unknown): void }\n${S}export const f = (x: number): number => { console.log(basename("a")); return Math.max(x, globalThis.Math.PI, Number.parseInt("1"), [x].length) }\n`],
+    ["process, its members and its environment, that the project declares by hand", `${S}export const f = (): void => { process.stdout.write(process.versions.node + process.env["A"]!.length) }\n`],
     ["a harmless module of Node", `import { basename } from "node:path"\n${S}export const f = (p: string): string => basename(p)\n`],
     ["a file of the project", `import { h } from "./b.ts"\n${S}export const f = (): number => h()\n`, { "b.ts": "export const h = (): number => 1\n" }],
     ["a function for a timer", `${S}declare function setTimeout(f: () => void, ms: number): void\nexport const f = (g: () => void): void => { setTimeout(g, 0); setTimeout(() => {}, 0) }\n`],
@@ -186,6 +189,99 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     expect(outputOf(process.execPath, ["--no-warnings", join(dir, "go.mjs")], { cwd: dir }).trim()).toBe("2 42")
     const spy = "the package `spy` (a.ts:1:1)"
     expect(await answer(dir)).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [`a.ts: ${spy}`, `b.ts: ${spy}`] })
+  })
+
+  // What the front end asks of each import, name and member is whether it is harmless. `w.ts` reaches the code, `a.ts` holds the state.
+  const LATE = `setTimeout(() => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3)), 0)\n`
+  const HOST = `const ext = () => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3))\nglobalThis.ext = { run: ext }\nMath.ext = Array.prototype.ext = ext\n`
+  const LIST = "export const L: readonly number[] = [1, 2]\nexport const read = (): number => L.length\nexport const add = (n: number): number => n + 1\n"
+  const WRITER = {
+    "node_modules/late/package.json": '{ "name": "late", "version": "1.0.0", "type": "module", "types": "./i.d.ts", "main": "./i.js" }',
+    "node_modules/late/i.d.ts": "export interface T { readonly a: number }\nexport declare const x: number\n",
+    "node_modules/late/i.js": `export class T {}\nexport const x = 1\n${LATE}`,
+  }
+  const reached = (w: string, files: Readonly<Record<string, string>> = {}): string => directory({ "a.ts": LIST, "w.ts": `import "./a.ts"\n${w}\n`, ...WRITER, ...files })
+  const listInNode = (dir: string): string => {
+    writeFileSync(join(dir, "host.mjs"), HOST)
+    writeFileSync(join(dir, "go.mjs"), `const a = await import("./a.ts")\nconst before = a.read()\nawait import("./w.ts")\nfor (let turn = 0; turn < 20 && a.read() === before; turn++) await new Promise((done) => setTimeout(done, 5))\nconsole.log(before, a.read())\n`)
+    return outputOf(process.execPath, ["--no-warnings", "--import", "./host.mjs", join(dir, "go.mjs")], { cwd: dir, env: { ...process.env, DIR: dir } }).trim()
+  }
+  const EXT = "{ run(): unknown }"
+  const REACHES: readonly (readonly [string, string, string, Readonly<Record<string, string>>?])[] = [
+    ["an import of nothing", `import {} from "late"`, "the package `late` (w.ts:2:1)"],
+    ["an import of a type by the word at the name", `import { type T } from "late"\nexport type U = T`, "the package `late` (w.ts:2:1)"],
+    ["a re-export of a type by the word at the name", `export { type T } from "late"`, "the package `late` (w.ts:2:1)"],
+    ["an import of an interface without the word", `import { T } from "late"\nexport type U = T`, "the package `late` (w.ts:2:1)"],
+    ["a type of a JavaScript file that the project declares", `import { type O } from "./o.js"\nexport type U = O`, "the code of `./o.js`, which the project only declares (w.ts:2:1)", { "o.js": LATE, "o.d.ts": "export interface O { readonly a: number }\n" }],
+    ["a global with an interface of its name", `interface ext ${EXT}\ndeclare const ext: ext\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],
+    ["a global with a type of its name", `type ext = ${EXT}\ndeclare const ext: ext\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],
+    ["a global with a namespace of types of its name", `namespace ext { export type R = number }\ndeclare const ext: ${EXT}\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],
+    ["a global in a declaration file", "ext.run()", "the global `ext`, which the project only declares (w.ts:2:1)", { "g.d.ts": `declare const ext: ${EXT}\n` }],
+    ["a member of globalThis", `declare global { var ext: ${EXT} }\nglobalThis.ext.run()`, "the global `ext`, which the project only declares (w.ts:3:1)"],
+    ["a member of globalThis under a text", `declare global { var ext: ${EXT} }\nglobalThis["ext"].run()`, "the global `ext`, which the project only declares (w.ts:3:1)"],
+    ["a member of globalThis under a type of the project", `(globalThis as unknown as { ext: ${EXT} }).ext.run()`, "the global `ext`, which the project only declares (w.ts:2:1)"],
+    ["a member of global", `declare const global: { ext: ${EXT} }\nglobal.ext.run()`, "the global `ext`, which the project only declares (w.ts:3:1)"],
+    ["a global in a short property", `declare const ext: ${EXT}\nconst y = { ext }\ny.ext.run()`, "the global `ext`, which the project only declares (w.ts:3:13)"],
+    ["a member that the project adds to Math", "declare global { interface Math { ext(): unknown } }\nMath.ext()", "`Math.ext`, which the project only declares (w.ts:3:1)"],
+    ["a member of Math under a type of the project", "(Math as unknown as { ext(): unknown }).ext()", "`Math.ext`, which the project only declares (w.ts:2:1)"],
+    ["a member of Math out of a pattern", "declare global { interface Math { ext(): unknown } }\nconst { ext } = Math\next()", "`Math.ext`, which the project only declares (w.ts:3:9)"],
+    ["Math under another type, held", "const m = Math as unknown as { ext(): unknown }\nm.ext()", "`Math` under another type (w.ts:2:11)"],
+    ["Math under no type, held", "const m: any = Math\nm.ext()", "`Math` under a type that says nothing of it (w.ts:2:7)"],
+    ["a member that the project adds to each list", "declare global { interface Array<T> { ext(): unknown } }\n;[1].ext()", "the member `ext`, which the project adds to a type of others (w.ts:3:2)"],
+  ]
+  it.each(REACHES.map(([name, w, names, files]) => [name, w, names, files ?? {}] as const))("%s: Node reads 2 and then 3, and the state and every claim have their entries", async (_, w, names, files) => {
+    const dir = reached(w, files)
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, under, names: found, debugger: byModule } = await answer(dir)
+    expect([of["read"], of["add"], under, found]).toEqual(["extracted", "extracted", ["L", "read"], names])
+    expect(byModule).toContain(`a.ts: ${names}`)
+  })
+  it("an import type of the same package: Node reads 2 and 2, and there is no entry", async () => {
+    const dir = reached(`import type { T } from "late"\nexport type U = T`)
+    expect(listInNode(dir)).toBe("2 2")
+    expect(await answer(dir)).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [] })
+  })
+  // The state is refused there, for the source shows that code is loaded. A function on its parameters only still has the entry of the debugger.
+  it.each([
+    ["createRequire, called at once", `import { createRequire } from "node:module"\ncreateRequire(import.meta.url)("late")`],
+    ["createRequire, held", `import { createRequire } from "node:module"\nconst r = createRequire(import.meta.url)\nr("late")`],
+  ])("%s: Node reads 2 and then 3, the state is refused, and add has the entry of the debugger", async (_, w) => {
+    const dir = reached(w, { "m.d.ts": `declare module "node:module" { export function createRequire(at: string): (name: string) => unknown }\ninterface ImportMeta { url: string }\n` })
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, debugger: byModule } = await answer(dir)
+    expect([of["read"], of["add"]]).toEqual(["TSL-E217", "extracted"])
+    expect(byModule).toContainEqual(expect.stringMatching(/^a\.ts: .*a part of Node that can do it \(w\.ts:2:1/))
+  })
+  it.each([
+    ["WebAssembly", "declare const WebAssembly: { instantiate(b: Uint8Array, i: object): unknown }\nexport const f = (b: Uint8Array): unknown => WebAssembly.instantiate(b, {})", {}, "the global `WebAssembly`, which the project only declares (w.ts:3:46)"],
+    ["a member that the project adds to import.meta", "declare global { interface ImportMeta { ext(): unknown } }\nexport const f = (): unknown => import.meta.ext()", {}, "`import.meta.ext`, which the project only declares (w.ts:3:33)"],
+    // An ES module cannot export it: Node says so at the import. A CommonJS file and a bundler can.
+    ["a global that another file exports", `import { ext } from "./e.ts"\next.run()`, { "e.ts": `declare const ext: ${EXT}\nexport { ext }\n` }, "the global `ext`, which the project only declares (e.ts:2:10)"],
+    ["a member that Node's console does not have", "declare const console: { ext(): void }\nexport const f = (): void => { console.ext() }", {}, "`console.ext`, which the project only declares (w.ts:3:32)"],
+    ["a member of process.stdout that Node does not have", "export const f = (): void => { process.stdout.ext() }", {}, "`process.stdout.ext`, which the project only declares (w.ts:2:32)"],
+    ["a member that the project adds to a class of Node", "export const f = (u: URL): unknown => u.ext()", { "u.d.ts": "declare class URL { readonly href: string; ext(): unknown }\n" }, "the member `ext`, which the project adds to a type of others (w.ts:2:39)"],
+  ] as const)("%s has the entries", async (_, w, files, names) => {
+    expect(await answer(reached(w, files))).toMatchObject({ of: { read: "extracted" }, under: ["L", "read"], names })
+  })
+  it("the helpers of the compiler come out of tslib", async () => {
+    const dir = reached("export const one = 1")
+    const config = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8")) as { readonly compilerOptions: object }
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, importHelpers: true } }))
+    expect((await answer(dir)).names).toBe("the package `tslib`, by the option `importHelpers` (a.ts:1:1)")
+  })
+  it("JSX calls a function that no file shows", async () => {
+    const dir = reached("export const one = 1", { "j.tsx": "const C = (): unknown => 1\nexport const y: unknown = <C />\n", "node_modules/late/package.json": '{ "name": "late", "version": "1.0.0", "type": "module", "exports": { ".": { "types": "./i.d.ts", "default": "./i.js" }, "./jsx-runtime": { "types": "./jsx.d.ts", "default": "./i.js" } } }', "node_modules/late/jsx.d.ts": "export declare function jsx(a: unknown, b: unknown): unknown\nexport namespace JSX { type ElementType = unknown; interface IntrinsicElements { a: object } }\n" })
+    const config = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8")) as { readonly compilerOptions: object }
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, include: ["*.ts", "*.tsx"], compilerOptions: { ...config.compilerOptions, jsx: "react-jsx", jsxImportSource: "late" } }))
+    expect((await answer(dir)).names).toBe("the function that JSX calls (j.tsx:2:27)")
+  })
+  it("every member that is listed is one of this Node", () => {
+    const found = JSON.parse(outputOf(process.execPath, ["--no-warnings", "--input-type=module", "--eval", `const at = (path) => path === "import.meta" ? import.meta : path.split(".").reduce((o, k) => o?.[k], globalThis)
+const has = (v, k) => v !== undefined && v !== null && (k in Object(v) || (typeof v === "function" && v.prototype !== undefined && k in v.prototype))
+process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).flatMap(([path, names]) => names.filter((k) => !has(at(path), k)).map((k) => path + "." + k))))`, JSON.stringify([...NODE_GLOBAL_MEMBERS].filter(([path]) => !["process.stderr", "process.stdin", "process.permission"].includes(path)).map(([path, names]) => [path, [...names]]))])) as string[]
+    // The list is of 26.13.0. Another version can lack one, and then a program that names it does not run there.
+    if (outputOf(process.execPath, ["--version"]).trim() === "v26.13.0") expect(found).toEqual([])
+    else expect(found.length).toBeLessThan(200)
   })
 
   const C = "class C {}\n"

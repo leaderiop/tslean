@@ -3441,12 +3441,15 @@ class ModuleInitAnalysis {
     const ofEngine = this.filesWhere(mayNameEngine)
     let loader: { readonly unit: Unit; readonly at: Node } | undefined
     for (const unit of this.unitByKey.values()) {
-      const at = loader !== undefined ? undefined : this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
-      if (at !== undefined) loader = { unit, at }
+      const at = this.importsLoader(unit) ? unit.statement : ofEngine.has(unit.file) ? this.namesEngine(unit) : undefined
+      if (at === undefined) continue
+      loader ??= { unit, at }
+      this.buildersFound.add(at)
     }
     // What Node loads later need not be the code that was read (T-P6-533).
     const loaded = this.loading[0] === undefined ? undefined : { unit: this.unitAround(this.loading[0]), at: this.loading[0] }
     loader ??= loaded
+    for (const at of this.loading) this.buildersFound.add(at)
     if (loader !== undefined) {
       findsExports = true
       for (const file of this.unitsByFile.keys()) scopes.add(file)

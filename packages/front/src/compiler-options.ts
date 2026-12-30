@@ -140,3 +140,8 @@ export function optionProblems(options: object): ReadonlyArray<OptionProblem> {
 export function classFieldsDefined(program: { getCompilerOptions(): object }): boolean | undefined {
   return fieldsDefined(program.getCompilerOptions())
 }
+
+/** The compiled files import `tslib`. */
+export function importsHelpers(program: { getCompilerOptions(): object }): boolean {
+  return (program.getCompilerOptions() as { readonly importHelpers?: boolean }).importHelpers === true
+}
