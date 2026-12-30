@@ -27,7 +27,7 @@ touches:
   - "packages/front/test/node-modules-that-run-code.test.ts"
   - "packages/cli/test/function-input-register.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
-  - "packages/front/test/fixtures/panic-unread-code/"
+  - "packages/front/test/fixtures/panic-unread-code/**"
   - "packages/translate/test/recorded/"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"

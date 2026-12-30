@@ -12,9 +12,12 @@ depends_on: [T-P6-488]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/test/intersection-narrows-a-field.test.ts"
   - "packages/front/test/intersection-in-every-order.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/panic-survivors/input.ts"
   - "packages/translate/test/intersection-in-every-order.test.ts"
   - "packages/translate/test/intersection-narrows-a-field.test.ts"
   - "packages/translate/test/fixtures/intersection-in-every-order/**"
