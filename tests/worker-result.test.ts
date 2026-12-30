@@ -172,7 +172,7 @@ describe("tsl-census.mjs --corpus generality", () => {
   type Answer = { readonly code: number; readonly stdout?: string; readonly stderr?: string }
 
   /** The real census of one library, whose commands are stand-ins with these answers. Without an answer the command must not run. */
-  async function generality(answers: { readonly extract: Answer; readonly verify?: Answer }) {
+  async function generality(answers: { readonly extract: Answer; readonly verify?: Answer; readonly compare?: Answer }) {
     const root = mkdtempSync(path.join(scratch, "generality-"))
     const write = (rel: string, text: string, mode?: number): void => {
       mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
@@ -194,11 +194,18 @@ if (command === "extract") {
   mkdirSync(out, { recursive: true })
   for (const [name, text] of Object.entries(${JSON.stringify(files)})) writeFileSync(out + "/" + name, text as string)
 }
+if (command === "verify" && code === 0) {
+  const workspace = args[args.indexOf("--workspace") + 1]!
+  mkdirSync(workspace + "/tsir", { recursive: true })
+  writeFileSync(workspace + "/tsir/manifest.json", '{ "refused": [], "typeSpans": [] }')
+  writeFileSync(args[args.indexOf("--report") + 1]!, '{ "declarations": [] }')
+}
 process.stdout.write(stdout)
 process.stderr.write(stderr)
 process.exitCode = code
 `,
     )
+    write("scripts/tsl-census-against-node.mjs", `const { code, stderr = "" } = ${JSON.stringify(answers.compare ?? null)}\nprocess.stderr.write(stderr)\nprocess.exitCode = code\n`)
     const said: string[] = []
     const spies = (["log", "error"] as const).map((way) => vi.spyOn(console, way).mockImplementation((line) => void said.push(String(line))))
     try {
@@ -214,6 +221,7 @@ process.exitCode = code
   it.each([
     ["extract", { extract: ENDED }],
     ["verify", { extract: { code: 0, stdout: EXTRACTED }, verify: ENDED }],
+    ["compared with Node", { extract: { code: 0, stdout: EXTRACTED }, verify: { code: 0 }, compare: ENDED }],
   ] as const)("a server that was ended under `%s` stops the census: the library, the cause, and no file", async (command, answers) => {
     const { code, said, row } = await generality(answers)
     expect([code, row], said).toEqual([1, null])
@@ -225,5 +233,36 @@ process.exitCode = code
     expect(refused.row, refused.said).toMatchObject({ name: LIBRARY, problem: "project refused by extract (exit 2)" })
     const unverified = await generality({ extract: { code: 0, stdout: EXTRACTED }, verify: { code: 2, stderr: "no lake" } })
     expect(unverified.row, unverified.said).toMatchObject({ name: LIBRARY, problem: null, declarations: 1, typeOnly: 1, tslC3: null })
+  })
+
+  // T-P6-671. The script is the real one; the comparison and the zones are stand-ins, and what each does goes by the zone of its process.
+  it.each<[string, string, string, number, string]>([
+    ["the server ends in the run in UTC", "throw new NoResult('ended')", "return RESULT", NO_RESULT_EXIT, "ended"],
+    ["the server ends in the run of a zone", "return RESULT", "throw new NoResult('ended')", NO_RESULT_EXIT, "in Europe/Paris: its TypeScript server ended before the work was done"],
+    ["the run of a zone is killed", "return RESULT", "process.kill(process.pid, 'SIGKILL'); await new Promise(() => setInterval(() => {}, 1000))", NO_RESULT_EXIT, "in Europe/Paris: ended by SIGKILL"],
+    ["any other error in UTC", "throw new Error('a defect')", "return RESULT", 1, "a defect"],
+    ["any other error in a zone", "return RESULT", "throw new Error('a defect')", 1, "in Europe/Paris: a defect"],
+    ["none", "return RESULT", "return RESULT", 0, ""],
+  ])("the exit code of the comparison with Node: %s", (_, utc, zone, expected, cause) => {
+    const root = mkdtempSync(path.join(scratch, "against-node-"))
+    const write = (rel: string, text: string): void => {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+      writeFileSync(path.join(root, rel), text)
+    }
+    for (const file of ["scripts/tsl-census-against-node.mjs", "scripts/lib/worker-result.mjs"]) cpSync(path.join(REPO, file), path.join(root, file))
+    write("package.json", '{ "type": "module" }')
+    write("packages/cli/src/pipeline/defects.ts", `export class NoResult extends Error {}\nexport const NO_RESULT_EXIT = ${NO_RESULT_EXIT}\n`)
+    write("packages/drt/src/index.ts", 'export const ZONE_ENV = "TSL_ZONE"\nexport const zoneOf = async (name: string) => ({ name, table: "0" })\n')
+    write("packages/cli/src/pipeline/against-node.ts", `import { NoResult } from "./defects.ts"
+const RESULT = { readsLocalTime: true, declarations: [], trouble: [] }
+export async function compareProjectWithNode() {
+  if (process.env.TZ === "UTC") { ${utc} } else { ${zone} }
+}
+void NoResult
+`)
+    const out = path.join(root, "out.json")
+    const run = runCommand(process.execPath, ["--experimental-strip-types", "--no-warnings", path.join(root, "scripts/tsl-census-against-node.mjs"), "tsconfig.json", out], { cwd: root, env: { ...process.env, TZ: "UTC" } })
+    expect([run.code, existsSync(out)], run.stderr).toEqual([expected, expected === 0])
+    expect(run.stderr).toContain(cause)
   })
 })

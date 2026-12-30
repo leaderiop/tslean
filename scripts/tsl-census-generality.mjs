@@ -107,7 +107,7 @@ function compareLibrary(repoRoot, name, project, scratch) {
     maxBuffer: 64 * 1024 * 1024,
     timeout: VERIFY_TIMEOUT_MS,
   })
-  requireEnded(run, `${name}, compared with Node`, VERIFY_TIMEOUT_MS)
+  requireResult(run, `${name}, compared with Node`, NO_RESULT_EXIT, VERIFY_TIMEOUT_MS)
   if (run.status === 0) return JSON.parse(fs.readFileSync(out, "utf8"))
   console.log(`  ${name}: the comparison with Node exited ${run.status}: ${(run.stderr ?? "").trim().slice(0, 400)}`)
   return null

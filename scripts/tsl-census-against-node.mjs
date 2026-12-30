@@ -6,6 +6,9 @@
  * (`zones`). A process of its own for each zone, which is the zone of the process on both sides (realm.8). Every run compares every
  * value: the sources of the libraries are pinned, so what changes is this repository, and a change of the front end, the translator, the
  * Lean library or the comparison can change any verdict. A stored result would need all of them in its key, and saves seconds.
+ *
+ * Exit codes: 0 a result, 1 none, 2 usage, {@link NO_RESULT_EXIT} none because the TypeScript server or the run of a zone was ended from
+ * outside, which says nothing of the library (T-P6-671).
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -13,7 +16,9 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { compareProjectWithNode } from "../packages/cli/src/pipeline/against-node.ts"
+import { NO_RESULT_EXIT, NoResult } from "../packages/cli/src/pipeline/defects.ts"
 import { ZONE_ENV, zoneOf } from "../packages/drt/src/index.ts"
+import { WorkerStopped, requireResult } from "./lib/worker-result.mjs"
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -44,14 +49,15 @@ try {
   for (const name of zoneName === "UTC" && result.readsLocalTime ? ZONES : []) {
     const part = path.join(work, "zone.json")
     const run = spawnSync(process.execPath, ["--experimental-strip-types", fileURLToPath(import.meta.url), tsconfig, part, name], { encoding: "utf8", env: { ...process.env, TZ: name, [ZONE_ENV]: (await zoneOf(name)).table }, maxBuffer: 64 * 1024 * 1024 })
-    if (run.status !== 0) throw new Error(`in ${name}: ${(run.stderr ?? "").trim() || `no result (${run.signal ?? run.status})`}`)
+    requireResult(run, `in ${name}`, NO_RESULT_EXIT)
+    if (run.status !== 0) throw new Error(`in ${name}: ${(run.stderr ?? "").trim() || `no result (${run.status})`}`)
     const { declarations, trouble } = JSON.parse(fs.readFileSync(part, "utf8"))
     zones.push({ name, declarations, trouble })
   }
   fs.writeFileSync(out, JSON.stringify({ ...result, zones }))
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
-  process.exitCode = 1
+  process.exitCode = error instanceof NoResult || error instanceof WorkerStopped ? NO_RESULT_EXIT : 1
 } finally {
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 }
