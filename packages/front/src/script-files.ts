@@ -185,11 +185,11 @@ class Harmless {
         return !NOT_HARMLESS.has(text) && this.#isKnown(certain(() => (isShorthand ? this.#adapter.shorthandValueSymbol(node.parent) : this.#adapter.symbolAt(node)))) && this.#hasKnownType(node)
       }
       case SyntaxKind.PropertyAccessExpression:
-        return this.#isKnownMember(seen(node).name!, () => this.#adapter.symbolAt(seen(node).name!)) && this.#hasKnownType(node)
+        return this.#isKnownMember(seen(node).name!, () => certain(() => this.#adapter.symbolAt(seen(node).name!))) && this.#hasKnownType(node)
       case SyntaxKind.ElementAccessExpression: {
         const { expression, argumentExpression } = node as unknown as Access
         const key = certain(() => this.#adapter.typeAt(argumentExpression!))
-        return ((key !== undefined && certain(() => this.#adapter.typeFacts(key)).has("numberLike")) || this.#isKnownMember(argumentExpression!, (name) => this.#memberOf(expression, name))) && this.#hasKnownType(node)
+        return ((key !== undefined && this.#adapter.typeFacts(key).has("numberLike")) || this.#isKnownMember(argumentExpression!, (name) => this.#memberOf(expression, name))) && this.#hasKnownType(node)
       }
       case SyntaxKind.BindingElement: {
         if (node.parent.kind !== SyntaxKind.ObjectBindingPattern) return true
@@ -206,7 +206,7 @@ class Harmless {
 
   #isKnownMember(key: Node, member: (name: string) => SymbolRef | undefined): boolean {
     const names = this.#namesOf(key)
-    return names.every((name) => name !== undefined && !NOT_HARMLESS.has(name) && this.#isKnown(certain(() => member(name))))
+    return names.every((name) => name !== undefined && !NOT_HARMLESS.has(name) && this.#isKnown(member(name)))
   }
   /** The texts that a key can have: a name has one, and another key those of its type. `undefined` for one that is not known. */
   #namesOf(key: Node): readonly (string | undefined)[] {
@@ -218,8 +218,8 @@ class Harmless {
     })
   }
   #memberOf(object: Node, name: string): SymbolRef | undefined {
-    const type = this.#adapter.typeAt(object)
-    return type === undefined ? undefined : this.#adapter.propertyNamed(this.#adapter.nonNullable(type) ?? type, name)
+    const type = certain(() => this.#adapter.typeAt(object))
+    return type === undefined ? undefined : certain(() => this.#adapter.propertyNamed(this.#adapter.nonNullable(type) ?? type, name))
   }
 
   /** The program or the language declares it, and a page does not. */
@@ -234,7 +234,7 @@ class Harmless {
     return type !== undefined && this.#isKnownType(type)
   }
   #isKnownType(type: TypeRef): boolean {
-    const facts = certain(() => this.#adapter.typeFacts(type))
+    const facts = this.#adapter.typeFacts(type)
     if (facts.has("union")) return certain(() => this.#adapter.unionParts(type)).every((part) => this.#isKnownType(part))
     if (facts.has("intersection")) return certain(() => this.#adapter.intersectionParts(type)).every((part) => this.#isKnownType(part))
     if (!facts.has("object")) return PRIMITIVE.some((fact) => facts.has(fact))

@@ -21,13 +21,17 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
   }, 300_000)
 
   // No target of the sweep: these questions are asked while the project is opened, so a panic refuses all of it.
-  it.skipIf(NARROWED)("no question on names that are declared twice lets a declaration through (T-P6-679)", async () => {
-    const target = { fixture: "panic-declared-twice" }
+  it.skipIf(NARROWED).each([
+    ["declared-twice", "sum"],
+    ["script-files", "both"],
+  ])("no question of %s.ts lets a declaration through (T-P6-679, T-P6-687)", async (file, extracted) => {
+    const target = { fixture: `panic-${file}` }
+    const input = `v:packages/front/test/fixtures/${target.fixture}/input.ts`
     const base = await run(target, undefined, true)
-    expect([base.threw, base.outcomes["v:packages/front/test/fixtures/panic-declared-twice/input.ts#sum"], base.outcomes["v:packages/front/test/fixtures/panic-declared-twice/input.ts#text"]]).toEqual([false, "extracted:", "refused:TSL-E214"])
-    const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith("src/declared-twice.ts:") ? [at] : []))
+    expect([base.threw, base.outcomes[`${input}#${extracted}`], base.outcomes[`${input}#text`]]).toEqual([false, "extracted:", "refused:TSL-E214"])
+    const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith(`src/${file}.ts:`) ? [at] : []))
     // Each question of the file is asked here, a new one too.
-    expect(new Set(asked.map((at) => consumerOf(base.keys[at]!)))).toEqual(new Set(sites().map(({ at }) => at).filter((at) => at.startsWith("src/declared-twice.ts:"))))
+    expect(new Set(asked.map((at) => consumerOf(base.keys[at]!)))).toEqual(new Set(sites().map(({ at }) => at).filter((at) => at.startsWith(`src/${file}.ts:`))))
     for (const at of asked) for (const recurs of [false, true]) {
       const { threw, error, outcomes } = await run(target, at, false, recurs)
       expect({ threw, error, outcomes }, `${base.keys[at]}, ${recurs ? "again and again" : "once"}`).toEqual({ threw: true, error: expect.stringContaining("the checker panicked on"), outcomes: {} })

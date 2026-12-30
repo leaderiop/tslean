@@ -555,14 +555,30 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/structural.ts|return refuse(\"TSL-E310\", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)": MESSAGE_ONLY,
 }
 
-const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The row \"no question on names that are declared twice lets a declaration through\" of `lower-panic-fixtures.test.ts` covers the seven places of the file, and it fails for a new question that `panic-declared-twice` does not reach (T-P6-679)"
+const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The rows \"no question of … lets a declaration through\" of `lower-panic-fixtures.test.ts` cover each place of the two files, and they fail for a new question that `panic-declared-twice` or `panic-script-files` does not reach (T-P6-679, T-P6-687)"
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 export const UNREACHED: Readonly<Record<string, string>> = {
   "src/lower/expr/member-sources.ts|if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError(\"baseConstraint\", true)": "asked only when the checker gives no constraint of a type parameter whose value is read by its iterator: such a value has one. `missing-answers.test.ts` loses the constraint there",
-  "src/script-files.ts|const symbols = certain(() => adapter.symbolsAt(uses))": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
-  "src/script-files.ts|const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(node.parent)) : symbols[index]": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
-  "src/script-files.ts|const declarations = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => DECLARES_VALUE.has(kind))": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
-  "src/script-files.ts|const fileOf = (declaration: Node): SourceFile => certain(() => adapter.sourceFileOf(declaration))!": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
+  "src/script-files.ts|const symbols = certain(() => adapter.symbolsAt(uses))": PROJECT_OPENS,
+  "src/script-files.ts|const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(node.parent)) : symbols[index]": PROJECT_OPENS,
+  "src/script-files.ts|const declarations = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => DECLARES_VALUE.has(kind))": PROJECT_OPENS,
+  "src/script-files.ts|const fileOf = (declaration: Node): SourceFile => certain(() => adapter.sourceFileOf(declaration))!": PROJECT_OPENS,
+  "src/script-files.ts|return text === \"const\" || (!NOT_HARMLESS.has(text!) && this.#isKnown(certain(() => this.#adapter.symbolAt(node))))": PROJECT_OPENS,
+  "src/script-files.ts|return !NOT_HARMLESS.has(text) && this.#isKnown(certain(() => (isShorthand ? this.#adapter.shorthandValueSymbol(node.parent) : this.#adapter.symbolAt(node)))) && this.#hasKnownType(node)": PROJECT_OPENS,
+  "src/script-files.ts|return this.#isKnownMember(seen(node).name!, () => certain(() => this.#adapter.symbolAt(seen(node).name!))) && this.#hasKnownType(node)": PROJECT_OPENS,
+  "src/script-files.ts|const key = certain(() => this.#adapter.typeAt(argumentExpression!))": PROJECT_OPENS,
+  "src/script-files.ts|const type = certain(() => this.#adapter.typeAt(key.kind === SyntaxKind.ComputedPropertyName ? (key as unknown as Access).expression : key))": PROJECT_OPENS,
+  "src/script-files.ts|return type === undefined ? [undefined] : certain(() => this.#adapter.unionParts(type)).map((part) => {": PROJECT_OPENS,
+  "src/script-files.ts|const value = certain(() => this.#adapter.literalValue(part))": PROJECT_OPENS,
+  "src/script-files.ts|const type = certain(() => this.#adapter.typeAt(object))": PROJECT_OPENS,
+  "src/script-files.ts|return type === undefined ? undefined : certain(() => this.#adapter.propertyNamed(this.#adapter.nonNullable(type) ?? type, name))": PROJECT_OPENS,
+  "src/script-files.ts|const declarations = certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(symbol)))": PROJECT_OPENS,
+  "src/script-files.ts|const pathOf = (declaration: Node): string => certain(() => this.#adapter.sourceFileOf(declaration))!.fileName": PROJECT_OPENS,
+  "src/script-files.ts|return !declarations.some((one) => isOfThePage(pathOf(one))) && declarations.some((one) => isOfTheLanguage(pathOf(one)) || (!certain(() => this.#adapter.sourceFileOf(one))!.isDeclarationFile && !isAmbient(one)))": PROJECT_OPENS,
+  "src/script-files.ts|const type = certain(() => this.#adapter.typeAt(node))": PROJECT_OPENS,
+  "src/script-files.ts|if (facts.has(\"union\")) return certain(() => this.#adapter.unionParts(type)).every((part) => this.#isKnownType(part))": PROJECT_OPENS,
+  "src/script-files.ts|if (facts.has(\"intersection\")) return certain(() => this.#adapter.intersectionParts(type)).every((part) => this.#isKnownType(part))": PROJECT_OPENS,
+  "src/script-files.ts|const symbol = certain(() => this.#adapter.typeSymbol(type))": PROJECT_OPENS,
   "src/declared-twice.ts|const [one, other] = certain(() => this.#adapter.typesAt([first, second]))": PROJECT_OPENS,
   "src/declared-twice.ts|const symbol = certain(() => this.#adapter.symbolAt(entry.node))": PROJECT_OPENS,
   "src/declared-twice.ts|const facts = symbol === undefined ? undefined : certain(() => this.#adapter.symbolFacts(this.#adapter.canonicalSymbol(symbol)))": PROJECT_OPENS,
