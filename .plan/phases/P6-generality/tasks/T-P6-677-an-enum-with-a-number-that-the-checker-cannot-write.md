@@ -3,7 +3,7 @@ id: T-P6-677
 title: "An enum of several members, one of them `1e999`, still counts as a change of some built-in object"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -42,9 +42,19 @@ The checker cannot write the type of a number that is no finite double. Since 7d
 4. A row for a mutant that lives on 7db2d8c4a: `partsOf` that answers only `number` and leaves out the other parts. `export const put = (o: 1e999 | typeof Math): void => { (o as any).abs = 1 }` tells the two apart: what reads `Math.abs` is refused, and with the mutant it is not.
 
 ## Acceptance criteria
-- [ ] Each form has the outcome that it has with `5`.
-- [ ] A mutant for each condition is killed.
+- [x] Each form has the outcome that it has with `5`.
+- [x] A mutant for each condition is killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T04:25Z · obj-O5 · claimed → review
+- **Did:** `Source.partsOf` asks the members of an enum one by one (`#partsWithEnum` in `built-in-source.ts`) where the kind of a literal is the enum, which holds the number again. `undefined` beside the enum stays a part; `null` is left out, for nobody asks for it. A tuple is known by the fact `tuple`: its elements are not asked, so one that the checker cannot write does no harm.
+- **Compared:** 76 programs with `5` and with `1e999` in the same place (enums with one, two, three members, with texts, merged, `const enum`, narrowed, as a key; tuples read, spread, destructured, as rest parameters; lists, maps, sets). Before, 21 of the first 40 differed; now six of all, and all six are the known limit.
+- **Known limit, on the safe side:** an enum with such a number beside another type than `undefined` and `null` (`E | boolean`, `E | typeof Math`, `E | F`). The checker names no part of such a union alone, so every reader of a built-in is refused, as before. A row holds it.
+- **The mutant that lived on 7db2d8c4a** (`only-number`) is killed by the row `1e999 | typeof Math`.
+- **Mutants:** nine by hand on the new code. The check that the type is an enum did nothing and is out; the others are killed. That `undefined` stays a part is tested on `Source` itself: a function with a numeric enum is refused anyway (TSL-E114), so no program shows it.
+- **Panic sweep:** the fixture has an enum with the number; `nonNullable` and `typeSymbol` are new pairs. The pairs `unionParts` of this fixture and `tupleElements` of `panic-classes` are gone, for no line of theirs is reached first there now.
+- **Checks** on the main of 04:48: `changed-built-in`, `missing-answers`, `same-node-guard` and the four `lower-panic` files, 7 files, 1569 of 1569; `record-tsir --check` clean (514 recordings).
+- **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
