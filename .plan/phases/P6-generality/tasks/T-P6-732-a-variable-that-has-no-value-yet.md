@@ -13,11 +13,15 @@ human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/unassigned-local.test.ts"
-  - "packages/translate/test/mutation-stmt-emission.test.ts"
+  - "packages/translate/test/fixtures/unassigned-local/**"
+  - "packages/translate/test/mutation-stmt-pure.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-732.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-732
 ---
 
 # T-P6-732 — A variable that has no value yet
