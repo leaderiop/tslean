@@ -151,6 +151,7 @@ export function endAtBoth(n: number): number {
   return endOfBoth(n) === null ? 7 : 8
 }
 
+// @ts-ignore TypeScript asks for a `return`; the value is `undefined` all the same.
 const emptyBody = (n: number): number | undefined => {}
 
 export function endOfEmptyBody(n: number): number {
