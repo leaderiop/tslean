@@ -15,7 +15,6 @@ import { children, isAssignmentTarget, outermost, placeOf, strip } from "./synta
  */
 
 interface View {
-  readonly name?: Node
   readonly text?: string
   readonly expression?: Node
   readonly operator?: SyntaxKind
@@ -60,8 +59,8 @@ function isWritten(node: Node): boolean {
   const at = outermost(node)
   const { parent } = at
   if (parent === undefined) return false
-  // `({ node } = …)`, and not `({ key: … } = …)`.
-  if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return viewOf(parent).name === node && isAssignmentTarget(parent)
+  // `({ node } = …)`. Of `({ x = node } = …)` too, for which `add` asks about `x`.
+  if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return isAssignmentTarget(parent)
   const { operator } = viewOf(parent)
   return operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken || parent.kind === SyntaxKind.DeleteExpression || isAssignmentTarget(at)
 }

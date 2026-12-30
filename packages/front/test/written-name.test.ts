@@ -68,7 +68,7 @@ const KINDS = {
 /** Each form of a write to `g`, and what Node gives for a function or a class. A write to a `const` throws. */
 const WRITES: Readonly<Record<string, readonly [string, string]>> = {
   "g = v": ["2", "g = V"], "(g) = v": ["2", ";(g) = V"], "(g as T) = v": ["2", ";(g as any) = V"], "g! = v": ["2", "g! = V"], "g &&= v": ["2", "g &&= V"], "g ??= v": ["1", "g ??= V"],
-  "g += v": ["TypeError", "g += V"], "g++": ["TypeError", "g++"], "--g": ["TypeError", "--g"], "a chain": ["2", "let z: any = 0\nz = g = V"], "in an expression": ["2", "void (g = V)"],
+  "g += v": ["TypeError", "g += V"], "g++": ["TypeError", "g++"], "--g": ["TypeError", "--g"], "(g)++": ["TypeError", ";(g)++"], "a chain": ["2", "let z: any = 0\nz = g = V"], "in an expression": ["2", "void (g = V)"],
   "[g] = v": ["2", ";[g] = [V]"], "[...g] = v": ["TypeError", ";[...g] = [V]"], "[g = v] = v": ["2", ";[g = V] = []"], "({ g } = v)": ["2", ";({ g } = { g: V })"], "({ k: g } = v)": ["2", ";({ k: g } = { k: V })"],
   "({ g = v } = v)": ["2", ";({ g = V } = {})"], "({ ...g } = v)": ["TypeError", ";({ ...g } = { a: 1 })"], "[{ k: [g] }] = v": ["2", ";[{ k: [g] }] = [{ k: [V] }]"],
   "for (g of v)": ["2", "for (g of [V]) {}"], "for (g in v)": ["TypeError", "for (g in { a: 1 }) {}"], "for ([g] of v)": ["2", "for ([g] of [[V]]) {}"], "delete g": ["SyntaxError", "delete g"],
@@ -87,24 +87,28 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "in a function of a function": row("1", `${G}export const o = () => (): void => { ${W} }${F}g()`),
   "in the function itself": row("1", `function g(): number { ${W}\nreturn 1 }${F}g()`),
   "in another file": row("1", `import { g } from "./lib.ts"${F}g()`, { ...LIB, "b.ts": `import { g } from "./lib.ts"\n${W}` }),
-  "in another file, by another name": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import { v as q } from "./lib.ts"\nq = 2' }),
+  "in another file, by another name": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import { v as q } from "./lib.ts"\nq = 2\nq = 3' }),
   "in another file, through a re-export": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "c.ts": 'export { v as r } from "./lib.ts"', "b.ts": 'import { r } from "./c.ts"\nr = 2' }),
   "of a function with overloads": row("2", `function g(x: number): number\nfunction g(x: string): number\nfunction g(x: unknown): number { return 1 }\n${W}${F}g(1)`),
   "of a generic function": row("2", `function g<T>(x: T): T { return x }\n${W}${F}g(1)`),
   "of a function that is the default export": row("2", `export default ${G}${W}${F}g()`),
   "by the text of `eval`": row("2", `${G}eval("g = () => 2")${F}g()`),
   "of a class, by the text of `eval`": row("2", `class K { static m(): number { return 1 } }\n;(eval as any)("K = class { static m() { return 2 } }")${F}K.m()`),
+  "by the text of a second `eval`": row("2", `${G}eval("1")\neval("g = () => 2")${F}g()`),
   "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),
 }
 /** A name that the function itself declares: the refusal is at its declaration. */
 const LOCAL: Readonly<Record<string, Row>> = Object.fromEntries(Object.entries({
   "a = 2": ["TypeError", "const a: number = 1\na = 2\nreturn a"], "a++": ["TypeError", "const a: number = 1\na++\nreturn a"], "a += 2": ["TypeError", "const a: number = 1\na += 2\nreturn a"],
   "in a function of it": ["1", "const a: number = 1\nconst c = (): void => { a = 2 }\nreturn a"], "of a `for`": ["TypeError", "let t = 0\nfor (const x of [1, 2]) { x = 5\nt += x }\nreturn t"],
-  "of a pattern": ["TypeError", "const { a } = { a: 1 }\na = 2\nreturn a"],
+  "of a pattern": ["TypeError", "const { a } = { a: 1 }\na = 2\nreturn a"], "of a pattern of a list": ["TypeError", "const [a] = [1]\na = 2\nreturn a"],
 }).map(([name, [node, body]]) => [name, row(node!, `${F}{\n${body}\n}`)]))
 const EXTRACTED: Readonly<Record<string, Row>> = {
   "no write": row("1", `${G}${F}g()`),
   "a key of that name": row("1", `${G}let z = 0\n;({ g: z } = { g: 2 })${F}g()`),
+  "a value for a key": row("1", `${G}export const h = (): unknown => { const o = { g }\nreturn o }${F}g()`),
+  "a value in a pattern that is written": row("1", `const g: number = 1\nlet z: number | undefined = 0\n;({ z = g } = {})${F}g`),
+  "a `let` of a loop": row("10", `${F}{\nlet t = 0\nfor (let x of [1, 2]) { x = 5\nt += x }\nreturn t }`),
   "a local of that name": row("1", `${G}export const h = (): number => { let g = 1\ng = 2\nreturn g }${F}g()`),
   "a `const` beside `eval`": row("1", `const g: number = 1\nexport const w = (): void => { eval("g = 2") }${F}g`),
   "a method with the name `eval`": row("1", `${G}export const w = (h: { eval(s: string): void }): void => { h.eval("g = 2") }${F}g()`),
@@ -113,6 +117,7 @@ const EXTRACTED: Readonly<Record<string, Row>> = {
   "a write through the object of the module": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import * as L from "./lib.ts"\nL.v = 2' }),
   "a local `let`": row("2", `${F}{\nlet a = 1\na = 2\nreturn a }`),
   "a local `let` of a pattern": row("2", `${F}{\nlet { a } = { a: 1 }\na = 2\nreturn a }`),
+  "a local `let` of a pattern of a list": row("2", `${F}{\nlet [a] = [1]\na = 2\nreturn a }`),
   "a parameter": row("2", `const h = (a: number): number => { a = a + 1\nreturn a }${F}h(1)`),
   "a parameter of a pattern": row("2", `const h = ({ a }: { a: number }): number => { a = a + 1\nreturn a }${F}h({ a: 1 })`),
 }
@@ -127,8 +132,10 @@ describe("a name that the program writes", async () => {
     expect(outcome(i)).toBe(name in LOCAL ? "TSL-E253" : "TSL-E217")
     expect(reason(i)).toMatch(name in LOCAL ? /: the `const` is written at r\d+\/a\.ts:\d+:\d+, and JavaScript throws there$/ : /: the (?:function|class|constant) `\w+` is written at r\d+\/\w+\.ts:\d+:\d+, and a reader gets what is there then$/m)
   })
-  it("says where the write is", () => {
+  it("says where the first write is", () => {
     const i = names.indexOf("in another file, by another name")
     expect(reason(i)).toContain(`: the constant \`v\` is written at r${i}/b.ts:4:1, and a reader gets what is there then`)
+    const second = names.indexOf("by the text of a second `eval`")
+    expect(reason(second)).toContain(`is written at r${second}/a.ts:4:1, `)
   })
 })
