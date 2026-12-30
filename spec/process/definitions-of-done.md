@@ -117,7 +117,7 @@ Reserved numbers were re-pointed by T-M0-16 (original reservations 8--13+, 17 pr
 - [ ] A new design choice with a real alternative has an ADR; narrowing recorded in both ADRs' Status and `decisions/index.yaml`.
 - [ ] New identifiers appear in `spec/traceability.md` and the directory `index.yaml`.
 - [ ] New user-visible behaviour has a Gherkin scenario tagged `@REQ-EL-NNN` with the five anchors (EL-COUNCIL-04-BDD §3).
-- [ ] New/changed fixtures are listed in `fixtures/README.md` (provenance table, both directions).
+- [ ] New/changed fixtures have their file in `fixtures/provenance/` (both directions).
 - [ ] PR flags set where applicable: specification / contract / proof / generated-model changed (PRD §115).
 - [ ] A normative spec edit carries a `CCR-EL-NNN` register row (DoD 4 enforces the citation).
 

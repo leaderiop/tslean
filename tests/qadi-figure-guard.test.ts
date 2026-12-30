@@ -11,7 +11,7 @@ const read = (file: string): string => readFileSync(join(REPO, file), "utf8")
 const committed = JSON.parse(read(FIGURE_FILE))
 
 /** What a reader takes for the present state. Reports, evidence, task files, research and change records are dated: they stay as they were. */
-const LIVE = ["README.md", ".github", "docs", ":(glob)packages/*/README.md", "fixtures/README.md", "spec", ":(glob).plan/*.md", ":!spec/changes", ":!spec/CHANGES.md", ":!spec/README.md"]
+const LIVE = ["README.md", ".github", "docs", ":(glob)packages/*/README.md", "fixtures/README.md", "fixtures/provenance", "spec", ":(glob).plan/*.md", ":!spec/changes", ":!spec/CHANGES.md", ":!spec/README.md"]
 
 /** The numbers of the past that a live document names, as such. An entry goes with its number. */
 const DATED: Record<string, { figures: string[]; why: string }> = {

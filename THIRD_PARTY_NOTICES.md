@@ -4,7 +4,7 @@ Vendored upstream sources under `fixtures/generality/` (T-P6-01, H-4;
 T-P6-01b, H-14, D-13). Each
 tree is pinned by commit SHA and a content checksum (the tarball sha256, or
 the kept-tree sha256 for the denoland/std monorepo subtree) in
-`scripts/fetch-generality.sh`; provenance rows live in `fixtures/README.md`.
+`scripts/fetch-generality.sh`; provenance rows live in `fixtures/provenance/`.
 The upstream license files are kept verbatim inside each vendored tree; the
 notices below are reproduced for the repository root record.
 
