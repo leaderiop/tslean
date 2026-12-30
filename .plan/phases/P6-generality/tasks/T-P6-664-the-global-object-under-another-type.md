@@ -3,7 +3,7 @@ id: T-P6-664
 title: "The global object and a `constructor` under another type can hold a function that gives a base"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T22:23:50Z
 size: S
@@ -72,3 +72,16 @@ What other entries say, looked up in the first and the third program for `f = (p
 - **Regenerated artifacts:** none by this task yet; the recordings are looked at after the big stack has landed.
 - **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
 - **Stands on:** the big stack, 00295a3c6.
+
+### 2026-12-30T01:02Z · obj-O1-rev-430 · review → done (head 54f1f4546)
+- **Did:** read the four commits and approved them.
+- **Acceptance:** criteria 1 to 5 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **Tree:** head 54f1f4546, base 00295a3c6 (the big stack).
+- **Probes:** 42 programs of mine, each with twelve uses of a changed built-in, held against what Node answers: the cast global object in a variable, a pattern, a list, a conditional, an interface that extends `typeof globalThis`; `constructor` optional, cast, under a constant key, in a tuple, out of `super`; `Reflect`, `Object.assign`, `defineProperty`; class instances only made. The two that stay silent are both the limit that §10 names, a `constructor` under a key that nobody knows. One was no program for Node (an `enum`). The output is the same on d46bfdc07 and on this head.
+- **Mutants:** none by me on this head.
+- **Commands:** on 54f1f4546 seven files, `changed-built-in`, `program-config`, `same-node-guard`, `source-rows-guard`, `builtin-facts-guard`, `import-layers-translate`, `translate-front-free-guard`: 1096 tests, green. The static steps of the gate passed (partial run, exit 3).
+- **By the author, not repeated by me:** 27 hand mutants, all killed; the price on the eight projects; the 28 files with 2008 tests, on 4b43bc26a.
+- **Not run by me:** whole suites; the recordings, which the author looks at after the big stack has landed.
+- **Limits:** the one above; `(this.constructor as typeof C).create(x)` has the entry without need where a built-in object is changed.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 54f1f4546, and a move of it whose range-diff shows only "=".
