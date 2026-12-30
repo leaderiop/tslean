@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
 /** T-P6-458: recursive types that several modules declare alike are one Lean type, whatever they are called and whatever a module imports
@@ -28,8 +29,7 @@ describe("equal recursive types of several modules (T-P6-458)", () => {
     expect(ran).toHaveLength(17)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
-    expect(wrong.status).not.toBe(0)
-    expect(wrong.output.match(/error/g)).toHaveLength(1)
+    expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
   it("equal types abbreviate one declaration, under the name each module gives them; one that differs in a literal does not", async () => {
