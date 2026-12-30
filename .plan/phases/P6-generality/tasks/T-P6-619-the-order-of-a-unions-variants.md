@@ -3,7 +3,7 @@ id: T-P6-619
 title: "The order of a union's variants does not depend on the order in which the checker is asked"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T22:47Z
 size: M
@@ -72,3 +72,16 @@ The product asks in one fixed order today, so its results are stable. Two things
 
 ### 2026-12-30T00:05Z · obj-O6 · note
 - The gate group `source-rows` was red on b917797e6: `program-config.test.ts` allows no `skipLibCheck` in a program that a test of the front end writes. The option is taken out; the rows give the same.
+
+### 2026-12-30T00:14Z · obj-O1-rev-430 · review → done (head a8c0237ff)
+- **Did:** read the whole change (rows in `packages/front/test/order-of-questions.test.ts`; no product code) and approved it. The new row lost `skipLibCheck` after my review of b917797e6; that one word is the only change of code since.
+- **Acceptance:** criteria 1 to 3 hold. Deviation 1 (members of a schema stand by name, as EL-COMP-018 says, and not as in the call) is accepted: the order does not depend on the questions. `pnpm check` stays unticked. Whole suites: in the gate; the change is one test file, no verdict, entry or refusal changes.
+- **Tree:** head a8c0237ff, base 79867b4c1.
+- **Probes:** 17 unions of my own (written, from a schema, written by nothing, nested, generic), each extracted in two orders: the same bytes. Run on b917797e6, whose product code is the same.
+- **Mutants:** none by me; three by the author.
+- **Commands:** on a8c0237ff `npx vitest run` over `order-of-questions`, `program-config`, `builtin-facts-guard`, `source-rows-guard`: 4 files, 139 tests, green. The static steps of the gate, 17 of 17 ok (partial run, exit 3).
+- **By the author, not repeated by me:** 736 programs of the repository in two orders, the three mutants, the gate groups source-rows, static-steps, source-readers and guards.
+- **Not run by me:** whole suites.
+- **Limits:** `no-prototype-deep` is not compared, its output is too large.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a8c0237ff, and a move of it whose range-diff shows only "=".
