@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/test/verify-shipped-build.test.ts"
   - "packages/cli/test/verify-interrupt.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/cli/src/lean/adapter.ts"
