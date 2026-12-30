@@ -116,3 +116,5 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
 - **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
 - **Valid for:** f4a95fe52, and a move of it whose range-diff shows only "=" outside of generated files.
+
+**Landing, 2026-12-30 (place 2):** four recordings in `packages/translate/test/recorded/` are made again on the join of the round: three have the new text of the notes of this task, and one that no program asks for any more is gone. Generated files alone; the reviewed sources are the same.
