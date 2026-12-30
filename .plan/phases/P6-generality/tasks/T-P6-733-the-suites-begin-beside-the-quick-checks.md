@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "scripts/gate.mjs"
   - "tests/gate-stages.test.ts"
+  - "scripts/lib/check-slots.mjs"
+  - "tests/heavy-guards.test.ts"
+  - "tests/support/gate-world.ts"
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
