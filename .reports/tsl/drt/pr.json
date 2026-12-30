@@ -224,18 +224,18 @@
     "compared": 229,
     "functions": 229,
     "cases": 44407,
-    "agree": 40995,
-    "ok": 39454,
+    "agree": 41002,
+    "ok": 39461,
     "throw": 1541,
-    "outOfModel": 3412,
+    "outOfModel": 3405,
     "outside": {
       "fail:nonIntegral": 2466,
       "fail:unsafeNumber": 727,
-      "fail:unsupported": 219
+      "fail:unsupported": 212
     },
     "situations": {
       "aliases": {
-        "cases": 2914,
+        "cases": 2912,
         "outside": 212
       },
       "callback": {
@@ -259,7 +259,7 @@
         "outside": 0
       },
       "fraction": {
-        "cases": 5490,
+        "cases": 5492,
         "outside": 2198
       },
       "key-order": {
@@ -267,7 +267,7 @@
         "outside": 605
       },
       "negative-zero": {
-        "cases": 606,
+        "cases": 605,
         "outside": 45
       },
       "subnormal": {
@@ -275,12 +275,12 @@
         "outside": 393
       },
       "undefined-key": {
-        "cases": 2157,
+        "cases": 2158,
         "outside": 140
       },
       "unsafe-integer": {
-        "cases": 4136,
-        "outside": 824
+        "cases": 4140,
+        "outside": 823
       },
       "untagged-union": {
         "cases": 0,
@@ -4537,23 +4537,23 @@
       "key": "v:apps/unknown-questions.ts#anyValue",
       "seed": 2048090928,
       "cases": 200,
-      "distinctInputs": 198,
-      "ok": 135,
+      "distinctInputs": 199,
+      "ok": 142,
       "throw": 0,
-      "outOfModel": 65,
+      "outOfModel": 58,
       "outside": {
-        "fail:unsupported": 65
+        "fail:unsupported": 58
       },
-      "outOfModelRatio": 0.325,
+      "outOfModelRatio": 0.29,
       "divergences": 0,
       "harness": 0,
       "situations": {
         "aliases": {
-          "cases": 6,
+          "cases": 4,
           "outside": 1
         },
         "fraction": {
-          "cases": 24,
+          "cases": 25,
           "outside": 7
         },
         "negative-zero": {
@@ -4565,8 +4565,8 @@
           "outside": 6
         },
         "unsafe-integer": {
-          "cases": 15,
-          "outside": 4
+          "cases": 17,
+          "outside": 3
         }
       }
     },
@@ -4814,7 +4814,7 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 23,
+          "cases": 24,
           "outside": 0
         },
         "unsafe-integer": {
@@ -5235,11 +5235,11 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 14,
+          "cases": 13,
           "outside": 0
         },
         "unsafe-integer": {
-          "cases": 18,
+          "cases": 19,
           "outside": 0
         }
       }
@@ -5969,7 +5969,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 1,
           "outside": 0
         },
         "undefined-key": {
@@ -5977,7 +5977,7 @@
           "outside": 0
         },
         "unsafe-integer": {
-          "cases": 19,
+          "cases": 20,
           "outside": 0
         }
       }
@@ -6025,7 +6025,7 @@
       "key": "v:apps/unknown-questions.ts#ownsKey",
       "seed": 1457895024,
       "cases": 200,
-      "distinctInputs": 200,
+      "distinctInputs": 199,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -6039,7 +6039,7 @@
           "outside": 0
         },
         "fraction": {
-          "cases": 21,
+          "cases": 22,
           "outside": 0
         },
         "negative-zero": {
@@ -6051,7 +6051,7 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 16,
+          "cases": 17,
           "outside": 0
         },
         "unsafe-integer": {

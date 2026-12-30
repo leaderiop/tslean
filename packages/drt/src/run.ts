@@ -1,5 +1,5 @@
 import { fitted, idModule, isUnknownType, programTypeTable, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
-import { builtinRef } from "@ts-lean/tsir/builtins"
+import { GLOBAL_OWNER, builtinRef } from "@ts-lean/tsir/builtins"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -346,8 +346,12 @@ function askedTogether(mod: TsirModule, fields: ReadonlyMap<string, PoolSets>): 
   return [...found.values()]
 }
 
-/** What asks whether a number is finite, NaN or an integer. */
-const ASKS_FINITE: ReadonlySet<string | undefined> = new Set(["isFinite", "isNaN", "isInteger", "isSafeInteger"])
+/** Whether `node` is a call of a static of `Number`, or of a global function, that answers yes or no of a number: is it finite, `NaN`, an integer? */
+function asksOfNumber(node: Readonly<Record<string, unknown>>): boolean {
+  if (node["k"] !== "libCall" || (node["type"] as TsirType | undefined)?.k !== "bool") return false
+  const called = builtinRef(String(node["model"]))
+  return (called?.owner === "Number" || called?.owner === GLOBAL_OWNER) && (node["args"] as readonly { readonly type?: TsirType }[])[0]?.type?.k === "num"
+}
 
 /** The directed pools of a module (T-P4-07): for every comparison of a
  * record field or a parameter with a literal (`self.tag === "compare"`,
@@ -426,7 +430,7 @@ export function literalPools(mod: TsirModule, types: TypeTable = programTypeTabl
   })
   let asksFinite = false
   forEachNode(mod.functions, (o) => {
-    if (o["k"] === "libCall" && ASKS_FINITE.has(builtinRef(String(o["model"]))?.member)) asksFinite = true
+    if (asksOfNumber(o)) asksFinite = true
   })
   const directed = directedPools(mod, types)
   const together = askedTogether(mod, directed.fields)

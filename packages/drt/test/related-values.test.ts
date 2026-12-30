@@ -91,11 +91,16 @@ describe("one number that is not finite beside the others", () => {
     expect(correlateAsked([1, 2], [NUM, NUM], codec, asked(1), {})).toEqual([1, 2])
     expect(correlateAsked([1], [NUM], codec, asked(0), { asksFinite: true })).toEqual([1])
   })
-  it.each(["NumberConstructor#isFinite", "NumberConstructor#isNaN", "NumberConstructor#isInteger", "NumberConstructor#isSafeInteger"])("%s asks for it", (member) => {
-    expect(literalPools(moduleOf([{ k: "return", value: lib(`lib:es/${member}`, v("p0")) }])).asksFinite).toBe(true)
+  const asksIt = (model: string, type: TsirType, arg: TsirType = NUM): boolean | undefined =>
+    literalPools(moduleOf([{ k: "return", value: { ...lib(`lib:es/${model}`, { ...v("p0"), type: arg }), type } }], [], [arg])).asksFinite
+  const BOOL: TsirType = { k: "bool" }
+  it.each(["NumberConstructor#isFinite", "NumberConstructor#isNaN", "NumberConstructor#isInteger", "NumberConstructor#isSafeInteger", "globalThis#isNaN", "globalThis#isFinite"])("%s asks for it", (model) => {
+    expect(asksIt(model, BOOL)).toBe(true)
   })
-  it("Math.abs does not", () => {
-    expect(literalPools(moduleOf([{ k: "return", value: lib("lib:es/Math#abs", v("p0")) }])).asksFinite).toBeUndefined()
+  it("a member that answers with a number, one of another object, and a question about a text do not", () => {
+    expect(asksIt("NumberConstructor#parseInt", NUM)).toBeUndefined()
+    expect(asksIt("Array#prototype.includes", BOOL)).toBeUndefined()
+    expect(asksIt("NumberConstructor#isFinite", BOOL, STR)).toBeUndefined()
   })
 })
 
@@ -124,6 +129,7 @@ describe("the texts of a string that is read as JSON", () => {
   })
   it("a string that no parameter is has none", () => {
     expect(literalPools(moduleOf([{ k: "return", value: { ...lib("lib:es/JSON#parse", v("other")), type: UNKNOWN_TYPE } }])).params).toEqual({})
+    expect(literalPools(moduleOf([{ k: "return", value: { ...lib("lib:es/JSON#stringify", v("p0")), type: STR } }])).params).toEqual({})
   })
   it("are drawn as often as said, and random texts too", () => {
     const fn = { key: "v:p.ts#f", module: "p.ts", params: [STR] } as unknown as DrtFunction
