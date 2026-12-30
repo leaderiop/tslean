@@ -1016,7 +1016,13 @@ for a function that tells two of them apart breaks the claim: `f(ab()) === f(ba(
 is never `false` in Lean, and is `false` in Node for an `f` that reads the order of
 the keys. `MERGED_VALUES` (`packages/tsir/src/merged-values.ts`) is the one list
 (T-P6-694), and each entry is run in Node and in Lean. The list comes from a search
-and is no proof that the model merges nothing else. The entries:
+and is no proof that the model merges nothing else. Two merged values are known and
+not yet in the list; T-P6-680 adds them: how often a function that the program hands
+over calls another one (`(k) => k(1)` and a function that calls `k(1)` twice and
+gives the second answer), and how often and in which order it reads what it is
+given, which a getter sees. A claim that two such functions are the same for an `f`
+from outside can be false in Node, and the text of the entry does not say so. The
+entries:
 
 | The call | Entry |
 | --- | --- |
