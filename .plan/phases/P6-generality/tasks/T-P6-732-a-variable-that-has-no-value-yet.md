@@ -12,6 +12,11 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/block-end.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/effect.ts"
+  - "packages/translate/src/expr/call.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/test/unassigned-local.test.ts"
   - "packages/translate/test/fixtures/unassigned-local/**"
   - "packages/translate/test/mutation-stmt-pure.test.ts"
