@@ -597,6 +597,7 @@ export const SPAWNING_TESTS = [
   "tests/ts-canary-modules-guard.test.ts",
   "tests/ts-canary.test.ts",
   "tests/nightly-workflow.test.ts",
+  "tests/old-compiled.test.ts",
   "tests/pipe-11-drt-build.test.ts",
   "tests/pipe-11-lean-run.test.ts",
   "tests/pipe-12-lean-scripts.test.ts",
