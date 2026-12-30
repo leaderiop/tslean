@@ -3,7 +3,7 @@ id: T-P6-693
 title: "The kept output of a test file that was red alone says how its process ended"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:37Z
 size: S
@@ -42,9 +42,19 @@ What ended it is not known. The journal has no process ended for memory and no c
 3. The verdict stays as it is: a run without its counts is red.
 
 ## Acceptance criteria
-- [ ] A row for each: a failed test, an exit code without the counts, and a signal; each is red without the change
-- [ ] A run that broke off is still red
+- [x] A row for each: a failed test, an exit code without the counts, and a signal; each is red without the change
+- [x] A run that broke off is still red
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T11:52Z · obj-O7-rev-421 · claimed → review, on top of T-P6-684 (1b60b5c71)
+- Did: `measure` and `measureInView` hand on how the red run ended (`endingOf` in `scripts/lib/test-record.mjs`): the exit code, or the signal by its name. `keepRedOutput` writes it as the fourth line of the head, "end of the run: …".
+- Without the line of counts the head and the line in the log say "signal SIGKILL, BROKE OFF before its totals: no test is named as failed", and then the first two errors of the output, if it has any. Before, the log showed a line of a test that had passed.
+- A run without the tracer gave 128 for every signal. `finished` gives 128 and the number of the signal now, as the tracer does. A run that the limit or an interrupt ended keeps 128.
+- The verdict is as before: a run without its counts is red.
+- Limit: a program that ends itself with a code above 128 cannot be told from one that a signal ended.
+- Acceptance: `test-record`, `test-reuse` and `declared-inputs` whole, 358 of 358 on 041c83a7c; after that only two rows of `declared-inputs` got more to compare, and they are green. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-rows`, `documents` green. `source-readers` and `test-lists` are red as on the base (T-P6-521, T-P6-554; see the handoff of T-P6-684). Not run: `pnpm check`, the other suites.
+- Probes: seven hand mutants, all red. One lived at first (the second run in a view); a row for it is there.
+- Next: `test-record.mjs` is in the key of every record, so this lands together with T-P6-684.

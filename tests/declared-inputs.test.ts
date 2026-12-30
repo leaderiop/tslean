@@ -19,6 +19,8 @@ const only = (file: string) => (each: string) => each === file
 const at = (file: string, how: object) => ({ select: only(file), declared: { [file]: how } }) as never
 /** Node reads the first one for every module. */
 const list = (...reads: string[]) => ({ reads: ["package.json", ...reads] })
+/** The one output of a red run that is kept. */
+const kept = () => readFileSync(path.join(redOutputsOf(store), readdirSync(redOutputsOf(store))[0]!), "utf8")
 const GREEN = { green: true, counts: { passed: 1, failed: 0, skipped: 0 } }
 
 describe("the declarations", () => {
@@ -189,8 +191,7 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     const reuse = await start(short)
     expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
     expect(out.join("\n")).toContain("with every file outside its declared list spoiled")
-    const [name] = readdirSync(redOutputsOf(store))
-    expect(readFileSync(path.join(redOutputsOf(store), name!), "utf8"), "how it ended (T-P6-693)").toContain("\nend of the run: exit code 1\n")
+    expect(kept(), "how it ended (T-P6-693)").toContain("\nend of the run: exit code 1\n")
     expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("scripts/lib/declared-inputs.mjs") })
     expect(shape(await start(short))).toEqual({ vitest: [DATA], reused: [], alone: [] })
@@ -209,6 +210,7 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     test(DATA, `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`)
     commit("2")
     expect(shape(await start(at(DATA, list("packages/p/src/")))).vitest).toEqual([DATA])
+    expect(kept(), "of the second run, where the file is gone").toContain("\nend of the run: exit code 1\n")
     expect(shape(await start(at(DATA, list(`${FIXTURES}in.json`)))).alone).toEqual([DATA])
   })
 
@@ -219,6 +221,7 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     const log = out.join("\n")
     expect(log).toMatch(new RegExp(` × \\|unit\\| ${DATA} RED after \\d+ms alone, its output is in [^:]+: ${DATA} LEFT ALIVE 1 process`))
     expect(log).toContain("sleep 61")
+    expect(kept(), "its test passed").toContain("\nend of the run: exit code 0\n")
     expect(log).not.toContain("red without the files outside its declared list")
   })
 
