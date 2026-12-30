@@ -1,0 +1,56 @@
+---
+id: T-P6-719
+title: "The script tests of a landing run eight at a time"
+phase: P6
+lane: process
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T18:20Z
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "scripts/run-check.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-guards.test.ts"
+  - "tests/gate-table.test.ts"
+  - "tests/gate.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-719 — Eight places for the script tests of a landing
+
+> **Filed 2026-12-30T18:20Z under PROTOCOL §16** (O7) from the study of script-tests that the coordinator ordered.
+
+## Goal
+The suite `script-tests` of a landing uses the memory and the cores that it may have, as front, cli, translate and drt do since T-P6-703.
+
+## Why
+Measured in the gate of landing place 1 of 2026-12-30 (7a25e493d; every file ran, as the settings had changed): 1,747 s on the clock, 4,640 s of processor time, 7.8 of 40 GiB of memory. It is the longest suite of that gate.
+
+- 173 test files run alone, four at a time. For the first 580 s these are the same four: test-reuse, kept-results, declared-inputs, test-record.
+- The files hold a place for 6,912 s in all. The runs that the output names take 4,963 s of that. 1,872 s are second runs of thirteen files whose inputs are declared by hand (`reads` in `scripts/lib/declared-inputs.mjs`), which the output does not show.
+- From these times, longest first, one can work out the clock. With four places it gives 1,728 s, so it fits.
+
+| | Clock, worked out |
+|---|---|
+| Four places, as now | 1,728 s |
+| Eight places | 865 s |
+| Eight places, and the second runs not in the landing | 631 s |
+
+Not in the sum: with more at a time each file can take longer on a busy machine.
+
+## Scope
+1. In a landing `run-check.mjs --tests-only` runs eight test files at a time. A run by hand and the full check stay as they are.
+2. The memory of each file is known (T-P6-587) and keeps the large ones apart; that stays.
+3. Tests that watch processes, load or memory are the ones that could be red with more beside them: run the whole suite so once before it lands.
+
+## Acceptance criteria
+- [ ] A row: a landing gets eight places, a run by hand four.
+- [ ] One whole run with eight places is green, with its clock, processor time and memory beside the numbers above.
