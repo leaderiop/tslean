@@ -86,7 +86,7 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - `touches`: one table of the assumption families, read by the report check and by the test; the files that hold the texts; `spec/README.md` was wrong and is the CCR file now.
 
 ### 2026-12-30T01:06Z · obj-O9 · in-progress → review
-- Head: 593cde2a1 on `tsl/T-P6-311`, five commits on T-P6-554's a84ff84f1. CCR-EL-649.
+- Head: 593cde2a1 on `tsl/T-P6-311`, four commits on T-P6-554's a84ff84f1. CCR-EL-649.
 - **One table**, `packages/cli/src/assumption-families.ts`: every family of ids that a report can hold. The report reads from it to whom an entry belongs, and `validateReport` refuses an id of no family. `assumption-texts.test.ts` goes over the same table, so a family without a row, or without a reason why no program makes its text false, turns it red.
 - **A row for each family**: a program for which the text is false and the claim breaks, with Node's answer, and why the text is false of it.
 - **Texts that a program can break now**: `as`, `!` and `@ts-ignore` say what is assumed. For `@ts-ignore` the program is an import of a name that the other file does not export: Node loads nothing.
