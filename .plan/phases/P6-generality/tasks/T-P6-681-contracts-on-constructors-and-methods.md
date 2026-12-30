@@ -3,7 +3,7 @@ id: T-P6-681
 title: "`//@ requires` and `//@ ensures` on a constructor or a method are read"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T02:42Z
 size: L
@@ -66,9 +66,22 @@ The front end says `TSL-E261` ("no declaration follows") for it: `annotatedFunct
 5. `TSL-E261` stays for a block above a member that is not in the program.
 
 ## Acceptance criteria
-- [ ] The rows of 1, in the front end and in `analyze` (corrected 2026-12-30 by obj-O6: the Lean text has the contract of no function, so there is nothing of a member's to show there; only `analyze` reads `specs` for a claim)
-- [ ] With `requires n >= 1` a false claim is REFUTED by an object that a permitted call makes, and by no other
+- [x] The rows of 1, in the front end and in `analyze` (corrected 2026-12-30 by obj-O6: the Lean text has the contract of no function, so there is nothing of a member's to show there; only `analyze` reads `specs` for a claim)
+- [x] With `requires n >= 1` a false claim is REFUTED by an object that a permitted call makes, and by no other
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T11:50Z · obj-O6 · claimed → review
+- Did: a `//@` block is attached by what the syntax tree has there (`annotation-places.ts`, in the place of the finder of T-P6-654, whose rows stay), so the contracts of a constructor, a method, a static method and an accessor are read, over the parameters of the source and `__result`; a comment between a contract and its function does not matter. A block above anything else is refused by the name of what stands there (`TSL-E261`), and so are the two forms that were ignored without a word: a contract behind code on its line, and one in `/*@ … */`. `analyze` makes an object only by a call that the `requires` of the constructor or the static method allows, and tries the numbers of the `requires`. A function that an unread `requires` can be meant for is not replayed and makes no object. EL-COMP-010 §7, EL-COMP-008 `TSL-E261`, EL-COMP-007 §6, `docs/cli.md`, CCR-EL-681.
+- Acceptance: on ce4cb7f04, the same code on 0cf157f57: 18 test files, 1347 passed, exit 0 (`member-specs`, the `declared-values` of front, smt and cli, `specs`, `specs-wiring`, `mutation-specs-effects-specs`, `comments-and-checker-panic`, `ownership-exact`, `specification-text`, `alias-chains`, `missing-answers`, `lower-panic` and `lower-panic-fixtures` whole, `reify`, `analyze-class-objects`, `replay-target`, `unread-annotations`). Gate groups `static-steps`, `guards` and `source-rows` green; `source-readers` red by two rows on files of T-P6-521 alone, which stands below in cb79e8962 and is out of the round. On 4f463b4af, the round without it (9687bcb3c, no conflict): the type check and all four groups are green. `node scripts/record-tsir.mjs --check`: one problem, the unused recording ce6683f3 of T-P6-521.
+- Tree: 3d6cece42e81aec10825815a0a7df9c63142431e; on 3ea546aba (T-P6-678, done)
+- Baseline-only: no
+- Probes: 22 mutants on ce4cb7f04, all killed: 19 of the front end (`member-specs.test.ts`, `declared-values.test.ts`), 3 of `class-objects.ts` (`analyze-declared-values.test.ts`). One program with every form through `analyze` on that head: `readWrong` is REFUTED by `new C(1)`, a call that the `requires` allows, and the right claim beside it is not.
+- Regenerated artifacts: one recording, of the fixture `analyze-declared-values`
+- Flakes: none
+- Evidence: what a user saw before, with the real commands: a constructor, a method, a static method, an accessor, a method of an object literal and a signature of an overload each gave `TSL-E261`, with the wrong reason "no declaration follows"; `extract` and `analyze` ended with 0. Ignored without a word: `f() //@ requires …` and `/*@ requires … */`. A `requires` above a JSDoc comment, above the first signature of an overload, above a class, behind code or in `/*@` gave a REFUTED row with an input that the contract forbids.
+- Deviations: (1) A contract of a method cannot name the object, and one of a constructor cannot name a field of what it makes: a wrapper of the contract is typed from the TSIR, and there a class is `unknown`, for a function too. Both are `TSL-E262`. (2) The criterion on the Lean text is corrected on main: the text has the contract of no function. (3) The contract of a method or an accessor is searched but never REFUTED: `analyze` replays no member that needs an object, as before.
+- Open: where a contract is still not read. Refused by name (`TSL-E261`), and the functions it can be meant for count as unread: above a class, a field, a member of an object literal, a signature without a body, a function with type parameters, a statement in a body; behind code on its line; in `/*@ … */`. Without a word: `// @requires` and `/** @requires */` in prose, and anything in a `.d.ts` file; `docs/cli.md` says so of both, of the first by `// @requires`.
+- Next: a new form of a declaration that can have a contract goes into `placeBelow`.
