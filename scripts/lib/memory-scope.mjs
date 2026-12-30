@@ -291,8 +291,23 @@ export function sliceOfRuns() {
  * got as much as nice 0. A scope has a weight of 100. One that nobody waits for gets this, and has the whole processor when nobody else wants it.
  */
 export const STAND_BACK_WEIGHT = 5
+/**
+ * All runs that stand back are in this one slice, which has that weight as a whole (T-P6-709). With a scope of its own beside the suite of a landing each of them counts by
+ * itself, and a run with one busy thread has all its weight on one core, where the suite has only a part of its own. The dash puts the slice into `app.slice`, beside the
+ * scopes of the other runs: the queue counts there what gives way (`readLowWeight`).
+ */
+export const LOW_SLICE = "app-tsllow.slice"
 const LOW = "tsl-low-"
 const unitName = (prefix) => `${prefix}${process.pid}-${randomBytes(4).toString("hex")}.scope`
+
+/** The slice of the runs that stand back, with its weight, or null when systemd does not make it. The weight is systemd's until the next boot, so each run sets it. */
+const lowSlice = () => (systemctl("set-property", "--runtime", LOW_SLICE, `CPUWeight=${STAND_BACK_WEIGHT}`).status === 0 ? LOW_SLICE : null)
+
+/** What a scope that stands back asks for: its slice, and its weight there, where all have the same, or beside the other runs when there is no slice. */
+function lowProperties(weight = STAND_BACK_WEIGHT) {
+  const slice = lowSlice()
+  return [...(slice === null ? [] : [["Slice", "s", slice]]), ["CPUWeight", "t", weight]]
+}
 
 /**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
@@ -303,7 +318,7 @@ export function scoped(limit, { low = false } = {}) {
   if (!canScope()) return null
   const unit = unitName(low ? LOW : "tsl-run-")
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? ["-p", `CPUWeight=${STAND_BACK_WEIGHT}`] : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? lowProperties().flatMap(([name, , value]) => (name === "Slice" ? [`--slice=${value}`] : ["-p", `${name}=${value}`])) : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
 /** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
@@ -359,7 +374,7 @@ export const describeUse = ({ peak, held }, limit) => `at most ${peak.toFixed(1)
 export function enterScope(limit, { low = false } = {}) {
   const { max, swap } = limitsOf(limit)
   const unit = unitName(low ? LOW : "tsl-check-")
-  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(low ? [["CPUWeight", "t", STAND_BACK_WEIGHT]] : [])])) return null
+  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(low ? lowProperties() : [])])) return null
   return {
     inside: folderOf("self", unit) !== null,
     kills: () => Number(/^oom_kill (\d+)$/m.exec(text(path.join(folderOf("self", unit) ?? "/", "memory.events")) ?? "")?.[1] ?? 0),
@@ -427,7 +442,7 @@ export async function limitHere(limit = MEMORY_LIMITS.suite, read = text) {
   const gib = Math.min(typeof limit === "function" ? await limit() : limit, machineMemory())
   const { max, swap } = limitsOf(gib)
   const unit = unitName(may.weight === null ? "tsl-check-" : LOW)
-  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(may.weight === null ? [] : [["CPUWeight", "t", may.weight]])])) return false
+  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(may.weight === null ? [] : lowProperties(may.weight))])) return false
   const folder = folderOf("self", unit)
   if (folder === null) return true
   const teller = spawn("sh", ["-c", TELLS, "sh", folder, String(gib)], { stdio: ["pipe", "ignore", "inherit"] })
