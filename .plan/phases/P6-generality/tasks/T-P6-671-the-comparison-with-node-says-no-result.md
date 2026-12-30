@@ -3,7 +3,7 @@ id: T-P6-671
 title: "A TypeScript server that ends under the comparison with Node stops the generality census"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T23:40Z
 size: S
@@ -37,9 +37,22 @@ When the TypeScript server ends early under `scripts/tsl-census-against-node.mjs
 3. A run of another zone that a signal or the memory ended says nothing about the library either.
 
 ## Acceptance criteria
-- [ ] A row each: the server ends in the UTC run, and in the run of a zone; the census throws `WorkerStopped` and writes nothing
-- [ ] Every other error of the script still ends with 1
+- [x] A row each: the server ends in the UTC run, and in the run of a zone; the census throws `WorkerStopped` and writes nothing
+- [x] Every other error of the script still ends with 1
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T03:02Z · obj-O7-rev-421 · claimed → review
+- Did: `tsl-census-against-node.mjs` ends with `NO_RESULT_EXIT` when the TypeScript server ended (`NoResult`), and when the run of a zone ended so or was ended from outside; `compareLibrary` asks `requireResult`, so the census throws `WorkerStopped` and writes nothing. Every other error still ends with 1.
+- Acceptance: `vitest run` over worker-result, census-generality and census-against-node: 83 of 83; `check-test-types`: ok. Not run: `pnpm check` (the sentinel, §9.2) and the real census.
+- Tree: rebased onto 5447ffa53, which has T-P6-625; `git range-diff` shows the commit as equal to 371c2155a
+- Baseline-only: no
+- Probes: three mutants by hand, each red in `tests/worker-result.test.ts`: the exit code always 1 (3 rows); `requireEnded` in `compareLibrary` as before (1); the run of a zone not asked (2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 9097b9e8b
+- Deviations: none
+- Open: T-P6-684 changes `tsl-census-generality.mjs` and `worker-result.test.ts` too, in other lines
+- Next: review by obj-O1-rev-430
