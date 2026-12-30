@@ -15,7 +15,6 @@ touches:
   - "packages/cli/src/lean/audit.ts"
   - "packages/cli/src/lean/judge-built.ts"
   - "packages/cli/src/lean/kernel-audit.ts"
-  - "packages/cli/src/lean/lookalikes.ts"
   - "packages/cli/src/lean/verdict.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/fixtures/lean/**"
@@ -64,9 +63,16 @@ After a finding, `verify` drops the one run and starts three more. For one `sorr
 ## Instructions
 1. **The one run goes on** after a finding that only says that something is not proved: an axiom that a library declares, and a declaration that rests on it or on `sorryAx`. Each library that imports the module has the finding. A finding in the sources needs no further Lean run either. Any other finding ends the run as today, and the separate runs follow; also an axiom of the toolchain (`Lean.trustCompiler`), with which compiled code would run when a statement is read.
    What still finds a fault: the kernel gets every declaration, as before; the rows of `verdict` hold the one run against the separate runs field by field, for each planted finding, in each library.
-2. **Names that look alike** cost 2.3 s in each Lean run. The same answer with less work, held by the rows of `lookalikes` and `verdict`.
-3. **`proven-needs-every-step`**: the rows with one program share its project and workspace, so that Lake keeps the generated library. The proofs are built and judged for each row. A row that hides a wrong build of the generated library is not possible: the first row builds it, and the audit reads it in each.
-4. Then measure the ten files again, and say what is left. 900 s may need more than this: the start of Lean and the replay of `TsLean` stay in each run.
+2. **Names that look alike** cost 2.3 s in each Lean run. Measured by part: 1.1 s are needed work, so at most about 1 s of 10 to 16 is to be gained. Not done here: it would change the program that audits a second time.
+3. **`proven-needs-every-step`**: the rows share a store of builds of the test (T-P6-517), so the generated library of one program is built once. The proofs are built and both libraries are audited in each row. The store compares what a kept build was made of, and `build-store.test.ts` and `walled-build.test.ts` hold that; no row here asks about the build of the generated library.
+4. Then measure the ten files again, and say what is left. The measured numbers are the answer, 900 s is not to be forced: it may need more than this: the start of Lean and the replay of `TsLean` stay in each run.
+
+## Conditions of the coordinator (2026-12-30, about 04:20)
+1. A run that goes on can only give "not proved" to what the finding reaches, and never more than the separate runs give: each outcome of `verdict.test.ts` with the real Lean is compared with the separate runs, whole.
+2. The list of findings that go on is closed. An unknown kind, a crash, a time limit or a cut report starts the separate runs, with a row for each.
+3. Rows with several findings in one module: `sorry` with a forbidden axiom, `sorry` in a helper that a claim uses, and in one that no claim uses.
+
+**What the separate runs protect against.** A library that puts something into the environment for the compiler or the elaborator has a finding of the kind `extension`, `unsafe`, `shadow`, `redeclare`, `reserved` or `toolchain-name`; compiled code in a statement brings `Lean.trustCompiler`. All of these end the one run, also beside a `sorry`, so the separate runs stay for them.
 
 ## Acceptance criteria
 - [ ] For an axiom and a `sorry`, in the generated library and in the proof library: one Lean run, and the same evidence as the separate runs — `verdict.test.ts`
