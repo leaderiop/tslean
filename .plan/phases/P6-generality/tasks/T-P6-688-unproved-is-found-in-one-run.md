@@ -3,7 +3,7 @@ id: T-P6-688
 title: "A verify that finds something unproved asks Lean once, and the longest cli tests repeat less"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T03:20Z
 size: M
@@ -115,3 +115,26 @@ After a finding, `verify` drops the one run and starts three more. For one `sorr
 - **Flakes:** none seen.
 - **Not run:** a full gate, `pnpm check` (deferred to the sentinel, PROTOCOL §9.2). The seconds in a landing are open.
 - **Next:** the review for soundness. After a change of `kernel-audit.ts`: `gen-judge.mjs`, then `lean-scenarios.mjs --write`.
+
+### 2026-12-30T12:10Z · obj-O1-rev-262 · review → done (head b341fd333)
+- **Did:** read the whole change and approved it for soundness. The one run goes on only after an axiom that a library declares, and after a declaration that rests on such an axiom or on `sorryAx`; any other finding leads to the separate runs. The list is closed in the Lean program and again in TypeScript.
+- **My nine cases with the real Lean** (not in `verdict.test.ts`; each a proof library with a theorem beside it that needs nothing). In each the whole evidence, times aside, equals that of the separate runs.
+
+  | case | Lean runs | said |
+  |---|---|---|
+  | `def Spec : Prop := sorry`, theorems about `Spec`, an axiom `T : Type` | 1 | what names `Spec` or `T` is UNPROVEN |
+  | `bv_decide` on `a &&& b = a → a \|\|\| b = b`, a theorem that rests on it | 1 | both UNPROVEN, by `x._native.bv_decide.ax_1_5`; the free theorem PROVEN |
+  | an axiom as an instance of `Decidable`, and `False` as an axiom | 1 | what rests on them is UNPROVEN |
+  | axioms with the names `RvNames.sorryAx` and `«Lean.trustCompiler»` | 1 | taken for what they are, axioms of the library |
+  | `sorry` in the generated library, proofs that rest on it, name it, or do neither | 1 | no theorem PROVEN |
+  | a `partial` function, and an inductive type over an axiom | 1 | what rests on the axiom or on `sorry` is UNPROVEN |
+  | `decide +native` | 4 | no theorem PROVEN |
+  | `decide (config := { native := true })` | 4 | no theorem PROVEN |
+  | `axiom a : Lean.reduceBool true = true` | 4 | no theorem PROVEN, `Lean.trustCompiler` is named |
+- **`bv_decide`, the author's question:** TypeScript need not refuse it. Its axiom is one of the library, no theorem that rests on it is PROVEN, and the separate runs say the same.
+- **Run by me on b341fd333:** `verdict` and `proven-needs-every-step`, 87 of 87; `gen-judge.mjs --check`; `lean-scenarios.mjs --check`, 12 equal; `static-steps`, `guards`, `source-readers`, `source-rows`: green.
+- **By the author, not repeated by me:** the other test files of his 14, and the ten files with their times.
+- **Price:** weighed on the user's time, one Lean run for four with an open proof. The suite gains nothing.
+- **Mutants:** none, by the author or by me.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** b341fd333, and a move of it whose range-diff shows only "=".
