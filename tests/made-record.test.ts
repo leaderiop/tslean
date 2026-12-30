@@ -208,7 +208,7 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
   }
   const install = (dir: string): void => put(dir, "node_modules/.pnpm/lock.yaml", "1\n")
   const command = (made: Joint, cwd: string, ...args: string[]) => {
-    const settings = { GATE_NOTES: made.dir, TSL_SLOT_DIR: path.join(made.dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "" }
+    const settings = { GATE_NOTES: made.dir, TSL_SLOT_DIR: path.join(made.dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", PATH: `${path.join(made.dir, "bin")}:${process.env.PATH}` }
     const { code, stdout, stderr } = runCommand("node", args, { cwd, env: { ...env, ...settings } })
     return { status: code, out: stdout + stderr }
   }
@@ -233,6 +233,25 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
     expect(second.out).toContain("node make.mjs: not run, it moved nothing")
     expect(second.out).toContain("MERGED")
     expect(runs(made), "no generator ran again").toBe(1)
+  })
+
+  it("the same layer with another lock file: its packages are installed and the generator runs again, and then that answer counts too", () => {
+    const made = joint([a], real)
+    install(made.joint)
+    expect(command(made, made.joint, "scripts/gate-together.mjs", branchOf(A)).out).not.toContain("it moved nothing")
+    expect(runs(made)).toBe(1)
+    // Another commit of main with the same packages: the answer counts.
+    made.commit(made.primary, { "b/new": "1" })
+    expect(command(made, made.joint, "scripts/gate-together.mjs", branchOf(A)).out).toContain("node make.mjs: not run, it moved nothing")
+    made.commit(made.primary, { "pnpm-lock.yaml": "2\n" })
+    const other = command(made, made.joint, "scripts/gate-together.mjs", branchOf(A))
+    expect(other.out).toContain("this tree has other packages than those installed")
+    expect(other.out).not.toContain("it moved nothing")
+    expect(other.status).toBe(0)
+    expect(runs(made)).toBe(2)
+    made.commit(made.primary, { "b/new": "2" })
+    expect(command(made, made.joint, "scripts/gate-together.mjs", branchOf(A)).out).toContain("node make.mjs: not run, it moved nothing")
+    expect(runs(made)).toBe(2)
   })
 
   it("a layer whose files move is asked, and the files land", () => {
