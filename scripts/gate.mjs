@@ -480,7 +480,7 @@ async function runAll(jobs) {
   // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.
   const runQuick = async () => {
     if (quick.length === 0) return []
-    const beside = noteBeside(QUICK_MEMORY, `the quick checks of a gate in ${root}`)
+    const beside = noteBeside(QUICK_MEMORY, `the quick checks of a gate in ${root}`, undefined, (why) => say(`the queue does not know what memory the quick checks may take: ${why}`))
     const short = new Together()
     short.changed = () => beside.holds([...short.running].map(({ pid }) => pid))
     try {

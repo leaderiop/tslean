@@ -486,24 +486,44 @@ function besides(dir) {
 /**
  * Says to every run that wants to start that this process and its children may take `mayTake` GiB in all, without a slot (T-P6-733). `holds(groups)` names the process groups
  * that run now, whose memory is no longer to come. The note ends with `end()`, with this process, and by the next run in the queue when this process was killed.
+ *
+ * Nothing here throws. Where the note cannot be written, `failed` gets the reason, once, and the queue goes by what it knows. One that stays as it was asks for too much, never too little.
  */
-export function noteBeside(mayTake, label, dir = defaultSlotDir()) {
+export function noteBeside(mayTake, label, dir = defaultSlotDir(), failed = () => {}) {
   const owner = { mayTake, groups: [], label, token: randomBytes(8).toString("hex"), pid: process.pid, host: os.hostname(), startedAt: Date.now(), procStart: processStart(process.pid), cwd: process.cwd() }
   const draft = path.join(dir, `.tmp-${unique()}`)
   const note = path.join(dir, `beside-${unique()}`)
-  mkdirSync(draft, { recursive: true })
-  writeFileSync(path.join(draft, "owner.json"), JSON.stringify(owner))
-  renameSync(draft, note)
+  let isTold = false
+  const attempt = (write) => {
+    try {
+      write()
+      return true
+    } catch (error) {
+      if (!isTold) failed(error.message)
+      isTold = true
+      return false
+    }
+  }
   const end = () => {
     process.off("exit", end)
-    rmSync(note, { recursive: true, force: true })
+    attempt(() => rmSync(note, { recursive: true, force: true }))
+  }
+  const isThere = attempt(() => {
+    mkdirSync(draft, { recursive: true })
+    writeFileSync(path.join(draft, "owner.json"), JSON.stringify(owner))
+    renameSync(draft, note)
+  })
+  if (!isThere) {
+    attempt(() => rmSync(draft, { recursive: true, force: true }))
+    return { holds: () => {}, end: () => {} }
   }
   process.on("exit", end)
-  const holds = (groups) => {
-    const next = path.join(note, `.owner-${unique()}`)
-    writeFileSync(next, JSON.stringify({ ...owner, groups }))
-    renameSync(next, path.join(note, "owner.json"))
-  }
+  const holds = (groups) =>
+    void attempt(() => {
+      const next = path.join(note, `.owner-${unique()}`)
+      writeFileSync(next, JSON.stringify({ ...owner, groups }))
+      renameSync(next, path.join(note, "owner.json"))
+    })
   return { holds, end }
 }
 

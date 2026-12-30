@@ -34,6 +34,25 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     expect(await ended).toBe(0)
   })
 
+  it("a gate that cannot write that note says so once and goes on", async () => {
+    const { dir, gate } = world({ "a/x": "1" })
+    writeFileSync(path.join(dir, "slots"), "a file at the place of the folder")
+    const never = gate()
+    expect(never.status, never.out).toBe(0)
+    expect(never.out.match(/the queue does not know what memory the quick checks may take: /g)).toHaveLength(1)
+    // The folder goes away while the checks run.
+    const other = world({ "a/x": "1" })
+    for (const file of ["hold-slow-quick", "hold-a"]) writeFileSync(path.join(other.dir, file), "")
+    const child = other.start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    const slots = path.join(other.dir, "slots")
+    await until(() => existsSync(slots) && readdirSync(slots).some((name) => name.startsWith("beside-")))
+    await until(() => other.ran().includes("start slow-quick"))
+    rmSync(slots, { recursive: true })
+    for (const file of ["hold-slow-quick", "hold-a"]) rmSync(path.join(other.dir, file))
+    expect(await ended).toBe(0)
+  })
+
   it("the build of Lean begins beside the quick checks, and no suite before it is green", () => {
     const made = world({ "a/x": "1", "lean/x": "1" })
     const { dir, gate, ran, after } = made
