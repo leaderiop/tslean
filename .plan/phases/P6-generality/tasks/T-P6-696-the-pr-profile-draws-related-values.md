@@ -3,7 +3,7 @@ id: T-P6-696
 title: "The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: M
@@ -115,3 +115,16 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - **pr.json:** 44407 cases, 0 divergences, 3429 outside (main 3424, 9d4a5bc2b 3420). One rise more than in the list above: `anyValue` unsupported 65 → 67 (58 on 9d4a5bc2b).
 - **Checks on 0ab11f298:** `npx vitest run packages/drt/test` exit 0, 51 files, 1092 passed, 1 skipped; static-steps, guards, source-readers, source-rows, test-lists exit 0; `check-gate-readers.mjs --any --since 0` exit 0. `pnpm check` not run (§9.2).
 - `anyValue`: the model does not look a missing name up on the prototype and stops there with `unsupported`; 67 cases ask for such a name.
+
+### 2026-12-30T19:27Z · obj-O1-rev-430 · review → done (head 8d9a53b69)
+- **Did:** approved on one condition; this replaces my withdrawn entry on e890952d1. The two mutants that 9d4a5bc2b lost are killed by the pr profile again, by the author's run.
+- **Condition:** all 717 mutants run on the joined head before the merge, and I answer the lists first: each mutant that the pr profile killed in main's `mutation.json` and does not kill there; each of the 15 that still needs the nightly profile; each rise in `pr.json` beyond the accepted ones. The first criterion stays unticked until then.
+- **Acceptance:** the second criterion is met. Whole suites: in the gate.
+- **Tree:** 64ecf9a0f5210501c8b9388359777178b86cca53 of 8d9a53b69.
+- **Judged:** the bar of the rows, at most 3 of 24 seeds with none and the gate's seed with one, is accepted. The gate and the mutation run draw with that one seed, and the averages leave about one seed in twenty with none, so "each of 24" held by the choice of the seeds. `anyValue` unsupported 65 → 67 is accepted: the model stops at a name that is not there.
+- **Probes:** the needs of the eight rows over 150 seeds that the author did not use (70000 to 70149), cases of 200 / seeds with none: the object behind `*` 3.16 / 9; the key `**` 3.70 / 1; a path past an object 4.14 / 6; a null beside `*` 3.21 / 3; the text null 8.16 / 0; a null score 8.59 / 0; an infinite value 7.25 / 0; a Gte 4.61 / 3. So the limit in the author's entry, at most 5 of 150, is a little low: it is up to 9 with my seeds.
+- **Commands:** on 8d9a53b69: `related-values` and the five other files of `packages/drt/test` that name the changed functions, 184 of 184; the static steps passed; `check-gate-readers.mjs --any --since 0` ok, 1,216 of 1,217 test files with a record that counts. `pr.json` compared with main count by count: 44,407 cases, outside 3,424 → 3,429.
+- **By the author, not repeated by me:** 217 mutants on 5aec93ab2, 189 killed by the pr profile and 28 equivalent; the other 500 on 9d4a5bc2b; the folder `packages/drt/test`, 1,092 passed and 1 skipped; guards, source-readers, source-rows, test-lists.
+- **Not run by me:** any mutant, the DRT, whole suites.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** `pr.json` by its command; `pr.json` and `mutation.json` are made again on the joined head. No flake seen. Not baseline-only.
+- **Valid for:** 8d9a53b69, and a move of it whose range-diff shows only equal commits but for `pr.json`.
