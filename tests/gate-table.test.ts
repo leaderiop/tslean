@@ -3,7 +3,7 @@ import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { unkept } from "../scripts/lib/generators.mjs"
 import { FIGURE_FILE } from "../scripts/lib/qadi-figure.mjs"
 import { outputOf } from "./support/run-command.mjs"
@@ -226,7 +226,6 @@ describe("the table (T-P6-385)", () => {
     const made = MAKERS.map(({ run }) => unkept(insideSlot(run)).command)
     /** What no landing can make: each with the reason. */
     const NOTHING_TO_MAKE = new Map([
-      ["scripts/gen-lookalikes.mjs", "it is given a file of Unicode that this repository does not have, and no check runs it"],
       ["scripts/spec-changes.mjs", "gate.mjs --merge gives the records their rows, under the lock over main"],
     ])
 
@@ -239,12 +238,12 @@ describe("the table (T-P6-385)", () => {
       expect(comparing.filter((command) => !made.map(bare).includes(command) && !NOTHING_TO_MAKE.has(command))).toEqual([])
     })
 
-    it("so has each script that is called a generator, and each variable with which a test writes what it compares", () => {
+    it("so has each script that is called a generator and is not run by hand, and each variable with which a test writes what it compares", () => {
       const scripts = globSync("scripts/gen-*.mjs")
       const variables = globSync(["packages/*/test/**/*.test.ts", "tests/*.test.ts"]).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/process\.env\.(TSL_UPDATE_\w+)/g)].map(([, name]) => `${name}=1`))
       expect(scripts.length).toBeGreaterThan(5)
       expect(variables.length).toBeGreaterThan(0)
-      expect([...scripts, ...variables].filter((name) => !made.flat().includes(name) && !NOTHING_TO_MAKE.has(name))).toEqual([])
+      expect([...scripts, ...variables].filter((name) => !made.flat().includes(name) && whyNoTest(name) === null)).toEqual([])
     })
 
     it("each file that a check compares is made, or has its reason", () => {

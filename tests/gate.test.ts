@@ -229,7 +229,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "quick-of-2", "quick-of-3", "quick-of-4", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "front-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "quick-of-2", "quick-of-3", "quick-of-4", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "late", "front-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")

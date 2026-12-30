@@ -186,7 +186,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/drt-mutation-key.test.ts", ["the harness is found by following imports"]],
   ["tests/feature-runners.test.ts", ["refuses a runner that it cannot read"]],
   ["tests/gate-readers.test.ts", ["what the full check runs by a name of its own", "each named reader is a test file, and each row knows a file"]],
-  ["tests/gate-table.test.ts", ["a row chosen by its name is there", "a change of an input a check-step declares asks for that step", "a change of what throws nothing, or of where the model fails"]],
+  ["tests/gate-table.test.ts", ["itself or in a check-step, has its command in MAKERS", "so has each script that is called a generator", "a row chosen by its name is there", "a change of an input a check-step declares asks for that step", "a change of what throws nothing, or of where the model fails"]],
   ["tests/generality-proofs-step.test.ts", ["no profile of the check skips the step"]],
   ["tests/import-reader.test.ts", ["every source of this repository"]],
   ["tests/long-run-options.test.ts", ["names every step of the full check, and runs none"]],
@@ -604,7 +604,11 @@ export const GENERATED = [
   ...NOT_MADE.map(([file, check]) => [file, check]),
 ]
 
-/** Do these changed paths ask for `maker`? */
+/**
+ * Do these changed paths ask for `maker`?
+ * @param {{ check: string, reads?: readonly string[], also?: readonly string[], writes: readonly (readonly unknown[])[] }} maker
+ * @param {readonly string[]} paths
+ */
 export function asksFor({ check, reads, also = [], writes }, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const own = writes.map(([pattern]) => pattern).filter((pattern) => !SHARED.has(pattern))
   if (reads !== undefined) return paths.some((file) => matchesAny([...reads, ...own], file))

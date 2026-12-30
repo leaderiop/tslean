@@ -33,7 +33,6 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
-import { leanRunText } from "./lib/lean-run.mjs"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -92,7 +91,7 @@ export async function main(argv, folder = SCENARIOS) {
   if (mode === "--write" && build) {
     const built = processToolchain(resolveLake()).build(REPO, ["TsLean", "TsLeanCorpus"])
     if (built.exit !== 0) {
-      console.error(`lean-scenarios: nothing is recorded: the library does not build:\n${leanRunText(built)}`)
+      console.error(`lean-scenarios: nothing is recorded: the library does not build:\n${[...built.diagnostics.map(({ file, line, message }) => `${file}:${line}: ${message}`), ...built.lines].join("\n")}`)
       return 1
     }
   }
