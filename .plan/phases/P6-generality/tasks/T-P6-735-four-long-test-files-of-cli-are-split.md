@@ -3,9 +3,9 @@ id: T-P6-735
 title: "Four long test files of cli become about thirteen, with the same rows"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T21:18Z
 size: M
 priority: critical-path
 depends_on: [T-P6-720]
@@ -52,3 +52,6 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 - [ ] The rows of the four files before and of the new files after, listed by vitest and compared by full name: the same set, each once, none skipped that was not
 - [ ] The clock of the cli suite before and after, measured on one tree with these files not reused, beside the calculated gain. It lands only with at least half of that
 - [ ] `pnpm check` exits 0
+
+### 2026-12-30T21:18Z · obj-O7-rev-421 · todo → in-progress
+- The coordinator puts it before T-P6-727. Added conditions: both clocks under the same load; how many places the memory really allowed; one more measurement with 24 GiB (one gate at a time, PROTOCOL §9.2).
