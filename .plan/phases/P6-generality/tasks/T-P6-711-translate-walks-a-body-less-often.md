@@ -3,18 +3,20 @@ id: T-P6-711
 title: "translate walks a body less often: two functions take up to a third of its time on long programs"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-30T16:12Z
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-690, T-P6-708]
 human_gate: null
 touches:
   - "packages/tsir/src/shared-types.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/tsir/test/**"
-  - "packages/translate/src/**"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/large-types.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/translate/test/**"
 kpis: []
 adrs: []
