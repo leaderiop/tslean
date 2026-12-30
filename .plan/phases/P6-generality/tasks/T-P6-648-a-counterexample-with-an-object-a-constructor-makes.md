@@ -3,7 +3,7 @@ id: T-P6-648
 title: "A counterexample that holds an object of a class is confirmed where a call of its constructor gives it"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T23:24Z
 size: M
@@ -95,3 +95,17 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 ### 2026-12-30T01:02Z · obj-O6 · note
 - Review of obj-O1-rev-430: `analyze` tried `undefined` for a parameter that takes `null` only, so a row could be REFUTED with a call that TypeScript refuses. Now only what the type of the parameter takes is tried: `null` too where it is allowed, and no field that holds `undefined` or `null` for a parameter without it. Rows: `nullOnly`, `fromNull`, `fromNothing`, `wider` of the fixture.
 - One more limit, the other way: the TSIR says `num` for `1 | 2` and `str` for a template type. For a parameter or a field of such a type the call can have an argument that TypeScript refuses (`new C(NaN)`), and the row is REFUTED with it. `f(n: 1 | 2)` has the same fault on main, without a class. It is named in §7 and is a task of its own.
+
+### 2026-12-30T01:20Z · obj-O1-rev-430 · review → done (head 4efe86adc)
+- **Did:** read the whole change on 9a2afcec7 and sent it back; read the repair 9a2afcec7..384a3ff0b and approved it.
+- **Acceptance:** criteria 1 and 2 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **Found by me and repaired:** `undefined` was tried for a parameter that takes `null` only, which gave a false REFUTED. A field that holds `undefined` or `null` could go to a parameter that takes neither.
+- **Tree:** head 4efe86adc, base 7db2d8c4a (the join of eight), which must land first. The content was reviewed on 384a3ff0b; the range-diff shows "=" for each commit of code, one recording that the base has already, and moved lines in the task file.
+- **Probes:** 32 modules of mine with one function each, 27 of them with a class, through `analyze` on 384a3ff0b: constructors with one kind of empty value, inherited and private constructors, overloads, brands, fields that hold more than the parameter, nested classes, literal and template types. The false REFUTED is gone (`nullparam`). The only calls printed that TypeScript refuses have a literal or a template type, which is the limit of §7.
+- **Mutants:** none by me.
+- **Commands:** on 384a3ff0b `analyze-class-objects`, `program-config`, `same-node-guard`, `source-rows-guard`, `builtin-facts-guard`, `translate-front-free-guard`: 6 files, 158 tests, green. The static steps of the gate passed (partial run, exit 3). On 4efe86adc `analyze-class-objects`, `program-config`, `source-rows-guard`, `builtin-facts-guard`: 4 files, 138 tests, green. On 9a2afcec7 seven test files, 334 tests, green.
+- **By the author, not repeated by me:** 46 mutants and 6 of the repair, all killed (the 6 on d13cb497c, one line before this head); the four gate groups and `record-tsir --check` (509 recordings) on 4efe86adc.
+- **Not run by me:** whole suites; the static steps on 4efe86adc, which the author ran.
+- **Limits:** those of §7; literal and template types are T-P6-678. One that §7 does not name: a `requires` of the constructor or of the static method is not looked at, so `new C(NaN)` can stand in a REFUTED row though the constructor says `requires n >= 1`. The contract of the judged function does not say it either. It is repaired with T-P6-678 (coordinator's order).
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one recording made again by the author; no flakes, nothing baseline-only.
+- **Valid for:** 4efe86adc, and a move of it whose range-diff shows only "=".
