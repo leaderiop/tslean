@@ -780,15 +780,22 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
       const scope = enterScope(Number(process.argv[1]))
       if (scope?.inside !== true) throw new Error("no scope")
       const { reused, alone } = await startReuse({ root: process.cwd(), directory: ${JSON.stringify(store)}, jobs: 1, select: (file) => file === ${JSON.stringify(LEAF)}, log: () => {} })
-      console.log(JSON.stringify({ reused: [...reused.keys()], alone: [...alone.keys()], died: scope.kills() > 0 }))`
+      console.log(JSON.stringify({ reused: [...reused.keys()], alone: [...alone.keys()], ended: scope.kills() }))`
     const check = (limit: string) => {
       const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, limit], { cwd: root, encoding: "utf8", env: environment() as NodeJS.ProcessEnv, timeout: 120_000, killSignal: "SIGKILL" })
       expect(stdout, stderr).not.toBe("")
-      return JSON.parse(stdout) as unknown
+      return JSON.parse(stdout) as { readonly ended: number }
     }
-    expect(check("1.5")).toEqual({ reused: [], alone: [LEAF], died: true })
-    expect(check("8"), "the second check runs it again").toEqual({ reused: [], alone: [LEAF], died: false })
-    expect(check("8"), "and keeps that one").toEqual({ reused: [LEAF], alone: [], died: false })
+    // The kernel ends the child first. Until the memory of the child is free again, the next process that asks for some can be ended too: once it was vitest, in the same
+    // second (2026-12-30). Then the file is red, and nothing is said about a green one, so it is tried again. With one process ended it has to be green at once.
+    let first = check("1.5")
+    for (let more = 0; more < 4 && first.ended > 1; more++) {
+      expect(readRecord(store, LEAF), "no record, whoever was ended").toBeNull()
+      first = check("1.5")
+    }
+    expect(first).toEqual({ reused: [], alone: [LEAF], ended: 1 })
+    expect(check("8"), "the second check runs it again").toEqual({ reused: [], alone: [LEAF], ended: 0 })
+    expect(check("8"), "and keeps that one").toEqual({ reused: [LEAF], alone: [], ended: 0 })
   })
 
   it("the others keep theirs, those that ended before and those that began after; the output says who has none and why", async () => {
