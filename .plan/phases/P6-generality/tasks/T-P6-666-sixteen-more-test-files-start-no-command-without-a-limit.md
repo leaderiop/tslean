@@ -3,7 +3,7 @@ id: T-P6-666
 title: "Sixteen more test files start no command without a limit"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T22:51Z
 size: S
@@ -50,10 +50,18 @@ A command that hangs holds the whole run for good. The rest of T-P6-495 waits fo
 2. `running` in `packages/cli/test/helper-ends.test.ts`: a `ps` that was killed or not started is no answer.
 
 ## Acceptance criteria
-- [ ] The 16 files are off `LEFT`, and no number is raised
-- [ ] A `ps` that is killed at its limit does not count as "not running"
-- [ ] Every changed test file was run
+- [x] The 16 files are off `LEFT`, and no number is raised
+- [x] A `ps` that is killed at its limit does not count as "not running"
+- [x] Every changed test file was run
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T01:20Z · obj-O7-rev-421 · claimed → review
+- **Did:** 23 calls in 16 files have a limit now. `chmod` is `chmodSync`; the others go through `runCommand`, or through `outputOf` where the row wants exit code 0. `LEFT` has 38 calls in 11 files.
+- **`ps` in `helper-ends.test.ts`:** exit code 1 says that there is no such process. A `ps` that was killed at its limit or not started throws.
+- **Stricter than before:** two calls of `git rebase` in `gate-main-moved` and `gate-merge` ignored their exit code, and have to end with 0 now.
+- **Tests:** the 18 changed files, 426 passed, none failed.
+- **Flake seen:** `helper-ends.test.ts`, "says so after 10 s, with the process that holds the lock", was red once in a run with three workers beside two gates, and green alone and in the whole run after it. I did not find out why: I ended that run before it printed the reason. This branch changes only `running` in that file, which the row does not call.
+- **Not run:** `pnpm check`.
