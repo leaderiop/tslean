@@ -309,7 +309,7 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a member of the type `any`, under a key", 'const q = { d: JSON.parse("1") }\nexport const y = q["d"]\n'],
     ["the rest of an object that has a member with the name of the rest", "export const y = ({ a, ...rest }: { a: number; rest: number }): number => a\n"],
     ["a pattern takes a member with the name `eval` under a text", 'export const y = (): number => { const { "eval": e } = { eval: 1 }; return e }\n'],
-    ["a key can be `eval`", 'export const y = (o: { a: number; eval: number }, k: "a" | "eval"): number => o[k]\n'],
+    ["a key can be `eval`", 'export function h(o: { a: number; eval: number }, k: "a" | "eval"): void { void o[k] }\n'],
     ["a type parameter or a number", "export const y = <T>(x: T | number): number => { void x; return 1 }\n"],
     ["a type parameter that is an object of its own too", "export const y = <T>(x: T & { a: number }): number => { void x; return 1 }\n"],
     ["`this` in an arrow function of a module", "// @ts-ignore\nexport const y = (): void => { void this }\n"],
