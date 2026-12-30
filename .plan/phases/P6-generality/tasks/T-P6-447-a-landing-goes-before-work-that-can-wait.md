@@ -3,7 +3,7 @@ id: T-P6-447
 title: "Work that can wait holds back a landing: suites outside the queue and without --train run at a low priority, and the queue counts their processor time as free for a landing"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-27T22:52Z
 size: M
@@ -151,3 +151,12 @@ Found on 2026-12-28: processor time is shared between the scopes of systemd firs
 - Whole suites: none judges this change; it is tools, tests and text.
 - Not run: `pnpm check`, a gate.
 - Open: how long a landing waits, to be read from the first landings after the merge.
+
+### 2026-12-30T01:31Z · obj-O1-rev-262 · review → done (head bd0a9ffaa, tsl/O3-final)
+- **Read**: the whole change, over its rounds, and the entry above.
+- **Mutants**: the author's, 12 of 12 caught in the closed box, before T-P6-662 changed `heavy.mjs` and `check-slots.mjs`; not run again since. I ran none.
+- **Open, and no reason to wait**: how long a landing waits before and after. That can be read only from landings that have this change.
+- **Checks by me on bd0a9ffaa**: `source-readers`, `static-steps`, `guards` green. `source-rows` green on 26b4f5cfe; the only code since then is one line of `tests/test-reuse.test.ts` and, below the stack, the repair of T-P6-668. On 26b4f5cfe `source-readers` was red on `test-tree-purity.test.ts`, by the text of a row of T-P6-638; bd0a9ffaa repairs that row and leaves the tripwire as it is.
+- **The move** from 00295a3c6 to ef7421caf: 43 commits, all "=" in the range-diff. The files that both sides changed (`gate.mjs`, `gate-rules.mjs`, `test-reuse.mjs`, `vitest.config.ts`) read together with T-P6-668: nothing meets.
+- **Not run by me**: the test files of the stack, which the author ran. Whole suites: in the gate; none of them judges this change.
+- Lands together with T-P6-638, T-P6-447, T-P6-452, T-P6-662 and T-P6-670, since each ends the kept results.

@@ -3,7 +3,7 @@ id: T-P6-662
 title: "A suite that no gate started gives its place to a landing that is held back, and goes on afterwards; one of them at a time while a gate runs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-29T21:22Z
 size: M
@@ -66,3 +66,12 @@ By PROTOCOL §9.2 each author now runs whole suites before `done`. On 2026-12-29
 - Whole suites: none judges this change; it is tools, tests and text.
 - Not run: `pnpm check`, a gate.
 - Next: T-P6-670, the generators of a stack hold one slot together.
+
+### 2026-12-30T01:31Z · obj-O1-rev-262 · review → done (head bd0a9ffaa, tsl/O3-final)
+- **Read**: the whole change with its rows, and PROTOCOL §9.2.
+- **No mutant was run, by anybody**: the user's yes does not cover this task. I judged by reading that the rows named above would be red without their rules.
+- **After the landing**: rule 5 has a part outside the repository, the wrapper.
+- **Checks by me on bd0a9ffaa**: `source-readers`, `static-steps`, `guards` green. `source-rows` green on 26b4f5cfe; the only code since then is one line of `tests/test-reuse.test.ts` and, below the stack, the repair of T-P6-668. On 26b4f5cfe `source-readers` was red on `test-tree-purity.test.ts`, by the text of a row of T-P6-638; bd0a9ffaa repairs that row and leaves the tripwire as it is.
+- **The move** from 00295a3c6 to ef7421caf: 43 commits, all "=" in the range-diff. The files that both sides changed (`gate.mjs`, `gate-rules.mjs`, `test-reuse.mjs`, `vitest.config.ts`) read together with T-P6-668: nothing meets.
+- **Not run by me**: the test files of the stack, which the author ran. Whole suites: in the gate; none of them judges this change.
+- Lands together with T-P6-638, T-P6-447, T-P6-452, T-P6-662 and T-P6-670, since each ends the kept results.

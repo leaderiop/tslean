@@ -3,7 +3,7 @@ id: T-P6-670
 title: "The generators that a stack asks for hold one slot together, from the first to the last"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-29T23:11Z
 size: S
@@ -70,3 +70,12 @@ In the night of 2026-12-29 to 30 the generators of the big stack waited 1,175 s 
 - Not run: hand mutants. The user's yes of 2026-12-29 does not cover this task, and the coordinator let it be so for T-P6-662 too; the reviewer judged the rows by reading. No whole suite.
 - A limit that the reviewer named: a change that asks only for the light generators waits for a place too, which the single commands do not. To be changed when a wait shows there.
 - After the rebase: `check-plan` and `run-generators` 276 green, static steps green on 82cb249b3. PROTOCOL §9.2 names the command.
+
+### 2026-12-30T01:31Z · obj-O1-rev-262 · review → done (head bd0a9ffaa, tsl/O3-final)
+- **Read**: the whole change with its rows, and PROTOCOL §9.2. It is the change that I approved at 3db9c9c8b, moved.
+- **No mutant was run, by anybody**: the user's yes does not cover this task. The rows are judged by reading.
+- **Limit**: a change that asks only for the light generators waits for a place too.
+- **Checks by me on bd0a9ffaa**: `source-readers`, `static-steps`, `guards` green. `source-rows` green on 26b4f5cfe; the only code since then is one line of `tests/test-reuse.test.ts` and, below the stack, the repair of T-P6-668. On 26b4f5cfe `source-readers` was red on `test-tree-purity.test.ts`, by the text of a row of T-P6-638; bd0a9ffaa repairs that row and leaves the tripwire as it is.
+- **The move** from 00295a3c6 to ef7421caf: 43 commits, all "=" in the range-diff. The files that both sides changed (`gate.mjs`, `gate-rules.mjs`, `test-reuse.mjs`, `vitest.config.ts`) read together with T-P6-668: nothing meets.
+- **Not run by me**: the test files of the stack, which the author ran. Whole suites: in the gate; none of them judges this change.
+- Lands together with T-P6-638, T-P6-447, T-P6-452, T-P6-662 and T-P6-670, since each ends the kept results.
