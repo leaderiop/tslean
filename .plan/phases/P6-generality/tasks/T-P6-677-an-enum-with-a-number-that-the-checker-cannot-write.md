@@ -5,6 +5,7 @@ phase: P6
 lane: front
 status: todo
 owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-P6-653]
