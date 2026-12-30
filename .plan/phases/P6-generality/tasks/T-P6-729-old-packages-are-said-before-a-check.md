@@ -15,6 +15,7 @@ touches:
   - "scripts/same-installation.mjs"
   - "tests/required-tools.test.ts"
   - "tests/same-installation.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
