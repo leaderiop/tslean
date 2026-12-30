@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2026-12-30T20:22Z
 size: S
 priority: normal
-depends_on: [T-P6-682]
+depends_on: [T-P6-682, T-P6-687]
 human_gate: null
 touches:
   - "packages/front/src/lower/written-names.ts"
@@ -64,3 +64,8 @@ Since T-P6-682 (`TSL-E253`) a direct `eval` makes the name of each function and 
 - **PROTOCOL §7 at 480783abf:** `static-steps`, `source-readers` (`--front first`), `source-rows`, `guards` and `check-gate-readers.mjs --any --since 0` 0. On d2909396c, whose sources are the same (the last commit changes how a test writes its `tsconfig.json`): tsc 0; 2014 of 2014 tests in 14 files, with all four files of the panic sweep, `deep-types-cost`, `construct-coverage` and `pipeline`; 574 recordings and the goldens are what the front end gives. `source-rows` was red there, which is what the last commit repairs.
 - **Price**, edfc0899f against 480783abf: 0 of 770 programs of `compare-outputs` changed (measured on d2909396c).
 - Spec: the row of `TSL-E253`, CCR-EL-721. Whole suites: in the gate. Flakes: none.
+
+### 2026-12-30T20:40Z · obj-O9 · note: what the review asked before `done`
+- a16a6959638695214 has no objection to the rule at 480783abf. T-P6-721 waits for T-P6-687, whose entry speaks of files that a page runs as scripts, and is rebased onto its `done` head.
+- The reason in the comment and in CCR-EL-721 was wrong: a call can be hidden without a parenthesis or a template (`Symbol.hasInstance`). What holds is that `eval` called so, and `Function`, see the global names alone. Corrected on the branch, with two rows.
+- Still to do on the rebased head: the touched test files and the list of PROTOCOL §7.
