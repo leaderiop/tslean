@@ -290,6 +290,7 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **Join:** onto 7978228f9, my commits alone. Conflicts only in generated files. By hand: the row of `pipeline.test.ts` without `zeros`.
 - **Commands on the joined tree:** `tsc`, `gen-lean-grids --check`, goldens, recordings, scenarios, `drt --profile pr`, `verify --gate`, step 89: exit 0. `gate.mjs --only` static-steps, test-lists, source-readers, source-rows: green.
 - **Tests on the joined tree:** 106 files, 3,369 tests passed, exit 0 (8cfbc55f1): every file that this task or round 3 changes, and all of `packages/smt`, most of which the gate leaves out. Then moved onto main 6be2d5b9f; the content is the same but for three lines of main in `spec/CHANGES.md`.
+- **`features/`, which the gate leaves out too:** all 15 files, 231 tests passed, exit 0, on 4d2bbf2d4.
 - **Before the join, on 5a3b698ca:** test262 offline, exit 0, 99.61 % of the tests; `check-gate-readers --any --since 0` ok; `lower-panic-fixtures`, `deep-types-cost`, `construct-coverage`: 281 passed.
 - **Not run:** whole suites, `pnpm check`, Stryker, the whole `throw-free` shares.
 - **For the landing:** the change of `packages/drt` and `lean/TsLean` makes all 717 results of `drt-mutation` older than the library. Step 86 is green on the joined tree (exit 0) and says so; the round that ends all records has to run them again.
