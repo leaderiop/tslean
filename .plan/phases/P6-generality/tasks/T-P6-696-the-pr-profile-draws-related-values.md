@@ -3,7 +3,7 @@ id: T-P6-696
 title: "The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: M
@@ -22,7 +22,7 @@ touches:
   - "packages/drt/test/**"
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "spec/components/009-drt-encoding.md"
-  - "spec/README.md"
+  - "vitest.config.ts"
   - "spec/changes/CCR-EL-694.md"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/drt/ceilings.json"
@@ -60,3 +60,26 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T18:10Z · obj-O5 · claimed → review
+- Did, `packages/drt/src/arbitrary.ts` and `run.ts` (EL-COMP-009 §8.7, CCR-EL-694): values of one call are related to each other and to what the source asks. What was rare in the inputs that killed the 15, and what is drawn for it:
+  - `projectRec`, nine of the ten: a key of the object that IS a text the module compares with (`"*"`, `"**"`), and a spec that asks for it. A key of the outermost object becomes such a literal, with an object behind it, and the string asks for it, alone or with a second literal.
+  - `projectRec:drop-right-and:2`: a `null` in the object beside a `"*"`. The string is the literal alone, and in half of these cases one value of the object is `null`.
+  - `scoreOf`, `entryCount`: `null` in a text of JSON. A string given to `JSON.parse` is JSON of the type that the result is taken for, 4 % for each text, at most 40 %.
+  - `isBoundedValue`: one number that is not finite while the others keep theirs, where the module asks for that.
+  - `evalTreeDirect`: `compare` and `Gte` in one record. Literals that one branch asks of several fields are written together, and the set after the last question too.
+- **The 15:** the pr profile kills all of them, at the latest with case 93. `entryCount:drop-right-and:0` is still killed by outside drift alone, as it was in the nightly run: no answer differs. Run on 38bdbb294, before the two repairs of the review (a bound on a chain of questions, the share of the JSON texts). In a simulation of the final code with 150 seeds, at most 2 seeds have no case for one of the 15.
+- **OPEN, belongs to the round of landing:** the repeat of all 717 (`node scripts/drt-mutation.mjs --all`), step 3 of the instructions. By decision of the coordinator it is made once, on the joined head with T-P6-680, 354, 712 and 714, and `.reports/tsl/drt/mutation.json` is committed there. Until then the file says `nightly` for the 15. The round names each mutant that the pr profile killed before and does not kill then; one that is lost through this task goes to the reviewer (a868d9042a7000864).
+- **What it costs in the daily run: nothing that can be seen.** 44407 cases before and after. Two runs each on a loaded machine: 30.0 and 21.4 s new, 23.0 and 22.5 s old (first version of the generator).
+- **pr.json is new, with rises:** entryCount unsafeNumber 0 → 1, nonIntegral 0 → 1; retryCount unsafeNumber 0 → 1; scoreOf unsupported 8 → 9, nonIntegral 0 → 3; settingsLabel nonIntegral 0 → 2; settingsRetries unsafeNumber 0 → 2; tagCount nonIntegral 0 → 2; evalTree nonIntegral 13 → 18; evalTreeDirect nonIntegral 9 → 18. The numbers are ones that the model does not compare: more cases reach `Gte`. All together 3424 → 3420, 0 divergences.
+- **What is drawn less:** the seven functions of `json-parse.ts` have 114 to 166 different inputs of 200, before 167 to 179. A read by an own key is 9 of 21 reads, before 6 of 9; the row "most reads by a string of the case find their key" still holds.
+- Acceptance, on 9d4a5bc2b: `npx vitest run packages/drt/test` exit 0, 51 files, 1090 passed, 1 skipped; static-steps, guards, source-readers, source-rows, test-lists exit 0; `ts-lean drt --profile pr` exit 0, 229 of 229 functions.
+- Tree: 783d2f652fe5e9341ddf451e07cbf947b75c1cc8; base main b2d6852e9
+- Baseline-only: no
+- Probes: 35 mistakes made by hand in the generator: 32 killed at once, one after a new row, two made no difference and that code is gone.
+- Regenerated artifacts: `.reports/tsl/drt/pr.json`
+- Flakes: `stopped-worker.test.ts`, "derives stays open for the calls after it", red once in a run of the whole folder at load about 60, green 3 of 3 alone and in the run named above.
+- Evidence: `packages/drt/test/related-values.test.ts`: 200 cases hold what each of the 15 needs, with each of 24 seeds
+- Deviations: none
+- Open: `if (s.tag !== "a") return` before a second question gives no pair (said in the spec).
+- Next: the outside pin and `mutation.json` depend on the generator, so a task that changes the drawing after this one makes both again.
