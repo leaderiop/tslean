@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.permissionProvenance",
-      "leanLine": 83,
+      "leanLine": 84,
       "spanSource": "tsir",
       "ts": {
         "column": 37,

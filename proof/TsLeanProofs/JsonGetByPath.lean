@@ -57,7 +57,7 @@ theorem getByPathAt_not_plain {ε : Type} (current : Unknown) (parts : List JsSt
     (hp : (isPlainObject current : JsResult ε Bool) = pure false) :
     (getByPathAt current parts i : JsResult ε Unknown) = pure .undef := by
   rw [getByPathAt.eq_1, h]
-  simp only [pure_bind, Bool.false_eq_true, ↓reduceIte]
+  simp only [mayNotEnd_eq, pure_bind, Bool.false_eq_true, ↓reduceIte]
   rw [hp]; rfl
 
 /-- One unfolding on an ordinary object at an in-range canonical index: the own-key test, then the recursive call on
@@ -73,7 +73,7 @@ theorem getByPathAt_obj_step {ε : Type} (fs : List (JsString × Unknown)) (part
         getByPathAt prop parts next
       else pure .undef := by
   rw [getByPathAt.eq_1, h]
-  simp only [pure_bind, Bool.false_eq_true, ↓reduceIte]
+  simp only [mayNotEnd_eq, pure_bind, Bool.false_eq_true, ↓reduceIte]
   rw [show (isPlainObject (.obj fs) : JsResult ε Bool) = pure true from rfl]
   simp only [pure_bind, ↓reduceIte, hi, Option.getDM, Unknown.hasOwn_obj]
   rw [show ((Unknown.obj fs).typeOf == JsString.ofUtf16 "object" && !(Unknown.obj fs).isNull &&

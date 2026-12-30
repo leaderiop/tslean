@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathProject.project",
-      "leanLine": 115,
+      "leanLine": 116,
       "spanSource": "tsir",
       "ts": {
         "column": 24,

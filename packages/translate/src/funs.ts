@@ -85,7 +85,7 @@ export interface ConstantEmission {
 const NONE: ReadonlySet<TsirExpr> = new Set()
 
 /** Emit one function. Recursive functions (self or mutual) carry the
- * `partial_fixpoint` clause after the body and no termination evidence. */
+ * `partial_fixpoint` clause after the body and no termination evidence, and start with `TsLean.mayNotEnd`. */
 export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
   const own = lean.forDeclaration(source.id as string)
@@ -170,7 +170,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
       // A local builder's update is an assignment of the local (T-P2-31): loops and `try` carry it like any other.
       const body = emitStmts(rebindStatements(fn.body, scope.rebindings), scope)
       const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
-      const all = [...copies, ...body.lines, ...closing()]
+      // The compiler takes a recursion for a function that ends, unless it cannot tell the outcome of this statement (T-P6-354).
+      const all = [...(recursive ? ["TsLean.mayNotEnd"] : []), ...copies, ...body.lines, ...closing()]
       // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail
       // the whole module in Lean.
       const deep = tooDeep(all)

@@ -261,6 +261,7 @@ def lt {ε : Type} (value : TsLean.JsNum) : TsLean.JsResult ε TsLeanCorpus.Apps
     return (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Lt ({ value := value } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherLt))
 def matcherDepth {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher) : TsLean.JsResult ε TsLean.JsNum :=
   do
+    TsLean.mayNotEnd
     if ((TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.tsTag m) == (TsLean.JsString.ofUtf16 "FieldMatch")) then
       let m_FieldMatch_2 ← (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.tsAs_FieldMatch m).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       let matcherDepth_3 ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth m_FieldMatch_2.matcher

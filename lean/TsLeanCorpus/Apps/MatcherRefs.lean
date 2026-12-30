@@ -31,6 +31,7 @@ namespace TsLeanCorpus.Apps.MatcherRefs
 -- generated from apps/matcher-refs.ts — do not edit
 def referencesTag {ε : Type} (m : (Option TsLeanCorpus.Apps.MatcherRefs.Record_MNode)) (leafTag : TsLean.JsString) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (m).isNone then
       return false
     let m_some_1 ← m.getDM (TsLean.failModel TsLean.ModelError.unsupported)

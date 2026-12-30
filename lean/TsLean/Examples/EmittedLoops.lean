@@ -1011,6 +1011,7 @@ def postPre {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsN
     return (TsLean.List.ofArray [a, b, c, d, k])
 def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
+    TsLean.mayNotEnd
     let mut s := (TsLean.JsNum.int 1)
     let loop_209_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)

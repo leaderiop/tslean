@@ -388,7 +388,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
     expect(report.blindSpots.filter((b) => b.startsWith("functions that a caller hands in: a parameter that is a function gets one that gives one of three answers, by all its arguments, never throws"))).toHaveLength(1)
     expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object"))).toHaveLength(1)
-    expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends"))).toHaveLength(1)
   }, 120000)
 
   /** `n` records, each held by the one before: a value of the first has n + 1 levels. */

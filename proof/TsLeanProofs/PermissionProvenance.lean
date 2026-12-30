@@ -95,7 +95,7 @@ theorem visit_step {ε : Type} (role : Record_Role) (seen : List Record_Role)
         { seen := seen ++ [role], grants := ownGrants role (path ++ [role.name]) } role.inherits := by
   rw [visit.eq_1, someM_pure (fun r : Record_Role => r.name == role.name)]
   simp only [nameSeen] at h
-  simp only [h, pure_bind, Bool.false_eq_true, ite_false, TsLean.List.ofArray]
+  simp only [mayNotEnd_eq, h, pure_bind, Bool.false_eq_true, ite_false, TsLean.List.ofArray]
   rw [mapM_pure]
   simp only [pure_bind]
   rfl

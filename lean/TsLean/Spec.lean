@@ -226,6 +226,11 @@ the model is not a JavaScript completion; EL-COMP-006 §1). -/
     ⦃Q.2.1 (.model e)⦄ (failModel e : JsResult ε α) ⦃Q⦄ :=
   Spec.throw_ExceptT (m := Option) (e := JsFault.model e)
 
+/-- The first statement of a translated recursive function does nothing. -/
+@[tsl_spec] theorem mayNotEnd_spec {Q : PostCond Unit (ResultShape ε)} :
+    ⦃Q.1 ()⦄ (mayNotEnd : JsResult ε Unit) ⦃Q⦄ :=
+  Triple.pure () .rfl
+
 /-- A JavaScript `throw` goes to the fault channel as `thrown`. JS
 counterpart: `throw` (ECMA-262 §14.14). -/
 @[tsl_spec] theorem throwJs_spec {α : Type} {Q : PostCond α (ResultShape ε)} (error : ε) :

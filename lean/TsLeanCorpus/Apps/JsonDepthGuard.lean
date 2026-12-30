@@ -28,6 +28,7 @@ namespace TsLeanCorpus.Apps.JsonDepthGuard
 -- generated from apps/json-depth-guard.ts — do not edit
 def exceedsJsonDepthRec {ε : Type} (value : TsLean.Unknown) (maxDepth : TsLean.JsNum) (depth : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     let gt_1 ← TsLean.JsNum.gt depth maxDepth
     if gt_1 then
       return true

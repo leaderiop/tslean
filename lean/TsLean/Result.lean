@@ -51,6 +51,20 @@ def throwJs (error : ε) : JsResult ε α :=
 def failModel (error : ModelError) : JsResult ε α :=
   ExceptT.mk (some (.error (.model error)))
 
+/-- A computation the compiler knows nothing about. It must not be inlined: see `mayNotEnd`. -/
+@[noinline] def unknownToCompiler (computation : JsResult ε Unit) : JsResult ε Unit :=
+  computation
+
+/-- The first statement of every translated recursive function: nothing happens (`mayNotEnd_eq`).
+
+It is for compiled code only. The compiler takes a `partial_fixpoint` for a function that always ends (Lean issue
+16887): where it can tell that each value a recursion returns is a normal completion, it removes the other outcomes at a
+call of it and then the call itself, and the compiled code answers where the model is `none`. Of this statement the
+compiler cannot tell the outcome, so it cannot of the recursion either, and the call stays (EL-COMP-009 §7.2, T-P6-354).
+It is computed once in a run, and it stands before the recursive call, which so stays a tail call. -/
+@[noinline] def mayNotEnd : JsResult ε Unit :=
+  unknownToCompiler (pure ())
+
 /-- Run a translated JavaScript `try`/`catch` (ECMA-262 §14.15).
 
 Only JavaScript exceptions are caught. Model failures propagate unchanged. -/
@@ -78,6 +92,8 @@ def neverFails (computation : JsResult ε α) : Prop :=
 
 @[simp] theorem run_pure (value : α) :
     run (pure value : JsResult ε α) = some (.ok value) := rfl
+
+@[simp] theorem mayNotEnd_eq : (mayNotEnd : JsResult ε Unit) = pure () := rfl
 
 @[simp] theorem run_throwJs (error : ε) :
     run (throwJs error : JsResult ε α) = some (.error (.thrown error)) := rfl

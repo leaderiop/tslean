@@ -31,6 +31,7 @@ namespace TsLeanCorpus.Apps.MatcherEval
 -- generated from apps/matcher-eval.ts — do not edit
 def evaluateMExpr {ε : Type} (self : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)) (values : (List TsLean.JsNum)) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (self).isNone then
       return false
     let self_some_1 ← self.getDM (TsLean.failModel TsLean.ModelError.unsupported)

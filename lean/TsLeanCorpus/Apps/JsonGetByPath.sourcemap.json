@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.JsonGetByPath.getByPath",
-      "leanLine": 53,
+      "leanLine": 54,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

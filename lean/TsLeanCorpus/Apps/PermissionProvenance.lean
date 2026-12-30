@@ -65,6 +65,7 @@ namespace TsLeanCorpus.Apps.PermissionProvenance
 -- generated from apps/permission-provenance.ts — do not edit
 def visit {ε : Type} (role : TsLeanCorpus.Apps.PermissionProvenance.Record_Role) (seen : (List TsLeanCorpus.Apps.PermissionProvenance.Record_Role)) (path : (List TsLean.JsString)) : TsLean.JsResult ε TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState :=
   do
+    TsLean.mayNotEnd
     let someM_1 ← TsLean.Array.someM (fun (r : TsLeanCorpus.Apps.PermissionProvenance.Record_Role) => do
         pure (r.name == role.name)) seen
     if someM_1 then

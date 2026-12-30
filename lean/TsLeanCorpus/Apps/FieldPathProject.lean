@@ -63,6 +63,7 @@ def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
 def projectRec {ε : Type} (value : (TsLean.JsMap TsLean.Unknown)) (tails : (List (List TsLean.JsString))) : TsLean.JsResult ε (Option (TsLean.JsMap TsLean.Unknown)) :=
   do
+    TsLean.mayNotEnd
     let grantsWhole_11 ← TsLeanCorpus.Apps.FieldPathProject.grantsWhole tails
     if grantsWhole_11 then
       return (some value)

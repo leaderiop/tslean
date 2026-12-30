@@ -69,7 +69,7 @@ theorem flatten_unfold {ε : Type} (self : Record_RNode) :
             pure flattenPermissions_1) self.inherits
         let inherited := (TsLean.Array.flat mapM_2)
         return (self.perms ++ inherited)) := by
-  rw [flattenPermissions]
+  rw [flattenPermissions]; rfl
 
 theorem names_unfold {ε : Type} (self : Record_RNode) :
     roleNames (ε := ε) self =
@@ -79,7 +79,7 @@ theorem names_unfold {ε : Type} (self : Record_RNode) :
             pure roleNames_3) self.inherits
         let fromParents := (TsLean.Array.flat mapM_4)
         return (fromParents ++ (TsLean.List.ofArray [self.name]))) := by
-  rw [roleNames]
+  rw [roleNames]; rfl
 
 /-- The whole `flattenPermissions` result, given that it returned `ps`. -/
 theorem flatten_returns {ε : Type} (self : Record_RNode) (ps : List JsString)

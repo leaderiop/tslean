@@ -127,6 +127,9 @@ describe("recursion", () => {
     expect(lines).toMatch(/def count [^\n]*:=\n[\s\S]*\npartial_fixpoint$/)
     expect(lines).not.toContain("partial_fixpoint def")
     expect(lines).not.toContain("termination_by")
+    // Its first statement, before the copy of a parameter too: the compiler cannot tell its outcome (T-P6-354).
+    expect(lines).toMatch(/:=\n {2}do\n {4}TsLean\.mayNotEnd\n/)
+    expect(declText(module([fn("count", [{ k: "return", value: X }])]), "count")).not.toContain("mayNotEnd")
   })
 
   it("groups a mutually recursive pair into a mutual block", () => {
@@ -152,12 +155,14 @@ describe("recursion", () => {
         "mutual",
         "  def even {ε : Type} (even_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
         "    do",
+        "      TsLean.mayNotEnd",
         "      let sub_1 ← TsLean.JsNum.sub x (TsLean.JsNum.int 1)",
         "      let odd_2 ← TsLeanCorpus.Input.odd sub_1",
         "      return odd_2",
         "  partial_fixpoint",
         "  def odd {ε : Type} (odd_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
         "    do",
+        "      TsLean.mayNotEnd",
         "      let sub_3 ← TsLean.JsNum.sub x (TsLean.JsNum.int 1)",
         "      let even_4 ← TsLeanCorpus.Input.even sub_3",
         "      return even_4",

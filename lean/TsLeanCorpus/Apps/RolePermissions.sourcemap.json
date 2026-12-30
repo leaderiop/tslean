@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.RolePermissions.roleNames",
-      "leanLine": 40,
+      "leanLine": 41,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

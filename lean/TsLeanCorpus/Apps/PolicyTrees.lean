@@ -31,6 +31,7 @@ namespace TsLeanCorpus.Apps.PolicyTrees
 -- generated from apps/policy-trees.ts — do not edit
 def evalChain {ε : Type} (t : (Option TsLeanCorpus.Apps.PolicyTrees.Record_PChain)) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (t).isNone then
       return false
     let t_some_1 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)

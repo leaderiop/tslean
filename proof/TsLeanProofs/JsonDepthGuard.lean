@@ -100,7 +100,7 @@ abbrev child {ε : Type} (m d : JsNum) (c : Unknown) : JsResult ε Bool :=
 theorem rec_arr {ε : Type} (xs : List Unknown) (m d : JsNum) :
     (exceedsJsonDepthRec (.arr xs) m d : JsResult ε Bool) =
       (JsNum.gt d m >>= fun g => if g then pure true else Array.someM (child m d) xs) := by
-  rw [exceedsJsonDepthRec.eq_1]
+  rw [exceedsJsonDepthRec.eq_1]; rfl
 
 theorem rec_obj {ε : Type} (fs : List (JsString × Unknown)) (m d : JsNum) :
     (exceedsJsonDepthRec (.obj fs) m d : JsResult ε Bool) =

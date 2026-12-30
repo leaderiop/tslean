@@ -31,6 +31,7 @@ def isPlainObject {ε : Type} (value : TsLean.Unknown) : TsLean.JsResult ε Bool
     return ((((TsLean.Unknown.typeOf value) == (TsLean.JsString.ofUtf16 "object")) && (!(TsLean.Unknown.isNull value))) && (!(TsLean.Unknown.isArray value)))
 def getByPathAt {ε : Type} (current : TsLean.Unknown) (parts : (List TsLean.JsString)) (i : TsLean.JsNum) : TsLean.JsResult ε TsLean.Unknown :=
   do
+    TsLean.mayNotEnd
     let ge_1 ← TsLean.JsNum.ge i (TsLean.Array.length parts)
     if ge_1 then
       return current

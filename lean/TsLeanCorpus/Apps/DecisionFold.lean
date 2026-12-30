@@ -33,6 +33,7 @@ namespace TsLeanCorpus.Apps.DecisionFold
 -- generated from apps/decision-fold.ts — do not edit
 def evalNode {ε : Type} (t : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)) (permissions : (List TsLean.JsString)) (roles : (List TsLean.JsString)) (level : (Option TsLean.JsNum)) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (t).isNone then
       return false
     let t_some_1 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)

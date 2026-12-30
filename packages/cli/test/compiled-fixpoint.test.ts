@@ -17,15 +17,16 @@ import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
 
-/* T-P6-315: Lean issue 16887 on our toolchain. The compiler takes a `partial_fixpoint` for a function that always ends:
- * it infers that `spin` below always gives `some (ok _)`, drops the other branches at each call, and then the call, when
- * its value is not used and its arguments are constants. The compiled code answers where the definition is `none`.
+/* T-P6-315, T-P6-354: Lean issue 16887 on our toolchain. The compiler takes a `partial_fixpoint` for a function that always
+ * ends: it infers that `spin` below always gives `some (ok _)`, drops the other branches at each call, and then the call,
+ * when its value is not used and its arguments are constants. The compiled code would answer where the definition is
+ * `none`. So each recursive function starts with `TsLean.mayNotEnd`, of which the compiler cannot tell the outcome.
  *
- * - The first block pins which emitted forms answer (EL-COMP-009 §7.2, *A compiled answer and the model*). A row that
- *   turns red after a change of `lean-toolchain` says that Lean changed: read that section again, and T-P6-354.
- * - The second block holds the DRT to what it may conclude from such an answer.
+ * - The first block pins that no emitted form answers (EL-COMP-009 §7.2, *A compiled answer and the model*), and how
+ *   deep a recursion runs with the statement in it.
+ * - The second block holds the DRT to what it may conclude.
  * - The third and fourth show that no verdict rests on compiled code: `ts-lean verify` refuses the false theorem that
- *   `native_decide` proves here, and the source scan names each spelling of the compiler-trust constants. */
+ *   `native_decide` proves of a recursion without the statement, and the source scan names each spelling of the compiler-trust constants. */
 
 removeScratch()
 
@@ -40,6 +41,13 @@ function failing(n: number): number {
   if (n + 1 === 0) return n
   return failing(n)
 }
+function filled(to: number[], stop: boolean): void {
+  if (stop) return
+  to.push(1)
+  filled(to, stop)
+}
+function counted(n: number): number { return n === 0 ? 7 : counted(n - 1) }
+function never(): number { return never() }
 export function ends(n: number): number { spin(true); return n }
 export function statement(n: number): number { spin(false); return n }
 export function unusedConst(n: number): number { const _r = spin(false); return n }
@@ -48,13 +56,16 @@ export function iterated(n: number): number { let a = 0; for (const x of [n]) { 
 export function tried(n: number): number { try { spin(false); return n } catch { return 1 } }
 export function inLoop(n: number): number { let go = true; while (go) { spin(false); go = false } return n }
 export function mutual(n: number): number { even(false); return n }
+export function written(n: number): number { const to = [n]; filled(to, false); return n }
+export function noEnd(n: number): number { never(); return n }
+export function manyCalls(n: number): number { return counted(3000000) + n }
 export function used(n: number): number { return spin(false) ? n : 0 }
 export function argument(n: number, stop: boolean): number { spin(stop); return n }
 export function canFail(n: number): number { failing(5); return n }
 export function looped(n: number): number { let go = true; while (go) { go = true } return n }
 `
 
-/** What the kernel proves of the model. */
+/** What the kernel proves of the model. `raw` is `spin` as it was emitted before T-P6-354, without its first statement. */
 const PROOFS = `import Std.Tactic.BVDecide
 import TsLeanProject.Index
 
@@ -77,17 +88,38 @@ theorem statement_none (n : JsNum) : statement (ε := Empty) n = none := by
   rw [spin_never]
   rfl
 
-def answered : Bool := (statement (ε := Empty) (JsNum.int 3)).run.isSome
+def raw (stop : Bool) : JsResult Empty Bool := do
+  if stop then
+    return stop
+  raw stop
+partial_fixpoint
+
+theorem raw_never : raw false = none := by
+  apply raw.fixpoint_induct false (fun v => v = none)
+  · intro c hc h
+    exact Lean.Order.PartialOrder.rel_antisymm
+      (Lean.Order.csup_le (x := (none : JsResult Empty Bool)) hc (fun y hy => by rw [h y hy]; exact Lean.Order.PartialOrder.rel_refl))
+      Lean.Order.FlatOrder.rel.bot
+  · intro r ih
+    rw [ih]
+    rfl
+
+def rawStatement (n : JsNum) : JsResult Empty JsNum := do
+  let _ ← raw false
+  return n
+
+def answered : Bool := (rawStatement (JsNum.int 3)).run.isSome
 
 theorem answered_false : answered = false := by
-  unfold answered
-  rw [statement_none]
+  unfold answered rawStatement
+  rw [raw_never]
   rfl
 
 end FixProofs
 `
 
-/** The opposite, by each way to trust compiled code: Lean accepts all of it. */
+/** The opposite, by each way to trust compiled code: Lean accepts all of it. When `by_native` fails after a change of `lean-toolchain`, Lean
+ * has fixed the issue, and `TsLean.mayNotEnd` can go. */
 const COMPILED = PROOFS.replace("end FixProofs\n", `theorem by_native : answered = true := by native_decide
 theorem by_axiom : answered = true := Lean.ofReduceBool answered true rfl
 theorem by_escaped_axiom : answered = true := Lean.«ofReduceBool» answered true rfl
@@ -125,48 +157,44 @@ async function answer(name: string, args: readonly unknown[]): Promise<unknown> 
   }
 }
 
-describe("Lean issue 16887 on the pinned toolchain: which emitted forms answer where the model has no value", () => {
+describe("Lean issue 16887 on the pinned toolchain: no emitted form answers where the model has no value", () => {
   // Every row calls a recursion that never ends, so the model of each is `none` (`statement_none` below proves one).
-  for (const name of ["statement", "unusedConst", "iterated", "tried", "inLoop", "mutual"]) {
-    it(`${name}: the compiled code drops the call and answers`, async () => {
-      expect(await answer(name, [{ int: "3" }])).toEqual({ int: "3" })
-    })
-  }
-
-  it("mapped: the same in the callback of a library call", async () => {
-    expect(await answer("mapped", [{ int: "3" }])).toEqual({ arr: [{ int: "3" }] })
-  })
-
-  // The call stays: its value is used, its argument is no constant, the recursion can fail, or it is a loop.
-  for (const [name, args] of [["used", [{ int: "3" }]], ["argument", [{ int: "3" }, false]], ["canFail", [{ int: "3" }]], ["looped", [{ int: "3" }]]] as const) {
+  for (const [name, args] of [
+    ...["statement", "unusedConst", "iterated", "tried", "inLoop", "mutual", "mapped", "written", "noEnd", "used", "canFail", "looped"].map((form) => [form, [{ int: "3" }]] as const),
+    ["argument", [{ int: "3" }, false]],
+  ] as const) {
     it(`${name}: the compiled code does not answer`, async () => {
       expect(await answer(name, args)).toBe("no answer")
     })
   }
+
+  it("a recursion of three million calls ends, on no more stack than one call", async () => {
+    expect(await answer("manyCalls", [{ int: "3" }])).toEqual({ int: "10" })
+  })
 })
 
-describe("what the DRT concludes from such an answer (EL-COMP-009 §7.2)", () => {
+describe("what the DRT concludes where the model has no value (EL-COMP-009 §7.2)", () => {
   const drt = (root: string): Promise<DrtReport> => {
     const { functions, codec, literals } = corpusFunctions([module], root)
     return runDrt({
       functions: functions.filter((f) => f.name === "statement"), codec, literals, oracle, modules: [{ path: "index.ts", tsirHash: "0".repeat(64) }],
-      seed: 0x7e6315, casesPerFunction: 12, timeoutMs: 8000, profile: "test", maxShrinks: 5,
+      seed: 0x7e6315, casesPerFunction: 4, timeoutMs: 4000, profile: "test", maxShrinks: 5,
     })
   }
 
+  /** [cases that agree, that throw, that differ, that the harness failed, outside the model] */
+  const counts = async (root: string): Promise<readonly number[]> => {
+    const f = (await drt(root)).functions[0]!
+    return [f.ok, f.throw, f.divergences, f.harness, Object.values(f.outside).reduce((a, b) => a + b, 0)]
+  }
+
   it("Node's recursion never ends either: every case is outside, none is an agreement", async () => {
-    const report = await drt(project)
-    const [f] = report.functions
-    expect([f!.ok, f!.throw, f!.divergences, f!.harness]).toEqual([0, 0, 0, 0])
-    expect(Object.values(f!.outside).reduce((a, b) => a + b, 0)).toBe(12)
+    expect(await counts(project)).toEqual([0, 0, 0, 0, 4])
   }, 300000)
 
-  it("Node ends where the model does not: the cases count as agreement, the blind spot the report names", async () => {
-    // The oracle is the translation of SOURCE; Node runs a program whose \`spin\` ends, so the translation is wrong.
-    const other = tsProject({ "index.ts": SOURCE.replace(SPIN, "function spin(stop: boolean): boolean {\n  return stop\n}\n") })
-    const report = await drt(other)
-    expect([report.functions[0]!.ok, report.totals.divergences]).toEqual([12, 0])
-    expect(report.blindSpots.filter((b) => b.startsWith("a compiled answer where the model has none"))).toHaveLength(1)
+  it("Node ends where the model does not: every case is outside, none is an agreement", async () => {
+    // The oracle is the translation of SOURCE; Node runs a program whose `spin` ends, so the translation is wrong.
+    expect(await counts(tsProject({ "index.ts": SOURCE.replace(SPIN, "function spin(stop: boolean): boolean {\n  return stop\n}\n") }))).toEqual([0, 0, 0, 0, 4])
   }, 300000)
 })
 
@@ -185,7 +213,7 @@ describe("no verdict rests on compiled code", () => {
   it("`ts-lean verify` proves that the model has no value where the compiled code answers", async () => {
     const r = await verify(PROOFS)
     expect(r.code, r.stdout).toBe(0)
-    expect(r.report.theorems.map((t) => [t.name, t.status])).toEqual(["answered_false", "spin_never", "statement_none"].map((t) => [`FixProofs.${t}`, "PROVEN"]))
+    expect(r.report.theorems.map((t) => [t.name, t.status])).toEqual(["answered_false", "raw_never", "spin_never", "statement_none"].map((t) => [`FixProofs.${t}`, "PROVEN"]))
   }, 900000)
 
   it("`ts-lean verify` refuses the opposite by native_decide, by the axiom under each spelling and by bv_decide", async () => {

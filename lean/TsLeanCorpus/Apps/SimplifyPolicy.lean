@@ -219,6 +219,7 @@ def flattenAnyOf {ε : Type} (policies : (List TsLeanCorpus.Apps.SimplifyPolicy.
     return (TsLean.Array.flat mapM_10)
 def simplify {ε : Type} (policy : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : TsLean.JsResult ε TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy :=
   do
+    TsLean.mayNotEnd
     let switch_11 := (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy)
     let sel_44 ← _root_.List.findSomeM? (fun x => x ()) [
         fun (_ : Unit) => do

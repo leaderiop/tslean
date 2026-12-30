@@ -31,6 +31,7 @@ namespace TsLeanCorpus.Apps.RolePermissions
 -- generated from apps/role-permissions.ts — do not edit
 def flattenPermissions {ε : Type} (self : TsLeanCorpus.Apps.RolePermissions.Record_RNode) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
+    TsLean.mayNotEnd
     let mapM_2 ← TsLean.Array.mapM (fun (r : TsLeanCorpus.Apps.RolePermissions.Record_RNode) => do
         let flattenPermissions_1 ← TsLeanCorpus.Apps.RolePermissions.flattenPermissions r
         pure flattenPermissions_1) self.inherits
@@ -39,6 +40,7 @@ def flattenPermissions {ε : Type} (self : TsLeanCorpus.Apps.RolePermissions.Rec
 partial_fixpoint
 def roleNames {ε : Type} (self : TsLeanCorpus.Apps.RolePermissions.Record_RNode) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
+    TsLean.mayNotEnd
     let mapM_4 ← TsLean.Array.mapM (fun (r : TsLeanCorpus.Apps.RolePermissions.Record_RNode) => do
         let roleNames_3 ← TsLeanCorpus.Apps.RolePermissions.roleNames r
         pure roleNames_3) self.inherits

@@ -303,40 +303,39 @@ answers nothing for that request and is classified and restarted the same way.
 A function that cannot throw is run at `ε := Empty`, so no `throw` answer can be
 fabricated for it.
 
-**A compiled answer and the model (T-P6-315).** The oracle runs compiled code,
+**A compiled answer and the model (T-P6-315, T-P6-354).** The oracle runs compiled code,
 and the compiler of the pinned Lean (4.34.0) takes a `partial_fixpoint` for a
 function that always ends ([Lean issue 16887](https://github.com/leanprover/lean4/issues/16887)).
 Where it infers that such a recursion can only give `some (ok _)`, it removes
-the other branches at each call, and then may remove the call. So the oracle can answer
-with a value where the generated definition is `none`. Measured on emitted
-programs, the call is removed when its value is not used, its arguments are
-constants and the recursion holds no operation that can fail: as a statement,
-in an unused constant, and in a `for`, a `try`, a loop body or the callback of
-a library call. The call stays when its value is used, when an argument is not a
-constant, when the recursion holds an operation that can fail, and for
-`TsLean.Loop.run`, whose body the compiler does not know. These are
-measurements, not a rule to rely on: the compiler may inline a call and then
-remove one that stays today.
+the other branches at each call, and then may remove the call: the compiled code
+would answer with a value where the generated definition is `none`.
+
+So the translator writes `TsLean.mayNotEnd` as the first statement of each
+recursive function. In the model it is `pure ()` (`mayNotEnd_eq`, a `simp`
+lemma, and `mayNotEnd_spec` for `tsl_vcgen`). It is defined by a function that is
+not inlined and returns its argument, so the compiler knows nothing of its
+outcome, therefore nothing of the outcome of the recursion, and the call stays.
+The statement stands before the recursive call, so a call in the last place stays a
+jump, and it is computed once in a run of the process. `TsLean.Loop.run` needs
+none: the compiler does not know its body. No attribute of the compiler
+(`@[extern]`, `@[implemented_by]`, `set_option compiler.*`) takes part (INV-EL-003).
 
 What may be concluded:
 
-- **From an answer.** If the generated definition has a value for these
-  arguments, it is the answer. It is not known that it has one. An answer
-  never shows that a run ends.
-- **From an agreement.** Node and the model do not give two different values.
-  A translation defect that only makes the model run for ever may count as an
-  agreement; the report names this blind spot (§8.6).
+- **From an answer.** The generated definition has this value for these
+  arguments. This trusts the compiler, as each answer of the oracle does.
+- **From an agreement.** Node and the model give the same value. A translation
+  defect that only makes the model run for ever gives no answer, so the case
+  is `outside` and never an agreement.
 - **From an answer where Node does not end.** Never an agreement. A Node call
   that exhausts its stack, which is how a JavaScript recursion that never ends
   finishes, is `outside`; one that uses its whole budget is a `divergence`
-  (§8.1). The second fails the gate also when the model is `none` and only the
-  compiled code answers: such a divergence is examined, never waived by this
-  rule.
+  (§8.1).
 - **For a proof, nothing.** The kernel computes with the definition, not with
   compiled code. `native_decide`, `bv_decide` and `Lean.ofReduceBool` would
   carry a compiled answer into a theorem, and the Lean audit refuses each
   (INV-EL-003): on this Lean, `native_decide` proves the opposite of a theorem
-  the kernel accepts.
+  the kernel accepts, for a recursion that is written by hand without the statement.
 
 `packages/cli/test/compiled-fixpoint.test.ts` pins each of these on a
 translated program. A change of `lean-toolchain` that turns a row red changes
@@ -1144,8 +1143,7 @@ the declarations not run (each with its reason and whether it is `exported`), wa
 nothing compared) and the blind spots (among them: "post-state is compared only
 for the parameters the effect summary declares mutated; any other argument
 mutation is a shape divergence", since a backward-mode declaration's post-state is
-compared and nothing else of an argument is; "a compiled answer where the model has none", §7.2,
-T-P6-315; "argument aliasing": which objects of a call are never shared, §8.7; "functions that a caller hands in": what
+compared and nothing else of an argument is; "argument aliasing": which objects of a call are never shared, §8.7; "functions that a caller hands in": what
 none of them does, §8.7; "class members", those that no case can call, §8; and "an instance
 of a class admitted as a record is compared by its own enumerable data
 properties … the prototype is checked by the class name, not by identity", §8.3; and "an extra own property of a plain

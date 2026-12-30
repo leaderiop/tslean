@@ -216,7 +216,7 @@ theorem projectRec_of_grantsWhole (value : JsMap Unknown) (tails : List (List Js
 theorem projectRec_nil (value : JsMap Unknown) :
     projectRec (ε := ε) value [] = pure none := by
   rw [projectRec.eq_1, grantsWhole_nil]
-  simp only [pure_bind, Bool.false_eq_true, ite_false]
+  simp only [mayNotEnd_eq, pure_bind, Bool.false_eq_true, ite_false]
   simp [TsLean.Array.filterM, TsLean.Array.someM, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_nil]
   rw [mapM_pure _ (fun _ => none)]
   · simp only [pure_bind]

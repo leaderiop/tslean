@@ -32,6 +32,7 @@ namespace TsLeanCorpus.Apps.PredicateTree
 -- generated from apps/predicate-tree.ts — do not edit
 def evalTree {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PNode) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (self.tag == (TsLean.JsString.ofUtf16 "true")) then
       return true
     if (self.tag == (TsLean.JsString.ofUtf16 "false")) then
@@ -79,6 +80,7 @@ def evalTree {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PNode) (
 partial_fixpoint
 def evalTreeDirect {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PNode) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
+    TsLean.mayNotEnd
     if (self.tag == (TsLean.JsString.ofUtf16 "true")) then
       return true
     if (self.tag == (TsLean.JsString.ofUtf16 "false")) then
@@ -117,6 +119,7 @@ def evalTreeDirect {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PN
 partial_fixpoint
 def explainTree {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PNode) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
+    TsLean.mayNotEnd
     let own := (if (self.tag == (TsLean.JsString.ofUtf16 "compare")) then (TsLean.List.ofArray [self.op]) else (TsLean.List.ofArray [self.tag]))
     let mapM_25 ← TsLean.Array.mapM (fun (c : TsLeanCorpus.Apps.PredicateTree.Record_PNode) => do
         let explainTree_24 ← TsLeanCorpus.Apps.PredicateTree.explainTree c
