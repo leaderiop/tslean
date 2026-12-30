@@ -176,10 +176,10 @@ export function promised(n: number): number { return n }
       [`export class C { static m${f}\n${refused}  static\n    o${f}\n  static p${f} }`, ["C.o"]],
       [`export class C {\n${refused}  /** Why. */\n  static o${f}\n  static p${f} }`, ["C.o"]],
       [`${refused}export declare function d(n: number): number\nexport interface I { readonly a: number }\nexport function h${f}`, []],
-      // Something else stands before the function in its line, so the block is of no function: it can still be meant for this one.
-      [`${refused}class C {}; export function g${f}\nexport function h${f}`, ["C.constructor", "g"]],
+      // Something else stands before the function in its line, so the block is of no function: it can be meant for each of the file.
+      [`${refused}class C {}; export function g${f}\nexport function h${f}`, ["C.constructor", "g", "h"]],
       [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["g", "h"]],
-      [`export function g${f}\n${refused}`, []],
+      [`export function g${f}\n${refused}`, ["g"]],
     ]
     for (const [source, unread] of rows) expect([...(await read(`${source}\n`)).unreadRequires].map((id) => id.replace("v:a.ts#", "")).sort(), source).toEqual(unread)
   })

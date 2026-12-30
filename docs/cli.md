@@ -188,7 +188,10 @@ of the type `1 | 2`, a text that begins with `x` for `` `x${string}` ``, also in
 list or an argument of a constructor. Where `ts-lean` cannot tell which values a type has (a
 branded text), the row is unconfirmed and names the value and the reason. The same
 holds where a `//@ requires` was not read: such a function is not run, such a constructor
-or static method is not called to make an object, and the row names it.
+or static method is not called to make an object, and the row names it. When it is not
+clear whose contract a line is (it stands above a type or a value, or at the end of the file),
+this holds for each function of the file: move or repair the line. A constructor or static
+method that can run a function with a `//@ requires` makes no object either.
 
 `//@` lines are read above a function, a constructor, a method, a static method and an
 accessor (comments can stand between). They name the parameters and `__result`; the object

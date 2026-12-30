@@ -81,9 +81,42 @@ describe("the contracts of members and the contracts that nothing reads (T-P6-68
       ["//@ requires a >= 1\nexport type T = number", "1 " + no + "it stands above the type `T` on line 2", []],
       ["//@ requires a >= 1\nexport function f<T>(a: number, b: T): number { return a }\nexport const g = (): number => f(1, 1) + f(1, true)", "1 " + no + "`f` on line 2 has type parameters, and no annotation of such a function is read", ["f__bool", "f__num"]],
       ["export function f(a: number): number {\n  //@ requires a >= 1\n  return a }", "2 " + no + "it stands above a statement on line 3", ["f"]],
-      ["export function f(a: number): number { return a }\n//@ requires a >= 1", "2 " + no + "no declaration follows the `//@` block", []],
+      ["export function f(a: number): number { return a }\n//@ requires a >= 1", "2 " + no + "no declaration follows the `//@` block", ["f"]],
     ]
     for (const [source, message, unread] of rows) expect(await read(`${source}\n`), source).toMatchObject({ read: {}, said: [message], unread })
+  })
+
+  it("where the tree does not show whose contract it is, it can be that of each function of the file; where it does, of no other", async () => {
+    const g = "\nexport function g(k: number): number { return k }"
+    const rows: readonly (readonly [string, readonly string[]])[] = [
+      // The function is shown.
+      ["export const f =\n  //@ requires a >= 1\n  /* why */\n  (a: number): number => a", ["f"]],
+      ["export const f =\n  //@ requires a >= 1\n  /* why */\n\n  function (a: number): number { return a }", ["f"]],
+      ["export function f(a: number): number {\n  //@ requires a >= 1\n  const b = a\n  return b }", ["f"]],
+      ["export const f = (a: number): number => {\n  //@ requires a >= 1\n  const b = a\n  return b }", ["f"]],
+      ["export function f(a: number): number {\n  //@ requires a >= 1\n  const h = (b: number): number => b\n  return h(a) }", ["f"]],
+      ["export function f(a: number): number {\n  //@ requires a >= 1\n  function h(b: number): number { return b }\n  return h(a) }", []], // The front end refuses this `f`.
+      ["export function f(a: number): number {\n  if (a > 1) {\n    //@ requires a >= 1\n  }\n  return a }", ["f"]],
+      ["export function f(\n  //@ requires a >= 1\n  a: number): number { return a }", ["f"]],
+      ["export class A { readonly n: number = 1\n  m(k: number): number {\n    //@ requires k >= 1\n    const j = k\n    return j }\n  o(k: number): number { return k } }", ["A.m"]],
+      ["//@ requires a >= 1\nexport class A {}; export function f(a: number): number { return a }", ["A.constructor", "f", "g"]],
+      ["//@ requires a >= 1\nexport class A { m(a: number): number { return a } }; export function f(a: number): number { return a }", ["A.constructor", "A.m", "f"]],
+      // It is not.
+      ["//@ requires a >= 1\nexport const f = ((a: number): number => a)", ["g"]],
+      ["//@ requires a >= 1\nconst b = 1\nexport function f(a: number): number { return a + b }", ["f", "g"]],
+      ["//@ requires a >= 1\nexport const b = 1, f = (a: number): number => a", ["f", "g"]],
+      ["//@ requires a >= 1\nexport interface I { readonly a: number }", ["g"]],
+      ["export interface I {\n  //@ requires a >= 1\n  m(a: number): number }", ["g"]],
+      ["export abstract class A { readonly n: number = 1\n  //@ requires a >= 1\n  abstract m(a: number): number }", ["A.constructor", "g"]],
+      ["export class A { readonly n: number\n  //@ requires n >= 1\n  readonly o: number = 1\n  constructor(n: number) { this.n = n } }", ["A.constructor", "g"]],
+      ["export class A { readonly n: number\n  constructor(n: number) { this.n = n }\n  //@ requires n >= 1\n}", ["A.constructor", "g"]],
+    ]
+    for (const [source, unread] of rows) {
+      const found = await read(`${source}${g}\n`)
+      const all = found.module.functions.map(({ name }) => name)
+      expect(found, source).toMatchObject({ read: {}, said: [expect.stringContaining("TSL-E261")], unread: unread.filter((name) => all.includes(name)) })
+      expect(unread.filter((name) => !all.includes(name)), source).toEqual([])
+    }
   })
 
   it("a contract behind code, and one in a block comment, are refused, and another remark there is none", async () => {

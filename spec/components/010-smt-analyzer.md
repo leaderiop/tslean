@@ -508,11 +508,22 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   A `requires` that was not read (`TSL-E260` to `TSL-E263`) says that the inputs
   are not known: the function is not replayed, the member is never called to
   make an object, not for the argument of another call and not for the
-  nearest object either, and the row names it. So it is for each function that the
-  contract can be meant for: those of the class below it, the implementation
-  below a signature, the instances of a generic function, and the function that
-  holds a contract behind code or above a statement of its body. An `ensures`
-  alone allows every input.
+  nearest object either, and the row names it. So it is for **each function of
+  the file**, unless the syntax tree shows whose contract it is. It shows that
+  in three cases. The contract stands in a function: then it is of that one or
+  of one inside it. A function stands directly below it, comments aside, also as
+  an expression, as the value of the one variable or field, with its instances
+  when it is generic, and with its implementation when a signature stands there.
+  Or a class stands there that writes a member with a body: then it is of the
+  functions of that class. In the last two cases a function that begins on the
+  next line after something else counts too. An unknown form thus costs a
+  verdict and gives no false one. An `ensures` alone allows every input.
+
+  A constructor or a static method that can run a function with a `requires`,
+  read or not, makes no object: the inner call can break that contract, and the
+  fault is then in the maker and not in the function that gets the object. The
+  row names both. Limit: such a maker is left out also where each inner call
+  keeps the contract, so a real fault can stay unconfirmed.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

@@ -39,8 +39,6 @@ const LISTED: readonly { readonly file: string; readonly text: string; readonly 
   { file: "specs.ts", text: "statement.end === w.end - 1", why: "the statements of the one file that is made here" },
   { file: "specs.ts", text: "error.span.file === synthetic", why: "the file is compared before" },
   { file: "specs.ts", text: "range.start <= span.start && span.start < range.end", why: "a contract and the functions of its module" },
-  { file: "specs.ts", text: "f.span.start <= span.start && span.start < f.span.end", why: "a contract and the functions of its module" },
-  { file: "specs.ts", text: "f.span.start === start", why: "the functions of one module" },
   { file: "types/context.ts", text: "known.span.start === start", why: "the file is compared before" },
   { file: "types/collect.ts", text: "span.start === start && span.end === end", why: "the diagnostics of the types of one file" },
 ]

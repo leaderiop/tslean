@@ -422,15 +422,10 @@ function annotatedFunction(module: TsirModule, { place, stray }: PlacedBlock): T
 
 const isIn = ({ span }: TsirFunction, range: AnnotationPlace["range"]): boolean => range !== undefined && range.start <= span.start && span.start < range.end
 
-/** The functions that the block can be meant for, also where it is attached to none: those of what stands there, and one that begins on the next line
- * after something else (`class C {}; export function f…`). A generic one has an instance per use. Of the functions around a block in a body it is the
- * innermost: a constructor that the source does not write has the class for its span. */
-function functionsAt(module: TsirModule, { place, span, nextLine }: PlacedBlock): readonly TsirFunction[] {
-  const beside = (f: TsirFunction): boolean => f.span.line === nextLine
-  if (place.range !== undefined) return module.functions.filter((f) => isIn(f, place.range) || beside(f))
-  const around = module.functions.filter((f) => f.span.start <= span.start && span.start < f.span.end)
-  const start = around.reduce((most, f) => Math.max(most, f.span.start), 0)
-  return module.functions.filter((f) => (around.includes(f) && f.span.start === start) || beside(f))
+/** The functions that the block can be meant for, also where it is attached to none: every one of the file, unless the tree shows whose it is; then those
+ * and one that begins on the next line after something else (`class C {}; export function f…`). A generic one has an instance per use. */
+function functionsAt(module: TsirModule, { place, nextLine }: PlacedBlock): readonly TsirFunction[] {
+  return place.meant === undefined ? module.functions : module.functions.filter((f) => isIn(f, place.meant) || f.span.line === nextLine)
 }
 
 /** Why no function has the annotations of the block. */
@@ -440,7 +435,7 @@ function notAttached(module: TsirModule, block: PlacedBlock): string {
   if (block.stray !== undefined) return no + block.stray.why
   if (what === undefined) return `${no}no declaration follows the \`//@\` block`
   if (name === undefined) return `${no}it stands above ${what} on line ${String(line)}`
-  if (functionsAt(module, block).some((f) => f.name.startsWith(`${name}__`))) return `${no}\`${name}\` on line ${String(line)} has type parameters, and no annotation of such a function is read`
+  if (module.functions.some((f) => f.name.startsWith(`${name}__`) && isIn(f, block.place.range))) return `${no}\`${name}\` on line ${String(line)} has type parameters, and no annotation of such a function is read`
   return `Spec annotation is not attached to an extracted function: \`${name}\` on line ${String(line)} is not a function the front-end extracted (refused, nested in another body, or not a function)`
 }
 

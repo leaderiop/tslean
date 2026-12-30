@@ -150,8 +150,8 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
   return name === undefined ? undefined : [name, ...member].join(".")
 }
 
-const notMade = ({ param, unknown, tried, unread, barred }: Search & { readonly param: string; readonly unknown: string }): string =>
-  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map((name) => `; \`${name}\` was not called, since ts-lean did not read its \`//@ requires\``).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}`
+const notMade = ({ param, unknown, tried, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }): string =>
+  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map((name) => `; \`${name}\` was not called, since ts-lean did not read its \`//@ requires\``).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose \`//@ requires\` such a call can break`).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */

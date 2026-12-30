@@ -97,6 +97,21 @@ describe("the values of a counterexample (T-P6-678)", { timeout: 300_000 }, () =
     expect(row("contracts", "Of.twice", "spec")).toMatchObject({ verdict: "REFUTED", input: { self: int(0) } })
   })
 
+  it("a contract that nobody reads leaves the function that it can be meant for without a counterexample, wherever it stands (T-P6-681)", () => {
+    for (const [file, fns] of [["places", ["inner", "constBelow", "constInArrow"]], ["anywhere", ["amount", "other"]]] as const) for (const fn of fns) {
+      expect(row(file, fn, "no-fail"), fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${fn}\` has a \`//@ requires\` that ts-lean did not read`) })
+    }
+    // Each of those contracts is shown to be of another function.
+    expect(row("places", "free", "no-fail")).toMatchObject({ verdict: "REFUTED" })
+  })
+
+  it("no object is made by a call that can break a contract inside it (T-P6-681)", () => {
+    for (const [fn, maker, runs] of [["viaBroken", "Broken.of", "Broken.constructor"], ["viaHidden", "Hidden.of", "Hidden.checked"], ["viaUnsure", "Unsure.of", "Unsure.constructor"], ["viaAround", "Hidden.of", "Hidden.checked"]] as const) {
+      expect(row("inside", fn, "spec"), fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${maker}\` was not called, since it can run \`${runs}\`, whose \`//@ requires\` such a call can break`) })
+    }
+    expect(row("inside", "viaOpen", "spec")).toMatchObject({ verdict: "REFUTED", made: [{ call: expect.stringMatching(/^Open\.of\(/) }] })
+  })
+
   it("the comparison with Node draws them too, for a function and for a member with the arguments of the constructor", async () => {
     const { program } = await recorded(PROJECT, { root: dirname(PROJECT) })
     // As the front end gives them (packages/front/test/declared-values.test.ts).

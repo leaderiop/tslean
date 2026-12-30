@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import type { FoundCall, ObjectAt, ObjectCall } from "@ts-lean/drt"
 import { refusedBy, type MadeInput } from "@ts-lean/smt"
-import { fitted, misfitOf, valuePlaceKey, walkExpr } from "@ts-lean/tsir"
+import { eachNodeOnce, fitted, misfitOf, valuePlaceKey, walkExpr } from "@ts-lean/tsir"
 import type { DeclaredValues, TsirExpr, TsirFunction, TsirModule, TsirType, TypeTable, ValuePlace } from "@ts-lean/tsir"
 import { objectsIn, type HeldObject, type Path } from "./plain-objects.ts"
 
@@ -35,6 +35,8 @@ export interface Search {
   readonly tried: number
   readonly unread: readonly string[]
   readonly barred: readonly string[]
+  /** The makers that can run a function with a contract: whether each of these inner calls keeps it is not asked. */
+  readonly inner: readonly { readonly maker: string; readonly runs: string }[]
 }
 
 export interface InputOfCalls {
@@ -157,7 +159,35 @@ function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promi
   return found
 }
 
-const NOTHING: Search = { tried: 0, unread: [], barred: [] }
+const NOTHING: Search = { tried: 0, unread: [], barred: [], inner: [] }
+
+/** The functions and constants that each of them names, by id. */
+const namedIn = new WeakMap<ClassProgram["modules"], ReadonlyMap<string, ReadonlySet<string>>>()
+
+function namesOf(modules: ClassProgram["modules"]): ReadonlyMap<string, ReadonlySet<string>> {
+  const known = namedIn.get(modules)
+  if (known !== undefined) return known
+  const all = modules.flatMap((module) => [...module.functions, ...module.constants])
+  const ids = new Set<string>(all.map(({ id }) => id))
+  const names = new Map(all.map((decl) => {
+    const found = new Set<string>()
+    // Each text that is an id of one counts, whatever node holds it: one too many leaves a call out, one too few makes an object that no caller has.
+    eachNodeOnce("body" in decl ? decl.body : decl.value, (node) => {
+      for (const value of Object.values(node)) if (typeof value === "string" && ids.has(value)) found.add(value)
+    })
+    return [decl.id as string, found] as const
+  }))
+  namedIn.set(modules, names)
+  return names
+}
+
+/** A function with a `requires`, read or not, that a call of `fn` can run inside. A call of `fn` that breaks it is a fault of `fn`, and not of what gets the object. */
+function contractIn(program: ClassProgram, fn: TsirFunction): string | undefined {
+  const names = namesOf(program.modules)
+  const reached = new Set<string>(names.get(fn.id))
+  for (const id of reached) for (const next of names.get(id) ?? []) reached.add(next)
+  return program.modules.flatMap(({ functions }) => functions).find(({ id, specs }) => reached.has(id) && ((specs?.requires.length ?? 0) > 0 || program.unreadRequires.has(id)))?.name
+}
 
 /** The call that makes `object`, or what was looked for. */
 async function lookFor(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
@@ -167,10 +197,16 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
   let tried = 0
   const unread = new Set<string>()
   const barred = new Set<string>()
+  const inner = new Map<string, string>()
   let near: { readonly tried: Tried; readonly found: FoundCall; readonly same: number } | undefined
   for (const { module, fn, exportName } of makersOf(program, object.decl)) {
     if (program.unreadRequires.has(fn.id)) {
       unread.add(fn.name)
+      continue
+    }
+    const runs = contractIn(program, fn)
+    if (runs !== undefined) {
+      inner.set(fn.name, runs)
       continue
     }
     const calls: Tried[] = []
@@ -181,6 +217,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
       const search = "unknown" in found ? found : found.near
       for (const name of search?.unread ?? []) unread.add(name)
       for (const name of search?.barred ?? []) barred.add(name)
+      for (const { maker, runs } of search?.inner ?? []) inner.set(maker, runs)
       if ("unknown" in found) continue
       // A call that the author forbids makes no object that a caller has. One whose `requires` cannot be evaluated is not known to be allowed.
       if (refusedBy(fn, found.args) !== undefined) {
@@ -208,7 +245,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     const same = found === undefined ? 0 : decl.fields.filter(({ name }) => sourceOf((found.value as Readonly<Record<string, unknown>>)[name]) === sourceOf(want[name])).length
     if (found !== undefined && (near === undefined || same > near.same)) near = { tried: calls[found.at]!, found, same }
   }
-  const search = { tried, unread: [...unread], barred: [...barred] }
+  const search = { tried, unread: [...unread], barred: [...barred], inner: [...inner].map(([maker, runs]) => ({ maker, runs })) }
   return near === undefined ? search : { ...near.tried, value: near.found.value, nearOf: search }
 }
 
