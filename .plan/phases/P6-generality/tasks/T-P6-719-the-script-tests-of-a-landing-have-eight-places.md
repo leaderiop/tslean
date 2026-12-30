@@ -3,7 +3,7 @@ id: T-P6-719
 title: "The script tests of a landing run eight at a time"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T18:20Z
 size: S
@@ -79,3 +79,15 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
 - **The two are not alike:** not the same commit, and this run had the lowest weight on a machine with a load of 45 to 71 before and after, beside a landing. So 1,056 s is no promise for a landing. The file with the longest first run, `test-reuse`, took 494 s.
 - **Not green as a whole:** 175 files are green. `tests/drt-mutation-fresh.test.ts` is red in 2 of 35 rows, alone as well as in vitest: 458 of 717 results in the committed `.reports/tsl/drt/mutation.json` are older than an input they share. Landing place 2 had said before that the new report was still to come. It has nothing to do with the places. The seven test files that start Stryker do not run (D-21).
 - **Added on the reviewer's point** (684a28b6e, a54edf3e0, 082b7cafe): the files that go to vitest have eight at a time too, when they fit into the memory. Before, less room gave more workers. The whole of `tests/test-reuse.test.ts` is green: 107 of 107 in both views, on d5d6a6594.
+
+### 2026-12-30T23:48Z · obj-O1-rev-430 · review → done (head 74c2cfe0c)
+  - **Did:** read the whole change and approved it. A landing starts `run-check.mjs --tests-only` directly, so the eight places take effect there; a run by hand and the full check keep four. The output names the second run of each declared file, and their sum.
+  - **Acceptance:** the first criterion is met by its row. The second stays open: the whole run with eight places exists, with its numbers (1,056 s clock, 4,580 s processor time, 8.5 of 40 GiB), but it was not green as a whole. 175 files were green and `tests/drt-mutation-fresh.test.ts` was red for old results in the committed mutation report, which the places do not touch. On 74c2cfe0c the author reports that file green, 35 of 35. Whole suites: in the gate; the first landing with this change is the green whole run that is missing.
+  - **Tree:** 74c2cfe0c on 1dff27191, own worktree, nothing uncommitted.
+  - **Probes:** none planted.
+  - **Commands:** on 74c2cfe0c, by me: heavy-queue, test-reuse-commands, declared-inputs, test-reuse, check-slots, handed-over and script-limits, 235 tests, exit 0. `test-record.mjs run tests/test-reuse.test.ts`: 107 of 107 alone (325 s) and again with nothing but its declared list (268 s). `check-gate-readers.mjs --any --since 0`: ok, 1227 of 1227 test files with a record. Static steps: the partial run passed.
+  - **By the author, not repeated by me:** source-readers and drt-mutation-fresh on 74c2cfe0c, green; the whole run with eight places, on 1af1b0558 with the number set by hand.
+  - **Not run by me:** the whole suite of script tests; `pnpm check`.
+  - **Limits:** 1,056 s is no promise for a landing: another commit, the lowest weight, a busy machine. A file can take longer with seven beside it.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 74c2cfe0c, and each rebase of it whose range-diff shows only equal commits.
