@@ -3,7 +3,7 @@ id: T-P6-273
 title: "A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T11:51Z
 size: M
@@ -58,9 +58,9 @@ T-P6-234 made the forms that TypeScript writes on one level, and the chains of `
 2. Prefer an emission Lean takes. Where there is none, refuse the declaration, with one estimate of the depth of a term for every declaration, a pure constant included, and its dependents by the usual code.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/declaration-too-large.test.ts` → exit 0, red before the fix, with a row below and above each limit
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rules are killed
+- [x] `npx vitest run packages/translate/test/declaration-too-large.test.ts` → exit 0, red before the fix, with a row below and above each limit
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -78,3 +78,16 @@ T-P6-234 made the forms that TypeScript writes on one level, and the chains of `
 ### 2026-12-30T13:42Z · obj-O6 · plan amendment (PROTOCOL §6.3), with the coordinator's decision on the emission
 - The one file that needs it allows Lean more depth (`set_option maxRecDepth`), by the size of what it holds and with an upper bound; two limits of Lean's compiler, 244 variants and 256 fields, are located refusals. `touches` names the modules where this is written: `elaboration.ts`, `translation.ts`, `large-types.ts`, `oracle.ts`.
 - `depends_on` += T-P6-698: the branch stands on it.
+
+### 2026-12-30T14:11Z · obj-O6 · claimed → review
+- Did: a generated file whose text nests 64 levels or more allows Lean more depth, `set_option maxRecDepth <512 + 16 for each level>`, in the empty line after its imports, so no line moves and every other file is as it was. The nesting is counted from the text (brackets, members of a product, a function type or a pair, fields of a structure) and is bounded at 1100. What Lean's compiler takes at no depth is refused `TSL-E500` at its declaration, with its users by the usual message: a union of more than 244 variants, a record of more than 256 fields, a tuple of more than 1000 members (no limit of Lean: it takes 16 s there, and the time grows with the square). In the oracle, a pattern of more than 32 arguments is written with `::`, since Lean takes no longer one in brackets; a function of more than 200 is translated and has no entry.
+- Acceptance: `declaration-too-large.test.ts` exit 0, 8 tests: a record of 256 fields, a union of 244 variants, a tuple of 300 in five uses, a function type of 40 parameters, 240 negations, 120 nested conditionals, each with its types and its oracle in real Lean, against Node; a file with 240 negations and no option is rejected with "maximum recursion depth", and taken with it; and one more than each limit, refused, with the rest of the file elaborated. `gen-corpus-lean.mjs --check`: 161 files byte-identical. 16 test files on the oracle, large types, long chains, codecs, shapes and classes: 138 passed. Gate groups `static-steps`, `source-readers`, `guards`, `source-rows` green.
+- Tree: 80b1a9ee7474f1cd2d1921f990f6a49814b12d7c; on 01baba0fd (T-P6-291 with T-P6-698, done)
+- Baseline-only: no
+- Probes: 10 mutants, all killed. By hand, in real Lean: a tuple of 1000 (16 s) and one of 300 in a field, as JSON and as a constant; a record of 252 and 256 fields (12 and 16 s); a function of 33 and 200 parameters (23 s); a union of 244 (47 s under load); 1000 literals; a list of 2000; 240 negations in a constant.
+- Regenerated artifacts: one new recording
+- Flakes: none
+- Evidence: the longest nesting in the corpus is 13, far below 64.
+- Deviations: `c ? (…) : y` with a call that may fail at the end is refused from about 60 levels by the budget of the `do` block, and 240 nested calls too, as before: a located refusal, not this task's failure.
+- Open: a proof that a user writes about such a type needs the option in his own file.
+- Next: T-P6-659, behind T-P6-456, T-P6-680 and T-P6-694.
