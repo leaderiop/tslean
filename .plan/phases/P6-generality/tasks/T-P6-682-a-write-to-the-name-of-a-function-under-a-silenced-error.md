@@ -120,3 +120,7 @@ The list is one of programs tried, not of all errors that TypeScript has.
 - **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
 - **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
 - **Valid for:** 3a7825b6b, and a move of it whose range-diff shows only "=" outside of generated files.
+
+### 2026-12-30T17:45Z · obj-O1-rev-262 · repair on the landing round, approved
+- **9e6311ea3:** a program that is refused with TSL-E253, and its place in `docs/unsupported-features.md`. Without it `construct-coverage` was red on the join of place 2; I had not run that file in my review. Nothing in `src/` has changed.
+- **Run by me on it:** `construct-coverage` and `run-generators` 17 of 17; `static-steps`, `guards`, `source-readers`, `source-rows` 0.

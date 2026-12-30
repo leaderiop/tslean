@@ -104,3 +104,10 @@ Of 63 other forms, each in both module kinds at 0f9ebd05b: two constants, functi
 - **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
 - **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
 - **Valid for:** d0f45f5c8, and a move of it whose range-diff shows only "=" outside of generated files.
+
+### 2026-12-30T17:45Z · obj-O1-rev-262 · repairs on the landing round, approved
+- **Red on the join of place 2, and not run in my review:** `lower-panic-fixtures`, `deep-types-cost` and `construct-coverage`. No verdict was wrong, and nothing in `src/` has changed.
+- **4e6a85953, 5c1c7c727, 5dba7308f:** the seven questions to the checker in `declared-twice.ts` stand in `UNREACHED`, although a program reaches them. That is right: they are asked while the project is opened, a panic there refuses all of it, and the sweep counts that as a failure. A row of its own puts a panic at each, once and recurring, and is red for a new question in that file that `panic-declared-twice` does not reach. The row of T-P6-321 counted its reads from 1 instead of 0; repaired.
+- **dce50db48:** the search visits each node of a type that is written out in full, once. The names are in the list of the cost row, each with a limit for each node.
+- **bc51f67a0:** a program that is refused with TSL-E012, and its place in `docs/unsupported-features.md`.
+- **Run by me:** `static-steps`, `guards`, `source-readers`, `source-rows` 0 on 5dba7308f and on 9e6311ea3; `deep-types-cost` 9 of 9 on dce50db48; `construct-coverage` and `run-generators` 17 of 17 on 9e6311ea3. By the author: both sweep files in full, 304 of 304, on 5dba7308f, and three deliberate mistakes against the new limits, all found.
