@@ -17,6 +17,7 @@ touches:
   - "scripts/check-gate-readers.mjs"
   - "tests/ci-scope.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/gate-table.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -41,6 +42,7 @@ On 2026-12-30 all 1,220 test files have a record. Four of them read `PROTOCOL.md
 ## Scope
 1. `PROTOCOL.md` is on that one list. No other file of `.plan/` or `.tasks/` joins it.
 2. A test that begins to read `PROTOCOL.md` and is not in `PLAN_READERS` turns `check-gate-readers` red, as it is for the task files. What nobody can say is the full check.
+3. (Coordinator, 2026-12-30.) `tests/import-layers.test.ts` runs in the first checks of the gate: T-P6-697 added a file of the front end without a layer, and that was red only after 19 minutes of a gate. The pattern of the check `guards` had `import-layers-*` and missed the file without a hyphen. `check-gate-readers` names each test whose record lists the source folder of a package and that no first check starts.
 
 The line of the sentinel is the coordinator's: it follows when this is on main.
 
@@ -48,5 +50,6 @@ The line of the sentinel is the coordinator's: it follows when this is on main.
 - [ ] A row: a push of `PROTOCOL.md`, alone and beside a task, is `plan`; one of `.plan/mutation-scope.json` or of code beside it is `whole`.
 - [ ] A row: a reader of `PROTOCOL.md` outside `PLAN_READERS` is named.
 - [ ] `plan-checks.mjs` is red for a `PROTOCOL.md` that is broken (by hand, in the handoff).
+- [ ] A new file of `packages/front/src` starts `tests/import-layers.test.ts` in a first check, and a row names a test like it that is in none.
 
 ## Log
