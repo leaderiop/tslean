@@ -150,7 +150,7 @@ class Finder {
 
   #at(node: Node): string | undefined {
     // Whoever has the global object reaches every member that a host put there, so each place where it starts is judged, and not where it goes.
-    if (this.#isGlobalObject(node) && (!isDeclaredName(node) || node.parent!.kind === SyntaxKind.ShorthandPropertyAssignment) && this.#isHandedOn(node)) return HANDED_ON
+    if (this.#isGlobalObject(node) && (!isDeclaredName(node) || node.parent!.kind === SyntaxKind.ShorthandPropertyAssignment) && handedOn(node, () => false)) return HANDED_ON
     const view = node as unknown as ImportView
     switch (node.kind) {
       case SyntaxKind.ImportDeclaration:
@@ -246,18 +246,6 @@ class Finder {
     if (found === undefined) return []
     if (!this.#adapter.symbolFacts(found).has("alias")) return certain(() => this.#adapter.declarationsOf(found))
     return parent?.kind === SyntaxKind.ExportSpecifier ? certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(found))) : []
-  }
-
-  /** Only a member of it is read, which `#member` and `#outOfPattern` judge, or it goes into an operator or a test: everything else hands it on. */
-  #isHandedOn(value: Node): boolean {
-    const at = outermost(value)
-    const { name, initializer } = at.parent as unknown as { readonly name?: Node; readonly initializer?: Node }
-    if (at.parent?.kind === SyntaxKind.VariableDeclaration && name?.kind === SyntaxKind.ObjectBindingPattern && same(initializer, at))
-      return children(name).some((element) => {
-        const { propertyName, name: own, dotDotDotToken } = element as unknown as { readonly propertyName?: Node; readonly name: Node; readonly dotDotDotToken?: Node }
-        return dotDotDotToken !== undefined || textOf(propertyName ?? own) === undefined || IS_GLOBAL_OBJECT.has(textOf(propertyName ?? own)!)
-      })
-    return handedOn(value, () => false)
   }
 
   /** `globalThis`, `global`, `globalThis.global`, and `this` where it can be the global object. */
