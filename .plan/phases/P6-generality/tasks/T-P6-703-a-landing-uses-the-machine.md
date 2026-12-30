@@ -3,7 +3,7 @@ id: T-P6-703
 title: "A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T13:58Z
 size: M
@@ -93,9 +93,9 @@ No file whose text is in the key of a test record changes.
 - So no change here. After T-P6-587 one full check with 12 files says whether it is worth a task.
 
 ## Acceptance criteria
-- [ ] Rows for the order, the number of files, the weight and the guard, each red without its part
+- [x] Rows for the order, the number of files, the weight and the guard, each red without its part
 - [ ] One real gate before and one after, with wait, time and processors of each part
-- [ ] The computed gain for the full check of main stands in this file
+- [x] The computed gain for the full check of main stands in this file
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Risks
@@ -105,3 +105,13 @@ No file whose text is in the key of a test record changes.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T14:28Z · obj-O7-rev-421 · claimed → review
+- **Base:** the branch of T-P6-684, T-P6-693 and T-P6-699 as landing place 2 judges it now (`tsl/RB-684`, bd4e9137b). One rebase, no conflict.
+- **What changed,** a commit for each part: the order; eight files for front, translate and drt; `--only` by hand stands back; the kept readings of T-P6-656, its code and rows by obj-O3, reviewed by obj-O1-rev-262; a landing waits for the memory alone, and every other run uses the readings; the old folders; the conflict of the trackers; the documents.
+- **Other than ordered:** a gate over a whole change counts as a landing also without `--merge`. The script of place 1 judges first and merges afterwards, so it would have run with weight 5.
+- **Runs:** 45 test files around the changed scripts, 1,669 rows, green before the rebase, below a process that is `scripts/gate.mjs` without `--only`, all really run. Types of the test files green.
+- **Deliberate mistakes:** 13, each with a red row: the old order; no solution of the conflict, any TRACKER.md, an empty commit stops, the trackers count in the proof; for the guard an overdue full check that looks at the processor, a landing that waits after a start, a suite that holds more than it said, a full check that forgets a wide suite, a processor reading from before the last start, no look back on the memory, four files for a wide suite, `--only` as a landing. None in the code that ends processes.
+- **Before:** 60 minutes, green (above). **After: open.** The next landing with this change shows it.
+- **Not measured: the 12 GiB** that the guard counts for a suite with eight files. Computed from the recorded peaks: front 10.6, translate 8.8, drt 6.7, and up to 1.1 for the runner. The first landing has to be read for it (`heavy: at most … GiB`); above 12 the number goes up, and the limit of 16 stays.
+- **For the reviewer:** `goneLandings` was silent at any conflict, since the rebase refused anyway. It knows the solved conflict now; without that, a landing that main took back would pass unseen in exactly these merges.
