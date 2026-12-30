@@ -38,7 +38,6 @@ const LISTED: readonly { readonly file: string; readonly text: string; readonly 
   { file: "specs.ts", text: "each.getStart(sf) === w.start", why: "the statements of the one file that is made here" },
   { file: "specs.ts", text: "statement.end === w.end - 1", why: "the statements of the one file that is made here" },
   { file: "specs.ts", text: "error.span.file === synthetic", why: "the file is compared before" },
-  { file: "type-predicates.ts", text: "extracted.get(span.file)", why: "the spans of one file" },
   { file: "types/context.ts", text: "known.span.start === start", why: "the file is compared before" },
   { file: "types/collect.ts", text: "span.start === start && span.end === end", why: "the diagnostics of the types of one file" },
 ]

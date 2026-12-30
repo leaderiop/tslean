@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/places-in-order.test.ts"
   - "packages/front/test/held-early.test.ts"
   - "packages/front/test/declared-types.test.ts"
+  - "packages/front/test/same-node-guard.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -58,5 +59,6 @@ The checks of T-P6-640 (`held-early.ts`) and T-P6-554 (`declared-types.ts`) say 
 - **Open question for T-P6-554:** who names a `@typedef` that stands in the comment of a refused function gets the files that the function reads; with a statement between the two, none. That was so before and is kept. Should a refused statement round a typedef count at all?
 - **By the reviewer:** 300 JavaScript and 350 TypeScript projects of six and seven programs, on ba52bde30, and 200 JavaScript projects with `@import` cycles on 394d6ea23, against 26c6c3afe: no difference.
 - **Commands, on 394d6ea23:** places-in-order, held-early, declared-types, type-predicates-named, long-programs and same-node: 678 of 678 rows, the 57 of long-programs among them; `--only static-steps` green; package types and test types green.
-- **Not run:** whole suites, the panic sweep, `pnpm check`.
+- **After the review of fb0bf1ecc:** `same-node-guard.test.ts` listed a line of `type-predicates.ts` that this task replaced, and was red; the entry is out. (The "same-node" above is `same-node.test.ts`, another file.) Both generated trackers are back to their state on 26c6c3afe: a branch does not change them, and `check-plan` is green without.
+- **Not run:** whole suites, `pnpm check`. The panic sweep was still running; its result goes to the reviewer too.
 - **Next:** review, then landing with T-P6-640, 554 and 521.
