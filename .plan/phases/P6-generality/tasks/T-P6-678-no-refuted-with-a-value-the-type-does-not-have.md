@@ -20,6 +20,7 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/context.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/test/missing-answers.test.ts"
   - "packages/front/src/types/declared-values.ts"
