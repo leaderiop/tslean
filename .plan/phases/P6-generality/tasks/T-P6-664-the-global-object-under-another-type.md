@@ -3,7 +3,7 @@ id: T-P6-664
 title: "The global object and a `constructor` under another type can hold a function that gives a base"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-29T22:23:50Z
 size: S
@@ -52,11 +52,23 @@ What other entries say, looked up in the first and the third program for `f = (p
 4. Measure the price as in T-P6-653: the eight projects as they are, and with `Map.prototype.foo = 7` added.
 
 ## Acceptance criteria
-- [ ] The three programs are rows with Node's answer, silent before and with the entry after.
-- [ ] Rows that stay without an entry: `x.constructor.name`, and `globalThis` that is only read by a known name.
-- [ ] The limit about the global object is out of §10.
-- [ ] Both prices are in the handoff.
-- [ ] Hand-applied mutants, one for each condition, are killed.
+- [x] The three programs are rows with Node's answer, silent before and with the entry after.
+- [x] Rows that stay without an entry: `x.constructor.name`, and `globalThis` that is only read by a known name.
+- [x] The limit about the global object is out of §10.
+- [x] Both prices are in the handoff.
+- [x] Hand-applied mutants, one for each condition, are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-30T00:40Z · obj-O5 · claimed → review
+- **Instruction 1, before the rule.** `a:prototype.<name>.<n>` is there for a value from outside (a parameter that code outside reaches, what a call without a body gives) that gets to a read by key of a dictionary or to an `in` of an `unknown` value, and for nothing else. It says that the value gets no key from its prototype, so in effect it covers such a read. It covers none of the others that T-P6-653 touches: a member of a `Map`, an `Error` or another instance (`m.size`), a field that may be missing, a value that the program makes itself (`Object.create(…)`), module state. It never names the write that breaks it. So it is not enough, and the read has the entry of T-P6-653 too.
+- **Did:** the global object as a value (`globalThis`, `window`, `self`, `global`, `this` of a script), a pattern that takes `constructor`, and `create` or the like read out of `x.constructor` or `globalThis.Object` under a type of the program can each give a base (`#startAtBase`, `#isUnderOtherType`, `#isGlobalObject`, `#isMakerItself` in `built-in-writes.ts`). `canBeHeir` and `heirs` of `changed-built-in.ts` are gone, as the review of T-P6-653 asked: a read has the entry and is not refused for what inherits. So `Error.stackTraceLimit = 10` beside a class that extends `Error` has the entry where it was refused.
+- **Limit that stays, in §10:** a `constructor` under a key that nobody knows, with a type of the program, read or taken by a pattern.
+- **Wider than it must be:** `(this.constructor as typeof C).create(x)` has the entry though it calls a method of the program. It costs only where a built-in object is changed.
+- **Price**, the eight projects as they are and with `Map.prototype.foo = 7`: 0 extracted declarations lost, and as many entries before as after (tempo 69 and 63, temposcan 67 and 61, luxon 33 and 33, std-semver 29 and 27, zod 18 and 18, zod with its own configuration 29 and 29, compare-versions 5 and 5, corpus 257 and 232). Measured on d46bfdc07; after it one condition went out that nothing reaches, and no rule changed.
+- **Mutants:** 27 by hand, one for each condition, all killed. Seven survived at first: six have a row now, and the seventh was the condition that nothing reaches (a name in a `typeof` of a type; `running` leaves the types out).
+- **Acceptance**, on 4b43bc26a: changed-built-in, the lower-panic files, import-layers and the guards, 28 files, 2008 of 2008. The row that came after it is green in the run of its mutant.
+- **Regenerated artifacts:** none by this task yet; the recordings are looked at after the big stack has landed.
+- **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
+- **Stands on:** the big stack, 00295a3c6.
