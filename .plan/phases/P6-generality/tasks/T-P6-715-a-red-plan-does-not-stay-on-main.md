@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/main-lock.mjs"
   - "scripts/with-main-lock.mjs"
   - "tests/with-main-lock.test.ts"
 kpis: []

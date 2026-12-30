@@ -31,9 +31,6 @@ touches:
   - "scripts/lib/handed-over.mjs"
   - "tests/handed-over.test.ts"
   - "scripts/lib/record-key.mjs"
-  - "scripts/lib/main-lock.mjs"
-  - "scripts/with-main-lock.mjs"
-  - "tests/with-main-lock.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -66,10 +63,8 @@ It meets this file because it prints far more lines than most at its end, one fo
 
 ## What applies
 - The script is a part of every key, so the change ends all kept records once. It lands together with T-P6-712, which does the same.
-- **Two leftovers of T-P6-715, as a commit of their own (from its review, ordered by the coordinator).** A signal that comes after the command has ended starts no timer and ends nothing, and no signal goes to a group whose number belongs to another program by now. A commit that somebody made without the lock right before the way back is named with its hash.
 
 ## Acceptance criteria
 - [ ] A row with the real script and a test file of many slow tests, whose reader is held: all lines and the totals are there. It is red without the change.
 - [ ] The scripts of point 3 wait for their output, and a guard names a new script that prints a report and then calls `process.exit`.
 - [ ] A row: a red run stays red when its reader is late.
-- [ ] Rows for the two leftovers of T-P6-715.
