@@ -1203,6 +1203,7 @@ boundary counts the theorems that have it, and the ones for `stop-unseen` and `z
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the functions that may stop, and the theorems that reach one | §2.2, §3 |
 | `model-boundary` | `b:not-compared` | the theorems it bounds | §3 |
+| `model-boundary` | `b:zeros` | the theorems it bounds | §3 *One zero* |
 | `model-boundary` | `b:proof-library-build` | every theorem of the report | §3 *What a proof library can change* |
 | `proof-build` | `a:proof-build` | every theorem of a report of `--trust-proof-build` without a wall, in the place of `b:proof-library-build` | §1.2 |
 

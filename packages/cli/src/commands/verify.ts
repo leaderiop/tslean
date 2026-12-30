@@ -3,7 +3,8 @@ import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { DECLARED_TYPES_ID, familyOf, isModuleWide, isOfTheProgram, namedBy, UNREAD_DEBUGGER_ID } from "../assumption-families.ts"
+import { BOUNDARY_ENTRIES, DECLARED_TYPES_ID, familyOf, isModuleWide, isOfTheProgram, namedBy, PROOF_BUILD_ID, UNREAD_DEBUGGER_ID } from "../assumption-families.ts"
+import type { LimitId } from "../assumption-families.ts"
 import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
 import type { ModelFault, ModelStop } from "../model-stops.ts"
 import type { ModuleSourceMap, SourceMapEntry, SourceOperation } from "@ts-lean/translate"
@@ -244,12 +245,10 @@ export interface ReportStep {
   readonly only?: Only
 }
 
-/** The build of a proof library runs its code (EL-COMP-013 §3). */
-const PROOF_BUILD_ID = "b:proof-library-build"
-
-interface RegisterEntry {
-  id: string
-  kind: AssumptionKind
+/** An entry on a limit of the tool has one of the ids that the table of the families knows. */
+type EntryName = { id: LimitId; kind: "model-boundary" } | { id: string; kind: Exclude<AssumptionKind, "model-boundary"> }
+type RegisterEntry = EntryName & EntryBody
+interface EntryBody {
   statement: string
   scope: "module" | "declaration" | "theorem"
   modules: string[]
@@ -488,7 +487,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
-  const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
+  const addRegister = (e: EntryName & Omit<EntryBody, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
     const existing = register.get(e.id)
     const entry = existing ?? { ...e, modules: [], decls: [] }
     if (existing === undefined) register.set(e.id, entry)
@@ -724,7 +723,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   })
   if (rows.some((r) => r.modelFault === "possible") || theorems.some((t) => t.boundaries.includes("model-fault"))) {
     addRegister({
-      id: "b:model-fault",
+      id: BOUNDARY_ENTRIES["model-fault"],
       kind: "model-boundary",
       statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything: the `stops` of a declaration list where that may be; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
       scope: "theorem",
@@ -733,7 +732,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
   if (theorems.some((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY))) {
     addRegister({
-      id: "b:not-compared",
+      id: BOUNDARY_ENTRIES["not-compared"],
       kind: "model-boundary",
       statement: `no case of these functions was compared with Node${ctx.drt === undefined || ctx.drt === null ? " (this project has no DRT report)" : `, by themselves or through a function that calls them (${ctx.drt.report})`}; a theorem about one holds of its Lean model, and nothing but the translator says that the model answers as the TypeScript does`,
       scope: "theorem",
@@ -742,7 +741,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   }
   if (theorems.some((t) => t.boundaries.includes(ZEROS_BOUNDARY))) {
     addRegister({
-      id: "b:zeros",
+      id: BOUNDARY_ENTRIES.zeros,
       kind: "model-boundary",
       statement: "the Lean model has one zero for 0 and -0 (EL-COMP-006 §2): a theorem that says that two values are equal, or are not, says it as `===` does where one of them is a zero. `Object.is` and `1 / x` tell the two zeros apart in Node",
       scope: "theorem",

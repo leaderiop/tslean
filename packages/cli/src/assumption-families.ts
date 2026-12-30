@@ -1,3 +1,4 @@
+import type { TheoremBoundary } from "./claims.ts"
 import type { AssumptionKind } from "./theorem-words.ts"
 
 /** The one table of the assumptions that a report can hold (EL-COMP-013 §4, T-P6-311). The report reads from it to whom an entry belongs, its check
@@ -25,6 +26,22 @@ export const DECLARED_TYPES_ID = "a:declared-types.1"
 const UNREAD_ID = "a:unread-code"
 export const UNREAD_DEBUGGER_ID = `${UNREAD_ID}.debugger`
 
+/** The build of a proof library runs its code (EL-COMP-013 §3). */
+export const PROOF_BUILD_ID = "b:proof-library-build"
+/** The entry that gives the reason of each boundary of a theorem. A boundary without a line does not type-check, and neither does an entry of the
+ * kind `model-boundary` whose id is not here. */
+export const BOUNDARY_ENTRIES = {
+  "model-fault": "b:model-fault",
+  /** The same reason: it stands only beside `model-fault`. */
+  "stop-unseen": "b:model-fault",
+  "not-compared": "b:not-compared",
+  zeros: "b:zeros",
+  /** The fidelity of the function says it. */
+  "fidelity-refuted": null,
+} as const satisfies Readonly<Record<TheoremBoundary, `b:${string}` | null>>
+export type LimitId = NonNullable<(typeof BOUNDARY_ENTRIES)[TheoremBoundary]> | typeof PROOF_BUILD_ID
+export const LIMIT_IDS: readonly LimitId[] = [...new Set<LimitId>([...Object.values(BOUNDARY_ENTRIES).filter((id) => id !== null), PROOF_BUILD_ID])]
+
 export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   ...REALMS.map((n): AssumptionFamily => ({ name: `realm.${n}`, kinds: ["realm"], id: new RegExp(`^a:realm\\.${n}$`), isModuleWide: true })),
   { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID },
@@ -51,7 +68,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "fixture", kinds: ["fixture-deviation"], id: /^d:fixture\..+$/, noProgram: "it says that a file of this repository differs from its origin, and is a fact about the two files" },
   { name: "hypothesis", kinds: ["external-hypothesis"], id: /^h:.+$/, noProgram: "its text is the hypothesis that the author of the theorem wrote" },
   { name: "proof-build", kinds: ["proof-build"], id: /^a:proof-build$/, noProgram: "it is about the build of the proofs, not about the program" },
-  { name: "limits of the tool", kinds: ["model-boundary"], id: /^b:(?:model-fault|not-compared|proof-library-build)$/, noProgram: "it says what a claim does not cover, and assumes nothing of the program" },
+  { name: "limits of the tool", kinds: ["model-boundary"], id: new RegExp(`^(?:${LIMIT_IDS.join("|")})$`), noProgram: "it says what a claim does not cover, and assumes nothing of the program" },
 ]
 
 /** An id that several modules have ends with the module that each entry is of. */

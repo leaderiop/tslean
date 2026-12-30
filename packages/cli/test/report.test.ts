@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { LIMIT_IDS, familyOf } from "../src/assumption-families.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
@@ -504,6 +505,15 @@ describe("F5: a value nested thousands of levels deep is a located violation in 
         expect(err.join("\n")).toMatch(/is nested deeper than 256 levels/)
       }
     }
+  })
+})
+
+describe("EL-COMP-013 section 4", () => {
+  it("has a row for each limit of the tool that a report can hold, and each has a family", () => {
+    const rows = [...readFileSync("spec/components/013-tsl-report.md", "utf8").matchAll(/^\| `model-boundary` \| `([^`]+)` \|/gm)].map(([, id]) => id)
+    expect(rows.sort()).toEqual([...LIMIT_IDS].sort())
+    expect(LIMIT_IDS.filter((id) => familyOf(id, "model-boundary")?.name !== "limits of the tool")).toEqual([])
+    for (const id of ["b:other", "b:zeros2", "ab:zeros"]) expect(familyOf(id, "model-boundary"), id).toBeUndefined()
   })
 })
 
