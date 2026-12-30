@@ -268,13 +268,13 @@ class Finder {
     if (text === undefined) return undefined
     const path = this.#hostPath(value)
     if (path !== undefined && !isAssignmentTarget(access) && !this.#isOfHost(value, path, key, text)) return `\`${path}.${text}\`, which the project only declares`
-    return this.#addedMember(text, key) ?? this.#addedByPackage(text, () => this.#adapter.symbolAt(key))
+    return this.#addedMember(text, key) ?? this.#addedByPackage(text, () => certain(() => this.#adapter.symbolAt(key)))
   }
 
   /** `[1].ext()`, where the types of a package declare `interface Array<T> { ext(): … }`. */
   #addedByPackage(name: string, ask: () => SymbolRef | undefined): string | undefined {
     const isAdded = this.#answered(() => {
-      const member = certain(ask)
+      const member = ask()
       if (member === undefined) return false
       const id = this.#adapter.symbolId(member)
       const answer = this.#byPackage.get(id) ?? this.#isAddedByPackage(member)
