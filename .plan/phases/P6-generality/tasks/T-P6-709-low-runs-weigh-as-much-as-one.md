@@ -11,6 +11,8 @@ priority: critical-path
 depends_on: ["T-P6-706"]
 human_gate: null
 touches:
+  - "tests/script-limits.test.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/declared-inputs.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/check-slots.mjs"
