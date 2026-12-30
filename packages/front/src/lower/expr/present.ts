@@ -87,9 +87,9 @@ function leavingTests(list: Node, statements: readonly Node[]): ReadonlyMap<stri
     if (elseStatement !== undefined && leaves(elseStatement)) found.push({ pos, test, truth: true })
     if (found.length === 0) continue
     for (const name of namesOf(test)) {
-      const named = tests.get(name)
-      if (named === undefined) tests.set(name, [...found])
-      else named.push(...found)
+      const named = tests.get(name) ?? []
+      tests.set(name, named)
+      for (const each of found) named.push(each)
     }
   }
   leavingMemo.set(list, tests)
