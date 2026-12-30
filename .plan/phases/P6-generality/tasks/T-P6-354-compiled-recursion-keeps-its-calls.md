@@ -14,6 +14,7 @@ touches:
   - "lean/TsLean/Result.lean"
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/funs.test.ts"
+  - "packages/translate/test/mutation-emit-translation.test.ts"
   - "packages/translate/test/backward-mode.test.ts"
   - "packages/translate/test/recorded/**"
   - "lean/TsLean/Spec.lean"

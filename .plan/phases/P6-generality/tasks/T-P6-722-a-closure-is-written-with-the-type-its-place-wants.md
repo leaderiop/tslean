@@ -22,7 +22,6 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
-  - "spec/components/009-tsir-to-lean.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
