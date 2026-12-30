@@ -88,7 +88,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     ["two files", () => (put("packages/p/src/deep.ts", "export const deep = 7 // seven\n"), put("packages/p/src/leaf.ts", 'import { deep } from "./deep.ts"\nexport const leaf = deep // seven\n')), "1 files: 1 × packages/p/src/deep.ts changed, and 1 more"],
     ["a file that was not there", () => put("packages/p/tsconfig.json", "{}\n"), "3 files: 3 × packages/p/tsconfig.json changed"],
     ["the names in a folder", () => put("packages/p/test/fixtures/more.json", "7\n"), "1 files: 1 × packages/p/test/fixtures/ changed"],
-    ["the settings", () => put("vitest.config.ts", `${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}// again\n`), "5 files: 5 × the settings changed"],
+    ["the settings", () => put("vitest.config.ts", `${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}export const again = 1\n`), "5 files: 5 × the settings changed"],
     ["an installed package", () => put("node_modules/dep/index.js", "export const seven = 7 // seven\n"), "5 files: 5 × the packages changed"],
     ["a variable", () => ({ env: environment({ NOBODY_KNOWS: "1" }) }), "5 files: 5 × the environment changed"],
   ])("the log names what ended the records: %s", async (_, change, said) => {
@@ -101,6 +101,12 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(out.at(-1)).toBe(line)
     await start(options)
     expect(out.at(-2)).toBe(line)
+  })
+
+  it("a comment line in the settings ends no record (T-P6-699)", async () => {
+    await recorded()
+    put("vitest.config.ts", `// Why the project has these files.\n${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}`)
+    expect(names((await start()).reused)).toEqual(ALL.filter((each) => each !== GIT))
   })
 
   it("a record of another worktree with other content is not used", async () => {

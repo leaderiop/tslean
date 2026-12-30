@@ -984,9 +984,35 @@ describe("the state of a tree and the keys", () => {
 
   it("the text of the settings keeps the line of this file, with the name of its list, and no other line of a list", () => {
     const text = 'export const ONE = [\n  // why\n  "tests/a.test.ts",\n  "tests/b.test.ts", // slow\n]\nexport const TWO: string[] = [\n  "tests/a.test.ts"\n]\nconst glob = "tests/**/*.test.ts"\n'
-    expect(settingsText(text, "tests/a.test.ts")).toBe('export const ONE = [\n  // why\nONE tests/a.test.ts\n]\nexport const TWO: string[] = [\nTWO tests/a.test.ts\n]\nconst glob = "tests/**/*.test.ts"\n')
+    expect(settingsText(text, "tests/a.test.ts")).toBe('export const ONE = [\nONE tests/a.test.ts\n]\nexport const TWO: string[] = [\nTWO tests/a.test.ts\n]\nconst glob = "tests/**/*.test.ts"\n')
     expect(settingsText(text, "tests/b.test.ts")).toContain("ONE tests/b.test.ts")
     expect(settingsText(text, "tests/c.test.ts")).not.toContain("tests/a.test.ts")
+  })
+
+  const LISTS = 'export const ONE = [\n  "tests/a.test.ts",\n]\nconst limit = 30\n'
+  it.each<readonly [string, string, string?]>([
+    ["above a row", 'export const ONE = [\n  // why b stands here\n  "tests/b.test.ts",\n  "tests/a.test.ts",\n]\nconst limit = 30\n'],
+    ["behind characters that take more than one byte", `const text = "é😀"\n// why\n${LISTS}`.replace("// why\n", "// ü😀 why\n"), `const text = "é😀"\n${LISTS}`],
+    ["of several lines", `/**\n * What the limit is.\n */\n${LISTS}/* one more,\n\n   with an empty line */\n`],
+  ])("a comment line %s concerns no test file", (_, text, without = LISTS) => {
+    expect(settingsText(text, "tests/a.test.ts")).toBe(settingsText(without, "tests/a.test.ts"))
+  })
+
+  it.each([
+    ["a time limit", LISTS, LISTS.replace("30", "31")],
+    ["a setup file", `${LISTS}const setupFiles = ["scripts/a.mjs"]\n`, `${LISTS}const setupFiles = ["scripts/b.mjs"]\n`],
+    ["an alias", `${LISTS}const alias = { a: "./a.ts" }\n`, `${LISTS}const alias = { a: "./b.ts" }\n`],
+    ["code that becomes a comment", LISTS, LISTS.replace("const limit", "// const limit")],
+    ["a comment behind code", LISTS, LISTS.replace("= 30", "= 30 // seconds")],
+    ["code behind a comment", "/* s */ const limit = 30\n", "/* s */ const limit = 31\n"],
+    ["a line of a template that looks like a comment", `${LISTS}const text = \`\n// one\n\`\n`, `${LISTS}const text = \`\n// two\n\`\n`],
+    ["such a line between two holes of a template", `${LISTS}const text = \`${"${1}"}\n// one\n${"${`\n// in\n`}"}\`\n`, `${LISTS}const text = \`${"${1}"}\n// two\n${"${`\n// in\n`}"}\`\n`],
+    ["such a line of a string of several lines", `${LISTS}const text = "a\\\n// one"\n`, `${LISTS}const text = "a\\\n// two"\n`],
+    ["a comment for a tool", LISTS, `// @ts-expect-error the next line\n${LISTS}`],
+    ["a comment in a text that does not parse", `${LISTS}const (\n`, `// why\n${LISTS}const (\n`],
+    ["code behind an expression that looks like the start of a comment", "if (x) /\\/*a/.test(y)\nconst limit = 30\n// */\n", "if (x) /\\/*a/.test(y)\nconst limit = 31\n// */\n"],
+  ])("%s concerns every test file", (_, before, after) => {
+    expect(settingsText(after, "tests/a.test.ts")).not.toBe(settingsText(before, "tests/a.test.ts"))
   })
 
   it.each([

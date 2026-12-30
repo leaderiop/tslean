@@ -32,6 +32,7 @@
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { chmodSync, existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -80,13 +81,41 @@ export async function testFiles(root) {
 /** A line of a list of test files, as `SPAWNING_TESTS` has one per file. */
 const LISTED_TEST = /^\s*"([^"]+\.test\.ts)",?\s*(?:\/\/.*)?$/
 
+/** A comment that a tool may read: `@ts-expect-error`, `@__PURE__`, `# sourceMappingURL`. */
+const FOR_A_TOOL = /^[\s*!]*[@#]/
+
+/** The parser that vitest brings with it (vite, rolldown). It is loaded when the first settings are read: not every script that imports this file has packages. */
+const parser = () => ["vitest/package.json", "vite", "rolldown/utils"].reduce((require, name) => createRequire(require.resolve(name)), createRequire(import.meta.url))("rolldown/utils")
+
+/**
+ * `text` without the lines that hold nothing but comments (T-P6-699). The parser says what is a comment, so a line of a template or of a string that looks like
+ * one stays. So does a comment behind code, one for a tool, and the whole of a text that does not parse.
+ */
+function withoutCommentLines(text) {
+  const { comments, errors } = parser().parseSync("settings.ts", text)
+  if (errors.length > 0) return text
+  const ranges = comments.filter(({ value }) => !FOR_A_TOOL.test(value))
+  let start = 0
+  return text.split("\n").filter((line) => {
+    const from = start
+    start += line.length + 1
+    const within = ranges.filter((range) => range.start <= from + line.length && range.end > from)
+    return within.length === 0 || line.split("").some((char, at) => char.trim() !== "" && !within.some((range) => range.start <= from + at && from + at < range.end))
+  }).join("\n")
+}
+
+/** The last answers of `withoutCommentLines`: each key asks for the same few texts. */
+const uncommented = new Map()
+
 /**
  * The text of a settings file as far as it concerns `file`: without the lines that name another test file in a list, and with
  * the name of the list before a line that names this one. A new test file is a line in such a list, and changes no other test.
+ * Nor does a comment line that says why it stands there; a comment behind code counts.
  */
 export function settingsText(text, file) {
+  if (!uncommented.has(text)) uncommented.set(text, withoutCommentLines(text))
   let list = ""
-  return text
+  return uncommented.get(text)
     .split("\n")
     .flatMap((line) => {
       list = /^export const (\w+)/.exec(line)?.[1] ?? list
