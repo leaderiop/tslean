@@ -29,7 +29,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { harmSince } from "./memory-scope.mjs"
 import { git, sha256 } from "./record-key.mjs"
-import { ABSENT, changedDuring, changedSince, commitOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
+import { ABSENT, changedDuring, changedSince, commitOf, endingOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
@@ -317,12 +317,12 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
     run = await inView({}, false)
   }
   const read = { ...list, installed: [], seen: new Map(), startedAt }
-  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, spent: run.spent, ms: run.ms, read }
+  if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ending: endingOf(run), spent: run.spent, ms: run.ms, read }
   const { ms, counts } = run
   const gone = await inView({ gone: true }, false)
   // That it did not end, or left a process alive, says nothing about its list.
-  if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, spent: gone.spent, ms: ms + gone.ms, read }
-  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ms: ms + gone.ms, read }
+  if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, ending: endingOf(gone), spent: gone.spent, ms: ms + gone.ms, read }
+  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")

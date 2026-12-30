@@ -144,7 +144,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     const first = kept()
     const [[place, text]] = Object.entries(first) as [[string, string]]
     expect(path.basename(place)).toMatch(new RegExp(`^${LEAF.replaceAll("/", "__")}\\.${git("rev-parse", "HEAD").trim().slice(0, 12)}\\.\\d{4}-[^/]*\\.txt$`))
-    expect(text).toMatch(new RegExp(`^${LEAF}, red alone after \\d+ ms\\ncommit: [0-9a-f]{40} with changes\\nload of the machine during the run: 3\\.5 to 3\\.5\\n\\n[^]*the first line\\.{8000}[^]*to be 'ci'`))
+    expect(text).toMatch(new RegExp(`^${LEAF}, red alone after \\d+ ms\\ncommit: [0-9a-f]{40} with changes\\nload of the machine during the run: 3\\.5 to 3\\.5\\nend of the run: exit code 1\\n\\n[^]*the first line\\.{8000}[^]*to be 'ci'`))
     expect(out.join("\n")).not.toContain("the first line")
     expect(out).toContainEqual(expect.stringContaining(`, its output is in ${place}: FAIL`))
     await one.settle(green())
@@ -166,6 +166,22 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     test(LEAF, "  expect(1).toBe(3)")
     expect(shape(await start(only)).vitest).toEqual([LEAF])
     expect(out).toContainEqual(expect.stringMatching(/red alone after \d+ms, its output is not kept \(E[A-Z]+: /))
+  })
+
+  it.each([["an exit code", "process.exit(3)", "exit code 3"], ["a signal", 'process.kill(process.pid, "SIGKILL")', "signal SIGKILL"]])("a run alone that broke off before its totals is red, and the log and the kept output say how it ended: %s (T-P6-693)", async (_, last, ending) => {
+    // Every test has passed when the process that would print the counts ends.
+    const early = path.join(dir, "early.mjs")
+    writeFileSync(early, `if (process.argv[1]?.endsWith("test-record-run.mjs")) {
+  const { log } = console
+  console.log = (text) => (String(text).startsWith('{"passed"') ? ${last} : log(text))
+}
+`)
+    const run = await start({ select: (file: string) => file === LEAF, env: environment({ NODE_OPTIONS: `--import=${early}` }) })
+    expect(shape(run)).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    const said = `${ending}, BROKE OFF before its totals: no test is named as failed`
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`it was red alone after \\d+ms, its output is in [^:]*: ${said}$`)))
+    const [name] = readdirSync(redOutputsOf(store))
+    expect(readFileSync(path.join(redOutputsOf(store), name!), "utf8")).toMatch(new RegExp(`\\nend of the run: ${said}\\n\\n[^]*1 passed`))
   })
 
   it("what is remembered about a test that is red alone ends when a file that the red run read has changed, and not for another one (T-P6-638)", async () => {
@@ -440,6 +456,10 @@ describe.runIf(linux)("the end of a command", () => {
     }
     return { killed, answer: finished(process.execPath, ["-e", body], { ...options, kill }) }
   }
+
+  it("a command that a signal ended by itself has the number that the tracer gives for it (T-P6-693)", async () => {
+    expect(await finished(process.execPath, ["-e", 'process.kill(process.pid, "SIGTERM")'], {})).toMatchObject({ status: 143, stopped: false })
+  })
 
   it("a command that has ended is not signalled, since its number can be that of another program; the answer does not wait for what holds the output", async () => {
     const [own, held] = [path.join(dir, "own"), path.join(dir, "held")]

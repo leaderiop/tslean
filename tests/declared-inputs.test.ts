@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
-import { readRecord, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
+import { readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
 import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
@@ -189,6 +189,8 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     const reuse = await start(short)
     expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
     expect(out.join("\n")).toContain("with every file outside its declared list spoiled")
+    const [name] = readdirSync(redOutputsOf(store))
+    expect(readFileSync(path.join(redOutputsOf(store), name!), "utf8"), "how it ended (T-P6-693)").toContain("\nend of the run: exit code 1\n")
     expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("scripts/lib/declared-inputs.mjs") })
     expect(shape(await start(short))).toEqual({ vitest: [DATA], reused: [], alone: [] })

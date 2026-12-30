@@ -1188,7 +1188,7 @@ describe("records", () => {
     const store = path.join(dir, "store")
     const keep = (at: number, over: { output?: string; limit?: number } = {}) =>
       keepRedOutput(store, { file: "tests/a.test.ts", commit: null, startedAt: at, ms: 1, loads: [], output: "x", ...over }).replace("its output is in ", "")
-    const HEAD = "tests/a.test.ts, red alone after 1 ms\ncommit: none\nload of the machine during the run: not known\n\n"
+    const HEAD = "tests/a.test.ts, red alone after 1 ms\ncommit: none\nload of the machine during the run: not known\nend of the run: not known\n\n"
     const start = Date.now() - 1_000_000
     const places = Array.from({ length: MAX_RED_OUTPUTS + 2 }, (_, i) => {
       const place = keep(start + i * 1000)

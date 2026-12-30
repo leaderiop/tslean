@@ -159,9 +159,11 @@ const describe = ({ passed, failed, skipped }) => [`${passed} passed`, ...(faile
 const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0)
 
 /** The first lines of a red run that say what failed. */
-const failureIn = (output) => {
+const failureIn = ({ red: output, ending = "" }) => {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((line) => line.trim()).filter((line) => line !== "")
   const named = lines.filter((line) => /^FAIL |^\w*Error\b/.test(line))
+  // The lines of a run that broke off are of tests that passed; an error among them may say why (T-P6-693).
+  if (ending.includes("BROKE OFF")) return [ending, ...named.slice(0, 2)].join(" | ")
   // A run that did not start has only its reason.
   return (named.length > 0 ? named.slice(0, 2) : lines.slice(0, 1)).join(" | ")
 }
@@ -433,17 +435,17 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
-      const kept = `, ${keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: took, loads, output })}`
+      const kept = `, ${keepRedOutput(directory, { file, commit: commitOf(root), startedAt: since, ms: took, loads, output, ending: record.ending })}`
       // What it left alive, or that it did not end, vitest would not see (T-P6-452): no second try there.
       if ((record.spent ?? null) !== null || (!unproven.has(file) && loads.length > 0 && Math.max(...loads) <= MAX_START_LOAD)) {
         red.push(file)
-        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${record.spent?.split("\n")[0] ?? failureIn(record.red)}\n${record.red}`)
+        log(` × |${files.get(file).project}| ${file} RED after ${took}ms alone${kept}: ${record.spent?.split("\n")[0] ?? failureIn(record)}\n${record.red}`)
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
       redAlone.set(file, { kept, read: record.read ?? null })
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record.red)}`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
     }
     waiting.push(record)

@@ -689,15 +689,15 @@ function bothEnds(text, limit) {
 
 /**
  * Keeps the output of a run alone that was red, in a file of its own, and says where (T-P6-603): the log of the check is written again by the next one.
- * `loads`: those of the machine during the run. Only its owner can read it: a test may print anything. Nothing fails when it cannot be kept.
+ * `loads`: those of the machine during the run. `ending`: how it ended (`endingOf`), null when it did not begin. Only its owner can read it: a test may print anything. Nothing fails when it cannot be kept.
  */
-export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output, limit = MAX_RED_OUTPUT_BYTES }) {
+export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output, ending = null, limit = MAX_RED_OUTPUT_BYTES }) {
   try {
     const folder = redOutputsOf(dir)
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
     const load = loads.length === 0 ? "not known" : `${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)}`
-    const head = `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\n\n`
+    const head = `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\nend of the run: ${ending ?? "not known"}\n\n`
     writeFileSync(place, Buffer.concat([Buffer.from(head), bothEnds(output, limit)]), { flag: "wx", mode: 0o600 })
     return `its output is in ${place}`
   } catch (error) {
@@ -801,7 +801,7 @@ export const limitOf = (longest) => Math.max(HARD_LIMIT_MS, 10 * (longest ?? 0))
  * Resolves when the command has ended, also after `signal` or the limit: `execFile` with a signal of its own answers before that, and ends only the command, not what it started.
  * Vitest's workers are processes (T-P6-564): one whose test hangs would go on without the program that started it, so both end the whole tree, inside `abort()`, since an
  * interrupted check exits right after it. The answer is never green then, and comes when what was told to end has ended too. `limitMs` and `kill`: other ones, for the tests.
- * `stopped`: the limit or `signal` ended it; `late`: the limit did. With `mark` it ends what the command leaves alive, and gives it as `left`: a process that holds the output would keep this waiting for ever.
+ * `status`: its exit code, or 128 and the number of the signal that ended it, as the tracer says it; only 128 when the limit or `signal` did. `stopped`: the limit or `signal` ended it; `late`: the limit did. With `mark` it ends what the command leaves alive, and gives it as `left`: a process that holds the output would keep this waiting for ever.
  * @param {string} command
  * @param {readonly string[]} args
  * @param {Omit<import("node:child_process").ExecFileOptions, "signal"> & { signal?: AbortSignal | undefined, limitMs?: number, kill?: (pid: number) => ReadonlyMap<number, string | null | undefined>, mark?: string | null }} options
@@ -818,7 +818,7 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
       clearTimeout(limit)
       clearTimeout(givenUp)
       signal?.removeEventListener("abort", end)
-      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128, stopped: ended, late, output: `${stdout}${stderr}`, memory: stop() }
+      const answer = { status: error === null && !ended ? 0 : typeof error?.code === "number" ? error.code : 128 + (ended ? 0 : (os.constants.signals[error?.signal] ?? 0)), stopped: ended, late, output: `${stdout}${stderr}`, memory: stop() }
       // Node waits for the command only, and what is below it can take longer to die.
       Promise.all([left, endOf(told, PATIENCE_MS)]).then(([left]) => resolve({ ...answer, left }))
     })
@@ -841,6 +841,15 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
     if (signal?.aborted) end()
     else signal?.addEventListener("abort", end, { once: true })
   })
+
+/**
+ * How a run alone ended (T-P6-693): its exit code, or the signal by its name, and whether it broke off before the line of counts, which is its last.
+ * @param {{ ended: number, counts: object | null }} run
+ */
+export function endingOf({ ended, counts }) {
+  const [signal] = Object.entries(os.constants.signals).find(([, number]) => 128 + number === ended) ?? []
+  return `${signal === undefined ? `exit code ${ended}` : `signal ${signal}`}${counts === null ? ", BROKE OFF before its totals: no test is named as failed" : ""}`
+}
 
 /** The front end's own tests look into it; what the others see of it are its answers (T-P6-520). */
 const notesOf = (tracer, file) => tracer !== null && !file.startsWith("packages/front/")
@@ -1028,7 +1037,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   if (!run.green) {
     // No list where it could name too little, or a source in place of an old build (T-P6-638). It must not cost what the run said.
     const whole = async () => (log.none !== NOT_WHOLE && (await builtFromSources(root, tree, log.looks, env, signal)) ? { read: { ...listed(), installed: log.installed, seen: log.seen, startedAt: run.startedAt } } : {})
-    return { file, red: run.output.slice(-4000), output: run.output, spent: run.spent, ms: run.ms, counts: run.counts, ...(await whole().catch(() => ({}))), ...(asked === null ? {} : { asked }) }
+    return { file, red: run.output.slice(-4000), output: run.output, ending: endingOf(run), spent: run.spent, ms: run.ms, counts: run.counts, ...(await whole().catch(() => ({}))), ...(asked === null ? {} : { asked }) }
   }
   const { looks, lists } = listed()
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
