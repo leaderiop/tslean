@@ -3,9 +3,9 @@ id: T-P6-273
 title: "A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T11:51Z
 size: M
 priority: normal
 depends_on: [T-P6-234, T-P6-227, T-P6-242, T-P6-360]

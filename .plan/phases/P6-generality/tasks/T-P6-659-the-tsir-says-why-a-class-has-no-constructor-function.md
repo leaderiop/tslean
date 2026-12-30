@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-657]
+depends_on: [T-P6-657, T-P6-456, T-P6-680, T-P6-694]
 human_gate: null
 ccr: CCR-EL-648
 touches:
@@ -59,3 +59,6 @@ A class without the function `C.constructor` in the TSIR is one of two things: n
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30 · obj-O6 · plan amendment, by the coordinator's order
+- Neither T-P6-680 nor T-P6-683 plans a new schema version (their author, 2026-12-30). So this task goes behind T-P6-456 as the last change of the recordings, on top of T-P6-694 and T-P6-680, which make recordings again. If another task takes a new version after all, the two share one number and land in one round.

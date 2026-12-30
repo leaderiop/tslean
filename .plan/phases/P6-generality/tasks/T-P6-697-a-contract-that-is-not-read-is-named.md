@@ -1,0 +1,73 @@
+---
+id: T-P6-697
+title: "A contract that ts-lean does not read is named in the report, wherever it stands"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-681]
+human_gate: null
+touches:
+  - "packages/front/src/annotation-places.ts"
+  - "packages/front/src/comments.ts"
+  - "packages/front/src/specs.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/member-specs.test.ts"
+  - "packages/front/test/unread-contracts.test.ts"
+  - "packages/cli/src/commands/**"
+  - "packages/cli/test/unread-annotations.test.ts"
+  - "packages/cli/test/analyze-declared-values.test.ts"
+  - "packages/cli/test/fixtures/analyze-declared-values/**"
+  - "packages/translate/test/recorded/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/010-smt-analyzer.md"
+  - "docs/cli.md"
+kpis: [TSL-S3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-697 — a contract that is not read is named
+
+> **Filed 2026-12-30 under PROTOCOL §16** (O6) by obj-O6 on the coordinator's order. A limit that T-P6-681 left.
+
+## Goal
+No contract that a user wrote is ignored without a word. One that ts-lean does not read is in the report with its place, and no counterexample is confirmed with an input that it can forbid.
+
+## Why
+T-P6-681 refuses by name each contract that begins with `//@` or `/*@`. Two forms are still ignored without a word; `docs/cli.md` says so, and no command does:
+```ts
+/** @requires n >= 1 */
+export function f(n: number): number { … }   // the same with `// @requires n >= 1`
+```
+```ts
+// api.d.ts
+//@ requires n >= 1
+export declare function g(n: number): number
+```
+Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user forbade: a false REFUTED, as from the forms that T-P6-681 repaired.
+
+## Read first
+- `packages/front/src/specs.ts`: `annotationBlocks`, `strayContract`, `functionsAt`, `mayRequire`
+- `packages/cli/test/unread-annotations.test.ts`: how a command names an annotation that was not read
+
+## Instructions
+1. Red first, with the real commands: each form above a function and above a member of a class, in `extract`, `analyze` and `verify`.
+2. `@requires` is a tag of JSDoc too: `@requires module:x` names a module, and prose can have the word. Decide in the spec what counts as a contract, and count on `corpus/`, the fixtures and the examples how many comments it names that are none. Where it is not certain, say it without an error, and still confirm no input that the text can forbid.
+3. Decide which declaration files are asked: those of the project, and whether those of a package. Nothing is extracted from them, so say what the contract is of: an implementation in JavaScript beside it, or an external that the program calls.
+4. An `ensures` that is not read is named too; it forbids no input.
+
+## Acceptance criteria
+- [ ] Each form is named with its file and its line, in the report of `extract` and `analyze`; a row per form.
+- [ ] With such a `requires` above it, a function is not REFUTED with an input that the text forbids; its row says why.
+- [ ] A comment that is no contract is not named: the rows of `@requires module:x`, of prose, and the count of instruction 2.
+- [ ] The sentence of `docs/cli.md` that says "Nothing is said about" these forms is gone.
+- [ ] Hand-applied mutants of the changed lines are killed.
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

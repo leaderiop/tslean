@@ -3,9 +3,9 @@ id: T-P6-291
 title: "A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T11:51Z
 size: S
 priority: normal
 depends_on: [T-P6-270]
