@@ -3,7 +3,7 @@ id: T-P6-700
 title: "`analyze` reports an internal error of ts-lean for a function that calls one of another module"
 phase: P6
 lane: smt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T12:56Z
 size: S
@@ -53,9 +53,9 @@ It is not T-P6-336: there a type predicate claims that a place holds a function,
 3. No verdict changes; run `analyze` on every corpus before and after.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/cli/test/analyze-call-of-another-module.test.ts packages/smt/test/encode-flows.test.ts` → exit 0, red before the fix
-- [ ] No row of `analyze` on tempo has `internal error`, and no verdict of any corpus changes
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/cli/test/analyze-call-of-another-module.test.ts packages/smt/test/encode-flows.test.ts` → exit 0, red before the fix
+- [x] No row of `analyze` on tempo has `internal error`, and no verdict of any corpus changes
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -64,3 +64,16 @@ It is not T-P6-336: there a type predicate claims that a place holds a function,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T13:03Z · obj-O6 · claimed → review
+- Did: the encoder has one module, and its flow context gave a function of another no signature, so the walk of the flows ended with `call of unknown function` and the row carried that. In `checkFlowSorts` a callee of another module now has no parameter that the encoder knows: its arguments land at no site, the call itself is unsupported as before, and the other sites of the function are checked, which they were not. A callee of the same module that nothing declares stays an internal error.
+- Acceptance: `analyze-call-of-another-module.test.ts` and `encode-flows.test.ts`: 24 passed, 2 red before. All tests of `packages/smt` and `analyze.test.ts`: 475 passed. Gate groups `static-steps`, `source-readers`, `guards`, `source-rows` green.
+- Tree: 69b5cbe2b9f2e5ae2939125e41664b6634201974; on 620a71cbf
+- Baseline-only: no
+- Probes: 4 mutants, all killed.
+- Regenerated artifacts: none
+- Flakes: none
+- Evidence: `analyze` on `fixtures/tsconfig.json`, `analyze-claims`, tempo, zod, std-semver and compare-versions, 334 rows, against T-P6-681 (c812029f9): no verdict differs, and the reason of 11 rows, all of tempo: `dayOfYear`, `diffDays`, `diffHours`, `diffMilliseconds`, `diffMinutes`, `diffMonths`, `diffSeconds`, `diffWeeks`, `diffYears`, `monthDays`, `yearDays`. They stay `unknown`: each reads a date, whose type is outside the encoded subset, and calls a function of another module. No row of any corpus has an internal error.
+- Deviations: the coordinator asked for the priority `high`; the plan has `critical-path` and `normal`, and it is `critical-path`.
+- Open: not T-P6-336, which stays filed: there the front end itself ends, at a place that a type predicate claims to be a function.
+- Next: nothing.
