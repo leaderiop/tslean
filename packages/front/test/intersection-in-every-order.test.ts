@@ -48,6 +48,10 @@ const ROWS: readonly Row[] = [
   [[`f?: undefined`, `f?: undefined`], E116],
   [[`f?: undefined`, `f: number | undefined`], E116],
   [[`f?: undefined`, `f?: number | undefined`], E116],
+  // `void` holds `undefined`, and more.
+  [[`f: void`, `f: undefined`], required({ k: "undef" })],
+  [[`f: void`, `f: void`], required({ k: "void" })],
+  [[`f?: 1`, `f: void`], E108],
   // A list and a function.
   [[`f?: readonly 1[]`, `f: readonly number[]`], required({ k: "array", elem: ONE, readonly: true })],
   [[`f?: (x: number) => 1`, `f: (x: number) => number`], required({ k: "fn", params: [NUM], result: ONE, throws: null })],

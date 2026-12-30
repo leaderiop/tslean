@@ -1312,7 +1312,7 @@ interface MergedField {
 }
 
 /** Whether the field may be there and hold `undefined`. */
-const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): boolean => isUnknownType(field.type) || certain(() => adapter.admitsUndefined(type))
+const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): boolean => isUnknownType(field.type) || field.type.k === "void" || certain(() => adapter.admitsUndefined(type))
 
 /** The type of a field without its `undefined`. An optional field has it on its flags, except around a reference (`mapPropertyField`). */
 const definedType = (type: TsirType): TsirType =>
