@@ -94,6 +94,7 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
     ["75-lake-corpus", "TsLeanCorpus", "lake build TsLeanCorpus failed: at least one corpus module does not build"],
     ["76-lake-proofs", "TsLeanProofs", "lake build TsLeanProofs failed"],
     ["80-lake-oracle", "tsl-oracle", "lake build tsl-oracle failed"],
+    ["80-old-compiled-files", "EffectLean", "lake build EffectLean TsLeanJudge failed"],
   ] as const) {
     it(`${step}: exits with lake's code and prints its diagnostic, its other lines and the step's heading`, async () => {
       const err = vi.spyOn(console, "error").mockImplementation(() => {})

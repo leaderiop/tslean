@@ -361,8 +361,8 @@ export const CHECKS = [
   },
   // --- before the first Lean run ---
   {
-    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/check-lean-axioms.mjs"], reads: ["packages/cli/src/lean/"],
-    run: [steps("50-lake-tslean", "52-lake-tslean-examples", "75-lake-corpus", "76-lake-proofs", "80-lake-oracle")],
+    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/lib/old-compiled.mjs", "scripts/check-lean-axioms.mjs"], reads: ["packages/cli/src/lean/"],
+    run: [steps("50-lake-tslean", "52-lake-tslean-examples", "75-lake-corpus", "76-lake-proofs", "80-lake-oracle", "80-old-compiled-files")],
     why: "The Lean library, the corpus and the proofs build, and every check that starts Lean beside another one finds them built.",
   },
   // --- side by side ---
