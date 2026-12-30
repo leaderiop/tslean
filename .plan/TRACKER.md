@@ -6,9 +6,9 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 192 |
+| `todo` | 191 |
 | `claimed` | 36 |
-| `in-progress` | 1 |
+| `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 6 |
@@ -1181,7 +1181,7 @@ Sizes: S = 575, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `todo` | — |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `claimed` | obj-O7 |
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `todo` | — |
+| [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | — |  | `todo` | — |
 | [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `todo` | — |
 | [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `todo` | — |

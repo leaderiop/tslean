@@ -3,9 +3,9 @@ id: T-P6-710
 title: "Three of the longest translate test files do no work twice"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T15:50Z
 size: M
 priority: normal
 depends_on: []
