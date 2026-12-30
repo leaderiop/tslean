@@ -3,7 +3,7 @@ id: T-P6-714
 title: "A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T16:10Z
 size: S
@@ -91,3 +91,15 @@ It meets this file because it prints far more lines than most at its end, one fo
 - **Not run:** the steps `88-qadi-e2e-fresh` and `88-census-generality-fresh`; the other changed scripts for real, beyond what the tests do; whole suites.
 - **Not shown:** a reader that is gone, or one that never reads (point 2 of the scope). By reading: a write to a reader that is gone ends the wait or the run with an error, so it does not make a red run green; the limit of the run ends one that waits for ever.
 - **Lands** in the round that ends all kept records, with T-P6-712, T-P6-680, T-P6-354 and T-P6-717, and not before.
+
+### 2026-12-30T19:02Z · obj-O1-rev-430 · review → done (head fb179f2b5)
+- **Did:** approved. At e0a70f708 I found one fault: a child of Node with the same output that had printed, and was killed or still lived, took the flag back, and lines were lost (170 of 3,000 arrived with a living child). d084eeec2 sets the flag before each write; fb179f2b5 has the gate run the guard when a script of `spec/scripts/` changes. No finding is open.
+- **Acceptance:** the three criteria are met. Whole suites: in the gate.
+- **Tree:** 6414a40a53e769603f6aeef9ec49bed1a47fee72 of fb179f2b5.
+- **Probes:** with the module of e0a70f708 the rows with a killed and with a living child are red, the row without a child and the guard are green; on fb179f2b5 all four are green. Own trials at e0a70f708: the exit code stays 3 when the reader is gone; the comment on the CPU quota is true (400 % is 4 of 32 cores).
+- **Commands:** on fb179f2b5: `handed-over`, `gate-readers`, `test-record`, `vitest-projects`: 309 of 309. Sixteen files that start the changed scripts were named, 14 ran (the configuration leaves the other two out): 378 of 378. The static steps passed; `check-gate-readers.mjs --any --since 0` ok, 1,217 of 1,217 test files with a record that counts. On e0a70f708, before the repair: nine files, 480 passed.
+- **By the author, not repeated by me:** on d084eeec2 static-steps, guards, source-readers, source-rows, test-lists and documents, exit 0; handed-over, affected-tests, test-record and worker-result, 293 of 293. On fb179f2b5 guards, source-readers, source-rows and `gate-table` were still running when this was written; the author writes if one is red.
+- **Not run by me:** the steps `88-qadi-e2e-fresh` and `88-census-generality-fresh`; any mutation run; whole suites.
+- **Limits:** while its reader does not read, a script with this module answers no signal and no timer; the head of the module says so. `scripts/lib/step-child.mjs` writes its output to a file, where nothing was lost before either; there the import changes nothing.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none; none; none seen; no.
+- **Valid for:** fb179f2b5, and a move of it whose range-diff shows only equal commits. It lands in the round that ends all kept records.
