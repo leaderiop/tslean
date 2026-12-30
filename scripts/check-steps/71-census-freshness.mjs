@@ -61,6 +61,7 @@ export function inputs({ root, env }) {
       COMMITTED,
       PIN,
       "scripts/tsl-census.mjs",
+      "scripts/lib/handed-over.mjs",
       "scripts/lib/left-files.mjs",
       "scripts/lib/qadi-snapshot.mjs",
       "scripts/lib/worker-result.mjs",
@@ -72,10 +73,10 @@ export function inputs({ root, env }) {
   }
 }
 
-/** A scratch repository root: the census script and its two modules copied, the code it imports linked. */
+/** A scratch repository root: the census script and its modules copied, the code it imports linked. */
 function scratchRepo(dir) {
   fs.mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true })
-  for (const file of ["tsl-census.mjs", path.join("lib", "qadi-snapshot.mjs"), path.join("lib", "worker-result.mjs")]) {
+  for (const file of ["tsl-census.mjs", ...["handed-over.mjs", "qadi-snapshot.mjs", "worker-result.mjs"].map((name) => path.join("lib", name))]) {
     fs.copyFileSync(path.join(REPO_ROOT, "scripts", file), path.join(dir, "scripts", file))
   }
   for (const linked of ["packages", "src", "node_modules"]) {

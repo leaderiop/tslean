@@ -83,7 +83,7 @@ function census(...names: readonly string[]) {
     writeFileSync(path.join(dir, rel), text)
   }
   mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true })
-  for (const file of ["tsl-census.mjs", "lib/qadi-snapshot.mjs", "lib/worker-result.mjs"]) cpSync(path.join(REPO, "scripts", file), path.join(dir, "scripts", file))
+  for (const file of ["tsl-census.mjs", "lib/handed-over.mjs", "lib/qadi-snapshot.mjs", "lib/worker-result.mjs"]) cpSync(path.join(REPO, "scripts", file), path.join(dir, "scripts", file))
   write("package.json", '{ "type": "module" }')
   write("src/extract.ts", "export const extractCensus = () => ({ summary: { declared: 1, extracted: 1 } })\n")
   write(

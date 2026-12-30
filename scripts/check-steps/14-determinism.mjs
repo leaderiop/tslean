@@ -22,6 +22,7 @@ export function inputs({ root, env }) {
       "scripts/qadi-census.mjs",
       "scripts/qadi-pin.json",
       "scripts/lib/check-pool.mjs",
+      "scripts/lib/handed-over.mjs",
       "scripts/lib/qadi-snapshot.mjs",
       "scripts/lib/worker-result.mjs",
       ...qadi.files,

@@ -18,6 +18,7 @@ export const inputs = {
     "scripts/tsl-census-against-node.mjs",
     "scripts/lib/census-generality.mjs",
     "scripts/lib/census-against-node.mjs",
+    "scripts/lib/handed-over.mjs",
     "scripts/lib/left-files.mjs",
     "scripts/lib/qadi-snapshot.mjs",
     "scripts/lib/worker-result.mjs",

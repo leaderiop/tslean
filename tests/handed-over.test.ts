@@ -8,34 +8,37 @@ import { outputOf } from "./support/run-command.mjs"
 
 /** A script that prints a report and then calls `process.exit` loses the end of it when its reader is late (T-P6-714). */
 
-/** These print a few lines at most before `process.exit`: how they are used, one refusal, or what was skipped. */
+/**
+ * These print a few lines at most before `process.exit`: how they are used, one refusal, or what was skipped. Without their ending, as a list is no test of a script
+ * (tests/affected-tests.test.ts takes the name of a file for one).
+ */
 const FEW_LINES = [
-  "scripts/canary-known.mjs",
-  "scripts/check-lean-axioms.mjs",
-  "scripts/compare-outputs.mjs",
-  "scripts/gate-together.mjs",
-  "scripts/gate.mjs",
-  "scripts/gen-lean-tokens.mjs",
-  "scripts/gen-lookalikes.mjs",
-  "scripts/heavy.mjs",
-  "scripts/lib/check-slots.mjs",
-  "scripts/lib/output-worker.mjs",
-  "scripts/lib/qadi-snapshot.mjs",
-  "scripts/lib/shared-modules-run.mjs",
-  "scripts/lib/worker-result.mjs",
-  "scripts/mutation-demo.mjs",
-  "scripts/mutation-guard-census.mjs",
-  "scripts/qadi-census.mjs",
-  "scripts/qadi-pin.mjs",
-  "scripts/random-unions.mjs",
-  "scripts/run-generators.mjs",
-  "scripts/spec-changes-compare.mjs",
-  "scripts/take-made.mjs",
-  "scripts/test-record.mjs",
-  "scripts/tests-of-packages.mjs",
-  "scripts/throw-free.mjs",
-  "scripts/tsl-census-against-node.mjs",
-]
+  "canary-known",
+  "check-lean-axioms",
+  "compare-outputs",
+  "gate-together",
+  "gate",
+  "gen-lean-tokens",
+  "gen-lookalikes",
+  "heavy",
+  "lib/check-slots",
+  "lib/output-worker",
+  "lib/qadi-snapshot",
+  "lib/shared-modules-run",
+  "lib/worker-result",
+  "mutation-demo",
+  "mutation-guard-census",
+  "qadi-census",
+  "qadi-pin",
+  "random-unions",
+  "run-generators",
+  "spec-changes-compare",
+  "take-made",
+  "test-record",
+  "tests-of-packages",
+  "throw-free",
+  "tsl-census-against-node",
+].map((name) => `scripts/${name}.mjs`)
 /** It waits for its output at its end, since its workers would wait for a blocked one. Its row is in test-record.test.ts. */
 const WAITS_AT_ITS_END = "scripts/lib/test-record-run.mjs"
 
@@ -55,7 +58,7 @@ it("each line arrives when the reader is late, on both outputs, and the exit cod
       process.exit(3)`
     const read = async (text: string) => {
       writeFileSync(script, text)
-      const printed = path.join(dir, `printed-${Math.random()}`)
+      const printed = path.join(dir, "printed")
       return new Promise<{ code: unknown; lines: number[] }>((resolve) => {
         execFile(process.execPath, [script, printed], (error, stdout, stderr) => resolve({ code: error?.code, lines: [stdout, stderr].map((each) => each.split("\n").length - 1) }))
         // This process reads nothing meanwhile.
