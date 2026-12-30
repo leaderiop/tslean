@@ -69,3 +69,9 @@ Seen in the checks of main at 5447ffa53 and ac255a029 (2026-12-30). Every other 
 - **By the author, not repeated by me:** that the next run reuses all five; `test-lists` and `documents`; the hand mutants. None by me.
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Valid for:** 21e916e0d, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T12:13Z · landing-2 · done → done, one line added on the join with the O3 stack
+
+- **Added by landing-2:** 914298f8b, in `scripts/lib/declared-inputs.mjs`. The commit is signed obj-O7-rev-421, but the author did not write it. `tests/declared-inputs.test.ts` was red alone at c43ad4e5b, which the entry above does not say: its own list missed the paths that this branch declares for other tests. Now its list is made from theirs.
+- **Read by** ab8aa09ce4c03d8c2 (the author of this branch) and a16a6959638695214 (its reviewer). Both said yes on condition that the file is green alone; it is, on 914298f8b.
+- **The move onto the O3 stack:** the first commit was in conflict in `tests/vitest-projects.test.ts`; the final file is the reviewed one. The other commits are equal by range-diff.

@@ -216,3 +216,8 @@ The runner starts only from the command that made this check, with the same word
 - **The move** from 00295a3c6 to ef7421caf: 43 commits, all "=" in the range-diff. The files that both sides changed (`gate.mjs`, `gate-rules.mjs`, `test-reuse.mjs`, `vitest.config.ts`) read together with T-P6-668: nothing meets.
 - **Not run by me**: the test files of the stack, which the author ran. Whole suites: in the gate; none of them judges this change.
 - Lands together with T-P6-638, T-P6-447, T-P6-452, T-P6-662 and T-P6-670, since each ends the kept results.
+
+### 2026-12-30T12:13Z · landing-2 · done → done, one test repaired after the first gate
+
+- The first gate of the stack was red on `tests/last-words.test.ts` (T-P6-532): a row leaves `sleep 20` behind on purpose, and this task makes that red. The rule stays; the row now ends the group of its shell (cd5ee317d). Read by a92d7a85af4dcdf1b, who had written the stack.
+- The stack lands together with T-P6-689 and T-P6-691, which move the row of `tests/noted-extractions.test.ts` that `gate-readers` was red on.
