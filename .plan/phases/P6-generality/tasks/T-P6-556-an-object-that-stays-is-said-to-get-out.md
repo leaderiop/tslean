@@ -3,7 +3,7 @@ id: T-P6-556
 title: "The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T23:45Z
 size: S
@@ -43,3 +43,15 @@ Twelve programs of such shapes were tried by hand. Every one is refused before t
 
 ### 2026-12-29T23:45Z · obj-O9 · todo → in-progress
 - Branch `tsl/T-P6-556` stands on `tsl/T-P6-311`. First a search by machine: generated programs, and `endsOf` compared with the definition on the graph of each that is accepted.
+
+### 2026-12-30T01:06Z · obj-O9 · in-progress → review
+- Head: b8533c568 on `tsl/T-P6-556`, three commits on T-P6-311's 593cde2a1.
+- **An accepted program shows it** (instruction 1): `run(d); o.push(l.at(0) ?? mk(4)); for (const x of o) l.push(x); m.set("d", d)`. The search answers a question of this program with a way too many. It never reached a report: in 560 generated programs the assumptions were the same with the definition's own answers.
+- **Cause and repair**: a value got its names as soon as it was written. When it is the only value in the object, the places that it came from became names of one object, though only the value lies between them. It gets them now when a second value is written beside it.
+- **Result**: where the write is all that becomes of a value, 58 of 6,000 random cases had a way too many and now none has. That is so in every accepted program: the result of `set` or `push` is not used, and an object with a second name is not written into (`TSL-E313`); six such programs are rows. Where more becomes of a value, 42 cases are left of 66; the test keeps the number, and the comment of `Names` says why.
+- After the repair, about 800 generated programs were run again, two rounds of ten batches, and none asks a question with a way too many.
+- **Cost** stays in line with n: 80,000 values 0.96 s, before 0.73 s, one measurement each on a busy machine.
+- **Price**: 0 of 747 programs change.
+- **Mutants by hand**: six; five killed, and the sixth showed a condition without use, which is gone.
+- **Checks at b8533c568**: `object-names` and `what-a-write-reaches` 68 of 68, `source-readers`, `source-rows`, `static-steps`, `guards` 0. The price was measured before the last condition was removed.
+- Whole suites: in the gate.

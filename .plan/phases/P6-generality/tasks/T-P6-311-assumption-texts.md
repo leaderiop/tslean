@@ -3,7 +3,7 @@ id: T-P6-311
 title: "Each assumption text has a counterexample test: the text must be false of the program that breaks the claim"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-29T23:06Z
 size: M
@@ -26,6 +26,12 @@ touches:
   - "packages/front/src/trust.ts"
   - "packages/front/src/lower/expr/assume-cast.ts"
   - "spec/components/007-ownership-tier1.md"
+  - "vitest.config.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -78,3 +84,18 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - Branch `tsl/T-P6-311` stands on `tsl/T-P6-554`, which stands on `tsl/T-P6-640`.
 - Instruction 5 counts as done by T-P6-640 (coordinator): a module that merely can throw while it loads gives no entry, because nobody gets its functions then. The rows with Node are in `packages/front/test/held-early.test.ts`, the reason is in EL-COMP-007 §9.
 - `touches`: one table of the assumption families, read by the report check and by the test; the files that hold the texts; `spec/README.md` was wrong and is the CCR file now.
+
+### 2026-12-30T01:06Z · obj-O9 · in-progress → review
+- Head: 593cde2a1 on `tsl/T-P6-311`, five commits on T-P6-554's a84ff84f1. CCR-EL-649.
+- **One table**, `packages/cli/src/assumption-families.ts`: every family of ids that a report can hold. The report reads from it to whom an entry belongs, and `validateReport` refuses an id of no family. `assumption-texts.test.ts` goes over the same table, so a family without a row, or without a reason why no program makes its text false, turns it red.
+- **A row for each family**: a program for which the text is false and the claim breaks, with Node's answer, and why the text is false of it.
+- **Texts that a program can break now**: `as`, `!` and `@ts-ignore` say what is assumed. For `@ts-ignore` the program is an import of a name that the other file does not export: Node loads nothing.
+- **Texts that no program makes false are called what they are**: `any`, `as const` and the entry on numbers begin with "no assumption". For `any`, 15 uses that would need more of the value are all refused.
+- **Instruction 6**: the text of `a:function-input` also names an own key that holds `undefined`, a field that the type does not declare, and two symbols, bigints, functions, dates or maps typed `unknown`, each with its program.
+- **Instruction 5** counts as done by T-P6-640 (coordinator). Its criterion is met in that form: a module that always throws while it loads is refused, and one that merely can throw gives no entry, because nobody gets its functions.
+- **Instruction 3**: rows 20, 21 and 25 to 28 of appendix H were checked; each had been corrected before (T-P6-293, T-P6-302, or a refusal).
+- **Price**: 325 of 747 programs change against a84ff84f1; no outcome and no Lean text changes. In the 214 changed goldens and recordings every changed value is the text of a note (4,775), beside the hashes over them.
+- **Mutants by hand**: 19, all killed: ten on the table and the check, nine on the texts.
+- **Checks**: 1,836 of 1,837 tests in the touched files, `verify`, the panic sweep, `false-theorems` and `unsound-programs` at 40a4f9901. The red one, and a red `source-readers`, had two causes, repaired after it: the new test was missing in the list of tests that start programs, and a row of the table was named "Effect", which no core file may spell. At 593cde2a1 those three test files pass (68), and `source-readers` and `source-rows` are 0. `static-steps` and `guards` were 0 at 40a4f9901, not run again.
+- **Found beside it, not repaired**: a second `const a` whose error is ignored ends in the internal error "names two declarations (T-P6-35)".
+- Whole suites: in the gate. This task cannot be `done` before T-P6-640 is on main.
