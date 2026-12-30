@@ -81,6 +81,6 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **Trial with the product**, two `verify` at once, library not built. Before: 1 of 4 rounds without the store refused a good project, none of 2 with the store. After: 10 rounds without and 10 with it, all 40 runs green.
 - **Rows.** Four of the five new rows with the real Lake are red on the old `adapter.ts`. The fifth, that nobody waits who need not, is green on both.
 - **The shell text** also ran under dash 0.5.13, by hand.
-- **What it does not cover.** A `lake build` that somebody starts by hand takes no lock. If the sources of a library change between the question and the build, two builds can still make it at once.
+- **What it does not cover.** A `lake build` that somebody starts by hand takes no lock. If the sources of a library change between the question and the build, two builds can still make it at once. And a file in the workspace's own source folder that has the name of a module of the package (a stray `L.lean`) makes that missing module look like the workspace's own: the build then takes only its own lock, as before (found by the reviewer, by reading).
 - **Checked:** 34 test files that start Lean or read the scripts: 32 green, and two were red in 14 rows that list the files of a door. The lists are repaired; those two and six more files were then run again, 452 of 452. Types of tests and packages, `static-steps`, `guards`, `source-readers` and `source-rows` are green.
 - **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake.
