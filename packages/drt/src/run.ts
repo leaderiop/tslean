@@ -291,6 +291,10 @@ function jsonForms(ty: TsirType, types: TypeTable, levels = FORM_LEVELS): readon
   }
 }
 
+/** At most so many questions of one branch are kept, the last ones: each is written into a set with those before it, so all of a long chain
+ * would cost the square of its length. */
+const ASKED_AT_ONCE = 8
+
 /** The literals that one branch of a module asks of several fields of one variable (T-P6-696), each set once, in the order of the code:
  * `if (self.tag === "compare") { if (self.op === "Gte") …`, and `self.tag === "compare" && self.op === "Gte"`. Drawn field by field, such
  * a pair is as rare as the product of the two. With each set stands the one whose last text is none that the module asks of that field:
@@ -318,7 +322,7 @@ function askedTogether(mod: TsirModule, fields: ReadonlyMap<string, PoolSets>): 
       if (field?.obj?.k !== "var" || (typeof literal?.value !== "string" && typeof literal?.value !== "number")) continue
       const ref = String(field.obj.ref)
       const name = String(field.name)
-      asks = [...asks.filter((a) => a.ref !== ref || a.name !== name), { ref, name, value: literal.value }]
+      asks = [...asks.filter((a) => a.ref !== ref || a.name !== name), { ref, name, value: literal.value }].slice(-ASKED_AT_ONCE)
       const own = asks.filter((a) => a.ref === ref)
       if (own.length < 2) continue
       const set = Object.fromEntries(own.map((a) => [a.name, a.value]))

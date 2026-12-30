@@ -1396,11 +1396,13 @@ failure, §8.1):
   several fields of one value (`self.op === "Gte"` below `self.tag ===
   "compare"`) are written into one record of the case in 35 % of the cases of
   such a module, and so is the set whose last literal is none that is asked: what
-  follows the last question. Where a module asks whether a number is finite,
+  follows the last question. Only what stands below a question or beside it with
+  `&&` counts: `if (s.tag !== "a") return` before the second question gives no
+  such set. Of a longer chain the last eight are taken. Where a module asks whether a number is finite,
   `NaN` or an integer, 30 % of the cases with two numbers have one that is not
   finite while the others keep their values.
 - **A string that is read as JSON (T-P6-696).** A parameter that the source gives
-  to `JSON.parse` is, in 40 % of the samples, JSON of the type that the result is
+  to `JSON.parse` is, in 4 % of the samples for each text and at most 40 %, JSON of the type that the result is
   taken for: each field once in each of its forms (`null`, absent, empty) while
   the others are plain, at most twelve texts. Where the result is `unknown`, it is
   one text of each kind of value that JSON has.

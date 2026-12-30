@@ -64,8 +64,9 @@ export const LITERAL_WEIGHT = 25
 export const DIRECTED_WEIGHT = 85
 
 /** The share (per 100 draws) of a string that the code reads as JSON taken from {@link LeafPool.texts}: `null` is one of a hundred texts
- * otherwise, and what reads JSON must keep it apart. */
-export const TEXT_WEIGHT = 40
+ * otherwise, and what reads JSON must keep it apart. So much for each text, about eight of 200 cases, up to the most for all: few texts leave
+ * the other cases to the random ones. */
+export const textWeight = (texts: number): number => Math.min(40, 4 * texts)
 
 /** Through how many references to a declaration a value is drawn at random; behind them stands the smallest value of the declaration. */
 export const DEFAULT_MAX_DEPTH = 3
@@ -579,7 +580,7 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
   const form = formAt(ty, b.codec)
   switch (form.k) {
     case "num": return withPool(withPool(numberArb(), b.literals.numbers), pool?.numbers, DIRECTED_WEIGHT)
-    case "str": return withPool(withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.texts, TEXT_WEIGHT), pool?.strings, DIRECTED_WEIGHT)
+    case "str": return withPool(withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.texts, textWeight(pool?.texts?.length ?? 0)), pool?.strings, DIRECTED_WEIGHT)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
     case "null": return fc.constant(null)

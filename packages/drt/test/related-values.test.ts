@@ -4,7 +4,7 @@ import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE, decodeTsirModule, programTypeTable, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { DEPTH_LIMIT, TEXT_WEIGHT, correlateAsked, correlateKeys } from "../src/arbitrary.ts"
+import { DEPTH_LIMIT, correlateAsked, correlateKeys, textWeight } from "../src/arbitrary.ts"
 import type { Asked, KeyTie, LiteralPools } from "../src/arbitrary.ts"
 import { caseArbitrary, functionSeed, literalPools } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -61,6 +61,13 @@ describe("the literals that one branch asks of several fields of one value", () 
     // Written out this type would have 2^40 parts.
     const type = Array.from({ length: 40 }).reduce<object>((t) => ({ k: "tuple", elems: [t, t] }), STR)
     expect(together({ k: "return", value: { ...and(asks("s", "tag", "compare"), asks("s", "op", "Gte")), type } })).toEqual(PAIR)
+  })
+
+  it("the last eight of a long chain, so its cost does not grow with the square of it", () => {
+    const pairs = together({ k: "return", value: Array.from({ length: 3_000 }, (_, i) => asks("s", `f${i}`, i)).reduce(and) }) as readonly Readonly<Record<string, number>>[]
+    expect(pairs).toHaveLength(2_999)
+    expect(pairs[2]).toEqual({ f0: 0, f1: 1, f2: 2, f3: 3 })
+    expect(pairs.at(-1)).toEqual(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`f${2_992 + i}`, 2_992 + i])))
   })
 
   const NODE = record("Node", field("tag", STR), field("op", STR), field("inner", { k: "option", some: ref("Node"), none: "undef" }, true))
@@ -133,9 +140,12 @@ describe("the texts of a string that is read as JSON", () => {
   })
   it("are drawn as often as said, and random texts too", () => {
     const fn = { key: "v:p.ts#f", module: "p.ts", params: [STR] } as unknown as DrtFunction
-    const drawn = fc.sample(caseArbitrary(fn, codecOf(), { params: { "v:p.ts#f": [{ texts: ["null", "[]"] }] } }), { seed: 1, numRuns: 2000 }).map(([s]) => s)
-    const share = drawn.filter((s) => s === "null" || s === "[]").length / 20
-    expect(Math.abs(share - TEXT_WEIGHT)).toBeLessThan(4)
+    for (const [count, percent] of [[2, 8], [10, 40], [12, 40]] as const) {
+      const texts = Array.from({ length: count }, (_, i) => `{"n":${i}}`)
+      const drawn = fc.sample(caseArbitrary(fn, codecOf(), { params: { "v:p.ts#f": [{ texts }] } }), { seed: 1, numRuns: 4000 }).map(([s]) => s as string)
+      expect(textWeight(count)).toBe(percent)
+      expect(Math.abs(drawn.filter((s) => texts.includes(s)).length / 40 - percent)).toBeLessThan(2.5)
+    }
   })
 })
 
