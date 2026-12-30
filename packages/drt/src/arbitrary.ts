@@ -936,7 +936,7 @@ export function arbitraryFor(
 
 /** One correlation step of a case: pick a group of same-typed positions
  * (`group`), a target and a source in it, and give the target the source's
- * value (a number shifted by `delta`: the boundary neighbours). Indices are
+ * value (a number shifted by `delta`: the boundary neighbours; `tiedNumber`). Indices are
  * taken modulo the sizes found in the value, so every step applies. */
 export interface Tie {
   readonly group: number
@@ -1101,6 +1101,10 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
 /** A list or an object that is not empty. */
 const holdsAny = (x: unknown): boolean => x !== null && typeof x === "object" && Object.keys(x).length > 0
 
+/** What a tie gives of a number: the number, or one next to it. The copy of a zero is the other zero: to `===`, `>=` and `<=` the two are equal as two copies are, and
+ * only there does `a >= b ? a : b` answer another number than with `>` (T-P6-683). */
+const tiedNumber = (v: number, delta: Tie["delta"]): number => (v === 0 && delta === 0 ? -v : v + delta)
+
 /** A value next to `v`, of another kind where there is one: `null` for `undefined` and back, 1 for "1" and `true`, a number ±1. What a
  * comparison of two `unknown`s must keep apart (T-P6-412). */
 function nextTo(v: unknown, delta: -1 | 1): unknown {
@@ -1142,7 +1146,7 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     const others = group.filter((s) => s !== target)
     const source = nearest(others, tie.source, 1)
     const v = source.get()
-    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? (tie.delta === 0 ? v : v + tie.delta) : isDate(v) ? new Date(v.getTime() + tie.delta) : structuredClone(v))
+    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? tiedNumber(v, tie.delta) : isDate(v) ? new Date(v.getTime() + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
     // sequence would detach the positions collected inside them.
     if (tie.all && group[0]!.leaf) {

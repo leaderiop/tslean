@@ -427,10 +427,6 @@ export const EQUIVALENT = {
     "`a.reach < b.reach` is evaluated only after `a.reach === b.reach` answered false. `JsNum.lt` and `JsNum.le` differ only on operands the model orders as equal (the same `int`, or the same infinity), and on exactly those `strictEq` answered true and the function returned \"Equal\"; NaN makes both false; a `frac` pair fails `nonIntegral` at `strictEq` first.",
   "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0":
     "`isStrictPrefix` is not exported; its only callers (`compareShapes`, through `compareFieldPaths`) call it after `samePath(a.path, b.path)` answered false. `<` and `<=` on the lengths differ only for equal lengths, and two equal-length paths that are not `samePath` differ at some index, so the `every` over the segments answers false either way (for both argument orders).",
-  "apps/label-lattice.ts#joinLabel:rel-flip:ge->gt:0":
-    "`a.level >= b.level ? a.level : b.level`: `>=` and `>` differ only when the model orders the operands as equal (the same `int` or the same infinity), where both branches yield the same model number; NaN makes both false (same branch); a `frac` operand fails `nonIntegral` in both.",
-  "apps/label-lattice.ts#meetLabel:rel-flip:ge->gt:0":
-    "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
   // T-P6-434.

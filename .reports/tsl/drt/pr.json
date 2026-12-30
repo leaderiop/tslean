@@ -235,7 +235,7 @@
     },
     "situations": {
       "aliases": {
-        "cases": 2910,
+        "cases": 2908,
         "outside": 213
       },
       "callback": {
@@ -267,8 +267,8 @@
         "outside": 605
       },
       "negative-zero": {
-        "cases": 606,
-        "outside": 46
+        "cases": 798,
+        "outside": 48
       },
       "subnormal": {
         "cases": 693,
@@ -447,7 +447,7 @@
           "outside": 3
         },
         "negative-zero": {
-          "cases": 14,
+          "cases": 17,
           "outside": 1
         },
         "subnormal": {
@@ -629,7 +629,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 10,
+          "cases": 11,
           "outside": 0
         },
         "undefined-key": {
@@ -659,7 +659,7 @@
       "key": "v:apps/field-path-shape.ts#compareShapes",
       "seed": 969875519,
       "cases": 200,
-      "distinctInputs": 197,
+      "distinctInputs": 198,
       "ok": 184,
       "throw": 0,
       "outOfModel": 16,
@@ -683,7 +683,7 @@
           "outside": 5
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 8,
           "outside": 0
         },
         "subnormal": {
@@ -793,7 +793,7 @@
       "key": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
       "seed": 716103995,
       "cases": 200,
-      "distinctInputs": 184,
+      "distinctInputs": 185,
       "ok": 155,
       "throw": 0,
       "outOfModel": 45,
@@ -813,7 +813,7 @@
           "outside": 34
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 5,
           "outside": 1
         },
         "subnormal": {
@@ -923,7 +923,7 @@
           "outside": 40
         },
         "negative-zero": {
-          "cases": 8,
+          "cases": 9,
           "outside": 0
         },
         "subnormal": {
@@ -962,7 +962,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 1,
+          "cases": 2,
           "outside": 0
         },
         "undefined-key": {
@@ -1154,7 +1154,7 @@
       "key": "v:apps/json-keys.ts#pointLine",
       "seed": 1834483019,
       "cases": 200,
-      "distinctInputs": 140,
+      "distinctInputs": 139,
       "ok": 118,
       "throw": 0,
       "outOfModel": 82,
@@ -1171,7 +1171,7 @@
           "outside": 49
         },
         "negative-zero": {
-          "cases": 6,
+          "cases": 13,
           "outside": 0
         },
         "subnormal": {
@@ -1188,7 +1188,7 @@
       "key": "v:apps/json-keys.ts#pointLineYFirst",
       "seed": 268307671,
       "cases": 200,
-      "distinctInputs": 142,
+      "distinctInputs": 144,
       "ok": 109,
       "throw": 0,
       "outOfModel": 91,
@@ -1205,7 +1205,7 @@
           "outside": 50
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 9,
           "outside": 0
         },
         "subnormal": {
@@ -1252,7 +1252,7 @@
           "outside": 42
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 9,
           "outside": 2
         },
         "subnormal": {
@@ -1460,7 +1460,7 @@
           "outside": 8
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 7,
           "outside": 0
         },
         "undefined-key": {
@@ -1495,7 +1495,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 6,
           "outside": 0
         },
         "subnormal": {
@@ -1533,6 +1533,10 @@
           "cases": 28,
           "outside": 0
         },
+        "negative-zero": {
+          "cases": 1,
+          "outside": 0
+        },
         "undefined-key": {
           "cases": 11,
           "outside": 0
@@ -1547,7 +1551,7 @@
       "key": "v:apps/json-predicates.ts#lengthOf",
       "seed": 1370176113,
       "cases": 200,
-      "distinctInputs": 130,
+      "distinctInputs": 131,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -1565,7 +1569,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 4,
           "outside": 0
         },
         "undefined-key": {
@@ -1606,7 +1610,7 @@
           "outside": 38
         },
         "negative-zero": {
-          "cases": 8,
+          "cases": 14,
           "outside": 1
         },
         "subnormal": {
@@ -1666,7 +1670,7 @@
           "outside": 28
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 6,
           "outside": 1
         },
         "subnormal": {
@@ -1707,7 +1711,7 @@
           "outside": 37
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 5,
           "outside": 0
         },
         "subnormal": {
@@ -1748,7 +1752,7 @@
           "outside": 35
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 7,
           "outside": 3
         },
         "subnormal": {
@@ -1790,8 +1794,8 @@
           "outside": 13
         },
         "negative-zero": {
-          "cases": 6,
-          "outside": 1
+          "cases": 8,
+          "outside": 2
         },
         "subnormal": {
           "cases": 11,
@@ -1829,7 +1833,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 8,
           "outside": 0
         },
         "subnormal": {
@@ -1871,7 +1875,7 @@
           "outside": 14
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 10,
           "outside": 0
         },
         "subnormal": {
@@ -1908,7 +1912,7 @@
           "outside": 3
         },
         "negative-zero": {
-          "cases": 11,
+          "cases": 15,
           "outside": 1
         },
         "subnormal": {
@@ -2385,7 +2389,7 @@
       "key": "v:apps/number-guard-erasure.ts#isBoundedValue",
       "seed": 1204150673,
       "cases": 200,
-      "distinctInputs": 158,
+      "distinctInputs": 159,
       "ok": 154,
       "throw": 0,
       "outOfModel": 46,
@@ -2401,7 +2405,7 @@
           "outside": 40
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 7,
           "outside": 1
         },
         "subnormal": {
@@ -2784,7 +2788,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -2879,7 +2883,7 @@
           "outside": 7
         },
         "negative-zero": {
-          "cases": 11,
+          "cases": 16,
           "outside": 0
         },
         "subnormal": {
@@ -2935,7 +2939,7 @@
       "key": "v:apps/predicate-agreement.ts#evalAll2",
       "seed": 230574220,
       "cases": 200,
-      "distinctInputs": 190,
+      "distinctInputs": 191,
       "ok": 144,
       "throw": 0,
       "outOfModel": 56,
@@ -2959,7 +2963,7 @@
           "outside": 33
         },
         "negative-zero": {
-          "cases": 6,
+          "cases": 10,
           "outside": 4
         },
         "subnormal": {
@@ -3000,8 +3004,8 @@
           "outside": 25
         },
         "negative-zero": {
-          "cases": 3,
-          "outside": 1
+          "cases": 8,
+          "outside": 2
         },
         "subnormal": {
           "cases": 11,
@@ -3037,7 +3041,7 @@
           "outside": 10
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 7,
           "outside": 1
         },
         "subnormal": {
@@ -3054,7 +3058,7 @@
       "key": "v:apps/predicate-agreement.ts#evalNegate",
       "seed": 950594891,
       "cases": 200,
-      "distinctInputs": 174,
+      "distinctInputs": 175,
       "ok": 146,
       "throw": 0,
       "outOfModel": 54,
@@ -3074,7 +3078,7 @@
           "outside": 13
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 11,
           "outside": 1
         },
         "subnormal": {
@@ -3091,7 +3095,7 @@
       "key": "v:apps/predicate-agreement.ts#explainAll2",
       "seed": 1308405982,
       "cases": 200,
-      "distinctInputs": 184,
+      "distinctInputs": 185,
       "ok": 112,
       "throw": 0,
       "outOfModel": 88,
@@ -3104,7 +3108,7 @@
       "harness": 0,
       "situations": {
         "aliases": {
-          "cases": 18,
+          "cases": 17,
           "outside": 9
         },
         "fraction": {
@@ -3116,7 +3120,7 @@
           "outside": 43
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 6,
           "outside": 1
         },
         "subnormal": {
@@ -3133,7 +3137,7 @@
       "key": "v:apps/predicate-agreement.ts#explainAny2",
       "seed": 1613711726,
       "cases": 200,
-      "distinctInputs": 189,
+      "distinctInputs": 190,
       "ok": 110,
       "throw": 0,
       "outOfModel": 90,
@@ -3158,7 +3162,7 @@
           "outside": 44
         },
         "negative-zero": {
-          "cases": 10,
+          "cases": 13,
           "outside": 3
         },
         "subnormal": {
@@ -3263,7 +3267,7 @@
       "harness": 0,
       "situations": {
         "aliases": {
-          "cases": 24,
+          "cases": 23,
           "outside": 6
         },
         "fraction": {
@@ -3275,7 +3279,7 @@
           "outside": 25
         },
         "negative-zero": {
-          "cases": 9,
+          "cases": 13,
           "outside": 3
         },
         "subnormal": {
@@ -3316,7 +3320,7 @@
           "outside": 19
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 9,
           "outside": 0
         },
         "subnormal": {
@@ -3353,7 +3357,7 @@
           "outside": 9
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 8,
           "outside": 0
         },
         "subnormal": {
@@ -3370,7 +3374,7 @@
       "key": "v:apps/predicate-agreement.ts#runNegate",
       "seed": 1006747345,
       "cases": 200,
-      "distinctInputs": 167,
+      "distinctInputs": 169,
       "ok": 167,
       "throw": 0,
       "outOfModel": 33,
@@ -3390,7 +3394,7 @@
           "outside": 11
         },
         "negative-zero": {
-          "cases": 1,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -3431,7 +3435,7 @@
           "outside": 8
         },
         "negative-zero": {
-          "cases": 22,
+          "cases": 26,
           "outside": 3
         },
         "subnormal": {
@@ -3472,7 +3476,7 @@
           "outside": 9
         },
         "negative-zero": {
-          "cases": 16,
+          "cases": 27,
           "outside": 2
         },
         "subnormal": {
@@ -3511,7 +3515,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 16,
+          "cases": 18,
           "outside": 0
         },
         "subnormal": {
@@ -3546,7 +3550,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 6,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -3585,7 +3589,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 5,
           "outside": 0
         },
         "undefined-key": {
@@ -3857,7 +3861,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "undefined-key": {
@@ -3986,7 +3990,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 4,
           "outside": 0
         },
         "undefined-key": {
@@ -4081,7 +4085,7 @@
       "key": "v:apps/security-label.ts#compareLabels",
       "seed": 341458605,
       "cases": 200,
-      "distinctInputs": 197,
+      "distinctInputs": 198,
       "ok": 143,
       "throw": 0,
       "outOfModel": 57,
@@ -4105,7 +4109,7 @@
           "outside": 35
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -4146,7 +4150,7 @@
           "outside": 28
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 14,
           "outside": 0
         },
         "subnormal": {
@@ -4187,7 +4191,7 @@
           "outside": 30
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 6,
           "outside": 0
         },
         "subnormal": {
@@ -4228,7 +4232,7 @@
           "outside": 23
         },
         "negative-zero": {
-          "cases": 6,
+          "cases": 8,
           "outside": 3
         },
         "subnormal": {
@@ -4558,7 +4562,7 @@
           "outside": 10
         },
         "negative-zero": {
-          "cases": 1,
+          "cases": 2,
           "outside": 1
         },
         "undefined-key": {
@@ -4575,7 +4579,7 @@
       "key": "v:apps/unknown-questions.ts#boolArm",
       "seed": 1537454653,
       "cases": 200,
-      "distinctInputs": 127,
+      "distinctInputs": 126,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -4741,7 +4745,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 5,
           "outside": 0
         },
         "subnormal": {
@@ -4811,7 +4815,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 5,
           "outside": 0
         },
         "undefined-key": {
@@ -4881,7 +4885,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "subnormal": {
@@ -5000,7 +5004,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 4,
           "outside": 0
         },
         "subnormal": {
@@ -5117,7 +5121,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 5,
           "outside": 0
         },
         "subnormal": {
@@ -5138,7 +5142,7 @@
       "key": "v:apps/unknown-questions.ts#isNull",
       "seed": 1390199306,
       "cases": 200,
-      "distinctInputs": 121,
+      "distinctInputs": 120,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -5156,7 +5160,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 6,
+          "cases": 5,
           "outside": 0
         },
         "undefined-key": {
@@ -5173,7 +5177,7 @@
       "key": "v:apps/unknown-questions.ts#isNumber",
       "seed": 1992202112,
       "cases": 200,
-      "distinctInputs": 191,
+      "distinctInputs": 192,
       "ok": 193,
       "throw": 0,
       "outOfModel": 7,
@@ -5193,7 +5197,7 @@
           "outside": 6
         },
         "negative-zero": {
-          "cases": 9,
+          "cases": 12,
           "outside": 0
         },
         "subnormal": {
@@ -5364,7 +5368,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 4,
           "outside": 0
         },
         "subnormal": {
@@ -5438,7 +5442,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 1,
+          "cases": 2,
           "outside": 0
         },
         "subnormal": {
@@ -5533,7 +5537,7 @@
       "key": "v:apps/unknown-questions.ts#kindsOf",
       "seed": 1515113899,
       "cases": 200,
-      "distinctInputs": 113,
+      "distinctInputs": 114,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -5551,7 +5555,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 4,
           "outside": 0
         },
         "subnormal": {
@@ -5572,7 +5576,7 @@
       "key": "v:apps/unknown-questions.ts#letterA",
       "seed": 927330333,
       "cases": 200,
-      "distinctInputs": 124,
+      "distinctInputs": 125,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -5590,7 +5594,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 2,
           "outside": 0
         },
         "undefined-key": {
@@ -5740,7 +5744,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 4,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -5796,7 +5800,7 @@
       "key": "v:apps/unknown-questions.ts#nullArm",
       "seed": 397437398,
       "cases": 200,
-      "distinctInputs": 119,
+      "distinctInputs": 120,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -5814,7 +5818,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "subnormal": {
@@ -5835,7 +5839,7 @@
       "key": "v:apps/unknown-questions.ts#nullIn",
       "seed": 1454805375,
       "cases": 200,
-      "distinctInputs": 129,
+      "distinctInputs": 130,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -5853,7 +5857,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "subnormal": {
@@ -5892,7 +5896,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 7,
           "outside": 0
         },
         "subnormal": {
@@ -5987,7 +5991,7 @@
       "key": "v:apps/unknown-questions.ts#ownsFirst",
       "seed": 8300736,
       "cases": 200,
-      "distinctInputs": 121,
+      "distinctInputs": 120,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -6044,7 +6048,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 4,
           "outside": 0
         },
         "subnormal": {
@@ -6065,7 +6069,7 @@
       "key": "v:apps/unknown-questions.ts#ownsLength",
       "seed": 688740603,
       "cases": 200,
-      "distinctInputs": 128,
+      "distinctInputs": 127,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -6083,7 +6087,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 5,
+          "cases": 4,
           "outside": 0
         },
         "undefined-key": {
@@ -6192,7 +6196,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 11,
+          "cases": 12,
           "outside": 0
         },
         "subnormal": {
@@ -6231,7 +6235,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "undefined-key": {
@@ -6298,6 +6302,10 @@
         },
         "fraction": {
           "cases": 26,
+          "outside": 0
+        },
+        "negative-zero": {
+          "cases": 1,
           "outside": 0
         },
         "undefined-key": {
@@ -6445,7 +6453,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 5,
           "outside": 0
         },
         "subnormal": {
@@ -6484,7 +6492,7 @@
           "outside": 0
         },
         "negative-zero": {
-          "cases": 2,
+          "cases": 3,
           "outside": 0
         },
         "undefined-key": {
@@ -6563,7 +6571,7 @@
       "key": "v:apps/volume-quote.ts#bulkTotal",
       "seed": 208807551,
       "cases": 200,
-      "distinctInputs": 146,
+      "distinctInputs": 147,
       "ok": 138,
       "throw": 0,
       "outOfModel": 62,
@@ -6580,7 +6588,7 @@
           "outside": 33
         },
         "negative-zero": {
-          "cases": 3,
+          "cases": 9,
           "outside": 1
         },
         "subnormal": {

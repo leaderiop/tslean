@@ -11,7 +11,7 @@ CCR-EL-683 — T-P6-683 (TSL-S1): §1 and §2 have the value -0, and the tables 
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-683 — T-P6-683 (TSL-S1): the comparator tells -0 from 0. The wire form is unchanged. A key is never -0.
+CCR-EL-683 — T-P6-683 (TSL-S1): the comparator tells -0 from 0, and a case that copies a zero to another position gives it the other zero. The wire form is unchanged. A key is never -0.
 
 ## spec/components/010-smt-analyzer.md
 

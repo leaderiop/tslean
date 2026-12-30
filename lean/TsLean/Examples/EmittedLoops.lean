@@ -189,7 +189,7 @@ def caseJumps {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
             let lt_12 ← TsLean.JsNum.lt j (TsLean.JsNum.int 3)
             if !lt_12 then
               return (TsLean.Loop.Step.done .normal (s, j))
-            if (j == (TsLean.JsNum.int 0)) then
+            if (j == (TsLean.JsNum.int 0) || j == TsLean.JsNum.negZero) then
               let add_13 ← TsLean.JsNum.add s (TsLean.JsNum.int 1)
               s := add_13
               let add_14 ← TsLean.JsNum.add j (TsLean.JsNum.int 1)
@@ -227,7 +227,7 @@ def caseJumps {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
 def caseThrow (k : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let mut r := (TsLean.JsNum.int 0)
-    if (k == (TsLean.JsNum.int 0)) then
+    if (k == (TsLean.JsNum.int 0) || k == TsLean.JsNum.negZero) then
       -- assumeCast a:cast.3
       throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Zero") } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero)
     else if (k == (TsLean.JsNum.int 1)) then
@@ -877,7 +877,7 @@ def numOr {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
     let mut n := x
     let or_l_174 := n
-    let upd' := (if (match or_l_174 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true) then or_l_174 else (TsLean.JsNum.int 5))
+    let upd' := (if (match or_l_174 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true) then or_l_174 else (TsLean.JsNum.int 5))
     n := upd'
     let m := upd'
     let add_175 ← TsLean.JsNum.add n m
@@ -888,7 +888,7 @@ def optComputedKeyAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLea
     o := { o with «⟪D800⟫» := (some (TsLean.Logic.nullish o.«⟪D800⟫» (fun () => (TsLean.JsNum.int 7)))) }
     let mut p := (if present then (let x := ({ «⟪D800⟫» := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Recordᵤ002Dccde9d5c30a8); ({ «⟪D800⟫» := (some x.«⟪D800⟫») } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN)) else ({ «⟪D800⟫» := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_SurrogateN))
     let or_l_176 := p.«⟪D800⟫»
-    let or_178 : TsLean.JsNum ← if (_root_.Option.any (fun (present_177 : TsLean.JsNum) => (match present_177 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_176) then do
+    let or_178 : TsLean.JsNum ← if (_root_.Option.any (fun (present_177 : TsLean.JsNum) => (match present_177 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)) or_l_176) then do
         or_l_176.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)
@@ -915,14 +915,14 @@ def optKeyOrAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsRe
     let k := (TsLean.JsString.ofUtf16 "n")
     let mut o := (if present then (let x := ({ n := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Counter); ({ n := (some x.n) } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)) else ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN))
     let or_l_183 := o.n
-    let or_185 : TsLean.JsNum ← if (_root_.Option.any (fun (present_184 : TsLean.JsNum) => (match present_184 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_183) then do
+    let or_185 : TsLean.JsNum ← if (_root_.Option.any (fun (present_184 : TsLean.JsNum) => (match present_184 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)) or_l_183) then do
         or_l_183.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 7)
     o := { o with n := (some or_185) }
     let mut p := (if present then (let x := ({ n := x } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Counter); ({ n := (some x.n) } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN)) else ({ n := none } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_OptN))
     let or_l_186 := p.n
-    let or_188 : TsLean.JsNum ← if (_root_.Option.any (fun (present_187 : TsLean.JsNum) => (match present_187 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_186) then do
+    let or_188 : TsLean.JsNum ← if (_root_.Option.any (fun (present_187 : TsLean.JsNum) => (match present_187 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)) or_l_186) then do
         or_l_186.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)
@@ -953,7 +953,7 @@ def optOrAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResul
     if present then
       o := { o with n := (some x) }
     let or_l_193 := o.n
-    let or_195 : TsLean.JsNum ← if (_root_.Option.any (fun (present_194 : TsLean.JsNum) => (match present_194 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_193) then do
+    let or_195 : TsLean.JsNum ← if (_root_.Option.any (fun (present_194 : TsLean.JsNum) => (match present_194 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)) or_l_193) then do
         or_l_193.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 7)
@@ -962,7 +962,7 @@ def optOrAssign {ε : Type} (x : TsLean.JsNum) (present : Bool) : TsLean.JsResul
     if present then
       p := { p with n := (some x) }
     let or_l_196 := p.n
-    let or_198 : TsLean.JsNum ← if (_root_.Option.any (fun (present_197 : TsLean.JsNum) => (match present_197 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)) or_l_196) then do
+    let or_198 : TsLean.JsNum ← if (_root_.Option.any (fun (present_197 : TsLean.JsNum) => (match present_197 with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)) or_l_196) then do
         or_l_196.getDM (TsLean.failModel TsLean.ModelError.unsupported)
       else do
         pure (TsLean.JsNum.int 5)

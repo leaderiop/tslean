@@ -3,7 +3,7 @@ import { join, resolve } from "node:path"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
-import { FORM_REFUSALS, TslValueError, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, TslValueError, UNKNOWN_TYPE, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
 import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, DEPTH_LIMIT, finiteRanks, shallowerDepth, SPECIAL_NUMBERS, VALUE_LIMIT } from "../src/index.ts"
 import { callsMade } from "../../front/test/support/calls-made.ts"
@@ -649,6 +649,27 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
     expect(JSON.stringify(args)).toBe(before)
     expect(out).not.toBe(args)
     expect(new Set((out[0] as number[]).concat(out[1] as number)).size).toBe(1)
+  })
+
+  it("the copy of a zero is the other zero, of a number and of a value typed `unknown` (T-P6-683)", () => {
+    const tied = (v: number, delta: -1 | 0 | 1): unknown => correlate([v, 9], [numTy, numTy], codec, [{ group: 0, target: 1, source: 0, delta, all: false }])[1]
+    expect([tied(0, 0), tied(-0, 0), tied(5, 0)]).toEqual([-0, 0, 5])
+    expect([tied(0, -1), tied(0, 1), tied(-0, 1), tied(5, 1)]).toEqual([-1, 1, 1, 6])
+    const both = (v: number): readonly unknown[] => correlate([v, v], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [{ group: 0, target: 0, source: 0, delta: 0, all: false }])
+    expect(both(0).filter((x) => Object.is(x, -0))).toHaveLength(1)
+    expect(both(-0).filter((x) => Object.is(x, -0))).toHaveLength(1)
+    expect(both(5)).toEqual([5, 5])
+  })
+
+  // `a.level >= b.level ? a.level : b.level` with `>` gives the other zero, and no other number (T-P6-683).
+  it.each(["joinLabel", "meetLabel"])(`the PR profile's ${PR_CASES} cases of %s meet 0 and -0 as the two levels, for the default seed and for nearly every other`, (name) => {
+    const key = `v:apps/label-lattice.ts#${name}`
+    const fn = drtFn(key)
+    const met = (seed: number): number => (fc.sample(caseArbitrary(fn, corpusCodec, pools.get(fn.module)), { seed, numRuns: PR_CASES }) as { readonly level: number }[][]).filter(([a, b]) => a!.level === 0 && b!.level === 0 && !Object.is(a!.level, b!.level)).length
+    const others = Array.from({ length: 32 }, (_, i) => met((i + 1) * 7919))
+    console.log(`[drt] ${name} the two zeros: ${met(functionSeed(DEFAULT_SEED, key))} cases for the default seed, others ${others.join(" ")}`)
+    expect(met(functionSeed(DEFAULT_SEED, key))).toBeGreaterThan(0)
+    expect(others.filter((n) => n > 0).length).toBeGreaterThanOrEqual(31)
   })
 
   it("directed pools: the literals a field or a parameter is compared against, a number with its neighbours, and one non-matching string", () => {

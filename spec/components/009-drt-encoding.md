@@ -1414,7 +1414,9 @@ failure, §8.1):
   applied to a copy of the drawn arguments: a tie picks a group of
   positions of one type across all parameters, fields and elements (numbers
   weigh most), and gives a target the value of a source in the group, a
-  number shifted by 0 or ±1; a broadcast tie gives every position of a leaf
+  number shifted by 0 or ±1, where the copy of a zero is the other zero
+  (T-P6-683: `a >= b ? a : b` answers another number than with `>` there
+  only); a broadcast tie gives every position of a leaf
   group the source's value. A tie never writes a literal-typed position, a
   union's tag, a map key, a set member, or a string field with a directed
   pool.
