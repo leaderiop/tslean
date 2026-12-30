@@ -11,21 +11,21 @@ priority: critical-path
 depends_on: [T-P6-670]
 human_gate: null
 touches:
+  - "scripts/keep-made.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/generators.mjs"
-  - "scripts/lib/step-record.mjs"
   - "scripts/lib/qadi-publish.mjs"
+  - "scripts/run-check.mjs"
   - "scripts/run-generators.mjs"
   - "scripts/gate-together.mjs"
-  - "scripts/heavy.mjs"
-  - "scripts/tsl-census.mjs"
-  - "scripts/tsl-census-generality.mjs"
+  - "scripts/lean-scenarios.mjs"
+  - "scripts/check-steps/81-lean-scenarios.mjs"
   - "scripts/check-steps/README.md"
+  - "tests/keep-made.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/gate-together-made.test.ts"
   - "tests/run-generators.test.ts"
   - "tests/qadi-publish.test.ts"
-  - "tests/step-record.test.ts"
   - "tests/support/gate-world.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
