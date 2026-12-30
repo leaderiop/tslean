@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 184 |
-| `claimed` | 29 |
+| `claimed` | 27 |
 | `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 1 |
-| `done` | 999 |
+| `review` | 0 |
+| `done` | 1002 |
 | `dropped` | 36 |
 | **total** | **1270** |
 
@@ -1156,7 +1156,7 @@ Sizes: S = 598, M = 510, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `done` | obj-O9 |
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `claimed` | obj-O1 |
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `done` | obj-O7-rev-421 |
-| [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `review` | obj-O9 |
+| [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `done` | obj-O9 |
 | [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `done` | obj-O7 |
 | [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `done` | obj-O9 |
 | [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `done` | obj-O3 |
@@ -1206,13 +1206,13 @@ Sizes: S = 598, M = 510, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-732](phases/P6-generality/tasks/T-P6-732-a-variable-that-has-no-value-yet.md) | A variable that has no value yet is undefined, and the model says null | translate | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-733](phases/P6-generality/tasks/T-P6-733-the-suites-begin-beside-the-quick-checks.md) | The suites of a gate begin beside its quick checks, and a red quick check ends them | process | S | ★ | T-P6-730 |  | `claimed` | obj-O3 |
 | [T-P6-735](phases/P6-generality/tasks/T-P6-735-four-long-test-files-of-cli-are-split.md) | Four long test files of cli become about thirteen, with the same rows | process | M | ★ | T-P6-720 |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `done` | obj-O7 |
 | [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `claimed` | obj-O3 |
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `done` | obj-O3 |
 | [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `claimed` | obj-O9 |
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-685 |  | `claimed` | obj-O9 |
 | [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `todo` | obj-O6 |
-| [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `claimed` | obj-O6 |
+| [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `done` | obj-O6 |
 | [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
 | [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
 | [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `claimed` | obj-O7-rev-421 |
