@@ -1563,7 +1563,8 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
       await vi.waitFor(() => expect([pid("one") > 0, pid("two") > 0, pid("first") > 0 && state(pid("first"))]).toEqual([true, true, "gone"]), { timeout: 10_000, interval: 10 })
       child.kill("SIGSTOP")
       await vi.waitFor(() => expect(state(child.pid!)).toBe("T"), { timeout: 10_000, interval: 5 })
-      for (const name of ["one", "two"]) appendFileSync(at(`${name}.fifo`), "go\n")
+      // Open for reading too: without a reader a pipe that is opened for writing alone would hold this process for good.
+      for (const name of ["one", "two"]) appendFileSync(at(`${name}.fifo`), "go\n", { flag: "a+" })
       await vi.waitFor(() => expect([state(pid("one")), state(pid("two"))]).toEqual(["Z", "Z"]), 10_000)
       await new Promise((resolve) => setTimeout(resolve, 5200))
       child.kill("SIGCONT")
