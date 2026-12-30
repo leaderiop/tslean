@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-647]
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/src/export-names.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/export-names.test.ts"

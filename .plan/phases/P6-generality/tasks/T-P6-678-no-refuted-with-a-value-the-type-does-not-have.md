@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-648]
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/tsir/src/declared-values.ts"
   - "packages/tsir/src/index.ts"
   - "packages/tsir/test/declared-values.test.ts"
