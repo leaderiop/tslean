@@ -463,8 +463,8 @@ export class Source {
     return [...objects.filter(isConstructor).map(({ owner }): Part => ({ owner, side: "instance" })), ...(isOpen || objects.length === 0 ? [{ owner: ESCAPED, side: "instance" } as const] : [])]
   }
 
-  /** The members that the key of `access` can name, `undefined` among them for any; numbers, symbols and the names of an object's own
-   * fields are none. */
+  /** The members that the key of `access` can name, `undefined` among them for any. Only a type that is known to name none (a number, a
+   * symbol) is left out: a type parameter, `T["k"]`, a conditional type and an intersection can be a name. */
   namesAt(access: Node): readonly (string | undefined)[] {
     const name = this.memberOf(access)
     return name !== undefined ? [name] : this.namesOfKey(access.kind === SyntaxKind.PropertyAccessExpression ? undefined : view(access).argumentExpression)
@@ -479,7 +479,7 @@ export class Source {
     return this.partsOf(type).flatMap((part) => {
       const text = certain(() => adapter.stringLiteralText(part))
       const facts = adapter.typeFacts(part)
-      return text !== undefined ? [text] : facts.has("stringLike") || facts.has("any") || facts.has("unknown") ? [undefined] : []
+      return text !== undefined ? [text] : facts.has("numberLike") || facts.has("esSymbolLike") ? [] : [undefined]
     })
   }
 

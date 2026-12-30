@@ -776,6 +776,37 @@ describe("a number that the checker cannot write", () => {
     expect(parts).toEqual([members, [...members, "undefined"], members, [...members, "undefined"]])
   })
 })
+describe("a write under a key that the source does not show (T-P6-692)", () => {
+  const abs = async (text: string): Promise<readonly string[] | undefined> => {
+    const root = project({ "a.ts": USERS, "b.ts": `import "./a.ts"\n${text}\nexport {}\n` })
+    return (await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#f1")?.codes
+  }
+  const put = (signature: string): string => `export const put = ${signature}: void => { (globalThis as any)[k].abs = 1 }`
+  it.each([
+    ["a type parameter of one name", '<K extends "Math">(k: K)'],
+    ["a type parameter of a text", "<K extends string>(k: K)"],
+    ["a type parameter of two names", '<K extends "Math" | "JSON">(k: K)'],
+    ["a type parameter of a key", "<K extends PropertyKey>(k: K)"],
+    ["a type parameter of another name, which `any` fits too", '<K extends "JSON">(k: K)'],
+    ["the keys of a type parameter", "<T extends { Math: unknown }>(k: keyof T)"],
+    ["a field of a type parameter", '<T extends { k: string }>(k: T["k"])'],
+    ["a conditional type", '<T extends string>(k: T extends "x" ? "JSON" : "Math")'],
+    ["a text with a mark", "(k: string & {})"],
+    ["a name with a mark", '(k: "Math" & { readonly mark?: 1 })'],
+  ])("is refused: %s", async (_, signature) => {
+    expect(await abs(put(signature))).toEqual(["TSL-E244"])
+  })
+  it.each(["number", "1 | 2", "symbol", '"JSON"'])("is none of `Math` under a key of the type %s", async (type) => {
+    expect(await abs(put(`(k: ${type})`))).toEqual([])
+  })
+  it.each([
+    ["defineProperty", "<K extends string>(k: K): void => { Object.defineProperty(Math, k, { value: 1 }) }"],
+    ["a computed name", "<K extends string>(k: K): void => { Object.assign(Math, { [k]: 1 }) }"],
+    ["the member itself", '<K extends "abs">(k: K): void => { (Math as any)[k] = 1 }'],
+  ])("is refused by %s too", async (_, code) => {
+    expect(await abs(`export const put = ${code}`)).toEqual(["TSL-E244"])
+  })
+})
 describe("a program whose other files do not change what is used", () => {
   it("keeps every function", async () => {
     const root = project({ "a.ts": USERS, ...Object.fromEntries(HARMLESS.map((text, i) => [`h${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })

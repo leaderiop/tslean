@@ -1413,6 +1413,9 @@ extracted, or whether anybody seems to call it.
   another built-in reads without a name (every symbol and index, `next`, `then`, `toString`, `join`, `constructor`, `exec`, …;
   `READ_UNNAMED`), each piece of syntax that iterates, converts or awaits, and each call of a built-in that gets or runs on more than
   primitives. A member that the project adds under a name nobody reads refuses nothing.
+- *A key that the source does not show* names what its type says: the text of a literal type, and none for a number or a symbol. Each other type
+  can be any name: `string`, and also a type parameter whatever its constraint is (`<K extends "Math">(k: K)`; `any` fits it too), `keyof T`,
+  `T["k"]`, a conditional type and an intersection (`string & {}`) (T-P6-692).
 - *A member that can be missing* from its object is asked of the object's prototype, so where the changed member is not known, reading one
   that the types let be `undefined` (`p?.a`, `xs[0]`) is a use too (T-P6-646). Of a change of a namespace object (`Math`, `JSON`, `Reflect`, `Atomics`,
   `Intl`, `WebAssembly`) it is one only where another object of the program can inherit from that object: where the namespace object, or the global object
