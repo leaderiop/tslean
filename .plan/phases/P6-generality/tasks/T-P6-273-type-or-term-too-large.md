@@ -3,7 +3,7 @@ id: T-P6-273
 title: "A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T11:51Z
 size: M
@@ -91,3 +91,16 @@ T-P6-234 made the forms that TypeScript writes on one level, and the chains of `
 - Deviations: `c ? (…) : y` with a call that may fail at the end is refused from about 60 levels by the budget of the `do` block, and 240 nested calls too, as before: a located refusal, not this task's failure.
 - Open: a proof that a user writes about such a type needs the option in his own file.
 - Next: T-P6-659, behind T-P6-456, T-P6-680 and T-P6-694.
+
+### 2026-12-30T14:39Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change, approved. The depth is counted from the text of the file, only ever raised, and stands in a line that was empty; the three limits are refused at the declaration.
+- **Own programs, whole generated files (types, module, oracle) in real Lean, results against Node for 0, 2 and 7:** 115 on 89dfe93a5. Lean took every generated file. Those that the translator or the front end refuses are located refusals. Two results could not be compared: a chain of `toUpperCase`, which is opaque, and sums past the safe integers, which `JsNum` does not hold.
+- **At the limits:** 255 and 256 fields pass, 257 are refused, also for a class and for the variant of a union; 243 and 244 variants pass, 245 are refused; a tuple of 1000 passes, one of 1001 is refused in a local, a field and a variant.
+- **Just below 64 levels, where a file gets no more depth:** tuples of numbers and of texts, negations, conditionals nested on either side, `&&` and `||`, sums, function types and unions of 30, 45, 55 and 60 to 63, records of 60 to 126 fields. No file is without a depth that it needs.
+- **Other forms:** tuple in tuple (60 of 100), a tuple of 500 records, a union in a record in a list, 80 nested records, 240 `&&`, `||`, `??` and `else if`, 300 cases, lists of 3,000 numbers, 1,500 texts and 800 records, 200 parameters.
+- **Time of the whole program in Lean, on a busy machine:** 7 s for 256 fields, 15 s when all are optional, 35 s for 244 variants, 13 s for a tuple of 1000 (18 s with `JSON.stringify`), 12 s for 200 parameters, 48 s for two unions of 244 and a record of 256 in one file.
+- **Refused as before, by the budget of the `do` block:** 240 nested calls, 240 mixed `+`, 55 conditionals nested on the left, 600 statements, a `switch` with a sum in each of 244 cases, a tuple of 300 conditional texts. Not this task.
+- **Run by me on 89dfe93a5:** 22 test files around the four modules, 366 of 366; `gen-corpus-lean.mjs --check`, 0; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **By the author, not repeated by me:** the ten hand mutants. No mutant by me.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** 89dfe93a5, and a move of it whose range-diff shows only "=" outside of generated files.
