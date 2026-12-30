@@ -50,6 +50,7 @@ touches:
   - "vitest.config.ts"
   - "scripts/lib/end-of-output.mjs"
   - "tests/heavy-killed.test.ts"
+  - "scripts/check-steps/51-lake-tslean-tests.mjs"
 kpis: []
 adrs: []
 evidence: []
