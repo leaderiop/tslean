@@ -3,7 +3,7 @@ id: T-P6-702
 title: "The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one"
 phase: P6
 lane: process
-status: claimed
+status: dropped
 owner: obj-O3
 claimed_at: 2026-12-30T17:00Z
 size: M
@@ -81,3 +81,11 @@ Counted on 2026-12-30 for `proven-needs-every-step`, `verify-shipped-build` and 
 - This is by the titles and the code of the rows. No row was run without its wall to see whether it notices.
 
 **2026-12-30, a091-successor-2: how it is built.** The answers go into the store of `lean()` (T-P6-114), with a key of their own. That folder is already no input of a test, the full check that reuses nothing already asks again there, and a wrong answer there already turns the store off. So no script changes and no record ends. The modules that a run loaded are those that Lean names in the report of the audit; the import lists in the compiled files must say the same, or nothing is kept.
+
+**2026-12-30, a091-successor-2: claimed → dropped, by the coordinator's decision. It saves about 368 s of processor time for one landing; the limit was 400 s, set before the measurement.**
+- **Measured:** `verdict` and `proven-needs-every-step` together, two pairs in turn, at a load of about 90 to 100. Without kept answers 669 s and 668 s, with them 285 s and 316 s: 384 s and 352 s less. All 88 rows were green in each of the four runs. The chance of one in ten that an answer is asked again is in these numbers.
+- **Single runs differ much:** earlier ones took 727 s (the first fill) and 617 s without kept answers, 331 s and 292 s with them.
+- **Only when** both files have to run and the answers are already kept. `verify-shipped-build` stays real (condition 6), so it saves nothing.
+- **Why less than the 521 s of the count:** not looked at in parts.
+- **Against it:** 617 lines more in the test support, and a kept answer of the judge.
+- **The branches stay:** `tsl/T-P6-702` (8fa779e55, on 39f576652) and the same moved, `tsl/T-P6-702-land` (8c8c4b4fd, on abc366207). Not reviewed; the checks of PROTOCOL §7 were not run on them.

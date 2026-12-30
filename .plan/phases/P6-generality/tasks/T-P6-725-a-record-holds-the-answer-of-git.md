@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-712, T-P6-702]
+depends_on: [T-P6-712]
 human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
@@ -48,3 +48,5 @@ A test file whose only reason for no key is "asks git about this repository" lea
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+**2026-12-30, a091-successor-2: amended on the coordinator's order.** T-P6-702 is dropped and no longer a dependency. Its priority is low; the plan has no such value, so the field stays `normal`: take it after everything else of O3. First only instruction 1 (how much of the 153 s is real), after the measurement of T-P6-713.
