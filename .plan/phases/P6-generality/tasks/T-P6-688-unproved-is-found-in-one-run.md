@@ -138,3 +138,11 @@ After a finding, `verify` drops the one run and starts three more. For one `sorr
 - **Mutants:** none, by the author or by me.
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Valid for:** b341fd333, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T12:31Z · obj-O1-rev-262 · done → done, the move onto T-P6-458 (head aa9e1886a, base 22730e3c7)
+- **Did:** read the range-diff from b341fd333 whole. The change of the rule is the same; what differs is generated: both hashes in `judge-built.ts`, the hashes of the program texts in ten recordings, and the line of three errors (2179 to 2183). Approved. T-P6-458 makes the place of an audit failure depend on the introspection; the build step sets that for the one run and for the separate runs before the audit step asks.
+- **Run by me on aa9e1886a:** my nine cases with the real Lean, with the same verdicts and the same number of Lean runs as before; `static-steps` and `guards` green.
+- **Red, and not from this task:** `source-readers` (`packages/tsir/test/spread-calls.test.ts`: `packages/translate/src/same-calls.ts:170`) and `source-rows` (`tests/random-numbers.test.ts`: `packages/translate/test/random-recursive-types.test.ts`). Both rows are red on 22730e3c7 without this task.
+- **By the author, still running when this was written:** `lean-scenarios.mjs --check`, the types, ten test files. `gen-judge.mjs --check` is green by his word.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** aa9e1886a, and a move of it whose range-diff shows only "=", or besides that only the generated hashes and line numbers named above, with `gen-judge.mjs --check` and `lean-scenarios.mjs --check` green there.
