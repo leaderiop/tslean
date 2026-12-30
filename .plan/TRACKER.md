@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 194 |
-| `claimed` | 55 |
+| `todo` | 193 |
+| `claimed` | 56 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1115,7 +1115,7 @@ Sizes: S = 560, M = 482, L = 157 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-641](phases/P6-generality/tasks/T-P6-641-a-test-waits-for-what-a-file-says.md) | A test that reads what another process writes waits for the content, not for the file | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-642](phases/P6-generality/tasks/T-P6-642-flat-of-a-list-whose-elements-are-no-lists.md) | `xs.flat()` on a list whose elements are no lists is emitted, and Lean rejects the module | translate | S |  | T-P6-394 |  | `claimed` | obj-O6 |
 | [T-P6-643](phases/P6-generality/tasks/T-P6-643-analyze-runs-the-function-that-it-judges.md) | `analyze` can run another function than the one it judges: `export { g as f }` beside an own `f` | drt | M | ★ | T-P6-628 |  | `done` | obj-O6 |
-| [T-P6-644](phases/P6-generality/tasks/T-P6-644-an-uncaught-syntaxerror-of-json-parse-in-drt.md) | `drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled | drt | S |  | T-P6-610 |  | `todo` | — |
+| [T-P6-644](phases/P6-generality/tasks/T-P6-644-an-uncaught-syntaxerror-of-json-parse-in-drt.md) | `drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled | drt | S |  | T-P6-610 |  | `claimed` | obj-O6 |
 | [T-P6-645](phases/P6-generality/tasks/T-P6-645-what-only-reads-sources-runs-first.md) | A test whose verdict rests only on reading source or test files runs at the start of the gate, and a guard keeps the list whole | process | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-646](phases/P6-generality/tasks/T-P6-646-missing-member-of-another-object-is-none-of-math.md) | A member that may be missing from another object is no use of a changed `Math` | front | S |  | T-P6-574, T-P6-652 |  | `claimed` | obj-O5 |
 | [T-P6-647](phases/P6-generality/tasks/T-P6-647-analyze-refutes-with-an-object-no-constructor-makes.md) | `analyze` says REFUTED with an object of a class that its constructor refuses | drt | S | ★ | T-P6-639 |  | `claimed` | obj-O6 |

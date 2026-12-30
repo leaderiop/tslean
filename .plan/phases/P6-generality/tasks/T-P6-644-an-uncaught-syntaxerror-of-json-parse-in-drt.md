@@ -3,25 +3,30 @@ id: T-P6-644
 title: "`drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T01:01Z
 size: S
 priority: normal
 depends_on: [T-P6-610]
 human_gate: null
 touches:
   - "packages/drt/src/compare.ts"
+  - "packages/drt/src/effect-gate.ts"
   - "packages/drt/test/compare.test.ts"
+  - "packages/drt/test/error-throws.test.ts"
+  - "packages/cli/src/lean-comparison.ts"
+  - "packages/cli/test/lean-comparison.test.ts"
   - "packages/cli/test/drt-uncaught-syntax-error.test.ts"
   - "packages/cli/test/fixtures/drt-uncaught-syntax-error/**"
   - "lean/TsLean/Lib/Json.lean"
   - "spec/components/009-drt-encoding.md"
+  - "spec/changes/CCR-EL-666.md"
   - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-666
 ---
 
 # T-P6-644 — An uncaught `SyntaxError` of `JSON.parse` is no difference
