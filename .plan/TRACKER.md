@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 187 |
-| `claimed` | 29 |
-| `in-progress` | 7 |
+| `claimed` | 25 |
+| `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 4 |
-| `done` | 988 |
+| `done` | 993 |
 | `dropped` | 36 |
 | **total** | **1266** |
 
@@ -827,7 +827,7 @@ Sizes: S = 596, M = 508, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-351](phases/P6-generality/tasks/T-P6-351-constant-holding-a-declared-thrower.md) | A constant that holds a function which throws a declared type (`const held = strict`) is emitted at another error type, and Lean rejects the module | translate | S |  | T-P6-259, T-P6-360 |  | `done` | obj-O6 |
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340, T-P6-277, T-P6-305 |  | `done` | obj-O1 |
 | [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `done` | obj-O6 |
-| [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `claimed` | obj-O6 |
+| [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `done` | obj-O6 |
 | [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `done` | obj-O9 |
@@ -1151,7 +1151,7 @@ Sizes: S = 596, M = 508, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `done` | obj-O5 |
 | [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `done` | obj-O6 |
 | [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `done` | obj-O9 |
-| [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `claimed` | obj-O1 |
+| [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `done` | obj-O1 |
 | [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `done` | obj-O6 |
 | [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `done` | obj-O9 |
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `claimed` | obj-O1 |
@@ -1167,7 +1167,7 @@ Sizes: S = 596, M = 508, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `done` | obj-O1 |
 | [T-P6-695](phases/P6-generality/tasks/T-P6-695-a-key-of-the-type-number.md) | A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused | front | M |  | T-P6-692 |  | `todo` | — |
-| [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `claimed` | obj-O5 |
+| [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `done` | obj-O5 |
 | [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `done` | obj-O6 |
 | [T-P6-698](phases/P6-generality/tasks/T-P6-698-function-with-fewer-parameters-stored-by-a-library-call.md) | A function with fewer parameters that a library call stores is converted to the type of its place | translate | S |  | T-P6-291 |  | `done` | obj-O6 |
 | [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
@@ -1182,10 +1182,10 @@ Sizes: S = 596, M = 508, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `done` | obj-O7-rev-421 |
 | [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | T-P6-690, T-P6-708 |  | `claimed` | obj-O7 |
+| [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | T-P6-690, T-P6-708 |  | `done` | obj-O7 |
 | [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `dropped` | obj-O3 |
 | [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `done` | obj-O3 |
-| [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-716](phases/P6-generality/tasks/T-P6-716-the-report-says-which-values-a-claim-holds-equal.md) | The report and the docs say which values a claim holds equal, and what a function handed in must not do | evidence | S |  | T-P6-680, T-P6-694 |  | `todo` | — |
 | [T-P6-717](phases/P6-generality/tasks/T-P6-717-the-notice-on-minimatch-is-closed.md) | The security notice on minimatch below Stryker is closed | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |

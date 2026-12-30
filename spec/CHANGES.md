@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.589 | 2026-12-30 | [CCR-EL-694](changes/CCR-EL-694.md) | T-P6-696 | components/009-drt-encoding | |
+| 1.588 | 2026-12-30 | [CCR-EL-692](changes/CCR-EL-692.md) | T-P6-354 | components/009-drt-encoding | |
+| 1.587 | 2026-12-30 | [CCR-EL-680](changes/CCR-EL-680.md) | T-P6-680 | components/006-jsnum-semantics, components/009-drt-encoding, components/013-tsl-report, decisions/019-binary64-numbers | |
 | 1.586 | 2026-12-30 | [CCR-EL-690](changes/CCR-EL-690.md) | T-P6-697 | components/008-tsl-diagnostics, components/010-smt-analyzer, components/013-tsl-report | |
 | 1.585 | 2026-12-30 | [CCR-EL-693](changes/CCR-EL-693.md) | T-P6-713 | process/definitions-of-done | |
 | 1.584 | 2026-12-30 | [CCR-EL-682](changes/CCR-EL-682.md) | T-P6-682 | components/008-tsl-diagnostics | |
