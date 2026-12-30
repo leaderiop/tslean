@@ -83,3 +83,11 @@ Not taken: a key of the settings computed for each file from the loaded configur
 - Folders `tsl-measure-*` that a killed run left behind before this are not removed by `pruneRuns` any more.
 - Acceptance: `test-reuse-commands` whole, 11 of 11 old rows green; the new row was red there, since `NODE_PATH` of the shim showed it our vite, and is green after its repair, run by its name. The rows of `test-record`, `test-reuse-during` and `test-reuse-modules` on settings, folders and sockets: 78 of 78. `check-test-types` ok.
 - Not run by me: the neighbours whole, and `script-tests` below a gate; my run of it on 5b9696dee was stopped after these two reds.
+
+### 2026-12-30T14:05Z · obj-O1-rev-262 · done → done, the repair 87da1e71b is reviewed
+- **Settles** the open run named in my entries in T-P6-684, 693 and 699: it was red, the cause is known, and 87da1e71b repairs it. The three are `done` again with it.
+- **What my first review missed:** I had run the touched files alone. `test-reuse-commands` uses `test-record.mjs` without being touched; I saw its 8 red rows on 1bd075ff4.
+- **Read:** the whole difference. Without the parser more results end, never fewer. The new folder name `tm<pid>-` is used by nothing else here, and `pruneRuns` removes such a folder only when its process is gone.
+- **Run by me on 87da1e71b, not below a gate:** 18 test files around `test-record.mjs`, 841 of 841; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`: 0.
+- **Not run by me:** `test-reuse-commands` and `kept-results` on this head, and `script-tests` below a gate. Landing place 2 runs them on its joined head, and the `done` rests on their being green there.
+- **Open:** folders `tsl-measure-<pid>-*` of runs killed earlier stay in the worktrees until somebody removes those whose process is gone.
