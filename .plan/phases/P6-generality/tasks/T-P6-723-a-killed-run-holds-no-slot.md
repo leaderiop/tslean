@@ -18,6 +18,7 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/check-slots.test.ts"
   - "tests/memory-scope.test.ts"
+  - "tests/mutation-runner-calibration.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -44,13 +45,17 @@ On 2026-12-30 a suite was ended with TaskStop at about 19:26. Its slot for runs 
 - **From reading, not reproduced:** a signal to `heavy.mjs` ends the scope only when the command has exited and `heavy.mjs` still lives. When it is killed before that, its watchdog ends the process group of the command, not the scope. `killTree` stops all processes before it kills them, so its own death in between leaves them stopped.
 - **Not known:** why the slot counted as live. The process groups of the three were not recorded.
 
+**A second case, with another cause** (a92d7a85af4dcdf1b, 2026-12-30): `node -e "setInterval(() => {}, 1000)"` lived 26 hours after a plain `vitest` run of `tests/mutation-runner-calibration.test.ts`. The row "an aborted signal stops the worker's whole group …" starts a worker with a process group of its own. When its wait for the number of the grandchild fails, it throws before the lines that stop the group. T-P6-641 made that wait longer; the order is the same. From reading, not tried.
+
 ## Instructions (conditions of the coordinator, 2026-12-30)
 1. Reproduce it first, in the closed box: `heavy.mjs` killed outright while its command has stopped children. Explain why the slot still counts as live. The repair follows from that.
 2. Only a scope that our own queue made and recorded for that slot may be ended: the exact name of the unit from the record of the slot, and the recorded `heavy.mjs` proven dead by its number and its start time. In doubt nothing is ended, and the output names the slot and says how to free it.
 3. Who waits for a slot says after a minute which run holds it, and in which state its processes are.
-4. No deliberate mistakes in code that ends processes outside the closed box.
+4. The row of the second case stops its worker whatever fails after the start.
+5. No deliberate mistakes in code that ends processes outside the closed box.
 
 ## Acceptance criteria
 - [ ] The case of 2026-12-30 is shown in the box, with the reason why the slot was held; the row is red without the repair.
 - [ ] Rows: the slot of a killed run is free and its scope empty; a live `heavy.mjs`, a number that another process has now, a record without a unit, and a unit with another name end nothing.
 - [ ] A row: the waiting run names the holder and the states of its processes.
+- [ ] The row of the second case, made to fail at its wait in the closed box, leaves no process.
