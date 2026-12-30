@@ -17,6 +17,7 @@
  */
 import { spawn, spawnSync } from "node:child_process"
 import { globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { insideSlot, matchesAny } from "./gate-rules.mjs"
 import { recordDirectoryOf, sha256 } from "./record-key.mjs"
@@ -116,8 +117,7 @@ export async function runRecorded({ root: given, command, patterns, env = proces
   } catch (error) {
     return { code: await plain(command, { cwd: root }), kept: error.message }
   }
-  mkdirSync(path.join(root, ".tmp"), { recursive: true })
-  const own = realpathSync(mkdtempSync(path.join(root, ".tmp", "made-")))
+  const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-made-")))
   let code = 1
   try {
     const log = path.join(own, "trace.log")
