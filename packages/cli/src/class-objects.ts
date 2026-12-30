@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import type { FoundCall, ObjectAt, ObjectCall } from "@ts-lean/drt"
 import { refusedBy, type MadeInput } from "@ts-lean/smt"
-import { eachNodeOnce, fitted, misfitOf, valuePlaceKey, walkExpr } from "@ts-lean/tsir"
+import { fitted, misfitOf, valuePlaceKey, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { DeclaredValues, TsirExpr, TsirFunction, TsirModule, TsirType, TypeTable, ValuePlace } from "@ts-lean/tsir"
 import { objectsIn, type HeldObject, type Path } from "./plain-objects.ts"
 
@@ -161,22 +161,23 @@ function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promi
 
 const NOTHING: Search = { tried: 0, unread: [], barred: [], inner: [] }
 
-/** The functions and constants that each of them names, by id. */
+/** What each function and constant names, by id: a function that it calls or hands on, a constant, a local. */
 const namedIn = new WeakMap<ClassProgram["modules"], ReadonlyMap<string, ReadonlySet<string>>>()
 
 function namesOf(modules: ClassProgram["modules"]): ReadonlyMap<string, ReadonlySet<string>> {
   const known = namedIn.get(modules)
   if (known !== undefined) return known
-  const all = modules.flatMap((module) => [...module.functions, ...module.constants])
-  const ids = new Set<string>(all.map(({ id }) => id))
-  const names = new Map(all.map((decl) => {
+  const names = new Map<string, ReadonlySet<string>>()
+  for (const decl of modules.flatMap((module) => [...module.functions, ...module.constants])) {
     const found = new Set<string>()
-    // Each text that is an id of one counts, whatever node holds it: one too many leaves a call out, one too few makes an object that no caller has.
-    eachNodeOnce("body" in decl ? decl.body : decl.value, (node) => {
-      for (const value of Object.values(node)) if (typeof value === "string" && ids.has(value)) found.add(value)
-    })
-    return [decl.id as string, found] as const
-  }))
+    const expr = (e: TsirExpr): void => {
+      if (e.k === "var") found.add(e.ref)
+      else if (e.k === "call") found.add(e.callee)
+    }
+    if ("body" in decl) walkStmts(decl.body, { expr })
+    else walkExpr(decl.value, { expr })
+    names.set(decl.id, found)
+  }
   namedIn.set(modules, names)
   return names
 }
