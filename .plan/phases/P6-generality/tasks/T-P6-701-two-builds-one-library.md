@@ -3,7 +3,7 @@ id: T-P6-701
 title: "Two builds that write into one library run one after the other, also when they start in different folders"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T13:46Z
 size: M
@@ -85,3 +85,19 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **Checked:** 34 test files that start Lean or read the scripts: 32 green, and two were red in 14 rows that list the files of a door. The lists are repaired; those two and six more files were then run again, 452 of 452. Types of tests and packages, `static-steps`, `guards`, `source-readers` and `source-rows` are green.
 - **Ten cold starts of `lean-scenarios.mjs --check`** on 9703f26ce: ten of ten green, 12 scenarios each.
 - **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake.
+
+### 2026-12-30T14:49Z · obj-O1-rev-430 · review → done (head c7a7b81d0)
+- **Did:** review of 4d011120d, 1670a123a, 9703f26ce and the task file on aa634e2f1, approved. a16a6959638695214 had read it before me and tried `ready` in the real Lake; that reading is not repeated here.
+- **No two builds wait for each other:** the lock of the workspace alone is given back before all the locks are taken, and those are taken in the order of the paths, by every build.
+- **A build that is killed is no refused proof:** a shell stands before `lake` now, so a signal arrives as an exit code above 128. The adapter calls each of those a failure of the tool, and I saw it with a `lake` that I killed.
+- **Acceptance:** all criteria hold; the twenty rounds with the product and the ten cold starts are the author's. Whole suites: in the gate.
+- **Tree:** c7a7b81d0, worktree /home/yopu/Project/Perso/tsl-O1-rev-430. My runs were on 2839c576a, which differs in the task file only.
+- **Probes, of my own, with the real Lake:** five packages, one reached only through another one and two of them also through links.
+  - Four rounds of seven builds at once, two of them in the folders of the packages themselves; one path with spaces, quotes, `$` and `#`, one with `;`, `&` and `*`. 28 of 28 green, and every module made exactly once.
+  - A `lake` killed with SIGKILL while it held the locks of the package: the next build went on and ended green.
+- **Commands:** `lean-toolchain`, `module-isolation`, `lean-scenarios`, `vitest-projects`: 236 passed.
+- **By the author, not repeated by me:** 34 test files, types, static steps, guards, the run under dash.
+- **Not run by me:** `pnpm check`, whole suites, any planted mistake.
+- **Limits:** the author's three: a `lake build` by hand, sources that change during the question, and a stray file with the name of a module of the package. The first build of a library holds its lock until its own proofs are built too, and the time that another one waits counts for that one's limit.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** c7a7b81d0, and a move of it whose `git range-diff` shows only equal patches.
