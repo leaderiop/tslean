@@ -7323,7 +7323,6 @@
     "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
     "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",
     "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
-    "a compiled answer where the model has none: Lean's compiler drops a call of a recursion that never ends when the call's value is not used (Lean issue 16887), so an agreement says that the model gives this value or none, never that it gives one; a translation defect that only makes the model run for ever may pass (EL-COMP-009 §7.2, T-P6-315)",
     "deep values: a generated value has at most 200 levels, and behind 3 references to a declaration only the smallest value of the declaration stands, so a type that holds itself has far fewer: a defect that needs a deeper value is not found; a declaration whose smallest input has more than 200 is not run, and a type that would have more is drawn less deep, with a warning; a parameter drawn from its Effect schema is as deep as Effect draws it (EL-COMP-009 §8.7)",
     "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
     "only exported declarations run: the rest are reached only through the exported ones",
