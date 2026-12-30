@@ -81,6 +81,7 @@ touches:
   - "packages/cli/test/merged-values.test.ts"
   - "packages/cli/test/model-stops-join.test.ts"
   - "packages/cli/test/model-stops.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/smt-differential.test.ts"
   - "packages/cli/test/theorem-notes-on-screen.test.ts"
