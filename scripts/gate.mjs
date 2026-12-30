@@ -109,6 +109,13 @@ function known({ name, check, commands }, now) {
   return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
 }
 
+/** The most memory that a run of a check counted, by the lines of scripts/lib/memory-scope.mjs (`describeUse`); nothing when none of its commands says it. */
+function memoryIn(log) {
+  const uses = [...readFileSync(log, "utf8").matchAll(/^[a-z-]+: at most ([\d.]+) GiB of memory counted, [\d.]+ of it held, limit ([\d.]+)$/gm)].map(([, most, limit]) => ({ most: Number(most), limit }))
+  const largest = uses.sort((a, b) => b.most - a.most)[0]
+  return largest === undefined ? "" : `, at most ${largest.most} of ${largest.limit} GiB of memory`
+}
+
 // --- which checks ----------------------------------------------------------
 
 function tasksOf(values) {
@@ -231,7 +238,7 @@ async function runCheck({ name, check, commands }) {
   if (moved || full) rmSync(fileOf(name, "json"), { force: true })
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : full ? "NO RESULT, the folder of temporary files is full" : ok ? "green" : "RED"
-  say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${ok ? "" : `  ${fileOf(name, "log")}`}`)
+  say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}${ok ? "" : `  ${fileOf(name, "log")}`}`)
   const alone = commands.some((command) => command.includes("TSL_TEST_FRESH=1") || command.includes("--fresh")) ? undefined : NOTHING_REUSED.exec(readFileSync(fileOf(name, "log"), "utf8"))?.[1]
   if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
@@ -297,7 +304,7 @@ function earlyQuestion(job) {
     renameSync(draft, fileOf(name, "log"))
     const processor = processorSeconds(fileOf(name, "log"))
     writeRecord(name, { ...record, ms: Date.now() - started, processor })
-    say(`RED  ${name}, asked early: no other check begins  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time  ${fileOf(name, "log")}`)
+    say(`RED  ${name}, asked early: no other check begins  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}  ${fileOf(name, "log")}`)
     console.log(text.split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
     return false
   }

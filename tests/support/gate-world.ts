@@ -40,6 +40,8 @@ if (slow && name === "a") spawn(process.execPath, ["-e", "const wait = () => set
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
 console.log("output of " + name)
 if (existsSync(process.env.GATE_NOTES + "/no-reuse-" + name)) console.log("test-reuse: every test file runs in vitest: no key can be made: why")
+const uses = process.env.GATE_NOTES + "/uses-" + name
+if (existsSync(uses)) console.log(readFileSync(uses, "utf8"))
 if (name === "a") console.log("LEFT TO THE CHECK OF MAIN, a.test.ts")
 if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
 while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))

@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { timeOfFiles } from "../scripts/lib/file-time.mjs"
+import { describeUse } from "../scripts/lib/memory-scope.mjs"
 import { DONE, git, started, until, world } from "./support/gate-world.ts"
 
 /** The runner of the gate before a merge, on fake checks in repositories of their own (T-P6-385). Not this repository: so these files have a record (T-P6-493). */
@@ -65,6 +66,19 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     writeFileSync(path.join(dir, "no-reuse-b"), "")
     commit(work, { "b/x": "2" })
     expect(gate().out.match(/^gate: NO REUSE.*$/gm)).toEqual(["gate: NO REUSE b: no key can be made: why"])
+  })
+
+  it("says the most memory of a check beside its time, green or red, and nothing where the check does not say it (T-P6-709)", () => {
+    const { dir, gate } = world({ "a/x": "1", "b/x": "1", "shared/x": "1" })
+    const use = (who: string, most: number, limit: number) => `${who}: ${describeUse({ peak: most, held: 1 }, limit)}`
+    // The largest of several, and not what a test only quotes.
+    writeFileSync(path.join(dir, "uses-a"), [use("heavy", 2.5, 16), use("run-check", 10.75, 40), use("heavy", 9.5, 16), `  + ${use("heavy", 26, 30)}`].join("\n"))
+    writeFileSync(path.join(dir, "uses-b"), use("heavy", 3, 16))
+    writeFileSync(path.join(dir, "red-b"), "")
+    const { out } = gate()
+    expect(out).toMatch(/^gate: green {2}a {2}\d+ s, \d+ s of processor time, at most 10\.8 of 40 GiB of memory$/m)
+    expect(out).toMatch(/^gate: RED {2}b {2}\d+ s, \d+ s of processor time, at most 3 of 16 GiB of memory {2}\S+b\.log$/m)
+    expect(out).toMatch(/^gate: green {2}shared {2}\d+ s, \d+ s of processor time$/m)
   })
 
   it("runs what judges the records of the others after all of them, and not when one is red (T-P6-494)", () => {

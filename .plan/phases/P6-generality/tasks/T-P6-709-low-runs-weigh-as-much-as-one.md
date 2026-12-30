@@ -70,7 +70,7 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 - [x] A row for the memory limit of `test-record.mjs` by hand.
 
 ## Handoff log
-### 2026-12-30T16:25Z · obj-O7-rev-421 · claimed → review
+### 2026-12-30T16:45Z · obj-O7-rev-421 · claimed → review
 - **Did, the slice:** every run that stands back is in `app-tsllow.slice`, weight 5 for all of them together (`LOW_SLICE`, `lowSlice`, `lowProperties` in `scripts/lib/memory-scope.mjs`). Without systemd nothing changes.
 - **Did, the limit:** `node scripts/test-record.mjs run|measure|prove` by hand has a memory limit.
 - **Did, the reuse:** clearing up after killed runs is outside the `try` that makes the keys. Read-only folders are opened first; what cannot be removed is named and stays. The gate ends a suite without keys with `gate: NO REUSE <check>: <reason>`. The new row is red with the old `scripts/lib/test-reuse.mjs`, with the EACCES line of place 2.
@@ -82,4 +82,7 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 - **Checks before the last rebase** (7226014cb): `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` 0; 22 test files that name a changed script, 1,196 rows; `memory-scope` and `gate` below a gate process, 108 rows. The rebase onto d89386c0d changed no commit but one handoff of T-P6-706 (range-diff).
 - **Deliberate mistakes: none.** This code puts processes into scopes, beside the code that ends them, and there the rule is: none before the owner's yes. The reviewer reads the rows instead.
 - **Left over:** `pruneRuns` in `scripts/lib/test-record.mjs` has no caller but its row. That file is a part of every record key, so it goes with the next change that ends the records.
+- **Added on the coordinator's order, two things:**
+  - The gate says the most memory of a check beside its time: `at most 10.8 of 40 GiB of memory`, from the line that `heavy` or `run-check` leaves in the check's log.
+  - The row "a busy processor lets a landing start …" of `memory-scope` was red in main's check of d89386c0d, and once here on the rebased head. It waited for the sentence "measuring how much", which a run skips since T-P6-703 when the kept readings cover its window. It takes either sentence now. The row already had its processor readings from the test; "over the last 0 s" is its window of 200 ms, rounded. The queue itself never decides before the readings cover its whole window, 20 s in use (`idleMeter`).
 - **Contains T-P6-706,** approved as 17d42377a and not on main yet; the two land together or 706 first.
