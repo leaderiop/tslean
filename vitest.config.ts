@@ -104,6 +104,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/locate-quoted-name.test.ts",
   "packages/cli/test/missing-lean-import.test.ts",
   "packages/cli/test/main.test.ts",
+  "packages/cli/test/merged-values.test.ts",
   "packages/cli/test/model-stops-join.test.ts",
   "packages/cli/test/model-stops.test.ts",
   "packages/cli/test/module-isolation.test.ts",
