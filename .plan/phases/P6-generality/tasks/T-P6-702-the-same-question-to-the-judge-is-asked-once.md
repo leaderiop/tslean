@@ -53,7 +53,7 @@ Counted on 2026-12-30 for `proven-needs-every-step`, `verify-shipped-build` and 
 6. A row that also judges the wall runs it. All 39 runs that go through the wall count as such until each one is named as not doing so.
 
 ## Acceptance criteria
-- [ ] The second count is in the log, with the decision to build or to drop
+- [x] The second count is in the log, with the decision to build or to drop
 - [ ] A row for each part of the key: another value of it is another question
 - [ ] A row for each thing that is not kept: time limit, kill, failed build, a module that cannot be read
 - [ ] A row: a kept answer that differs from the fresh one makes the full check red, and stays as it is
@@ -61,3 +61,18 @@ Counted on 2026-12-30 for `proven-needs-every-step`, `verify-shipped-build` and 
 - [ ] The processor time of the three files before and after, of one landing
 
 ## Handoff log
+
+**2026-12-30, a091-successor-2: the second count. The task stays.** Heads 726c20d4a (with T-P6-688) and 39f576652 (tsl/X-1, with T-P6-701): 117 source files differ, 95 of them in `packages/front`, 4 in `packages/cli/src/lean`.
+
+| File | Judge runs in the second head | Asked before, byte for byte | CPU of these runs |
+|---|---|---|---|
+| proven-needs-every-step | 18 | 18 | 225 s |
+| verify-shipped-build | 14 | 14 | 163 s |
+| verdict | 67 | 67 | 296 s |
+| Sum | 99 | 99 | 684 s |
+
+- All 99 reports were the same, apart from the time that each states for its replay. The limit was 400 s.
+- Here the key had the whole folder of the compiled library, less the parts that a run cannot load, so it was stricter than the loaded modules.
+- **Limit:** the compiled files of both worktrees come from one copy, and Lake built only what had changed. That Lean can write other bytes for the same source was therefore not tried again; see the first count.
+- **What it means for a landing:** 684 s is the most for these three files, and only when all three have to run. A file whose record is reused costs nothing today either.
+- Not looked at: which of the runs through the wall also judge the wall (condition 6). Those stay real, so the saving will be smaller than 684 s; how much smaller is the first thing to find out, and the limit of 400 s holds for that number too.
