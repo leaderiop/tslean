@@ -31,13 +31,16 @@ describe("the variables that a test sees", () => {
    * Names that no shell gives to a test: words in a text of Lean, and variables that only a small program reads which a test writes or keeps as a fixture,
    * and to which another file of the tests gives them.
    */
-  const WORDS = new Set(["TSL_KERNEL", "TSL_THEOREM", "TSL_PROBE", "A", "B", "X", "NAME", "NEVER", "TSL_INCREMENTAL_MODULE", "DEMO_MUTATE"])
+  const WORDS = new Set(["TSL_KERNEL", "TSL_THEOREM", "TSL_PROBE", "A", "B", "X", "NAME", "NEVER", "TSL_INCREMENTAL_MODULE", "DEMO_MUTATE", "DEMO_RAW"])
   const READ = /\benv\??\.([A-Z]\w*)|\benv\["([A-Z]\w*)"\]|"((?:TSL|QADI)_[A-Z0-9_]*[A-Z0-9])"/g
-  /** The variables that `text` reads. A test that also sets one, for a program of its own, reads its own. */
+  /** The comments, without a look at strings: `//` in an address and the stars of a pattern of files are none. */
+  const COMMENTS = /^[ \t]*\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm
+  /** The variables that `text` reads. A test that also sets one, for a program of its own, reads its own; one that only a comment sets comes from a shell. */
   const readBy = (file: string, text: string): string[] => {
     const names = [...new Set([...text.matchAll(READ)].map(([, dot, bracket, quoted]) => (dot ?? bracket ?? quoted)!))].filter((name) => !WORDS.has(name))
+    const code = text.replace(COMMENTS, "")
     const isTest = /(?:^|\/)(?:tests?|features)\//.test(file)
-    return isTest ? names.filter((name) => !new RegExp(String.raw`\b${name}(?::|=|"?\]? = |", ")`).test(text)) : names
+    return isTest ? names.filter((name) => !new RegExp(String.raw`\b${name}(?::|=|"?\]? = |", ")`).test(code)) : names
   }
   const unknown = (file: string, text: string): string[] => readBy(file, text).filter((name) => !isKnown(name)).map((name) => `${file}: ${name}`)
 
@@ -53,6 +56,7 @@ describe("the variables that a test sees", () => {
     const text = 'const { env } = process\nenv.NEW_ONE; process.env.NEW_TWO; env["NEW_THREE"]; knob("TSL_NEW_FOUR", 1)'
     expect(unknown("scripts/a.mjs", text)).toEqual(["NEW_ONE", "NEW_TWO", "NEW_THREE", "TSL_NEW_FOUR"].map((name) => `scripts/a.mjs: ${name}`))
     expect(unknown("tests/a.test.ts", `${text}; run({ env: { NEW_ONE: "1" } })`)).not.toContain("tests/a.test.ts: NEW_ONE")
+    for (const comment of ["/** `NEW_ONE=<i>/<n>` runs a part. */", "/**\n * NEW_ONE=1 runs all.\n */", "// NEW_ONE=1 runs all", "x() // NEW_ONE=1 runs all"]) expect(unknown("tests/a.test.ts", `${comment}\n${text}`), comment).toContain("tests/a.test.ts: NEW_ONE")
   })
 
   it("a variable of the session or of the run is known, and no test alone gets it", () => {

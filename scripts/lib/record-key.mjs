@@ -135,7 +135,7 @@ const OURS = new Set(`CI EL_PARSER ELAN_HOME FUZZ_STATS GITHUB_ACTIONS GITHUB_EV
 MUTATION_DEMO_OUT PANIC_BY_CALLER PANIC_BY_CALLER_SPREAD PANIC_COMPARE PANIC_FIXTURES PANIC_QUERIES PANIC_REACH_DUMP PANIC_SAMPLES PANIC_SITE PANIC_SITE_ALL PANIC_STATIC
 QADI_PIN QADI_ROOT QADI_SRC SOURCE_DATE_EPOCH TSL_BUILD_STORE TSL_CHECK_JOBS TSL_CHECK_STEPS_DIR TSL_GATE_STRESS_START_MS TSL_HEAVY_IDLE_WINDOW_MS TSL_HEAVY_LEFT_MS TSL_HEAVY_MAX_LOAD
 TSL_HEAVY_MEMINFO TSL_HEAVY_MEMORY_LIMIT TSL_HEAVY_MEMORY_WAIT_MS TSL_HEAVY_MIN_IDLE TSL_HEAVY_NAME_HOLDERS_MS TSL_HEAVY_NO_SCOPE TSL_HEAVY_POLL_MS TSL_HEAVY_PRESSURE TSL_HEAVY_PROC
-TSL_HEAVY_SETTLE_MS TSL_HEAVY_SLICE TSL_HEAVY_STAT TSL_HEAVY_YIELD_LOOK_MS TSL_INSPECT_KEY TSL_INSPECT_PATH TSL_INSPECT_REPORT TSL_KNOWN_FAILURES_FILE TSL_LAKE TSL_LAKE_TIMEOUT
+TSL_HEAVY_SETTLE_MS TSL_HEAVY_SLICE TSL_HEAVY_STAT TSL_HEAVY_YIELD_LOOK_MS TSL_HIDDEN_ARGUMENTS TSL_INSPECT_KEY TSL_INSPECT_PATH TSL_INSPECT_REPORT TSL_KNOWN_FAILURES_FILE TSL_LAKE TSL_LAKE_TIMEOUT
 TSL_LEAN_PROBE TSL_LEAN_PROBE_CACHE TSL_LEDGER_MUTATE TSL_LEDGER_PUSH TSL_LEDGER_PUSH_TIMEOUT TSL_LEDGER_REMOTE TSL_LEDGER_SCOPE TSL_LOAD_FOR_TESTS TSL_MAIN_LOCK_HELD TSL_MIN_FREE_GB
 TSL_MUTATION TSL_MUTATION_BASE TSL_MUTATION_PLAN TSL_MUTATION_PR_EVIDENCE TSL_MUTATION_RELEASE TSL_MUTATION_RUNNER_STATE TSL_ORACLE_BUILD_TIMEOUT TSL_PARTIAL_OK TSL_RATCHET_VITEST_STATUS
 TSL_RATCHET_VITEST_TEXT TSL_RECORD_TSIR TSL_RECORD_TSIR_DIRECTORY TSL_RUNNER_ADVISORY TSL_SCALE_LOG TSL_SLOTS TSL_SLOT_DIR TSL_SLOT_WAIT_MIN TSL_STRYKER_BREAK TSL_STRYKER_CONCURRENCY
@@ -152,7 +152,12 @@ export const isKnown = (name) => isGiven(name) || SESSION_ENV.test(name) || RUN_
 const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
 
 /** The folder of the guard that a session puts before the PATH, for `rm`. A run keeps it, for it is a guard, and another session has another name for it. */
-const GUARD = /^(.*\/\.claude\/rm-guard)\/[^/]+$/
+const GUARD = /\/\.claude\/rm-guard\/[^/]+$/
+/** That folder when the entry `dir` of a PATH names it, however it is written, or null. */
+function guardOf(dir) {
+  const folder = path.normalize(dir).replace(/(?<=.)\/$/, "")
+  return GUARD.test(folder) ? folder : null
+}
 
 /**
  * What a key holds of that folder: not its name, and all that is in it once it has a program, since that stands before every other program of its name. Where a file names the folder, the name is left out too.
@@ -170,7 +175,7 @@ const PROGRAMS = ["bash", "busctl", "bwrap", "cc", "corepack", "elan", "git", "l
 
 /** Of a PATH what a test alone gets: each folder once, where it stands first. A shell can have more of them than another. */
 export const pathOfTests = (value) =>
-  [...new Set(value.split(":"))].filter((dir) => !ADDED_TO_PATH.test(dir) && (GUARD.test(dir) || PROGRAMS.some((name) => existsSync(path.join(dir, name))))).join(":")
+  [...new Set(value.split(":"))].filter((dir) => !ADDED_TO_PATH.test(dir) && (guardOf(dir) !== null || PROGRAMS.some((name) => existsSync(path.join(dir, name))))).join(":")
 
 /**
  * The word by which `tests/support/run-command.mjs` finds what a killed command had started: another one for each command, and only the
@@ -182,6 +187,6 @@ const TEST_COMMAND = "TSL_TEST_COMMAND"
 export function environment(root, env) {
   return Object.entries(env)
     .filter(([name, value]) => value !== undefined && name !== TEST_COMMAND && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].map((dir) => (GUARD.test(dir) ? guardIn(dir) : dir)).join(":") : value).replaceAll(root, "<root>")])
+    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].map((dir) => (guardOf(dir) === null ? dir : guardIn(guardOf(dir)))).join(":") : value).replaceAll(root, "<root>")])
     .sort(([a], [b]) => (a < b ? -1 : 1))
 }

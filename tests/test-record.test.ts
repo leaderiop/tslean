@@ -1260,6 +1260,8 @@ describe("records", () => {
     const own = { HOME: "/h", LANG: "C", LC_TIME: "C", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", NVM_DIR: "/n", TSL_VITEST_SERIAL: "0" }
     const started = { MERGE: "--merge", TSL_NEW: "x", XDG_DATA_DIRS: "/d", TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_RUN_MARK: "1-a:tests/a.test.ts", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
     expect(runEnvironment({ ...own, ...started, PATH: "/r/node_modules/.bin:./node_modules/.bin:/n/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin:/h/.claude/rm-guard/1f:/h/.other/bin:/usr/bin:/bin:/usr/bin" })).toEqual({ ...own, PATH: "/h/.claude/rm-guard/1f:/usr/bin:/bin" })
+    // Without it `rm` has no guard, so it is found in each way to write its folder, and handed on as it was written.
+    for (const guard of ["/h/.claude/rm-guard/1f/", "/h/.claude/rm-guard//1f", "/h/.claude/./rm-guard/1f//"]) expect(runEnvironment({ PATH: `${guard}:/usr/bin` })).toEqual({ PATH: `${guard}:/usr/bin` })
   })
 
   it("no records on CI and where the mutation runs are local", () => {
@@ -1750,6 +1752,7 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     const withProgram = guard("4c", { rm: "#!/bin/sh\nexit 1\n" })
     expect(withProgram).not.toBe(guarded)
     expect(guard("5b", { rm: "#!/bin/sh\nexit 1\n" })).toBe(withProgram)
+    for (const written of ["rm-guard/5b/", "rm-guard//5b"]) expect(of({ PATH: `${dir}/.claude/${written}:${now["PATH"]}` }), written).toBe(withProgram)
     const naming = (id: string) => guard(id, { rm: `#!/bin/sh\necho ${id}\n` })
     expect(naming("aa1")).toBe(naming("bb2"))
     for (const [id, files] of Object.entries({ "6a": { rm: "#!/bin/sh\nexit 2\n" }, "7a": { rm: "#!/bin/sh\nexit 1\n", words: "a note" }, "8a": { rm: "#!/bin/sh\nexit 1\n", "direct/x": "" } })) expect(guard(id, files), id).not.toBe(withProgram)
