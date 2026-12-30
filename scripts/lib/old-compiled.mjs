@@ -71,10 +71,11 @@ function withImporters(old, sources) {
   return all
 }
 
-/** The modules that Lake calls out of date. Throws when it says anything else: that is no word about a compiled file. */
+/** The modules that Lake calls out of date. Throws when it says anything else: that is no word about a compiled file. The warnings and notes in the answer are
+ * no such thing: Lake gives those of the modules that are up to date again. */
 function outOfDate(run) {
   const named = run.lines.flatMap((line, i) => (line.startsWith("✖") ? [[/^✖ \[\d+\/\d+\] \w+ (\S+)$/.exec(line)?.[1], run.lines[i + 1]]] : []))
-  if (run.exit !== OUT_OF_DATE.exit || run.diagnostics.length > 0 || named.length === 0 || named.some(([name, below]) => name === undefined || below !== OUT_OF_DATE.line))
+  if (run.exit !== OUT_OF_DATE.exit || run.diagnostics.some(({ severity }) => severity === "error") || named.length === 0 || named.some(([name, below]) => name === undefined || below !== OUT_OF_DATE.line))
     throw new Error(`Lake does not say which modules are out of date (exit ${run.exit}); nothing is removed:\n${leanRunText(run)}`)
   return named.map(([name]) => name.replaceAll(/[«»]/g, "").replaceAll(".", "/"))
 }
@@ -98,7 +99,7 @@ export function removeUnderLock(root, lean) {
     if (sources.size === 0) break
     const gone = [...sources].filter(([, text]) => text === null).map(([module]) => module)
     for (const module of gone) sources.delete(module)
-    if (sources.size === 0) throw new Error(`no compiled module has a source in ${folders.join(", ")}; nothing is removed`)
+    if (sources.size === 0) throw new Error(`no compiled module has a source in the folders that ${path.join(root, "lakefile.toml")} names (${folders.join(", ")}): is it right? Nothing is removed`)
     // The option goes before the targets: Lake then only says whether it would have to build.
     const run = lean.build(root, ["--no-build", ...[...sources.keys()].map((module) => `+${nameOf(module)}`)])
     const old = run.exit === 0 ? [] : [...withImporters(outOfDate(run), sources)].filter((module) => sources.has(module))

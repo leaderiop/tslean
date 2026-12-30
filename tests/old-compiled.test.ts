@@ -65,6 +65,22 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
     expect(compiled()).toEqual(["A", "A.Base"])
   })
 
+  it.each([
+    ["a warning", "warning", "theorem open_ : 1 = 2 := sorry\n"],
+    ["a note", "info", "#eval 1 + 1\n"],
+  ])("Lake repeats %s of a module that is up to date: the old one goes, and that one stays", (_, severity, text) => {
+    put("A.Tests.Old", "def old := 1\n")
+    put("A.Tests.Says", text)
+    expect(lean.build(root, ["+A.Tests.Old", "+A.Tests.Says"]).exit).toBe(0)
+    put("A.Tests.Old", "def old := 2\n")
+    const answer = lean.build(root, ["--no-build", "+A.Tests.Old", "+A.Tests.Says"])
+    expect([answer.exit, answer.diagnostics.map((each) => each.severity)]).toEqual([3, [severity]])
+    expect(removeOldCompiled(root)).toEqual(["A.Tests.Old"])
+    expect(compiled()).toEqual(["A", "A.Base", "A.Tests.Says"])
+    for (const name of ["Old", "Says"]) rmSync(path.join(root, `lean/A/Tests/${name}.lean`))
+    expect(removeOldCompiled(root)).toEqual(["A.Tests.Says"])
+  })
+
   /** What Lake says when `A` is out of date, and what it does not say about a compiled file. */
   const OLD = ["✖ [2/3] Building A", "error: target is out-of-date and needs to be rebuilt"]
   it.each([
@@ -73,11 +89,12 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
     ["one module out of date, and one with another error", { exit: 3, lines: [...OLD, "✖ [3/3] Running A.Base", "error: no such file or directory (error code: 2)"] }],
     ["a line about a module in other words", { exit: 3, lines: [...OLD, "✖ A.Base is old"] }],
     ["a module that is not compiled here", { exit: 3, lines: ["✖ [2/3] Building Other", OLD[1]!] }],
+    ["an error in a source beside it", { exit: 3, lines: OLD, diagnostics: [{ severity: "error", file: "lean/A/Base.lean", line: 1, column: 0, message: "unknown identifier" }] }],
     ["nothing: it was killed", { exit: null, lines: [] }],
   ])("an answer of Lake that does not say what is out of date is an error, and nothing is removed, not even a module without a source: %s", (_, answer) => {
     writeFileSync(path.join(root, ".lake/build/lib/lean/Sourceless.olean"), "")
     const answers = { build: () => ({ diagnostics: [], ...answer }) }
-    expect(() => removeUnderLock(root, answers as unknown as typeof lean)).toThrow("nothing is removed")
+    expect(() => removeUnderLock(root, answers as unknown as typeof lean)).toThrow(/nothing is removed/i)
     expect(compiled()).toEqual(["A", "A.Base", "Sourceless"])
     rmSync(path.join(root, ".lake/build/lib/lean/Sourceless.olean"))
   })
@@ -86,7 +103,7 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
     const file = path.join(root, "lakefile.toml")
     const text = readFileSync(file, "utf8")
     writeFileSync(file, "name = \n")
-    expect(() => removeOldCompiled(root)).toThrow()
+    expect(() => removeOldCompiled(root)).toThrow(file)
     writeFileSync(file, text)
     expect(compiled()).toEqual(["A", "A.Base"])
   })
