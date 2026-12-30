@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 189 |
-| `claimed` | 22 |
-| `in-progress` | 8 |
+| `claimed` | 19 |
+| `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 7 |
-| `done` | 973 |
+| `review` | 3 |
+| `done` | 982 |
 | `dropped` | 31 |
 | **total** | **1245** |
 
@@ -784,7 +784,7 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | T-P6-360, T-P6-361 |  | `done` | obj-O1 |
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
-| [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303, T-P6-640 |  | `review` | obj-O9 |
+| [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303, T-P6-640 |  | `done` | obj-O9 |
 | [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `todo` | — |
 | [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `done` | obj-O6 |
 | [T-P6-314](phases/P6-generality/tasks/T-P6-314-libraries-against-node.md) | The three scored libraries are compared with Node, and the report says how many declarations were | drt | L | ★ | T-P6-313, T-P6-315 |  | `done` | obj-O7-rev-421 |
@@ -806,7 +806,7 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `todo` | — |
 | [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
 | [T-P6-332](phases/P6-generality/tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | ★ | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306, T-P6-341, T-P6-349, T-P6-399, T-P6-413, T-P6-722 |  | `todo` | — |
-| [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `claimed` | obj-O6 |
+| [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `done` | obj-O6 |
 | [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263, T-P6-361 |  | `done` | obj-O5 |
 | [T-P6-335](phases/P6-generality/tasks/T-P6-335-rest-marks-once.md) | `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice | translate | S |  | T-P6-295 |  | `done` | obj-O7 |
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S | ★ | T-P6-251 |  | `done` | obj-O6 |
@@ -1029,7 +1029,7 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-553](phases/P6-generality/tasks/T-P6-553-a-listed-file-without-an-ending.md) | A file without an ending in the list `files` stops the TypeScript server, and the user sees its stack | front | S |  | T-P6-538, T-P6-552, T-P6-545 |  | `done` | obj-O9 |
 | [T-P6-554](phases/P6-generality/tasks/T-P6-554-the-types-of-a-declaration-file-are-believed.md) | A type that a declaration file states falsely is believed, and no entry of the report says so | front | M |  | T-P6-545 |  | `done` | obj-O9 |
 | [T-P6-555](phases/P6-generality/tasks/T-P6-555-random-cases-that-are-all-different.md) | A test that claims 6,000 random cases tries 307: the random numbers of six tests and two scripts lose digits and repeat | process | S |  | T-P6-536 |  | `done` | obj-O7 |
-| [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `review` | obj-O9 |
+| [T-P6-556](phases/P6-generality/tasks/T-P6-556-an-object-that-stays-is-said-to-get-out.md) | The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring | front | S |  | T-P6-555 |  | `done` | obj-O9 |
 | [T-P6-557](phases/P6-generality/tasks/T-P6-557-scripts-that-no-test-names.md) | Each script that no test names has a test, a guard, or a reason why it needs none | process | S |  | T-P6-551 |  | `done` | obj-O2 |
 | [T-P6-558](phases/P6-generality/tasks/T-P6-558-nothing-ran-is-not-green.md) | A gate that ran nothing says so, with an exit code that is not green | process | S |  | T-P6-551 |  | `done` | obj-O2 |
 | [T-P6-559](phases/P6-generality/tasks/T-P6-559-exit-listeners-are-not-handed-process.md) | Our own runner hands `process` to the exit listeners of others, and hides which signal it sends: T-P6-521 cannot keep 25 constants of cli and drt | drt | S |  | T-P6-540 |  | `done` | obj-O2 |
@@ -1069,7 +1069,7 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `done` | obj-O1 |
 | [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `todo` | — |
-| [T-P6-597](phases/P6-generality/tasks/T-P6-597-results-that-are-records-compared.md) | A function whose result is a record is compared with Node by its value, not only for whether it throws | drt | S |  | T-P6-573 |  | `claimed` | obj-O5 |
+| [T-P6-597](phases/P6-generality/tasks/T-P6-597-results-that-are-records-compared.md) | A function whose result is a record is compared with Node by its value, not only for whether it throws | drt | S |  | T-P6-573 |  | `done` | obj-O5 |
 | [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `done` | obj-O2 |
 | [T-P6-599](phases/P6-generality/tasks/T-P6-599-no-test-is-lost-in-a-join.md) | What a join or a rebase loses, a test or a line of main, stands on a list that whoever rebases reads | process | M | ★ | — |  | `done` | obj-O7 |
 | [T-P6-600](phases/P6-generality/tasks/T-P6-600-the-answer-waits-for-the-whole-tree.md) | An interrupted run answers when all that it was told to end has ended, not only its first process | process | S | ★ | T-P6-589 |  | `done` | obj-O3-rev-409 |
@@ -1150,10 +1150,10 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `done` | obj-O7 |
 | [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `done` | obj-O5 |
 | [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `done` | obj-O6 |
-| [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `review` | obj-O9 |
+| [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `done` | obj-O9 |
 | [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `claimed` | obj-O1 |
 | [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `done` | obj-O6 |
-| [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `review` | obj-O9 |
+| [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `done` | obj-O9 |
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `claimed` | obj-O1 |
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `done` | obj-O7-rev-421 |
 | [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `todo` | — |
@@ -1177,16 +1177,16 @@ Sizes: S = 584, M = 499, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `todo` | — |
-| [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `todo` | — |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `claimed` | obj-O7 |
-| [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `done` | obj-O7-rev-421 |
 | [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-711](phases/P6-generality/tasks/T-P6-711-translate-walks-a-body-less-often.md) | translate walks a body less often: two functions take up to a third of its time on long programs | process | M |  | T-P6-690, T-P6-708 |  | `claimed` | obj-O7 |
 | [T-P6-712](phases/P6-generality/tasks/T-P6-712-the-tracer-looks-at-a-name-once.md) | The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files | process | M |  | — |  | `claimed` | obj-O3 |
 | [T-P6-713](phases/P6-generality/tasks/T-P6-713-an-old-compiled-file-costs-no-record.md) | About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time | process | S |  | — |  | `review` | obj-O3 |
 | [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-716](phases/P6-generality/tasks/T-P6-716-the-report-says-which-values-a-claim-holds-equal.md) | The report and the docs say which values a claim holds equal, and what a function handed in must not do | evidence | S |  | T-P6-680, T-P6-694 |  | `todo` | — |
 | [T-P6-717](phases/P6-generality/tasks/T-P6-717-the-notice-on-minimatch-is-closed.md) | The security notice on minimatch below Stryker is closed | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-718](phases/P6-generality/tasks/T-P6-718-the-answer-of-a-generator-is-kept-by-what-it-reads.md) | The gate keeps the answer of a generator by the content of what it reads | process | S |  | — |  | `todo` | — |
