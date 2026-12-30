@@ -86,7 +86,7 @@ export const DATA_READERS = [
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops theorem-notes-on-screen")],
   ["spec/scripts/", named("tests", "check-dod-table handed-over pipe-11-lean-run random-numbers")],
   ["scripts/", named("tests", "random-numbers")],
-  ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures step-lanes stryker-lean-skip")],
+  ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures step-lanes stryker-lean-skip test-variables")],
   ["stryker.config.skip.json", named("tests", "stryker-lean-skip")],
   ["stryker.config.vitest.mjs", named("tests", "stryker-lean-skip")],
 ]
@@ -203,6 +203,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
   ["tests/step-lanes.test.ts", ["those that build with Lake have no lane"]],
   ["tests/step-record.test.ts", ["the code that makes the hash", "are these", "every variable its declared code reads is hashed", "every declared path exists, and what the declared code imports is declared"]],
+  ["tests/test-variables.test.ts", ["each variable that one of our sources reads"]],
   ["tests/tslean-imports.test.ts", ["loads every file of the library but its tests and examples"]],
 ])
 
