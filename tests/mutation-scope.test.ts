@@ -43,6 +43,7 @@ const FRONT_CORE = front([
   "compiler-options.ts",
   "declared-twice.ts",
   "declared-types.ts",
+  "documented-contracts.ts",
   "effects.ts",
   "export-names.ts",
   "external-reads.ts",
