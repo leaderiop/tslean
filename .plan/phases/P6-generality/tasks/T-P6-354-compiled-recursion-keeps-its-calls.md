@@ -3,9 +3,9 @@ id: T-P6-354
 title: "A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T15:38Z
 size: M
 priority: normal
 depends_on: [T-P6-315]
@@ -19,13 +19,14 @@ touches:
   - "packages/drt/test/run.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
+  - "spec/changes/CCR-EL-692.md"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/mutation.json"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-692                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-354 — a compiled recursion keeps every call that may never end
