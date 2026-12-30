@@ -1,5 +1,5 @@
 import { execFileSync, spawn as nodeSpawn } from "node:child_process"
-import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { runVerify, validateReport } from "../src/commands/verify.ts"
@@ -28,13 +28,14 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     }
   })
   const pinned = toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))
-  /** The hanging lake (in `lake build`, or in `lake env` with `hangVersion`) and the file it writes its pids to. */
+  /** The hanging lake (in `lake build`, or in `lake env` with `hangVersion`) and the file it writes its pids to. A build in the repository fails at once: where
+   * nothing is compiled there, `verify` first asks for the judge (`compiledLibrary`), and does without it. These rows are about the build of the workspace. */
   const hangingLake = (hangVersion = false): { readonly lake: string; readonly pids: string } => {
     const dir = tempDir("tsl-verify-lake-")
     const pids = join(dir, "pids")
     const lake = join(dir, "lake")
     const hang = `trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`
-    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n${hang}`)
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n[ "$(pwd -P)" != '${realpathSync(REPO)}' ] || exit 1\n${hang}`)
     return { lake: withLean(lake), pids }
   }
   /** A lake whose version check answers, whose `lake build` passes, and whose `lake env lean <file>` (the theorem
