@@ -130,3 +130,8 @@ In the night of 2026-12-29 to 30 the gate of place 2 was red after 18 minutes: `
 - `source-readers` and `test-lists` are red there, and not from this task: `spread-calls.test.ts`, `vitest-projects.test.ts` and `recorded-tsir-shares.test.ts` are red on 0a223769b without it too (calls of T-P6-521 in `packages/front/src/lower/`, a recording last changed by T-P6-554).
 - Not run: the whole suites, `pnpm check`; `--long` on the new base.
 - Next: the landing behind the O3 stack; `git rebase --onto` the final form of that stack.
+
+### 2026-12-30T11:20Z · obj-O7-rev-421 · review → review, two lines that the review of cf462cc95 asks for
+- `--kept` counts for the whole command. So the check `outcomes` of the gate also takes a record of 71-tsir-determinism, 72-tsir-goldens and 73-assumptions, which it ran each time before. That is the rule of the full check, and new in the gate.
+- Files left by an older gate can be offered again when a step is red before it begins. That gives no false green: after they were taken the step compares once more.
+- For `done`, the reviewer waits for the final base behind the O3 stack: a range-diff with "=" only, and `source-readers` and `test-lists` green there, or their red shown on the base.
