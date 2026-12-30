@@ -3,9 +3,9 @@ id: T-P6-690
 title: "Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-30T13:44Z
 size: M
 priority: normal
 depends_on: [T-P6-686, T-P6-663, T-P6-672]
@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/front/src/ownership/callers.ts"
   - "packages/tsir/src/flows.ts"
+  - "packages/tsir/src/graph.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/type-decls.ts"
   - "packages/translate/src/emission.ts"

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 191 |
-| `claimed` | 33 |
+| `todo` | 190 |
+| `claimed` | 34 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1161,7 +1161,7 @@ Sizes: S = 572, M = 492, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `review` | obj-O9 |
 | [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `claimed` | obj-O3 |
 | [T-P6-689](phases/P6-generality/tasks/T-P6-689-test-reuse-commands-says-what-it-reads.md) | test-reuse-commands.test.ts has a key again: its list names the script that it starts | process | S |  | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-690](phases/P6-generality/tasks/T-P6-690-what-still-grows-faster-than-a-file.md) | Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function | front | M |  | T-P6-686, T-P6-663, T-P6-672 |  | `todo` | — |
+| [T-P6-690](phases/P6-generality/tasks/T-P6-690-what-still-grows-faster-than-a-file.md) | Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function | front | M |  | T-P6-686, T-P6-663, T-P6-672 |  | `claimed` | obj-O7 |
 | [T-P6-691](phases/P6-generality/tasks/T-P6-691-two-tests-that-start-the-tracer-say-so.md) | Two test files that start the tracer say so, and are no longer red alone in each check | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-692](phases/P6-generality/tasks/T-P6-692-a-key-whose-type-is-a-type-parameter.md) | A write to a built-in object under a key whose type is a type parameter is assumed away, not refused | front | S |  | T-P6-677 |  | `claimed` | obj-O5 |
 | [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
