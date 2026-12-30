@@ -23,6 +23,12 @@ touches:
   - "packages/cli/test/lean-scenarios.test.ts"
   - "docs/cli.md"
   - "spec/components/013-tsl-report.md"
+  - "packages/cli/src/lean/build-lock.ts"
+  - "packages/cli/src/lean/recorded.ts"
+  - "packages/cli/src/pipeline/locate.ts"
+  - "packages/cli/test/module-isolation.test.ts"
+  - "packages/translate/test/lean-probe-cache.test.ts"
+  - "scripts/check-lean-seam.mjs"
 kpis: []
 adrs: []
 evidence: []
