@@ -24,6 +24,8 @@ touches:
   - "tests/tests-of-packages.test.ts"
   - "tests/test-reuse-during.test.ts"
   - "scripts/lib/old-compiled.mjs"
+  - "scripts/lib/made-record.mjs"
+  - "tests/made-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
