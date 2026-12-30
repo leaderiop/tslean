@@ -103,3 +103,11 @@ It meets this file because it prints far more lines than most at its end, one fo
 - **Limits:** while its reader does not read, a script with this module answers no signal and no timer; the head of the module says so. `scripts/lib/step-child.mjs` writes its output to a file, where nothing was lost before either; there the import changes nothing.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none; none; none seen; no.
 - **Valid for:** fb179f2b5, and a move of it whose range-diff shows only equal commits. It lands in the round that ends all kept records.
+
+### 2026-12-30T20:02Z · obj-O7-rev-421 · after done: `scripts/low.mjs` (4c809cf45, on 19bdf9bf4)
+- **Not covered by the approval of fb179f2b5:** `scripts/low.mjs` came to main with T-P6-706. When this task was joined with it for the round, the guard in `tests/handed-over.test.ts` was red: the script calls `process.exit`, did not import the module and stood on no list.
+- **My first answer was wrong** (5945e8387): I put the script on the list of those that print a few lines at most, by reading. obj-O1-rev-430 showed a loss with a late reader: the command has the same output, and when it has filled the pipe, the last line of `low.mjs` is lost.
+- **Repair** (4c809cf45): the script imports `scripts/lib/handed-over.mjs` first and is on no list. Against 19bdf9bf4 only `scripts/low.mjs` changes, by the import and its comment.
+- **By the reviewer, on 4c809cf45:** the late reader gets everything, 2 of 2; `handed-over` and `script-limits` 5 of 5; no finding, on the condition that the runs below are green.
+- **By me, on 4c809cf45:** `memory-scope` 79 of 79, green in both views; `check-gate-readers.mjs --any --since 0` for it ok; `static-steps`, `guards`, `source-rows`, `source-readers` 0. **Not run:** whole suites.
+- **Open:** `scripts/heavy.mjs` stands on that list for the same reason, which was found by reading too. T-P6-723 first shows whether lines are lost there, then repairs it, and closes the kind with one shared end of a script and a guard (decided by the coordinator).
