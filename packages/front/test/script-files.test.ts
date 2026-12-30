@@ -255,6 +255,7 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
     ["`console`, a label, `undefined` and a name of the language", "export function y(xs: readonly number[]): number | undefined { out: for (const x of xs) { if (x > 1) break out }\nconsole.log(Math.max(1, 2))\nreturn undefined }\n"],
     ["a write to an object from outside, by another name", "export const y = (o: { a: number }): void => { o.a = 2 }\n"],
+    ["the same under a key", 'export const y = (o: { a: number }): void => { o["a"] = 2 }\n'],
     ["a function of the module that is called on an object", "export function y(this: { v: number }): void { this.v = 2 }\n"],
     ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
     ["a read of `globalThis` in brackets", "export const y = (): number => (globalThis!).Math.abs(1)\n"],
@@ -272,6 +273,9 @@ describe("a file without import and export is taken as a module of its own", () 
     ["the program only declares the name", "declare const given: { a: number }\nexport const y = (): number => given.a\n"],
     ["a name that such a file declares is written to an object from outside", "export const y = (o: { g: number }): void => { o.g = 2 }\n"],
     ["a read of `this`", "// @ts-ignore\nexport const y = this.Math\n"],
+    ["the same under a key", 'export const y = (o: { g: number }): void => { o["g"] = 2 }\n'],
+    ["a key that is only a name", "export const y = (o: Record<string, number>, a: string): void => { o[a] = 2 }\n"],
+    ["a class of the page is extended", "export class Y extends EventTarget {}\n"],
     ["`console` is handed on", "export const y: unknown = [console]\n"],
   ])("is said where nothing shows that the use is harmless: %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
@@ -285,6 +289,9 @@ describe("a file without import and export is taken as a module of its own", () 
     const files = { "a.ts": `${SCRIPT}${text}` }
     expect(await entries(files)).toEqual({ "a.ts": [note("a.ts")] })
     expect(inBoth(files)).toBe("Node 1, page 2")
+  })
+  it("is not said where a name of the page is only in a type", async () => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": "export const y = (of: typeof document, from: Window): number => 1\n" }, { lib: ["esnext", "dom"] })).toEqual({})
   })
   it("is not said for one such file with a class", async () => {
     expect(await entries({ "a.ts": `${SCRIPT}class C { v: number = 1\nset(): void { this.v = 2 } }\n` })).toEqual({})
