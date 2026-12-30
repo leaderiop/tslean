@@ -19,6 +19,8 @@ touches:
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
+  - "scripts/lib/declared-inputs.mjs"
+  - "tests/declared-inputs.test.ts"
 kpis: []
 adrs: []
 evidence: []
