@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
+import { familyOf } from "../src/assumption-families.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
 import { assembleReport, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
@@ -16,6 +17,9 @@ const recorded = recordings(import.meta.url)
  * entry (id, kind, source span), a theorem about that function rests on it, and `validateReport` rejects the entry
  * at any level above ASSUMED. The register is assembled by the real `assembleReport` (the path `ts-lean verify`
  * takes) over the module as the front end gives it (recorded, T-P6-370), really translated; the pattern is the register block of `verify.test.ts`. */
+
+/** What the entry of a cast says since T-P6-311. That of a predicate has the kind `cast` too, and the note on `as const` the same family: neither says this. */
+const CAST = "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
 
 const SOURCE = [
   "export function okAt(xs: number[], i: number): number {",
@@ -109,7 +113,7 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
     expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#okAt"] })
     // The span is the `xs[i] as number` expression on line 2.
     expect(entry.source).toMatchObject({ line: 2 })
-    expect(entry.statement).toMatch(/`as` cast/)
+    expect([familyOf(entry.id, entry.kind)?.name, entry.statement]).toEqual(["cast", CAST])
     // A function without a cast has none.
     expect(report.declarations.find((d) => d.id === "v:src/probe.ts#plain")!.assumptions.some((a) => a.startsWith("a:cast."))).toBe(false)
   })
@@ -129,7 +133,7 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
     expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#angle"] })
     // The span is the `<number>xs[i]` expression on line 8; the entry is not `okAt`'s.
     expect(entry.source).toMatchObject({ line: 8 })
-    expect(entry.statement).toMatch(/`as` cast/)
+    expect([familyOf(entry.id, entry.kind)?.name, entry.statement]).toEqual(["cast", CAST])
     expect(report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions).not.toContain(castIds[0])
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.angle_total")!.assumptions).toContain(castIds[0])
   })
@@ -143,7 +147,7 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
     expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#radius"] })
     // The span is the `s as Circle` expression on line 14.
     expect(entry.source).toMatchObject({ line: 14 })
-    expect(entry.statement).toMatch(/`as` cast/)
+    expect([familyOf(entry.id, entry.kind)?.name, entry.statement]).toEqual(["cast", CAST])
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.radius_total")!.assumptions).toContain(castIds[0])
     for (const level of ["PROVEN", "TESTED"]) {
       const overstated = JSON.parse(JSON.stringify(report)) as Report
