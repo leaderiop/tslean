@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "scripts/run-check.mjs"
   - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/declared-inputs.mjs"
+  - "scripts/lib/test-reuse.mjs"
+  - "tests/declared-inputs.test.ts"
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
   - "tests/test-reuse-commands.test.ts"
@@ -48,6 +51,9 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
 1. In a landing `run-check.mjs --tests-only` runs eight test files at a time. A run by hand and the full check stay as they are.
 2. The memory of each file is known (T-P6-587) and keeps the large ones apart; that stays.
 3. Tests that watch processes, load or memory are the ones that could be red with more beside them: run the whole suite so once before it lands.
+
+4. The output names each second run and their sum (coordinator, 2026-12-30: whatever is decided on T-P6-720).
+5. The whole run with eight places is the one ahead of the round in which this lands, on the joined head, so that its results count for the gate (coordinator). Before that the files that watch load, memory or processes run eight at a time.
 
 ## Acceptance criteria
 - [ ] A row: a landing gets eight places, a run by hand four.

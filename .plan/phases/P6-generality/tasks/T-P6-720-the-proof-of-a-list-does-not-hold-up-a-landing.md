@@ -50,6 +50,24 @@ What the second run is for: the first one runs where every file outside the list
 - **For it:** the landing gets about 230 s shorter beside T-P6-719, and saves the processor time of the second runs. No proof is lost: without the second run there is no key, so nobody reuses such a record.
 - **Against it:** a list that is not complete is found on main, not in the landing. And the check of main has to run these files itself, both times, where today it can take the record of the landing.
 
+## A third way: keep the proof by content (asked by the coordinator, studied 2026-12-30)
+The second run is made only when the list, the test file or something it loads has changed since the last proof.
+
+- **With everything that a key holds in the identity of the proof it is sound and saves nothing:** the proof then has the identity of the record, and a record that stands is reused without any run. It can save only for what is left out: the packages, Node and the other tools, the environment, the settings of vitest, the scripts that make the run.
+- **What a change of such a part could bring unnoticed** is a read that the first run does not see either: whether a tracked file outside the list is there (it is there, spoiled), and what a file says, or whether it is there, that git ignores (`.tmp`, `dist`; `.lake` is empty in the first run too). The content of a tracked file, a further name in a folder outside the list and git itself are seen by the first run.
+- **What follows from such a miss:** a record that counts though its list is short, for at most three days (`MAX_AGE_MS`), or until the daily run that reuses nothing.
+- **It would seldom hold.** Of 72 landings of four days (commits of one minute with at least five that change code; with the lists of today) 10 left these lists as they were, 3 that of declared-inputs.
+
+**Why the lists change so often:** they hold about 290 files, 170 of them of `packages/front` and 44 of `packages/tsir`. `scripts/lib/test-record.mjs` imports `noted-extractions.mjs`, and that loads the front end in `askAgain`, which only its own test calls, and `packages/tsir` through `recorded-program.ts`. So a change of the front end runs all thirteen files twice.
+
+| List of kept-results | Landings of 72 that leave it as it is |
+|---|---|
+| As now | 10 |
+| Without the front end | 17 |
+| Without the front end and tsir | 32 |
+
+Where the list and the shared part both stand, neither run is made. That saves more than leaving out the second one, and takes no proof away: the second run itself shows whether the shorter list is complete.
+
 ## Scope
 1. In a landing a declared file runs once, in the view with the spoiled files. Its record has no key and says why.
 2. The check of main makes both runs, as now.
