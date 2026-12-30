@@ -3,9 +3,9 @@ id: T-P6-687
 title: "The report says that a file without import and export is taken as a module of its own, where one scope could change a claim"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-30T02:52Z
 size: S
 priority: normal
 depends_on: [T-P6-311, T-P6-682]
@@ -58,3 +58,6 @@ Of the 747 programs of `compare-outputs`, 5 have such a file and 3 of them have 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T02:52Z · obj-O9 · todo → in-progress
+- Branch `tsl/T-P6-687` on `tsl/T-P6-682` (c4b5ca66f), as the coordinator said. The row in the table of the families (T-P6-311) comes with the rebase, since c4b5ca66f does not hold that table.
