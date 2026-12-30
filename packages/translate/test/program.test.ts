@@ -4,7 +4,7 @@ import { TsirModule as TsirModuleSchema } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { readTsirGoldens } from "./support/golden-source.ts"
 import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
-import { ID_FIELDS, indexProgram, mentionedIds } from "../src/program.ts"
+import { ID_FIELDS, indexProgram, mentionedIds, programReadsLocalTime } from "../src/program.ts"
 import { buildSourceMap } from "../src/index.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
@@ -135,6 +135,26 @@ describe("references: the one enumeration of what a declaration names", () => {
     ], { params: [["a", NUM]] })
     expect(mentionedIds(f)).toEqual(new Set([`v:${P}#f`, "l:a", "l:tmp", `v:${Q}#g`]))
     expect(ids(indexProgram([mod(P, { functions: [f] })]).references(f.id))).toEqual([`v:${Q}#g`])
+  })
+
+  it("walks a declaration once for all questions about the whole of it, and for a second index of the program too (T-P6-711)", () => {
+    let walks = 0
+    // A field that only a walk of every node reads.
+    const counted = Object.defineProperty({ ...ext("x:es/Math#f") }, "seen", { enumerable: true, get: () => void walks++ })
+    const f = fn(P, "f", [ret(counted)])
+    const modules = [mod(P, { functions: [f] })]
+    for (const index of [indexProgram(modules), indexProgram(modules)]) {
+      expect(index.references(f.id)).toEqual([{ target: "x:es/Math#f", edge: "external" }])
+      expect(index.externalUses(P)).toHaveLength(1)
+      expect([index.meetsFunctionField(f.id), index.reachesExternal(f.id), index.clockReaders.size]).toEqual([false, true, 0])
+    }
+    expect(programReadsLocalTime(modules)).toBe(false)
+    expect(walks).toBe(1)
+  })
+
+  it("a declaration that stands in two modules refers to the functions of each (T-P6-711)", () => {
+    const f = fn(P, "f", [ret(call("g"))])
+    for (const path of [P, Q, P]) expect(indexProgram([mod(path, { functions: [f] })]).references(f.id)).toEqual([{ target: `v:${path}#g`, edge: "call" }])
   })
 
   it("reads function values of any depth (a lambda body, a field, an argument) as value edges", () => {

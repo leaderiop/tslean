@@ -169,8 +169,18 @@ const ID_PREFIX = /^[vltx]:/
  * `x:`). A call whose callee has no prefix occurs in hand-written TSIR only:
  * it is a declaration of the module, and is normalised to `v:<module>#<name>`
  * HERE, in exactly this one place. */
-function walkIds(value: unknown, modulePath: string, visit: (id: string, edge: EdgeKind | undefined, node: Readonly<Record<string, unknown>>) => void): void {
-  const see = (node: Readonly<Record<string, unknown>>, key: string, field: unknown, spec: (typeof ID_FIELDS)[string]): void => {
+function walkIds(value: unknown, modulePath: string, visit: Visit): void {
+  forEachNode(value, (node) => {
+    idsOf(node, modulePath, visit)
+  })
+}
+
+type Node = Readonly<Record<string, unknown>>
+type Visit = (id: string, edge: EdgeKind | undefined, node: Node) => void
+
+/** {@link walkIds} for one node. */
+function idsOf(node: Node, modulePath: string, visit: Visit): void {
+  const see = (key: string, field: unknown, spec: (typeof ID_FIELDS)[string]): void => {
     if (typeof field !== "string") {
       if (Array.isArray(field)) for (const item of field) if (typeof item === "string" && ID_PREFIX.test(item)) visit(item, undefined, node)
       return
@@ -188,13 +198,11 @@ function walkIds(value: unknown, modulePath: string, visit: (id: string, edge: E
     }
     if (ID_PREFIX.test(field)) visit(field, undefined, node)
   }
-  forEachNode(value, (node) => {
-    for (const key of Object.keys(node)) {
-      const spec = ID_FIELDS[key]
-      if (spec === undefined || (spec.kinds !== undefined && !spec.kinds.includes(String(node.k)))) continue
-      see(node, key, node[key], spec)
-    }
-  })
+  for (const key of Object.keys(node)) {
+    const spec = ID_FIELDS[key]
+    if (spec === undefined || (spec.kinds !== undefined && !spec.kinds.includes(String(node.k)))) continue
+    see(key, node[key], spec)
+  }
 }
 
 /** Every id string (`v:`, `t:`, `l:`, `x:`) under `value`: the names a
@@ -264,9 +272,51 @@ type Declaration = TsirFunction | TsirConst
 /** What a module constant or function names of the program: the parts the
  * translator emits. */
 const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.params, decl.result, decl.throws, decl.body] : [decl.type, decl.value])
+/** The one part besides them that can hold an expression. */
+const specsOf = (decl: Declaration): unknown => ("specs" in decl ? decl.specs : null)
 /** What a type declaration names of the program. */
 // A dispatch on the kind of the declaration being indexed, not an alias resolution: the lens does not apply (T-VAL-08).
 const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : decl.k === "typeofUnion" ? decl.members : [])
+
+/** What the questions about a whole declaration read of its emitted parts, from one walk (T-P6-711). */
+interface Contents {
+  /** The declarations it refers to, each edge once, in the order of the walk. */
+  readonly references: readonly Reference[]
+  readonly externalCalls: readonly Node[]
+  readonly libraryForms: ReadonlySet<CallForm>
+  /** The nodes that can read a function out of a field or write one into it ({@link meetsFunctionField}). */
+  readonly fieldNodes: readonly Node[]
+}
+
+function contentsOf(value: unknown, modulePath: string): Contents {
+  const references = new Map<string, Reference>()
+  const externalCalls: Node[] = []
+  const libraryForms = new Set<CallForm>()
+  const fieldNodes: Node[] = []
+  forEachNode(value, (node) => {
+    idsOf(node, modulePath, (target, edge) => {
+      if (edge === undefined) return
+      if (edge === "external") externalCalls.push(node)
+      const key = `${edge}\u0000${target}`
+      if (!references.has(key)) references.set(key, { target, edge })
+    })
+    if (node.k === "libCall") {
+      const form = formOfValue(node.form)
+      if (form !== undefined) libraryForms.add(form)
+    }
+    if (node.k === "field" || Array.isArray(node.fields)) fieldNodes.push(node)
+  })
+  return { references: [...references.values()], externalCalls, libraryForms, fieldNodes }
+}
+
+/** The contents of the declarations met, each with the path of its module: kept as long as the declaration itself. */
+const CONTENTS = new WeakMap<Declaration, { readonly modulePath: string; readonly contents: Contents }>()
+
+function contentsOfDeclaration(decl: Declaration, modulePath: string): Contents {
+  let kept = CONTENTS.get(decl)
+  if (kept?.modulePath !== modulePath) CONTENTS.set(decl, (kept = { modulePath, contents: contentsOf(emittedParts(decl), modulePath) }))
+  return kept.contents
+}
 
 /** The types that the functions written in the value of a constant throw, a caught one too: the block of a `try` runs at the error type of
  * the declaration. What a function it names throws is that function's. */
@@ -321,14 +371,14 @@ const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
  *  - it WRITES one: a record literal (`{ g: f }`, `{ ...o, g: f }`) whose function-typed field is given a function typed
  *    under `ε` (a parameter or local of a function type, or a lambda that calls one).
  * A module function or a lambda that closes over no such function instantiates `ε` at the field and stays generic. */
-const meetsFunctionField = (decl: Declaration, types: TypeDecls): boolean =>
-  findNode(emittedParts(decl), (node) =>
+const meetsFunctionField = (contents: Contents, types: TypeDecls): boolean =>
+  contents.fieldNodes.some((node) =>
     (node.k === "field" && typeof node.name === "string" && "obj" in node && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
     (Array.isArray(node.fields) && (node.fields as readonly unknown[]).some((field) => {
       const value = (field as { readonly value?: { readonly type?: TsirType } } | null)?.value
       return value?.type !== undefined && mentionsFunction(value.type, types) && carriesLocalFunction(value, types)
     })),
-  ) !== undefined
+  )
 
 /** The declarations of the modules by id, and what each refers to, its own id included (a self edge is recursion); memoised. */
 function graphOf(modules: readonly TsirModule[]): { readonly declarations: ReadonlyMap<string, IndexedDeclaration>; readonly raw: (id: string) => readonly Reference[] } {
@@ -343,17 +393,7 @@ function graphOf(modules: readonly TsirModule[]): { readonly declarations: Reado
     const cached = memo.get(id)
     if (cached !== undefined) return cached
     const decl = declarations.get(id)
-    const seen = new Set<string>()
-    const out: Reference[] = []
-    if (decl !== undefined) {
-      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge) => {
-        if (edge === undefined) return
-        const key = `${edge}\u0000${target}`
-        if (seen.has(key)) return
-        seen.add(key)
-        out.push({ target, edge })
-      })
-    }
+    const out = decl === undefined ? [] : (decl.kind === "type" ? contentsOf(typeParts(decl.node), decl.module) : contentsOfDeclaration(decl.node, decl.module)).references
     memo.set(id, out)
     return out
   }
@@ -387,7 +427,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // External reach: an extCall in the function, closed the same way.
   const reach = new Set(functionIds.filter((id) => raw(id).some((r) => r.edge === "external")))
   const close = (set: Set<string>): Set<string> => addReaching(set, functionIds, callsAndReads)
-  const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => callsForm(f.body, (form) => form.readsClock === true)).map((f) => f.id as string)))
+  const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => [...contentsOfDeclaration(f, m.path).libraryForms].some((form) => form.readsClock === true)).map((f) => f.id as string)))
   close(throwers)
   close(reach)
   close(clockReaders)
@@ -397,9 +437,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
   // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
   const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
+  const meetingField = sorted.flatMap((m) => [...m.functions, ...m.constants].filter((decl) => meetsFunctionField(contentsOfDeclaration(decl, m.path), types)))
   const declarationIds = everyDeclaration.map((decl) => decl.id as string)
   const closeOver = (seed: Set<string>): Set<string> => addReaching(seed, declarationIds, callsAndReads)
-  const fieldFixed = closeOver(new Set(everyDeclaration.filter((decl) => meetsFunctionField(decl, types)).map((decl) => decl.id as string)))
+  const fieldFixed = closeOver(new Set(meetingField.map((decl) => decl.id as string)))
   // A constant throws nothing itself: a function written in it does.
   const throwingConstants = everyDeclaration.filter((decl) => !("params" in decl) && thrownInside(decl).length > 0).map((decl) => decl.id as string)
   const fixed = closeOver(new Set([...throwers, ...fieldFixed, ...throwingConstants]))
@@ -451,15 +492,15 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const out: ExternalUse[] = []
     if (m !== undefined) {
       // Functions first, then constants; the whole node (specs included), not only the emitted parts.
-      for (const owner of [...m.functions, ...m.constants]) walkIds(owner, m.path, (_id, edge, node) => {
-        if (edge !== "external" || rebound.has(node)) return
+      for (const owner of [...m.functions, ...m.constants]) for (const node of [...contentsOfDeclaration(owner, m.path).externalCalls, ...contentsOf(specsOf(owner), m.path).externalCalls]) {
+        if (rebound.has(node)) continue
         // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
         const call = node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
         const args = libraryArgTypes(call, table)
         const fixed = fixedDetails(externalOperands(call, table, initialisersIn(owner, constantValue)))
         const receiver = node.receiver as { readonly type: TsirType } | undefined
         out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }), ...(fixed === undefined ? {} : { fixed }) })
-      })
+      }
     }
     usesMemo.set(path, out)
     return out
@@ -621,16 +662,8 @@ function linkProgram(
  * through a callee), so every theorem about them quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
  * time is emitted byte for byte as before. */
 export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
-  const reads = (decl: Declaration): boolean => callsForm(decl, (form) => form.readsLocalTime !== undefined)
-  return modules.some((m) => m.functions.some(reads) || m.constants.some(reads))
-}
-
-/** Whether a TSIR value holds a library call whose form satisfies `test`, at any depth. */
-function callsForm(value: unknown, test: (form: CallForm) => boolean): boolean {
-  return findNode(value, (node) => {
-    const form = node["k"] === "libCall" ? formOfValue(node["form"]) : undefined
-    return form !== undefined && test(form)
-  }) !== undefined
+  const reads = (contents: Contents): boolean => [...contents.libraryForms].some((form) => form.readsLocalTime !== undefined)
+  return modules.some((m) => [...m.functions, ...m.constants].some((decl) => reads(contentsOfDeclaration(decl, m.path)) || reads(contentsOf(specsOf(decl), m.path))))
 }
 
 const STATEMENTS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"] satisfies readonly TsirStmt["k"][])

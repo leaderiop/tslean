@@ -269,6 +269,7 @@ export function findNode(value: unknown, test: (node: Readonly<Record<string, un
     if (test(node)) return node
   }
   for (const part of Array.isArray(value) ? value : Object.values(value)) {
+    if (typeof part !== "object" || part === null) continue
     const found = findNode(part, test, met)
     if (found !== undefined) return found
   }

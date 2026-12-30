@@ -197,6 +197,23 @@ describe("translate() is linear in the declarations of a module (lean-names.ts: 
   }, 180_000)
 })
 
+describe("what is asked of each function of a module (T-P6-711)", () => {
+  /** How often `translate` reads the name of a function, for a class of `n` methods. */
+  const namesRead = (n: number): number => {
+    let reads = 0
+    const mod = classMethods(n)
+    const counted = mod.functions.map((fn) => Object.defineProperty({ ...fn }, "name", { enumerable: true, get: () => (reads++, fn.name) }))
+    expect(translate([{ ...mod, functions: counted }]).declarations.size).toBeGreaterThan(n)
+    return reads
+  }
+
+  it("four times the methods of a class read four times the names, not sixteen: no method searches the others for its constructor", () => {
+    const few = namesRead(50)
+    expect(few).toBeGreaterThan(50)
+    expect(namesRead(200) / few).toBeLessThan(5)
+  })
+})
+
 describe("the module's reserved names reach every declaration (the per-module layer is shared, not lost)", () => {
   // `p` counts up in a loop: alone, its supply invents `loop_1` (and `loop_1_st`, `loop_1_…` from it), `lt_2` and
   // `add_3`. Beside module functions spelled like those candidates, the supply skips them: a function spelled exactly like

@@ -452,9 +452,8 @@ const callbacksOf = (inputs: readonly Input[]): Pick<OracleEntry, "callbacks"> =
 
 /** The entry that calls the member `fn` on an object that the constructor of its class makes (T-P6-610). A caller of TypeScript has no
  * other object of the class, so a record drawn field by field would be an input that no program passes. What the constructor throws
- * is what the call throws. */
-function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleCtx, view: OracleView, translatorRefused: (id: string) => void): { readonly entry: OracleEntry; readonly body: readonly string[] } {
-  const maker = mod.functions.find((f) => f.name === `${classOf(fn)}.constructor`)
+ * is what the call throws. `maker` is the constructor, where the model has one. */
+function renderMade(fn: TsirFunction, key: string, maker: TsirFunction | undefined, mod: TsirModule, ctx: OracleCtx, view: OracleView, translatorRefused: (id: string) => void): { readonly entry: OracleEntry; readonly body: readonly string[] } {
   const functions = [...(maker === undefined ? [] : [maker]), fn]
   const params = [...(maker?.params ?? []), ...fn.params.slice(1)].map((p) => inputOf(p.type, ctx))
   const first = maker?.params.length ?? 0
@@ -506,6 +505,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     ...mod.functions.filter((fn) => takesObject(fn, mod.path)).map((fn) => ({ kind: "made" as const, id: madeKey(fn.id as string), fn })),
     ...mod.constants.map((c) => ({ kind: "constant" as const, id: c.id as string, c })),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const constructors = new Map(mod.functions.filter((f) => f.name.endsWith(".constructor")).map((f) => [f.name, f] as const))
   const translatorRefused = (id: string): void => {
     const refusal = view.linked.refusal(id)
     if (refusal !== undefined) throw new Refused(`the translator refused it (${refusal.code}: ${refusal.detail})`)
@@ -548,7 +548,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
       return
     }
     if (item.kind === "made") {
-      const { entry, body } = renderMade(item.fn, item.id, mod, ctx, view, translatorRefused)
+      const { entry, body } = renderMade(item.fn, item.id, constructors.get(`${classOf(item.fn)}.constructor`), mod, ctx, view, translatorRefused)
       out.push({
         entry,
         lines: entry.refused !== null ? refusal(entry.refused) : [`/-- \`${docCommentText(item.fn.id as string)}\` on an object that the constructor makes (T-P6-610). -/`, `def ${name} : ${O}.Entry`, ...body],
