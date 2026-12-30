@@ -64,6 +64,11 @@ export const CODES = {
     title: "Name declared twice",
     hint: "Give one of the two another name. A comment that silences the error of TypeScript does not make them one.",
   },
+  "TSL-E013": {
+    block: "loader",
+    title: "Silenced error that the program runs into",
+    hint: "Repair what TypeScript reports without the comment.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

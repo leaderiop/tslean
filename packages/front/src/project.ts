@@ -5,6 +5,7 @@ import { existsSync, realpathSync } from "node:fs"
 import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
+import { withoutSuppressions } from "./comments.ts"
 import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
@@ -22,6 +23,7 @@ import {
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
+  SyntaxKind,
   getLeadingCommentRanges,
   withApi,
   type CheckerAdapter,
@@ -40,7 +42,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013"
   readonly typescriptCode?: number
 }
 
@@ -431,6 +433,61 @@ function declaredTwiceError({ file, name, first, second }: DeclaredTwice, progra
   }
 }
 
+/** The errors of the grammar (1000 to 1999) that change nothing when the program runs: what they are about is dropped with the types, or JavaScript
+ * allows it. Each was run in Node (T-P6-685, TypeScript 7.0.2). Any other number of the grammar is refused, also one that was not tried. */
+const GRAMMAR_THAT_RUNS: ReadonlySet<number> = new Set([
+  1016, 1030, 1047, 1052, 1061, 1064, 1089, 1095, 1162, 1164, 1171, 1196, 1206, 1242, 1244, 1245, 1246, 1247, 1338, 1345, 1355, 1358, 1533,
+])
+const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportDeclaration, SyntaxKind.ImportClause, SyntaxKind.NamedImports, SyntaxKind.ExportDeclaration, SyntaxKind.NamedExports])
+
+/** What a program runs into where a comment silences this error, if it is one that ends the program or takes a value away. */
+function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string | undefined {
+  // `"v" cannot be used as a value because it was imported (1361) or exported (1362) using a type-only form`.
+  if (code === 1361 || code === 1362) return "The program runs without the value, and the checker reads the name as if it were there."
+  if (code >= 1000 && code < 2000) return GRAMMAR_THAT_RUNS.has(code) ? undefined : "It is an error of the grammar, for which Node does not load a file."
+  // The other file does not export the name (2305, 2614, 2724), or this one does not have it (2304, 2552).
+  const own = code === 2304 || code === 2552
+  if (!own && code !== 2305 && code !== 2614 && code !== 2724) return undefined
+  let clause = false
+  let erased = false
+  const visit = (node: Node): void => {
+    if (pos < node.pos || pos >= node.end) return
+    const { isTypeOnly, phaseModifier } = node as Node & { readonly isTypeOnly?: boolean; readonly phaseModifier?: SyntaxKind }
+    clause ||= node.kind === SyntaxKind.ExportSpecifier || (node.kind === SyntaxKind.ImportSpecifier && !own)
+    erased ||= isTypeOnly === true || phaseModifier === SyntaxKind.TypeKeyword
+    if (node === file || IMPORT_OR_EXPORT.has(node.kind)) node.forEachChild(visit)
+  }
+  visit(file)
+  return clause && !erased ? "Node does not load a file that imports or exports a name that is not there." : undefined
+}
+
+/** TSL-E013 at each error that a comment silences and the program runs into (T-P6-685).
+ *
+ * What an error says without the comment is known only to a checker that does not see the comment. That is a second run, for the projects that
+ * have one. */
+function silencedErrors(program: Program, sourceFiles: ReadonlyArray<SourceFile>, inMemory: readonly [path: string, text: string] | undefined, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  const silencing = sourceFiles.flatMap((file) => {
+    const text = withoutSuppressions(file)
+    return text === undefined ? [] : [{ file, text }]
+  })
+  if (silencing.length === 0) return []
+  const files = new Map([...silencing.map(({ file, text }) => [file.fileName, text] as const), ...(inMemory === undefined ? [] : [inMemory])])
+  return withApi(repoRoot, (session) => {
+    const open = session.openProject(inMemory === undefined ? tsconfig : inMemory[0])!.program
+    return silencing.flatMap(({ file }) => open.getSemanticDiagnostics(file.fileName).flatMap((diagnostic): ProjectError[] => {
+      const why = diagnostic.category === DiagnosticCategory.Error ? runsInto(diagnostic, file) : undefined
+      return why === undefined ? [] : [{
+        code: "TSL-E013",
+        category: "error",
+        message: `Silenced error that the program runs into: TS${diagnostic.code}: ${messageText(diagnostic)} ${why}`,
+        span: positionSpan(diagnostic, program, repoRoot, tsconfig),
+        hint: "Repair what TypeScript reports without the comment.",
+        typescriptCode: diagnostic.code,
+      }]
+    }))
+  }, files)
+}
+
 interface OutsideFile {
   readonly path: string
   /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
@@ -660,6 +717,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
         // What TypeScript reports is refused with its own words.
         ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
+        ...(partitioned.errors.length > 0 ? [] : silencedErrors(program, sourceFiles, inMemory, tsconfig, repoRoot)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>
@@ -671,5 +729,5 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       timings: { programOpenMs, diagnosticsMs },
     }
     return use(loaded)
-  }, inMemory)
+  }, inMemory === undefined ? undefined : new Map([inMemory]))
 }

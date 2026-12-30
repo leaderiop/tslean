@@ -157,6 +157,20 @@ export function net(): number {
 }
 ```
 
+### TSL-E013: Silenced error that the program runs into
+
+Instead: Repair what TypeScript reports without the comment.
+
+```ts
+// a.ts
+import type { v } from "./b.ts"
+export const f = (): string =>
+  // @ts-ignore TypeScript reports the use of v, which is not there when the program runs.
+  typeof v
+// b.ts
+export const v = 1
+```
+
 ## Types
 
 ### TSL-E100: A value typed `any` cannot be verified

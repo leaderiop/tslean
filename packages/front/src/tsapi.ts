@@ -1261,10 +1261,10 @@ function startChecker(cwd: string, start: (cwd: string) => CheckerProcess = newC
   }
 }
 
-/** The file system with one file more, which is only in memory. */
-const overlay = ([path, text]: readonly [path: string, text: string]): FileSystem => ({
-  readFile: (name) => (name === path ? text : undefined),
-  fileExists: (name) => (name === path ? true : undefined),
+/** The file system with these files, by their path, instead of what is there. */
+const overlay = (files: ReadonlyMap<string, string>): FileSystem => ({
+  readFile: (name) => files.get(name),
+  fileExists: (name) => (files.has(name) ? true : undefined),
 })
 
 /** What the text of an import stands in. */
@@ -1311,9 +1311,9 @@ function openedProject(project: Project): OpenedProject {
   }
 }
 
-/** Run one synchronous unit of checker work and release tsgo on every exit path. Throws {@link CheckerEndedError}, whatever `use` made of it, when the process was ended meanwhile. With `inMemory` the checker sees one file more than there is. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
-export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemory?: readonly [path: string, text: string]): A {
-  // Only a project with references has a file in memory, and no test replaces the start of its checker.
+/** Run one synchronous unit of checker work and release tsgo on every exit path. Throws {@link CheckerEndedError}, whatever `use` made of it, when the process was ended meanwhile. With `inMemory` the checker sees these files, by their path, instead of what is there. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
+export function withApi<A>(cwd: string, use: (session: ApiSession) => A, inMemory?: ReadonlyMap<string, string>): A {
+  // Files in memory: of a project with references, and of one that silences errors. No test replaces the start of these checkers.
   const api = inMemory === undefined ? startChecker(cwd) : startChecker(cwd, (at): CheckerProcess => new API({ cwd: at, fs: overlay(inMemory) }) as unknown as CheckerProcess)
   try {
     return use({

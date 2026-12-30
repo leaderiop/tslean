@@ -11,6 +11,8 @@ export interface Comments {
   readonly blocks: ReadonlyMap<number, number>
   /** The end of each comment that suppresses an error (`@ts-ignore`, `@ts-expect-error`). */
   readonly suppressions: readonly number[]
+  /** The `@` of each of them. */
+  readonly marks: readonly number[]
 }
 
 /** The texts that the scanner takes for something else where no parser tells it: a string can be the value of a JSX attribute, in which `\` is
@@ -30,7 +32,8 @@ export function commentsOf(file: SourceFile): Comments {
   const lines = new Set<number>()
   const blocks = new Map<number, number>()
   const suppressions: number[] = []
-  if (!/\/[/*]@|@ts-/.test(text) && !hasContractTag(text)) return { lines, blocks, suppressions }
+  const marks: number[] = []
+  if (!/\/[/*]@|@ts-/.test(text) && !hasContractTag(text)) return { lines, blocks, suppressions, marks }
   const read = (from: number, to: number): void => {
     const scanner = createScanner(false, file.languageVariant, text, from, to - from)
     for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
@@ -39,7 +42,11 @@ export function commentsOf(file: SourceFile): Comments {
       if (isLine) lines.add(scanner.getTokenStart())
       else blocks.set(scanner.getTokenStart(), scanner.getTokenEnd())
       const last = scanner.getTokenText().split(/[\n\r\u2028\u2029]/).at(-1)!
-      if ((isLine ? LINE_SUPPRESSES : BLOCK_SUPPRESSES).test(last)) suppressions.push(scanner.getTokenEnd())
+      if ((isLine ? LINE_SUPPRESSES : BLOCK_SUPPRESSES).test(last)) {
+        suppressions.push(scanner.getTokenEnd())
+        // No `@` stands before the one that both expressions ask for.
+        marks.push(scanner.getTokenEnd() - last.length + last.indexOf("@"))
+      }
     }
   }
   let at = 0
@@ -50,5 +57,13 @@ export function commentsOf(file: SourceFile): Comments {
     at = node.end
   })
   read(at, text.length)
-  return { lines, blocks, suppressions }
+  return { lines, blocks, suppressions, marks }
+}
+
+/** The text of `file` where no comment suppresses an error, with every place as it was; `undefined` when none does. */
+export function withoutSuppressions(file: SourceFile): string | undefined {
+  const { marks } = commentsOf(file)
+  if (marks.length === 0) return undefined
+  const starts = [0, ...marks.map((at) => at + 1)]
+  return starts.map((from, index) => file.text.slice(from, marks[index] ?? file.text.length)).join(" ")
 }
