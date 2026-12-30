@@ -69,3 +69,13 @@ A prototype that does not look again at a call it has looked at since the last c
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+**2026-12-30, a091-successor-2: written, not yet measured; still claimed.** Branch `tsl/T-P6-712`, a2f630e64, on 39f576652 (tsl/X-1).
+- **What is skipped.** A stat, an open for reading or a question about a file system, with an absolute path, when the same call was looked at since the last change, by a thread with the same mounts and root. The answer and the place of the opened file are still compared. While a call runs that can change a name, nothing is skipped or remembered.
+- **Never skipped:** relative paths, `/proc` and `/dev`, the front end's file, `openat2`, and an open that can write.
+- **Not seen:** a change by a process that the run did not start. Today's tracer looks again at each call; the new one sees such a change only when the answer or the place of the opened file is another one.
+- **The checking build** (`-DCHECK_MEMORY`, `test-record.mjs measure --check-memory`) looks again at each call that it would skip, ends with 125 when one has something new to say, and says at the end how many there were.
+- **Rows:** 33, the four of the coordinator among them, all with the checking build; those that can say something there also behind mounts. All green. Before the last rows and the last change of the tracer, all 275 rows of `test-record` and `test-reuse-during` ran with the checking build, green.
+- **The reason without a key names the compiled file** ("… not made from the sources (Say)").
+- **One verify,** one round on a loaded machine: tracer 8.05 s with the old one, 4.66 s with the new one; 162,972 of 242,598 calls skipped; the logs were the same but for the numbers of processes.
+- **Open:** (1) processor time in pairs, old and new in turn, three rounds, 21 files of all parts, and from that the estimate for all suites: begun, stopped by the coordinator because of the load. Four finished pairs: the tracer took 23 to 27 % less there, less than the goal of 40 %, and one of these files was red once under the old tracer at 150 s, reason not looked at. (2) The checking build over all 1,216 test files: stopped after the first few, none red. (3) The same keys with both tracers. (4) Types and static steps on this branch. (5) Fourteen planted mistakes: they need the user's own yes, which the coordinator has asked for; none is planted.
