@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/lib/record-key.mjs"
   - "scripts/lib/test-record.mjs"
+  - "packages/cli/src/lean/build-lock.ts"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/lib/suite-record.mjs"
   - "scripts/lib/test-variables.mjs"
@@ -55,3 +56,5 @@ Today every variable that is not on a list of exceptions is handed on and is a p
 - [ ] Rows: a stray variable changes no key and reaches no test, alone and in vitest; a listed one does both; a folder of a session in `PATH` changes no key; the line of the suite and of the gate with the name that differs
 - [ ] The scan of the sources is red for a new name in a source
 - [ ] `pnpm check` exits 0
+
+**2026-12-30, a091-successor-2: two additions on the coordinator's order.** (1) `whyNoRecord` compares with the newest record that was made with this machine part and this environment. In main's check of ed19a8663 it said "the machine changed" for 59 files, and only the time zone was another one: runs by hand set `TZ=UTC`. For 61 files (375 s of test time) such a record differs in machine and environment alone. (2) `build-lock.ts` asks `ls -ln`, not `ls -l`: the names of the owners come from the user database, and that connection took the key of `verify-shipped-build` at 22:15.
