@@ -3,7 +3,7 @@ id: T-P6-665
 title: "The name of an instance of a generic record does not double with each level, and two instances never share one"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-29T23:51Z
 size: M
@@ -55,10 +55,10 @@ No wrong result, and no real program is known to show it.
 7. The name of a digest begins with the generic. The digest is SHA-256 of the whole name, all digits. No user can write such a name, and it is the same in every run and on every machine. Where the program holds the name for another type, it is refused (coordinator, 2026-12-30).
 
 ## Acceptance criteria
-- [ ] The measurement of step 1 is in the handoff log
-- [ ] `deep-types-cost.test.ts` has a chain of generic records, for an interface, an alias and a union, and no function goes along each path; 30 levels end
-- [ ] A clash of two names is refused, with a row
-- [ ] None of the 739 programs changes, or each change is named with its reason
+- [x] The measurement of step 1 is in the handoff log
+- [x] `deep-types-cost.test.ts` has a chain of generic records, for an interface, an alias and a union, and no function goes along each path; 30 levels end
+- [x] A clash of two names is refused, with a row
+- [x] None of the 739 programs changes, or each change is named with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -78,3 +78,17 @@ No wrong result, and no real program is known to show it.
 - **Commands:** 32 test files that name instances: 804 of 806; the two red rows were repaired, then the 4 files concerned 88 of 88, and `deep-types-cost` with `instance-names` 9 of 9. Type check of the packages ok. Static steps green on 6df9e48b5; after it only a comment, the CCR and this file changed.
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
 - **Next:** review.
+
+### 2026-12-30T00:36Z · obj-O1-rev-430 · review → done (head 1fcc1bb39)
+- **Did:** read both commits and approved them. Criteria 1 to 4 ticked by me, on the author's measurements and what is below.
+- **Acceptance:** criteria 1 to 4 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **The three questions of the author:** (1) No legitimate program can be refused by the clash check. The name of a short key says the whole key, and two whole keys above the limit share a name only if their SHA-256 digests are equal, so a name that an undone mapping leaves in `sharedNames` always has the whole key that the next mapping gives. No clash found that gets past it: a nested instantiation is asked for before the one that holds it. (2) The replaced `createHash` is restored in `finally` before the next row runs, changes only texts that begin with `ref(` and hold the name of the row, and files of one worker run one after another. (3) See Probes.
+- **Tree:** head 1fcc1bb39, base 035263628.
+- **Probes:** 16 programs of mine, extracted by base and head: chains of 7 to 9 levels, two chains, generic calls, recursive and mutually recursive records, two modules, two modules with one name, unions, long names, literals, options, tuples and maps. With the names of the instantiations numbered, 13 differ in the content hash, three of these also in the digest that a structural record (`RecordAB-…`) makes of names it holds; nothing else differs, and the other three are equal. The longest name goes from 30,713 to 469 characters.
+- **Mutants:** four by me. Killed: the first name is not kept, for a type and for a function; the short key stands for the whole one. Survived: the whole key cut at 512 characters, for the two keys of the clash row differ before that. Not a defect of the code; a row with the difference in the last argument would kill it.
+- **Commands:** on 1fcc1bb39 `deep-types-cost`, `instance-names`, `program-config`, `id-grammar-guard`, `builtin-facts-guard`, `source-rows-guard`: 6 files, 151 tests, green. The static steps of the gate passed (partial run, exit 3).
+- **By the author, not repeated by me:** the 743 programs of `compare-outputs`, `mutation-mono.test.ts` 60 of 60, `verify` of the mixed program, five mutants.
+- **Not run by me:** whole suites; Lean on any of my programs.
+- **Limits:** library types with several arguments still double, T-P6-672.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 1fcc1bb39, and a move of it whose range-diff shows only "=".
