@@ -9,9 +9,12 @@
  * folder that `writes` names is in the key.
  *
  * No answer is kept, and the generator is asked again, when the run
- * - was red (that ends the older answers too), or a file moved, also one that `writes` does not name;
+ * - was red (that ends the older answers too), or a file moved;
+ * - wrote a path that `writes` does not name, also with the same content, and also one that git ignores or that it removed again: no key would see a change of it;
  * - has no key by the rules of the test records: it asked git, the network, the processes of the machine or how busy it is, or read an old build of Lean;
  * - saw a file change that it did not write itself.
+ *
+ * The day is in no key: a generator whose files depend on it would keep an old answer. None is known, and the check behind each generator compares its files all the same.
  *
  * The answers are outside the worktrees, each in a file that is put in place whole, so all worktrees share them and two processes can write at once.
  */
@@ -31,6 +34,8 @@ const PLACE = ["TSL_CHECK_SLOT_HELD", "TSL_HEAVY_TOKEN", "TSL_HEAVY_LIVE_DIR", "
 
 const directoryOf = (env) => recordDirectoryOf("made-record", env)
 const patternsOf = (writes) => writes.map(([pattern]) => pattern)
+/** Is `file` one that `patterns` name, or a folder that they name? */
+const named = (patterns, file) => matchesAny(patterns, file) || matchesAny(patterns, `${file}/`)
 /** The name of the records of a generator: its command and what it may write, so that another row of the table asks again. */
 function nameOf(command, patterns) {
   const script = command.find((word) => /\.(?:mjs|ts)$/.test(word)) ?? command[0]
@@ -131,6 +136,8 @@ export async function runRecorded({ root: given, command, patterns, env = proces
     }
     const read = readLog(readFileSync(log), { root, own: [own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
     if (read.none !== null) return { code, kept: read.none }
+    const stray = read.wrote.find((file) => !named(patterns, file))
+    if (stray !== undefined) return { code, kept: `it wrote ${stray}, which its row does not name` }
     const tree = worktree(root)
     const listed = completeList(root, tree, name, read)
     const written = outputs(root, patterns)
@@ -141,7 +148,7 @@ export async function runRecorded({ root: given, command, patterns, env = proces
     if (stateOf(root, patterns) !== before) return { code, kept: "files moved" }
     if (!(await builtFromSources(root, tree, read.looks, env))) return { code, kept: "it read a build of Lean that is not made from these sources" }
     // What it wrote itself has a new time, and the same content as before.
-    const changed = changedDuring(root, tree, { looks, lists, installed: read.installed, seen: read.seen }, startedAt, (file) => matchesAny(patterns, file) || matchesAny(patterns, `${file}/`))
+    const changed = changedDuring(root, tree, { looks, lists, installed: read.installed, seen: read.seen }, startedAt, (file) => named(patterns, file))
     if (changed !== undefined) return { code, kept: `${changed || "the root"} changed while it ran` }
     writeRecord(directory, { file: name, looks, lists, key, none: null, self: tree.state(name), counts: { skipped: 0 }, startedAt, endedAt: Date.now(), ms: Date.now() - startedAt, root, commit: commitOf(root) })
     return { code, kept: true }

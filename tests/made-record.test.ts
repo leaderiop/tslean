@@ -33,13 +33,22 @@ afterEach(() => rmSync(cache, { recursive: true, force: true }))
 /** Reads `in/a`, through a module, and `in/b` in another process; writes `out/list` without a look at the old one. */
 const GENERATOR = `
 import { execFileSync } from "node:child_process"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { first } from "./helper.mjs"
 if (first === "fails\\n") process.exit(7)
 const second = execFileSync("cat", ["in/b"], { encoding: "utf8" })
 mkdirSync("out", { recursive: true })
-writeFileSync("out/list", first + second)
+if (first === "renames\\n") {
+  writeFileSync("out/.list.new", first + second)
+  renameSync("out/.list.new", "out/list")
+} else writeFileSync("out/list", first + second)
 if (first === "outside\\n") writeFileSync("elsewhere", "1")
+if (first === "ignored\\n") writeFileSync("notes.log", "1")
+if (first === "removed\\n") {
+  writeFileSync("beside", "1")
+  rmSync("beside")
+}
+if (first === "same\\n") writeFileSync("other", "1")
 if (first === "changes\\n") writeFileSync("in/b", second)
 `
 const maker = { check: "c", run: ["node", "generate.mjs"], writes: [["out/", null]] }
@@ -56,7 +65,7 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     put(root, "out/list", "a\nb\n")
     put(root, "node_modules/.pnpm/lock.yaml", "")
     put(root, "packages/.keep", "")
-    put(root, ".gitignore", "node_modules/\n.tmp/\n")
+    put(root, ".gitignore", "node_modules/\n.tmp/\n*.log\n")
     git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "0")
@@ -89,6 +98,13 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     expect(known()).toBe(true)
   })
 
+  it("is kept when it puts its files in place by a rename, which changes the time of their folder", async () => {
+    put(root, "in/a", "renames\n")
+    put(root, "out/list", "renames\nb\n")
+    expect(await run()).toEqual({ code: 0, kept: true })
+    expect(known()).toBe(true)
+  })
+
   it("ends with a file among its outputs that it does not make, and stays with a change of what it does not read", async () => {
     expect((await run()).kept).toBe(true)
     put(root, "other", "2")
@@ -111,7 +127,10 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
 
   it.each([
     ["a file moved", { "out/list": "old\n" }, 0, "files moved"],
-    ["it wrote a file that its row does not name", { "in/a": "outside\n", "out/list": "outside\nb\n" }, 0, "files moved"],
+    ["it wrote a file that its row does not name", { "in/a": "outside\n", "out/list": "outside\nb\n" }, 0, "it wrote elsewhere, which"],
+    ["it wrote such a file with the content that was there", { "in/a": "same\n", "out/list": "same\nb\n" }, 0, "it wrote other, which"],
+    ["it wrote a file that git ignores", { "in/a": "ignored\n", "out/list": "ignored\nb\n" }, 0, "it wrote notes.log, which"],
+    ["it wrote such a file and removed it again", { "in/a": "removed\n", "out/list": "removed\nb\n" }, 0, "it wrote beside, which"],
     ["it was red", { "in/a": "fails\n" }, 7, "it was red"],
     ["an input changed while it ran, to the same content", { "in/a": "changes\n", "out/list": "changes\nb\n" }, 0, "in/b"],
   ])("is not kept when %s", async (_title, files, code, why) => {

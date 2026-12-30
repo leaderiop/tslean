@@ -387,7 +387,8 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
  * whose names count, relative to `root` or absolute; `none` is why there can be no key, or null. `own` are folders that were
  * empty before the run. For the check that nothing changed meanwhile: `installed` are the paths of installed packages, and `seen`
  * says of a path in `root` whether it was found (true), missing (false), or both. `opened` are the files in `root` that were opened or
- * started, not only asked about, and `loading` the numbers of the processes that opened the front end.
+ * started, not only asked about, and `loading` the numbers of the processes that opened the front end. `wrote` are the paths in `root`
+ * that the run made, emptied or moved something to, also those that it removed again, but no build of Lean and no installed package.
  *
  * @param {Buffer} log @param {{ root: string, own?: readonly string[], gitFolders?: readonly string[], tools?: readonly string[] }} where
  */
@@ -401,6 +402,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   const seen = new Map()
   const opened = new Set()
   const loading = new Set()
+  const wrote = new Set()
   const isOwn = (file) => {
     for (let dir = file; ; dir = path.dirname(dir)) {
       if (written.has(dir)) return true
@@ -438,7 +440,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
     if (known || inside === ".git" || inside === ".lake") return
     into.add(inside)
   }
-  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map(), opened: null, loading: null }
+  if ((fields.length - 1) % 4 !== 0) return { looks: [], lists: [], none: NOT_WHOLE, installed: new Set(), seen: new Map(), opened: null, loading: null, wrote: [] }
   for (let i = 0; i + 3 < fields.length; i += 4) {
     const [operation, error, first, second] = fields.slice(i, i + 4)
     if (operation === "p") {
@@ -475,6 +477,11 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       }
       // A file that is moved away is gone at the end, when its state is taken.
       if (operation === "m" && end !== null && isGiven(end) && !existsSync(end)) reasons.add("removes a file it did not write")
+      for (const place of operation === "w" ? [file, end] : [file]) {
+        if (place === null || !under(place, root) || own.some((dir) => under(place, dir))) continue
+        const inside = place.slice(root.length + 1)
+        if (!under(inside, ".lake") && !isInstalled(inside)) wrote.add(inside)
+      }
       if (operation === "w" && !isOwn(file) && end !== null) written.add(end)
       written.add(file)
     } else {
@@ -483,7 +490,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
       if (end !== null) look(end)
     }
   }
-  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen, opened, loading }
+  return { looks: [...looks].sort(compare), lists: [...lists].sort(compare), none: reasons.size === 0 ? null : [...reasons].sort(compare).join("; "), installed, seen, opened, loading, wrote: [...wrote].sort(compare) }
 }
 
 // --- keys -------------------------------------------------------------------
