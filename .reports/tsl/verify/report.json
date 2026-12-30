@@ -653,7 +653,7 @@
         "file": "fixtures/apps/class-service-port.ts",
         "line": 26
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, how often a function calls another one, how often and in which order a function reads what it is given, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -671,7 +671,7 @@
         "file": "fixtures/apps/signature-history.ts",
         "line": 41
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, how often a function calls another one, how often and in which order a function reads what it is given, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -689,7 +689,7 @@
         "file": "fixtures/apps/service-port.ts",
         "line": 49
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, how often a function calls another one, how often and in which order a function reads what it is given, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -707,7 +707,7 @@
         "file": "fixtures/apps/service-port.ts",
         "line": 54
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `record` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `record` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, how often a function calls another one, how often and in which order a function reads what it is given, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -725,7 +725,7 @@
         "file": "fixtures/apps/payment-port.ts",
         "line": 70
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, how often a function calls another one, how often and in which order a function reads what it is given, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -2827,7 +2827,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 56
       },
-      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2845,7 +2845,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 47
       },
-      "statement": "exceedsJsonDepthRec: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "exceedsJsonDepthRec: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2863,7 +2863,7 @@
         "file": "fixtures/apps/json-get-by-path.ts",
         "line": 39
       },
-      "statement": "getByPathAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "getByPathAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2881,7 +2881,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 13
       },
-      "statement": "amountField: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "amountField: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2899,7 +2899,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 47
       },
-      "statement": "auditEntry: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "auditEntry: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2917,7 +2917,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 51
       },
-      "statement": "labelledScores: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "labelledScores: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2935,7 +2935,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 40
       },
-      "statement": "pointLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "pointLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2953,7 +2953,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 43
       },
-      "statement": "pointLineYFirst: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "pointLineYFirst: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2971,7 +2971,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 22
       },
-      "statement": "scoresLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "scoresLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2989,7 +2989,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 16
       },
-      "statement": "settingsLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "settingsLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3151,7 +3151,7 @@
         "file": "fixtures/apps/ledger-service.ts",
         "line": 40
       },
-      "statement": "applyCredit: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "applyCredit: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3169,7 +3169,7 @@
         "file": "fixtures/apps/ledger-service.ts",
         "line": 48
       },
-      "statement": "transfer: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "transfer: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3187,7 +3187,7 @@
         "file": "fixtures/apps/matcher-union.ts",
         "line": 60
       },
-      "statement": "gte: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "gte: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3223,7 +3223,7 @@
         "file": "fixtures/apps/matcher-union.ts",
         "line": 61
       },
-      "statement": "lt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "lt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3241,7 +3241,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 34
       },
-      "statement": "clampDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "clampDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3259,7 +3259,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 31
       },
-      "statement": "isBoundedValue: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "isBoundedValue: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3277,7 +3277,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 43
       },
-      "statement": "isInvalidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "isInvalidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3295,7 +3295,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 29
       },
-      "statement": "isValidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "isValidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3313,7 +3313,7 @@
         "file": "fixtures/apps/payment-port.ts",
         "line": 63
       },
-      "statement": "checkout: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "checkout: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3331,7 +3331,7 @@
         "file": "fixtures/apps/payment-service.ts",
         "line": 52
       },
-      "statement": "makeReceipt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "makeReceipt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3349,7 +3349,7 @@
         "file": "fixtures/apps/policy-trees.ts",
         "line": 23
       },
-      "statement": "evalChain: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalChain: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3367,7 +3367,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 81
       },
-      "statement": "evalAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3385,7 +3385,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 99
       },
-      "statement": "evalAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3421,7 +3421,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 44
       },
-      "statement": "evalMatcher: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalMatcher: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3439,7 +3439,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 116
       },
-      "statement": "evalNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3457,7 +3457,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 72
       },
-      "statement": "runAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "runAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3475,7 +3475,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 91
       },
-      "statement": "runAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "runAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3493,7 +3493,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 58
       },
-      "statement": "runFilter: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "runFilter: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3511,7 +3511,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 108
       },
-      "statement": "runNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "runNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3529,7 +3529,7 @@
         "file": "fixtures/apps/predicate-tree.ts",
         "line": 30
       },
-      "statement": "evalTree: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalTree: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3547,7 +3547,7 @@
         "file": "fixtures/apps/predicate-tree.ts",
         "line": 72
       },
-      "statement": "evalTreeDirect: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "evalTreeDirect: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3601,7 +3601,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 49
       },
-      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3835,7 +3835,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 91
       },
-      "statement": "elementAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "elementAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3853,7 +3853,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 111
       },
-      "statement": "forgotten: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "forgotten: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3871,7 +3871,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 72
       },
-      "statement": "isNumber: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "isNumber: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3889,7 +3889,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 10
       },
-      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3907,7 +3907,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 36
       },
-      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3925,7 +3925,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 15
       },
-      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3943,7 +3943,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 17
       },
-      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3961,7 +3961,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 22
       },
-      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3979,7 +3979,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 27
       },
-      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4015,7 +4015,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 54
       },
-      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4033,7 +4033,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 48
       },
-      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4051,7 +4051,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 45
       },
-      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4069,7 +4069,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 36
       },
-      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4087,7 +4087,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 42
       },
-      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4105,7 +4105,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 57
       },
-      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4123,7 +4123,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 27
       },
-      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4141,7 +4141,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 40
       },
-      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4159,7 +4159,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 52
       },
-      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4177,7 +4177,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 50
       },
-      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4213,7 +4213,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 34
       },
-      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4231,7 +4231,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 38
       },
-      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
+      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, a fraction by its value, and -0 as 0. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for 0 and -0 are equal in it. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4609,6 +4609,16 @@
       "scope": "theorem",
       "source": null,
       "statement": "building the proof library TsLeanProofs runs its code with your rights. Such code can stay behind after the build and change what verify reads, and with it what this report says. The audit looks for such code and does not find all of it. Use only proof libraries you trust, or read their source"
+    },
+    {
+      "decls": [],
+      "id": "b:zeros",
+      "kind": "model-boundary",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": null,
+      "statement": "the Lean model has one zero for 0 and -0 (EL-COMP-006 §2): a theorem that says that two values are equal, or are not, says it as `===` does where one of them is a zero. `Object.is` and `1 / x` tell the two zeros apart in Node"
     },
     {
       "decls": [
@@ -38231,7 +38241,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "342450dbab4cdf1042df790bf2f979daa452783a84b5f597cf8e31e5e877d65e"
+        "tsirHash": "84058248e0dcaa5ffc4a008de26079af01f957391aea2726e20d44f54e143473"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -38327,7 +38337,7 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "9d6b3728b88c6b57df22798912eb80285568fb599121c0a567209b433ddd4f27"
+        "tsirHash": "dfec1a6f2a5f57391be5940b4bb19595cc22d13239451391111619479f873b73"
       },
       {
         "path": "apps/payment-service.ts",
@@ -38399,11 +38409,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "131979952b43bccd25ddfeac505dccc53d36507bee23cebf315008fa8fa51b8a"
+        "tsirHash": "ca9bc8cba567bbb456e56659035ed69bfb0bdb8c726571d2f62851959be41e27"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "3219841d100fb2c2501b12415391b7a5bca865d0ca45aeaf43f6f77bf314f781"
+        "tsirHash": "bda99f486906627295870b22293dd57648b01d83952845523d552bc8c44ccfb8"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -38471,7 +38481,7 @@
       "step": "audit"
     },
     {
-      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2868 declarations ok",
+      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2894 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -38521,7 +38531,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/authorization-service.ts#authorize"
       ],
@@ -38582,7 +38594,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/authorization-service.ts#authorize"
       ],
@@ -38636,7 +38650,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/authorization-service.ts#authorize"
       ],
@@ -38680,7 +38696,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/authorization-service.ts#authorize"
       ],
@@ -39592,7 +39610,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-trees.ts#evalChain"
@@ -39854,7 +39873,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/class-service-port.ts#Directory.findUser",
@@ -39920,7 +39940,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/class-service-port.ts#Directory.findUser",
@@ -40517,7 +40538,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -40584,7 +40606,7 @@
       "line": 642,
       "name": "TsLeanProofs.DecisionFold.allOf_commutes_fails_without_ok_premise",
       "reads": [],
-      "statement": "have l :=\n  some\n    { bound := TsLean.JsNum.frac, key := TsLean.JsString.ofUtf16 \"\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"levelGte\" };\nTsLeanCorpus.Apps.DecisionFold.evalNode\n      (some\n        { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := l, right := none,\n          tag := TsLean.JsString.ofUtf16 \"allOf\" })\n      [] [] (some (TsLean.JsNum.int 0)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral ∧\n  TsLeanCorpus.Apps.DecisionFold.evalNode\n      (some\n        { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := none, right := l,\n          tag := TsLean.JsString.ofUtf16 \"allOf\" })\n      [] [] (some (TsLean.JsNum.int 0)) =\n    pure false",
+      "statement": "have l :=\n  some\n    { bound := TsLean.JsNum.frac TsLean.Fraction.oneHalf, key := TsLean.JsString.ofUtf16 \"\", left := none,\n      right := none, tag := TsLean.JsString.ofUtf16 \"levelGte\" };\nTsLeanCorpus.Apps.DecisionFold.evalNode\n      (some\n        { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := l, right := none,\n          tag := TsLean.JsString.ofUtf16 \"allOf\" })\n      [] [] (some (TsLean.JsNum.int 0)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral ∧\n  TsLeanCorpus.Apps.DecisionFold.evalNode\n      (some\n        { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := none, right := l,\n          tag := TsLean.JsString.ofUtf16 \"allOf\" })\n      [] [] (some (TsLean.JsNum.int 0)) =\n    pure false",
       "status": "PROVEN"
     },
     {
@@ -41552,7 +41574,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -41803,7 +41826,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -41924,7 +41948,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/decision-fold.ts#evalNode"
@@ -42218,7 +42243,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/DecisionFold.lean",
@@ -42252,7 +42279,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/DecisionFold.lean",
@@ -42311,6 +42340,7 @@
       "about": [],
       "assumptions": [],
       "axioms": [
+        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -42334,14 +42364,14 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "a ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), a ≠ TsLean.JsNum.frac v"
         }
       ],
       "kernelChecked": true,
       "line": 102,
       "name": "TsLeanProofs.DecisionFold.ge_refl_true",
       "reads": [],
-      "statement": "∀ {ε : Type} (a : TsLean.JsNum), a ≠ TsLean.JsNum.nan → a ≠ TsLean.JsNum.frac → a.ge a = pure true",
+      "statement": "∀ {ε : Type} (a : TsLean.JsNum),\n  a ≠ TsLean.JsNum.nan → (∀ (v : TsLean.Fraction), a ≠ TsLean.JsNum.frac v) → a.ge a = pure true",
       "status": "PROVEN"
     },
     {
@@ -42432,14 +42462,14 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "b ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), b ≠ TsLean.JsNum.frac v"
         }
       ],
       "kernelChecked": true,
       "line": 352,
       "name": "TsLeanProofs.DecisionFold.level_leaf_boundary_grants",
       "reads": [],
-      "statement": "∀ {ε : Type} (k : TsLean.JsString) (b : TsLean.JsNum),\n  b ≠ TsLean.JsNum.nan →\n    b ≠ TsLean.JsNum.frac →\n      ∀ (l r : Option TsLeanCorpus.Apps.DecisionFold.Record_PNode) (p ro : List TsLean.JsString),\n        TsLeanCorpus.Apps.DecisionFold.evalNode\n            (some { bound := b, key := k, left := l, right := r, tag := TsLean.JsString.ofUtf16 \"levelGte\" }) p ro\n            (some b) =\n          pure true",
+      "statement": "∀ {ε : Type} (k : TsLean.JsString) (b : TsLean.JsNum),\n  b ≠ TsLean.JsNum.nan →\n    (∀ (v : TsLean.Fraction), b ≠ TsLean.JsNum.frac v) →\n      ∀ (l r : Option TsLeanCorpus.Apps.DecisionFold.Record_PNode) (p ro : List TsLean.JsString),\n        TsLeanCorpus.Apps.DecisionFold.evalNode\n            (some { bound := b, key := k, left := l, right := r, tag := TsLean.JsString.ofUtf16 \"levelGte\" }) p ro\n            (some b) =\n          pure true",
       "status": "PROVEN"
     },
     {
@@ -42526,7 +42556,7 @@
       "line": 372,
       "name": "TsLeanProofs.DecisionFold.level_leaf_frac_bound_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (k : TsLean.JsString) (l r : Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)\n  (p ro : List TsLean.JsString) (i : Int),\n  TsLeanCorpus.Apps.DecisionFold.evalNode\n      (some { bound := TsLean.JsNum.frac, key := k, left := l, right := r, tag := TsLean.JsString.ofUtf16 \"levelGte\" })\n      p ro (some (TsLean.JsNum.int i)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (k : TsLean.JsString) (l r : Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)\n  (p ro : List TsLean.JsString) (i : Int),\n  TsLeanCorpus.Apps.DecisionFold.evalNode\n      (some\n        { bound := TsLean.JsNum.frac TsLean.Fraction.oneHalf, key := k, left := l, right := r,\n          tag := TsLean.JsString.ofUtf16 \"levelGte\" })\n      p ro (some (TsLean.JsNum.int i)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -42699,7 +42729,7 @@
       "line": 699,
       "name": "TsLeanProofs.DecisionFold.permission_monotone_fails_without_fault_freedom",
       "reads": [],
-      "statement": "have leafA :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"a\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"permission\" };\nhave bad :=\n  some\n    { bound := TsLean.JsNum.frac, key := TsLean.JsString.ofUtf16 \"\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"levelGte\" };\nhave leafB :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"b\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"permission\" };\nhave allOfAB :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := leafA, right := bad,\n      tag := TsLean.JsString.ofUtf16 \"allOf\" };\nhave tree :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := allOfAB, right := leafB,\n      tag := TsLean.JsString.ofUtf16 \"anyOf\" };\nTsLeanCorpus.Apps.DecisionFold.evalNode tree [TsLean.JsString.ofUtf16 \"b\"] [] (some (TsLean.JsNum.int 0)) = pure true ∧\n  TsLeanCorpus.Apps.DecisionFold.evalNode tree [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"b\"] []\n      (some (TsLean.JsNum.int 0)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "have leafA :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"a\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"permission\" };\nhave bad :=\n  some\n    { bound := TsLean.JsNum.frac TsLean.Fraction.oneHalf, key := TsLean.JsString.ofUtf16 \"\", left := none,\n      right := none, tag := TsLean.JsString.ofUtf16 \"levelGte\" };\nhave leafB :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"b\", left := none, right := none,\n      tag := TsLean.JsString.ofUtf16 \"permission\" };\nhave allOfAB :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := leafA, right := bad,\n      tag := TsLean.JsString.ofUtf16 \"allOf\" };\nhave tree :=\n  some\n    { bound := TsLean.JsNum.int 0, key := TsLean.JsString.ofUtf16 \"\", left := allOfAB, right := leafB,\n      tag := TsLean.JsString.ofUtf16 \"anyOf\" };\nTsLeanCorpus.Apps.DecisionFold.evalNode tree [TsLean.JsString.ofUtf16 \"b\"] [] (some (TsLean.JsNum.int 0)) = pure true ∧\n  TsLeanCorpus.Apps.DecisionFold.evalNode tree [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"b\"] []\n      (some (TsLean.JsNum.int 0)) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -42724,7 +42754,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/DecisionFold.lean",
@@ -42943,7 +42975,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
@@ -42989,7 +43023,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
@@ -43026,7 +43062,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/decisions-fail-closed.ts#resolveAttribute"
       ],
@@ -43626,7 +43664,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/EvaluatorKernels.lean",
@@ -43668,7 +43708,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/EvaluatorKernels.lean",
@@ -44158,7 +44200,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -44200,7 +44243,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead",
@@ -44242,7 +44286,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -44478,7 +44523,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -44532,7 +44578,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -44962,7 +45009,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -45201,7 +45249,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -45316,7 +45365,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -45468,7 +45518,7 @@
       "line": 280,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_frac_reach_refl",
       "reads": [],
-      "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.frac }\n      { path := p, reach := TsLean.JsNum.frac } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.frac TsLean.Fraction.oneHalf }\n      { path := p, reach := TsLean.JsNum.frac TsLean.Fraction.oneHalf } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -45676,14 +45726,14 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "a.reach ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), a.reach ≠ TsLean.JsNum.frac v"
         }
       ],
       "kernelChecked": true,
       "line": 254,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_refl",
       "reads": [],
-      "statement": "∀ {ε : Type} (a : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.reach ≠ TsLean.JsNum.nan →\n    a.reach ≠ TsLean.JsNum.frac →\n      TsLeanCorpus.Apps.FieldPathShape.compareShapes a a = pure (TsLean.JsString.ofUtf16 \"Equal\")",
+      "statement": "∀ {ε : Type} (a : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.reach ≠ TsLean.JsNum.nan →\n    (∀ (v : TsLean.Fraction), a.reach ≠ TsLean.JsNum.frac v) →\n      TsLeanCorpus.Apps.FieldPathShape.compareShapes a a = pure (TsLean.JsString.ofUtf16 \"Equal\")",
       "status": "PROVEN"
     },
     {
@@ -46035,7 +46085,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
@@ -46431,7 +46483,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#parseFieldPath",
@@ -46492,7 +46545,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/field-path-shape.ts#parseFieldPath",
@@ -46684,7 +46738,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/GroupByHead.lean",
@@ -46803,7 +46859,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/group-by-head.ts#groupByHead"
@@ -46844,7 +46901,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/group-by-head.ts#groupByHead"
@@ -46885,7 +46943,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/group-by-head.ts#groupByHead"
@@ -47448,7 +47507,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47499,7 +47560,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47542,7 +47605,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47966,7 +48031,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48080,7 +48147,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -48136,7 +48204,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48246,7 +48316,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48420,7 +48492,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48455,7 +48529,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48506,7 +48582,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48544,7 +48622,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48596,7 +48676,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48659,7 +48741,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48698,7 +48782,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48737,7 +48823,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48758,7 +48846,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48788,7 +48878,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48831,7 +48923,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48926,7 +49020,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48991,7 +49087,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -49103,7 +49201,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -49147,7 +49247,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -49204,7 +49306,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
@@ -49300,7 +49403,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49351,7 +49455,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49411,7 +49516,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenAll",
@@ -49535,7 +49641,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenAll",
@@ -49628,7 +49735,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49678,7 +49786,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49723,7 +49832,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49801,7 +49911,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49855,7 +49966,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49933,7 +50045,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -49978,7 +50091,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#flattenPermissions",
@@ -50057,7 +50171,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50077,7 +50193,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50146,7 +50264,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50190,7 +50310,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50225,7 +50347,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50255,7 +50379,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeRoleNames.lean",
@@ -50305,7 +50431,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -50382,7 +50509,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -50502,7 +50630,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -50545,7 +50674,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -50620,7 +50750,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/iterative-role-names.ts#roleNames"
@@ -50790,9 +50921,12 @@
       "about": [],
       "assumptions": [],
       "axioms": [
+        "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -50805,7 +50939,7 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "d ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), d ≠ TsLean.JsNum.frac v"
         },
         {
           "binder": "h",
@@ -50820,7 +50954,7 @@
       "line": 72,
       "name": "TsLeanProofs.JsonDepthGuard.add_one_ne_frac",
       "reads": [],
-      "statement": "∀ {ε : Type} (d d' : TsLean.JsNum),\n  d ≠ TsLean.JsNum.frac → d.add (TsLean.JsNum.int 1) = pure d' → d' ≠ TsLean.JsNum.frac",
+      "statement": "∀ {ε : Type} (d d' : TsLean.JsNum),\n  (∀ (v : TsLean.Fraction), d ≠ TsLean.JsNum.frac v) →\n    d.add (TsLean.JsNum.int 1) = pure d' → ∀ (v : TsLean.Fraction), d' ≠ TsLean.JsNum.frac v",
       "status": "PROVEN"
     },
     {
@@ -51705,14 +51839,14 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "TsLean.JsNum.frac.le m = pure true"
+          "type": "(TsLean.JsNum.frac f).le m = pure true"
         }
       ],
       "kernelChecked": true,
       "line": 84,
       "name": "TsLeanProofs.JsonDepthGuard.frac_le_true",
       "reads": [],
-      "statement": "∀ {ε : Type} (m : TsLean.JsNum), TsLean.JsNum.frac.le m = pure true → m = TsLean.JsNum.posInf",
+      "statement": "∀ {ε : Type} (f : TsLean.Fraction) (m : TsLean.JsNum), (TsLean.JsNum.frac f).le m = pure true → m = TsLean.JsNum.posInf",
       "status": "PROVEN"
     },
     {
@@ -51801,7 +51935,7 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "a ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), a ≠ TsLean.JsNum.frac v"
         },
         {
           "binder": "hb",
@@ -51809,14 +51943,14 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "b ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), b ≠ TsLean.JsNum.frac v"
         }
       ],
       "kernelChecked": true,
       "line": 67,
       "name": "TsLeanProofs.JsonDepthGuard.lt_ok",
       "reads": [],
-      "statement": "∀ {ε : Type} (a b : TsLean.JsNum), a ≠ TsLean.JsNum.frac → b ≠ TsLean.JsNum.frac → ∃ x, a.lt b = pure x",
+      "statement": "∀ {ε : Type} (a b : TsLean.JsNum),\n  (∀ (v : TsLean.Fraction), a ≠ TsLean.JsNum.frac v) →\n    (∀ (v : TsLean.Fraction), b ≠ TsLean.JsNum.frac v) → ∃ x, a.lt b = pure x",
       "status": "PROVEN"
     },
     {
@@ -51898,7 +52032,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
@@ -51971,7 +52106,7 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "m1 ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), m1 ≠ TsLean.JsNum.frac v"
         },
         {
           "binder": "hle",
@@ -51987,7 +52122,7 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "d ≠ TsLean.JsNum.frac"
+          "type": "∀ (v : TsLean.Fraction), d ≠ TsLean.JsNum.frac v"
         },
         {
           "binder": "a",
@@ -52002,7 +52137,7 @@
       "line": 300,
       "name": "TsLeanProofs.JsonDepthGuard.rec_mono_core",
       "reads": [],
-      "statement": "∀ {ε : Type} (m1 m2 : TsLean.JsNum),\n  m1 ≠ TsLean.JsNum.frac →\n    m1.le m2 = pure true →\n      ∀ (v : TsLean.Unknown) (d : TsLean.JsNum),\n        d ≠ TsLean.JsNum.frac →\n          ∀ (b : Bool),\n            TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure b →\n              ∃ b', TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure b' ∧ (b = true → b' = true)",
+      "statement": "∀ {ε : Type} (m1 m2 : TsLean.JsNum),\n  (∀ (v : TsLean.Fraction), m1 ≠ TsLean.JsNum.frac v) →\n    m1.le m2 = pure true →\n      ∀ (v : TsLean.Unknown) (d : TsLean.JsNum),\n        (∀ (v : TsLean.Fraction), d ≠ TsLean.JsNum.frac v) →\n          ∀ (b : Bool),\n            TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m2 d = pure b →\n              ∃ b', TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec v m1 d = pure b' ∧ (b = true → b' = true)",
       "status": "PROVEN"
     },
     {
@@ -52156,7 +52291,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -52186,7 +52323,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -52285,7 +52424,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonDepthGuard.lean",
@@ -52315,7 +52456,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52430,7 +52573,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -52484,7 +52628,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -52748,7 +52893,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -52811,7 +52957,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -52969,7 +53116,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -53032,7 +53180,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt"
@@ -53132,7 +53281,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -53227,7 +53377,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -53329,7 +53480,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -54009,7 +54161,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -54259,7 +54413,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -54438,7 +54594,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -54544,7 +54702,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -54684,7 +54844,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
@@ -55120,7 +55282,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -55383,7 +55546,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -55680,7 +55844,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -55743,7 +55908,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -55805,7 +55971,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56070,7 +56237,7 @@
       "line": 523,
       "name": "TsLeanProofs.LabelLattice.frac_level_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (cs : List TsLean.JsString),\n  TsLean.run\n      (TsLeanCorpus.Apps.LabelLattice.labelDominates { compartments := cs, level := TsLean.JsNum.frac }\n        { compartments := cs, level := TsLean.JsNum.frac }) =\n    some (Except.error (TsLean.JsFault.model TsLean.ModelError.nonIntegral))",
+      "statement": "∀ {ε : Type} (cs : List TsLean.JsString),\n  TsLean.run\n      (TsLeanCorpus.Apps.LabelLattice.labelDominates\n        { compartments := cs, level := TsLean.JsNum.frac TsLean.Fraction.oneHalf }\n        { compartments := cs, level := TsLean.JsNum.frac TsLean.Fraction.oneHalf }) =\n    some (Except.error (TsLean.JsFault.model TsLean.ModelError.nonIntegral))",
       "status": "PROVEN"
     },
     {
@@ -56120,7 +56287,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56213,7 +56381,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#joinLabel"
@@ -56275,7 +56444,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56340,7 +56510,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56403,7 +56574,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56466,7 +56638,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56544,7 +56717,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56644,7 +56818,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56729,7 +56904,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#meetLabel"
@@ -56790,7 +56966,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -56939,7 +57116,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -57019,7 +57197,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -57304,7 +57483,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/label-lattice.ts#compareLabels",
@@ -57347,7 +57527,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57397,7 +57579,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57458,7 +57641,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57521,7 +57705,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57556,7 +57742,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57597,7 +57785,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57660,7 +57849,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57711,7 +57902,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57755,7 +57948,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -57805,7 +58000,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57866,7 +58062,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57935,7 +58132,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit"
@@ -57990,7 +58188,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58062,7 +58262,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58096,7 +58298,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58144,7 +58348,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#lookupBalance"
@@ -58188,7 +58393,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58232,7 +58439,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58277,7 +58486,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -58369,7 +58579,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -58409,7 +58620,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LedgerAccounting.lean",
@@ -58691,7 +58904,7 @@
       "line": 286,
       "name": "TsLeanProofs.MatcherEval.eval_gte_frac_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (v : Int),\n  TsLeanCorpus.Apps.MatcherEval.evaluateMExpr\n      (some { bound := TsLean.JsNum.frac, inner := none, tag := TsLean.JsString.ofUtf16 \"gte\" }) [TsLean.JsNum.int v] =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (v : Int) (f : TsLean.Fraction),\n  TsLeanCorpus.Apps.MatcherEval.evaluateMExpr\n      (some { bound := TsLean.JsNum.frac f, inner := none, tag := TsLean.JsString.ofUtf16 \"gte\" })\n      [TsLean.JsNum.int v] =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -59424,7 +59637,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherEval.lean",
@@ -60395,7 +60610,9 @@
         "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/matcher-union.ts#eq"
       ],
@@ -60434,7 +60651,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/matcher-union.ts#everyMatch"
       ],
@@ -60694,7 +60913,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/matcher-union.ts#fieldMatch"
       ],
@@ -60734,7 +60955,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/matcher-union.ts#gte"
       ],
@@ -61081,7 +61304,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#eq",
@@ -61128,7 +61352,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#everyMatch",
@@ -61176,7 +61401,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -61222,7 +61448,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#fieldMatch",
@@ -61269,7 +61496,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -61313,7 +61541,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -61384,7 +61613,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth",
@@ -61432,7 +61662,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/matcher-union.ts#matcherDepth"
@@ -61455,7 +61686,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
@@ -61787,7 +62020,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/matcher-union.ts#someMatch"
       ],
@@ -61865,7 +62100,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/number-guard-erasure.ts#clampDepth"
       ],
@@ -61904,7 +62141,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/number-guard-erasure.ts#clampDepth"
       ],
@@ -61952,7 +62191,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/number-guard-erasure.ts#clampDepth"
       ],
@@ -61991,7 +62232,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/number-guard-erasure.ts#clampDepth"
       ],
@@ -62056,7 +62299,7 @@
       "line": 144,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_frac_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (b : Int),\n  TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue TsLean.JsNum.frac (TsLean.JsNum.int b) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (b : Int) (f : TsLean.Fraction),\n  TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue (TsLean.JsNum.frac f) (TsLean.JsNum.int b) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -62279,7 +62522,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isInvalidPermits"
@@ -62409,7 +62653,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/number-guard-erasure.ts#isValidPermits"
@@ -62466,7 +62711,7 @@
       "line": 76,
       "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_frac",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLean.JsNum.frac.gt (TsLean.JsNum.int 0) = TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.frac = pure false",
+      "statement": "∀ {ε : Type} (f : TsLean.Fraction),\n  (TsLean.JsNum.frac f).gt (TsLean.JsNum.int 0) = TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.frac f) = pure false",
       "status": "PROVEN"
     },
     {
@@ -62778,7 +63023,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -62839,7 +63085,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -62900,7 +63147,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-service.ts#findReceipt",
@@ -62962,7 +63210,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -63026,7 +63275,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -63096,7 +63346,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -63151,7 +63402,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -63229,7 +63481,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/payment-port.ts#checkout",
@@ -63251,7 +63504,9 @@
       "about": [],
       "assumptions": [],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/PaymentPort.lean",
@@ -63400,7 +63655,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/PaymentPort.lean",
@@ -65912,7 +66169,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey"
@@ -65996,7 +66254,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66040,7 +66299,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66084,7 +66344,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66128,7 +66389,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66172,7 +66434,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66216,7 +66479,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#fieldsKey",
@@ -66269,7 +66533,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey",
@@ -66314,7 +66579,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey",
@@ -66359,7 +66625,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey",
@@ -66404,7 +66671,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey",
@@ -66494,7 +66762,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/policy-relationship-signature.ts#depthKey",
@@ -67245,7 +67514,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/predicate-agreement.ts#compileLeaf"
       ],
@@ -67645,7 +67916,7 @@
       "line": 171,
       "name": "TsLeanProofs.PredicateAgreement.explainCompare_frac_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (op : TsLean.JsString),\n  TsLeanCorpus.Apps.PredicateAgreement.explainCompare { bound := TsLean.JsNum.frac, op := op } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (op : TsLean.JsString),\n  TsLeanCorpus.Apps.PredicateAgreement.explainCompare { bound := TsLean.JsNum.frac TsLean.Fraction.oneHalf, op := op } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -68370,7 +68641,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -68459,7 +68731,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -68513,7 +68786,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -68602,7 +68876,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -68616,7 +68891,7 @@
       "line": 833,
       "name": "TsLeanProofs.PredicateTree.evalDirect_or_fault_witness",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n        (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n          [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt])\n        TsLean.JsNum.frac =\n      TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    ¬(TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n            (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n              [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt])\n            TsLean.JsNum.frac =\n          pure true ↔\n        ∃ c,\n          c ∈ [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt] ∧\n            TsLeanCorpus.Apps.PredicateTree.evalTreeDirect c TsLean.JsNum.frac = pure true)",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n        (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n          [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt])\n        (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n      TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    ¬(TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n            (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n              [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt])\n            (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n          pure true ↔\n        ∃ c,\n          c ∈ [TsLeanProofs.PredicateTree.faulty, TsLeanProofs.PredicateTree.tt] ∧\n            TsLeanCorpus.Apps.PredicateTree.evalTreeDirect c (TsLean.JsNum.frac TsLean.Fraction.oneHalf) = pure true)",
       "status": "PROVEN"
     },
     {
@@ -68647,7 +68922,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -68758,7 +69034,7 @@
       "line": 825,
       "name": "TsLeanProofs.PredicateTree.evalDirect_or_short_circuit_witness",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n      (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n        [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n      TsLean.JsNum.frac =\n    pure true",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect\n      (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n        [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n      (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n    pure true",
       "status": "PROVEN"
     },
     {
@@ -68789,7 +69065,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
@@ -70275,7 +70552,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -70452,7 +70730,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -70550,7 +70829,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -70595,7 +70875,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -70609,7 +70890,7 @@
       "line": 805,
       "name": "TsLeanProofs.PredicateTree.eval_or_eager_fault_witness",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTree\n        (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n          [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n        TsLean.JsNum.frac =\n      TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    ¬(TsLeanCorpus.Apps.PredicateTree.evalTree\n            (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n              [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n            TsLean.JsNum.frac =\n          pure true ↔\n        ∃ c,\n          c ∈ [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty] ∧\n            TsLeanCorpus.Apps.PredicateTree.evalTree c TsLean.JsNum.frac = pure true)",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTree\n        (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n          [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n        (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n      TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    ¬(TsLeanCorpus.Apps.PredicateTree.evalTree\n            (TsLeanProofs.PredicateTree.node \"or\" \"\" (TsLean.JsNum.int 0)\n              [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty])\n            (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n          pure true ↔\n        ∃ c,\n          c ∈ [TsLeanProofs.PredicateTree.tt, TsLeanProofs.PredicateTree.faulty] ∧\n            TsLeanCorpus.Apps.PredicateTree.evalTree c (TsLean.JsNum.frac TsLean.Fraction.oneHalf) = pure true)",
       "status": "PROVEN"
     },
     {
@@ -70640,7 +70921,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -70738,7 +71020,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -71198,7 +71481,7 @@
       "line": 799,
       "name": "TsLeanProofs.PredicateTree.faultyDirect_faults",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect TsLeanProofs.PredicateTree.faulty TsLean.JsNum.frac =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTreeDirect TsLeanProofs.PredicateTree.faulty\n      (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -71243,7 +71526,7 @@
       "line": 795,
       "name": "TsLeanProofs.PredicateTree.faulty_faults",
       "reads": [],
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTree TsLeanProofs.PredicateTree.faulty TsLean.JsNum.frac =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.PredicateTree.evalTree TsLeanProofs.PredicateTree.faulty\n      (TsLean.JsNum.frac TsLean.Fraction.oneHalf) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -71405,7 +71688,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/predicate-tree.ts#evalTree"
@@ -71444,7 +71728,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/PredicateTree.lean",
@@ -71695,7 +71981,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/record-unknown-widening.ts#resourceIdentity"
       ],
@@ -71731,7 +72019,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/record-unknown-widening.ts#stamp"
       ],
@@ -71803,7 +72093,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/record-unknown-widening.ts#stamp"
       ],
@@ -71839,7 +72131,9 @@
         "c:callers"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [
         "v:apps/record-unknown-widening.ts#stamp"
       ],
@@ -73409,7 +73703,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/rule-policy-mutual.ts#ruleCount",
@@ -73457,7 +73752,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/rule-policy-mutual.ts#ruleCount"
@@ -73500,7 +73796,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/rule-policy-mutual.ts#hasRole",
@@ -73545,7 +73842,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/rule-policy-mutual.ts#ruleCount",
@@ -74143,7 +74441,7 @@
       "line": 99,
       "name": "TsLeanProofs.SchemaStructWidening.describeSignature_frac_faults",
       "reads": [],
-      "statement": "∀ {ε : Type} (signerId meaning : TsLean.JsString) (signerRole : Option TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaStructWidening.describeSignature\n      { meaning := meaning, signedAt := TsLean.JsNum.frac, signerId := signerId, signerRole := signerRole } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (signerId meaning : TsLean.JsString) (signerRole : Option TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaStructWidening.describeSignature\n      { meaning := meaning, signedAt := TsLean.JsNum.frac TsLean.Fraction.oneHalf, signerId := signerId,\n        signerRole := signerRole } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -74408,7 +74706,9 @@
         "a:unread-code.debugger"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -74974,7 +75274,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -75014,7 +75316,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75256,7 +75559,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -75298,7 +75603,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -75339,7 +75646,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75403,7 +75711,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75465,7 +75774,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#join"
@@ -75524,7 +75834,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#join"
@@ -75540,7 +75851,7 @@
           "externals": [],
           "kind": "premise",
           "register": null,
-          "type": "a.level = TsLean.JsNum.frac"
+          "type": "a.level = TsLean.JsNum.frac TsLean.Fraction.oneHalf"
         },
         {
           "binder": "hb",
@@ -75555,7 +75866,7 @@
       "line": 311,
       "name": "TsLeanProofs.SecurityLabel.join_frac_level_fails",
       "reads": [],
-      "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (j : Int),\n  a.level = TsLean.JsNum.frac →\n    b.level = TsLean.JsNum.int j →\n      TsLeanCorpus.Apps.SecurityLabel.join a b = TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (j : Int),\n  a.level = TsLean.JsNum.frac TsLean.Fraction.oneHalf →\n    b.level = TsLean.JsNum.int j →\n      TsLeanCorpus.Apps.SecurityLabel.join a b = TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -75725,7 +76036,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75787,7 +76099,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75821,7 +76134,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -75860,7 +76175,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#meet"
@@ -75921,7 +76237,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -75985,7 +76302,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/security-label.ts#compareLabels",
@@ -76029,7 +76347,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -76049,7 +76369,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
@@ -76176,7 +76498,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/service-port.ts#activate"
@@ -76243,7 +76566,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/service-port.ts#activate"
@@ -76293,7 +76617,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/service-port.ts#activate"
@@ -76343,7 +76668,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/service-port.ts#activate"
@@ -76478,7 +76804,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/ServicePort.lean",
@@ -76567,7 +76895,9 @@
       "about": [],
       "assumptions": [],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/ServicePort.lean",
@@ -76655,7 +76985,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
@@ -76716,7 +77047,8 @@
       ],
       "axioms": [],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
@@ -79069,7 +79401,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79129,7 +79462,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79189,7 +79523,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79281,7 +79616,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79332,7 +79668,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79392,7 +79729,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "zeros"
       ],
       "callers": [
         "v:apps/ledger-service.ts#applyCredit",
@@ -79459,7 +79797,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -79533,7 +79873,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -79554,7 +79896,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -79575,7 +79919,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -79616,7 +79962,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -79922,7 +80270,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "zeros"
       ],
       "callers": [
         "v:apps/visible-fields.ts#unionFields"
@@ -80287,7 +80636,9 @@
         "a:unread-code.debugger"
       ],
       "axioms": [],
-      "boundaries": [],
+      "boundaries": [
+        "zeros"
+      ],
       "callers": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VoidAndReturnRecord.lean",
