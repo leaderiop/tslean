@@ -3,7 +3,7 @@ id: T-P6-692
 title: "A write to a built-in object under a key whose type is a type parameter is assumed away, not refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -68,3 +68,19 @@ Two more of the kind, found in the search over every place that asks for the typ
 - Deviations: none
 - Open: T-P6-695, a key whose type is a claimed number: it stays an assumption. The comparison of the 758 programs was not repeated on this base nor after the last commit, which changes two conditions and rows; the recordings were. Whole suites not run.
 - Next: T-P6-568 lies under it; both land in one round.
+
+### 2026-12-30T14:29Z · obj-O1-rev-430 · review → done (head f69a61a39)
+- **Did:** review of e8597ea1f, e3b43c70f, f63d64db5 and bee7e5951 on fe31b63da, approved. The first two were read on their older base (range-diff "=").
+- **The two conditions that went:** a part whose name is unknown now counts as any name, which refuses more; under `Symbol.species` only constructors have an instance side, and `isConstructor` holds for any object.
+- **Acceptance:** the first two criteria hold. Whole suites: in the gate.
+- **Tree:** f69a61a39, worktree /home/yopu/Project/Perso/tsl-O1-rev-430.
+- **Probes, 56 programs of my own, run in Node and through the front end on this head:**
+  - 35 meant to change a built-in through a key with a false type (by `never`, a claimed literal, `Symbol.species`, an inherited member, a destructuring, `Reflect.set`, `Object.assign`). 33 change one in Node: each is refused, or named as an assumption where the source shows no object or the key claims to be a number. One is ill-typed, one changes nothing.
+  - 21 harmless ones, such as `Math[k](x)` with `"floor" | "ceil"`: the same answers as before the change.
+- **Commands:** `changed-built-in`, `changed-built-in-table`, `program-config`, `same-node-guard`, `source-rows-guard`, `builtin-facts-guard`, `vitest-projects`, `import-layers`: 1508 passed; the four `lower-panic` files: 565 passed.
+- **By the author, not repeated by me:** the 13 mutants, `record-tsir --check`, the static steps, the 758 programs (on the older base, before bee7e5951).
+- **Not run by me:** `pnpm check`, whole suites, mutants.
+- **Limits:** the author's: a key that claims to be a number stays an assumption (T-P6-695).
+- **Correction elsewhere:** one sentence of my entry in T-P6-677 was wrong and is put right in the same commit.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** f69a61a39, and a move of it whose `git range-diff` shows only equal patches.
