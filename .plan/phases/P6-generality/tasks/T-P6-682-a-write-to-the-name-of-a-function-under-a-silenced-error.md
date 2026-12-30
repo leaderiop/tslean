@@ -3,9 +3,9 @@ id: T-P6-682
 title: "A write to the name of a function or an import under a silenced error gives a false PROVEN"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O9
+claimed_at: 2026-12-30T01:37Z
 size: S
 priority: critical-path
 depends_on: [T-P6-679]
@@ -62,3 +62,8 @@ The list is one of programs tried, not of all errors that TypeScript has.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T01:37Z · obj-O9 · todo → in-progress
+- Branch `tsl/T-P6-682` on `tsl/T-P6-679` (a67099445). Reviewer: a16a6959638695214.
+- The coordinator's rule, which replaces instruction 1: a name is constant for its readers only if no write to it is anywhere in the program, whatever it was declared as. A write is any target of an assignment, also in code that is refused, unread or not extracted, and under a silenced error. A reader of a written name gets what a reader of a `let` gets. The constant may stay where the write is proven to throw always, before a reader can see another value.
+- Instructions 2 and 3 become a task of their own if they do not fall out of the rule.
