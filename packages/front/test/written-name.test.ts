@@ -117,6 +117,8 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "by the text of `eval` that calls with a template": row("1", `${G}export const w = (): void => { eval("Function\`g\\\\x3d h\`\`\`") }${F}g()`),
   "by a text of `eval` that is no literal": row("2", `${G}const e: string = "g = () => 2"\nexport const w = (): void => { eval(e) }${F}g()`),
   "by a text of `eval` with a second argument": row("2", `${G}export const w = (): void => { (eval as any)("g = () => 2", 0) }${F}g()`),
+  // JavaScript ignores the second argument. More is refused here than must be.
+  "by a text of `eval` that only reads, with a second argument": row("1", `${G}export const w = (): void => { (eval as any)("g", 0) }${F}g()`),
   "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),
 }
 /** A name that the function itself declares: the refusal is at its declaration. */
