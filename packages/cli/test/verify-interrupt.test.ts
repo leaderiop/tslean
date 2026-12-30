@@ -138,7 +138,7 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
 
   it("a theorem introspection (lake env lean) that outlives --lake-timeout is an introspection failure, not a crash: exit 1, a valid report, the theorems step says why; every lake it started is gone", async () => {
     // The same bound holds for the fake build, which has to pass first.
-    const { r, seconds, out, pids } = await outlived(elaborateHangingLake, [], (r, _, seconds) => r.stdout.includes(`lake build TsLeanProject timed out after ${seconds}s`))
+    const { r, seconds, out, pids } = await outlived(elaborateHangingLake, [], (r, pids, seconds) => r.stdout.includes(`lake build TsLeanProject timed out after ${seconds}s`) || pidsOf(pids).length < 2)
     expect(r.code, r.stdout).toBe(1)
     const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect(validateReport(report)).toEqual([])
