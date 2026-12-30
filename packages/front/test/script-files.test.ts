@@ -255,19 +255,17 @@ describe("a file without import and export is taken as a module of its own", () 
   })
   it.each<[string, string]>([
     ["nothing else", "export const y: number = 1\n"],
-    ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
-    ["`console`, a label, `undefined` and a name of the language", "export function y(xs: readonly number[]): number | undefined { out: for (const x of xs) { if (x > 1) break out }\nconsole.log(Math.max(1, 2))\n;(console).log(1)\nreturn undefined }\n"],
+    ["a label, `undefined` and names of the language", "export function y(xs: readonly number[]): number | undefined { out: for (const x of xs) { if (x > 1) break out }\nif (xs.length > 1) return Math.max(xs[0]!, 2)\nreturn undefined }\n"],
+    ["patterns on objects of its own", "interface P { readonly a: number; readonly b?: { readonly c: string } }\nexport const y = ({ a, b }: P): number => { const { c: d } = b ?? { c: \"x\" }; const [e] = [a] as const; return e + d.length }\n"],
+    ["a key that is one of two", 'export function h(e: { a: number; b: number }, k: "a" | "b"): void { void e[k] }\n'],
+    ["keys that are known", 'export const y = (o: { readonly a: number }): number => { const k = "a"; return o["a"] + o[k] }\n'],
+    ["a class, an enum and an object by its name alone", 'enum E { A, B }\nclass C { #v: number = 1\nget v(): number { return this.#v } }\nclass D extends C {}\nexport const y = (): number => { const v = new D().v; const o = { v }; return o.v + E.A }\n'],
     ["a write to an object from outside, by another name", "export const y = (o: { a: number }): void => { o.a = 2 }\n"],
     ["the same under a key", 'export const y = (o: { a: number }): void => { o["a"] = 2 }\n'],
-    ["a dictionary and patterns on objects of its own", 'export const y = (o: Record<string, number>): number => { const { a } = { a: 1 }; let b: number; ({ b } = { b: 1 }); return (o["b"] ?? 0) + a + b }\n'],
     ["a function of the module that is called on an object", "export function y(this: { v: number }): void { this.v = 2 }\n"],
-    ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
-    ["a read of `globalThis` in brackets", "export const y = (): number => (globalThis!).Math.abs(1)\n"],
     ["`declare global`", "declare global { interface Mine { readonly a: number } }\nexport const y = (): number => 1\n"],
     ["the member `global` of a regular expression", "export const y = (): boolean => /a/g.global\n"],
     ["a name `self` of its own", "export const y = (self: { a: number }): void => { self.a = 2 }\n"],
-    ["a key and a member with the name `eval`", "export const y = (h: { eval(s: string): void }): unknown => ({ eval: 1, self: 2, Function: 3 })\n"],
-    ["`Function` as a type", "export const y = (h: Function): Function => h\n"],
     ["`this` of a class and of a function", "export class Y { v: number = 1\nset(): void { this.v = 2 } }\nexport const y = { v: 1, set(): void { this.v = 2 } }\n"],
   ])("is not said for one such file beside a module with %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text })).toEqual({})
@@ -281,6 +279,21 @@ describe("a file without import and export is taken as a module of its own", () 
     ["the same under a key", 'export const y = (o: { g: number }): void => { o["g"] = 2 }\n'],
     ["a key that is only a name", "export const y = (o: Record<string, number>, a: string): void => { o[a] = 2 }\n"],
     ["a class of the page is extended", "export class Y extends EventTarget {}\n"],
+    ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
+    ["a dictionary and patterns on objects of its own", 'export const y = (o: Record<string, number>): number => { const { a } = { a: 1 }; let b: number; ({ b } = { b: 1 }); return (o["b"] ?? 0) + a + b }\n'],
+    ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
+    ["a key and a member with the name `eval`", "export const y = (h: { eval(s: string): void }): unknown => ({ eval: 1, self: 2, Function: 3 })\n"],
+    ["`Function` as a type", "export const y = (h: Function): Function => h\n"],
+    ["a type of the page is named", "export const y = (of: typeof document, from: Window): number => 1\n"],
+    ["a member of `console` is read", "export const y = (): void => { console.log(1) }\n"],
+    ["a type parameter", "export const y = <T>(x: T): T => x\n"],
+    ["the type `unknown`", "export const y = (x: unknown): boolean => x === 1\n"],
+    ["the type `object`", "export const y = (x: object): number => 1\n"],
+    ["the rest of an object", "export const y = ({ a, ...rest }: { a: number; b: number }): number => rest.b\n"],
+    ["a pattern that is assigned", "export const y = (o: { a: number }): number => { let a: number; ({ a } = o); return a }\n"],
+    ["a key that is any text", "export const y = (o: Record<string, number>, k: string): number => o[k] ?? 0\n"],
+    ["`Reflect`", 'export const y = (o: { a: number }): boolean => Reflect.has(o, "a")\n'],
+    ["a constructor is read", "export const y = (o: { a: number }): boolean => o.constructor === Object\n"],
     ["`console` is handed on", "export const y: unknown = [console]\n"],
   ])("is said where nothing shows that the use is harmless: %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
@@ -323,8 +336,61 @@ describe("a file without import and export is taken as a module of its own", () 
     const page = pageOf({ "a.ts": SCRIPT, "b.ts": `${files["b.ts"].replace("export ", "")}h(${/^[^:]*: (?:Document|Mine|T$|Missing)/.test(parameter) ? "document" : "{ view: window, ownerDocument: document, d: document }"} as any)\n` })
     expect(page).toBe(2)
   })
-  it("is not said where a name of the page is only in a type", async () => {
-    expect(await entries({ "a.ts": SCRIPT, "b.ts": "export const y = (of: typeof document, from: Window): number => 1\n" }, { lib: ["esnext", "dom"] })).toEqual({})
+  it.each<[string, string, string]>([
+    ["a key of two texts", 'export function h(e: Document, k: "write" | "writeln"): void { e[k]("<script>g = () => 2</script>") }', 'h(document, "write")'],
+    ["a key of the document", 'export function h(e: Document, k: keyof Document): void { (e[k] as (t: string) => void)("<script>g = () => 2</script>") }', 'h(document, "write")'],
+    ["a generic key", 'export function h<K extends keyof Document>(e: Document, k: K): void { (e[k] as unknown as (t: string) => void)("<script>g = () => 2</script>") }', 'h(document, "write")'],
+    ["a pattern under a key of two texts", 'export function h(e: Document, k: "write" | "writeln"): void { const { [k]: w } = e; w("<script>g = () => 2</script>") }', 'h(document, "write")'],
+    ["an assigned pattern with a default inside another one", 'export function h(e: { d?: Document }): void { let w: (t: string) => void; ({ d: { write: w } = { write: (_t: string): void => {} } } = e); w("<script>g = () => 2</script>") }', "h({ d: document })"],
+    ["an assigned pattern with a default in a list", 'export function h(e: readonly [Document?]): void { let w: (t: string) => void; [{ write: w } = { write: (_t: string): void => {} }] = e; w("<script>g = () => 2</script>") }', "h([document])"],
+    ["a declared pattern with a default", 'export function h(e: { d?: Document }): void { const { d: { write: w } = { write: (_t: string): void => {} } } = e; w("<script>g = () => 2</script>") }', "h({ d: document })"],
+    ["the pattern of a loop", 'export function h(e: readonly Document[]): void { let w: (t: string) => void = () => {}; for ({ write: w } of e) w("<script>g = () => 2</script>") }', "h([document])"],
+    ["`Pick`", 'export function h(e: Pick<Document, "write">): void { e.write("<script>g = () => 2</script>") }', "h(document)"],
+    ["`Omit`", 'export function h(e: Omit<Document, "close">): void { e.write("<script>g = () => 2</script>") }', "h(document)"],
+    ["`eval` of a window", 'export function h(w: Window & typeof globalThis): void { w.eval("g = () => 2") }', "h(globalThis)"],
+    ["`eval` by a pattern", 'export function h(w: Window & typeof globalThis): void { const { eval: r } = w; r("g = () => 2") }', "h(globalThis)"],
+    ["`Function` of a window", 'export function h(w: typeof globalThis): void { w.Function("g = () => 2")() }', "h(globalThis)"],
+    ["`Function` by a pattern", 'export function h(w: typeof globalThis): void { const { Function: F } = w; F("g = () => 2")() }', "h(globalThis)"],
+    ["`eval` by the type of a key", 'export function h(w: typeof globalThis, k: "eval"): void { w[k]("g = () => 2") }', 'h(globalThis, "eval")'],
+    ["a key that can be `eval`", 'export function h(w: typeof globalThis, k: "eval" | "escape"): void { w[k]("g = () => 2") }', 'h(globalThis, "eval")'],
+    ["`Reflect.get`", 'export function h(e: Document): void { const w: (t: string) => void = Reflect.get(e, "write"); w("<script>g = () => 2</script>") }', "h(document)"],
+    ["`Object.values`", 'export function h(e: Window): void { const [r] = Object.values(e) as [(t: string) => void]; r("g = () => 2") }', "h({ setTimeout: globalThis.setTimeout })"],
+    ["`Reflect.set`", 'export function h(e: Window): void { Reflect.set(e, "g", () => 2) }', "h(globalThis)"],
+    ["`Object.assign`", "export function h(e: Window): void { Object.assign(e, { g: () => 2 }) }", "h(globalThis)"],
+    ["`this`", 'export function h(this: Window): void { this.setTimeout("g = () => 2") }', "h.call(globalThis)"],
+    ["the rest of an object", 'export function h(e: Document): void { const { close, ...rest } = e; rest.write("<script>g = () => 2</script>") }', "h(document)"],
+    ["`in`", 'export function h(e: Document): void { if ("write" in e) e.write("<script>g = () => 2</script>") }', "h(document)"],
+    ["`bind`", 'export function h(e: Document): void { const w = e.write.bind(e); w("<script>g = () => 2</script>") }', "h(document)"],
+    ["another type", 'export function h(e: Document): void { const d: { write(t: string): void } = e; d.write("<script>g = () => 2</script>") }', "h(document)"],
+    ["a parameter of another type", 'export function h(e: Document): void { const put = (d: { write(t: string): void }): void => d.write("<script>g = () => 2</script>"); put(e) }', "h(document)"],
+    ["a cast to another type", 'export function h(e: Document): void { (e as unknown as { write(t: string): void }).write("<script>g = () => 2</script>") }', "h(document)"],
+    ["the elements under another type", 'export function h(e: readonly Document[]): void { for (const d of e as readonly { write(t: string): void }[]) d.write("<script>g = () => 2</script>") }', "h([document])"],
+    ["`any` under a type", 'export function h(e: any): void { const d: { write(t: string): void } = e; d.write("<script>g = () => 2</script>") }', "h(document)"],
+  ])("is said for one such file beside a module that takes from an object of the page: %s", async (_name, text, call) => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": `${text}\n` }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+    expect(pageOf({ "a.ts": SCRIPT, "b.ts": `${text.replace("export ", "")}\n${call}\n` })).toBe(2)
+  })
+  it.each<[string, string]>([
+    ["a pattern on a window", "export function h(w: Window & typeof globalThis): void { const { globalThis: x } = w; void x }\n"],
+    ["a document that is only held", "export function h(e: Document): void { void e }\n"],
+    ["a module whose text is in its name", 'export const y = (): Promise<unknown> => import("data:text/javascript,globalThis.g=()=>2")\n'],
+  ])("is said also where the names of the file stay, or the page of these tests cannot tell: %s", async (_name, text) => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+  })
+  // Here no type of the page has a name in the code: only the values have one.
+  it.each<[string, string, string]>([
+    ["a member", "Document", 'e.write("<script>g = () => 2</script>")'],
+    ["the object under another type", "Document", '/** @type {{ write(text: string): void }} */ const d = e; d.write("<script>g = () => 2</script>")'],
+    ["the object in a list", "readonly Document[]", 'for (const d of e) d.write("<script>g = () => 2</script>")'],
+    ["a pattern", "Document", 'const { write } = e; write("<script>g = () => 2</script>")'],
+    ["a pattern in a pattern", "{ d: Document }", 'const { d: { write: w } } = e; w("<script>g = () => 2</script>")'],
+    ["`any`", "any", 'e.write("<script>g = () => 2</script>")'],
+    ["`any` under a type", "any", '/** @type {{ write(text: string): void }} */ const d = e; d.write("<script>g = () => 2</script>")'],
+    ["one of two types", "Document | { write(text: string): void }", 'e.write("<script>g = () => 2</script>")'],
+  ])("is said for one such file beside a JavaScript module that is given an object of the page: %s", async (_name, type, body) => {
+    const code = `/** @param {${type}} e @returns {void} */\nfunction h(e) { ${body} }\n`
+    expect(await entries({ "a.ts": SCRIPT, "b.js": `${code}export { h }\n` }, { lib: ["esnext", "dom"], allowJs: true, checkJs: true })).toEqual({ "a.ts": [note("a.ts")] })
+    expect(pageOf({ "a.ts": SCRIPT, "b.js": `${code}h(${type.startsWith("readonly") ? "[document]" : type.startsWith("{") ? "{ d: document }" : "document"})\n` })).toBe(2)
   })
   it("is not said for one such file with a class", async () => {
     expect(await entries({ "a.ts": `${SCRIPT}class C { v: number = 1\nset(): void { this.v = 2 } }\n` })).toEqual({})

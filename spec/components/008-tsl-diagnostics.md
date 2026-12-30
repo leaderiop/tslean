@@ -186,16 +186,18 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 **What is assumed of a file that `TSL-E011` lets through (T-P6-687).** A file without import and export is taken as a module of its own, as Node
 loads it. A web page can load such files as scripts, in one scope, and then code can change what they declare, from another file or through the global
 object. The report says so with one entry, `a:script-files.1`, ASSUMED, which names the files, five at most. It stands at the modules that are such a
-file. With two or more of them it always stands. With one it stands unless the source shows that no code of the program can reach its names:
+file. With two or more of them it always stands. With one it stands unless every name and every member that the running files read is on a list of
+what is known to be harmless. There is no list of what is harmful, since nobody can show that such a list is whole. Harmless are:
 
-- every name that a running file uses is declared by the program, imported, or one of the language itself. A name of a page (`document`, `frames`,
-  `setTimeout`) or one that the program only declares is none of these; reading a member of `console` is harmless;
-- no member is taken that the library of a page declares, or that nothing declares because the object is `any`: an event or an element that a
-  function is given leads to the global object (`e.view`, `e.ownerDocument`);
-- `eval` and `Function` are not used, and `globalThis`, `window`, `self` and `global` only to read a name of the language (`globalThis.Math`);
-- `this` stands in a class, or in a function of a module that is no arrow function;
-- no object that the source does not show is written, except by a member name that the file does not declare, and no constructor is taken from such an
-  object: it can make code of a text (the search of EL-COMP-007 §10).
+- a name or a member that the program declares with a value or a type (not one behind `declare`), or that the library of the language declares, but for
+  `eval`, `Function`, `constructor`, `Reflect`, `Proxy`, `globalThis` and `__proto__`. The library of a page has none of them, `console` included;
+- and its type is known: a primitive type, or an object type that the program or the language declares. `any`, `unknown`, `object`, a type parameter and
+  a type of a page or of a package are not known, also as a part of a union, and also where the source only names them in a type;
+- a member under a key is read by a number, or by a text that the type of the key says. A member that a declared pattern takes is asked like any other;
+  an assigned object pattern and `...rest` are not harmless;
+- `this` in a class, or in a function of a module that is no arrow function.
+
+A write to an object that the source does not show (the search of EL-COMP-007 §10) is harmless by a member name that the file does not declare.
 
 **Not covered:** code that is no part of the project, such as other scripts of the page or a package, can change the names of such a file as well. So can a function, a class or an object with a setter that such code hands in, when it makes code of what it
 is given (`run("…")` with a parameter `run`). One
