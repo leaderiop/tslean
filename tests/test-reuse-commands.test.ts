@@ -202,6 +202,23 @@ describe.runIf(linux)("the commands", () => {
     }
   })
 
+  it("the check `script-tests` of the gate ends with 0 when its test files are green, and else with the code of the run", () => {
+    install()
+    put("tests/known-failures.json", "[]\n")
+    commit("known")
+    const settings = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "0" }
+    const check = (...names: string[]) => node(["scripts/tests-of-packages.mjs", "packages/p/src/deep.ts", "--tests-only", ...names], settings)
+    const green = check(LEAF)
+    expect(green, green.text).toMatchObject({ status: 0 })
+    expect(green.text).toContain("1 ran alone, 0 run in vitest")
+    expect(node(["scripts/run-check.mjs", "--tests-only", LEAF], settings), "a partial run by itself").toMatchObject({ status: 3 })
+    put("packages/p/src/deep.ts", "export const deep = 8\n")
+    const red = check(LEAF)
+    expect(red, red.text).toMatchObject({ status: 1 })
+    expect(red.text).toContain("expected 8 to be 7")
+    expect(check("packages/p/test/none")).toMatchObject({ status: 2 })
+  })
+
   it("the full check hands the known failures to vitest", () => {
     install()
     put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t`, reason: "r", owner: "o", retiredBy: "T" }]))

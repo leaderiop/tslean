@@ -79,3 +79,8 @@ A change of `packages/*/src` that breaks a test in `tests/` is red in the gate o
 - **Limits that stand:** a test file is found by its last run on record, so a read that this run did not make is not known; the 11 files with declared reads are red only on main, and the gate names them.
 - **Ran by me on ca14d3236:** `static-steps`, `guards` (489), `source-readers` (315), `source-rows` (74), green. The mutants (31 of 31) and the 34 test files are the author's runs.
 - Whole suites: in the gate.
+
+### 2026-12-30T01:22Z · obj-O6 · repair before the landing, no new status
+- **Fault, found by a16a6959638695214:** `tests-of-packages.mjs` started `run-check.mjs --tests-only` without `TSL_PARTIAL_OK=1`, so a green run ended with 3, which the gate takes for red. My rows looked at the command and not at its exit code.
+- **Repair:** the script sets the variable for that one child, so it reaches no other command. Every other exit code goes on unchanged.
+- **Row:** in `tests/test-reuse-commands.test.ts` the command runs with the real `run-check.mjs` in the small repository: green 0, a red test 1, a name without a test file 2, and `run-check.mjs` alone 3. The row is red without the repair.

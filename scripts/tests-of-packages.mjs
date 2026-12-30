@@ -99,5 +99,6 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   console.log(`tests-of-packages: ${files.length} test files of tests/ read what changed under packages/`)
   for (const line of sayLeft(left, words.named)) console.log(line)
   const all = [...new Set([...words.named, ...files])]
-  process.exit(all.length === 0 ? 0 : (spawnSync(process.execPath, ["scripts/run-check.mjs", "--tests-only", ...all], { stdio: "inherit" }).status ?? 1))
+  // Without the variable a run of some test files that passed ends with 3 (`partialCode` in run-check.mjs), and the gate takes that for red.
+  process.exit(all.length === 0 ? 0 : (spawnSync(process.execPath, ["scripts/run-check.mjs", "--tests-only", ...all], { stdio: "inherit", env: { ...process.env, TSL_PARTIAL_OK: "1" } }).status ?? 1))
 }
