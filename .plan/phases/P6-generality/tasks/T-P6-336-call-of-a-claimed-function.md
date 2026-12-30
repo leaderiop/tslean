@@ -17,10 +17,17 @@ touches:
   - "packages/translate/test/call-of-a-claimed-function.test.ts"
   - "packages/translate/test/fixtures/call-of-a-claimed-function/**"
   - "fixtures/README.md"
+  - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/src/callback-arguments.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/translate/src/expr/call.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/changes/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-688
 ---
 
 # T-P6-336 — a call of a claimed function
@@ -67,3 +74,6 @@ T-P6-251 refuses the call in the translator (`refuseKind`, the `call` case of `p
 ### 2026-12-30T13:05Z · obj-O6 · plan amendment (PROTOCOL §6.3), on the coordinator's order
 - The class, not the two messages: every `internal(...)` of the flow walk that a program the checker accepts can reach becomes a located refusal of the one function, and the rest of the project is extracted. What only a fault of ts-lean can reach stays an internal error. The handoff lists which is which.
 - Before the rest of T-P6-273, since one such line costs a user the whole project.
+
+### 2026-12-30T13:14Z · obj-O6 · plan amendment (PROTOCOL §6.3): CCR-EL-688 and the files of the class
+- Two more ways into the same class were found by probes. A write to a field that the variants of a union have at different types (`let u: V = { k: "a", f: 1 }; u.f = n`) throws `record slot f has different types in the variants`; its type is that of the variant the checker knows. A call of a text, a number, a boolean or an `unknown` value that a predicate claims to be a function passes the walk once the walk does not throw, and was emitted: `expr/call.ts` refuses every callee that is no function.
