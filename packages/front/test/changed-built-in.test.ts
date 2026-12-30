@@ -860,6 +860,11 @@ export class D { readonly n: number\n  constructor(n: number) { this.n = Math.ab
     ])("%s is assumed not to change it, and the report says so", async (b, use, owner, to) => {
       expect(await asked(b, use)).toEqual(["extracted", `v:a.ts#f uses \`${owner}\` in line 1, and b.ts:4 hands it to the package \`${to}\`, which is assumed not to change it (spec 007 §10)`])
     })
+    // (`any` gives an `any` back, which nobody takes here.)
+    it("a constructor does not come back where the result is dropped", async () => {
+      expect((await asked("any(Number); const put = (o: any): void => { o.isInteger = 1 }", isInteger.use))[0]).toBe("extracted")
+      expect((await asked("export const held = any(Number); const put = (o: any): void => { o.isInteger = 1 }", isInteger.use))[0]).toBe("refused")
+    })
     it.each(["map(Number)", "map(Number.isInteger)", "patch(Math)", "patch(Number.EPSILON)", "patch(String)"])("%s says nothing of another one", async (b) => {
       expect(await asked(b, isInteger.use)).toEqual(["extracted"])
     })

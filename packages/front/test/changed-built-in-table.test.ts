@@ -154,6 +154,8 @@ const ALONE: readonly (readonly [code: string | readonly [string, string], ...wr
   // Nothing gets what stands before a text as an argument.
   ["(Math as any)`a`"],
   // `Math` is the program's own there, and only the prototype of that object can be another now.
+  // (That `Math` is one of the program, so no code comes to a built-in object.)
+  ["{ const Math: any = {}; Math.f = any }; const put = (d: Date): void => { (d as any).abs = 1 }"],
   ["const o: any = { Math: { max: 0 } }; o.Math.max = 1; (Math as any).abs = Object.prototype.valueOf", "*.prototype.max", "Math.abs"],
   ["// script\nvar h = () => globalThis; (globalThis as any).h().Math.abs = 1", "globalThis.*"],
   ["// script\nfunction h() { return globalThis }\n(globalThis as any).h().Math.abs = 1", "globalThis.*"],

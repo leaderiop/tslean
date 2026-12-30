@@ -142,7 +142,7 @@ export class Changes {
       this.#followAll()
     }
     // (What is said of the global object comes first: it says which names still mean what they say.)
-    if (this.#receiving.length > 0) for (const { place, member, at } of this.#open) if (place.part.side === "static" && (member === undefined || isGlobalName(member)) && this.#isOpen(place)) this.#record(GLOBAL, member, at)
+    if (this.#receiving.length > 0) for (const { place, member, at } of this.#open) if ((member === undefined || isGlobalName(member)) && this.#isOpen(place)) this.#record(GLOBAL, member, at)
     for (const { place, member, at } of this.#open) this.#read(at, () => {
       if (!this.#isOpen(place)) return
       for (const [owner, from] of this.#escapedAs(place, member)) this.#record(owner === SOME ? ANY_PROTOTYPE : { owner, side: place.part.side }, member, at, from)
@@ -378,7 +378,7 @@ export class Changes {
     if (this.#source.classOf(node) !== undefined) return
     const named = this.#namedAs(node)
     const any: Place = { node, part: { owner: ESCAPED, side: "static" }, of: node, ...(named === undefined ? {} : { named }), isReal: always }
-    if (isOpen && named === undefined) write(any)
+    if (isOpen) write(any)
     // Where a built-in holds code of the project, the type of its result is a promise that nobody checks: `Math.max = Object.prototype.valueOf`.
     else this.#ifReceiving.push(() => this.#read(node, () => write(any)))
   }
