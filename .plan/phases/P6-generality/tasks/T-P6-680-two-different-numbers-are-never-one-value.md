@@ -50,8 +50,32 @@ T-P6-293 closed this for the arguments of externals only.
 3. The number stands also inside a field, a list, a map, an `unknown`, a thrown value and a text; the claim can hide behind a definition or a lemma, be an inequality, or have the equality as its premise.
 4. Name the other values that the model merges (lone surrogates, functions, symbols, `Unknown.other`, objects by identity, the order of keys, an own key that holds `undefined`). Only name them.
 
+## Answer to instruction 1 (2026-12-30): yes, the value itself can be repaired
+Two trials on d6d98477e, each a branch that is not for main. A: `tsl/O1-number-identity` (77a256ec7), `frac` carries its `Float`. B: `tsl/O1-zero-trial` (f8532b96d), A and a constructor `negZero`. Lean 4.34 decides equality of `Float`: `0.1 ≠ 0.2` by `decide`, `Float.ofInt 1 / Float.ofInt 10 = 0.1` by `decide +kernel`, axioms `propext`, `Classical.choice`, `Quot.sound` only. Five literals gave Node's bits. A decimal with a large exponent (`5.5e-300`) is too heavy for `decide`, so the text must hold the bits (`Float.ofBits`).
+
+| | A: fractions | B: fractions and -0 |
+|---|---|---|
+| Hand-written library, changed lines | 73 in 12 files | about 240 in 14 files |
+| Corpus (generated Lean) | builds unchanged | builds unchanged |
+| Proof modules that no longer build | 10 | 11, and two of the examples |
+| Why | the statement or proof names `.frac` | the same, and `-0` as a case |
+| Conditions that lemmas gain | none | `*`, `/`, `%`, unary `-`, `Math.floor(a / b)`, `Math.trunc(a / b)` need "the result is not -0"; `+` and `-` do not |
+
+- In A a script with four patterns repaired 6 of the 10 modules; the errors left in the other 4 are of the same kind. No theorem was found that A makes false. In B the 11 modules are **not** repaired, so their cost is not known.
+- One theorem of `FieldPathShape` is false in Node today: it says that two different numbers are ordered one way or the other, and 0 and -0 are not.
+- Whole numbers beyond 2^53 already carry their exact value.
+- **Not measured:** the proofs of the three generality libraries (`proof/TsLeanProofs/Generality`: Semver and Tempo name `.frac`), the generated grids (about 2000 lines name `.frac`; the generators must write values), goldens, the DRT, and the build time (the runs built different numbers of modules under other load, so the times say nothing).
+- **The danger of B:** a row `| _ => …` takes -0 without an error of Lean. `xs[-0]` became `undefined` in the trial until its row was written. Each catch-all row on a number must be read, and the grids need -0 in every place.
+- **Open in A:** `frac 1.0` and `frac nan` can be written and are no JavaScript fraction. A claim "for all" only gets stronger; a claim "there is" could use one. Either the constructor carries the proof that its value is a fraction, or `verify` names it.
+
+**Outside of Lean:** the writer of number literals (`print.ts`), the literal and value codecs, the wire form of a fraction from Lean (bits in the place of `""`), the comparison and the digest of the DRT, and the interpreter of the model (`model-run/values.ts`). The SMT encoding holds exact fractions already; its zeros need a look.
+
+**T-P11:** arithmetic on fractions stays refused. A does the carrier of T-P11-05 for fractions, and its instruction 3 (the DRT compares bits). B does the conditions of T-P11-03 instruction 1. Both together are the narrower form that ADR-EL-019 names as its fallback, so the ADR needs an amendment. T-P11-02 (operators) and T-P11-04 (trial of doubles for whole numbers) stay.
+
+**Proposal:** A now, as this task: it closes two of the three programs. B next, as a task of its own with the row-by-row review, and until then the named condition of instruction 2 for 0 and -0.
+
 ## Acceptance criteria
-- [ ] The answer to instruction 1 stands here with its measurements
+- [x] The answer to instruction 1 stands here with its measurements
 - [ ] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
 - [ ] The words of the numbers entry are agreed with the author of T-P6-311
