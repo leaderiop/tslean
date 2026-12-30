@@ -62,6 +62,7 @@ Today each stage waits for the whole one before: quick checks, build of Lean, su
     | 3 | 87 s | 58 s | 29 s | 35 s |
 
     The load of the machine fell from 92 to 53 during these runs, which helps the later ones, so the first pair says more than is true. The third pair is the least, with 83 % of what was calculated.
+  - **Memory.** All quick checks together held at most 4.5 GiB (one run, 128 samples of all processes below the gate). That is what now comes on top of the suites, for the first minute of a gate. The suites do not overlap each other more than before: the queue of `heavy.mjs` admits them, and it starts one only while enough memory is available. By measured peaks two gates and main's check together were 85 of 93 GiB. With both gates in their first minute just when their suites and main's check are at their peaks, it would be 94. I did not measure when a suite has its peak. What guards the machine is the queue: a suite starts at 16 GiB available or more, and 4.2 more for each suite that has just begun. With cli at 24 GiB there is no room for this.
   - Two rows of `tests/gate.test.ts` said the old order and say the new one now.
   - Run by me: static-steps, source-readers, the eight gate test files and vitest-projects (211 passed), `check-gate-readers.mjs --any --since 0`: green.
   - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate with all its suites, a full check. So the gain in a whole gate is not measured.
