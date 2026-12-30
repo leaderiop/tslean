@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 188 |
-| `claimed` | 18 |
+| `claimed` | 17 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 1 |
-| `done` | 987 |
+| `done` | 988 |
 | `dropped` | 36 |
 | **total** | **1250** |
 
@@ -1195,7 +1195,7 @@ Sizes: S = 587, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-721](phases/P6-generality/tasks/T-P6-721-an-eval-that-only-reads.md) | An eval whose text only reads a name does not refuse the functions of its file | front | S |  | T-P6-682 |  | `todo` | — |
 | [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `claimed` | obj-O6 |
 | [T-P6-723](phases/P6-generality/tasks/T-P6-723-a-killed-run-holds-no-slot.md) | A run of the queue that was killed outright holds no slot, and no script loses the end of its output | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `claimed` | obj-O7 |
+| [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
 | [T-P6-726](phases/P6-generality/tasks/T-P6-726-a-stale-list-of-the-program-index-is-seen.md) | A kept list of the program index is compared with a fresh one | translate | S |  | T-P6-711 |  | `claimed` | obj-O7 |
 | [T-P6-727](phases/P6-generality/tasks/T-P6-727-an-earlier-landing-is-asked-about-before-the-gate.md) | Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost | process | S | ★ | T-P6-723 |  | `todo` | — |
