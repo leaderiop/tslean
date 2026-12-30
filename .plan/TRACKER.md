@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 193 |
 | `claimed` | 41 |
-| `in-progress` | 1 |
+| `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 8 |
+| `review` | 9 |
 | `done` | 924 |
 | `dropped` | 30 |
 | **total** | **1212** |
@@ -1158,7 +1158,7 @@ Sizes: S = 565, M = 487, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `todo` | — |
 | [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `claimed` | obj-O7 |
-| [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `in-progress` | obj-O9 |
+| [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `review` | obj-O9 |
 | [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-689](phases/P6-generality/tasks/T-P6-689-test-reuse-commands-says-what-it-reads.md) | test-reuse-commands.test.ts has a key again: its list names the script that it starts | process | S |  | — |  | `todo` | — |
 | [T-P6-690](phases/P6-generality/tasks/T-P6-690-what-still-grows-faster-than-a-file.md) | Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function | front | M |  | T-P6-686, T-P6-663, T-P6-672 |  | `todo` | — |
