@@ -16,9 +16,9 @@ const SELF = "@ts-lean/front"
 
 const LAYERS: Layers = {
   // Of a TSIR value, type or name alone.
-  values: { files: ["lower/node-globals.ts", "ownership/identity.ts", "ownership/realm.ts", "prototype-keys.ts", "tsir-completion.ts", "tsir-scope.ts", "types/record-shape.ts", "unknown-holders.ts", "value-sources.ts"], below: [] },
+  values: { files: ["lower/node-global-members.ts", "lower/node-globals.ts", "ownership/identity.ts", "ownership/realm.ts", "prototype-keys.ts", "tsir-completion.ts", "tsir-scope.ts", "types/record-shape.ts", "unknown-holders.ts", "value-sources.ts"], below: [] },
   source: {
-    files: ["adapters/node-resolve.ts", "builtin-at.ts", "comments.ts", "compiler-options.ts", "diagnostics.ts", "export-names.ts", "imported-files.ts", "literal-text.ts", "lower/file-kind.ts", "lower/function-through-a-key.ts", "lower/package-types.ts", "lower/project-code.ts", "lower/shown-value.ts", "lower/syntax-shape.ts", "lower/text-harmless.ts", "lower/typeof-test.ts", "lower/visible-calls.ts", "nesting.ts", "node-file.ts", "origin.ts", "predicate-uses.ts", "project-references.ts", "project.ts", "registry/", "script-files.ts", "span.ts", "tsapi.ts", "type-predicates.ts", "types/plain-types.ts"],
+    files: ["adapters/node-resolve.ts", "builtin-at.ts", "comments.ts", "compiler-options.ts", "diagnostics.ts", "export-names.ts", "imported-files.ts", "literal-text.ts", "lower/file-kind.ts", "lower/function-through-a-key.ts", "lower/package-types.ts", "lower/project-code.ts", "lower/shown-value.ts", "lower/syntax-shape.ts", "lower/text-harmless.ts", "lower/typeof-test.ts", "lower/visible-calls.ts", "nesting.ts", "node-file.ts", "origin.ts", "predicate-uses.ts", "project-references.ts", "project.ts", "registry/", "script-files.ts", "span.ts", "tsapi.ts", "type-predicates.ts", "types/declared-values.ts", "types/plain-types.ts"],
     below: [],
   },
   types: {
@@ -50,7 +50,7 @@ const LAYERS: Layers = {
   },
   statements: { files: ["lower/stmt.ts"], below: ["values", "source", "types", "ownership", "scope", "questions", "expressions"] },
   module: {
-    files: ["extract.ts", "index.ts", "keyed-reads.ts", "lower/built-in-source.ts", "lower/built-in-unshown.ts", "lower/built-in-writes.ts", "lower/changed-built-in.ts", "lower/exports-object.ts", "lower/load-order.ts", "lower/lowerers.ts", "lower/module-init.ts", "lower/module.ts", "lower/node-exports.ts", "lower/node-modules.ts", "lower/text-makers.ts", "lower/visited-set.ts", "specs.ts", "trust.ts", "write-fs.d.ts", "write.ts"],
+    files: ["declared-types.ts", "extract.ts", "held-early.ts", "index.ts", "keyed-reads.ts", "lower/built-in-source.ts", "lower/built-in-unshown.ts", "lower/built-in-writes.ts", "lower/changed-built-in.ts", "lower/exports-object.ts", "lower/load-order.ts", "lower/lowerers.ts", "lower/module-init.ts", "lower/module.ts", "lower/node-exports.ts", "lower/node-modules.ts", "lower/text-makers.ts", "lower/unread-code.ts", "lower/visited-set.ts", "specs.ts", "trust.ts", "write-fs.d.ts", "write.ts"],
     below: ["values", "source", "types", "ownership", "scope", "questions", "expressions", "statements"],
   },
 }
