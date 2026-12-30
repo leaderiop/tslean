@@ -3,7 +3,7 @@ id: T-P6-694
 title: "The assumption about a function from outside names every value that the model holds as one"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-30
 size: S
@@ -57,9 +57,9 @@ Asked and refused by the front end, so not in the text: what `this` is in a call
 3. EL-COMP-013 names the list. It is a search and no proof that nothing else is merged; the spec says so.
 
 ## Acceptance criteria
-- [ ] Each entry has its row in Node and in Lean; the entries that are new are missing in the text before the change
-- [ ] In goldens and recordings nothing but the sentence and the hashes changes
-- [ ] Hand-applied mutants of the list and of its use are killed
+- [x] Each entry has its row in Node and in Lean; the entries that are new are missing in the text before the change
+- [x] In goldens and recordings nothing but the sentence and the hashes changes
+- [x] Hand-applied mutants of the list and of its use are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -67,3 +67,16 @@ What the screen says of the assumption, and the docs (question 2 of the coordina
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T12:40Z · obj-O1 · claimed → review
+- Did: `MERGED_VALUES` in `packages/tsir/src/merged-values.ts` has 16 entries and makes the list in the text of `a:function-input.<name>.<n>` (`packages/front/src/external-reads.ts`). `packages/cli/test/merged-values.test.ts` runs each entry in Node and in Lean, holds the pairs that the model keeps apart, and asks for different words in each entry. EL-COMP-013 names the list, and says that it comes from a search and is no proof.
+- Acceptance: 67 files that read the assumption, the goldens, the recordings or the digest: 66 ran, 3492 tests passed, exit 0; `tests/mutation-ledger.test.ts` is left out by the configuration of vitest. `tsc`, static-steps, test-lists, `record-tsir.mjs --check`, `gen-tsir-goldens.mjs --check`: exit 0. DRT profile pr and `verify --gate`: exit 0.
+- Tree: 57db3d58cd7afc4f54b9321e64342d8a539d61fb; head 5159b0d7c on 2b893a7f1 (T-P6-521)
+- Baseline-only: no
+- Probes: 4 hand-applied mutants (last entry lost, first entry lost, the list out of the text, two entries with the same words), 4 killed
+- Regenerated artifacts: 88 files (4 goldens, 82 recordings, the DRT record, the verify report). With the old list replaced by the new one, each old file is the new file, hashes apart (921 places). In the digest only the size and the hash of the report change.
+- Flakes: none
+- Evidence: `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, 5159b0d7c
+- Deviations: none
+- Open: T-P6-680 takes `fractions` out of the list, T-P6-683 `zeros`. What the screen says is a task of its own.
+- Next: a value that turns out to be merged is one entry in the list and one row in the test; the types ask for the row.
