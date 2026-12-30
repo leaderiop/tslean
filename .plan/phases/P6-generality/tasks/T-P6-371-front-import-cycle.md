@@ -132,6 +132,7 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
   - "spec/changes/CCR-EL-437.md"
+  - "stryker.config.skip.json"
 kpis: []
 adrs: []
 evidence: []
