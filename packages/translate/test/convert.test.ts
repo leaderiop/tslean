@@ -417,6 +417,16 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
     expect(external).toMatch(/\(p1 : \(TsLean\.JsNum → TsLean\.JsResult ε TsLean\.JsNum\)\)/)
   })
 
+  it("of a call that stores one argument and runs a later one, the later one keeps its arity (`Array.from`, T-P6-698)", () => {
+    const callback = fn([R("Src")], NUM)
+    const { outcome, declarationText } = translateOne(
+      { expr: { k: "extCall", ext: "x:es/ArrayConstructor#from", args: [variable("xs", DST_XS), variable("f", callback)], type: array(NUM), span: SPAN } as unknown as TsirExpr },
+      { types: TYPES, params: { xs: DST_XS, f: callback } },
+    )
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/\(fun p_(\d+) => f \(let x := p_\1; /)
+  })
+
   it("a function value with MORE parameters than the library slot is refused TSL-E512 at the argument (never padded)", () => {
     const { outcome, text } = map(fn([R("Dst"), NUM, DST_XS, NUM], NUM))
     expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
