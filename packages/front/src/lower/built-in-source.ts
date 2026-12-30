@@ -4,7 +4,7 @@ import { GLOBAL_OWNER, builtinRef, builtinRefOfOrigin, canonicalModelId, catalog
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { builtinAt } from "../builtin-at.ts"
 import { isEsLibraryPath, resolveOrigin } from "../origin.ts"
-import { CheckerPanicError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
+import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, TypeRef } from "../tsapi.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { isAmbientStatement } from "./module-init.ts"
@@ -49,6 +49,17 @@ export function answered<A>(read: () => A, instead: A): A {
   } catch (error) {
     if (!(error instanceof CheckerPanicError)) throw error
     return instead
+  }
+}
+
+/** The answer of `read`, or that of `instead` where the type is, or holds, a number that the checker cannot write. No answer there leaves the failure. */
+function unlessInfinite<A>(read: () => A, instead: () => A | undefined): A {
+  try {
+    return read()
+  } catch (error) {
+    const answer = error instanceof InfiniteLiteralTypeError ? instead() : undefined
+    if (answer === undefined) throw error
+    return answer
   }
 }
 
@@ -278,8 +289,18 @@ export class Source {
     return values.length > 0 && values.every((d) => isEsLibraryPath(fileOf(d).fileName))
   }
 
+  /** The type of the value. The checker has no answer for that of a number that is no finite double (`1e999`, or a constant with it): such a value is a
+   * number, and nothing more is asked of it here. */
   typeAt(node: Node): TypeRef | undefined {
-    return certain(() => this.adapter.typesAt([node]))[0]
+    return unlessInfinite(() => certain(() => this.adapter.typesAt([node]))[0], () => certain(() => this.adapter.primitiveType("number")))
+  }
+  /** The types of a union, each other type alone, with `number` for such a number among them. */
+  partsOf(type: TypeRef): readonly TypeRef[] {
+    const { adapter } = this
+    return unlessInfinite(() => certain(() => adapter.unionParts(type)), () => {
+      const kinds = certain(() => adapter.literalsAsKinds(type))
+      return kinds === undefined ? undefined : certain(() => adapter.unionParts(kinds))
+    })
   }
 
   /** The member that a written name is (`o.m`, `{ m: … }`), or that a key is ({@link valueOf}). */
@@ -340,7 +361,7 @@ export class Source {
     const { adapter } = this
     if (type === undefined) return ANYTHING
     const facts = adapter.typeFacts(type)
-    if (facts.has("union")) return joined(certain(() => adapter.unionParts(type)).map((part) => this.#valueOfType(part)))
+    if (facts.has("union")) return joined(this.partsOf(type).map((part) => this.#valueOfType(part)))
     if (NO_OBJECT.some((fact) => facts.has(fact))) return NOTHING
     const primitive = PRIMITIVES.find(([fact]) => facts.has(fact))
     if (primitive !== undefined) return withPrototype(primitive[1])
@@ -443,7 +464,7 @@ export class Source {
     const type = this.typeAt(key)
     if (type === undefined) return [undefined]
     const { adapter } = this
-    return certain(() => adapter.unionParts(type)).flatMap((part) => {
+    return this.partsOf(type).flatMap((part) => {
       const text = certain(() => adapter.stringLiteralText(part))
       const facts = adapter.typeFacts(part)
       return text !== undefined ? [text] : facts.has("stringLike") || facts.has("any") || facts.has("unknown") ? [undefined] : []
@@ -455,7 +476,7 @@ export class Source {
     return type !== undefined && this.isPrimitiveType(type)
   }
   isPrimitiveType(type: TypeRef): boolean {
-    const parts = certain(() => this.adapter.unionParts(type))
+    const parts = this.partsOf(type)
     return parts.length > 0 && parts.every((part) => {
       const facts = this.adapter.typeFacts(part)
       return PRIMITIVE.some((fact) => facts.has(fact))
@@ -492,7 +513,7 @@ export class Source {
   }
 
   isCallable(type: TypeRef): boolean {
-    const parts = this.adapter.typeFacts(type).has("union") ? certain(() => this.adapter.unionParts(type)) : [type]
+    const parts = this.adapter.typeFacts(type).has("union") ? this.partsOf(type) : [type]
     return parts.some((part) => certain(() => this.adapter.callSignatures(part)).length > 0 || certain(() => this.adapter.constructSignatures(part)).length > 0)
   }
 }

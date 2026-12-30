@@ -20,6 +20,8 @@ export function onBoth(o: { readonly a: number } & { readonly b: number }): void
 export function onEither(k: "trim" | "at"): void { (give<{ trim: number } | { trim: string }>() as any)[k] = 1 }
 export const inLists = (xs: number[], pair: readonly [number, number]): boolean => xs.includes(Math as any) || pair.includes(Math as any)
 export const shorthand = (): void => { const isFinite = 1; Object.assign(Number, { isFinite }) }
+// The checker cannot write the type of `1e999`, nor the union with it.
+export const infinite = (n: number): string => String(n > 1 ? 1e999 : undefined) + String(1e999)
 // T-P6-653: only classes of the program inherit from `Error`, and each is only thrown, so a read under a key is asked whether its object can be one.
 class Fault extends Error {}
 const Slip = class extends Error {}

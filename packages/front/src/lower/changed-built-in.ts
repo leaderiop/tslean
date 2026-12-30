@@ -401,7 +401,7 @@ class Users {
   #mayBeMissing(node: Node): boolean {
     if (!isAccess(node)) return true
     const type = this.#source.typeAt(node)
-    return type === undefined || certain(() => this.#source.adapter.unionParts(type)).some((part) => this.#source.adapter.typeFacts(part).has("undefined"))
+    return type === undefined || this.#source.partsOf(type).some((part) => this.#source.adapter.typeFacts(part).has("undefined"))
   }
 
   /** A name of the library whose value is changed, or a constructor any member of which is. */

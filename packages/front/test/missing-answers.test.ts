@@ -135,6 +135,7 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
     ({ adapter, signatureOf }) => { const box = signatureOf("mustBox"); return () => adapter.predicateOf(box) },
   ],
   primitiveType: [({ adapter }) => () => adapter.primitiveType("symbol")],
+  literalsAsKinds: [({ adapter, typeOf }) => { const pair = typeOf("pair"); return () => adapter.literalsAsKinds(pair) }],
   parameterType: [({ adapter, signatureOf }) => { const either = signatureOf("either"); return () => adapter.parameterType(either, 0) }],
   declaresConstraint: [({ adapter, typeOf }) => { const s = typeOf("S"); return () => adapter.declaresConstraint(s) }],
   mentionsTypeParameter: [({ adapter, typeOf }) => { const [rec, s] = [typeOf("Rec"), typeOf("S")]; return () => adapter.mentionsTypeParameter(rec, [s]) }],

@@ -93,3 +93,8 @@ The obvious rule, to count `p[k]` for every changed namespace object that can be
 - **By the author on 49e52256d, not repeated by me:** the four lower-panic files with the three changed-built-in files 1801, 23 guard files 514, the other touched files 922, what `affected-tests.mjs` names beyond them 186, static steps exit 0. The two commits after it change task files and the report digest only; every generator ran, and no golden, corpus file or recording moved.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** the report digest: 254 declarations with proven theorems for 253, by T-P6-635; 956 theorems proven as before. No flakes. Baseline-only: no.
 - **Valid for:** this head with the other five tasks of the stack, and one move in which range-diff shows only "=".
+
+### 2026-12-30 · obj-O5 · done, repaired on the join of eight (53806490e)
+- Two rows of `packages/front/test/module-state-chosen-this.test.ts` were red (`Math.max(1e999, 1)`, `f(1e999, 1)`). The rule asks the checker for the type of each argument, and the checker cannot write the type of a number that is no finite double. That failure counted as a change of some built-in object, so every function that reads one was refused with TSL-E244.
+- `Source.typeAt` answers `number` for such a value, and `Source.partsOf` asks for the parts of a union with the kinds in the place of its literals (a new query of the adapter, `literalsAsKinds`). Any other failure of the checker counts as before.
+- 48 programs with such a number, compared with main: 25 lost `K`, `f` and `r` on the join, none now, and each has the outcome of main. 20 of them are rows, and three where the number stands beside a real change, which stays refused.

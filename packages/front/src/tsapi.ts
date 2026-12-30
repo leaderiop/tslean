@@ -68,6 +68,7 @@
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   signaturePath                 lower/module-init.ts (T-P6-560): whether a call gives what the library declares
  *   predicateOf / primitiveType   type-predicates.ts (T-P6-592): what a function claims of its argument, and whether a value of an object type can be a text
+ *   primitiveType / literalsAsKinds  lower/built-in-source.ts (T-P6-653): what holds a number that the checker cannot write
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
  *                                 (`declaredSignature`, `signatureShape`, `parameterType` also: lower/module.ts, a generic instance's conditionals, T-P6-15)
  *   typeArgumentsOf / mentionsTypeParameter  lower/call-flows.ts (T-FLOW-29): the opaque-site relation reads a parameter that mentions a constrained type parameter through a substitution
@@ -303,6 +304,9 @@ export interface CheckerAdapter {
   predicateOf(signature: SignatureRef): { readonly isAssertion: boolean; readonly name: string; readonly type: TypeRef | undefined } | undefined
   /** The type of a primitive kind. */
   primitiveType(kind: "string" | "number" | "boolean" | "bigint" | "symbol"): TypeRef | undefined
+  /** The type with the kind of each literal in its place, `number | undefined` of `1 | undefined`: the checker writes it where it cannot write the
+   * literal itself (`1e999`). */
+  literalsAsKinds(type: TypeRef): TypeRef | undefined
   /** Lazy: `parameters` and `returnType` are fetched when first read. */
   signatureShape(signature: SignatureRef): SignatureShape
   parameterType(signature: SignatureRef, index: number): TypeRef | undefined
@@ -993,6 +997,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       }, undefined, (predicate) => predicate === undefined && writesPredicate(unwrapSignature(signature))),
     primitiveType: (kind) =>
       wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType() })[kind](), undefined, isNone)),
+    literalsAsKinds: (type) => wrapType(contain(() => checker.getBaseTypeOfLiteralType(unwrapType(type)), undefined, isNone)),
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
       if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined

@@ -637,6 +637,45 @@ describe("a read through an object that can inherit from a changed built-in obje
   })
 })
 
+/** T-P6-653: the checker cannot write the type of a number that is no finite double. Such a value is a number, and no object that nobody knows. */
+const INFINITE: readonly string[] = [
+  "Math.max(1e999, 1)",
+  "Math.max(-1e999, 1)",
+  "const big = 1e999; Math.max(big, 1)",
+  "const g = (n: number): number => n; g(1e999)",
+  'const g: any = JSON.parse("0"); if (g) g(1e999)',
+  "const either = Date.now() > 1 ? 1e999 : 1; Math.max(either, 1)",
+  "const either = Date.now() > 1 ? 1e999 : undefined; String(either)",
+  "const either = Date.now() > 1 ? 1e999 : null; String(either)",
+  "const either = Date.now() > 1 ? 1e999 : `a`; String(either)",
+  "const either = Date.now() > 1 ? 1e999 : false; String(either)",
+  "const either = Date.now() > 1 ? 1e999 : [1]; String(either)",
+  "const o = { a: 1e999 } as const; Math.max(o.a, 1)",
+  "const o: { a?: 1e999 } = {}; String(o.a)",
+  "type B = 1e999; const b = 1 as unknown as B; Math.max(b, 1)",
+  "enum E { A = 1e999 }; Math.max(E.A, 1)",
+  "const same = <T extends number>(x: T): T => x; Math.max(same(1e999), 1)",
+  "const give = (): 1e999 => 1e999; Math.max(give(), 1)",
+  'new Map<string, number>().set("a", 1e999)',
+  "Object(1e999)",
+  "const o: any = {}; o[1e999] = 1",
+]
+describe("a number that the checker cannot write", () => {
+  it("changes no built-in object", async () => {
+    const root = project({ "a.ts": USERS, ...Object.fromEntries(INFINITE.map((text, i) => [`i${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E244").map((d) => d.message)).toEqual([])
+    expect(outcomes.filter((o) => o.decl.startsWith("v:a.ts")).map((o) => o.status)).toEqual(Array(5).fill("extracted"))
+  })
+  it.each([
+    ["is written to a built-in object", ";(Math as any).abs = 1e999"],
+    ["is given to one by Object.assign", "Object.assign(Math, { abs: 1e999 })"],
+    ["stands beside one in a value", "const either = Date.now() > 1 ? 1e999 : Math; (either as any).abs = 1"],
+  ])("hides no change where it %s", async (_, b) => {
+    const root = project({ "a.ts": USERS, "b.ts": `import "./a.ts"\n${b}\nexport {}\n` })
+    expect((await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#f1")?.codes).toEqual(["TSL-E244"])
+  })
+})
 describe("a program whose other files do not change what is used", () => {
   it("keeps every function", async () => {
     const root = project({ "a.ts": USERS, ...Object.fromEntries(HARMLESS.map((text, i) => [`h${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })
