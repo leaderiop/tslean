@@ -188,7 +188,8 @@ A task may move to `review` only when **all** of the following are true, **and**
 
 Before **each** handoff also (coordinator, 2026-12-30: the gates of that day stopped on what nobody had asked before):
 - `node scripts/gate.mjs --task <id> --only static-steps --asked-by HEAD`, and the same with `--only source-readers`: a test of one package can read the sources of all. T-P6-708, a change in `translate`, was red in a test of `tsir`.
-- With a new or changed test file: run it once, so that it has a record, then `node scripts/check-gate-readers.mjs --any --since 0`. A new test of T-P6-333 stood in no table, and the gate was red.
+- With a new or changed test file: run it once with `node scripts/test-record.mjs run <test file>`, so that it has a record (plain `vitest` writes none), then `node scripts/check-gate-readers.mjs --any --since 0`. A new test of T-P6-333 stood in no table, and the gate was red.
+- The same command when a test file with a list by hand (`reads` in `scripts/lib/declared-inputs.mjs`) starts to use another script: only it makes both runs that prove the list. `tests/memory-scope.test.ts` started `scripts/low.mjs`, which was not on its list, and was red in the gate (T-P6-709).
 - With a change of the front end or a new diagnostic code: `lower-panic-fixtures`, `deep-types-cost` and `construct-coverage` of `packages/front/test/`.
 
 The handoff lists what ran. The reviewer reads that list and asks for what these points name and it lacks. The rule of §9.2 on the suites that judge a change of a verdict stays as it is.
