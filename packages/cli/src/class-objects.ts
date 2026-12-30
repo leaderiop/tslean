@@ -90,7 +90,7 @@ function valuesFor(name: string, type: TsirType, want: Readonly<Record<string, u
   const values = [...ofFields.filter((field) => field.name === name), ...ofFields.filter((field) => field.name !== name)].map((field) => want[field.name])
     // The field can hold `undefined` or `null` where the parameter does not.
     .filter((value) => (value !== undefined && value !== null) || nones.includes(value))
-  values.push(...nones)
+  for (const none of nones) values.push(none)
   if (held.k === "num") values.push(0, 1)
   if (held.k === "bool") values.push(false, true)
   if (held.k === "str") values.push("")
