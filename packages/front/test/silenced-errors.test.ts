@@ -204,6 +204,7 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [2460, "import { inner } from \"./kept.ts\"; inner"],
   [2460, "export { inner } from \"./kept.ts\""],
   [2613, "import kept from \"./kept.ts\"; kept"],
+  [1155, "export const a: number"],
   [1155, "namespace N { const a: number }"],
   [1155, "namespace N { export function q(): void { const a: number } }"],
   [1155, "namespace N { export const q = () => { for (const a;;) {} } }"],]
