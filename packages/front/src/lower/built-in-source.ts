@@ -295,10 +295,24 @@ export class Source {
   /** The types of a union, each other type alone, with `number` for such a number among them. */
   partsOf(type: TypeRef): readonly TypeRef[] {
     const { adapter } = this
-    return unlessInfinite(() => certain(() => adapter.unionParts(type)), () => {
+    const written = (of: TypeRef) => () => certain(() => adapter.unionParts(of))
+    return unlessInfinite(written(type), () => {
       const kinds = certain(() => adapter.literalsAsKinds(type))
-      return kinds === undefined ? undefined : certain(() => adapter.unionParts(kinds))
+      return kinds === undefined ? undefined : unlessInfinite(written(kinds), () => this.#partsWithEnum(kinds))
     })
+  }
+  /** The kind of a member of an enum is the enum, which holds the number again: its members are asked one by one. `null` beside it is
+   * left out, which nobody asks for. No answer where another type stands beside the enum: the checker names no part of such a union alone. */
+  #partsWithEnum(type: TypeRef): readonly TypeRef[] | undefined {
+    const { adapter } = this
+    const some = certain(() => adapter.nonNullable(type))
+    // (A union of an enum and another type has no symbol.)
+    const symbol = some === undefined ? undefined : certain(() => adapter.typeSymbol(some))
+    const members = symbol === undefined ? [] : certain(() => adapter.declarationsOf(symbol)).flatMap((of) => children(of).filter((child) => child.kind === SyntaxKind.EnumMember))
+    const types = members.flatMap((member) => this.typeAt(member) ?? [])
+    if (types.length === 0 || types.length < members.length) return undefined
+    const missing = certain(() => adapter.primitiveType("undefined"))
+    return [...types, ...(missing !== undefined && certain(() => adapter.isAssignable(missing, type)) !== false ? [missing] : [])]
   }
 
   /** The member that a written name is (`o.m`, `{ m: … }`), or that a key is ({@link valueOf}). */
@@ -380,7 +394,7 @@ export class Source {
     // `Object` and the library's aliases (`Record`) are no class of their own.
     const known = name === undefined || name === "Object" ? undefined : prototypeRef(name)
     if (known !== undefined && known.owner !== "Function" && (known.family !== undefined || OWNERS.has(known.owner))) return withPrototype(known.owner)
-    if (certain(() => adapter.tupleElements(type)) !== undefined) return withPrototype("Array")
+    if (certain(() => facts.has("tuple"))) return withPrototype("Array")
     return known?.owner === "Function" || this.isCallable(type) ? { ...withPrototype("Function"), isOpen: true } : ANYTHING
   }
 

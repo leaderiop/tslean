@@ -10,8 +10,10 @@ import type { TsirProgram } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { READ_UNNAMED, usersOf, type BuiltInChange, type ChangeInputs } from "../src/lower/changed-built-in.ts"
+import { Source } from "../src/lower/built-in-source.ts"
 import { withProject } from "../src/project.ts"
-import { probeNativeReads } from "../src/tsapi.ts"
+import { SyntaxKind, probeNativeReads } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CODE_ON_A_PROTOTYPE, GETS_THE_GLOBAL_OBJECT, NOT_SHOWN, UNDER_A_FALSE_TYPE, WAYS_TO_A_WRITE, WAYS_TO_USE } from "./support/changed-built-in-programs.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -715,7 +717,20 @@ const INFINITE: readonly string[] = [
   'new Map<string, number>().set("a", 1e999)',
   "Object(1e999)",
   "const o: any = {}; o[1e999] = 1",
+  "enum E { A = 1e999, B = 2 }; const show = (e: E): string => String(e); show(E.B)",
+  "enum E { A = 1e999, B = 2 }; const show = (e?: E): string => String(e); show()",
+  "enum E { A = 1e999, B = 2 }; const show = (e: E | null): string => String(e); show(null)",
+  "enum E { A = 1e999, B = `b` }; const show = (e: E): string => String(e); show(E.B)",
+  "enum E { A = 1e999, B = 2, C = 3 }; const show = (e: E.A | E.B): string => String(e); show(E.B)",
+  "enum E { A = 1e999, B = `b` }; const o: any = {}; const put = (e: E): void => { o[e] = 1 }; put(E.B)",
+  "const pair: [1e999, number] = [1e999, 1]; Math.max(...pair)",
 ]
+/** T-P6-677: the text with `5` for the number, and with the number. */
+const eitherNumber = async (use: string, text: string): Promise<readonly unknown[]> =>
+  Promise.all(["5", "1e999"].map(async (number) => {
+    const { outcomes } = await extractTypeValid("tsconfig.json", { repoRoot: project({ "a.ts": use, "b.ts": `import "./a.ts"\n${text.replaceAll("INF", number)}\nexport {}\n` }) })
+    return outcomes.filter((o) => o.decl.startsWith("v:a.ts") && o.codes.includes("TSL-E244")).map((o) => o.decl.slice("v:a.ts#".length))
+  }))
 describe("a number that the checker cannot write", () => {
   it("changes no built-in object", async () => {
     const root = project({ "a.ts": USERS, ...Object.fromEntries(INFINITE.map((text, i) => [`i${i}.ts`, `import "./a.ts"\n${text}\nexport {}\n`])) })
@@ -730,6 +745,35 @@ describe("a number that the checker cannot write", () => {
   ])("hides no change where it %s", async (_, b) => {
     const root = project({ "a.ts": USERS, "b.ts": `import "./a.ts"\n${b}\nexport {}\n` })
     expect((await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#f1")?.codes).toEqual(["TSL-E244"])
+  })
+  const READERS = "export const abs = (x: number): number => Math.abs(x)\nexport const floor = (x: number): number => Math.floor(x)\nexport const trim = (s: string): string => s.trim()\n"
+  it.each<[string, string, readonly string[]]>([
+    ["a parameter that is it or `Math`", "export const put = (o: INF | typeof Math): void => { (o as any).abs = 1 }", ["abs"]],
+    ["a pair with `Math`", "export const put = (o: [INF, typeof Math]): void => { (o[1] as any).abs = 1 }", ["abs"]],
+    ["the length of such a pair", "const pair: [INF, typeof Math] = [INF, Math]; export const n = pair.length", ["abs", "floor"]],
+    ["a key of an enum with it and the name of a built-in", "enum E { A = INF, B = `Math` }; export const put = (e: E): void => { (globalThis as any)[e].abs = 1 }", ["abs"]],
+    ["a key of an enum with it and another name", "enum E { A = INF, B = `none` }; export const put = (e: E): void => { (globalThis as any)[e].abs = 1 }", []],
+  ])("refuses the same as with an ordinary number: %s", async (_, text, refused) => {
+    expect(await eitherNumber(READERS, text)).toEqual([refused, refused])
+  })
+  // (The checker names no part of such a union alone, so nobody knows what is written to.)
+  it("refuses every reader where an enum with it stands beside another type", async () => {
+    expect(await eitherNumber(READERS, "enum E { A = INF, B = 2 }; export const put = (o: E | typeof Math): void => { (o as any).abs = 1 }")).toEqual([["abs"], ["abs", "floor", "trim"]])
+  })
+  // (No function with such an enum is translated, so nothing but this shows that the member can be missing.)
+  it("the parts of an enum with it are those of its members, and `undefined` where it stands beside", () => {
+    const repoRoot = project({ "a.ts": "enum E { A = 1e999, B = 2, C = `c` }\nexport const f = (one: E, two: E | undefined, three: E | null, four: E.A | E.B | undefined): unknown => [one, two, three, four]\n" })
+    const parts = withProject({ repoRoot, tsconfig: "tsconfig.json" }, ({ adapter, program, sourceFiles }) => {
+      const source = new Source({ adapter, program, sourceFiles, repoRoot })
+      const names: Node[] = []
+      sourceFiles.find(({ fileName }) => fileName.endsWith("/a.ts"))!.forEachChild(function visit(node) {
+        if (node.kind === SyntaxKind.ArrayLiteralExpression) node.forEachChild((name) => void names.push(name))
+        else node.forEachChild(visit)
+      })
+      return names.map((name) => source.partsOf(source.typeAt(name)!).map((part) => adapter.typeText(part)))
+    })
+    const members = ["number", "E.B", "E.C"]
+    expect(parts).toEqual([members, [...members, "undefined"], members, [...members, "undefined"]])
   })
 })
 describe("a program whose other files do not change what is used", () => {

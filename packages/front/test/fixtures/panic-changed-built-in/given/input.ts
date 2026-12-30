@@ -21,6 +21,9 @@ export const inLists = (xs: number[], pair: readonly [number, number]): boolean 
 export const shorthand = (): void => { const isFinite = 1; Object.assign(Number, { isFinite }) }
 // The checker cannot write the type of `1e999`, nor the union with it.
 export const infinite = (n: number): string => String(n > 1 ? 1e999 : undefined) + String(1e999)
+// T-P6-677: nor that of an enum with it, whose members are asked one by one.
+enum Huge { A = 1e999, B = 2 }
+export const huge = (h: Huge | undefined): string => String(h)
 
 // Refused: what each uses is changed above.
 export const whole = (n: number): boolean => Number.isInteger(n)

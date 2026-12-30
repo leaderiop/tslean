@@ -303,7 +303,7 @@ export interface CheckerAdapter {
    * panic is no answer (`certain`). */
   predicateOf(signature: SignatureRef): { readonly isAssertion: boolean; readonly name: string; readonly type: TypeRef | undefined } | undefined
   /** The type of a primitive kind. */
-  primitiveType(kind: "string" | "number" | "boolean" | "bigint" | "symbol"): TypeRef | undefined
+  primitiveType(kind: "string" | "number" | "boolean" | "bigint" | "symbol" | "undefined"): TypeRef | undefined
   /** The type with the kind of each literal in its place, `number | undefined` of `1 | undefined`: the checker writes it where it cannot write the
    * literal itself (`1e999`). */
   literalsAsKinds(type: TypeRef): TypeRef | undefined
@@ -996,7 +996,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         return { isAssertion, name: predicate.parameterName ?? "this", type: type === undefined ? undefined : wrapType(type) }
       }, undefined, (predicate) => predicate === undefined && writesPredicate(unwrapSignature(signature))),
     primitiveType: (kind) =>
-      wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType() })[kind](), undefined, isNone)),
+      wrapType(contain(() => ({ string: () => checker.getStringType(), number: () => checker.getNumberType(), boolean: () => checker.getBooleanType(), bigint: () => checker.getBigIntType(), symbol: () => checker.getESSymbolType(), undefined: () => checker.getUndefinedType() })[kind](), undefined, isNone)),
     literalsAsKinds: (type) => wrapType(contain(() => checker.getBaseTypeOfLiteralType(unwrapType(type)), undefined, isNone)),
     baseConstraint: (type) => {
       const parameter = unwrapType(type)
