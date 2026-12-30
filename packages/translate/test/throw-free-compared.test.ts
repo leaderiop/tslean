@@ -185,7 +185,7 @@ describe("T-P6-597: a result that is more than a number, a text or a list of the
   it("is compared by its value, unless it holds a function or is void", async () => {
     const rows = await results()
     const how = Object.fromEntries([...rows].map(([name, row]) => [name, row.how.k === "value" ? "value" : `${row.how.k}: ${row.how.why}`]))
-    const byValue = ["inRecord", "inUnion", "inField", "inTree", "inSum", "inNest", "inPing", "inTuple", "inMap", "inDictionary", "inSet", "inMixed", "inUnknown", "inDate", "claimedField"]
+    const byValue = ["inRecord", "inUnion", "inField", "inTree", "inSum", "inNest", "inPing", "inAgain", "inTuple", "inMap", "inDictionary", "inSet", "inMixed", "inUnknown", "inDate", "claimedField"]
     expect(how).toEqual({ ...Object.fromEntries(byValue.map((name) => [name, "value"])), ...ALONE })
     expect([...rows.values()].flatMap((row) => row.faults)).toEqual([])
     for (const name of byValue) expect(rows.get(name)!.same, name).toBeGreaterThan(0)

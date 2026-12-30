@@ -72,14 +72,6 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
     }
   }
 
-  /** The declarations that the text of `decl` names, what stands behind an alias among them. */
-  const named = (decl: TsirTypeDecl, met = new Set<string>()): readonly TsirTypeDecl[] =>
-    declEdges(decl).flatMap(({ id }) => {
-      const to = decls.get(id)
-      if (to === undefined || met.has(id)) return []
-      met.add(id)
-      return to.k === "alias" ? named(to, met) : [to]
-    })
   const leanType = (decl: ShapedDecl): string => canonicalShape(decl, decls, names)?.qualified ?? names.ref(decl.id, decl.k)
 
   const equalities = (types: readonly TsirType[]): string => {
@@ -96,7 +88,7 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
       for (const type of own.keys()) made.set(type, `tslSame_${made.size}`)
       lines.push("mutual")
       for (const [type, decl] of own) {
-        const used = new Set(named(decl).flatMap((to) => (isShaped(to) && own.has(leanType(to)) ? [leanType(to)] : [])))
+        const used = new Set(declEdges(decl).map(({ id: to }) => decls.get(to)).flatMap((to) => (to !== undefined && isShaped(to) && own.has(leanType(to)) ? [leanType(to)] : [])))
         lines.push(`partial def ${made.get(type)!} (a b : ${type}) : Bool :=`, ...[...used].map((to) => `  let _ : BEq ${to} := ⟨${made.get(to)!}⟩`), ...sameLines(decl, decls))
       }
       lines.push("end", ...[...own.keys()].map((type) => `instance : BEq ${type} := ⟨${made.get(type)!}⟩`))
@@ -110,7 +102,7 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
 /** Whether `a` and `b` are the same value of `decl`. Lean derives this too, but gives each function an equality of every type of the group: for 78
  * types that took minutes. Here each has those that it names. */
 const sameLines = (decl: ShapedDecl, decls: ReadonlyMap<string, TsirTypeDecl>): readonly string[] => {
-  if (decl.k === "record") return [`  ${decl.fields.map(({ name }) => `a.${projName(name)} == b.${projName(name)}`).join(" && ") || "true"}`]
+  if (decl.k === "record") return [`  ${["true", ...decl.fields.map(({ name }) => `a.${projName(name)} == b.${projName(name)}`)].join(" && ")}`]
   const constructors = decl.k === "union" ? decl.variants.map(({ tag }) => ctorIdent(decl, tag)) : memberTags(decl, decls)
   return ["  match a with", ...constructors.map((name) => `  | .${name} x => match b with | .${name} y => x == y | _ => false`)]
 }
