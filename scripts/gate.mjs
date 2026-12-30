@@ -120,7 +120,8 @@ function keepLog(name) {
   const folder = path.join(records, "before")
   mkdirSync(folder, { recursive: true })
   renameSync(log, path.join(folder, `${name}.${statSync(log).mtime.toISOString().replaceAll(":", "-")}.log`))
-  for (const old of readdirSync(folder).map((file) => path.join(folder, file))) if (Date.now() - statSync(old).mtimeMs > LOG_KEPT_MS) rmSync(old, { force: true })
+  const now = timeOfFiles(folder)
+  for (const old of readdirSync(folder).map((file) => path.join(folder, file))) if (now - statSync(old).mtimeMs > LOG_KEPT_MS) rmSync(old, { force: true })
 }
 
 /** Is each change of `commit` on main, as it was or rebased? Then its results are of an earlier landing. */
