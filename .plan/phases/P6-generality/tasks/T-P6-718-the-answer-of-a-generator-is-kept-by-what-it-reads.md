@@ -8,7 +8,7 @@ owner: obj-O7
 claimed_at: 2026-12-30T19:27Z
 size: S
 priority: normal
-depends_on: []
+depends_on: ["T-P6-738"]
 human_gate: null
 touches:
   - "scripts/gate-together.mjs"
@@ -26,6 +26,7 @@ touches:
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
   - "tests/gate-together-made.test.ts"
+  - "tests/gate-together.test.ts"
   - "tests/run-generators.test.ts"
   - "tests/gate-table.test.ts"
 kpis: []
