@@ -40,8 +40,9 @@ export class Node {
  * written into one of them. A value written there has one way to them all, and not one to each: a list that n values are written into
  * would have n ways to each of n values. The value is an operand of the one write: no other place, and nothing is written into it by name.
  *
- * No way is missing, and there is none too many when the write is all that becomes of the value. It is in every program that is accepted:
- * the result of a write is not used (TSL-E313), and an object with a second name is not written into (T-P6-556, `object-names.test.ts`). */
+ * No way is missing, and in an accepted program there is none too many (T-P6-556, `object-names.test.ts`). A write through a name of an object is
+ * refused when its result is used (TSL-E313), and so is one into an object with a second name: there the write is all that becomes of the value.
+ * A write into an object just made is accepted, and its result can be used. Then the value is in the result as well, which is where the object is. */
 export class Names {
   readonly node: Node
   /** Those of the places with an edge to `node`. */

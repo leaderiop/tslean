@@ -52,8 +52,9 @@ function byNames({ foreign, ways }: Case, start: number): string[] {
   for (const { from, to, body, written } of ways) nodes[from]!.add({ to: written ? Names.of(nodes[to]!) : nodes[to]!, body: BODIES[body]!, how: "given" })
   return endsOf(nodes[start]!, BODIES[0], nodes[OUT]!, () => false).map((end) => `${nodes.indexOf(end.to)} ${end.late}`).sort()
 }
-/** `alone`: the write is all that becomes of a value. */
-function cases(seed: number, count: number, alone: boolean): Case[] {
+/** What becomes of a value beside its one write: nothing (`x.push(v)`); it is in the result, as the object is (`new Map().set(k, v)`); or anything. */
+type Beside = "nothing" | "the result" | "anything"
+function cases(seed: number, count: number, beside: Beside): Case[] {
   const below = numbersBelow(seed)
   return Array.from({ length: count }, () => {
     // The nodes are the outside, the places, and the values: each value is an operand of one write, and no other place is written into it.
@@ -62,17 +63,23 @@ function cases(seed: number, count: number, alone: boolean): Case[] {
     const foreign = Array.from({ length: size }, (_, i) => i > 1 && i <= places && below(5) === 0)
     const body = (): number => (below(4) === 0 ? 1 : 0)
     const writes = Array.from({ length: values }, (_, i) => ({ from: 1 + places + i, to: 1 + below(places), body: body(), written: true }))
-    const named = Array.from({ length: 2 + below(2 * size) }, () => ({ from: 1 + below(alone ? places : size - 1), to: below(size), body: body(), written: false }))
-    const ways = [...writes, ...named].map((way) => ({ way, at: below(1000) })).sort((a, b) => a.at - b.at)
+    const named = Array.from({ length: 2 + below(2 * size) }, () => ({ from: 1 + below(beside === "anything" ? size - 1 : places), to: below(size), body: body(), written: false }))
+    const results = beside !== "the result" ? [] : writes.flatMap(({ from, to, body }) => {
+      // The place of the result is another one than that of the object.
+      const result = 1 + below(places)
+      return result === to || below(3) === 0 ? [] : [from, to].map((one) => ({ from: one, to: result, body, written: false }))
+    })
+    // An object just made has no name before its write: nothing leads into it.
+    const made = new Set(results.filter((_, i) => i % 2 === 1).map(({ from }) => from))
+    const ways = [...writes, ...results, ...named].filter(({ to, written }) => written || !made.has(to)).map((way) => ({ way, at: below(1000) })).sort((a, b) => a.at - b.at)
     return { foreign, ways: ways.map(({ way }) => way) }
   })
 }
 
 describe("the names of an object that values are written into", () => {
-  // A way too many is an assumption too many, never one too few. There is none where the write is all that becomes of a value, and that is
-  // so in every accepted program (T-P6-556; the last test).
-  it.each([[true, 0], [false, 42]])("the ways out are those of the definition, whatever is written first (the write is all: %s)", (alone, tooMany) => {
-    const all = cases(7, 6000, alone)
+  // A way too many is an assumption too many, never one too few. An accepted program has the first two forms alone (T-P6-556; the last test).
+  it.each<[Beside, number]>([["nothing", 0], ["the result", 0], ["anything", 42]])("the ways out are those of the definition, whatever is written first (a value has %s beside its write)", (beside, tooMany) => {
+    const all = cases(7, 6000, beside)
     expect(new Set(all.map((one) => JSON.stringify(one))).size).toBeGreaterThan(5900)
     const more = new Set<Case>()
     let out = 0
@@ -117,15 +124,16 @@ describe("the names of an object that values are written into", () => {
     }
   }, 60_000)
 
-  it("a program in which more becomes of a value than its one write is refused", async () => {
+  it("a write through a name is refused when its result is used or the object has a second name, and one into an object just made is accepted", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-object-names-"))
     try {
-      const uses = { alone: "m.set('a', m.get('b') ?? b)", result: "const q = m.set('a', b); run(q)", back: "let q = m; q = q.set('a', b)", chain: "m.set('a', b).set('b', a)", second: "const q = m; q.set('a', b)", other: "const q = k ? m : n; q.set('a', b)", list: "const o = l; o.push(b)" }
+      const uses = { alone: "m.set('a', m.get('b') ?? b)", result: "const q = m.set('a', b); run(q)", back: "let q = m; q = q.set('a', b)", chain: "m.set('a', b).set('b', a)", second: "const q = m; q.set('a', b)", other: "const q = k ? m : n; q.set('a', b)", list: "const o = l; o.push(b)",
+        made: "run(new Map<string, N>().set('a', b))", "made-chain": "run(new Map([['a', a]]).set('b', b).set('c', b))" }
       const body = (use: string): string => `export interface N { v: number }\nexport const f = (k: boolean, run: (m: Map<string, N>) => void): number => {\n  const a: N = { v: 1 }, b: N = { v: 2 }, l: N[] = []\n  const m = new Map<string, N>(), n = new Map<string, N>()\n  ${use}\n  return a.v + l.length + n.size + (k ? 1 : 0)\n}\n`
       for (const [name, use] of Object.entries(uses)) writeFileSync(join(dir, `${name}.ts`), body(use))
       writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
       const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
-      expect(outcomes.filter(({ decl, status }) => decl.endsWith("#f") && status === "extracted").map(({ decl }) => decl)).toEqual(["v:alone.ts#f"])
+      expect(outcomes.filter(({ decl, status }) => decl.endsWith("#f") && status === "extracted").map(({ decl }) => String(decl)).sort()).toEqual(["v:alone.ts#f", "v:made-chain.ts#f", "v:made.ts#f"])
       expect(outcomes.filter(({ decl }) => decl.endsWith("#f"))).toHaveLength(Object.keys(uses).length)
     } finally {
       rmSync(dir, { recursive: true, force: true })
