@@ -58,7 +58,7 @@ const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${fold
 export const DATA_READERS = [
   [GOLDENS, [
     "features/ts_lean_drt.steps.test.ts",
-    ...named("packages/cli/test", "a-defect-is-loud analyze-lean-replay drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain lean-wall lean-wall-reach module-isolation oracle-build pipeline report-size schema-domain-report verify verify-shipped-build"),
+    ...named("packages/cli/test", "a-defect-is-loud analyze-lean-replay drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain lean-wall lean-wall-reach module-isolation oracle-build oracle-is-what-its-build-made pipeline report-size schema-domain-report verify verify-shipped-build"),
     ...named("packages/drt/test", "arbitrary"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract type-order"),
     ...named("packages/smt/test", "names"),
@@ -73,7 +73,7 @@ export const DATA_READERS = [
   ["fixtures/test262/", named("tests", "pipe-11-lean-run")],
   // The foreign projects as they are; their census and their proofs are checks of their own.
   ["fixtures/generality/tempo*/", named("packages/front/test", "changed-built-in keyed-reads-of-the-project overloaded-functions")],
-  ["fixtures/generality/std-semver*/", named("tests", "generality-proofs-step")],
+  ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("tests", "generality-proofs-step")]],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-build")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops theorem-notes-on-screen")],
