@@ -20,12 +20,15 @@ touches:
   - "packages/cli/test/**"
   - "tests/**"
   - "vitest.config.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-733.md"
+  - "spec/CHANGES.md"
   - "spec/behaviors/004-tier1-ownership.md"
   - "spec/components/016-construct-coverage.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-733
 ---
 
 # T-P6-742 — A generator sees its locals as JavaScript does
