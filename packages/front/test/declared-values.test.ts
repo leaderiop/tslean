@@ -148,4 +148,24 @@ export function promised(n: number): number { return n }
     expect([...unreadRequires].sort()).toEqual(["v:a.ts#Low.constructor", "v:a.ts#Low.of", "v:a.ts#misspelled", "v:a.ts#wrong"])
     expect((await read("//@ requires n >= 1\nexport function right(n: number): number { return n }\n")).unreadRequires).toEqual(new Set())
   })
+
+  it("a `requires` that nobody read is found by what the syntax tree has below it (T-P6-654)", async () => {
+    const refused = "//@ requires unknownName >= 1\n"
+    const f = "(n: number): number { return n }"
+    const rows: readonly (readonly [string, readonly string[]])[] = [
+      [`${refused}export const g =\n  (n: number): number => n`, ["g"]],
+      // The function begins three lines below its name; its name has other letters, or is written with an escape.
+      [`${refused}export const 大きさ: (\n  n: number\n) => number =\n  (n) => n`, ["大きさ"]],
+      [`${refused}export default async function\n  \\u0061b(n: number): Promise<number> { return n }`, ["ab"]],
+      [`${refused}/** Why. */\n// so\nexport function g${f}\nexport function h${f}`, ["g"]],
+      [`${refused}export function g(n: number): number\nexport function g(n: number, m?: number): number\nexport function g(n: number, m?: number): number { return n }\nexport function h${f}`, ["g"]],
+      [`${refused}export class C { readonly n: number = 1\n  m${f} }\nexport function h${f}`, ["C.constructor", "C.m"]],
+      [`export class C { static m${f}\n${refused}  static\n    o${f}\n  static p${f} }`, ["C.o"]],
+      // Something else stands before the function in its line, so the block is of no function: it can still be meant for this one.
+      [`${refused}class C {}; export function g${f}\nexport function h${f}`, ["C.constructor", "g"]],
+      [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["h"]],
+      [`export function g${f}\n${refused}`, []],
+    ]
+    for (const [source, unread] of rows) expect([...(await read(`${source}\n`)).unreadRequires].map((id) => id.replace("v:a.ts#", "")).sort(), source).toEqual(unread)
+  })
 })

@@ -284,6 +284,11 @@ interface AnnotationBlock {
   readonly span: SourceSpan
 }
 
+/** A block of a file, with the place of what the syntax tree has below it: a statement, or a member of a class. */
+interface PlacedBlock extends AnnotationBlock {
+  readonly below: { readonly start: number; readonly end: number } | undefined
+}
+
 const RESULT_NAME = idName(RESULT_LOCAL)
 
 function specDiagnostic(code: `TSL-E${string}`, message: string, span: SourceSpan, hint: string): Diagnostic {
@@ -415,8 +420,12 @@ function annotatedFunction(module: TsirModule, block: AnnotationBlock): TsirFunc
   return declared?.annotates === true ? module.functions.find((f) => f.name === declared.name) : undefined
 }
 
-/** The functions that the block stands above by its lines alone: a member of a class too, to which no annotation is attached. A generic one has an instance per use. */
-const functionsBelow = (module: TsirModule, block: AnnotationBlock): readonly TsirFunction[] => module.functions.filter((f) => block.declLines.includes(f.span.line))
+const holds = ({ start, end }: { readonly start: number; readonly end: number }, at: number): boolean => start <= at && at < end
+
+/** The functions that the block can be meant for: each that begins in what stands below it, a member of a class too, to which no annotation is attached,
+ * and each that begins on the line after it. A generic one has an instance per use. */
+const functionsBelow = (module: TsirModule, { below, declLine }: PlacedBlock): readonly TsirFunction[] =>
+  module.functions.filter(({ span }) => span.line === declLine || (below !== undefined && holds(below, span.start)))
 
 /** Whether the block has a line that is more than a promise of the function: a precondition, or one of which nobody knows whether it is one. */
 const mayRequire = (block: AnnotationBlock): boolean => block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
@@ -435,13 +444,13 @@ export interface ExactBoundaries {
 
 /** The annotation blocks of the modules that have one, by the path of the module. They are no part of the result of an extraction: each
  * recording of the translator's tests would hold them, and nothing reads them there. */
-export type Annotations = ReadonlyMap<string, readonly AnnotationBlock[]>
+export type Annotations = ReadonlyMap<string, readonly PlacedBlock[]>
 
 /** The annotation blocks of a program. They are read from the text that the checker has, while the project is open: another reading of the file
  * can give another text (bytes that are no UTF-8, two byte order marks, UTF-16), in which a comment stands at another place. `file`: the
  * source of a module. */
 export function annotationsOf(program: TsirProgram, file: (path: string) => SourceFile | undefined): Annotations {
-  const annotations = new Map<string, readonly AnnotationBlock[]>()
+  const annotations = new Map<string, readonly PlacedBlock[]>()
   for (const { path } of program.modules) {
     const source = file(path) ?? bug(`no source of ${path}`)
     if (!source.text.includes("//@")) continue
@@ -452,15 +461,34 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
 }
 
 /** The annotation blocks of one file, each with the declaration below it (exported for tests). */
-export function annotationBlocks(path: string, source: SourceFile): readonly AnnotationBlock[] {
+export function annotationBlocks(path: string, source: SourceFile): readonly PlacedBlock[] {
   const { lines } = commentsOf(source)
   let declarations: readonly PlacedDeclaration[] | undefined
   return scanSpecAnnotations(path, source.text, (at) => lines.has(at), (from, to) => {
     declarations ??= declarationsOf(source)
     // Only blanks and comments stand in the line before it: the block is not that of what follows another statement or a `}`.
     return declarations.find(({ after, start }) => after < from && from <= start && start <= to)
-  })
+  }).map((block) => ({ ...block, below: placeBelow(source, block.span.end) }))
 }
+
+/** What stands below `end`, comments apart. A signature without a body reaches to the body of its function: the other signatures follow it. */
+function placeBelow(source: SourceFile, end: number): PlacedBlock["below"] {
+  let children: readonly Node[] = []
+  for (let holder: Node | undefined = source as unknown as Node; holder !== undefined; holder = children.find((child) => holds({ start: child.getStart(source), end: child.end }, end))) {
+    const inside: Node[] = []
+    holder.forEachChild((child) => { inside.push(child) })
+    children = inside
+  }
+  const first = children.findIndex((child) => child.getStart(source) >= end)
+  if (first < 0) return undefined
+  const node = children[first]!
+  const others = children.slice(first).findIndex((child) => child.kind !== node.kind || bodyOf(child) !== undefined)
+  const last = SIGNATURES.has(node.kind) && others > 0 && children[first + others]!.kind === node.kind ? children[first + others]! : node
+  return { start: node.getStart(source), end: last.end }
+}
+
+const SIGNATURES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration, SyntaxKind.Constructor])
+const bodyOf = (node: Node): Node | undefined => (node as Node & { readonly body?: Node }).body
 
 /** The functions and the variable statements of a file, at any depth, with the place of their first word: `export`, `async` or `const`. The name
  * is the one that the program has, whatever its letters and however they are written (`\u0061`, T-P6-654). */
