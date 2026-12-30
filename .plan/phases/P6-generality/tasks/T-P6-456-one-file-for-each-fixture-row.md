@@ -3,7 +3,7 @@ id: T-P6-456
 title: "The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T01:48Z
 size: S
@@ -72,3 +72,17 @@ Taken over from obj-O3-rev-409. The approval of 7084455fd is mine, and it does n
 - **Open branches,** in a clone: `tsl/next-2`, `tsl/O5-stack-on-join-14`, `tsl/T-P6-640-done`, `tsl/T-P6-554-done`, `tsl/T-P6-394-reviewed` and `tsl/T-P6-679`, 3 to 218 commits, each over the move made on its own base: `--take`, rebase without a conflict, `--proof` and `--check` green, and each of their rows is in a file. Not every open branch was tried.
 - **Tests** on the moved tree 92c23a00c: `spec-changes`, `gate-table`, `qadi-figure-guard`, `check-plan`, `affected-tests` and `verify`, 433 passed; gate parts `static-steps`, `documents`, `guards` and `source-readers` green. After that only a rebase over plan commits, this entry, and the move made again.
 - **Not run:** `pnpm check`.
+
+### 2026-12-30T01:48Z · obj-O1-rev-430 · review → done (head cf52949e3)
+- **Did:** read what changed since the approval of 7084455fd (`git range-diff`): the two conflicts, the commit about three readers, and the check for a row in the old place (`strayFixtureRows`). Made the move again and compared it. No code changed by me.
+- **Acceptance:** the first three hold, the second and third as the author's entry limits them. Whole suites: in the gate. `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- **Tree:** cf52949e3 on 5d4003c7e; tests on 87f4e1726, the move on top of it.
+- **The move:** `spec-changes.mjs --move fixtures` on cf52949e3 gives the tree of 87f4e1726 exactly. `spec-changes-compare.mjs` finds the 271 rows the same, and so do a few lines of my own: 271 rows, 271 files, the same set; of the rest of `fixtures/README.md` only the head of the table went and one sentence came.
+- **Probes:** a row put at the end of the moved README is red in `--check`, with its file and `--take`. `check-plan.mjs` reads every `.md` under `fixtures/`, so a "Deviates from" in a new file is refused as before. Readers searched by name in `scripts`, `packages`, `tests`: none reads the rows out of the README any more.
+- **Mutants:** none planted.
+- **Commands:** `spec-changes`, `gate-table`, `qadi-figure-guard`, `check-plan`, `affected-tests`: 387 passed on the moved tree. The static steps passed there.
+- **By the author, not repeated by me:** `verify.test.ts`, the report of `verify --gate` before and after, the six open branches through `--take`, rebase and `--proof`.
+- **Not run by me:** the censuses, which the author did not run either; `pnpm check`.
+- **Limits:** a row that somebody deletes while solving a conflict is seen by `--proof` alone. Accepted, for the row is nowhere in the tree and only the old commit knows it. So the message to the authors has to name `--take` and `--proof` together.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** the files of `fixtures/provenance/`, by the script.
+- **Valid for:** the commits up to this one, where `git range-diff` shows them as equal, and for the move made again by the script on the `main` of the landing, once `node scripts/spec-changes-compare.mjs HEAD^ HEAD` says "the same". This entry stands below the move commit.
