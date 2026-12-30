@@ -96,7 +96,7 @@ export function typesByLiteral(adapter: CheckerAdapter): TypesByLiteral {
     try {
       const classes = types.filter(isClass)
       // `C | null` is mapped to the id too: what it holds is asked.
-      return classes.length > 0 && classes.every((one) => types.every((type) => adapter.isAssignable(one, type) === true))
+      return classes.length > 0 && classes.every((one) => types.every((type) => certain(() => adapter.isAssignable(one, type)) === true))
     } catch {
       return false
     }
