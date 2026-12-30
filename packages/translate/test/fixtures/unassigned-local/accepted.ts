@@ -172,3 +172,22 @@ export function unknownLocal(n: number): number {
   if (n > 0) a = null
   return a === null ? 7 : 8
 }
+
+const emptyVoid = (): void => {}
+const emptyUndefined = (): undefined => {}
+
+export function endOfEmptyBodies(n: number): number {
+  emptyVoid()
+  return emptyUndefined() === undefined ? n : 8
+}
+
+const takesVoid = (n: number, _nothing: void): number => n
+
+export function voidLeftOut(n: number): number {
+  return takesVoid(n)
+}
+
+export function voidLocal(n: number): number {
+  let a: void
+  return n
+}

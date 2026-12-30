@@ -13,8 +13,8 @@ import { translateOne } from "./support/translate-one.ts"
  * read that no write is proven to precede is refused; one that is, runs as in Node (this process imports the fixture). */
 
 const DIR = "packages/translate/test/fixtures/unassigned-local"
-const RUN = ["branches", "allCases", "earlyBreak", "bothOfTry", "handlerLeaves", "numberInTry", "numberInCases", "onlyNull", "neverRead", "eachTurn", "hasUndefined", "hasBoth", "onlyUndefined", "emptyReturnAtBoth", "emptyReturnAtUndefined", "emptyReturnAtUnknown", "endAtBoth", "endOfEmptyBody", "emptyReturnAtVoid", "unknownLocal"]
-const HELPERS = ["code", "nothingAtBoth", "nothingAtUndefined", "nothingAtUnknown", "endOfBoth", "emptyBody", "nothingIn"]
+const RUN = ["branches", "allCases", "earlyBreak", "bothOfTry", "handlerLeaves", "numberInTry", "numberInCases", "onlyNull", "neverRead", "eachTurn", "hasUndefined", "hasBoth", "onlyUndefined", "emptyReturnAtBoth", "emptyReturnAtUndefined", "emptyReturnAtUnknown", "endAtBoth", "endOfEmptyBody", "emptyReturnAtVoid", "unknownLocal", "endOfEmptyBodies", "voidLeftOut", "voidLocal"]
+const HELPERS = ["code", "nothingAtBoth", "nothingAtUndefined", "nothingAtUnknown", "endOfBoth", "emptyBody", "nothingIn", "emptyVoid", "emptyUndefined", "takesVoid"]
 const REFUSED = ["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "noDefault", "breakBeforeWrite", "scrutinee", "handlerForgets", "handlerReads", "finallyReads", "inLoop", "eachTurn"]
 /** The other ways to `undefined`, with the code and the reason. */
 const NO_UNDEFINED: Readonly<Record<string, RegExp>> = {
@@ -60,6 +60,7 @@ describe("a variable that has no value yet (T-P6-732)", () => {
   it("a read after a write, or at a type that has `undefined`, gives Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
     const module = named(await modules(), "accepted")
     expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set([...HELPERS, ...RUN]))
+    expect(Object.values(translate([module]).files).join("\n")).toMatch(/takesVoid \(?n\)? \(?TsLean\.JsVoid\.dropped/)
     const run = await runsAsNode([module], DIR, ["accepted"], { accepted: RUN })
     expect(run.agrees.output).not.toContain("error")
     expect(run.agrees.status).toBe(0)
