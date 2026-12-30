@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-656, T-P6-688, T-P6-701]
+depends_on: [T-P6-688, T-P6-701]
 human_gate: null
 touches:
   - "packages/cli/test/support/**"
