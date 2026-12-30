@@ -138,18 +138,18 @@ const ROWS: Readonly<Record<string, Row>> = {
     holds: 'return M.f((await import("pkg")).make())', breaks: 'return M.f((await import("pkg")).make())', words: "a value of a type that a declaration file states is one of those it states", why: "the code of the package makes one with a text for `k`",
   },
   numbers: {
-    files: one("export const f = (x: number): number => (Number.isFinite(x) ? (Number.isInteger(x) ? x : 0.5) : x)"), holds: "return Object.is(M.f(1), 1)",
-    breaks: "return Object.is(M.f(0.25), 0.25)", words: "two different fractions are equal in it", why: "0.25 and the 0.5 that it answers are one value in the model",
+    files: one("export const f = (x: number): number => x + 0"), holds: "return Object.is(M.f(1), 1)",
+    breaks: "return Object.is(M.f(-0), -0)", words: "0 and -0 are equal in it", why: "-0 and the 0 that it answers are one value in the model",
   },
   "numbers: the sign of zero": {
     files: one("export const f = (x: number): number => (x === 0 ? 0 : x)"), holds: "return Object.is(M.f(0), 0)",
-    breaks: "return Object.is(M.f(-0), -0)", words: "and so are 0 and -0", why: "-0 and the 0 that it answers are one value in the model",
+    breaks: "return Object.is(M.f(-0), -0)", words: "0 and -0 are equal in it", why: "-0 and the 0 that it answers are one value in the model",
   },
   "function-input": {
     files: one("export const f = (g: (n: number) => number): boolean => g(1) === g(1)"), holds: "return M.f((n) => n)", breaks: "let n = 0; return M.f(() => ++n)",
     words: "answers equal calls equally", why: "the function given counts its calls",
   },
-  "function-input: two fractions": alike("export const f = (g: (n: number) => boolean): boolean => g(0.25) === g(0.75)", "", "return M.f((n) => n < 0.5)", "two fractions"),
+  "function-input: the zero of a product": alike("export const f = (g: (n: number) => boolean): boolean => g(0) === g(0 * -1)", "", "return M.f((n) => 1 / n > 0)", "0 and -0"),
   "function-input: 0 and -0": alike("export const f = (g: (n: number) => boolean): boolean => g(0) === g(-0)", "", "return M.f((n) => Object.is(n, 0))", "0 and -0"),
   "function-input: the key order": alike("export const f = (g: (o: { readonly a: number; readonly b: number }) => boolean, o: { readonly a: number; readonly b: number }): boolean => g(o) === g({ a: o.a, b: o.b })", ", { a: 1, b: 2 }", 'return M.f((o) => Object.keys(o)[0] === "a", { b: 2, a: 1 })', "the order of the keys"),
   "function-input: the identity": alike("export const f = (g: (d: Date) => boolean, d: Date): boolean => g(d) === g(new Date(d.getTime()))", ", new Date(0)", "const d = new Date(0); return M.f((x) => x === d, d)", "the identity of an object"),

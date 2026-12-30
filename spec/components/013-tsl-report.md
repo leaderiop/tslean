@@ -1279,7 +1279,7 @@ from it to whom an entry belongs, and `validateReport` refuses an entry that no 
 program that is accepted, a run in Node where the claim holds, one where it does not, and the words of the entry that are false there; a family
 without one, and without a reason in the table why there is none, fails the test. An entry that no program makes false starts "no assumption, a
 note": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused, and `as const`. The entry on numbers
-(§2.2) is false of a program that answers another fraction than the one proven. An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
+(§2.2) is false of a program that answers 0 where -0 was given and proven equal. An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
 itself where it is one of types. What is assumed is that Node runs the file: `import { gone } from "./b.js"` under such a comment, where `b.js`
 exports no `gone`, loads nothing.
 
