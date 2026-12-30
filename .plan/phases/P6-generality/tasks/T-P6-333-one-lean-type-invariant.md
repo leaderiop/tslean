@@ -16,7 +16,23 @@ touches:
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/type-decls.ts"
   - "packages/translate/test/recorded/**"
-  - "spec/components/004-source-maps.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "packages/translate/test/alias-groups.test.ts"
+  - "packages/translate/test/alias-lens.test.ts"
+  - "packages/translate/test/mutation-emit-shapes.test.ts"
+  - "packages/translate/test/recursive.test.ts"
+  - "packages/translate/test/recursive-type-of-another-module.test.ts"
+  - "packages/translate/test/fixtures/recursive-type-of-another-module/**"
+  - "proof/TsLeanProofs/ChainSafety.lean"
+  - "proof/TsLeanProofs/DecisionFold.lean"
+  - "proof/TsLeanProofs/IterativeRoleNames.lean"
+  - "proof/TsLeanProofs/MatcherEval.lean"
+  - "proof/TsLeanProofs/MatcherRefs.lean"
+  - "proof/TsLeanProofs/MatcherUnion.lean"
+  - "proof/TsLeanProofs/PredicateTree.lean"
+  - "proof/TsLeanProofs/RolePermissions.lean"
+  - "proof/TsLeanProofs/SimplifyPolicy.lean"
+  - "vitest.config.ts"
   - "spec/changes/CCR-EL-691.md"
   - "lean/TsLeanCorpus/Shapes.lean"
   - "lean/TsLeanCorpus/Apps/DecisionFold.lean"
@@ -92,3 +108,6 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 ### 2026-12-30T14:34Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - Measured first. Records and unions have one Lean type since T-P6-295 and T-P6-279. The copies that are left all reach a recursive declaration: two recursive types of one structure, and also `{ readonly tree: Tree }` and `Tree | string` in two modules, have a Lean type each, with a conversion between them, or a refusal where none exists.
 - So the change is in `shapes.ts` and `type-decls.ts`: a cycle of declarations gets one canonical declaration in `Shapes.lean`. `program.ts` and `convert.ts` do not change. The corpus modules with a recursive type change their declarations.
+
+### 2026-12-30T15:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` gets the tests that pinned a recursive type in its own module, the nine proof files that build a record of one by position (its fields are sorted by name now; the statements are the same), `vitest.config.ts` for the new test that runs Lean, and spec 009, which holds the rule, in place of 004.
