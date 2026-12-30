@@ -3,7 +3,7 @@ id: T-P6-644
 title: "`drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T01:01Z
 size: S
@@ -62,10 +62,10 @@ The model is right in what it states: `parse` throws where the text is no JSON. 
 5. Decide from what the model says of the error, not from the name `JSON.parse`. Say in the handoff which other forms throw an error without its message.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/cli/test/drt-uncaught-syntax-error.test.ts` → exit 0, red before the fix: no divergence, and the cases stand under the new reason and in no count of agreement
-- [ ] Rows that stay a difference: Node throws a `RangeError` or a `TypeError` against the `SyntaxError` of Lean; Node throws and Lean gives a value; Lean throws and Node gives a value; the post-state differs
-- [ ] A function whose cases are all of this kind is not counted as compared
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/cli/test/drt-uncaught-syntax-error.test.ts` → exit 0, red before the fix: no divergence, and the cases stand under the new reason and in no count of agreement
+- [x] Rows that stay a difference: Node throws a `RangeError` or a `TypeError` against the `SyntaxError` of Lean; Node throws and Lean gives a value; Lean throws and Node gives a value; the post-state differs
+- [x] A function whose cases are all of this kind is not counted as compared
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -74,3 +74,16 @@ The model is right in what it states: `parse` throws where the text is no JSON. 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T01:58Z · obj-O6 · claimed → review
+- Did: `TsLean.Json.syntaxError` is a value of its own, a variant `TsLean.JsError.withoutMessage` with the name of the error, in place of the text `"SyntaxError"`. `classifyError` (`packages/drt/src/compare.ts`) reads it: the same constructor and `name` in Node, an equal post-state and no violation give `outside` with the reason `error-message`. A row of `analyze` says it in words. EL-COMP-009 §8.1, EL-COMP-011 §12, CCR-EL-666.
+- Acceptance: `npx vitest run packages/cli/test/drt-uncaught-syntax-error.test.ts` exit 0, 2 passed (real Lean); `error-throws`, `compare`, `effect-gate`, `lean-comparison`, `json-parse-in-a-carrying-try` exit 0, 117 passed; `npx tsc -p packages/tsconfig.json --noEmit` exit 0; `node scripts/spec-changes.mjs --check` exit 0. The gate groups are named in the message to the reviewer.
+- Tree: 0d0e3f5e2d3147f62b19f06288a8660c5cccbb43; on 3494bc609 (place 2), since `cleaned` of the fixture needs T-P6-394.
+- Baseline-only: no
+- Probes: 7 mutants of the changed rule, 7 killed (`scripts/hand-mutants.mjs`)
+- Regenerated artifacts: one recording, of the new fixture. No generated Lean text changes: it names `TsLean.Json.syntaxError`, as before.
+- Flakes: none
+- Evidence: `packages/cli/test/drt-uncaught-syntax-error.test.ts`: the first row compares the program with itself, the second the same Lean with a changed copy, and each change is reported.
+- Deviations: (1) A write of a parameter cannot be shown with a whole program: the front end refuses it (`TSL-E313`). The post-state has rows with made-up answers in `error-throws.test.ts`; the whole program shows an argument that Node writes and the model does not (`shape`).
+- Open: could a wrong translation hide here? With the text it could: a program that throws `"SyntaxError"` and one that lets the error out looked the same to Lean. Now only `parse` and `parseAs` give this value. What stays unseen: a Lean that says "no JSON" at another text than Node's error came from, when both throw at that input. No other form throws an error without its message: `JSON.parse` is the only form with `throws` in the table of the built-ins, and `reduce` without a first value is not emitted.
+- Next: another form of the library that throws an engine error takes the same shape with its own name, and needs no change in `drt`.
