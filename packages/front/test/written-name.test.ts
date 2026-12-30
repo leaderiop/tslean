@@ -235,7 +235,7 @@ describe("what `eval` of a name hands out", () => {
       writeFileSync(join(at(i), "c.ts"), DECLARED + ((code.includes('"zz"') ? getter : "") + code).split("\n").map((line) => `// @ts-ignore\n${line}`).join("\n"))
       writeFileSync(join(at(i), "a.ts"), `import { g, K, o, l, k } from "./c.js"\n${Object.entries(USES).map(([name, use]) => `export const f_${name} = (): number => ${use}\n`).join("")}`)
     }
-    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...compilerOptions, outDir: "out", rootDir: "." }, include: ["r*/*.ts"] }))
+    writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { ...compilerOptions, outDir: "out", rootDir: "." }, include: ["r*/*.ts"] }))
     const tsc = runCommand(process.execPath, [join(import.meta.dirname, "../../../node_modules/typescript/bin/tsc"), "-p", root])
     expect(tsc.code, tsc.stdout).toBe(0)
     // Each in a process of its own: a changed built-in stays changed.
