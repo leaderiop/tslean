@@ -1,10 +1,10 @@
-import type { Assumption, TsirProgram } from "@ts-lean/tsir"
+import { stronglyConnected, type Assumption, type TsirProgram } from "@ts-lean/tsir"
 
 import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "./lower/load-order.ts"
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { children, hasModifier, isFunctionLike, same, spanWithin, startsAbove, textOf, within } from "./lower/syntax-shape.ts"
+import { begunBy, children, hasModifier, holding, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
 import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
@@ -180,12 +180,57 @@ function accessorNames(files: Iterable<SourceFile>): ReadonlySet<string> | undef
   return isKnown ? names : undefined
 }
 
+/** A set of units, a bit for each number. */
+type Units = Uint32Array
+const has = (units: Units, number: number): boolean => (units[number >>> 5]! & (1 << (number & 31))) !== 0
+
+/** The least number from `from` on and below `to` that is in all of `sets`. */
+function firstOf(sets: readonly Units[], from: number, to: number): number | undefined {
+  for (let word = from >>> 5; word * 32 < to; word += 1) {
+    let bits = word === from >>> 5 ? -1 << (from & 31) : -1
+    for (const set of sets) bits &= set[word]!
+    if (bits === 0) continue
+    const number = word * 32 + 31 - Math.clz32(bits & -bits)
+    return number < to ? number : undefined
+  }
+  return undefined
+}
+
+function* filtered<T>(items: Iterable<T>, isMeant: (item: T) => boolean): Generator<T> {
+  for (const item of items) if (isMeant(item)) yield item
+}
+
+/** The numbers of the units of a file: from `from` on, below `to`. */
+interface FileSpan {
+  readonly path: string
+  readonly from: number
+  to: number
+}
+
+/** Units that run or throw something, in the order of the files. */
+interface Codes {
+  readonly byFile: ReadonlyMap<string, readonly Unit[]>
+  /** Those that can run before the lines of another file. */
+  readonly elsewhere: readonly Unit[]
+}
+
 class Holders {
   private readonly units = new Map<string, readonly Unit[]>()
   private readonly order: LoadOrder
   private readonly named = new Map<string, ReadonlySet<Unit>>()
-  private readonly reached = new Map<string, ReadonlySet<Unit>>()
-  private readonly handedOut = new Map<string, ReadonlySet<Unit>>()
+  /** All units by path and then by place, the order in which a value is looked for. The number of a unit is its index here. */
+  private readonly sorted: readonly Unit[]
+  private readonly numbers = new Map<Unit, number>()
+  private readonly spans = new Map<string, FileSpan>()
+  /** The values that can be missing somewhere. */
+  private readonly values: Units
+  private readonly reached = new Map<Unit, Units>()
+  private readonly handedOut = new Map<Unit, Units>()
+  private readonly holders = new Map<string, ReadonlyMap<number, Unit>>()
+  private readonly esCycles = new Map<ReadonlySet<string>, boolean>()
+  private readonly throwing = new Map<ReadonlySet<string>, boolean>()
+  /** The place of each unit in the order of the files: the first code that has a unit is named. */
+  private readonly places = new Map<Unit, number>()
   private readonly adapter: CheckerAdapter
   private readonly files: ReadonlyMap<string, SourceFile>
   private readonly isEsModule: (file: string) => boolean
@@ -203,7 +248,16 @@ class Holders {
     this.files = files
     this.accessors = accessorNames(files.values())
     for (const [path, file] of files) this.units.set(path, unitsOf(path, file, (member) => this.isField(member)))
+    this.sorted = [...this.units.values()].flat().sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
+    for (const [number, unit] of this.sorted.entries()) {
+      this.numbers.set(unit, number)
+      const span = this.spans.get(unit.path)
+      if (span === undefined) this.spans.set(unit.path, { path: unit.path, from: number, to: number + 1 })
+      else span.to = number + 1
+    }
     this.order = loadOrder<Unit>({ adapter, options, files, unitsOf: (file) => this.units.get(file.fileName.toLowerCase()) ?? [], unitOf: (file, declaration) => this.unitAt(file.fileName.toLowerCase(), declaration) })
+    this.values = this.none()
+    for (const [number, { isValue, statement, path }] of this.sorted.entries()) if (isValue && !(isLoading(statement) && this.isWhole(path))) this.values[number >>> 5]! |= 1 << (number & 31)
   }
 
   /** Whether reading `member` runs nothing: every declaration of it is the program's, and no accessor of the program has its name, whatever a
@@ -221,7 +275,15 @@ class Holders {
   }
 
   private unitAt(path: string, declaration: Node): Unit | undefined {
-    return this.units.get(path)?.find(({ node }) => within(declaration, node))
+    return holding(this.units.get(path) ?? [], ({ node }) => node, declaration)
+  }
+
+  /** The first unit of the statement at `at`. */
+  private lineAt(path: string, at: number): Unit | undefined {
+    const units = this.units.get(path) ?? []
+    const posOf = ({ statement }: Unit): number => statement.pos
+    const statement = units[begunBy(units, posOf, at) - 1]?.statement
+    return statement !== undefined && at < statement.end ? units[begunBy(units, posOf, statement.pos - 1)] : undefined
   }
 
   /** Whether nobody can have a value of the file before its code has ended, but by the name: only an ES module is not handed out half loaded. */
@@ -248,7 +310,7 @@ class Holders {
       const known = this.order.linesTo(reader, name)
       if (known === undefined) return everything()
       for (const { path, at } of known) {
-        const line = at === undefined ? undefined : this.units.get(path)?.find(({ statement }) => statement.pos <= at && at < statement.end)
+        const line = at === undefined ? undefined : this.lineAt(path, at)
         if (line === undefined) all(path)
         else if (line !== unit) found.add(line)
       }
@@ -297,80 +359,197 @@ class Holders {
     return found
   }
 
-  /** What the code of `unit` names, and the code of that in turn. */
-  private reach(unit: Unit): ReadonlySet<Unit> {
-    return this.closure(this.reached, unit, () => this.names(unit))
+  private numberOf(unit: Unit): number {
+    return this.numbers.get(unit)!
   }
-  /** The same of the code that runs with its line. */
-  private handed(unit: Unit): ReadonlySet<Unit> {
-    return this.closure(this.handedOut, unit, () => this.namesIn(unit, unit.running))
+
+  private none(): Units {
+    return new Uint32Array((this.sorted.length + 31) >>> 5)
   }
-  private closure(known: Map<string, ReadonlySet<Unit>>, unit: Unit, first: () => ReadonlySet<Unit>): ReadonlySet<Unit> {
-    const before = known.get(unit.key)
-    if (before !== undefined) return before
+
+  /** Puts `unit` into `units`, and what it reaches, where that is known. */
+  private put(units: Units, unit: Unit): void {
+    const number = this.numberOf(unit)
+    units[number >>> 5]! |= 1 << (number & 31)
+    const further = this.reached.get(unit)
+    if (further !== undefined) for (let i = 0; i < units.length; i += 1) units[i]! |= further[i]!
+  }
+
+  /** Finds what the code of each of `units` names, and the code of that in turn. Units that name each other reach the same, and what they name
+   * is known before them, so each name is followed once. */
+  private follow(units: Iterable<Unit>): void {
+    const open = new Set<Unit>()
+    for (const unit of units) if (!this.reached.has(unit)) open.add(unit)
     // A set grows while it is walked.
-    const found = new Set(first())
-    for (const other of found) for (const next of this.names(other)) found.add(next)
-    known.set(unit.key, found)
+    for (const unit of open) for (const next of this.names(unit)) if (!this.reached.has(next)) open.add(next)
+    for (const group of stronglyConnected(open, (unit) => this.names(unit))) {
+      const found = this.none()
+      for (const unit of group) for (const next of this.names(unit)) this.put(found, next)
+      for (const unit of group) this.reached.set(unit, found)
+    }
+  }
+
+  /** What the code that runs with the line of `unit` names, and the code of that in turn. */
+  private handed(unit: Unit): Units {
+    const known = this.handedOut.get(unit)
+    if (known !== undefined) return known
+    const named = this.namesIn(unit, unit.running)
+    this.follow(named)
+    const found = this.none()
+    for (const next of named) this.put(found, next)
+    this.handedOut.set(unit, found)
     return found
   }
 
-  /** Whether `value` can be missing although `unit` exists. */
-  private isMissing(unit: Unit, value: Unit): boolean {
-    if (!value.isValue || value === unit) return false
-    // An ES module has what it imports before its first line runs.
-    if (isLoading(value.statement) && this.isWhole(value.path)) return false
-    if (value.path === unit.path) return unit.isHoisted || startsAbove(unit.node, value.node)
+  /** The files of which `unit` reaches a value, in their order. */
+  private *filesOf(reached: Units): Generator<FileSpan> {
+    for (let at = firstOf([reached, this.values], 0, this.sorted.length); at !== undefined; ) {
+      const span = this.spans.get(this.sorted[at]!.path)!
+      yield span
+      at = firstOf([reached, this.values], span.to, this.sorted.length)
+    }
+  }
+
+  /** The number from which on the values of a file can be missing although `unit` exists: the place decides in its own file, and in another
+   * one all are alike. An ES module has what it imports before its first line runs (`values`). */
+  private missingFrom(unit: Unit, { path, from, to }: FileSpan): number {
+    if (path === unit.path) return unit.isHoisted ? from : this.numberOf(unit) + 1
     // On a cycle a `function` declaration can be called before the other imports of its file are loaded.
-    if (this.order.cycleOf(unit.path).size > 0) return unit.isHoisted || this.order.isLate(unit.path, unit.node.pos, value.path)
-    return !this.order.areEs && this.order.lastImportAt(unit.path) > (unit.isHoisted ? -1 : unit.node.pos)
+    if (this.order.cycleOf(unit.path).size > 0) return unit.isHoisted || this.order.isLate(unit.path, unit.node.pos, path) ? from : to
+    return !this.order.areEs && this.order.lastImportAt(unit.path) > (unit.isHoisted ? -1 : unit.node.pos) ? from : to
   }
 
-  /** Whether `value` can be missing for `unit` where the program asks the loader itself: it can be handed out a file that has not ended, and load one
-   * that imports such a file. What it gets goes from hand to hand (a member of `globalThis`, a list), so neither the order of the lines nor
-   * the imports say who has it. */
-  private isHalfLoaded(unit: Unit, value: Unit): boolean {
-    if (!value.isValue || value === unit || this.isWhole(value.path)) return false
-    return value.path !== unit.path || unit.isHoisted || startsAbove(unit.node, value.node)
+  /** The first value that can be missing for `unit` where the program asks the loader itself: it can be handed out a file that has not ended, and
+   * load one that imports such a file. What it gets goes from hand to hand (a member of `globalThis`, a list), so neither the order of the lines
+   * nor the imports say who has it. */
+  private firstHalfLoaded(unit: Unit): Unit | undefined {
+    const reached = this.reached.get(unit)!
+    for (const { path, from, to } of this.filesOf(reached)) {
+      if (this.isWhole(path)) continue
+      const at = firstOf([reached, this.values], path !== unit.path || unit.isHoisted ? from : this.numberOf(unit) + 1, to)
+      if (at !== undefined) return this.sorted[at]
+    }
+    return undefined
   }
 
-  private runsBefore(code: Unit, value: Unit): boolean {
-    if (code.path === value.path) return !startsAbove(value.node, code.node)
-    if (this.order.cycleOf(code.path).size > 0) return this.order.isLate(code.path, code.node.pos, value.path)
+  private firstMissing(unit: Unit): Unit | undefined {
+    const reached = this.reached.get(unit)!
+    for (const span of this.filesOf(reached)) {
+      const at = firstOf([reached, this.values], this.missingFrom(unit, span), span.to)
+      if (at !== undefined) return this.sorted[at]
+    }
+    return undefined
+  }
+
+  /** Whether `code` runs before the lines of `path`, another file. */
+  private runsBeforeFile(code: Unit, path: string): boolean {
+    if (this.order.cycleOf(code.path).size > 0) return this.order.isLate(code.path, code.node.pos, path)
     return !this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos
+  }
+
+  /** The first value that can be missing for `unit` and before whose line one of `codes` runs, with the first of these. `inFile`: the first
+   * one of a file; it runs before every value that a later one runs before. `alone`: `unit` is one of them, for the values in it. */
+  private firstBefore(unit: Unit, { inFile, elsewhere, alone }: { readonly inFile: (path: string) => Unit | undefined; readonly elsewhere: () => Iterable<Unit>; readonly alone?: Units }): { readonly value: Unit; readonly code: Unit } | undefined {
+    const reached = this.reached.get(unit)!
+    for (const span of this.filesOf(reached)) {
+      const from = this.missingFrom(unit, span)
+      const first = firstOf([reached, this.values], from, span.to)
+      if (first === undefined) continue
+      let best: { readonly at: number; readonly code: Unit } | undefined
+      const offer = (at: number | undefined, code: Unit): void => {
+        if (at !== undefined && (best === undefined || at < best.at || (at === best.at && this.places.get(code)! < this.places.get(best.code)!))) best = { at, code }
+      }
+      const own = inFile(span.path)
+      if (own !== undefined) offer(firstOf([reached, this.values], Math.max(from, this.numberOf(own)), span.to), own)
+      if (alone !== undefined && (span.path === unit.path || this.runsBeforeFile(unit, span.path))) offer(firstOf([reached, this.values, alone], span.path === unit.path ? Math.max(from, this.numberOf(unit)) : from, span.to), unit)
+      for (const code of elsewhere()) {
+        if (code.path === span.path || !this.runsBeforeFile(code, span.path)) continue
+        offer(first, code)
+        break
+      }
+      if (best !== undefined) return { value: this.sorted[best.at]!, code: best.code }
+    }
+    return undefined
   }
 
   *held(): Generator<HeldEarly> {
     const all = [...this.units.values()].flat()
-    const active = all.filter(({ running: parts }) => parts.length > 0)
-    const throwers = all.filter(({ throwing }) => throwing.length > 0)
-    for (const units of this.units.values()) {
-      for (const unit of units) {
-        if (isImport(unit.statement) || isSignature(unit.node) || !hasFunction(unit.node)) continue
-        const read = [...this.reach(unit)].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
-        const missing = read.filter((value) => this.isMissing(unit, value))
-        const found = missing.length === 0 ? undefined : this.holderOf(unit, missing, active, throwers)
-        const value = found === undefined ? read.find((each) => this.isHalfLoaded(unit, each)) : undefined
-        this.asked ??= value === undefined ? undefined : { at: this.loaderAt() }
-        if (found !== undefined) yield { unit, ...found }
-        else if (value !== undefined && this.asked?.at !== undefined) yield { unit, value, holder: undefined, loader: this.asked.at }
-      }
+    for (const [place, unit] of all.entries()) this.places.set(unit, place)
+    const active = this.codesOf(all.filter(({ running: parts }) => parts.length > 0))
+    const throwers = this.codesOf(all.filter(({ throwing }) => throwing.length > 0))
+    const asking = all.filter((unit) => !isImport(unit.statement) && !isSignature(unit.node) && hasFunction(unit.node))
+    this.follow(asking)
+    for (const unit of asking) {
+      const found = this.firstMissing(unit) === undefined ? undefined : this.holderOf(unit, active, throwers)
+      const value = found === undefined ? this.firstHalfLoaded(unit) : undefined
+      this.asked ??= value === undefined ? undefined : { at: this.loaderAt() }
+      if (found !== undefined) yield { unit, ...found }
+      else if (value !== undefined && this.asked?.at !== undefined) yield { unit, value, holder: undefined, loader: this.asked.at }
     }
   }
 
-  private holderOf(unit: Unit, missing: readonly Unit[], active: readonly Unit[], throwers: readonly Unit[]): Omit<HeldEarly, "unit"> | undefined {
-    for (const value of missing) {
-      // Its own line can hand on the function that reads the value: `const g = Effect.sync(() => limit)`.
-      const holder = active.find((code) => this.runsBefore(code, value) && (code === unit ? unit.running.some(hasFunction) && this.handed(unit).has(value) : this.handed(code).has(unit)))
-      if (holder !== undefined) return { value, holder: holder.running[0] }
+  private codesOf(codes: readonly Unit[]): Codes {
+    const byFile = new Map<string, Unit[]>()
+    for (const code of codes) {
+      const inFile = byFile.get(code.path)
+      if (inFile === undefined) byFile.set(code.path, [code])
+      else inFile.push(code)
     }
+    return { byFile, elsewhere: codes.filter((code) => this.order.cycleOf(code.path).size > 0 || (!this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos)) }
+  }
+
+  /** The first code of the file `path` that has a way to each unit but itself, by the number of the unit. */
+  private firstHolders(path: string, active: Codes): ReadonlyMap<number, Unit> {
+    const known = this.holders.get(path)
+    if (known !== undefined) return known
+    const first = new Map<number, Unit>()
+    const seen = this.none()
+    for (const code of active.byFile.get(path) ?? []) {
+      const handed = this.handed(code)
+      const own = this.numberOf(code)
+      for (let word = 0; word < seen.length; word += 1) {
+        let more = handed[word]! & ~seen[word]!
+        if (word === own >>> 5) more &= ~(1 << (own & 31))
+        seen[word]! |= more
+        for (; more !== 0; more &= more - 1) first.set(word * 32 + 31 - Math.clz32(more & -more), code)
+      }
+    }
+    this.holders.set(path, first)
+    return first
+  }
+
+  private holderOf(unit: Unit, active: Codes, throwers: Codes): Omit<HeldEarly, "unit"> | undefined {
+    const number = this.numberOf(unit)
+    // Its own line can hand on the function that reads the value: `const g = Effect.sync(() => limit)`.
+    const alone = unit.running.some(hasFunction) ? { alone: this.handed(unit) } : {}
+    const held = this.firstBefore(unit, {
+      inFile: (path) => this.firstHolders(path, active).get(number),
+      elsewhere: () => filtered(active.elsewhere, (code) => code !== unit && has(this.handed(code), number)),
+      ...alone,
+    })
+    if (held !== undefined) return { value: held.value, holder: held.code.running[0] }
     const cycle = this.order.cycleOf(unit.path)
     // Under CommonJS a file of the cycle that has ended keeps what it has, although the loading has thrown. Where all of them are ES
     // modules, all fail with it, and nobody gets to what they export.
-    if (cycle.size < 2 || [...cycle].every((file) => this.isEsModule(file))) return undefined
-    const throws = [...cycle].some((file) => this.order.loadedBy(file).some((loaded) => this.order.loadsUnread(loaded) || (!cycle.has(loaded) && throwers.some(({ path }) => path === loaded))))
-    const value = missing.find((each) => throws || throwers.some((code) => cycle.has(code.path) && this.runsBefore(code, each)))
+    if (cycle.size < 2 || this.isEsCycle(cycle)) return undefined
+    const value = this.throwsOutside(cycle, throwers) ? this.firstMissing(unit) : this.firstBefore(unit, {
+      inFile: (path) => (cycle.has(path) ? throwers.byFile.get(path)?.[0] : undefined),
+      elsewhere: () => filtered(throwers.elsewhere, (code) => cycle.has(code.path)),
+    })?.value
     return value === undefined ? undefined : { value, holder: undefined }
+  }
+
+  private isEsCycle(cycle: ReadonlySet<string>): boolean {
+    let known = this.esCycles.get(cycle)
+    if (known === undefined) this.esCycles.set(cycle, (known = [...cycle].every((file) => this.isEsModule(file))))
+    return known
+  }
+
+  /** Whether what the cycle loads beside its own files can throw. */
+  private throwsOutside(cycle: ReadonlySet<string>, throwers: Codes): boolean {
+    let known = this.throwing.get(cycle)
+    if (known === undefined) this.throwing.set(cycle, (known = [...cycle].some((file) => this.order.loadedBy(file).some((loaded) => this.order.loadsUnread(loaded) || (!cycle.has(loaded) && throwers.byFile.has(loaded))))))
+    return known
   }
 }
 

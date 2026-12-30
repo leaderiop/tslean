@@ -102,6 +102,24 @@ export function within(inner: Placed, outer: Placed): boolean {
   return inner.pos >= outer.pos && inner.end <= outer.end && sameFile(inner, outer)
 }
 
+/** How many of `items` do not begin behind `at`: they are in the order of their places, so it is asked by halves. */
+export function begunBy<T>(items: readonly T[], posOf: (item: T) => number, at: number): number {
+  let [from, to] = [0, items.length]
+  while (from < to) {
+    const middle = (from + to) >>> 1
+    if (posOf(items[middle] as T) <= at) from = middle + 1
+    else to = middle
+  }
+  return from
+}
+
+/** The one of `items` whose node is `inner` or has it inside. They are nodes of one file in the order of the source, and none is in another: a
+ * search through all of them for each name costs the square of the file. */
+export function holding<T>(items: readonly T[], nodeOf: (item: T) => Placed, inner: Placed): T | undefined {
+  const item = items[begunBy(items, (each) => nodeOf(each).pos, inner.pos) - 1]
+  return item !== undefined && within(inner, nodeOf(item)) ? item : undefined
+}
+
 /** Whether `a` begins above `b`, in the same file. */
 export function startsAbove(a: Placed, b: Placed): boolean {
   return a.pos < b.pos && sameFile(a, b)
@@ -110,6 +128,33 @@ export function startsAbove(a: Placed, b: Placed): boolean {
 /** `within` for the places that a report names. */
 export function spanWithin(inner: Pick<SourceSpan, "file" | "start" | "end">, outer: Pick<SourceSpan, "file" | "start" | "end">): boolean {
   return inner.file === outer.file && inner.start >= outer.start && inner.end <= outer.end
+}
+
+type Range = Pick<SourceSpan, "start" | "end">
+
+/** Asks whether one of `ranges`, all of one file, stands in a place. */
+export function hasOneIn(ranges: readonly Range[]): (place: Range) => boolean {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start)
+  // The least end of each and of all that begin behind it.
+  const ends = sorted.map(({ end }) => end)
+  for (let i = ends.length - 2; i >= 0; i -= 1) ends[i] = Math.min(ends[i]!, ends[i + 1]!)
+  return (place) => (ends[begunBy(sorted, ({ start }) => start, place.start - 1)] ?? Infinity) <= place.end
+}
+
+/** Asks for the first of `ranges`, all of one file and in any order, that a place stands in. */
+export function firstAround<R extends Range>(ranges: readonly R[]): (place: Range) => R | undefined {
+  const sorted = ranges.map((range, at) => ({ range, at })).sort((a, b) => a.range.start - b.range.start)
+  // The greatest end of each and of all that begin before it: where it is too small, none of them goes round the place.
+  const ends: number[] = []
+  for (const { range } of sorted) ends.push(Math.max(range.end, ends.at(-1) ?? 0))
+  return (place) => {
+    let first: (typeof sorted)[number] | undefined
+    for (let i = begunBy(sorted, ({ range }) => range.start, place.start) - 1; i >= 0 && ends[i]! >= place.end; i -= 1) {
+      const each = sorted[i]!
+      if (place.end <= each.range.end && (first === undefined || each.at < first.at)) first = each
+    }
+    return first?.range
+  }
 }
 
 export function textOf(node: Node | undefined): string | undefined {
