@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
-import { endGuard, ENDS, inWords, NotOfItsType, numberTerm, pairTerm, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { endGuard, ENDS, inWords, NotOfItsType, numberTerm, pairTerm, PIECE, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
@@ -56,6 +56,13 @@ const APART: readonly (readonly [string, TsirType, readonly unknown[]])[] = [
 ]
 
 describe("one printer for the values of Node and Lean (T-P6-427)", () => {
+  it("a list of many elements is written in pieces, each a function, with every element once and in order", () => {
+    const list = (n: number): readonly number[] => Array.from({ length: n }, (_, i) => i)
+    const whole = (some: readonly number[]): string => `[${some.map((i) => `(TsLean.JsNum.int (${i}))`).join(", ")}]`
+    expect(term(list(PIECE), array(NUM))).toBe(whole(list(PIECE)))
+    expect(term(list(2 * PIECE + 1), array(NUM))).toBe(`(TsLean.List.ofPieces [fun _ => ${whole(list(PIECE))}, fun _ => ${whole(list(2 * PIECE).slice(PIECE))}, fun _ => ${whole([2 * PIECE])}])`)
+  })
+
   it.each(APART)("%s: two values never have one term, nor one word", (_, type, values) => {
     expect(new Set(values.map((v) => term(v, type))).size).toBe(values.length)
     expect(new Set(values.map(inWords)).size).toBe(values.length)

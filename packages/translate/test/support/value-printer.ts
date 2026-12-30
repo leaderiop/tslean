@@ -78,6 +78,16 @@ export function unknownTerm(v: unknown): string {
   return `(${as("other")} .${typeof v as "object" | "function" | "symbol" | "bigint"})`
 }
 
+/** So many elements of a list are written as one Lean list; Lean's elaborator recurses along it, and its code generator too (T-P6-256). */
+export const PIECE = 256
+
+/** The Lean term of a list: one of many elements in pieces, each a function of its own, as the translator writes them. */
+const listTerm = (items: readonly string[]): string => {
+  const whole = (some: readonly string[]): string => `[${some.join(", ")}]`
+  if (items.length <= PIECE) return whole(items)
+  return `(TsLean.List.ofPieces ${whole(Array.from({ length: Math.ceil(items.length / PIECE) }, (_, i) => `fun _ => ${whole(items.slice(i * PIECE, (i + 1) * PIECE))}`))})`
+}
+
 export type TermOf = (value: unknown, type: TsirType) => string
 
 export interface PrinterOptions {
@@ -133,7 +143,7 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
         holds(Object.is(v, type.value) || (v === 0 && type.value === 0), JSON.stringify(type.value))
         return typeof v === "string" ? stringTerm(v) : typeof v === "number" ? numberTerm(v) : String(v)
       case "array":
-        return `[${list(type.elem).join(", ")}]`
+        return listTerm(list(type.elem))
       case "tuple": {
         holds(Array.isArray(v) && v.length === type.elems.length, `a tuple of ${type.elems.length}`)
         const parts = type.elems.map((elem, i) => print((v as unknown[])[i], elem, `${at}[${i}]`))
