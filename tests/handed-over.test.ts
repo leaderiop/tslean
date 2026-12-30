@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -36,23 +36,12 @@ it("a script that calls process.exit hands its lines over, or stands on the list
   expect(Object.fromEntries(without.map(({ file, text }) => [file, text.match(/\bprocess\.exit\(/g)?.length ?? 0]).filter(([, count]) => count !== 0))).toEqual(BY_THEMSELVES)
 })
 
-/** Starts `args` with Node, reads nothing for a while, and then all. `signal`: sent before anything is read. */
-async function late(args: string[], { signal, env }: { signal?: NodeJS.Signals; env?: Record<string, string> } = {}) {
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } })
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-  if (signal !== undefined) {
-    const ended = new Promise((resolve) => child.on("exit", (code) => resolve(code)))
-    child.kill(signal)
-    const code = await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 10_000, "still runs"))])
-    child.kill("SIGKILL")
-    child.stdout.destroy()
-    child.stderr.destroy()
-    return { code, text: "" }
-  }
-  let text = ""
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (text += chunk))
-  return { code: await new Promise((resolve) => child.on("close", resolve)), text }
-}
+/** Runs `args` with Node into a pipe that nobody reads for 3 s. The pipe is one of the shell: Node throws away what a child of its own had printed when it ends unread. */
+const late = (args: string[]) =>
+  new Promise<{ code: unknown; text: string }>((resolve) => {
+    const line = 'set -o pipefail; "$@" 2>&1 | { sleep 3; cat; }'
+    execFile("bash", ["-c", line, "bash", process.execPath, ...args], { timeout: 50_000, maxBuffer: 1 << 26 }, (error, stdout) => resolve({ code: error?.code ?? 0, text: stdout }))
+  })
 it.each<[string, string[], RegExp]>([
   ["gate, an option it does not know", ["scripts/gate.mjs", "--no-such-option"], /^gate: Unknown option [^\n]*; node scripts\/gate\.mjs --help\n$/],
   ["gate, a check it does not know", ["scripts/gate.mjs", "--only", "nothing", "--asked-by", "HEAD", "--front", "first"], /^gate: there is no check nothing, so nothing ran; the checks are [^\n]*\n$/],
@@ -71,7 +60,7 @@ it("the end of a census worker whose server was killed: what it printed and its 
     await end()`
   expect(await late(["--input-type=module", "-e", script])).toEqual({ code: 137, text: expect.stringMatching(/^(?=[^]*a result\n)(?=[^]*the TypeScript server was ended by SIGKILL\n)/) })
 }, 60_000)
-it("a run that waits for a slot, or holds one, ends by a signal also when it has printed more than anybody has read", async () => {
+it("a run that holds a slot ends by a signal, and frees it, also when it has printed more than anybody has read", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "tsl-handed-over-"))
   try {
     const script = `
@@ -79,7 +68,20 @@ it("a run that waits for a slot, or holds one, ends by a signal also when it has
       await acquireSlot({ dir: ${JSON.stringify(dir)}, slots: 1 })
       for (let i = 1; i <= 5000; i++) console.log("a line of the usual length in a report, and this is its number: " + i)
       setInterval(() => {}, 1000)`
-    expect(await late(["--input-type=module", "-e", script], { signal: "SIGTERM" })).toEqual({ code: 143, text: "" })
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "ignore"] })
+    try {
+      const ended = new Promise((resolve) => child.on("exit", (code) => resolve(code)))
+      const holds = () => readdirSync(dir).some((name) => name.startsWith("slot-"))
+      for (const end = Date.now() + 30_000; !holds() && Date.now() < end; ) await new Promise((resolve) => setTimeout(resolve, 50))
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      expect({ holds: holds(), code: child.exitCode }).toEqual({ holds: true, code: null })
+      child.kill("SIGTERM")
+      expect(await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 10_000, "still runs"))])).toBe(143)
+      expect(holds()).toBe(false)
+    } finally {
+      child.kill("SIGKILL")
+      child.stdout.destroy()
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

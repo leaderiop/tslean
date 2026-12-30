@@ -171,14 +171,16 @@ describe.runIf(process.platform === "linux")("the output of a suite through heav
   const suite = (then: string, extra: Record<string, string> = {}) => {
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
-    writeFileSync(path.join(bin, "npx"), `#!${process.execPath}\nfor (let i = 1; i <= ${LINES}; i++) console.log("line " + i + " of the usual length in a report, so that a pipe is soon full of them")\nrequire("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "printed"))}, "")\n${then}\n`)
+    writeFileSync(path.join(bin, "npx"), `#!${process.execPath}\nfor (let i = 1; i <= ${LINES}; i++) console.log("line " + i + " of the usual length in a report, so that a pipe is soon full of them")\nprocess.getBuiltinModule("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "printed"))}, "")\n${then}\n`)
     chmodSync(path.join(bin, "npx"), 0o755)
     return start(["--kind", "suite", "--", "npx", "vitest", "run", "packages/demo"], { PATH: `${bin}:${process.env.PATH}`, XDG_CACHE_HOME: path.join(dir, "cache"), GITHUB_ACTIONS: "", TSL_HEAVY_NO_SCOPE: "1", ...extra })
   }
-  const commandEnded = async () => {
+  /** The command has ended and its slot is free. This process is still there for its reader: what a child printed that ended unread, Node throws away. */
+  const commandEnded = async (child: ChildProcess) => {
     await until(() => expect(existsSync(path.join(dir, "printed"))).toBe(true))
     await until(() => expect(slotNames()).toEqual([]))
     await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(child.exitCode, "it waits for its reader").toBeNull()
   }
   const lines = (text: string) => text.split("\n").filter((line) => /^line \d+ of .* them$/.test(line)).length
   /** Both outputs to their ends, and the exit code. */
@@ -190,7 +192,7 @@ describe.runIf(process.platform === "linux")("the output of a suite through heav
 
   it.each([0, 1])("every line and its own last line arrive, and the exit code %i stays", async (code) => {
     const child = suite(`process.exitCode = ${code}`)
-    await commandEnded()
+    await commandEnded(child)
     const said = await all(child)
     expect({ code: said.code, lines: lines(said.out) }).toEqual({ code, lines: LINES })
     expect(said.err.trim().split("\n").at(-1)).toMatch(/^heavy: no record of this run: /)
@@ -198,15 +200,14 @@ describe.runIf(process.platform === "linux")("the output of a suite through heav
 
   it("a signal ends it while nobody reads", async () => {
     const child = suite("")
-    await commandEnded()
-    expect(child.exitCode, "it waits for its reader").toBeNull()
+    await commandEnded(child)
     child.kill("SIGTERM")
     expect(await exited(child)).toBe(143)
   }, 60_000)
 
   it("it still ends a command at its limit of memory", async () => {
     const child = suite("const all = []; const more = () => { all.push(Buffer.alloc(5e7, 1)); if (all.length < 60) setTimeout(more, 10) }; more()", { TSL_HEAVY_MEMORY_LIMIT: "0.4" })
-    await commandEnded()
+    await commandEnded(child)
     const said = await all(child)
     expect({ code: said.code, lines: lines(said.out) }).toEqual({ code: 137, lines: LINES })
     expect(said.err).toContain("heavy: RED, ended for its memory")
