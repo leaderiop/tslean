@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 193 |
-| `claimed` | 31 |
+| `claimed` | 27 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 9 |
-| `done` | 934 |
+| `done` | 938 |
 | `dropped` | 30 |
 | **total** | **1212** |
 
@@ -1115,7 +1115,7 @@ Sizes: S = 565, M = 487, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-641](phases/P6-generality/tasks/T-P6-641-a-test-waits-for-what-a-file-says.md) | A test that reads what another process writes waits for the content, not for the file | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-642](phases/P6-generality/tasks/T-P6-642-flat-of-a-list-whose-elements-are-no-lists.md) | `xs.flat()` on a list whose elements are no lists is emitted, and Lean rejects the module | translate | S |  | T-P6-394 |  | `done` | obj-O6 |
 | [T-P6-643](phases/P6-generality/tasks/T-P6-643-analyze-runs-the-function-that-it-judges.md) | `analyze` can run another function than the one it judges: `export { g as f }` beside an own `f` | drt | M | ★ | T-P6-628 |  | `done` | obj-O6 |
-| [T-P6-644](phases/P6-generality/tasks/T-P6-644-an-uncaught-syntaxerror-of-json-parse-in-drt.md) | `drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled | drt | S |  | T-P6-610, T-P6-394 |  | `claimed` | obj-O6 |
+| [T-P6-644](phases/P6-generality/tasks/T-P6-644-an-uncaught-syntaxerror-of-json-parse-in-drt.md) | `drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled | drt | S |  | T-P6-610, T-P6-394 |  | `done` | obj-O6 |
 | [T-P6-645](phases/P6-generality/tasks/T-P6-645-what-only-reads-sources-runs-first.md) | A test whose verdict rests only on reading source or test files runs at the start of the gate, and a guard keeps the list whole | process | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-646](phases/P6-generality/tasks/T-P6-646-missing-member-of-another-object-is-none-of-math.md) | A member that may be missing from another object is no use of a changed `Math` | front | S |  | T-P6-574, T-P6-652 |  | `done` | obj-O5 |
 | [T-P6-647](phases/P6-generality/tasks/T-P6-647-analyze-refutes-with-an-object-no-constructor-makes.md) | `analyze` says REFUTED with an object of a class that its constructor refuses | drt | S | ★ | T-P6-639 |  | `done` | obj-O6 |
@@ -1137,15 +1137,15 @@ Sizes: S = 565, M = 487, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-663](phases/P6-generality/tasks/T-P6-663-relate-looks-at-a-type-once-and-never-drops-too-deep.md) | How an argument relates to a parameter type is asked once for each pair of types, and an answer 'too deep' refuses | front | M |  | T-P6-649 |  | `claimed` | obj-O7 |
 | [T-P6-664](phases/P6-generality/tasks/T-P6-664-the-global-object-under-another-type.md) | The global object and a `constructor` under another type can hold a function that gives a base | front | S | ★ | T-P6-653 |  | `done` | obj-O5 |
 | [T-P6-665](phases/P6-generality/tasks/T-P6-665-the-name-of-an-instance-does-not-double-with-each-level.md) | The name of an instance of a generic record does not double with each level, and two instances never share one | front | M |  | T-P6-649 |  | `done` | obj-O7 |
-| [T-P6-666](phases/P6-generality/tasks/T-P6-666-sixteen-more-test-files-start-no-command-without-a-limit.md) | Sixteen more test files start no command without a limit | process | S |  | T-P6-507 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-666](phases/P6-generality/tasks/T-P6-666-sixteen-more-test-files-start-no-command-without-a-limit.md) | Sixteen more test files start no command without a limit | process | S |  | T-P6-507 |  | `done` | obj-O7-rev-421 |
 | [T-P6-667](phases/P6-generality/tasks/T-P6-667-a-noted-extraction-holds-maps-and-sets.md) | A noted extraction can hold a map and a set | process | S | ★ | T-P6-643 |  | `done` | obj-O6 |
 | [T-P6-668](phases/P6-generality/tasks/T-P6-668-the-gate-asks-for-the-tests-of-tests-that-load-packages.md) | The gate asks for a test in tests/ when the code of packages/ that it loads or reads changes | process | M | ★ | T-P6-595 |  | `done` | obj-O6 |
 | [T-P6-669](phases/P6-generality/tasks/T-P6-669-an-overload-set-without-a-name-is-one-declaration.md) | Signatures of a default function without a name and an implementation with one are one overload set, with one outcome | front | S |  | — |  | `todo` | — |
 | [T-P6-670](phases/P6-generality/tasks/T-P6-670-the-generators-of-a-stack-hold-one-slot-together.md) | The generators that a stack asks for hold one slot together, from the first to the last | process | S | ★ | T-P6-662 |  | `claimed` | obj-O3 |
-| [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `done` | obj-O7-rev-421 |
 | [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `claimed` | obj-O7 |
 | [T-P6-673](phases/P6-generality/tasks/T-P6-673-a-javascript-file-that-loads-the-project.md) | A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there | front | M |  | T-P6-521 |  | `todo` | — |
-| [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `claimed` | obj-O6 |
+| [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `done` | obj-O6 |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `done` | obj-O6 |
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `done` | obj-O7 |
 | [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `claimed` | obj-O5 |
