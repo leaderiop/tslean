@@ -164,13 +164,15 @@ a declaration file (`.d.ts`), of which nothing is extracted, nor about `// @requ
 prose: a contract begins with `//@`.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
-TypeScript process of its own. When that process is ended from outside, or runs out of
-memory, no answer of the run counts: the command prints `error: no result: the
-TypeScript process was ended from outside, or ran out of memory; run it again` on
-standard error and exits **5**. It writes no TSIR and no report, and it says nothing
-about your project. A Ctrl-C reaches `ts-lean` too, which then ends with the signal's
-own status. `analyze` also ends so when the Lean program that it would ask is not the one
-that its build made; the line then names the folder to remove.
+TypeScript process of its own. When that process is ended from outside, runs out of
+memory, or crashes, no answer of the run counts: the command prints `error: no result:
+the TypeScript process was ended from outside, ran out of memory, or crashed; run it
+again. If it says so again, TypeScript itself fails on this project` on standard error
+and exits **5**. It writes no TSIR and no report. One such run says nothing about your
+project; when each run ends so, TypeScript fails on it. A Ctrl-C reaches
+`ts-lean` too, which then ends with the signal's own status. `analyze` also ends so when
+the Lean program that it would ask is not the one that its build made; the line then
+names the folder to remove.
 
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 

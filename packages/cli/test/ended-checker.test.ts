@@ -13,7 +13,7 @@ import { REPO } from "./support/verify-run.ts"
 
 // T-P6-578: a command whose TypeScript process was ended from outside has no result, and does not blame the project.
 
-const LINE = "error: no result: the TypeScript process was ended from outside, or ran out of memory; run it again"
+const LINE = "error: no result: the TypeScript process was ended from outside, ran out of memory, or crashed; run it again. If it says so again, TypeScript itself fails on this project"
 
 let root: string
 let config: string

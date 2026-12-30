@@ -41,7 +41,7 @@ describe("an extraction whose TypeScript process was ended", () => {
     for (const at of [last, 2, Math.floor(last / 2)]) {
       const error = await thrown(() => withCheckerEnded(extract, signal, at))
       expect(error).toBeInstanceOf(CheckerEndedError)
-      expect((error as Error).message).toBe("the TypeScript process was ended from outside, or ran out of memory; run it again")
+      expect((error as Error).message).toBe("the TypeScript process was ended from outside, ran out of memory, or crashed; run it again. If it says so again, TypeScript itself fails on this project")
     }
   })
 

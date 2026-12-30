@@ -1210,7 +1210,7 @@ interface Echoing {
 export class CheckerEndedError extends Error {
   override readonly name = "CheckerEndedError"
   constructor(cause: unknown) {
-    super("the TypeScript process was ended from outside, or ran out of memory; run it again", { cause })
+    super("the TypeScript process was ended from outside, ran out of memory, or crashed; run it again. If it says so again, TypeScript itself fails on this project", { cause })
   }
 }
 

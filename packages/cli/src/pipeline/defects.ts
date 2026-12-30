@@ -20,8 +20,9 @@ export class NoResult extends Error {
 export const noResultLine = (error: NoResult): string => `error: no result: ${error.message}`
 
 /** The line of the help of a command that extracts. */
-export const NO_RESULT_HELP = `  ${NO_RESULT_EXIT}  no result: the TypeScript process was ended from outside, or ran out of
-     memory; it says nothing of the project, and nothing is written`
+export const NO_RESULT_HELP = `  ${NO_RESULT_EXIT}  no result: the TypeScript process was ended from outside, ran out of
+     memory, or crashed; nothing is written, and it says nothing of the
+     project, unless each run ends so: then TypeScript itself fails on it`
 
 /** The defects the commands of this process met since the last {@link failingOnDefects} began, by declaration. */
 const met = new Map<string, Defect>()
