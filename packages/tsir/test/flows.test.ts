@@ -888,16 +888,18 @@ describe("the one container-shape table (T-FLOW-12)", () => {
   })
 
   it("a child field added to the role table without a shape throws in BOTH traversals, never defaults", () => {
-    const roles = FIELD_ROLES.expr.not as unknown as Record<string, unknown>
+    const roles = FIELD_ROLES.expr as unknown as Record<string, unknown>
+    const { not } = roles
     const notExpr: TsirExpr = { k: "not", arg: probe, ...meta }
     const target: TsirExpr = { ...notExpr, ...({ extra: [probe] } as object) } as TsirExpr
-    roles.extra = "operand"
+    // A new entry, not a changed one: the child fields of an entry are read once (`childFields`).
+    roles.not = { ...(not as object), extra: "operand" }
     try {
       expect(() => exprParts(target)).toThrow(/no container shape for expr\.not\.extra/)
       expect(() => stmtParts({ k: "expr", expr: target })).not.toThrow() // the statement itself is unaffected: its child is not descended here
       expect(() => flowsOf(fn({ body: [ret(target)] }))).toThrow(/no container shape for expr\.not\.extra/)
     } finally {
-      delete roles.extra
+      roles.not = not
     }
     expect(exprParts(notExpr)).toEqual([probe])
   })
