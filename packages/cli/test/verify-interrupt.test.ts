@@ -102,31 +102,43 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     expect(runCli(["verify", "--lake-timeout", "soon"]).stderr).toContain("--lake-timeout needs a positive number of seconds")
   })
 
-  it("a lake build that outlives --lake-timeout fails the build step with `timed out after 1s` (exit 1, the report written); lake and its child are gone", async () => {
-    const { lake, pids } = hangingLake()
-    const project = tsProject({ "index.ts": DOUBLE })
-    const out = tempDir("tsl-verify-bound-")
-    const t0 = performance.now()
-    const r = await verifyWith(lake, ["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", join(out, "r.json"), "--lake-timeout", "1"])
+  /** A `verify` with a lake that hangs, under a bound that this machine can keep: 1 s, and only when that was `tooShort` for
+   * what has to happen before the lake hangs (a busy machine may need more than a second to start a shell), 4 s, then 16 s.
+   * Each try has a lake, a project and a report of its own; what a try that was too short started must be gone too. */
+  const outlived = async (hanging: () => { readonly lake: string; readonly pids: string }, args: readonly string[], tooShort: (r: Awaited<ReturnType<typeof verifyWith>>, pids: string, seconds: number) => boolean) => {
+    for (let seconds = 1; ; seconds *= 4) {
+      const { lake, pids } = hanging()
+      const project = tsProject({ "index.ts": DOUBLE })
+      const out = tempDir("tsl-verify-bound-")
+      const t0 = performance.now()
+      const r = await verifyWith(lake, [...args, "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", join(out, "r.json"), "--lake-timeout", String(seconds)])
+      const ms = performance.now() - t0
+      const again = r.stdout.startsWith(`verify: lean --version timed out after ${seconds}s`) || tooShort(r, pids, seconds)
+      if (!again || seconds === 16) return { r, seconds, out, pids, ms }
+      for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    }
+  }
+
+  it("a lake build that outlives --lake-timeout fails the build step with `timed out after <N>s` (exit 1, the report written); lake and its child are gone", async () => {
+    // Too short is also a bound in which the fake build could not say who it is.
+    const { r, seconds, out, pids, ms } = await outlived(hangingLake, ["--gate"], (_, pids) => pidsOf(pids).length < 2)
     expect(r.code, r.stdout).toBe(1)
     expect(r.stdout).toContain("verify: build: fail — lake build TsLeanProject: 1 error(s)")
-    expect(r.stdout).toContain("lake build TsLeanProject timed out after 1s (the lake it started was killed)")
+    expect(r.stdout).toContain(`lake build TsLeanProject timed out after ${seconds}s (the lake it started was killed)`)
     expect(r.stdout).toMatch(/verify: audit: skipped/)
     const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect(validateReport(report)).toEqual([])
     expect(report.verdict).toBe("fail")
-    // 1 s bound + 2 s grace before SIGKILL (the fake ignores SIGTERM): far from the 1000 s it would hang.
-    expect(performance.now() - t0).toBeLessThan(60000)
+    // The bound + 2 s grace before SIGKILL (the fake ignores SIGTERM): far from the 1000 s it would hang.
+    expect(ms).toBeLessThan(60000 + 1000 * seconds)
     const all = pidsOf(pids)
     expect(all).toHaveLength(2)
     for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
   })
 
   it("a theorem introspection (lake env lean) that outlives --lake-timeout is an introspection failure, not a crash: exit 1, a valid report, the theorems step says why; every lake it started is gone", async () => {
-    const { lake, pids } = elaborateHangingLake()
-    const project = tsProject({ "index.ts": DOUBLE })
-    const out = tempDir("tsl-verify-bound-")
-    const r = await verifyWith(lake, ["--root", REPO, "--project", join(project, "tsconfig.json"), "--report", join(out, "r.json"), "--lake-timeout", "1"])
+    // The same bound holds for the fake build, which has to pass first.
+    const { r, seconds, out, pids } = await outlived(elaborateHangingLake, [], (r, _, seconds) => r.stdout.includes(`lake build TsLeanProject timed out after ${seconds}s`))
     expect(r.code, r.stdout).toBe(1)
     const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect(validateReport(report)).toEqual([])
@@ -134,7 +146,7 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     const byName = new Map(report.steps.map((s) => [s.step, s]))
     expect(byName.get("build")?.status).toBe("pass")
     expect(byName.get("theorems")?.status).toBe("fail")
-    expect(byName.get("theorems")?.detail).toBe("introspection failed: the theorem introspection (lake env lean) timed out after 1s (the lake it started was killed)")
+    expect(byName.get("theorems")?.detail).toBe(`introspection failed: the theorem introspection (lake env lean) timed out after ${seconds}s (the lake it started was killed)`)
     // The kernel audit's own `lake env lean` hangs too and is bounded the same way.
     expect(byName.get("audit")?.status).toBe("fail")
     const all = pidsOf(pids)
