@@ -104,3 +104,12 @@ T-P6-234 made the forms that TypeScript writes on one level, and the chains of `
 - **By the author, not repeated by me:** the ten hand mutants. No mutant by me.
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Valid for:** 89dfe93a5, and a move of it whose range-diff shows only "=" outside of generated files.
+
+### 2026-12-30T16:16Z · obj-O1-rev-262 · done, the repair reviewed
+- **Did:** read 98534e8a5, the repair after `done`, approved. No source changes: a helper of the tests, two test files, one fixture with its recording, a line of `fixtures/README.md`.
+- **Cause:** `name-capture.test.ts` read the words of `set_option maxRecDepth N` as names that a module can capture. They are none: the line stands before every namespace, and Lean looks an option up in its own table.
+- **Is the exemption too wide?** No. It takes out the one line that `withDepth` (`elaboration.ts`) writes directly below the imports, with a number and nothing after it. Another option, ` in`, a second line and one below `namespace` are still reported, each by a row.
+- **Run by me on 98534e8a5:** `core-name-guard`, `cross-module-ref` (it uses the helper too), `recorded-tsir`, `record-tsir`, `recorded-tsir-shares`, `recorded-tsir-faults`: 93 of 93. `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **By the author, not repeated:** `name-capture` 32 of 32, `declaration-too-large` 10 of 10, with Lean against Node and the control without the line.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** 98534e8a5, and a move of it whose range-diff shows only "=".
