@@ -3,7 +3,7 @@ id: T-P6-710
 title: "Three of the longest translate test files do no work twice"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T15:50Z
 size: M
@@ -48,6 +48,25 @@ Nothing was tried for oracle-native.
 2. oracle-native: the late answer of a call on which Node ran out of time has to stay a disagreement (T-TRK-03). Look whether one watched program for each function is enough, or another proof that it goes on. If neither holds, leave it and write down why.
 
 ## Acceptance criteria
-- [ ] Processor time of each file before and after, measured in the same way.
-- [ ] For each changed row: the mistakes that it finds are planted before and after, with the same result. For name-capture one of them is a clash in a single function of a module with several.
-- [ ] The number of respelled functions and of invented names in name-capture is not smaller than before.
+- [x] Processor time of each file before and after, measured in the same way.
+- [x] For each changed row: the mistakes that it finds are planted before and after, with the same result. For name-capture one of them is a clash in a single function of a module with several.
+- [x] The number of respelled functions and of invented names in name-capture is not smaller than before.
+
+## Handoff log
+
+### 2026-12-30T18:18Z · obj-O7-rev-421 · claimed → review
+- **Processor time,** each file alone, one worker, Lean's answers kept, in the low slice of the same evening:
+
+| File | Before | After | Green rows, both times |
+|---|---|---|---|
+| name-capture | 122.6 s | 71.8 s | 32 |
+| throw-free-compared | 90.3 s | 22.2 s | 15 |
+
+- **name-capture:** all functions of a module take an invented name in one translation. Each is still judged by itself, and a failure names it. 2,271 respelled functions before and after.
+- **throw-free-compared:** a row asks only the functions that it reads. The first run asks Lean once more, as the program given to it is another one.
+- **oracle-native stays as it is.** Its five watched calls (forever, firstAbove, sumUpTo, stepDown, skipRows) are of five different functions, so one watched program for each function saves nothing. A shorter watch would let a late answer of Lean pass (T-TRK-03).
+- **Deliberate mistakes:** 13, planted in the old and in the new form, with the same red rows by title.
+- **A gap, in the old form too:** with the vocabulary taken out of `reservingFresh` all 32 rows of name-capture stayed green, though the title of one names it. That row has a check now, and is red with the mistake. `mutation-names-lean-names.test.ts` tests the rule too, so the code had a guard.
+- **Checked on 1a14b4bb3:** both files whole; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** the whole suite of translate.
+- `oracle-native.test.ts` and `support/oracle-process.ts` stand in `touches` and are not changed. No file of a record key is changed.
