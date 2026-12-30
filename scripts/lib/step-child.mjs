@@ -3,6 +3,7 @@
  * side: their `run()` blocks the process it is called in. What `run()` returned goes to file descriptor 3 as JSON, because only an explicit 0 makes a
  * record; a step that throws or sets an exit code ends this process with one.
  */
+import "./handed-over.mjs"
 import { writeSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 

@@ -77,6 +77,7 @@
  * run must never be read as `pnpm check` passing. TSL_PARTIAL_OK=1 turns that exit into 0 (agents' acceptance
  * commands use it); a failing partial run still exits non-zero.
  */
+import "./lib/handed-over.mjs"
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } from "node:fs"
 import os from "node:os"

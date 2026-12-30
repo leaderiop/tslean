@@ -10,6 +10,7 @@
 //
 // Run: node --experimental-strip-types scripts/check-assumptions.mjs
 
+import "./lib/handed-over.mjs"
 import { API } from "typescript/unstable/sync"
 import { SyntaxKind } from "typescript/unstable/ast"
 import { readFileSync } from "node:fs"

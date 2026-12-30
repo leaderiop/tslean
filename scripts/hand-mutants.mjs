@@ -50,6 +50,7 @@
  * Exit 0: every mutant was killed. 1: some survived, and no error. 2: a mutant is an error, or the run cannot be trusted; then the
  * last line says why, and which kills do not count. 3: a landing waits, and there is no result yet: the last line has the command for the rest.
  */
+import "./lib/handed-over.mjs"
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"

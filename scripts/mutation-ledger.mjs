@@ -59,6 +59,7 @@
 // JSON.stringify and canonicalJson), read with parseJson (JSON.parse below the cap, a chunk-free parser above it), and
 // the seed handed to Stryker spells its tests with short ids (compactTestIds): Stryker reads that file with one
 // JSON.parse.
+import "./lib/handed-over.mjs"
 import { execFileSync, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs"

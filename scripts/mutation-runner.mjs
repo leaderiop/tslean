@@ -129,6 +129,7 @@
 // free (slotAdmits; strykerRunsByOwner counts runs, not the shells that wrap them or the workers they start, and the
 // sum of its counts is the combined `pgrep` count of PROTOCOL §14). Every Phase B and C run is a Stryker run of its own
 // under that cap.
+import "./lib/handed-over.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"

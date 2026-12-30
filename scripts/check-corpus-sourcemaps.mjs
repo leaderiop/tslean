@@ -17,6 +17,7 @@
 //
 // Run: node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs
 
+import "./lib/handed-over.mjs"
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { summarize, translate, verifySourceMap, withoutDefects } from "../packages/translate/src/index.ts"

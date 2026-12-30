@@ -4,6 +4,7 @@
 // URS-002: every file has balanced code fences (CommonMark).
 // Exit 0 when clean; exit 1 with one violation per line otherwise.
 // Node >= 18, ESM, no dependencies.
+import "./lib/handed-over.mjs";
 import { readdirSync, existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';

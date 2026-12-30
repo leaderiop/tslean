@@ -1551,6 +1551,25 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(await measured("tests/soon.test.ts")).toMatchObject({ none: null, counts: { passed: 1 } })
   })
 
+  it.each([["green", "", true], ["red", "expect(i).toBe(-1)", false]])("a run whose caller is late to read hands over all its lines, and its totals last: one that is %s (T-P6-714)", async (_, wrong, green) => {
+    // Vitest prints a line for each slow test at the end of the file. The socket to the caller holds about 170 of them.
+    put("tests/many.test.ts", `import fs from "node:fs"\nimport { afterAll, expect, it } from "vitest"
+for (let i = 0; i < 600; i++) it("a test with a name of the usual length, number " + i, async () => {
+  await new Promise((done) => setTimeout(done, 2))
+  if (i === 7) { ${wrong} }
+})
+afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
+    const running = runAlone({ root, file: "tests/many.test.ts", settings: { ...settings, slowTestThreshold: 0 } })
+    // This process reads nothing before the tests have ended, and for a while after that.
+    const wait = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+    await new Promise((done) => setTimeout(done, 100))
+    for (const end = Date.now() + 60_000; !existsSync(path.join(root, "data/ended")) && Date.now() < end; ) wait(50)
+    wait(4000)
+    const run = await running
+    expect(run).toMatchObject({ green, counts: green ? { passed: 600, failed: 0 } : { passed: 599, failed: 1 } })
+    expect(run.output.match(/number \d+/g)!.length).toBeGreaterThanOrEqual(600)
+  }, 150_000)
+
   it("a file that takes longer than its limit is ended with all it started, and named", async () => {
     test("hangs", `${LEAVES("hung", '{ stdio: "ignore" }')}\n  execFileSync("sleep", ["600"])`, SPAWN)
     // On a busy machine the first limits can pass before the test has begun.

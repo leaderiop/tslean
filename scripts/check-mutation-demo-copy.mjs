@@ -1,3 +1,4 @@
+import "./lib/handed-over.mjs"
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"

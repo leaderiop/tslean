@@ -20,6 +20,7 @@
 //
 // Exports used by later tasks (T-P2-95, T-P2-96, T-P2-66, T-P2-109): mutantKey, enumerate, overlapping, outside,
 // parseHunks, buildPlan, canonicalJson.
+import "./lib/handed-over.mjs"
 import { spawn } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
