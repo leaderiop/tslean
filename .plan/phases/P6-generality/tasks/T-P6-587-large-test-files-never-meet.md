@@ -3,7 +3,7 @@ id: T-P6-587
 title: "A test file starts only when its known memory fits beside those that run, so the large ones never meet"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:15Z
 size: M
@@ -101,3 +101,10 @@ On the coordinator's order. The code of obj-O2 is ported onto T-P6-703 (`tsl/T-P
 - **`vitest.config.ts` does not change.** Its least number of files stays 4, and the rule for a vitest that nobody can steer goes down to 4 and not to 3. A change there ends every kept test result. In a gate nearly no file goes that way.
 - **No measurement on a quiet machine any more.** The recorded memory of each file is what the rule uses. The first landing with it is read for the memory and the time of the suite of `cli`.
 - **The text about a crash of TypeScript** (instruction 7) is the topmost commit. It changes files of `packages/front` and `packages/cli`, so it best lands with a round that changes them anyway.
+
+### 2026-12-30T14:46Z · obj-O7-rev-421 · claimed → review
+- **Did:** ported the code of obj-O2 onto T-P6-703 (`tsl/T-P6-587-on-703`): `scripts/lib/file-memory.mjs` says which files fit beside each other by the memory in their records, and `eachOf` starts by it. `cli` has 8 files at a time in a landing (`--wide`).
+- **Checks:** 17 neighbouring test files, 773 rows, green below a gate process; the types of the tests are green.
+- **Computed, not measured:** 12 GiB at most for `cli` with 8 files (26.9 without the rule), 2,045 s for 2,308 with 4 files.
+- **Open:** the memory and the time of `cli` in the first landing with it. The 12 GiB are the test files alone; with the runner it can be 13.1. If the landing shows that, `WIDE_MEMORY` goes from 12 to 13.
+- **Landing:** together with T-P6-703 or after it, never before. The topmost code commit, the message of a crashed TypeScript process, touches `packages/front` and `packages/cli`.
