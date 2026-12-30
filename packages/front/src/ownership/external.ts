@@ -343,6 +343,14 @@ function standing(view: ProgramView, search: (search: Search) => void): Standing
   return found.has("supplied") ? "supplied" : found.has("body") ? "known" : "unknown"
 }
 
+/** Whether a value of the type can be a function. */
+function mayBeCalled(type: TsirType, types: TypeTable): boolean {
+  if (type.k === "option") return mayBeCalled(type.some, types)
+  if (type.k !== "ref") return type.k === "fn"
+  const resolved = types.resolve(type)
+  return resolved.k === "type" ? mayBeCalled(resolved.ty, types) : resolved.k !== "decl"
+}
+
 /** How an argument place is named in a message. */
 const placeLabel = (place: ExternalPlace): string => (place === "receiver" ? "its receiver" : `argument ${place}`)
 
@@ -472,7 +480,8 @@ export function externalHandOffs(program: TsirProgram, callers: CallersOf = CALL
         const collection = receiver ?? expr.args.find((_, i) => !slots.has(i))
         for (const callback of builtin.row.facts.callbacks) {
           const value = expr.args[callback.arg]
-          if (value === undefined) continue
+          // JavaScript throws before it calls anything that is no function (`xs.map(text)`, where a comment silences the error).
+          if (value === undefined || !mayBeCalled(value.type, view.types)) continue
           const known = standing(view, (search) => searchValue(value, scope, search))
           if (known === "known") continue
           const handed = callback.params

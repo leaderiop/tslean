@@ -393,6 +393,7 @@ function sortComparatorForm(id: FormId, member: "sort" | "toSorted"): CallForm {
       // JavaScript calls the comparator with exactly `(x, y)`: the facade form passes both, so a comparator declaring one
       // (or none) is not this form (the checker-side shape check lets `expected - 1` through for the optional index of the
       // element-callback forms, which a comparator has none of).
+      if (conversionKind(cmp.result, types) !== "num") return `a \`${member}\` comparator whose result is not a number`
       return cmp.params.length === 2 ? undefined : `the \`${member}\` comparator declares ${cmp.params.length} parameter(s): the facade form passes exactly the two compared elements`
     },
   }
@@ -1033,9 +1034,12 @@ const FORMS: Record<FormId, CallForm> = {
   "String.split": {
     id: "String.split",
     args: { min: 0, max: 2 },
-    accepts: (call) => {
+    accepts: (call, types) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
-      return call.args[0] !== undefined && isRegExpValueType(call.args[0]) ? "a regular-expression separator (the `String.split:regexp` form)" : undefined
+      const separator = call.args[0]
+      if (separator === undefined) return undefined
+      if (isRegExpValueType(separator)) return "a regular-expression separator (the `String.split:regexp` form)"
+      return conversionKind(separator, types) === "str" ? undefined : "a `split` separator that is not a string"
     },
   },
   // `s.split(re)` / `s.split(re, limit)` (ECMA-262 §22.1.3.23, RegExp.prototype[@@split] §22.2.6.14; T-P6-07): pieces

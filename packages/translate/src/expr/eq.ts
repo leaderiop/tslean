@@ -6,9 +6,10 @@ import type { Emission } from "../emission.ts"
 import { binop, ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
+import { leanKey } from "../lean-key.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
-import { comparedType, isNumberPayload, leanIsOption, localType, neverNullish, receiverTuple } from "./declared-types.ts"
+import { comparedType, isNumberPayload, leanIsOption, localType, neverNullish, presentType, receiverTuple, typeName } from "./declared-types.ts"
 import type { NilKind } from "./declared-types.ts"
 import { testedCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
@@ -137,6 +138,10 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
     const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
     return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
   }
+  // Lean compares two values of one type. Of two types TypeScript reports the comparison, and a comment can silence that.
+  if (comparedKey(expr.l.type, ctx) !== comparedKey(expr.r.type, ctx)) {
+    return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: no value is of both types`)
+  }
   // A number and a `switch` label, which is an integer: `==` of `JsNum` is `===` there, but for the label 0, which -0 matches too.
   if (expr.r.k === "lit" && expr.r.value === 0) {
     const test = `(${arg(l.doc)} == ${arg(r.doc)} || ${arg(l.doc)} == TsLean.JsNum.negZero)`
@@ -144,6 +149,9 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   }
   return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
 }
+
+/** The Lean type of a compared value that is there. */
+const comparedKey = (type: TsirType, ctx: DeclarationScope): string => leanKey(presentType(type, ctx), ctx)
 
 /** A strict comparison whose operands are numbers, at least one of them optional
  * (the pair of plain numbers is the `num` relation, decided by the front-end). */

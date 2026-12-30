@@ -102,6 +102,9 @@ function emitChainedField(expr: Extract<TsirExpr, { readonly k: "field" }>, obj:
   if (expr.type.k === "option" && expr.type.none === "both") {
     return refuse("TSL-E500", `\`?.${expr.name}\` whose value is \`T | null | undefined\` (a \`null\` field read through an optional chain) has no emission`)
   }
+  // `xs.length` of an `xs` that may be absent, without `?.`: a comment silences the error of TypeScript, and JavaScript throws there.
+  const value = declResolver(declsOf(ctx)).resolve(expr.type)
+  if (value.k !== "option" && !isUnknownType(value)) return refuse("TSL-E500", `\`.${expr.name}\` of a value that may be \`null\` or \`undefined\` has no emission (JavaScript throws there)`)
   const objDoc = chainOption(obj, expr.obj.type, declResolver(declsOf(ctx))).doc
   // `length` is a built-in member row (D-03), not a record projection:
   // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
