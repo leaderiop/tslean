@@ -15,9 +15,20 @@ touches:
   - "packages/front/src/diagnostics.ts"
   - "packages/front/test/silenced-errors.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "packages/front/src/comments.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/src/lower/written-names.ts"
+  - "packages/front/test/written-name.test.ts"
+  - "packages/front/test/declared-twice.test.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "docs/unsupported-features.md"
+  - "spec/changes/CCR-EL-685.md"
+  - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
+ccr: CCR-EL-685
 ---
 
 # T-P6-685 — What else a silenced error lets through

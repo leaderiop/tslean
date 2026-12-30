@@ -23,6 +23,9 @@ touches:
   - "packages/translate/test/stmt.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-732.md"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
