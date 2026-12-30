@@ -2303,7 +2303,7 @@ class ModuleInitAnalysis {
     for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
       if (this.stringKeys(at)?.some(namesDebugger) === true) return true
       const value = strip(at)
-      if (value.kind === SyntaxKind.ArrayLiteralExpression) queue.push(...children(value))
+      if (value.kind === SyntaxKind.ArrayLiteralExpression) pushAll(queue, children(value))
       if (value.kind === SyntaxKind.TemplateExpression && namesDebugger(value.getText())) return true
     }
     return false
@@ -2359,11 +2359,11 @@ class ModuleInitAnalysis {
       const given = call.arguments![index] ?? view.initializer
       const signals = given === undefined ? [] : this.signalsIn(given, false)
       if (signals === undefined) return undefined
-      found.push(...signals)
+      pushAll(found, signals)
       if (view.initializer !== undefined) {
         const missing = this.signalsIn(view.initializer, false)
         if (missing === undefined) return undefined
-        found.push(...missing)
+        pushAll(found, missing)
       }
     }
     return found

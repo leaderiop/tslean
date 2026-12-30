@@ -65,10 +65,10 @@ const withoutUndefinedMarkers = (module: unknown): unknown => ({ ...(module as J
 /** A golden module without the constants of a record (`tsir/0.20`, T-P6-279): refused under every older spelling, like the spans. */
 const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, ...decl }) => decl) })
 /** A golden module without the seventh to ninth realm assumptions (T-P6-52, T-P6-54, T-P6-322, spec 007 §10) and without those of
- * the constants that no code outside writes (T-P6-302, spec 007 §9), of the keyed reads (T-P6-498), of the declaration files (T-P6-554) and of the writes that the source does not show (T-P6-490): the pre-bump fixtures were
+ * the constants that no code outside writes (T-P6-302, spec 007 §9), of the keyed reads (T-P6-498), of the declaration files (T-P6-554), of the code that nobody read (T-P6-521) and of the writes that the source does not show (T-P6-490): the pre-bump fixtures were
  * written before they existed; they are statements of the module, not nodes a migration derives (`ownership-realm.test.ts`,
  * `reads-across-foreign-code.test.ts`, `keyed-reads-of-the-project.test.ts` and `changed-built-in.test.ts` pin them). */
-const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => !["a:realm.7", "a:realm.8", "a:realm.9"].includes(a["id"] as string) && !/^a:(?:(?:unwritten|keyed-reads|declared-types)\.|realm\.1\.(?:.+\.)?unshown$)/.test(String(a["id"]))) })
+const withoutLaterAssumptions = (module: unknown): unknown => ({ ...(module as Json), assumptions: ((module as Json)["assumptions"] as Json[]).filter((a) => !["a:realm.7", "a:realm.8", "a:realm.9"].includes(a["id"] as string) && !/^a:(?:(?:unwritten|keyed-reads|declared-types)\.|unread-code(?:\.|$)|realm\.1\.(?:.+\.)?unshown$)/.test(String(a["id"]))) })
 const goldens = new Map(goldenNames.map((name) => [name, withoutLaterAssumptions(withoutPlainMarkers(withoutConstants(withoutUndefinedMarkers(withoutInstanceLinks(withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR))))))))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 /** The call forms that read the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): T-P6-46's `:record` forms

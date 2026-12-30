@@ -27,9 +27,11 @@ import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCL
  */
 
 // Built from pieces so that this file does not match its own rule. The module counts where it is taken: the front end has its name in a list (T-P6-522).
-const CHILD_PROCESS_API = new RegExp(
-  [`(?:\\bfrom|\\bimport|\\brequire|\\bgetBuiltinModule)\\s*\\(?\\s*["'\`](?:node:)?${["child", "process"].join("_")}`, "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
-)
+const TAKES_THE_MODULE = new RegExp(`(?:\\bfrom|\\bimport|\\brequire|\\bgetBuiltinModule)\\s*\\(?\\s*["'\`](?:node:)?${["child", "process"].join("_")}`)
+const NAMES_A_CALL = new RegExp(["\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"))
+/** The names count where they are code. A text of nothing but names is a list: the front end holds some (T-P6-521). A call through such a text,
+ * `api["name"](…)`, needs `api`, which the first rule finds. */
+const usesChildProcess = (text: string): boolean => TAKES_THE_MODULE.test(text) || NAMES_A_CALL.test(text.replace(/(["'`])[\w$ ]*\1/g, '""'))
 
 const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
 
@@ -55,7 +57,7 @@ function contentOf(file: string): { readonly calls: boolean; readonly imports: r
   const known = read.get(file)
   if (known !== undefined) return known
   const text = readFileSync(file, "utf8")
-  const calls = CHILD_PROCESS_API.test(text)
+  const calls = usesChildProcess(text)
   const imports = calls ? [] : [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
   read.set(file, { calls, imports })
   return { calls, imports }
@@ -122,8 +124,11 @@ describe("vitest project classification", () => {
 
   it("rule (d) takes the module for an API where a file takes it, and not where a list has its name", () => {
     const name = ["child", "process"].join("_")
-    for (const text of [`import * as c from "node:${name}"`, `import "${name}"`, `await import('${name}')`, `require("node:${name}")`, `process.getBuiltinModule("${name}")`]) expect(CHILD_PROCESS_API.test(text), text).toBe(true)
-    expect(CHILD_PROCESS_API.test(`const WHOLLY = new Set(["${name}", "vm"])`)).toBe(false)
+    for (const text of [`import * as c from "node:${name}"`, `import "${name}"`, `await import('${name}')`, `require("node:${name}")`, `process.getBuiltinModule("${name}")`]) expect(usesChildProcess(text), text).toBe(true)
+    expect(usesChildProcess(`const WHOLLY = new Set(["${name}", "vm"])`)).toBe(false)
+    const [start, file, sync] = ["sp" + "awn", "exec" + "File", "exec" + "Sync"]
+    for (const text of [`["${start}", "fork", '${file}', \`${sync}\`].includes(member)`, `names("ChildProcess exec ${file} ${start}")`]) expect(usesChildProcess(text), text).toBe(false)
+    for (const text of [`${start}("lean")`, `child.${file}("a", "b")`, `import { ${sync} } from "./own.ts"`, `const run = ${start}Sync`, `write("${start}(1)")`, `write(\`${sync}("a")\`)`]) expect(usesChildProcess(text), text).toBe(true)
   })
 
   it("rule (d) detects a direct call, an indirect one through a relative import, and ignores a pure file", () => {

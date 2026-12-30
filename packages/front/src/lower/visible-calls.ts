@@ -266,12 +266,12 @@ export class VisibleCalls {
       const isPart = at.kind === SyntaxKind.TemplateHead || at.kind === SyntaxKind.TemplateMiddle || at.kind === SyntaxKind.TemplateTail
       if (ASKS_FOR_FUNCTION.test((isPart ? textOf(at) : textIn(at)) ?? "")) return true
       const view = at as unknown as Named & { readonly expression?: Node; readonly whenTrue: Node; readonly whenFalse: Node }
-      if (at.kind === SyntaxKind.ArrayLiteralExpression || at.kind === SyntaxKind.ObjectLiteralExpression) queue.push(...children(at))
+      if (at.kind === SyntaxKind.ArrayLiteralExpression || at.kind === SyntaxKind.ObjectLiteralExpression) pushAll(queue, children(at))
       else if (at.kind === SyntaxKind.PropertyAssignment) queue.push(view.initializer!)
       else if (at.kind === SyntaxKind.ShorthandPropertyAssignment) queue.push(view.name!)
       else if (at.kind === SyntaxKind.SpreadElement || at.kind === SyntaxKind.SpreadAssignment) queue.push(view.expression!)
       else if (at.kind === SyntaxKind.ConditionalExpression) queue.push(view.whenTrue, view.whenFalse)
-      else if (at.kind === SyntaxKind.TemplateExpression || at.kind === SyntaxKind.TemplateSpan || at.kind === SyntaxKind.BinaryExpression) queue.push(...children(at))
+      else if (at.kind === SyntaxKind.TemplateExpression || at.kind === SyntaxKind.TemplateSpan || at.kind === SyntaxKind.BinaryExpression) pushAll(queue, children(at))
       else if (at.kind === SyntaxKind.Identifier) for (const declaration of this.facts.declarationsAt(at)) {
         const { initializer } = declaration as unknown as Named
         if (declaration.kind === SyntaxKind.VariableDeclaration && initializer !== undefined) queue.push(initializer)
