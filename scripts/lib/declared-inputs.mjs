@@ -67,7 +67,7 @@ export const DECLARED = {
   "tests/suite-record.test.ts": { waives: QUEUE, clock: true },
   "tests/load-flakes.test.ts": { reads: TOOLS },
   // The tracer stops each of its processes at each start and each file, so that `killTree`, which reads /proc and has 5 s, is not fast enough to be judged (T-P6-622).
-  "tests/memory-scope.test.ts": { reads: TOOLS },
+  "tests/memory-scope.test.ts": { reads: [...TOOLS, "scripts/low.mjs"] },
   "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", ...QUEUE] },
   "tests/test-record.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
