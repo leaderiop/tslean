@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -36,9 +36,26 @@ describe("the tools that the records count", () => {
   })
 
   it("the message names the tools and where lake is", () => {
-    expect(withoutTools({ PATH: `${lake}:${z3}` })).toBeNull()
+    expect(withoutTools({ PATH: `${lake}:${z3}` }, dir)).toBeNull()
     expect(withoutTools({ PATH: z3 })).toMatch(/^lake is not in the PATH, .*; elan keeps lake in the folder bin of its home/)
     expect(withoutTools({ PATH: empty })).toMatch(/^lake and z3 are not in the PATH/)
+  })
+
+  it("asks for the installed packages too, and gives their reason when a landing has to stop (T-P6-729)", () => {
+    const [root, cache] = [path.join(dir, "with-packages"), path.join(dir, "cache")]
+    mkdirSync(path.join(root, "node_modules/.pnpm"), { recursive: true })
+    mkdirSync(path.join(root, "packages"))
+    writeFileSync(path.join(root, "pnpm-lock.yaml"), "lock\n")
+    writeFileSync(path.join(root, "node_modules/.pnpm/lock.yaml"), "older lock\n")
+    const ask = path.join(dir, "scripts/gate.mjs")
+    mkdirSync(path.dirname(ask))
+    writeFileSync(ask, `import { withoutTools } from ${JSON.stringify(path.resolve("scripts/lib/required-tools.mjs"))}\nconsole.log(withoutTools())\n`)
+    const run = (env = {}) => runCommand(process.execPath, [ask], { cwd: root, env: { PATH: `${lake}:${z3}:/usr/bin:/bin`, XDG_CACHE_HOME: cache, ...env } })
+    expect(run()).toMatchObject({ stdout: "null\n", stderr: "" })
+    const [place] = readdirSync(path.join(cache, "tslean/installations"))
+    writeFileSync(path.join(cache, "tslean/installations", place!, "other.json"), JSON.stringify({ root: "/other", packages: "p", fresh: true }))
+    expect(run().stdout).toMatch(/^the installed packages of .*with-packages are not those of a fresh installation \(\/other\)/)
+    expect(run({ GITHUB_ACTIONS: "true" })).toMatchObject({ stdout: "null\n", stderr: "" })
   })
 
   it.each([
