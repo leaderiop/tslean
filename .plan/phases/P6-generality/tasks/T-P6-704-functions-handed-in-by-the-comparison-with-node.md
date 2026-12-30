@@ -3,7 +3,7 @@ id: T-P6-704
 title: "The comparison of all recorded programs with Node hands in functions, and compares the calls they get"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: L
@@ -43,12 +43,29 @@ On main 04e5b693d, 283 of 9,172 functions are not compared, because no function 
 5. Measure what it costs in the daily run (check `throw-free`), with `TSL_TEST_FRESH=1` and `TSL_LEAN_PROBE_CACHE=off`, before and after. For T-P6-597 share 1 took 455 s before and 374 s after.
 
 ## Acceptance criteria
-- [ ] The handoff has the 283 by result: compared by value, compared in part and why, not compared and why.
-- [ ] A row each for: a wrong argument, a wrong order, one call too many, one too few, and a throw of the function that was handed in. A mutant of each is killed.
-- [ ] The list of step 4 stands in the handoff; each entry that is a fault has a task.
-- [ ] Each difference from Node that is found is repaired or has a task.
-- [ ] The cost of the daily run, before and after, stands in the handoff.
+- [x] The handoff has the 283 by result: compared by value, compared in part and why, not compared and why.
+- [x] A row each for: a wrong argument, a wrong order, one call too many, one too few, and a throw of the function that was handed in. A mutant of each is killed.
+- [x] The list of step 4 stands in the handoff; each entry that is a fault has a task.
+- [x] Each difference from Node that is found is repaired or has a task.
+- [x] The cost of the daily run, before and after, stands in the handoff.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T20:45Z · obj-O5 · claimed → review
+- Did: `packages/translate/test/support/throw-free-given.ts` (new) hands functions to Node and Lean, also inside a record, a list or an answer. In Node such a function picks one of its drawn answers by its arguments, or throws; its calls are recorded in order. In Lean it is the table of that record. `throw-free.ts` and `throw-free-results.ts` use it. Beside it: functions that call each other are compared by value; a union of one member has an equality that Lean takes; a function that always stops is called once more with the texts of its own program.
+- **The 283 by result:** 247 by value, with 985 calls compared in order; 15 without the value, their result has no copy (10 calls); 12 without the value, their result is `void` (51 calls); 1 without the value, its result holds a function (`viaMapField`); 1 for its throw alone, it reaches a library function without a body (`movedFunctions`); 4 not compared, the function they are given is `async` (`giveAsync`, `h23w`, `zg`, `y4`); 3 not compared, Node does not load their file (`ownAcrossCall`, `voidDropped`, `apply`; in `not-compared.json`).
+- **All recorded programs:** 9368 functions: 8618 by value, 607 for the throw alone, 143 not compared. No value and no call differs from Node. Run in four parts on 9f0855c98, on the base b8f688afc; it found one thing, `apply` missing from the list, which is entered. Not repeated on main edfc0899f, where only share 1 ran, green; the daily run covers the others.
+- **What is not seen:** the model's function has no state, so a second call with EQUAL arguments is not visible there: the calls compared are the distinct ones. "Once more" is seen when the arguments differ.
+- **The 269 whose model stopped at every call**, looked through by rule and one by one: 6 stop where Node gives a value and nothing false was claimed, each at a limit that the spec states: `localHour`, `parseTime`, `staticParse`, `fromIso` in `date-string-parse` (texts outside the standard format), `idxFrac`, `incFrac` in `frac-search` (a fraction as an index). 36 where Node throws, or gives what the type excludes. 225 with a false claim in the source, about 20 of them only by an unsound rule of TypeScript. 2 (`lists`, `optional` in `shared-types/deep.ts`) no longer stop. No wrong stop, so no task is filed. With the texts of the program 79 of the 269 give a value now, `localHour`, `parseTime` and `staticParse` among them; 190 still stop at every call.
+- **Of the 391 that reached a library function without a body** 51 are compared by value and 2 are `void`; 338 stay for T-P6-705.
+- **Cost in the daily run, share 1,** `TSL_TEST_FRESH=1`, `TSL_LEAN_PROBE_CACHE=off`, one run each: on main edfc0899f 15 min 6 s of processor time, 16 min 41 s by the clock; on 426553201 12 min 49 s and 11 min 11 s. The load at the start was 88 and 42, so this shows no rise, and it does not show a gain. The other five shares were not measured.
+- Acceptance, on 426553201: `npx vitest run packages/translate/test/throw-free-compared.test.ts` exit 0, 23 passed; `throw-free-programs-1.test.ts` exit 0; static-steps, guards, source-readers, source-rows, test-lists exit 0; `check-gate-readers.mjs --any --since 0` exit 0. After it only comments of `scripts/throw-free.mjs` and this file change. `pnpm check` not run (§9.2).
+- Baseline-only: no
+- Probes: 14 mistakes made by hand, all killed: 11 at once, `calls-of-no-value` and `thrown-not-wanted` after a new row each, `a-given-throw-counts` with its repair. Among them another argument, another order, one call more, one less, a throw that is caught.
+- Regenerated artifacts: the recording of `throw-free-compared`; no corpus file
+- Flakes: none
+- Deviations: none
+- Open: T-P6-705 (338 functions with a library function without a body)
+- Next: a function whose file Node does not load needs its entry in `not-compared.json`.

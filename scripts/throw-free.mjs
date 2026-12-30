@@ -2,7 +2,7 @@
 /**
  * Does a function that says it throws nothing throw, and does Lean give Node's value for it? The wide run, by hand, of
  * `packages/translate/test/throw-free-compared.test.ts` (T-P6-573): every such function of the recorded programs, called with values made from the
- * types of its parameters.
+ * types of its parameters. A function among them is handed in too, and the calls that it gets are compared (T-P6-704).
  *
  *   node --experimental-strip-types scripts/throw-free.mjs [--only <part of a tsconfig path>] [--cases <n>] [--seed <n>] [--out <file>] [--write]
  *
@@ -19,7 +19,7 @@
  * reason changes with the load of the machine (no end, a greatest size) stays. A function whose type has no value that can be written down is counted
  * with the reason; it needs no list.
  *
- * Exit 0: every other call that throws in Node fails in the model, and no value differs. 1: what is wrong is listed. 2: usage.
+ * Exit 0: every other call that throws in Node fails in the model, and no value differs, nor a call of a function that was handed in. 1: what is wrong is listed. 2: usage.
  */
 import "./lib/memory-limit.mjs"
 import { writeFileSync } from "node:fs"
