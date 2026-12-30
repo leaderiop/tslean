@@ -99,3 +99,12 @@ A declaration file can be older than its source, built with other options, or wr
 - **For the reviewer to judge**: `tests/builtin-facts-guard.test.ts` has one more exemption, for the three names `toString`, `valueOf`, `hasOwnProperty`. They are asked of a type to find the interfaces it has its members from.
 - Mutants by hand on the new lines: all killed at the end. Those that lived at first got rows, or showed code without use, which is gone (three places).
 - Goldens, recordings, the DRT record, the verify report and its digest are made again. Checks at the head: `tsc` 0, the four own gates 0, `gate-readers` and `touches` 0. `affected-tests` exit 0 at 6dab43dad, with the three known failures of the qadi differential; after it only a test row and the exemption changed, and both files pass. The panic sweep passes (four files, 525 tests, the list of pairs with four more). Not run: a full check (§9.2). The complete suite of the front was stopped after 40 minutes at a load of 90; files changed under it. Its red tests: the panic sweep and the hygiene test (repaired, green since), three rows for `boolean` (repaired), and one test of `keyed-reads-of-the-project` over its 30 s, which passes alone (14 of 14).
+
+### 2026-12-30T00:43Z · obj-O9 · review → review, on T-P6-640 and the big stack
+- New head: a84ff84f1 on `tsl/T-P6-554`, six commits on T-P6-640's c9c3d2dfe, which stands on 00295a3c6.
+- **Price against c9c3d2dfe**: 89 of 747 programs get the entry; no Lean text changes and no program throws. An outcome counts as changed only because the entry is in it. Before it was 77 of 734.
+- **Why it is more**: for T-P6-574 the reason is known, one shared `a:realm.1.unshown`. T-P6-646, 652 and 653 add none. For the others the reason is not known.
+- **Generated again** at this head: 54 goldens, the recordings (one dropped), the DRT record (44,407 cases) and the verify report with its digest (pass).
+- **Checks at a84ff84f1**: `source-readers`, `source-rows`, `static-steps`, `guards`, `gate-readers`, `vitest-projects` 0. The touched test files with `program-config`, `same-node-guard` and `source-rows-guard`: 353 of 353. The panic sweep: 552 of 552.
+- **`touches`** exits 1, because it compares with main and the stack below is not there yet. Compared with T-P6-640 instead, each of the 138 files is in the list.
+- Whole suites: in the gate. `throw-free`: run by landing place 1.

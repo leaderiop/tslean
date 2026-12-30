@@ -127,3 +127,15 @@ The statement (`TSL-E242`) or the constant that throws is refused; `g` stays.
 - 203 rows in `held-early.test.ts`, all green.
 - **Checks**: at 1937f6b90 `compare-outputs`, `source-readers`, `static-steps` 0; at 91acd0e4c `source-rows`, `guards` 0; at bd9f4af60 goldens `--check` 0, the four panic files 544 of 544, `gate-readers`, `touches` 0, `affected-tests --run` 0. After bd9f4af60 only the function `linesTo` and rows changed.
 - **Open before `done`** (the new rule for §9.2): front, cli, translate and drt whole, and `throw-free` in its whole mode, once on the last rebase. The six `ts-lean verify` runs were last made at 01699a0d5.
+
+### 2026-12-30T00:43Z · obj-O9 · review → review, the loader rule on the big stack
+- New head: c9c3d2dfe on `tsl/T-P6-640`, 27 commits on 00295a3c6 (the big stack with T-P6-657 and T-P6-609). The move from its earlier state ebea3caa8 left every commit unchanged (`range-diff`).
+- **New since the last entry**: where the program asks the loader itself, or makes code out of a text, each function of a file that is not surely an ES module has the entry when it reads a value below it or in another file. Neither the order nor the imports are asked there.
+- **What T-P6-609 changed**: in such a program it refuses each exported function of a CommonJS file that reads its module, and each exported constant (`TSL-E244`). That turned 26 rows red. No gap: the entry is needed, and given, for what such a function calls and does not export. The rows ask for that now, and Node still runs each. These refusals are T-P6-609's rule, not this task's.
+- **Price at c9c3d2dfe against 00295a3c6**: 19 of 747 programs, 22 entries; no outcome and no Lean text changes. zod has one, `a:held-early.isValidIP.1`, from the loader rule (accepted by the coordinator). The other new one is `panic-exports-object`, a fixture that this base brings.
+- **Mutants by hand on the loader rule**, made again on this base: two survive. "Only its own file": a value of another file is missing only when that file is a half-loaded CommonJS file, and T-P6-609 refuses its exports then, so no program shows the line; it stays as a second safeguard. "Export lines judged too": it can only add entries. The three older survivors stay as named above: the members of a module imported as a whole, a file with `export =`, a way to a name that cannot be told.
+- **Known, one entry too many**: a type-only import that is read as `d.y` gives an entry that is not needed.
+- **T-P6-657**: of the three rows for a class that is a type alone, one ("a field without a value") still needs the line for it; the other two pass without it on this base.
+- **Correction of the entry above**: its counts of mutants belong to the head 1937f6b90, not to this one.
+- **Checks at c9c3d2dfe**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; `held-early.test.ts` 258 of 258. The touched test files with the panic sweep: 2,173 of 2,173, run on ebea3caa8; the base differs from it in one file of the front end, `trust.ts`.
+- Whole suites: in the gate. `throw-free`: run by landing place 1. The six `ts-lean verify` runs were last made at 01699a0d5.
