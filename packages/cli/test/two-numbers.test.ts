@@ -46,6 +46,7 @@ const ROWS: Readonly<Record<string, readonly [lean: string, zeros: boolean]>> = 
   a_zero_shown: ["A.zero (ε := Empty) = pure (.int 0) := rfl", true],
   three_shown: ["A.three (ε := Empty) = pure (.int 3) := rfl", false],
   shown_first: ["pure (.int 3) = A.three (ε := Empty) := rfl", false],
+  shown_first_beside_an_open_call: ["(x : JsNum) (_ : pure (.int 3) = A.same (ε := Empty) x) : True := trivial", false],
   shown_by_run: ["TsLean.run (A.three (ε := Empty)) = some (.ok (.int 3)) := rfl", false],
   a_negative_shown: ["A.below (ε := Empty) = pure (.int (-3)) := rfl", false],
   zero_on_one_side: ["A.minus (ε := Empty) = pure (.int 0) := rfl", true],
@@ -119,6 +120,8 @@ const ROWS: Readonly<Record<string, readonly [lean: string, zeros: boolean]>> = 
   as_json: ["(TsLean.TslValue.toJson (.int 0)).compress = (TsLean.TslValue.toJson (.int 0)).compress := rfl", true],
   a_match_on_the_tag: ["True ∧ (match TsLean.Oracle.encNum MINUS with | .negZero => False | _ => True) := ⟨trivial, trivial⟩", true],
   the_kind_of_a_tag: ["True ∧ (match TsLean.Oracle.encNum MINUS with | .str _ => False | _ => True) := ⟨trivial, trivial⟩", true],
+  // It names every constructor, so Lean asks no `ctorIdx`.
+  a_match_on_any_tag: ["(v : TslValue) : (match v with | .negZero => False | .int _ | .frac _ | .nan | .posInf | .negInf | .bool _ | .undef | .null | .date _ | .str _ | .arr _ | .recV _ | .dictV _ | .mapV _ | .setV _ | .variant _ _ | .ref _ => True) ∨ True := .inr trivial", true],
   a_tagged_text: ["(TsLean.TslValue.nan) = TsLean.TslValue.nan := rfl", false],
   a_premise_of_order: ["(n : Nat) (_ : n < 3) : A.three (ε := Empty) = pure (.int 3) := rfl", false],
 }
