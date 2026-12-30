@@ -3,7 +3,7 @@ id: T-P6-708
 title: "The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T15:28Z
 size: S
@@ -60,3 +60,36 @@ From 240 to 960 the trial still takes 6.61 times the steps, because the calls of
 - [ ] The answers are equal on all our programs and on random ones with constants that call functions
 
 ## Handoff log
+### 2026-12-30T17:54Z · obj-O7 · claimed → review
+- **Did:** `model-run/questions.ts` has `question(ask, otherwise)`: a question to the emission about a part of the program is asked once for each part and program, whichever constants run it. `claimsOn`, the kind of a read (`narrowed`), the type of a `let`, the tag of an assignment and the check of a call's result use it. The names (`namesOf`) are kept for the program too. `Run` has lost `names` and `claimed`.
+- **Head of the code:** bfb9e62cc6407dee2efdde9795e98f4358dbebed on main 80e1eaa31. It was built and measured as f463aae90 on fa350d9f8 (T-P6-690 before its landing) and moved without a conflict; the range-diff shows an equal commit. Each check below names its head.
+- **Instruction 2 (`ofHeldKind`):** its answer depends on the expression and on the types at which its scope holds the locals. A part is in one declaration, and a local is held at one type wherever it runs, so the answer is kept in the same way. That is an argument from reading, not a proof; the comparisons below found no difference.
+- **Counts for the shape `calling`, before → after** (f463aae90):
+
+  | Constants | Calls the program makes | Questions (`checkedClaims`) | Steps |
+  |---|---|---|---|
+  | 60 | 1,830 | 7,440 → 537 | 4,540,369 → 3,068,627 |
+  | 240 | 28,920 | 116,160 → 2,157 | 42,091,217 → 17,716,439 |
+  | 960 | 381,480 | 853,361 → 7,033 | 302,186,826 → 113,553,430 |
+
+  From 240 to 960 the questions grow 3.3 times. The steps still grow 6.4 times, because the program's own calls grow 13.2 times. Processor time at 960: 11.2 to 11.8 s → 7.4 to 7.8 s (one or two measurements on a busy machine).
+- **Acceptance:**
+  - The row is red on the old source: the new count row of `initialiser-reach.test.ts` gives 15.7 times there, its limit is 5.
+  - Counts at 60, 240 and 960: the table.
+  - Equal answers, on f463aae90: `scripts/compare-outputs.mjs` from fa350d9f8, 0 of 768 programs changed. 400 random programs with claims, unions and constants that call functions (a quarter JavaScript): 0 differ. The digests of `calling` at 240 (0c8775687809) and 960 (53690ca8bde8) are equal.
+- **Checks on bfb9e62cc:**
+  - Whole translate suite through `heavy.mjs`: exit 0, 426 files, 5,618 tests, 18 files reused; record 8d8eff2f17626d2e.
+  - `record-tsir --check`: exit 0, 530 recordings current.
+  - The test files outside translate that name a changed module or the counting helper (drt arbitrary; front foreign-calls-in-cycles, long-programs, origin, refusal-closure, trusted-keys-cost; tests import-layers-translate, translate-form-guard): exit 0, 8 files, 214 tests.
+  - `pnpm typecheck:packages` and `scripts/check-test-types.mjs`: green. Static steps of the gate: on the head of this entry, result in the message to the reviewer.
+- **Probes:** four mistakes, each planted alone on f463aae90, none survives.
+  - The judgement of a value is kept and not the question → only the two rows of `initialiser-reach.test.ts` with a list of texts.
+  - The answer is kept for no part → the count row.
+  - The result of a call is never judged → `constant-false-tag-cast.test.ts`.
+  - A refusal of the emission is thrown → `constant-false-tag-cast.test.ts`, `constant-undefined-field.test.ts`.
+- **Red on the way:** on the old base `name-capture` (T-P6-273), `callback-recursion` and `permission-provenance` (both T-P6-458, repaired by f0dafa0d5) were red. All three are green on bfb9e62cc.
+- **Regenerated artifacts:** four new recordings and the request list of `initialiser-reach`; no other output changed.
+- **Not run:** the whole front, cli and drt suites (no output changes, §7); `pnpm check`.
+- **Baseline-only:** no
+- **Open:** none.
+- **Next:** review. T-P6-711 stands on this.
