@@ -14,6 +14,9 @@ ccr: null
 touches:
   - "packages/translate/test/support/throw-free.ts"
   - "packages/translate/test/support/throw-free-results.ts"
+  - "packages/translate/test/support/throw-free-given.ts"
+  - "packages/translate/test/recorded/**"
+  - "scripts/throw-free.mjs"
   - "packages/translate/test/throw-free-compared.test.ts"
   - "packages/translate/test/fixtures/throw-free-compared/*"
 kpis: [TSL-S2]

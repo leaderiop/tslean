@@ -31,6 +31,8 @@ A recorded function that reaches a library function without a body in Lean is co
 ## Why
 On main 04e5b693d, 391 of 9,172 functions are compared only by whether they throw, because they reach such a function (`External.ext_…`). It is the largest group that is not compared by value. What the program does around the call is not checked there: the arguments, the use of the answer.
 
+**Corrected 2026-12-30 (T-P6-704):** 338, not 391. The other 53 are functions that call themselves or each other: their definitions stand in a `mutual` block, where the reader did not see them, and took them for functions without a body. T-P6-704 repairs that, and compares 51 of them by value.
+
 ## Instructions
 1. Node runs the function. For each call of a library function without a body, record which one it is, what it got, and what it gave or threw.
 2. Lean gets, in place of the function without a body, one that answers from that record. Compare the value and the throw of the whole.
@@ -40,7 +42,7 @@ On main 04e5b693d, 391 of 9,172 functions are compared only by whether they thro
 6. Measure what it costs in the daily run (check `throw-free`), with `TSL_TEST_FRESH=1` and `TSL_LEAN_PROBE_CACHE=off`, before and after. The answers change the Lean text, so say also what the kept answers of Lean still save.
 
 ## Acceptance criteria
-- [ ] The handoff has the 391 by result: compared by value, compared in part and why, not compared and why.
+- [ ] The handoff has the 338 by result: compared by value, compared in part and why, not compared and why.
 - [ ] A row each for: a wrong argument, a call that only Lean makes, a call that only Node makes, two calls with the same arguments and different answers, and a library call that throws. A mutant of each is killed.
 - [ ] Each difference from Node that is found is repaired or has a task.
 - [ ] The cost of the daily run, before and after, stands in the handoff.
