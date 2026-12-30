@@ -29,6 +29,8 @@ ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ 
 ## Goal
 Every generated project has at most one Lean type for each TypeScript type, named or not, and a test says so.
 
+One exception is decided (`spec/components/009-discriminated-unions.md`, *The constants of a type*): a type that no declaration names leaves its constants out of its record, and the same type declared by a name keeps them. The test lists these pairs apart.
+
 ## Why
 D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 and 283 each close one way to get a copy; T-P6-295 may also close it by a conversion at the border, which D8 does not allow as the final state.
 
@@ -82,4 +84,13 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 - Evidence: 8 of 8 rows, one with 10 functions against Node in real Lean. The hand rewrite that the study made was not kept, so I made one: the `new RegExp` texts as literals, no `=== ALL`/`=== ANY`, no `undefined` case, and nine smaller edits. Of 105 declarations 69 are extracted, and Lean takes all 58 generated files, where the study's rewrite gave 17 errors and scored 0. It is no part of the repository.
 - Deviations: a rule of its own for recursive types was written here first, and withdrawn for the one of T-P6-458 (branch `tsl/T-P6-333-own-rule`, not to be merged).
 - Open: for T-P6-332, what stops the rewrite next is no second copy of a type: `parse_range.ts` hands a list of an unnamed union of two record forms to `Comparator[]` (`TSL-E512`, three functions, and four that use them), and `isSemVer` and `isRange` cast an `unknown` (`TSL-E101`). Lands after T-P6-458.
+- Next: review.
+
+### 2026-12-30T15:45Z · obj-O6 · after the review of a16a6959638695214: one condition and one wish, both done
+- Did: a constant that a record leaves out is a field like any other for the test, so a pair of which only one side leaves it out is seen. Such pairs are listed apart from the copies, and each program pins its list: 9 in the corpus, none in the libraries, 2 in the fixture (the new `Marked` and the unnamed type of `marked`, which stands in both modules). The exception is in the head of the test and in the goal above.
+- The number of pairs of one type is exact in the fixture (18) and has near floors elsewhere: corpus 66 (floor 60), std-semver 701 (650), tempo 2,077 (2,000). It was 128 in the corpus before: 62 of those pairs differ in the value of a constant (`"Eq"` and `"Neq"`), so they are two TypeScript types and never were pairs of one.
+- Acceptance: `npx vitest run packages/translate/test/one-lean-type.test.ts` → exit 0, 8 passed; 11 functions against Node in real Lean.
+- Tree: 16dcdcfa45aa440b9059347880f6e93795055578 (code head before this entry).
+- Regenerated artifacts: 1 recording, of the fixture.
+- Open: nothing new.
 - Next: review.
