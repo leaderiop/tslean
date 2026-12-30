@@ -16,6 +16,7 @@ touches:
   - "scripts/run-check.mjs"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-changes.test.ts"
+  - "tests/declared-inputs.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "packages/cli/test/walled-build.test.ts"
   - "packages/drt/test/stopped-worker.test.ts"
