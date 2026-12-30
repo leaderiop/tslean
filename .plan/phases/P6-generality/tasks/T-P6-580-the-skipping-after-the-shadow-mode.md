@@ -3,9 +3,9 @@ id: T-P6-580
 title: "A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough"
 phase: P6
 lane: process
-status: claimed
+status: dropped
 owner: obj-O3
-claimed_at: 2026-12-30T20:10Z
+claimed_at: 2026-12-30T20:04Z
 size: M
 priority: normal
 depends_on: [T-P6-520, T-P6-634]
@@ -86,3 +86,10 @@ From the review of T-P6-634 by a868d9042a7000864 and the coordinator's decision.
 - The log of the shadow mode had 0 rows when this was written, read by the same command that made this commit, so the rule was not chosen after a result.
 - *The stop* has the sentence. It replaces what the entries above say of the rows of T-P6-520 ("count for misses only"): they decide nothing.
 - A check that is broken off between the red run and the end of the two runs leaves a miss, as before.
+
+**2026-12-30, a091-successor-2: claimed → dropped, by the coordinator's decision, before the 50 changes.**
+- **Why the rule may be left:** "50 changes, then judge" protects against turning the skipping on too early. Without the skipping every test runs, so nothing gets less safe.
+- **Why it does not pay:** `test-record.mjs extractions` at 21:04 (CET), 26 hours after the collection began: 2 of 50 changes, 3 runs of a test file that could have been skipped, no miss, none red under load. The checks saw 32 states of the front end in that time. At this rate the 50 take about four weeks. The notes were measured at 0.1 to 0.7 % of the test time of every check (T-P6-520).
+- **Why the rule seldom applies:** of the 42 noted runs 3 had nothing against them. The most frequent reason is that `packages/translate/test/support/lean-probe-cache.ts` reads the clock (16).
+- **Not computed:** the share that would be saved. The planted mistakes of instruction 2 were not made.
+- The notes, the shadow mode and their door go with T-P6-728.

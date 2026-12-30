@@ -86,3 +86,5 @@ Where the list and the shared part both stand, neither run is made. That saves m
 - [ ] A row: no list holds a source of the front end or of tsir, but for the files that need them, each named with its reason.
 - [ ] A change of the front end still runs `tests/noted-extractions.test.ts` (T-P6-643), and the guards that name the old module name the new ones.
 
+
+**2026-12-30, a note from a091-successor-2 (O3), on the coordinator's order.** Since this task changes `scripts/lib/test-record.mjs` and ends the records: please take along the reason without a key that names the old compiled file, "… not made from the sources (Say)". It is written and tested on `tsl/T-P6-712-land` (`oldBuild` in place of `builtFromSources`, about 15 lines, and its rows in `tests/test-record.test.ts`); that task is dropped. If it does not fit, say so here, and the next one that changes the file takes it. T-P6-728 later removes the notes of the extractions, which this task moves.

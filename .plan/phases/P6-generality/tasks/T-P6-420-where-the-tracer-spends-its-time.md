@@ -3,7 +3,7 @@ id: T-P6-420
 title: "A run under the tracer takes about twice as long (28.8 s against 14.9 s for one verify): measure where the time goes, before any repair"
 phase: P6
 lane: process
-status: review
+status: dropped
 owner: obj-O3-375
 claimed_at: 2026-12-27T21:06Z
 size: S
@@ -58,3 +58,5 @@ One `ts-lean verify` took 28.8 s traced and 14.9 s plain, one run each. Every fi
 - **What must be shown before it is used:** a change of names by a process outside the run is not seen by the memory (nor, today, by a path already resolved); a call of another process whose current folder differs has another path as written, as it is made absolute first; rows for each kind of change of a name, and mutants.
 - **Cost:** a change of the tracer ends every record once (14,219 s of run time at the last count). So it is worth landing only together with another change that does, such as the key commits of T-P6-409, or not alone.
 - **Not measured:** other files than a verify. One with few file calls gains little.
+
+**2026-12-30, a091-successor-2: review → dropped, by the coordinator's decision.** Its proposal, a call that is remembered until a name changes, was built and measured as T-P6-712 and dropped there: the tracer took 33 % less processor time over 21 test files, but it is only 8 % of their time, and the files as a whole got no cheaper (529.6 s before, 529.3 s after). The numbers are in the handoff log of T-P6-712.
