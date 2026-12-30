@@ -739,9 +739,9 @@ describe("a run outside the queue has a limit on its memory", () => {
     expect(stderr).toMatch(SAYS)
     expect(code).toBe(137)
   })
-  it.skipIf(!HAS_SYSTEMD)("a calm one says nothing and keeps its exit code", () => {
-    const { code, stdout, stderr } = bare(process.execPath, "--input-type=module", "-e", `import { limitHere } from ${LIB}\nconsole.log(await limitHere(0.4))\nprocess.exitCode = 3`)
-    expect([code, stdout, stderr]).toEqual([3, "true\n", ""])
+  it.skipIf(!HAS_SYSTEMD)("a calm one has the limit and no swap, says nothing and keeps its exit code", () => {
+    const { code, stdout, stderr } = bare(process.execPath, "--input-type=module", "-e", `import { readFileSync } from "node:fs"\nimport { limitHere } from ${LIB}\nconst moved = await limitHere(0.5)\nconst own = (name) => readFileSync("/sys/fs/cgroup" + readFileSync("/proc/self/cgroup", "utf8").trim().slice(3) + "/" + name, "utf8").trim()\nconsole.log(moved, own("memory.max"), own("memory.swap.max"))\nprocess.exitCode = 3`)
+    expect([code, stdout, stderr]).toEqual([3, `true ${2 ** 29} 0\n`, ""])
   })
   it.skipIf(!HAS_SYSTEMD)("scripts/low.mjs: a low weight, a limit, no swap, and the exit code of the command", () => {
     const { code, stdout, stderr } = runCommand(process.execPath, [LOW, "--memory", "1", "--", "sh", "-c", 'g=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); cat $g/cpu.weight $g/memory.max $g/memory.swap.max; exit 3'], { env: environment({}) })
