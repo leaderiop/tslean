@@ -347,11 +347,20 @@ describe("the table (T-P6-385)", () => {
       for (const name of ["cli-suite", "translate-suite"]) expect(affecting(CHECKS.find((check) => check.name === name)!, [GOLDEN]), name).toEqual([GOLDEN])
     })
 
-    it("no tracked data file loses a reader to a check that it does not make old, whichever check runs beside it", () => {
+    /** Each check of readers with the tracked files that ask for it, and the test files that these ask for. The support files of one package are asked together: they ask for the same tests outside it. */
+    const readerJobs = () => {
       const files = outputOf("git", ["ls-files", "-z"], { cwd: ROOT }).split("\0").filter((file) => file !== "")
-      const readers = CHECKS.filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name))
-      const others = CHECKS.filter((check) => !readers.includes(check)).map((check) => ({ check, name: check.name, commands: typeof check.run === "function" ? check.run({ paths: files, tasks: ["T-X-1"], everything: false }) : check.run }))
-      const askedFor = (check: (typeof CHECKS)[number], file: string): string[] => (check.run as (of: object) => string[][])({ paths: [file], tasks: [], everything: false }).flat().filter((word) => word.endsWith(".test.ts"))
+      return CHECKS.filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name)).flatMap((check) => {
+        const own = files.filter((file) => check.when !== ALWAYS && matchesAny(check.when, file))
+        const groups = check.name === "support-readers" ? [...Map.groupBy(own, (file) => file.split("/")[1]!).values()] : own.map((file) => [file])
+        return groups.map((paths) => ({ name: check.name, paths, tests: (check.run as (of: object) => string[][])({ paths, tasks: [], everything: false }).flat().filter((word) => word.endsWith(".test.ts")) }))
+      })
+    }
+
+    it("no tracked data file loses a reader to a check that it does not make old, whichever check runs beside it", () => {
+      const others = CHECKS.filter(({ name }) => !["data-readers", "document-readers", "support-readers"].includes(name)).map((check) => ({
+        check, name: check.name, commands: typeof check.run === "function" ? check.run({ paths: ["package.json"], tasks: ["T-X-1"], everything: true }) : check.run,
+      }))
       // One at a time: beside the suite of its package, which reads all code, a check that takes a file wrongly would not show.
       const takers = new Map<string, (typeof CHECKS)[number][]>()
       const takersOf = (name: string, test: string) => {
@@ -361,9 +370,9 @@ describe("the table (T-P6-385)", () => {
       }
       const lost = new Set<string>()
       let pairs = 0
-      for (const file of files) for (const reader of readers.filter(({ when }) => when !== ALWAYS && matchesAny(when, file))) for (const test of askedFor(reader, file)) {
+      for (const { name, paths, tests } of readerJobs()) for (const test of tests) for (const file of paths) {
         pairs += 1
-        for (const taker of takersOf(reader.name, test)) if (affecting(taker, [file]).length === 0) lost.add(`${test} is left to ${taker.name}, which a change of ${file} does not make old`)
+        for (const taker of takersOf(name, test)) if (affecting(taker, [file]).length === 0) lost.add(`${test} is left to ${taker.name}, which a change of ${file} does not make old`)
       }
       expect(pairs).toBeGreaterThan(5000)
       expect([...takers.values()].flat().length).toBeGreaterThan(50)
@@ -371,11 +380,9 @@ describe("the table (T-P6-385)", () => {
     }, 120_000)
 
     it("no reader of the table is a stress test: asked alone, the check would leave it to the front suite, which runs it behind the merge", () => {
-      const files = outputOf("git", ["ls-files", "-z"], { cwd: ROOT }).split("\0").filter((file) => file !== "")
-      const readers = jobsOf(files).filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name))
-      const asked = CHECKS.filter(({ name }) => readers.some((job) => job.name === name)).flatMap((check) => (check.run as (of: object) => string[][])({ paths: files, tasks: [], everything: false })).flat()
-      expect(asked.length).toBeGreaterThan(60)
-      expect(asked.filter((word) => STRESS_TESTS.includes(word))).toEqual([])
+      const asked = new Set(readerJobs().flatMap(({ tests }) => tests))
+      expect(asked.size).toBeGreaterThan(60)
+      expect(STRESS_TESTS.filter((file) => asked.has(file))).toEqual([])
     })
 
     it("a file stays with its reader when the other check runs it in part, without what tests share, or behind the merge", () => {
