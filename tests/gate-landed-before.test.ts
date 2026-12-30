@@ -53,6 +53,16 @@ describe("node scripts/gate.mjs --merge after an earlier landing of the task (T-
     expect(gate("--merge", "--without", git(primary, "rev-parse", "--short", "main")).out, "another commit").toMatch(message)
     expect(gate("--merge", "--without", landing).out).toContain("MERGED")
   })
+  it("a conflict in the trackers, which the gate solves by itself, hides no landing that was taken back (T-P6-703)", () => {
+    const { primary, work, gate, head, theirs, landing } = landedBefore("T-P0-01: the repair", (made) => {
+      revert(made)
+      made.commit(made.work, { ".plan/TRACKER.md": "of the branch" })
+      made.commit(made.primary, { ".plan/TRACKER.md": "of main" })
+    })
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/T-P0-01 landed before[^]*taken back or changed since in a\/list, a\/old, a\/x\n/) })
+    expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([head, theirs])
+    expect(gate("--merge", "--without", landing).out).toMatch(/those of main stand[^]*MERGED/)
+  })
   it.each<[string, (made: World) => void, string]>([
     ["the commit of another task that changed a line", (made) => named(made, "T-P0-02: two", { "a/x": "2" }), "a/x: missing since HASH T-P0-02: two\n      | 1\n"],
     ["the one that took a file away", (made) => {

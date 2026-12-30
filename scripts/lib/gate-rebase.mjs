@@ -24,6 +24,41 @@ function git(root, ...args) {
 const SETTINGS = ["-c", "rebase.missingCommitsCheck=ignore"]
 const DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--diff-algorithm=myers", "--binary", "--full-index", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/", "--ignore-submodules=none"]
 
+/** What `check-plan.mjs --write` makes of the task files, after each merge too (T-P6-703). */
+const TRACKERS = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
+
+/**
+ * Calls `work` with the settings by which git takes the text of the side it merges into, main, for the trackers alone: its merge driver for them is a command that does nothing.
+ * A tracker that one side has deleted is no matter of a driver and stays a conflict.
+ */
+function withTrackersOfMain(work) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "tsl-gate-trackers-"))
+  try {
+    const attributes = path.join(dir, "attributes")
+    writeFileSync(attributes, TRACKERS.map((file) => `/${file} merge=tsl-main\n`).join(""))
+    return work(["-c", `core.attributesFile=${attributes}`, "-c", "merge.tsl-main.driver=true"])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Merges `head` into `main` without touching anything: `{ tree }`, or `{ conflicts }`, the files in conflict. When these are trackers only, main's text of them is taken, and
+ * `trackers` says so.
+ */
+function mergedTree(root, main, head, lower) {
+  const merge = (settings) => {
+    const { status, stdout, stderr } = run(root, ...settings, "merge-tree", "--write-tree", "--name-only", "--no-messages", ...(lower === undefined ? [] : [`--merge-base=${lower}`]), main, head)
+    if (status !== 0 && status !== 1) throw new Error(`git merge-tree failed: ${stderr.trim()}`)
+    const [tree, ...files] = stdout.split("\n").filter(Boolean)
+    return status === 0 ? { tree } : { conflicts: [...new Set(files)] }
+  }
+  const plain = merge([])
+  if (plain.tree !== undefined || !plain.conflicts.every((file) => TRACKERS.includes(file))) return plain
+  const solved = withTrackersOfMain(merge)
+  return solved.tree === undefined ? solved : { ...solved, trackers: true }
+}
+
 const describe = (root, commit) => git(root, "log", "-1", "--no-show-signature", "--format=%h %s", commit)
 
 /** The commits after `base` up to `head`, the oldest first, and what each says: author, date and message. */
@@ -32,9 +67,9 @@ function commitsOf(root, base, head) {
   return log.split("\u0001").slice(1).map((entry) => ({ commit: entry.slice(0, entry.indexOf("\0")), says: entry.slice(entry.indexOf("\0")).trimEnd() }))
 }
 
-/** What one commit changes, without the places in the files, which a rebase moves, and without the names of the blobs. */
-function changeOf(root, commit) {
-  const lines = git(root, "diff-tree", "-r", "-p", "--root", "--no-commit-id", ...DIFF, commit).split("\n")
+/** What one commit changes, without the places in the files, which a rebase moves, and without the names of the blobs. `without`: files that do not count. */
+function changeOf(root, commit, without = []) {
+  const lines = git(root, "diff-tree", "-r", "-p", "--root", "--no-commit-id", ...DIFF, commit, "--", ".", ...without.map((file) => `:(exclude)${file}`)).split("\n")
   return lines.filter((line) => !line.startsWith("index ")).map((line) => (line.startsWith("@@ ") ? "@@" : line)).join("\n")
 }
 
@@ -56,8 +91,8 @@ const isKept = (file) => file !== "" && !isPlan(file) && !file.startsWith(".repo
  * (`unsure`). A landing is what main has between two commits of the trackers under the name of the task; a commit without that name is not seen.
  */
 export function goneLandings(root, { main, tasks }) {
-  const files = joinedTree(root, main)
-  if (files === null) return [] // a conflict: the rebase says so
+  const { tree: files } = mergedTree(root, main, "HEAD")
+  if (files === undefined) return [] // a conflict: the rebase says so
   const named = new RegExp(`^(?:${tasks.join("|")})(?!\\d)`)
   const landings = [[]]
   for (const line of git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H %s", main).split("\n")) {
@@ -152,17 +187,10 @@ function changedSince(root, { commits, main, files }, paths) {
   })
 }
 
-/** The files that `main` and the branch give together, as a tree, or null when they are in conflict. */
-function joinedTree(root, main) {
-  const { status, stdout, stderr } = run(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", main, "HEAD")
-  if (status !== 0 && status !== 1) throw new Error(`git merge-tree failed: ${stderr.trim()}`)
-  return status === 0 ? stdout.split("\n")[0] : null
-}
-
-/** Why the commits after `main` up to `after` are not those after `base` up to `before` but for `left`, one for one and in their order; null when they are. */
-export function lostBetween(root, { base, before, main, after, left = [] }) {
+/** Why the commits after `main` up to `after` are not those after `base` up to `before` but for `left`, one for one and in their order; null when they are. What they do to the files `without` does not count. */
+export function lostBetween(root, { base, before, main, after, left = [], without = [] }) {
   const [old, made] = [commitsOf(root, base, before).filter(({ commit }) => !left.includes(commit)), commitsOf(root, main, after)]
-  const at = old.findIndex(({ commit, says }, index) => says !== made[index]?.says || changeOf(root, commit) !== changeOf(root, made[index].commit))
+  const at = old.findIndex(({ commit, says }, index) => says !== made[index]?.says || changeOf(root, commit, without) !== changeOf(root, made[index].commit, without))
   if (at >= 0) return `${describe(root, old[at].commit)} has no counterpart with the same change`
   if (made.length > old.length) return `${describe(root, made[old.length].commit)} came with the rebase`
   return null
@@ -181,6 +209,9 @@ export function notReady(root) {
  * branch is where it was. The proof has two parts. Each other commit has its counterpart. And the tree is the one that a merge of the two sides gives:
  * a commit that main took back is still in the merge, so it cannot be left out unseen. A landing before the merge base is the matter of `goneLandings`.
  *
+ * One conflict is solved: when nothing but the trackers is in it, main's text of them stands, and `trackers` says so (T-P6-703). A command makes them of the task files, and does
+ * so again right after the merge. A commit that changed nothing else is empty then, and stays.
+ *
  * `lower` is the tip of the branch that this one was built on, when `main` is that branch after a rebase of its own (T-P6-471). Then only the commits
  * after `lower` move, and the merge begins there: from the merge base, the two copies of the lower branch would be a conflict wherever this one goes on
  * from it. Only who has put that branch into `main` may give it: what `lower` holds is not looked at again.
@@ -191,10 +222,8 @@ export function rebaseOnto(root, main, lower) {
   const before = git(root, "rev-parse", "HEAD")
   const merges = git(root, "rev-list", "--merges", `${main}..${before}`).split("\n").filter(Boolean)
   if (merges.length > 0) return { refused: `the branch has a merge commit, and a rebase would drop what it holds of its own: ${describe(root, merges[0])}` }
-  const merged = run(root, "merge-tree", "--write-tree", "--name-only", ...(lower === undefined ? [] : [`--merge-base=${lower}`]), main, before)
-  const [tree, ...rest] = merged.stdout.split("\n")
-  if (merged.status === 1) return { refused: `the rebase over main has a conflict in ${rest.slice(0, rest.indexOf("")).join(", ")}` }
-  if (merged.status !== 0) return { refused: `git merge-tree failed: ${merged.stderr.trim()}` }
+  const { tree, conflicts, trackers = false } = mergedTree(root, main, before, lower)
+  if (tree === undefined) return { refused: `the rebase over main has a conflict in ${conflicts.join(", ")}` }
 
   const base = lower ?? git(root, "merge-base", main, before)
   const landed = onMain(root, { base, before, main })
@@ -210,7 +239,8 @@ export function rebaseOnto(root, main, lower) {
     const list = path.join(dir, "todo")
     writeFileSync(list, picks.map(({ commit }) => `pick ${commit}\n`).join(""))
     const env = { ...process.env, GIT_SEQUENCE_EDITOR: `cp '${list.replaceAll("'", `'\\''`)}'` }
-    rebase = spawnSync("git", [...SETTINGS, "rebase", "--interactive", "--reapply-cherry-picks", "--empty=stop", main], { cwd: root, encoding: "utf8", env })
+    const start = (settings) => spawnSync("git", [...SETTINGS, ...settings, "rebase", "--interactive", "--reapply-cherry-picks", `--empty=${trackers ? "keep" : "stop"}`, main], { cwd: root, encoding: "utf8", env })
+    rebase = trackers ? withTrackersOfMain(start) : start([])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -223,8 +253,8 @@ export function rebaseOnto(root, main, lower) {
     if (git(root, "rev-parse", "HEAD") !== before) return { refused: `git rebase stopped and could not be taken back: the branch was ${before}, look at the worktree` }
     return { refused: `the rebase over main ${stopped === "" ? "" : `stops at ${describe(root, stopped)} and `}${why}${without}` }
   }
-  const lost = lostBetween(root, { base, before, main, after: "HEAD", left: landed }) ?? (git(root, "rev-parse", "HEAD^{tree}") === tree ? null : `the files are not those of a merge: ${git(root, "diff", "--name-only", "HEAD", tree).split("\n").slice(0, 5).join(", ")}`)
-  if (lost === null) return { left }
+  const lost = lostBetween(root, { base, before, main, after: "HEAD", left: landed, without: trackers ? TRACKERS : [] }) ?? (git(root, "rev-parse", "HEAD^{tree}") === tree ? null : `the files are not those of a merge: ${git(root, "diff", "--name-only", "HEAD", tree).split("\n").slice(0, 5).join(", ")}`)
+  if (lost === null) return { left, trackers }
   git(root, "reset", "-q", "--keep", before) // keeps an edit that came meanwhile, or fails
   return { refused: `the rebase over main lost or changed something of the branch: ${lost}${without}` }
 }

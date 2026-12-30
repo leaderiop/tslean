@@ -108,6 +108,33 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(existsSync(path.join(made.primary, ".git/worktrees/work/rebase-merge"))).toBe(false)
   })
 
+  it("a conflict in nothing but the trackers is solved: those of main stand, a commit that changed only them stays, and only what reads the plan runs again (T-P6-703)", () => {
+    const { primary, work, gate, ran, commit } = world({ "a/x": "1", ".plan/TRACKER.md": "of the branch\n", ...DONE })
+    commit(work, { ".plan/TRACKER.md": "of the branch, later\n", ".tasks/TRACKER.md": "of the branch\n" })
+    expect(gate().status).toBe(0)
+    ran()
+    const main = commit(primary, { ".plan/other.md": "1", ".plan/TRACKER.md": "of main\n", ".tasks/TRACKER.md": "of main\n" })
+    const { status, out } = gate("--merge")
+    expect(out).toContain("those of main stand")
+    expect(status).toBe(0)
+    expect(started(ran())).toEqual(["plan"])
+    expect(git(primary, "log", "--reverse", "--format=%s", `${main}..main`).split("\n")).toEqual(["c", "c", "T-P0-01: regenerate both trackers (done)"])
+    expect(git(primary, "show", "main~1:.plan/TRACKER.md")).toBe("of main")
+    expect([".plan", ".tasks"].map((dir) => readFileSync(path.join(primary, dir, "TRACKER.md"), "utf8"))).toEqual(["made again\n", "made again\n"])
+    expect(readFileSync(path.join(primary, "a/x"), "utf8")).toBe("1")
+  })
+
+  it.each<[string, Record<string, string>, Record<string, string>, RegExp]>([
+    ["another file of the plan is in it too", { [TASK_FILE]: "---\nstatus: claimed\n---\n" }, {}, /conflict in \.plan\/TRACKER\.md, \.plan\/phases/],
+    ["another tracker of that name is", { "a/TRACKER.md": "main\n" }, { "a/TRACKER.md": "branch\n" }, /conflict in \.plan\/TRACKER\.md, a\/TRACKER\.md/],
+  ])("a conflict in the trackers is refused when %s (T-P6-703)", (_title, ofMain, ofBranch, message) => {
+    const { primary, work, gate, commit } = world({ "a/x": "1", ".plan/TRACKER.md": "of the branch\n", ...ofBranch, ...DONE })
+    expect(gate().status).toBe(0)
+    const [before, main] = [git(work, "rev-parse", "HEAD"), commit(primary, { ".plan/TRACKER.md": "of main\n", ...ofMain })]
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })
+    expect([git(work, "rev-parse", "HEAD"), git(primary, "rev-parse", "main")]).toEqual([before, main])
+  })
+
   it("refuses without a gate, after a red one, and in the primary checkout", () => {
     const { dir, primary, gate } = world({ "a/x": "1", ...DONE })
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/missing slow-quick[^]*missing a/) })

@@ -468,8 +468,9 @@ async function followMain(main, gained, tasks, values, round) {
 }
 
 function follow(main) {
-  const { refused, left } = rebaseOnto(root, main)
+  const { refused, left, trackers } = rebaseOnto(root, main)
   if (refused !== undefined) refuse(`${refused}. The branch is as it was: rebase by hand and look at each commit`)
+  if (trackers) say("both sides changed the trackers: those of main stand, and they are made again of the task files after the merge")
   if (left.length > 0) say(`left out, main holds the same change already:\n${left.map((commit) => `  ${commit}`).join("\n")}`)
 }
 
