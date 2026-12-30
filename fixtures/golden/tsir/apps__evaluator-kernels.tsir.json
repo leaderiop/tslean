@@ -135,7 +135,7 @@
     {
       "id": "a:keyed-reads.ERROR_CODES.1",
       "k": "external",
-      "note": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at; packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: effect",
+      "note": "None of the keyed reads listed here gives the built-in Function, or no code calls it with a text, and none gives a function or an object of Node that loads or runs code, such as `process`, `getBuiltinModule`, `mainModule`, `_load` or `createHook` (EL-COMP-005 §2.1, ASSUMED): apps/iterative-json-depth-guard.ts:61, apps/json-get-by-path.ts:45, apps/json-get-by-path.ts:43, apps/unknown-questions.ts:58, apps/unknown-questions.ts:60, apps/unknown-questions.ts:91. These are the keyed reads of all files of the project; the code of packages, files outside its configuration and code loaded at run time are not looked at",
       "span": {
         "column": 1,
         "end": 3329,
@@ -184,6 +184,42 @@
       "id": "a:realm.1.ERROR_CODES.unshown",
       "k": "realm",
       "note": "v:apps/evaluator-kernels.ts#ERROR_CODES holds or reads module state, which a place in a:realm.1.unshown could change (spec 007 §10)",
+      "span": {
+        "column": 1,
+        "end": 3329,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 94,
+        "start": 3090
+      }
+    },
+    {
+      "id": "a:unread-code.debugger",
+      "k": "external",
+      "note": "true only as long as none of the code that was not read uses the debugger of the host to change this program (EL-COMP-005 §2.1, ASSUMED). A debugger, such as a session of `node:inspector`, can change a local, a parameter, a number and the source of a function, so every claim about this program rests on this. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:unread-code",
+      "k": "external",
+      "note": "true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a `readonly` list, and then a claim about a declaration that reads the list is false. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:unread-code.ERROR_CODES.1",
+      "k": "external",
+      "note": "v:apps/evaluator-kernels.ts#ERROR_CODES holds or reads module state, which the code named in a:unread-code could change (EL-COMP-005 §2.1)",
       "span": {
         "column": 1,
         "end": 3329,

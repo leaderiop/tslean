@@ -89,6 +89,8 @@ beforeAll(async () => {
   mkdirSync(join(dir, "node_modules"))
   symlinkSync(join(ROOT, "node_modules/effect"), join(dir, "node_modules/effect"))
   writeFileSync(join(dir, "input.ts"), SOURCE)
+  // An ES module: code that nobody read can write every export of a CommonJS file (T-P6-609), so there each declaration would hold state.
+  writeFileSync(join(dir, "package.json"), '{ "type": "module" }')
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] },
     files: ["input.ts"],

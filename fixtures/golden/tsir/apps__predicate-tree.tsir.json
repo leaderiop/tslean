@@ -191,6 +191,18 @@
         "line": 110,
         "start": 4070
       }
+    },
+    {
+      "id": "a:unread-code.debugger",
+      "k": "external",
+      "note": "true only as long as none of the code that was not read uses the debugger of the host to change this program (EL-COMP-005 §2.1, ASSUMED). A debugger, such as a session of `node:inspector`, can change a local, a parameter, a number and the source of a function, so every claim about this program rests on this. The program runs such code: the package `effect` (apps/authorization-service.ts:12:1, apps/class-service-port.ts:14:1, apps/cross-module-tagged-error.ts:1:1, apps/decisions-fail-closed.ts:17:1, apps/identity-schema.ts:1:1, and 15 more)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],
