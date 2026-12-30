@@ -1,7 +1,7 @@
 import type { Place, TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { backwardCallee, postTerm, writeBacksOf } from "../backward-mode.ts"
-import { NARROW_FAIL } from "../convert.ts"
+import { NARROW_FAIL, undefinedAt } from "../convert.ts"
 import { isEffectScope } from "../effect-types.ts"
 import { effectCallLift } from "../effect.ts"
 import { arg, bindMonadic, declsOf } from "../emission.ts"
@@ -117,14 +117,8 @@ function omittedArguments(callee: string, given: number, ctx: DeclarationScope):
   if (params === undefined || given >= params.length) return []
   const types = declResolver(declsOf(ctx))
   return params.slice(given).map((type, k) => {
-    const resolved = types.resolve(type)
-    if (resolved.k === "undef") return "()"
-    if (resolved.k === "void") return "TsLean.JsVoid.dropped"
-    if (resolved.k !== "option") {
-      return refuse("TSL-E500", `the call of ${inSource([callee])} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
-    }
-    // `x?: T | null` (T-P6-56): the omitted argument is the carrier's own `undefined`.
-    return resolved.none === "both" ? "TsLean.Nilable.undef" : "none"
+    if (types.resolve(type).k === "void") return "TsLean.JsVoid.dropped"
+    return undefinedAt(type, ctx) ?? refuse("TSL-E500", `the call of ${inSource([callee])} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
   })
 }
 

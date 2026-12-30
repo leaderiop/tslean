@@ -11,8 +11,16 @@ import { runsAsNode } from "./support/runs-as-node.ts"
  * read that no write is proven to precede is refused; one that is, runs as in Node (this process imports the fixture). */
 
 const DIR = "packages/translate/test/fixtures/unassigned-local"
-const RUN = ["branches", "allCases", "earlyBreak", "bothOfTry", "handlerLeaves", "numberInTry", "numberInCases", "onlyNull", "neverRead", "eachTurn", "hasUndefined", "hasBoth", "onlyUndefined"]
+const RUN = ["branches", "allCases", "earlyBreak", "bothOfTry", "handlerLeaves", "numberInTry", "numberInCases", "onlyNull", "neverRead", "eachTurn", "hasUndefined", "hasBoth", "onlyUndefined", "emptyReturnAtBoth", "emptyReturnAtUndefined", "emptyReturnAtUnknown", "endAtBoth", "endOfEmptyBody", "emptyReturnAtVoid", "unknownLocal"]
+const HELPERS = ["code", "nothingAtBoth", "nothingAtUndefined", "nothingAtUnknown", "endOfBoth", "emptyBody", "nothingIn"]
 const REFUSED = ["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "noDefault", "breakBeforeWrite", "scrutinee", "handlerForgets", "handlerReads", "finallyReads", "inLoop", "eachTurn"]
+/** The other ways to `undefined`, with the code and the reason. */
+const NO_UNDEFINED: Readonly<Record<string, RegExp>> = {
+  emptyReturn: /"code":"TSL-E512".*a `return` without a value gives `undefined`, and the result type has no `undefined`/,
+  emptyReturnAtNull: /"code":"TSL-E512".*a `return` without a value/,
+  emptyReturnAtNumber: /"code":"TSL-E512".*a `return` without a value/,
+  leftOut: /"code":"TSL-E500".*omits its parameter 1 of 1, which is not optional/,
+}
 
 const modules = async (): Promise<readonly TsirModule[]> => (await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })).program.modules
 const named = (all: readonly TsirModule[], name: string): TsirModule => all.find((m) => m.path === `${DIR}/${name}.ts`)!
@@ -20,19 +28,26 @@ const named = (all: readonly TsirModule[], name: string): TsirModule => all.find
 describe("a variable that has no value yet (T-P6-732)", () => {
   it("every read that may come first is refused, with the reason", async () => {
     const module = named(await modules(), "refused")
-    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set(REFUSED))
+    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set([...REFUSED, ...Object.keys(NO_UNDEFINED), "isNull"]))
     const { declarations } = translate([module])
     for (const name of REFUSED) expect(JSON.stringify(declarations.get(`v:${DIR}/refused.ts#${name}`)), name).toMatch(/"code":"TSL-E508".*`let a` has no initialiser and its type has no `undefined` to start from \(a read is not proven to follow a write on every path\)/)
+    for (const [name, reason] of Object.entries(NO_UNDEFINED)) expect(JSON.stringify(declarations.get(`v:${DIR}/refused.ts#${name}`)), name).toMatch(reason)
   })
 
   it("the programs differ from `null` in Node", async () => {
     const node = (await import(pathToFileURL(join(REPO, `${DIR}/refused.ts`)).href)) as Record<string, (n: number) => unknown>
-    expect(["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "inLoop"].map((name) => node[name]!(0))).toEqual([8, 8, 8, 7, undefined, 8])
+    expect(["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "inLoop", "emptyReturn", "emptyReturnAtNull", "leftOut"].map((name) => node[name]!(0))).toEqual([8, 8, 8, 7, undefined, 8, undefined, undefined, 8])
+  })
+
+  it("the end of a body at the type `null` is a failure of the model, never `null`", { timeout: 900000 }, async () => {
+    const run = await runsAsNode([named(await modules(), "ends")], DIR, ["ends"], { ends: ["atEmptyBody", "atOnePath"] }, undefined, { "ends.atEmptyBody": [0, 1, 2, 30], "ends.atOnePath": [0] })
+    expect(run.agrees.output).not.toContain("error")
+    expect(run.agrees.status).toBe(0)
   })
 
   it("a read after a write, or at a type that has `undefined`, gives Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
     const module = named(await modules(), "accepted")
-    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set(["code", ...RUN]))
+    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set([...HELPERS, ...RUN]))
     const run = await runsAsNode([module], DIR, ["accepted"], { accepted: RUN })
     expect(run.agrees.output).not.toContain("error")
     expect(run.agrees.status).toBe(0)

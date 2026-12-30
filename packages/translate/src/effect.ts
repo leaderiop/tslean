@@ -1,7 +1,7 @@
 import { recordOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
-import { conversion } from "./convert.ts"
+import { conversion, undefinedAt } from "./convert.ts"
 import { channel, channelsOf, embedTerm, EMPTY, isEffectScope, LIB, sameLean } from "./effect-types.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
@@ -206,10 +206,7 @@ const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string =
 /** The absent value of a parameter of type `type` that the call of a port operation omits, by the rule of a call of the program
  * (`expr/call.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
 function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
-  const at = unaliased(type, ctx.program.facts.types)
-  if (at.k === "undef") return "()"
-  if (at.k === "void") return "TsLean.JsVoid.dropped"
-  return at.k !== "option" ? undefined : at.none === "both" ? "TsLean.Nilable.undef" : "none"
+  return unaliased(type, ctx.program.facts.types).k === "void" ? "TsLean.JsVoid.dropped" : undefinedAt(type, ctx)
 }
 
 /** The arguments of a port operation of type `type`, as its Lean function takes them (T-P6-240). Each argument of the call is

@@ -1,5 +1,5 @@
 import type { TsirStmt, TsirType } from "@ts-lean/tsir"
-import { isNilType, isOptionType } from "./types.ts"
+import { isOptionType } from "./types.ts"
 
 /** Can control reach the end of this statement list? Conservative: `true`
  * unless the list ends in a `return`/`throw`/`break`/`continue`, or an `if`
@@ -26,7 +26,7 @@ export function completesNormally(stmts: readonly TsirStmt[]): boolean {
  * `return`/`throw`. */
 export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
   if (result === undefined || !completesNormally(stmts)) return []
-  if (isNilType(result)) return []
+  if (result.k === "undef") return []
   // `undefined`, dropped (`TsLean.JsVoid`).
   if (result.k === "void") return ["pure ()"]
   if (isOptionType(result) && (result as Extract<TsirType, { readonly k: "option" }>).none === "undef") return ["pure none"]

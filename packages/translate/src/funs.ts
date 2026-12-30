@@ -2,6 +2,7 @@ import type { SourceOperation } from "./operations.ts"
 import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, joinedOver, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
+import { undefinedAt } from "./convert.ts"
 import { emitStmts } from "./stmt.ts"
 import { emitExpr } from "./expr.ts"
 import { paren } from "./leandoc.ts"
@@ -16,7 +17,6 @@ import { declarationScope, errorTypeOf, errorTypeText, mixedErrorTypes, writtenB
 import type { ErrorType } from "./scope.ts"
 import { TranslatorRefusal, refuse } from "./refusal.ts"
 import { backwardModeOf, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
-import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
 import { rebindStatements } from "./builders.ts"
 import { elaboration, elaborationDepth } from "./elaboration.ts"
@@ -160,10 +160,10 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     const closing = (): readonly string[] => {
       if (backward === null) return unreachableEnd(fn.body, fn.result)
       if (!completesNormally(fn.body)) return []
-      if (isNilType(fn.result) || fn.result.k === "void" || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
-      return ["TsLean.failModel TsLean.ModelError.unsupported"]
+      const nothing = undefinedAt(fn.result, scope)
+      return [nothing === undefined ? "TsLean.failModel TsLean.ModelError.unsupported" : `pure (${nothing}, ${postTerm(backward, scope)})`]
     }
-    if (fn.body.length === 0 && backward === null) {
+    if (fn.body.length === 0 && backward === null && (fn.result.k === "undef" || fn.result.k === "void")) {
       lines.push("  pure ()")
     } else {
       lines.push("  do")

@@ -647,7 +647,7 @@ Negative tests: `packages/translate/test/convert.test.ts`,
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, tuple, map, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. | `const xs: readonly number[] = pair` with `pair: readonly [number, number]` | Give the value the declared type (build it where it is declared), or change the declared type. |
+| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, tuple, map, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. A `return` without a value gives `undefined`: it is refused where the result type has none, as `number` or `T \| null` (T-P6-732, CCR-EL-732). | `const xs: readonly number[] = pair` with `pair: readonly [number, number]` | Give the value the declared type (build it where it is declared), or change the declared type. |
 
 ### An error of the translator itself (`TSL-E599`)
 

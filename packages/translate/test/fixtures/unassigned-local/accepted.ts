@@ -114,3 +114,60 @@ export function onlyUndefined(n: number): number {
   let a: undefined
   return a === undefined ? n : 8
 }
+
+/** `return` without a value is `undefined`, and so is the end of a body. */
+const nothingAtBoth = (n: number): number | null | undefined => {
+  if (n > 0) return null
+  return
+}
+
+export function emptyReturnAtBoth(n: number): number {
+  return nothingAtBoth(n) === null ? 7 : 8
+}
+
+const nothingAtUndefined = (n: number): number | undefined => {
+  if (n > 0) return n
+  return
+}
+
+export function emptyReturnAtUndefined(n: number): number {
+  return nothingAtUndefined(n) === undefined ? 7 : 8
+}
+
+const nothingAtUnknown = (n: number): unknown => {
+  if (n > 0) return null
+  return
+}
+
+export function emptyReturnAtUnknown(n: number): number {
+  return nothingAtUnknown(n) === null ? 7 : 8
+}
+
+const endOfBoth = (n: number): number | null | undefined => {
+  if (n > 0) return null
+}
+
+export function endAtBoth(n: number): number {
+  return endOfBoth(n) === null ? 7 : 8
+}
+
+const emptyBody = (n: number): number | undefined => {}
+
+export function endOfEmptyBody(n: number): number {
+  return emptyBody(n) === undefined ? 7 : 8
+}
+
+const nothingIn = (n: number): void => {
+  if (n > 0) return
+}
+
+export function emptyReturnAtVoid(n: number): number {
+  nothingIn(n)
+  return n
+}
+
+export function unknownLocal(n: number): number {
+  let a: unknown
+  if (n > 0) a = null
+  return a === null ? 7 : 8
+}

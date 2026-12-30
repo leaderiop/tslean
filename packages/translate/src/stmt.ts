@@ -8,7 +8,7 @@ import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTes
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
 import { isNilType, isOptionType, isUnitType } from "./types.ts"
-import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
+import { declaredIndexKeepsOption, keptIndexConversion, siteOf, undefinedAt } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
@@ -89,13 +89,6 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  * checked `JsNum` relations: a `frac` operand fails `nonIntegral` instead of
  * guessing, NaN compares false. */
 
-/** The value of a local that nothing has written yet, which is `undefined` in JavaScript: `none`, the `undefined` of
- * `T | null | undefined`, or `()` at a type that has it. No value at a type whose only nil is `null`: `none` and `()` are `null` there (T-P6-732). */
-function unwrittenValue(type: TsirType): string | undefined {
-  if (type.k === "option") return { undef: "none", null: undefined, both: "TsLean.Nilable.undef" }[type.none]
-  return isUnitType(type) && type.k !== "null" ? "()" : undefined
-}
-
 /** A well-typed starting value for a local of `type` that is written before it is read (never observed): a number,
  * string, boolean, bigint or literal type takes a literal of it, an array the empty list, a `null` its one value. `undefined` for any other
  * type (a record, a union, a map, …), which keeps its `TSL-E508`. */
@@ -125,20 +118,21 @@ export function definitelyAssigned(id: string, rest: readonly TsirStmt[]): boole
   return written(id, rest) !== "read"
 }
 
-type Written = "written" | "leaves" | "open" | "read"
+/** `settled`: every path has written it or has left. */
+type Written = "settled" | "open" | "read"
 
 function written(id: string, stmts: readonly TsirStmt[]): Written {
   for (const stmt of stmts) {
     if (!mentionsLocal([stmt], id)) {
-      if (!completesNormally([stmt])) return "leaves"
+      if (!completesNormally([stmt])) return "settled"
       continue
     }
-    if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !mentionsLocal(stmt.value, id)) return "written"
+    if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !mentionsLocal(stmt.value, id)) return "settled"
     const paths = pathsOf(stmt, id)
     if (paths === undefined) return "read"
     const ends = paths.map((path) => written(id, path))
     if (ends.includes("read")) return "read"
-    if (!ends.includes("open")) return ends.every((end) => end === "leaves") ? "leaves" : "written"
+    if (!ends.includes("open")) return "settled"
     // One path completes without writing it: it is unwritten there, so the walk goes on (a later write still writes it on
     // every path; a later read is a read).
   }
@@ -974,7 +968,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // A local a backward call writes back to is `let mut` whatever its JavaScript binding is (`ctx.writtenBack`).
       const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
-        const unwritten = unwrittenValue(stmt.type)
+        const unwritten = undefinedAt(stmt.type, ctx)
         if (unwritten === undefined) {
           // TypeScript's definite-assignment check (strict) does not see a read inside a closure, so the translator
           // proves it itself: a placeholder only where every path writes the local before any read (T-P2-36).
@@ -1059,7 +1053,10 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
         const pair = withPost(value, ctx.backward, ctx)
         return { k: "ret", value: pair, arg: pair }
       }
-      if (stmt.value === null) return jumpLines(completes(isOptionType(ctx.resultType) ? "none" : "()", isOptionType(ctx.resultType) ? "none" : "()"), flow)
+      if (stmt.value === null) {
+        const nothing = undefinedAt(ctx.resultType, ctx) ?? refuse("TSL-E512", "a `return` without a value gives `undefined`, and the result type has no `undefined`")
+        return jumpLines(completes(nothing, nothing), flow)
+      }
       const e = emitExpr(stmt.value, ctx)
       return [...e.bindings, ...jumpLines(completes(renderDoc(e.doc), renderDoc(paren(e.doc))), flow)]
     }
