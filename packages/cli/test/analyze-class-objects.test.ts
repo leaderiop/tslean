@@ -204,7 +204,8 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
     expect(run.code, `${run.stdout}${run.stderr}`).toBe(0)
     const { theorems } = JSON.parse(readFileSync(report, "utf8")) as Report
     expect(theorems.map((t) => [t.name, t.status, t.about])).toEqual([
-      ["ClassProofs.atLeast_is_low", "PROVEN", ["v:src/input.ts#atLeast"]],
+      // It writes a `V` by its field. Lean has one type for all with that field, and a statement has no source to say which one is meant (T-P6-458).
+      ["ClassProofs.atLeast_is_low", "PROVEN", ["t:src/input.ts#Closed", "t:src/input.ts#Plain", "t:src/input.ts#V", "v:src/input.ts#atLeast"]],
       ["ClassProofs.low_is_not_made", "PROVEN", expect.arrayContaining(["v:src/input.ts#V.constructor"])],
     ])
   })
