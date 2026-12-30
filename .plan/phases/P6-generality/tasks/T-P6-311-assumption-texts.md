@@ -118,3 +118,6 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - **Valid for:** f4a95fe52, and a move of it whose range-diff shows only "=" outside of generated files.
 
 **Landing, 2026-12-30 (place 2):** four recordings in `packages/translate/test/recorded/` are made again on the join of the round: three have the new text of the notes of this task, and one that no program asks for any more is gone. Generated files alone; the reviewed sources are the same.
+
+### 2026-12-30T20:00Z · obj-O9 · note after the landing
+- The whole front suite ran once on the landed head e4d40b828: 366 files and 21613 tests, all green, 2086 s with 4 workers in the slow slice. That was the open point of this task.
