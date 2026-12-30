@@ -194,11 +194,13 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     expect(mainNow()).toBe(worse.before)
   })
 
+  // The script writes the owner a second time, with the start time of the command's group, while the command runs already. Another owner has to come after that.
+  const KNOWN = "until grep -q groupStart .git/tsl-main.lock/owner; do sleep 0.02; done"
   it.each([
     ["it is on origin/main in part", `${RED}; git update-ref refs/remotes/origin/main main; echo 2 > tracked; git commit -qam more`, "some of it is on origin/main already"],
     ["the checkout is not on main", `${RED}; git switch -qc elsewhere`, "the primary checkout is not on main"],
     ["main was made anew", `echo > stale; git add stale; git commit -q --amend -m anew`, "it does not come after the main from before"],
-    ["the lock is somebody else's by now", `${RED}; echo '{"pid": 1}' > .git/tsl-main.lock/next; mv .git/tsl-main.lock/next .git/tsl-main.lock/owner`, "the lock is not held any more"],
+    ["the lock is somebody else's by now", `${KNOWN}; ${RED}; echo '{"pid": 1}' > .git/tsl-main.lock/next; mv .git/tsl-main.lock/next .git/tsl-main.lock/owner`, "the lock is not held any more"],
     ["a change that is not committed would be lost", `echo 2 > tracked; git add tracked; ${RED}; echo 3 > tracked`, "tracked"],
     ["the error is in a file that is not committed", "echo 2 > tracked; git commit -qam good; echo > stale", "a file that is not committed is not"],
     ["no work copy can be made", `${RED}; chmod a-w .git/worktrees`, "the commits could not be looked at in a work copy"],
