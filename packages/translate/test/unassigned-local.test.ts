@@ -6,6 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { C, NUM, TYPES, VOID, bumpCounter, fn, ret } from "./support/backward-module.ts"
 import { REPO } from "./support/lean-probe.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 import { translateOne } from "./support/translate-one.ts"
 
@@ -64,6 +65,6 @@ describe("a variable that has no value yet (T-P6-732)", () => {
     const run = await runsAsNode([module], DIR, ["accepted"], { accepted: RUN })
     expect(run.agrees.output).not.toContain("error")
     expect(run.agrees.status).toBe(0)
-    expect(run.wrong.status).not.toBe(0)
+    expectRejected(run.wrong, FALSE_GUARD)
   })
 })
