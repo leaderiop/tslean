@@ -310,3 +310,9 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 - **Not run by me:** any test on this head; the suites on this head with the repair (only the one file ran there, by the author); `pnpm check`.
 - **Flakes, baseline-only:** none.
 - **Valid for:** this head, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30 · landing-1 · the join of the round
+- The code of this task stands on the round of T-P6-648, 640, 554, 686, 492, 677 and 678, with the repair of T-P6-554 that the review asks for. 18 of its 23 commits moved unchanged, 3 differ only in the lines around them, and the last 2 as follows.
+- One hunk was joined by hand: in `tests/vitest-projects.test.ts`, `contentOf` of T-P6-447/452 asks `usesChildProcess(text)`. The last commit deletes no recording, because the round had done so.
+- obj-O1-rev-430 on 83b854aa4, the head of that join: "my yes holds. I read both range-diffs; nothing run by me on this head." and "2b893a7f1 on top: its heading names 6269b6dc6; the move is covered by this message".
+- Run on 83b854aa4: the whole front suite, 363 files and 21,359 tests green, `scale-sweep` and the panic sweep in it; the ten generators moved nothing.
