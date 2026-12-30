@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-681]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
   - "packages/front/src/documented-contracts.ts"
   - "packages/front/src/comments.ts"
   - "packages/front/src/specs.ts"
@@ -84,3 +85,6 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 
 ### 2026-12-30T14:22Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - What names a contract to the user is spread over the command line's files: the row of the report (`replay-target.ts`, `class-objects.ts`), the advice (`lean-comparison.ts`) and the extraction step (`pipeline/`). They join `touches`; `annotation-places.ts` does not change.
+
+### 2026-12-30T15:35Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- `touches` gets `.plan/mutation-scope.json`: the new file `packages/front/src/documented-contracts.ts` belongs to `front-core`.
