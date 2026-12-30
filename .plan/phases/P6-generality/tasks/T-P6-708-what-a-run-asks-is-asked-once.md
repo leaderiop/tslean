@@ -3,7 +3,7 @@ id: T-P6-708
 title: "The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T15:28Z
 size: S
@@ -93,3 +93,23 @@ From 240 to 960 the trial still takes 6.61 times the steps, because the calls of
 - **Baseline-only:** no
 - **Open:** none.
 - **Next:** review. T-P6-711 stands on this.
+
+### 2026-12-30T18:33Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change, approved. I tried to break the one claim that is argued: that an answer can be kept by the part alone, because a local is held at one type wherever it runs.
+- **Why it holds:** the run gives a local its type in four places (a parameter, a `let`, the name of a `for…of`, the name of a `catch`), and each takes it from the text of the program, never from the value. Which local a part means is fixed too: each binding has an id of its own, a read stands behind its binding, and `assertWellScoped` ends an extraction where that is not so (EL-COMP-005 §5.1). So it is no accident of today's code. The key needs no type.
+- **Kept against fresh:** in a throwaway build every kept answer was compared with one asked anew at that use. The third column has the answers that change when the types of the locals are taken away; only they can show a mistake in the claim.
+
+  | Programs | Kept answers | that depend on a local | differ |
+  |---|---|---|---|
+  | 767 of our fixtures, extracted anew | 667,440 | 43 | 0 |
+  | 450 random, with predicates that claim another record or other kinds | 847,450 | 3,631 | 0 |
+  | 29 by hand (the third column counted for 24 of them) | 1,420 | 26 | 0 |
+
+- **By hand:** narrowing in branches, one function at several types, a shadowed name, a loop variable of several kinds, closures run at two places, false predicates, a `switch`, and expressions that the front end puts at two places of the TSIR. A read before its `const` is refused by the front end (TSL-E213, E232, E235), so no such question is asked.
+- **The comparison can see a mistake:** with a parameter held at another type at every second call it found 32 differences in 20 of the random programs, and none in them without that. The programs by hand did not show it, and my first 450 random programs hardly asked a question that depends on a local; they are not counted above.
+- **Also ignored by the key:** the declaration and the way the value is used (`use`). Both were the same at each repeated question of all these programs.
+- **Not blocking:** I saw no row that would be red if a local's type followed its value; the four new rows are about the judgement, not about that. Who lets a local's type follow its value has to change `question` too.
+- **Red on 0d2dcf149, repaired in 03c270fff:** `spread-calls.test.ts` (gate part `source-readers`) named the spread of arguments in `question`. It takes `use` by name now. The two other questions that get `{}` as a third argument, `checksResult` and `tagOfPlace`, have no third parameter, so no answer changes. The comparison above was made on 0d2dcf149 and not again.
+- **Run by me on 03c270fff:** the 22 test files of the run and of the constants, and `spread-calls`: 1,140 of 1,140. `static-steps`, `guards`, `source-readers`, `source-rows` 0. On 0d2dcf149, with the files of front, drt and `tests/` that name a changed module: 34 files, 1,522 of 1,522.
+- **Not run:** `pnpm check`. Whole suites: in the gate; the author ran the translate suite whole on bfb9e62cc.
+- **Valid for** 03c270fff, and a move of it whose range-diff shows only "=".
