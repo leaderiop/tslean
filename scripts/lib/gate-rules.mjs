@@ -12,8 +12,8 @@
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
  * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red; green there is no result.
- * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27). The order of the
- *   checks, nothing else.
+ * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27; those of minutes 2026-12-30, with every
+ *   test file run and 4 at a time). The order of the checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
  * - `builds`: it starts Lean, so the libraries are built first (`lean-build`).
  * - `compiles`: it builds what `lean-build` leaves out: `TsLean.Tests`, `EffectLean`, or whatever a changed step builds. Two builds of one
@@ -372,12 +372,12 @@ export const CHECKS = [
     why: "The tests that hold a sentence or a table of spec/ against the code (from the records of what each test reads).",
   },
   {
-    name: "recorded-tsir", seconds: 80, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs", "scripts/lib/written-program.mjs"], reads: ["packages/translate/test/"],
+    name: "recorded-tsir", seconds: 175, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs", "scripts/lib/written-program.mjs"], reads: ["packages/translate/test/"],
     run: [queued(["node", "scripts/record-tsir.mjs", "--check"])],
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 175, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", LEFT_FILES, GOLDENS], reads: [...SOURCES],
+    name: "outcomes", seconds: 485, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", LEFT_FILES, GOLDENS], reads: [...SOURCES],
     run: [steps("71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
@@ -418,7 +418,7 @@ export const CHECKS = [
     why: "It extracts the foreign projects.",
   },
   {
-    name: "data-readers", seconds: 300, builds: true, when: DATA_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DATA_READERS),
+    name: "data-readers", seconds: 780, builds: true, when: DATA_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DATA_READERS),
     why: "The test files that read a changed golden or other data file. One that a suite of this gate runs too is not run twice: the second takes the record.",
   },
   {
@@ -445,7 +445,7 @@ export const CHECKS = [
     why: "Every recorded reader of a data file is one that this table chooses, and so is every test that lists the test files. The suites before it have just measured the changed tests; what has no record yet it measures itself. The full check asks again, with a record of each.",
   },
   {
-    name: "support-readers", seconds: 60, builds: true, when: ["packages/*/test/support/", "packages/drt/test/unknown-lean.ts"], reads: CODE,
+    name: "support-readers", seconds: 570, builds: true, when: ["packages/*/test/support/", "packages/drt/test/unknown-lean.ts"], reads: CODE,
     run: ({ paths }) => {
       const own = paths.map((file) => file.split("/").slice(0, 2).join("/") + "/")
       const files = runnable(testsNaming(paths)).filter((file) => file.startsWith("packages/") && !own.some((folder) => file.startsWith(folder)))
@@ -462,12 +462,12 @@ export const CHECKS = [
     why: "The daily check of main lets no test use the work of another (T-P6-393), and no other run does that: a changed test about the sharing itself was red there first (red 9c71f40be: sweep-program-reuse).",
   },
   {
-    name: "front-suite", seconds: 670, when: [FRONT, "packages/front/test/", TSIR], reads: CODE,
+    name: "front-suite", seconds: 2050, when: [FRONT, "packages/front/test/", TSIR], reads: CODE,
     run: FRONT_SUITE.whole,
     why: "The suite of a package the change touches; packages/front is built on packages/tsir. Whole, or its first part when `heavy.mjs --parts` allows it.",
   },
   {
-    name: "translate-suite", seconds: 240, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean", LEAN_RUNNER], reads: CODE,
+    name: "translate-suite", seconds: 870, builds: true, when: [TRANSLATE, "packages/translate/test/", TSIR, "lean/TsLean/", "lean/TsLean.lean", LEAN_RUNNER], reads: CODE,
     run: [suite("translate")],
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
@@ -477,11 +477,11 @@ export const CHECKS = [
     why: "The committed hash is that of our own audit program built from the committed text. With another one verify reads the text, so nothing else is red (T-P6-614).",
   },
   {
-    name: "cli-suite", seconds: 600, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
+    name: "cli-suite", seconds: 2350, builds: true, when: ["packages/cli/src/", "packages/cli/test/", "fixtures/analyze-claims/"], reads: CODE,
     run: [suite("cli")], why: "The suite of a package the change touches.",
   },
   {
-    name: "drt-suite", seconds: 180, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
+    name: "drt-suite", seconds: 370, builds: true, when: ["packages/drt/src/", "packages/drt/test/", LEAN_RUNNER], reads: CODE,
     run: [suite("drt")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
@@ -511,7 +511,7 @@ export const CHECKS = [
     run: [queued(vitest("features/"))], why: "The scenarios themselves changed.",
   },
   {
-    name: "script-tests", seconds: 120, builds: true, when: ["scripts/", "tests/", "stryker.config*", ...SOURCES, "packages/*/test/"], reads: CODE,
+    name: "script-tests", seconds: 1800, builds: true, when: ["scripts/", "tests/", "stryker.config*", ...SOURCES, "packages/*/test/"], reads: CODE,
     run: ({ paths, everything }) => {
       if (everything) return [["node", "scripts/run-check.mjs", "--tests-only", "tests/"]]
       const packages = paths.filter((file) => file.startsWith("packages/"))

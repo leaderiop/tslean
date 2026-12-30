@@ -238,9 +238,10 @@ const leftIn = ({ name }) => (existsSync(fileOf(name, "log")) ? readFileSync(fil
 
 /**
  * At a time, of the checks that wait in the queue of heavy.mjs, and again of the others, which would stand idle behind them. The queue has
- * three places for suites: with more, one gate would stand there ahead of everybody who comes later.
+ * three places for suites: with more, one gate would stand there ahead of everybody who comes later. Two of them take the longest that waits: begun last,
+ * they would run alone at the end (T-P6-703). The third takes the shortest, so that what is red soon is known soon.
  */
-const LANES = 3
+const TAKES = ["pop", "pop", "shift"]
 /**
  * The check-steps that make committed files again, for minutes (`MADE_BY_STEP`, T-P6-684). They have a lane of their own, so that they begin with the first of the others
  * and no short check waits behind them. The longest is the first.
@@ -302,13 +303,12 @@ function earlyQuestion(job) {
   }
 }
 
-/** Runs the jobs: the quick ones (their two longest at once: started last, they would run alone at the end, T-P6-645), the build of Lean, the others, the short ones first, and what judges their records (`last`). Those that compile Lean go one after the other, the
- * longest first, beside all the rest (T-P6-499). True when all are green. */
+/** Runs the jobs: the quick ones, the build of Lean, the others, and what judges their records (`last`), each in the order of `TAKES`. Those that compile Lean go one after the
+ * other, the longest first, beside all the rest (T-P6-499). True when all are green. */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
-  const shortFirst = byTime.filter(({ check }) => check.first)
-  const quick = [...shortFirst.slice(-2).reverse(), ...shortFirst.slice(0, -2)]
+  const quick = byTime.filter(({ check }) => check.first)
   const last = byTime.filter(({ check }) => check.last)
   const early = earlyQuestion(last.find(({ check }) => check.early !== undefined))
   const suites = byTime.filter((job) => ![quick, build, last].some((stage) => stage.includes(job)))
@@ -317,8 +317,8 @@ async function runAll(jobs) {
     const results = []
     const queues = []
     let busy = 0
-    const lane = async (queue) => {
-      for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
+    const lane = async (queue, take) => {
+      for (let job = queue[take](); job !== undefined; job = queue[take]()) {
         busy++
         const result = await runCheck(job)
         busy--
@@ -329,12 +329,12 @@ async function runAll(jobs) {
         for (const waiting of queues) waiting.length = 0
       }
     }
-    const compiling = stage.filter(({ check }) => check.compiles).reverse()
-    const making = stage.filter((job) => makesFiles(job) && !compiling.includes(job)).reverse()
+    const compiling = stage.filter(({ check }) => check.compiles)
+    const making = stage.filter((job) => makesFiles(job) && !compiling.includes(job))
     const others = stage.filter((job) => !compiling.includes(job) && !making.includes(job))
     const beside = [others.filter(waitsInQueue), others.filter((job) => !waitsInQueue(job))]
     queues.push(compiling, making, ...beside)
-    await Promise.all([lane(compiling), lane(making), ...beside.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue)))])
+    await Promise.all([lane(compiling, "pop"), lane(making, "pop"), ...beside.flatMap((queue) => TAKES.map((take) => lane(queue, take)))])
     if (results.includes(false) || results.includes("moved")) return false
     if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
   }

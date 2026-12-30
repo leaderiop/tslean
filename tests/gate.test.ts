@@ -28,7 +28,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(ran()).toEqual([])
   })
 
-  it("starts the two longest of the quick checks at once, and beside them the others, the short ones first (T-P6-645)", () => {
+  it("starts the two longest of the quick checks at once, and beside them the others, the short ones first (T-P6-645, T-P6-703)", () => {
     const { gate, ran, after } = world({ "quick/x": "1" })
     after("plan", "start slow-quick", "start quick-of-4")
     after("slow-quick", "end quick-of-3")
@@ -74,13 +74,13 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     // One suite ends, and the others that run by then end only after the answer.
     writeFileSync(path.join(dir, "red-early"), "")
     writeFileSync(path.join(dir, "quick-queued-1"), "")
-    for (const name of ["queued-2", "queued-3", "free"]) after(name, "end early")
-    after("queued-1", "start queued-3", "start free")
+    for (const name of ["queued-4", "queued-3", "free"]) after(name, "end early")
+    after("queued-1", "start queued-3", "start queued-4", "start free")
     const red = gate()
     expect(red.status).toBe(1)
     expect(red.out).toMatch(/RED {2}judges, asked early: no other check begins .*judges\.log\n {4}\$ node fake\.mjs early 0 --since 0\n {4}output of early/)
     const lines = started(ran())
-    expect(lines).not.toContain("queued-4")
+    expect(lines).not.toContain("queued-2")
     expect(lines).not.toContain("judges")
     expect(lines.filter((name) => name === "early")).toEqual(["early"])
     expect(gate("--list").out).toMatch(/red +judges:/)
@@ -145,7 +145,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   ])("a red early answer %s is none, and leaves no red record (T-P6-595)", (_, why, plant) => {
     const { dir, work, gate, ran, after } = world({ "q/x": "1", "last/x": "1" })
     writeFileSync(path.join(dir, "quick-queued-1"), "")
-    for (const name of ["queued-2", "queued-3", "free"]) after(name, "end early")
+    for (const name of ["queued-4", "queued-3", "free"]) after(name, "end early")
     plant(dir, work)
     const { out } = gate()
     expect(out).toContain(`no early answer of judges: ${why}`)
@@ -156,16 +156,16 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--list").out).toMatch(/missing +judges:/)
   })
 
-  it("stands in the queue with three checks at a time, and those that need no place there do not wait behind them", () => {
+  it("stands in the queue with three checks at a time, the two longest and the shortest, and those that need no place there do not wait behind them (T-P6-703)", () => {
     const { gate, ran, after } = world({ "q/x": "1" })
-    const together = ["queued-1", "queued-2", "queued-3", "free"]
+    const together = ["queued-4", "queued-3", "queued-1", "free"]
     for (const name of together) after(name, ...together.map((other) => `start ${other}`))
     expect(gate().status).toBe(0)
     const lines = ran()
     const firstEnd = lines.findIndex((line) => line.startsWith("end queued"))
     expect(lines.indexOf("start queued-3")).toBeLessThan(firstEnd)
     expect(lines.indexOf("start free")).toBeLessThan(firstEnd)
-    expect(lines.indexOf("start queued-4")).toBeGreaterThan(firstEnd)
+    expect(lines.indexOf("start queued-2")).toBeGreaterThan(firstEnd)
   })
 
   it("a red quick check stops the gate, with its output; the next call runs it again and the rest", () => {

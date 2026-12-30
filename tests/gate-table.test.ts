@@ -207,6 +207,11 @@ describe("the table (T-P6-385)", () => {
     expect(flags(FRONT_SUITE.stress)).toEqual(["--kind suite --part stress"])
   })
 
+  it("the two longest suites of the queue are those of cli and front, and the next is that of translate: a landing begins with them (T-P6-703)", () => {
+    const suites = CHECKS.filter((check) => check.first !== true && check.last !== true && Array.isArray(check.run) && check.run.some((command: readonly string[]) => command.includes("scripts/heavy.mjs")))
+    expect(suites.sort((a, b) => b.seconds - a.seconds).slice(0, 3).map(({ name }) => name)).toEqual(["cli-suite", "front-suite", "translate-suite"])
+  })
+
   it("each generated file names a check of the table, or none, and the checks it names cover the class of PROTOCOL §8 (T-P6-437)", () => {
     const all = CHECKS.map(({ name }) => name)
     for (const [file, name] of GENERATED) if (name !== null) expect(all, String(file)).toContain(name)
