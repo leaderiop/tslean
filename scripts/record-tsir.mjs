@@ -8,7 +8,7 @@
  *   node scripts/record-tsir.mjs --all              make every recording again (after a change of the front end)
  *   node scripts/record-tsir.mjs --check            write nothing; exit 1 when a recording is stale, missing or unused
  *
- * `--jobs <n>` sets how many threads run the front end (default: 8, never more than the cores), `--directory <dir>` reads and writes
+ * `--jobs <n>` sets how many threads run the front end (default: 8, or 3 at a low `CPUWeight`; never more than the cores), `--directory <dir>` reads and writes
  * another directory of recordings (the test of `--check` plants its faults in a copy).
  *
  * A test file that is new here, or that asks for another program, goes through the second form once. After an edit of a
@@ -27,6 +27,7 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
 import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, packRecording, packageHolding, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
+import { atLowWeight } from "./lib/check-slots.mjs"
 import { writeProgram } from "./lib/written-program.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
@@ -247,7 +248,8 @@ export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = de
   return { problems, recordings: held.length }
 }
 
-const defaultJobs = () => Math.max(1, Math.min(8, os.availableParallelism()))
+/** At low weight the run is to give way to others, so it takes less memory too. */
+const defaultJobs = () => Math.max(1, Math.min(atLowWeight() ? 3 : 8, os.availableParallelism()))
 
 /** Writes the recordings of `requests` (name → request). A text that did not change keeps its file. */
 async function write(directory, requests, jobs) {

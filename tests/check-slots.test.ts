@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { acquireSlot, ownerProvablyDead, processStart, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, atLowWeight, ownerProvablyDead, processStart, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
 
 const SLOTS_MODULE = pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -223,5 +223,17 @@ describe("wait timeout", () => {
     const slot = await acquireSlot({ dir, slots: 1, timeoutMs: 0 })
     expect(slot.name).toBe("slot-0")
     slot.release()
+  })
+})
+
+describe("atLowWeight", () => {
+  it.each<[string, string | undefined, boolean]>([["5", "5\n", true], ["20", "20\n", true], ["the usual 100", "100\n", false], ["0, which is idle", "0\n", false], ["no controller", undefined, false]])("a control group of weight %s", (_, weight, low) => {
+    mkdirSync(path.join(dir, "a.slice"))
+    writeFileSync(path.join(dir, "self"), "0::/a.slice\n")
+    if (weight !== undefined) writeFileSync(path.join(dir, "a.slice", "cpu.weight"), weight)
+    expect(atLowWeight(path.join(dir, "self"), dir)).toBe(low)
+  })
+  it("no control groups at all", () => {
+    expect(atLowWeight(path.join(dir, "none"), dir)).toBe(false)
   })
 })

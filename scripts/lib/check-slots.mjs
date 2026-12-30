@@ -107,6 +107,17 @@ export const LOW_WEIGHT = RUN_WEIGHT / 5
 /** `cpu.stat` counts microseconds; a tick of `/proc/stat` is a hundredth of a second for every program (USER_HZ). */
 const USEC_PER_TICK = 10_000
 
+/** Whether this process runs in a control group of low weight, as `systemd-run --user --scope -p CPUWeight=5` makes one. */
+export function atLowWeight(self = "/proc/self/cgroup", groups = "/sys/fs/cgroup") {
+  try {
+    const group = /^0::(.+)$/m.exec(readFileSync(self, "utf8"))?.[1]
+    const weight = Number(readFileSync(path.join(groups, group ?? "", "cpu.weight"), "utf8").trim() || Number.NaN)
+    return weight >= 1 && weight <= LOW_WEIGHT
+  } catch {
+    return false // no such groups here, or no processor controller
+  }
+}
+
 /**
  * What the groups of low weight in the control group `slice` have used: `Map<name, { weight, ticks }>`. Only the children of `slice`, because
  * the kernel compares the weights of siblings; `slice` must be where the scope of the run will be.
