@@ -234,6 +234,24 @@ export function viaOwn(n: number): number { return own(n) }`)
     expect(many / few).toBeLessThan(5)
   }, 60_000)
 
+  // T-P6-748. The mapper refuses a type of more than 31 levels, so the longer chain has fewer.
+  it.each([["once", 7, "B<T> { readonly v: T }", (next: string) => `B<${next}>`], ["twice", 5, "B<T, U> { readonly v: T; readonly w: U }", (next: string) => `B<${next}, ${next}>`]] as const)(
+    "types of one generic in each other, each naming the next one %s: four times as many take four times the steps", async (_, short, generic, around) => {
+      const steps = (n: number): Promise<number> => callsMade(async () => {
+        const { diagnostics } = await programOf(`interface ${generic}\n${lines(n, (i) => `export type A${i} = ${around(i === n - 1 ? "number" : `A${i + 1}`)}`)}export const f = (x: A0): A0 => x`)
+        expect(diagnostics).toEqual([])
+      })
+      await steps(short)
+      const few = await steps(short)
+      const many = await steps(4 * short)
+      expect(many / few).toBeLessThan(4.5)
+    }, 60_000)
+
+  it("a generic type that enters itself with its arguments exchanged enters no larger one, and is taken", async () => {
+    const { diagnostics, modules } = await programOf("interface P<T, U> { readonly v: T; readonly next: P<U, T> | undefined }\nexport const f = (x: P<number, string>): number => x.v")
+    expect({ diagnostics, types: modules[0]!.types.length }).toEqual({ diagnostics: [], types: 2 })
+  }, 60_000)
+
   it.each([["a ring of functions", 2000], ["types that mention the next one", 2500], ["unions whose members hold the next one", 2000], ["a ring of types", 2500]] as const)("%s: %i of them need no stack of their own", async (shape, n) => {
     expect(await emitted(SHAPES[shape]!.of(n))).toBe(SHAPES[shape]!.emits(n))
   }, 120_000)

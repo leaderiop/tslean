@@ -1,5 +1,5 @@
 import type { Diagnostic, TsirType } from "@ts-lean/tsir"
-import type { Node } from "../tsapi.ts"
+import type { CheckerAdapter, Node } from "../tsapi.ts"
 import type { Answer, AnswerKind, CheckerType, GenericInstance, TypeMapContext } from "./context.ts"
 import { caches, noteDeclSite } from "./context.ts"
 import { namesAType, nameSpelledAt } from "./names.ts"
@@ -14,18 +14,37 @@ import { typeArgumentsOf } from "./substitution.ts"
 export function repeatedExpansion(ctx: TypeMapContext, instance: GenericInstance): boolean {
   for (const outer of caches(ctx).expandingInstances.values()) {
     if (outer.symbolId !== instance.symbolId) continue
-    const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
-    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) return true
+    if (outer.args.some((held) => instance.args.some((arg) => properlyContained(ctx, arg).has(ctx.adapter.typeId(held))))) return true
   }
   return false
 }
 
-/** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one
- * of `ids`. A growth hidden in a union argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the
- * mapper depth bound (TSL-E118). */
-function properlyContains(ctx: TypeMapContext, type: CheckerType, ids: ReadonlySet<number>, depth: number): boolean {
-  if (depth > 16) return false
-  return (typeArgumentsOf(ctx, type) ?? []).some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
+const containedMemo = new WeakMap<CheckerAdapter, Map<number, ReadonlySet<number>>>()
+/** The type arguments of `type` (of a reference: an instantiation, an array), at any depth up to the bound, by their ids. A growth hidden in a union
+ * argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the mapper depth bound (TSL-E118). They are listed once: each
+ * instantiation that is expanded asks about its arguments, for each one around it, and what a type holds does not change. */
+function properlyContained(ctx: TypeMapContext, type: CheckerType): ReadonlySet<number> {
+  const { adapter } = ctx
+  let memo = containedMemo.get(adapter)
+  if (memo === undefined) containedMemo.set(adapter, (memo = new Map()))
+  const known = memo.get(adapter.typeId(type))
+  if (known !== undefined) return known
+  const contained = new Set<number>()
+  let level: readonly CheckerType[] = [type]
+  for (let depth = 0; depth <= 16 && level.length > 0; depth++) {
+    const next: CheckerType[] = []
+    for (const holder of level) {
+      for (const part of typeArgumentsOf(ctx, holder) ?? []) {
+        const id = adapter.typeId(part)
+        if (contained.has(id)) continue
+        contained.add(id)
+        next.push(part)
+      }
+    }
+    level = next
+  }
+  memo.set(adapter.typeId(type), contained)
+  return contained
 }
 
 /** The own alias whose name `at` spells, which {@link mapType} takes for the type `at` names. */
