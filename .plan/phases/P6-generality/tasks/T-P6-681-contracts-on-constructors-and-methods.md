@@ -3,7 +3,7 @@ id: T-P6-681
 title: "`//@ requires` and `//@ ensures` on a constructor or a method are read"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T02:42Z
 size: L
@@ -98,3 +98,16 @@ The front end says `TSL-E261` ("no declaration follows") for it: `annotatedFunct
 - Deviations: the row `Low.from` of `analyze-lean-replay.test.ts` was red since T-P6-648 (the constructor makes its object, so REFUTED is right) and was found only now; it is corrected here and, as a commit of its own, on `tsl/T-P6-648-done-3` (bdc3163aa).
 - Open: (1) such a maker is left out also where each inner call keeps the contract; a real fault can then stay unconfirmed (EL-COMP-010 §7). (2) One contract that nobody can attribute leaves every function of its file without a counterexample; the message of `TSL-E261` says which line it is. (3) `@requires` in prose and contracts in `.d.ts`: T-P6-697.
 - Next: a form of a function that the tree shows goes into `placeBelow`; one that is missing there costs a verdict and gives no false one.
+
+### 2026-12-30T13:05Z · obj-O1-rev-430 · review → done (head c812029f9)
+- **Did:** read the whole change since d18ec126a, which I had sent back with three points, and the rule in `annotation-places.ts` as it stands. No code changed by me.
+- **Acceptance:** both criteria hold. Whole suites: in the gate. `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- **My three points:** all repaired. (1) An arrow function with a comment between the contract and the arrow is unconfirmed, no more REFUTED. (2) So is a function with a contract above a `const`, a `return` or nothing in its body. (3) A constructor or static method that can run a function with a `requires` makes no object, and the row names both.
+- **Probes:** my programs `arrows`, `body` and `classes` again and two new ones, through `analyze` on this head. A maker reaches a contract by a direct call, a function handed to `map`, a local that holds it, a default value of a parameter, the initial value of a field and a getter: each is left out by name. A static method that goes through a namespace import, a method of another object or a table of functions is refused by the front end. A contract above a type in a namespace, behind the first of two variables, above a member of an object literal and above a method of an interface counts for the functions that the rule says. `viaOf` stays REFUTED with the object `{ n: NaN }`: its class has public fields alone, so a caller can write one.
+- **Tree:** c812029f9, clean but for `.reports/tsl/smt/`.
+- **Commands:** 15 test files, 765 passed: `member-specs`, `specs`, `declared-values`, `analyze-declared-values`, `analyze-class-objects`, `program-config`, `same-node-guard`, the four `lower-panic` files whole, `builtin-facts-guard`, `source-rows-guard`, `import-layers-translate`, `translate-front-free-guard`. The static steps passed. `record-tsir --check`: one problem, the unused recording ce6683f3 of T-P6-521, which the round removes.
+- **By the author, not repeated by me:** 15 test files, 1275 passed, `analyze-lean-replay` among them; 20 mutants, 19 killed and the condition of the other one removed; `source-readers` on a base without T-P6-521; the comparison over the corpora, d18ec126a against this head: 334 rows, no verdict differs. That is weak evidence of the cost, as he says: two rows are REFUTED at all, and no contract there is unread.
+- **Not run by me:** the whole suites; `pnpm check`.
+- **Limits:** a maker is left out also where each inner call keeps the contract (EL-COMP-010 §7). One contract that nobody can attribute leaves every function of its file without a counterexample. A contract above a method of an interface or an abstract method says nothing of a class in another file that writes it.
+- **Recordings, regenerated artifacts:** one recording, of the fixture `analyze-declared-values`. **Flakes, baseline-only:** none.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=". The row of `Low.from` is the same change as bdc3163aa; whichever lands second drops it.
