@@ -3,7 +3,7 @@ id: T-P6-725
 title: "Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer"
 phase: P6
 lane: process
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -52,3 +52,22 @@ A test file whose only reason for no key is "asks git about this repository" lea
 **2026-12-30, a091-successor-2: amended on the coordinator's order.** T-P6-702 is dropped and no longer a dependency. Its priority is low; the plan has no such value, so the field stays `normal`: take it after everything else of O3. First only instruction 1 (how much of the 153 s is real), after the measurement of T-P6-713.
 
 **2026-12-30, a091-successor-2:** T-P6-712 is dropped and no longer a dependency.
+
+**2026-12-30, a091-successor-2: todo → dropped by its own rule (instruction 1). At most 49 s of the 153 s can be saved in a check of main on average, 32 %; the limit was half.**
+- **How it was looked at:** no new run. The list of each file's latest record says which files and folders of the repository it reads. For the last 20 full checks of main: were these all as in an earlier green check of the three days before? The answers of git were left out, and all else that a record holds, so the number is the most there can be. Today's lists were used for the older commits too.
+- **Per check:** 109 s in 9 of the 20, under 1 s in the other 11.
+
+| File | Asks git | Could have been reused, of 20 |
+|---|---|---|
+| compare-outputs | `ls-files`, the JSON files of the fixtures | 9 |
+| import-reader | `ls-files`, all code | 9 |
+| gate-table | `ls-files`, `grep` | 9 |
+| mutation-scope | `ls-files packages/front/src` | 11 |
+| census-generality | `show`, one file of a fixed commit | 10 |
+| gates-on-the-repository | `ls-files packages`, and what the gates it starts ask | 0: reads the folder of the task files |
+| check-plan | not found by reading the test | 0: reads every task file |
+| lean-canary | `grep`, one task id | 0: reads every task file |
+| qadi-figure-guard | `ls-files`, the documents | 0: reads the tracker |
+| mutation-guard-census | `rev-parse HEAD` | 0: another answer for each commit |
+
+- **For whoever changes `scripts/lib/test-record.mjs` next** (it ends the kept records anyway): take along the reason without a key that names the old compiled file, "… not made from the sources (Say)". It is left over from T-P6-713, written and tested on `tsl/T-P6-712-land` (`oldBuild`, about 15 lines).

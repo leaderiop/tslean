@@ -3,9 +3,9 @@ id: T-P6-580
 title: "A test file whose noted extractions all give the same is skipped after a change of the front end, if the shadow mode shows no miss and it saves enough"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-30T20:10Z
 size: M
 priority: normal
 depends_on: [T-P6-520, T-P6-634]
