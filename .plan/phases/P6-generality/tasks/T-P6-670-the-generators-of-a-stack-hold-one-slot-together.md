@@ -3,7 +3,7 @@ id: T-P6-670
 title: "The generators that a stack asks for hold one slot together, from the first to the last"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-29T23:11Z
 size: S
@@ -48,8 +48,25 @@ In the night of 2026-12-29 to 30 the generators of the big stack waited 1,175 s 
 5. The first red generator ends the command with its exit code, and the output names it.
 
 ## Acceptance criteria
-- [ ] Rows: two generators with one slot and one wait; none asked for, no slot; a red one in the middle ends it
-- [ ] Rows for 4: at the idle share that lets it start, and for a suite of a task at the same share, which waits
-- [ ] The wait and the run time of the generators of one stack, before and after
+- [x] Rows: two generators with one slot and one wait; none asked for, no slot; a red one in the middle ends it
+- [x] Rows for 4: at the idle share that lets it start, and for a suite of a task at the same share, which waits
+- [x] The wait and the run time of the generators of one stack, before and after
 
 ## Handoff log
+
+### 2026-12-30T00:05Z · obj-O3 (a091-successor-2) · claimed → review, built on top of the stack T-P6-638, 447, 452, 662
+- Did: `node scripts/run-generators.mjs [<base>]` runs the generators that the changes since the base ask for, in the order of `MAKERS`, in one place of the queue; what one wrote can ask for the next. No place when none is asked for. The first red one ends it with its exit code and is named. The queue takes the command for a generator (`isGenerator` in `scripts/lib/generators.mjs`).
+- Instruction 3, not done: `gate-together.mjs` commits and compares what each generator wrote, behind each branch, before the next one runs. One place over all of that would also be held during the comparisons and while it stops for a person. It keeps its own places, which go first with `--train`.
+- Instruction 4: no bound stays, as T-P6-662 has it. Measured on 2026-12-30 from 00:23 to 00:36, in windows of 20 s: 36 windows, 10 % idle on average, 10 % or more in 16 of them, 25 % or more in 3. A bound of 10 % would have held the generator back in more than half of them, and its weight of 5 already gives way to a landing. The row for both sides is that of T-P6-662 in `tests/heavy-queue.test.ts`, "a generator starts beside a live suite of a task on a busy processor": at 0 % idle a second suite of a task waits and a generator starts.
+- Acceptance: on ee635727c 35 test files, those that name the changed scripts and `vitest-projects`: 1,516 tests green.
+- The first real run, 2026-12-30 at 00:44, on 00295a3c6 (the stack of T-P6-574 and others, against tsl/join-14), after ae7abec53ee039d37 had run the same generators one by one there: no file moved in either run, and the two verify reports, which hold every line, are the same byte for byte.
+
+| | goldens | corpus | loops | recordings | verify | together | wait |
+|---|---|---|---|---|---|---|---|
+| one by one, not through the queue | 8 s | 2 s | 2 s | 122 s | 60 s | 194 s | none taken |
+| one place | 15 s | 4 s | 5 s | 262 s | 63 s | 349 s | 40 s, once |
+
+  The run times do not compare the two ways: the second run had the weight 5 of the queue on a full machine (load 78, 3 % idle); the first ran outside the queue, and its load was not taken. The wait compares with the evening before: 1,175 s for a place, and each of three runs asked again (count of the coordinator). The 40 s are the pause after another start.
+- Not run: hand mutants. The user's yes of 2026-12-29 does not cover this task, and the coordinator let it be so for T-P6-662 too; the reviewer judged the rows by reading. No whole suite.
+- A limit that the reviewer named: a change that asks only for the light generators waits for a place too, which the single commands do not. To be changed when a wait shows there.
+- After the rebase: `check-plan` and `run-generators` 276 green, static steps green on 82cb249b3. PROTOCOL §9.2 names the command.
