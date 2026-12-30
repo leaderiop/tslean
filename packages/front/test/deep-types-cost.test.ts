@@ -1,5 +1,5 @@
 import crypto from "node:crypto"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { Session } from "node:inspector"
 import * as nodeModules from "node:module"
 import { tmpdir } from "node:os"
@@ -154,6 +154,33 @@ export function grown(t: T): T[] { const ts: T[] = []; ts.push(t); return ts }
   })
 })
 
+/** T-P6-672: a library type with several arguments was walked and written along each path. */
+describe("library types with several arguments in each other", () => {
+  it.each(["Effect", "Result"])("no function of the front end is called once for each path to an `%s`", { timeout: 300_000 }, async (name) => {
+    mkdirSync(join(folder, "node_modules"), { recursive: true })
+    rmSync(join(folder, "node_modules", "effect"), { force: true })
+    symlinkSync(realpathSync(join(import.meta.dirname, "../../../node_modules/effect")), join(folder, "node_modules", "effect"))
+    const nested = (levels: number): string => `
+import type { ${name} } from "effect"
+export interface P { readonly x: number }
+${chain("L", "P", levels, (type) => `${name}.${name}<${type}, ${type}>`)}
+export interface R { readonly l: L; readonly o?: L }
+export function same(l: L): L { return l }
+export function put(r: R, l: L): R { return { ...r, l } }
+export function maybe(r: R): L | undefined { return r.o }
+export function each(ls: readonly L[]): L[] { return ls.map((l) => l) }
+export function grown(l: L): L[] { const ls: L[] = []; ls.push(l); return ls }
+export function pair(l: L, b: boolean): readonly [L, L] { return b ? [l, l] : [l, same(l)] }
+`
+    await callsAt(2, nested(2))
+    const [small, large, deep] = [await callsAt(7, nested(7)), await callsAt(14, nested(14)), await callsAt(30, nested(30))]
+    expect([...small.refused, ...large.refused, ...deep.refused]).toEqual([])
+    expect(alongEachPath(small, large)).toEqual([])
+    // And so it ends.
+    expect(Math.max(...deep.calls.values())).toBeLessThan(10 * Math.max(...large.calls.values()))
+  })
+})
+
 /** T-P6-665: an instantiation is named after its arguments, and an argument that is one too brought its whole name into the next name. (A generic class
  * is refused at any depth, TSL-E107.) */
 const instances = (levels: number): string => `
@@ -205,7 +232,8 @@ describe("instantiations of generic records in each other", () => {
   })
 
   it("two instantiations of one name are refused, and neither takes the place of the other", async () => {
-    const name = "Clashing".padEnd(300, "x")
+    const name = "Clashing".padEnd(520, "x")
+    // (The two differ in their last argument alone, which stands behind the first 512 characters of the key.)
     const program = (second: string): string => `
 export interface ${name}A { readonly a: number }
 export interface ${name}B { readonly a: string }
@@ -213,11 +241,11 @@ export interface Pair<A, B> { readonly a: A; readonly b: B }
 export interface List<A, B> { readonly head: A; readonly other: B; readonly tail?: List<A, B> }
 export function same<X, Y>(x: X, y: Y): X { return x }
 export function one(p: Pair<${name}A, ${name}A>): number { return 1 }
-export function two(p: Pair<${name}${second}, ${name}${second}>): number { return 2 }
+export function two(p: Pair<${name}A, ${name}${second}>): number { return 2 }
 export function three(l: List<${name}A, ${name}A>): number { return 3 }
-export function four(l: List<${name}${second}, ${name}${second}>): number { return 4 }
+export function four(l: List<${name}A, ${name}${second}>): number { return 4 }
 export function five(a: ${name}A): ${name}A { return same(a, a) }
-export function six(b: ${name}${second}): ${name}${second} { return same(b, b) }
+export function six(a: ${name}A, b: ${name}${second}): ${name}A { return same(a, b) }
 `
     const outcomesOf = async (text: string): Promise<{ readonly refused: readonly string[]; readonly messages: string }> => {
       writeFileSync(join(folder, "a.ts"), text)

@@ -1,5 +1,6 @@
 [
   {"tsconfig":"packages/translate/test/fixtures/shared-types/claims/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/shared-types/cycle/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/shared-types/library/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/shared-types/tsconfig.json"}
 ]

@@ -1,5 +1,5 @@
 import type { Diagnostic, TsirConstantField } from "@ts-lean/tsir"
-import { MEMBER_KINDS, UNKNOWN_TYPE, canonicalJson, idName, isArrayMember, isDateMember, isUnknownType, sharedTypeName, typeofTagOfMember, variantName, typeKey } from "@ts-lean/tsir"
+import { MEMBER_KINDS, UNKNOWN_TYPE, canonicalJson, idName, isArrayMember, isDateMember, canDouble, isUnknownType, sharedTypeName, typeofTagOfMember, variantName, typeKey } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SymbolRef } from "../tsapi.ts"
@@ -45,7 +45,7 @@ export function mapCheckerType(
 /** A type that is written once (T-P6-382), unless another one of the module has its name: they would be one type in what is written, so it is
  * refused, as two records with one name are. */
 function withOwnName(ctx: TypeMapContext, mapped: TsirType | Diagnostic, at: Node): TsirType | Diagnostic {
-  const name = isDiagnostic(mapped) || (mapped.k !== "tuple" && mapped.k !== "fn") ? undefined : sharedTypeName(mapped)
+  const name = isDiagnostic(mapped) || !canDouble(mapped) ? undefined : sharedTypeName(mapped)
   if (name === undefined) return mapped
   const { sharedNames } = caches(ctx)
   const key = typeKey(mapped as TsirType)

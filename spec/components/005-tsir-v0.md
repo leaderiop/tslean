@@ -694,8 +694,8 @@ them all finds the same writers (a function nothing calls included).
 
 Every kind may also carry `span` (from `tsir/0.10`, §2).
 
-**Types written once (T-P6-382).** A `tuple` and a `fn` type have several parts and no declaration, so a type that
-mentions another one twice would hold its text twice, and a chain of n of them would have 2^n nodes. A document
+**Types written once (T-P6-382).** A `tuple`, a `fn` type and a `lib` type with two arguments or more (T-P6-672) have
+several parts and no declaration, so a type that mentions another one twice would hold its text twice, and a chain of n of them would have 2^n nodes. A document
 therefore writes such a type once. It is the `target` of an `alias` of the module that mentions it, and each mention is
 a `ref` to that alias. This holds for exactly the types that
 
@@ -703,7 +703,7 @@ a `ref` to that alias. This holds for exactly the types that
 - have 16 nodes or more, a part that has a declaration (a `ref`, or a type written once itself) counted as one node.
 
 So whether a type is written once is decided by the type alone, never by the number of its mentions. Its name is
-`Tuple-<h>` or `Function-<h>`, with `h` the first 12 hexadecimal digits of the SHA-256 digest of the type's canonical
+`Tuple-<h>`, `Function-<h>` or `Library-<h>`, with `h` the first 12 hexadecimal digits of the SHA-256 digest of the type's canonical
 text, in which each part written once stands by its name with all 64 digits. No TypeScript identifier has a `-`, so it is
 the name of no declaration of the user. Two types can have one name, so a name is no proof that they are the same type:
 types are compared by the whole digest, a module that would hold two types of one name is refused (`TSL-E108`, as for two

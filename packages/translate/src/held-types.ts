@@ -1,4 +1,4 @@
-import { allFields, canonicalJson, deeper, fieldValueType, givenArguments, pushAll, recordOf, recordsOf, restSplit, typeKey, unaliased, walked } from "@ts-lean/tsir"
+import { canDouble, allFields, canonicalJson, deeper, fieldValueType, givenArguments, pushAll, recordOf, recordsOf, restSplit, typeKey, unaliased, walked } from "@ts-lean/tsir"
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId, Walk } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
@@ -105,7 +105,7 @@ function* lackedIn(claimed: TsirType, held: TsirType, to: TsirType, decls: Reado
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
   const record = recordMemberOf(h, decls)
   const own = recordOf(record, decls)
-  if (own !== undefined || c.k === "tuple" || c.k === "fn") {
+  if (own !== undefined || canDouble(c)) {
     // A union of kinds is not its record: a list or an object read by key takes the record, and nothing of the union.
     const pair = `${typeKey(c)} ${typeKey(h)} ${typeKey(t)}`
     if (met.has(pair)) return undefined
@@ -238,7 +238,7 @@ function isVariant(record: RecordDecl, union: TsirType, decls: ReadonlyMap<strin
 }
 
 /** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their constants? `met` holds the pairs of
- * records, of tuples and of function types compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
+ * records and of types that can double compared: one met again is answered where it was first met, whether it is recursive or mentioned twice (compared again on
  * every path to it, a pair takes a time exponential in the depth of the records). The first difference ends the search. */
 export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
   const met = new Set<string>()
@@ -248,7 +248,7 @@ export function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, Ts
   const partsOfPair = (x: TsirType, y: TsirType): readonly (readonly [TsirType, TsirType])[] | undefined => {
     const all = (xs: readonly TsirType[], ys: readonly TsirType[]) => (xs.length === ys.length ? xs.map((t, i) => [t, ys[i]!] as const) : undefined)
     const firstMet = (pair: string): boolean => met.size < met.add(pair).size
-    if (((x.k === "tuple" && y.k === "tuple") || (x.k === "fn" && y.k === "fn")) && !firstMet(`${typeKey(x)} ${typeKey(y)}`)) return []
+    if (x.k === y.k && canDouble(x) && !firstMet(`${typeKey(x)} ${typeKey(y)}`)) return []
     if (x.k === "ref" && y.k === "ref") {
       if (x.decl === y.decl) return []
       const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
@@ -386,7 +386,7 @@ class Holder {
   /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a
    * type predicate claims that it is another one with a field it lacks. */
   #heldAt(read: TsirType, stored: TsirType): TsirType {
-    if (read.k !== "tuple" && read.k !== "fn") return this.#heldNow(read, stored)
+    if (!canDouble(read)) return this.#heldNow(read, stored)
     const types = this.#comparing.at(-1)?.types ?? this.#heldTypes
     let known = types.get(read)
     if (known === undefined) types.set(read, (known = new Map()))
@@ -517,7 +517,7 @@ class Holder {
   *#changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType>, met: Set<string>): Walk<void> {
     if (recorded === held) return
     const [r, h] = [unaliased(recorded, this.#decls), unaliased(held, this.#decls)]
-    if (r.k === "tuple" || r.k === "fn") {
+    if (canDouble(r)) {
       const pair = `${typeKey(r)} ${typeKey(h)}`
       if (met.has(pair)) return
       met.add(pair)
@@ -563,7 +563,7 @@ class Holder {
     if (changes.size === 0) return type
     const at = (t: TsirType): TsirType => {
       const now = made.get(t) ?? this.#changed(t, changes, made)
-      if (t.k === "tuple" || t.k === "fn") made.set(t, now)
+      if (canDouble(t)) made.set(t, now)
       return now
     }
     switch (type.k) {

@@ -235,6 +235,30 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     for (const [name, at] of place) expect(shapes.indexOf(name)).toBe(at + "abbrev ".length)
   })
 
+  it("a library type with several arguments has a name too, which the shapes declare and Lean reads as what it stands for (T-P6-672)", { timeout: 300000 }, async () => {
+    const mod = (await recorded(`${DIR}/library/tsconfig.json`)).program.modules[0]!
+    const translation = translate([mod])
+    const shapes = translation.files[`${translation.root}/Shapes.lean`]!
+    const declared = [...shapes.matchAll(/^abbrev (\w+)/gm)].map((m) => m[1]!)
+    // 12 levels, four of them in each name, for each of the two.
+    expect(declared.filter((name) => /^Library_2_[0-9a-f]{8}$/.test(name)).length).toBe(3)
+    expect(declared.filter((name) => /^Library_3_[0-9a-f]{8}$/.test(name)).length).toBe(4)
+    const text = moduleText(mod).join("\n")
+    const mentioned = [...`${text}\n${shapes}`.matchAll(/Shapes\.(Library_\w+)/g)].map((m) => m[1]!)
+    expect(new Set(mentioned)).toEqual(new Set(declared))
+    expect(textOf(text, "smallResult")).not.toContain("Library_")
+    expect(signatureOf(text, "sameResult")).toMatch(/^def sameResult \{ε : Type\} \(r : TsLeanCorpus\.Shapes\.(Library_2_\w{8})\) : TsLean\.JsResult ε TsLeanCorpus\.Shapes\.\1 :=$/)
+    expect(signatureOf(text, "sameEffect")).toMatch(/\.Library_3_\w{8}\) : /)
+    const { status, output } = await lean(`${HEADER([mod])}
+${text}
+open ${namespacePrefix(`${DIR}/library/input.ts`, DEFAULT_LEAN_ROOT)}
+theorem sameResult_def {ε : Type} (r : ${signatureOf(text, "sameResult").match(/r : ([\w.]+)/)![1]}) : (sameResult (ε := ε) r).run = some (.ok r) := rfl
+theorem smallResult_def {ε : Type} (e : ${signatureOf(text, "smallResult").match(/^def smallResult \{ε : Type\} \(r : (.*)\) : TsLean\.JsResult/)![1]}) : (smallResult (ε := ε) e).run = some (.ok e) := rfl
+`, { name: "SharedLibraryTypes" })
+    expect(output).not.toContain("error")
+    expect(status).toBe(0)
+  })
+
   it("the name is a function of the type: the declarations beside it do not change it", async () => {
     const mod = await fixture()
     const alone = { ...mod, functions: mod.functions.filter((f) => f.name === "swapSixteen") }
@@ -311,6 +335,31 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     // Each codec of a record is about 41,000 characters: `Holder` has the structural one as well, for its string-keyed `rec` (T-P6-430).
     expect(count(lines.join("\n"), "def encS_Record_Holder ")).toBe(1)
     expect(lines.join("\n").length).toBeLessThan(480_000)
+  })
+
+  it("a recursive declaration that holds a library type of many levels is compared with the others by its parts, not by its whole text (T-P6-672, T-P6-458)", () => {
+    withoutLimit()
+    let reads = 0
+    const holding = (levels: number): string => {
+      reads = 0
+      const point: TsirType = { k: "ref", decl: "t:edges.ts#Point" }
+      const never: TsirType = { k: "lib", model: "lib:ts/never#type", args: [] }
+      // Each level is one object, and who reads its two arguments is counted.
+      const deep = Array.from({ length: levels }).reduce<TsirType>((t) => ({ k: "lib", model: "pkg:effect/Effect#Effect", get args() { reads++; return [t, t, never] } }) as TsirType, point)
+      return moduleText({
+        ...edges(),
+        types: [
+          { k: "record", id: "t:edges.ts#Point", name: "Point", exact: true, fields: [{ name: "x", type: { k: "num" }, optional: false }] },
+          { k: "record", id: "t:edges.ts#Holds", name: "Holds", exact: true, fields: [{ name: "e", type: deep, optional: false }, { name: "next", type: { k: "option", some: { k: "ref", decl: "t:edges.ts#Holds" }, none: "null" }, optional: false }] },
+        ],
+      }).join("\n")
+    }
+    expect(holding(6)).toMatch(/Shapes\.Shape_e_next_\w{8}/)
+    const small = reads
+    holding(12)
+    // Twice the levels: a walk over each level once reads twice as much, one along each path 64 times.
+    expect(reads).toBeLessThan(4 * small)
+    expect(holding(30).length).toBeLessThan(5_000)
   })
 
   it("an alias in the group of a recursive record is read once, whatever its type repeats, and one that holds itself is not followed", () => {

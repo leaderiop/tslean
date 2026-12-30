@@ -1,4 +1,4 @@
-import { isUnknownType, someType, unaliased } from "@ts-lean/tsir"
+import { canDouble, isUnknownType, someType, unaliased } from "@ts-lean/tsir"
 import { isDateValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
@@ -86,7 +86,7 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   const scalar = SCALARS[type.k]
   if (scalar !== undefined) return global(scalar)
   const err = global(ctx.err ?? "TsLean.TslValue")
-  const once = type.k === "tuple" || type.k === "fn" ? ctx.shared?.(type, err, ctx.captured) : undefined
+  const once = isWrittenWithParts(type) ? ctx.shared?.(type, err, ctx.captured) : undefined
   if (once !== undefined) return once
   switch (type.k) {
     case "lit":
@@ -165,6 +165,9 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
   if (type.model === "pkg:effect/Option#Option" && type.args.length === 1) return `(${global("Option")} ${channel(type.args[0]!, EMPTY_TYPE)})`
   return undefined
 }
+
+/** Can the Lean type of `type` double: is it written with the text of several types in it? That of another library type is `TsLean.TslValue`. */
+export const isWrittenWithParts = (type: TsirType): boolean => canDouble(type) && (type.k !== "lib" || EFFECT_ADAPTER_MODELS.has(type.model))
 
 /** The library models whose Lean type is the adapter's own (`effectLeanType`), not the `TsLean.TslValue` of a library value. */
 const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", "pkg:effect/Option#Option"])

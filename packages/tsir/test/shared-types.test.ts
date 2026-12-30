@@ -56,6 +56,22 @@ describe("which types are written once", () => {
     for (const of of inside) expect([1, 2, 3, 4].map((levels) => sharedTypeName(pairs(levels, NUM, of))).filter((name) => name !== undefined)).toContainEqual(expect.stringMatching(/^Tuple-/))
   })
 
+  it("a library type with two arguments or more; one with a single argument grows by one node a level (T-P6-672)", () => {
+    const lib = (...args: readonly TsirType[]): TsirType => ({ k: "lib", model: "pkg:effect/Result#Result", args })
+    expect(sharedTypeName(pairs(3, NUM, (t) => lib(t, t)))).toBeUndefined()
+    expect(sharedTypeName(pairs(4, NUM, (t) => lib(t, t)))).toMatch(/^Library-[0-9a-f]{12}$/)
+    expect(sharedTypeName(pairs(3, NUM, (t) => lib(t, STR, t)))).toMatch(/^Library-/)
+    expect(sharedTypeName(lib(tuple(pairs(3), pairs(3))))).toBeUndefined()
+    // Another library is another type.
+    expect(typeKey(pairs(4, NUM, (t) => lib(t, t)))).not.toBe(typeKey(pairs(4, NUM, (t) => ({ k: "lib", model: "pkg:effect/Effect#Effect", args: [t, t] }))))
+    // Written once, and read back as it was; a chain of 30 levels too.
+    const module = moduleOf(record("R", pairs(30, NUM, (t) => lib(t, t))))
+    const closed = closeSharedTypes(module)
+    expect(aliasesOf(closed).map(({ name }) => name)).toEqual(Array.from({ length: aliasesOf(closed).length }, () => expect.stringMatching(/^Library-/)))
+    expect(nodesIn(closed)).toBeLessThan(400)
+    expect(typeKey((openSharedTypes(closed).types[0] as Extract<TsirTypeDecl, { k: "record" }>).fields[0]!.type)).toBe(typeKey((module.types[0] as Extract<TsirTypeDecl, { k: "record" }>).fields[0]!.type))
+  })
+
   it("a repetition anywhere in it counts, one of a named part too", () => {
     const nums = Array.from({ length: 13 }, () => NUM)
     const small = pairs(2)

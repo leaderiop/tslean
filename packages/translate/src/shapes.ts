@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
 import { largeDeclaration } from "./large-types.ts"
 import { projName } from "./names.ts"
-import { globalName, leanType } from "./types.ts"
+import { globalName, isWrittenWithParts, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { TypeContext, TypeDecls, UnionPlace } from "./types.ts"
@@ -193,7 +193,7 @@ interface Kept {
 /** The error type of a function type in the canonical form of a type that is written once: its parameter. */
 const ERROR_PARAMETER = "ε"
 
-/** What `type` is written as in `Shapes.lean`. A tuple and a function type have no declaration, so a type that mentions one twice
+/** What `type` is written as in `Shapes.lean`. A tuple, a function type and a type of the Effect adapter have no declaration, so a type that mentions one twice
  * writes it out twice: one that is large and repeats a part is an `abbrev` of its own (T-P6-382), by the measure TSIR has for its text
  * (`@ts-lean/tsir` shared-types.ts), here of the Lean text, so that types that are one Lean type are one here. Reducible: a proof, an
  * instance search and a projection see the product or the function. */
@@ -223,9 +223,10 @@ function keptOf(at: TsirType, parts: readonly TsirType[], shapes: ProgramShapes)
   const text = canonicalType(at, shapes, NO_LOCALS, { ...spelling, err: ERROR_PARAMETER, shared: (part, err, captured) => (part === at ? undefined : spelling.shared(part, err, captured)) })
   const written = writtenOf(text, inner.map((part) => part.written))
   const holdsFunction = at.k === "fn" || inner.some((part) => part.holdsFunction)
-  if ((at.k === "tuple" || at.k === "fn") && isShared(written)) {
-    const name = at.k === "tuple" ? shapeName("Tuple", [String(at.elems.length)], text) : shapeName("Function", [String(at.params.length)], text)
-    const lines = [`/-- A ${at.k === "tuple" ? "tuple" : "function"} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""} := ${text}`]
+  if (isWrittenWithParts(at) && isShared(written)) {
+    const [base, size, what] = at.k === "tuple" ? (["Tuple", at.elems.length, "tuple"] as const) : at.k === "fn" ? (["Function", at.params.length, "function"] as const) : (["Library", parts.length, "library"] as const)
+    const name = shapeName(base, [String(size)], text)
+    const lines = [`/-- A ${what} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""} := ${text}`]
     return { written: namedOnce(name), holdsFunction, shape: declared(name, lines, [text], shapes) }
   }
   return { written, holdsFunction }
@@ -250,7 +251,7 @@ export const typeText = (type: TsirType, ctx: { readonly program: TypeDecls; rea
   leanType(type, { decls: ctx.program, ...ctx, shared: sharedType(programShapes(ctx.program, ctx.names)) })
 
 /** A key of the Lean text `type` is written as in a declaration, every type in it written out: equal for two types exactly when the texts
- * are. Each tuple and each function type in it is a digest, made once. The names of {@link typeText} do not compare so: they are of the
+ * are. Each type in it that {@link isWrittenWithParts} is a digest, made once. The names of {@link typeText} do not compare so: they are of the
  * canonical form, where two records with the same fields are one, and what tells them apart (a tag that only one says) is asked of
  * two types with different texts. */
 export function typeTextKey(type: TsirType, ctx: Pick<TypeContext, "decls" | "names" | "err">): string {
@@ -448,7 +449,7 @@ class Skeletons {
     const refs: string[] = []
     const text = canonicalType(at, this.#shapes, NO_LOCALS, this.#leftOut(refs, at))
     const written = writtenOf(text, inner)
-    const id = (at.k === "tuple" || at.k === "fn") && isShared(written) ? String(this.types.size) : undefined
+    const id = isWrittenWithParts(at) && isShared(written) ? String(this.types.size) : undefined
     const found = id === undefined ? { written } : { written: namedOnce(text), id }
     this.#measured.set(at, found)
     if (id !== undefined) {
@@ -617,8 +618,10 @@ function canonicalOf(form: Form, shapes: ProgramShapes): Shape {
 /** {@link canonicalShape} of a record. */
 export const shapeOfRecord: (decl: RecordDecl, decls: TypeDecls, names: LeanNames) => Shape | undefined = canonicalShape
 
+const SHAPE_KINDS = ["Shape", "Union", "Sum", "Tuple", "Function", "Library"] as const
+
 /** The name of a shape: its kind, what a reader knows it by, and the hash of its key, which is what identifies it. */
-function shapeName(kind: "Shape" | "Union" | "Sum" | "Tuple" | "Function", parts: readonly string[], key: string): string {
+function shapeName(kind: (typeof SHAPE_KINDS)[number], parts: readonly string[], key: string): string {
   const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
   const stem = parts.map((part) => part.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
   return `${kind}_${stem === "" ? "empty" : stem}_${hash}`
@@ -645,7 +648,7 @@ function declared(name: string, lines: readonly string[], types: readonly string
 
 /** The names of the shapes `text` mentions. */
 const mentionedShapes = (text: string, names: LeanNames): readonly string[] =>
-  [...text.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.((?:Shape|Union|Sum|Tuple|Function)_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
+  [...text.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.((?:${SHAPE_KINDS.join("|")})_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
 
 function recordForm(decl: RecordDecl, shapes: ProgramShapes, spelling: Spelling): Form {
   const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))

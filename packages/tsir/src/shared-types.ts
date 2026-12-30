@@ -3,7 +3,7 @@ import type { TsirModule, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 
 /* Types written once (T-P6-382, EL-COMP-005 §3).
  *
- * A tuple and a function type have no declaration, and a type that mentions one of them twice holds it twice: `type A0 =
+ * A tuple, a function type and a library type have no declaration, and a type that mentions one of them twice holds it twice: `type A0 =
  * readonly [A1, A1]`, `type A1 = readonly [A2, A2]`, … is a tree of 2^n nodes. In memory it is n objects, since the front end
  * maps a type once and each mention is the same object. So a program in memory shares its types, and a program that is WRITTEN
  * names them: `closeSharedTypes` puts an `alias` declaration in the module for each type that `writtenOf` finds large and
@@ -52,13 +52,17 @@ export const isShared = ({ nodes, repeats }: Written): boolean => repeats && nod
 /** A named type counts as one node, and as a part that can be repeated. */
 export const namedOnce = (key: string): Written => ({ ...ONE_NODE, parts: new Set([key]) })
 
-type Shareable = Extract<TsirType, { readonly k: "tuple" | "fn" }>
+type Shareable = Extract<TsirType, { readonly k: "tuple" | "fn" | "lib" }>
 
-/** Is it a type that can double, a tuple or a function? The others hold one type of any depth, so they grow by one node a level: the key of a map is a
- * string, a number or a boolean (TSL-E113). But a library type with several arguments, as `Effect<A, E>`, can double too: T-P6-665. No expression,
+/** Is it a type that can double, a tuple, a function or a library type with several arguments (`Effect<A, E>`)? The others hold one type of any depth,
+ * so they grow by one node a level: the key of a map is a string, a number or a boolean (TSL-E113). No expression,
  * statement or declaration has this form, and a type holds only types: a walk that looks for one of those, or for a span, has nothing to do below it. */
 export const isShareable = (value: Readonly<Record<string, unknown>>): boolean =>
-  (value["k"] === "tuple" && Array.isArray(value["elems"])) || (value["k"] === "fn" && Array.isArray(value["params"]) && "throws" in value)
+  (value["k"] === "tuple" && Array.isArray(value["elems"])) || (value["k"] === "fn" && Array.isArray(value["params"]) && "throws" in value) ||
+  (value["k"] === "lib" && "model" in value && Array.isArray(value["args"]) && value["args"].length > 1)
+
+/** {@link isShareable} of a type: a walk over types that keeps its answers keeps those of these. */
+export const canDouble = (type: TsirType): type is Shareable => isShareable(type as unknown as Readonly<Record<string, unknown>>)
 
 /** The types in `type`, one level down: none for a type without parts, and for a reference. */
 export const partsOfType = (type: TsirType): readonly TsirType[] => (typeParts(type as unknown as Readonly<Record<string, unknown>>) ?? []) as readonly TsirType[]
@@ -93,7 +97,8 @@ const NAMED_DIGITS = 12
  * user is one. The digest is a function of the key alone: never a counter, never the order in which types are met. */
 export const structuralName = (base: string, key: string): string =>
   `${base}-${digestOf(key).slice(0, NAMED_DIGITS)}`
-const SHARED_NAME = /^(?:Tuple|Function)-[0-9a-f]{12}$/
+const BASE_NAMES = { tuple: "Tuple", fn: "Function", lib: "Library" } as const satisfies Record<Shareable["k"], string>
+const SHARED_NAME = new RegExp(`^(?:${Object.values(BASE_NAMES).join("|")})-[0-9a-f]{${NAMED_DIGITS}}$`)
 
 /** The keys of JSON values, each type that has parts asked once. */
 class Keys {
@@ -120,7 +125,7 @@ class Keys {
     const parts = typeParts(object)
     if (parts === undefined || parts.length === 0) return { key, written: ONE_NODE }
     const written = writtenOf(key, parts.map((part) => this.of(part).written))
-    const known = isShareable(object) && isShared(written) ? sharedKey(object["k"] === "tuple" ? "Tuple" : "Function", key) : { key, written }
+    const known = isShareable(object) && isShared(written) ? sharedKey(BASE_NAMES[object["k"] as Shareable["k"]], key) : { key, written }
     this.#known.set(value, known)
     return known
   }

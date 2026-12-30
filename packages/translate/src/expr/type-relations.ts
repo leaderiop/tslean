@@ -1,4 +1,4 @@
-import { deeper, fieldValueType, isUnknownType, recordOf, recordsOf, typeKey, walked } from "@ts-lean/tsir"
+import { canDouble, deeper, fieldValueType, isUnknownType, recordOf, recordsOf, typeKey, walked } from "@ts-lean/tsir"
 import type { FunctionType, TsirTag, TsirType, TypeId, Walk } from "@ts-lean/tsir"
 import { declsOf, sameText, tyOf } from "../emission.ts"
 import { functionType } from "../held-types.ts"
@@ -76,7 +76,7 @@ function parameterAt(fn: Extract<TsirType, { readonly k: "fn" }>, i: number, ctx
  * reader of `claimed` answers with the tag: `{ v }[]` claimed to be a list of a variant `{ _tag: "A", v }`. A type stands for the
  * records its value can be ({@link landingRecords}): the variants of a tagged union, the record member of a union of kinds
  * (`boolean | { _tag: "A", v }`). A function is given its arguments at the parameters claimed and reads them at its own, so there it is
- * its own that must say no more. `met` holds the pairs of records, of tuples and of function types compared, in the order they are compared: the first tag found ends the
+ * its own that must say no more. `met` holds the pairs of records and of types that can double compared, in the order they are compared: the first tag found ends the
  * search, so one met again is recursive, or has none (compared again on every path to it, a pair takes a time exponential in the depth
  * of the records). */
 export const claimsTag = (held: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean => walked(claimsTagOf(held, claimed, ctx, new Set()))
@@ -90,7 +90,7 @@ function* claimsTagOf(held: TsirType, claimed: TsirType, ctx: DeclarationScope, 
   }
   if (a.k === "array" && b.k === "array") return yield* inside([[a.elem, b.elem]])
   if (a.k === "map" && b.k === "map") return yield* inside([[a.value, b.value]])
-  if ((a.k === "tuple" && b.k === "tuple") || (a.k === "fn" && b.k === "fn")) {
+  if (a.k === b.k && canDouble(a)) {
     const pair = `${typeKey(a)} ${typeKey(b)}`
     if (met.has(pair)) return false
     met.add(pair)
