@@ -3,9 +3,9 @@ id: T-P6-693
 title: "The kept output of a test file that was red alone says how its process ended"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T11:37Z
 size: S
 priority: normal
 depends_on: []
