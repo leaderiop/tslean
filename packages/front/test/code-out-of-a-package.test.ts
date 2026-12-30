@@ -282,9 +282,14 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["a function that a list calls", `;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:2:41")],
     ["an arrow function inside one", `;[1].forEach(function (this: unknown) { const f = () => (this as ${HAS_EXT}).ext?.run(); f() })`, byThis("s.cts:2:57")],
     ["a function that gives it back", `function g(this: unknown): unknown { return this }\nconst m = g() as ${HAS_EXT}\nm.ext?.run()`, handedOn("s.cts:2:45")],
+    ["a function beside an exported type", `export type Q = number;\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
+    ["a function beside an exported interface", `export interface Q { a: number }\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
+    ["a function beside an import of a type", `import type { inc } from "./i.ts";\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
+    ["the function around a class, in a key", `let s: ${HAS_EXT} = {}\n;[1].forEach(function (this: unknown) { class A {\n// @ts-ignore\n[((): string => { s = this as ${HAS_EXT}; return "x" })()](): void {} }; void A })\ns.ext?.run()`, handedOn("s.cts:5:23")],
+    ["the function around a class, in what the class extends", `let s: ${HAS_EXT} = {}\nclass B { n = 1 }\n;[1].forEach(function (this: unknown) { class A extends (s = this as ${HAS_EXT}, B) { m = 1 }; void A })\ns.ext?.run()`, handedOn("s.cts:4:62")],
     ["a method that is taken off its object", `const o = { m(this: unknown): unknown { return (this as ${HAS_EXT}).ext?.run() } }\nconst { m } = o\nm()`, byThis("s.cts:2:48")],
   ])("`this` of %s in a file that is not strict: Node reads 2 and then 3, and the state is refused or has its entry", async (_, s, names) => {
-    const dir = reached(`import "./s.cts"`, { "s.cts": `void 0\n${s}\n` })
+    const dir = reached(`import "./s.cts"`, { "s.cts": `void 0\n${s}\n`, "i.ts": "export const inc = 1\n" })
     expect(listInNode(dir)).toBe("2 3")
     const { of, under, names: found, debugger: byModule } = await answer(dir)
     expect(of["read"] === "TSL-E217" || (under.includes("read") && found === names)).toBe(true)
@@ -296,6 +301,9 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["a member of the language by the object twice", "export const f = (x: number): number => globalThis.globalThis.Math.max(x, 1)", {}],
     ["a test", `export const f = (): boolean => typeof globalThis === "object" && globalThis !== undefined`, {}],
     ["this of a method of a class in a file that is not strict", `import "./s.cts"`, { "s.cts": "void 0\nclass C { n = 1; get(): number { return this.n } }\nnew C().get()\n" }],
+    ["this of a method, in what a class extends that it makes", `import "./s.cts"`, { "s.cts": "void 0\nclass B { n = 1 }\nclass C { m(): unknown { return class extends (void this, B) { m = 1 } } }\nnew C().m()\n" }],
+    ["this of a function beside an import that runs the file", `import "./s.ts"`, { "s.ts": `import {} from "./a.ts"\nexport const o = [1].map(function (this: unknown) { return this })\n` }],
+    ["this of a function beside an exported default", `import "./s.ts"`, { "s.ts": "export default 1\nvoid [1].map(function (this: unknown) { return this })\n" }],
     ["this of a function in a file that is strict", "export const o = { n: 1, get(): number { return this.n } }", {}],
   ])("a harmless read of the global object, %s, has no entry", async (_, w, files) => {
     expect(await answer(reached(w, files as Readonly<Record<string, string>>))).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [] })

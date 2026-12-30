@@ -3,11 +3,12 @@ import { idName, pushAll } from "@ts-lean/tsir"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
 import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type SymbolRef } from "../tsapi.ts"
+import { memberAround } from "./built-in-source.ts"
 import { NODE_GLOBAL_MEMBERS } from "./node-global-members.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE } from "./node-globals.ts"
 import { isOfNode, startsCode } from "./node-modules.ts"
 import { projectCode } from "./project-code.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isDeclaredName, isFunctionLike, isModule, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 /** Code that a program runs and that nobody read (T-P6-521, EL-COMP-005 §2.1): a package, the code behind a declaration that the project wrote, a global
  * that is neither of the language nor of Node, another process or thread, and a text that is run as code.
@@ -66,11 +67,19 @@ const isCast = (node: Node): boolean => (node.kind === SyntaxKind.AsExpression |
 const TYPES_OF_NODE: ReadonlySet<string> = new Set(["@types/node", "undici-types"])
 const IS_GLOBAL_OBJECT: ReadonlySet<string> = new Set(["globalThis", "global"])
 const HANDED_ON = "the global object, of which the source does not show what is read"
+/** Node takes the import and the export of a type away. What it keeps makes the file a module of ES, which is strict. */
+function isKeptAsModule(statement: Node): boolean {
+  const view = statement as unknown as ImportView & { readonly isExportEquals?: boolean }
+  if (statement.kind === SyntaxKind.ImportDeclaration) return view.importClause?.phaseModifier !== SyntaxKind.TypeKeyword
+  if (statement.kind === SyntaxKind.ExportDeclaration) return view.isTypeOnly !== true
+  if (statement.kind === SyntaxKind.ExportAssignment) return view.isExportEquals !== true
+  return hasModifier(statement, SyntaxKind.ExportKeyword) && !isType(statement) && !hasModifier(statement, SyntaxKind.DeclareKeyword)
+}
 /** In code that is not strict, `this` is the global object wherever a function is called without an object, and nobody sees every call of a function that
- * is given away. The body of a class is strict, and so is a file that imports or exports. */
+ * is given away. Every function in a class is strict; a key in brackets and what the class extends stand in the function around it. */
 function isLooseThis(node: Node): boolean {
-  if (node.kind !== SyntaxKind.ThisKeyword || isModule(node.getSourceFile() as SourceFile)) return false
-  for (let at = node.parent; at !== undefined; at = at.parent) if (at.kind === SyntaxKind.ClassDeclaration || at.kind === SyntaxKind.ClassExpression) return false
+  if (node.kind !== SyntaxKind.ThisKeyword || children(node.getSourceFile()).some(isKeptAsModule)) return false
+  for (let at = memberAround(node)?.parent; at !== undefined; at = at.parent) if (at.kind === SyntaxKind.ClassDeclaration || at.kind === SyntaxKind.ClassExpression) return false
   return true
 }
 interface AccessView {

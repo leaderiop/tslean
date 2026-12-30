@@ -551,8 +551,8 @@ harmless, and everything else is such code:
 - *A member* of an object that the language or Node gives is harmless where the library or `@types/node` declares it, or Node 26.13.0 has it (`node-global-members.ts`): `Math.max`,
   `process.stdout.write`. One that only the project or the types of another package declare was put there by a file that nobody read: `globalThis.ext`, also through a cast, `Math.ext()` and `[1].ext()` after
   `declare global { interface Array<T> { ext(): unknown } }`, `import.meta.ext()`, `const { ext } = Math`. Such an object that is held under another type, or under `any`, counts where that is written.
-- *The global object* has every member that a host put there, so it is judged at each place where it starts: its name, `globalThis.globalThis`, and `this` in a file that neither imports nor
-  exports, outside the body of a class, for there it is the global object in a function that is called without an object, and nobody sees every call of one that is given away. Harmless is the
+- *The global object* has every member that a host put there, so it is judged at each place where it starts: its name, `globalThis.globalThis`, and `this` in a file that keeps no
+  import and no export when Node takes the types away, unless the function that it belongs to stands in a class, for there it is the global object in a function that is called without an object, and nobody sees every call of one that is given away. Harmless is the
   read of a named global of the language or of Node, a pattern of such names, and a use as the operand of an operator or in a test. Everything else counts, and so does `globalThis.valueOf()`, for
   a member that every object has can give the object back.
 - *A text that is run as code*, a file that is loaded while the program runs, a part of Node that can do it, and a timer that is given what is not shown to be a function count.
