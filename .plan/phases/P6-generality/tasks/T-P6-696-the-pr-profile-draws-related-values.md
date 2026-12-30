@@ -3,7 +3,7 @@ id: T-P6-696
 title: "The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: M
@@ -55,7 +55,7 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 
 ## Acceptance criteria
 - [ ] None of the 15 needs the nightly profile, or the handoff says why it does; no mutant is lost to the pr profile.
-- [ ] The pr profile has as many cases as before, and its time is compared.
+- [x] The pr profile has as many cases as before, and its time is compared.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -83,3 +83,16 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - Deviations: none
 - Open: `if (s.tag !== "a") return` before a second question gives no pair (said in the spec).
 - Next: the outside pin and `mutation.json` depend on the generator, so a task that changes the drawing after this one makes both again.
+
+### 2026-12-30T18:05Z · obj-O1-rev-430 · review → done (head 988351e29)
+- **Did:** read the whole change at b905014d8, the two repairs up to 9d4a5bc2b, and the entry above. Repaired after my findings: the cost of the literals asked together grew with the square of the fields (4,000 fields in one condition: 8.0 s and 1.1 GB, now 0.08 s), and the JSON texts took 40 % of the cases however few they were.
+- **Condition:** this `done` holds for a round that repeats all 717 mutants on its joined head BEFORE it merges, as the coordinator decided. If a mutant that the pr profile killed before is not killed by it there, or one of the 15 is still killed by the nightly profile alone, it comes to me before the merge.
+- **Acceptance:** the second criterion is met. The first is shown on 38bdbb294, before the two repairs, and by the simulation on the final code; it stays unticked until the repeat. Whole suites: `packages/drt/test` by the author, the others in the gate.
+- **Tree:** 783d2f652fe5e9341ddf451e07cbf947b75c1cc8, the code of 9d4a5bc2b; 988351e29 changes only this file and the tracker.
+- **Probes:** I compared every entry of `pr.json` with the one of b2d6852e9 at b905014d8: only modules that the new rules touch have changed, and the rises are numbers that the model does not compare, but for one case more of `unsupported` in `scoreOf` in the final record. For the final record I took the author's list. A chain of 8,000 questions overflows the stack in `findNode` of `packages/tsir`, not in the new code.
+- **Commands:** on b905014d8, `npx vitest run --maxWorkers=2` on nine files (`related-values`, `arbitrary`, `unknown-values`, `clock-reads`, `run` and four guards): 334 passed. On 9d4a5bc2b, `related-values`, `arbitrary` and `unknown-values`: 156 passed.
+- **By the author, not repeated by me:** the whole drt folder, the static checks, the pr profile, the simulation with 150 seeds, the mistakes made by hand.
+- **Not run by me:** the 717 mutants, a gate, `pnpm check`.
+- **Limits:** a read by an own key and random JSON texts are drawn less often than before; the repeat of the mutants shows whether that loses anything the corpus can show.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** as in the entry above. `pr.json` and `mutation.json` are made again on the joined head, since T-P6-680 changes what is compared.
+- **Valid for:** 988351e29, and a move of it for which `git range-diff` shows equal patches but for `.reports/tsl/drt/**` and the tracker.
