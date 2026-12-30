@@ -224,14 +224,14 @@
     "compared": 229,
     "functions": 229,
     "cases": 44407,
-    "agree": 41002,
-    "ok": 39461,
+    "agree": 40987,
+    "ok": 39446,
     "throw": 1541,
-    "outOfModel": 3405,
+    "outOfModel": 3420,
     "outside": {
-      "fail:nonIntegral": 2466,
-      "fail:unsafeNumber": 727,
-      "fail:unsupported": 212
+      "fail:nonIntegral": 2468,
+      "fail:unsafeNumber": 729,
+      "fail:unsupported": 223
     },
     "situations": {
       "aliases": {
@@ -1329,7 +1329,7 @@
       "key": "v:apps/json-parse.ts#entryCount",
       "seed": 1940556939,
       "cases": 200,
-      "distinctInputs": 121,
+      "distinctInputs": 134,
       "ok": 198,
       "throw": 0,
       "outOfModel": 2,
@@ -1345,7 +1345,7 @@
       "key": "v:apps/json-parse.ts#isObjectText",
       "seed": 689273077,
       "cases": 200,
-      "distinctInputs": 104,
+      "distinctInputs": 114,
       "ok": 199,
       "throw": 0,
       "outOfModel": 1,
@@ -1360,7 +1360,7 @@
       "key": "v:apps/json-parse.ts#retryCount",
       "seed": 1344988086,
       "cases": 200,
-      "distinctInputs": 119,
+      "distinctInputs": 129,
       "ok": 199,
       "throw": 0,
       "outOfModel": 1,
@@ -1375,15 +1375,15 @@
       "key": "v:apps/json-parse.ts#scoreOf",
       "seed": 889738574,
       "cases": 200,
-      "distinctInputs": 107,
-      "ok": 192,
+      "distinctInputs": 151,
+      "ok": 188,
       "throw": 0,
-      "outOfModel": 8,
+      "outOfModel": 12,
       "outside": {
-        "fail:nonIntegral": 2,
-        "fail:unsupported": 6
+        "fail:nonIntegral": 3,
+        "fail:unsupported": 9
       },
-      "outOfModelRatio": 0.04,
+      "outOfModelRatio": 0.06,
       "divergences": 0,
       "harness": 0
     },
@@ -1391,15 +1391,15 @@
       "key": "v:apps/json-parse.ts#settingsLabel",
       "seed": 1810098959,
       "cases": 200,
-      "distinctInputs": 120,
-      "ok": 197,
+      "distinctInputs": 149,
+      "ok": 193,
       "throw": 0,
-      "outOfModel": 3,
+      "outOfModel": 7,
       "outside": {
-        "fail:nonIntegral": 1,
-        "fail:unsupported": 2
+        "fail:nonIntegral": 2,
+        "fail:unsupported": 5
       },
-      "outOfModelRatio": 0.015,
+      "outOfModelRatio": 0.035,
       "divergences": 0,
       "harness": 0
     },
@@ -1407,14 +1407,15 @@
       "key": "v:apps/json-parse.ts#settingsRetries",
       "seed": 258049440,
       "cases": 200,
-      "distinctInputs": 109,
-      "ok": 196,
+      "distinctInputs": 144,
+      "ok": 194,
       "throw": 0,
-      "outOfModel": 4,
+      "outOfModel": 6,
       "outside": {
+        "fail:unsafeNumber": 2,
         "fail:unsupported": 4
       },
-      "outOfModelRatio": 0.02,
+      "outOfModelRatio": 0.03,
       "divergences": 0,
       "harness": 0
     },
@@ -1422,16 +1423,16 @@
       "key": "v:apps/json-parse.ts#tagCount",
       "seed": 1309602751,
       "cases": 200,
-      "distinctInputs": 105,
-      "ok": 193,
+      "distinctInputs": 166,
+      "ok": 188,
       "throw": 0,
-      "outOfModel": 7,
+      "outOfModel": 12,
       "outside": {
         "fail:nonIntegral": 2,
         "fail:unsafeNumber": 1,
-        "fail:unsupported": 4
+        "fail:unsupported": 9
       },
-      "outOfModelRatio": 0.035,
+      "outOfModelRatio": 0.06,
       "divergences": 0,
       "harness": 0
     },
