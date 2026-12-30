@@ -125,6 +125,12 @@ touches:
   - "packages/front/src/types/other-modules.ts"
   - "packages/front/src/types/union-aliases.ts"
   - "packages/front/test/object-names.test.ts"
+  - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/src/lower/built-in-unshown.ts"
+  - "packages/front/src/lower/shown-value.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/structural.ts"
   - "spec/changes/CCR-EL-437.md"
 kpis: []
 adrs: []
