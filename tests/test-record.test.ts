@@ -1288,9 +1288,9 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   /** The test file has just been written: later than one clock tick before the run is a change during it. */
-  const measured = async (file: string, by = tracer) => {
+  const measured = async (file: string, by = tracer, more: { limitMs?: number } = {}) => {
     await new Promise((resolve) => setTimeout(resolve, 40))
-    return measure({ root, file, settings, shared: "tools", tracer: by })
+    return measure({ root, file, settings, shared: "tools", tracer: by, ...more })
   }
   const test = (name: string, body: string, head = "") => put(`tests/${name}.test.ts`, `import { execFileSync } from "node:child_process"\nimport fs from "node:fs"\nimport { expect, it } from "vitest"\n${head}\nit("t", () => {\n${body}\n})\n`)
 
@@ -1493,12 +1493,13 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   ])("a process that a green test leaves alive: the run ends it, is red, and names it (T-P6-452): %s", async (_, traced, how) => {
     test("leaves", LEAVES("pid", how), SPAWN)
     const file = "tests/leaves.test.ts"
-    const run = traced ? await measured(file) : await runAlone({ root, file, settings })
+    // A run that waits for the process, or for its output, comes to this limit and says so in place of the process.
+    const run = traced ? await measured(file, tracer, { limitMs: 60_000 }) : await runAlone({ root, file, settings, limitMs: 60_000 })
     expect(run).toMatchObject({ spent: expect.stringMatching(/^tests\/leaves\.test\.ts LEFT ALIVE 1 process, ended now/) })
     expect("red" in run ? run.red : "output" in run ? run.output : "").toMatch(new RegExp(`pid ${pidIn("pid")}, \\d+ s old: \\S*node\\S* -e setInterval`))
     expect(run).not.toHaveProperty("key")
     await isGone(pidIn("pid"))
-  })
+  }, 150_000)
 
   it("a run that left a process alive is not made again under the right date: a second one that leaves none would be green (T-P6-452)", async () => {
     test("first-only", `  if (fs.existsSync("data/been")) return\n  fs.writeFileSync("data/been", "")\n${LEAVES("first", '{ stdio: "ignore", detached: true }')}`, SPAWN)
