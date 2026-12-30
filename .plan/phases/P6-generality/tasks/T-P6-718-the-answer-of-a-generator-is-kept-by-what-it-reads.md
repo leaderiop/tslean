@@ -17,6 +17,8 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lib/made-record.mjs"
   - "tests/made-record.test.ts"
+  - ".github/workflows/check.yml"
+  - ".harness/03-spec-validation/README.md"
   - "scripts/make-recorded.mjs"
   - "scripts/lib/test-record.mjs"
   - "scripts/lib/declared-inputs.mjs"
