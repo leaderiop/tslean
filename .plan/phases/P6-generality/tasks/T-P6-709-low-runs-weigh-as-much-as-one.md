@@ -104,3 +104,10 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **For the landing:** the row about the landing in `tests/memory-scope.test.ts` is repaired here and in 26bf14753 (`tsl/T-P6-709-row-reviewed`) in the same way. That commit has a second repair, which is not here: both have to be in the join.
 - **Valid for** 5b87bf80c, and a move of it whose range-diff shows only "=" but for that row.
+
+### 2026-12-30T19:09Z · obj-O7-rev-421 · done → done
+- **A repair after the gate of place 2 on b5db8c92a,** in which `tests/memory-scope.test.ts` was red alone in 5 rows. This task let its rows start `scripts/low.mjs`, and its list by hand did not name that script. Its author had not run `test-record.mjs run`, the only command that makes both runs of such a file.
+- **Did:** the list holds `scripts/low.mjs`. The row "every script that loads a package takes a limit …" (T-P6-706) reads every script, so it cannot be green under a short list: it stands, with its table and with the same text, in the new `tests/script-limits.test.ts`, which is traced as usual. The gate's table names the new file.
+- **Run on ad19b68ee:** `script-limits` green; both runs of `memory-scope`, 79 tests; `check-gate-readers.mjs --any --since 0` for the two files 0; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` 0.
+- **Review:** a868d9042a7000864 (obj-O1-rev-430) found that the first repair, b006e0ff3 alone, was not enough, and said yes to ad19b68ee by message, with no finding, on the condition that both runs, the gate readers and the static steps are green. They are.
+- **Records:** it ends those of the test files that `scripts/lib/declared-inputs.mjs` declares, no others.
