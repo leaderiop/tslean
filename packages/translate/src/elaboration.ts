@@ -144,3 +144,54 @@ export function elaborationDepth(block: readonly string[]): number {
   if (lines.length > 0) walk(0, lines.length, 0)
   return deepest
 }
+
+/** What Lean allows by default (`maxRecDepth`). */
+const DEFAULT_DEPTH = 512
+
+/** From this nesting on, a file allows Lean more depth (T-P6-273). */
+const NESTING_FROM = 64
+
+/** The deepest nesting that a file allows for. Measured on Lean 4.34.0: a tuple of 1,000 members is built in 16 s. */
+export const NESTING_LIMIT = 1100
+
+/** The steps of Lean for one level of {@link nestingOf}, more than any form takes. */
+const STEPS_PER_LEVEL = 16
+
+/** How deep the terms and types of a Lean text nest: the open brackets at its deepest place, with the members before it in each, since a product and a
+ * function type nest to the right. The elements of a list literal do not. Two fields of a structure, or two binds of a `do` block, count as one level. */
+export function nestingOf(text: string): number {
+  let deepest = 0
+  let depth = 0
+  let lines = 0
+  // Per open bracket, how much it adds to the depth.
+  const open: { readonly list: boolean; depth: number }[] = []
+  // A text, a comment and a quoted name hold no brackets of Lean.
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\[^])*"|\/-[^]*?-\/|--[^\n]*|«[^»]*»|\n(?=\S)|\n +(?:[^\s:]+ : |let \S+ ← )|::|[()[\]{},×→]/g)) {
+    const inner = open.at(-1)
+    if (token === "\n") {
+      open.length = 0
+      depth = 0
+      lines = 0
+    } else if (token.startsWith("\n")) {
+      lines += 1
+      deepest = Math.max(deepest, lines / 2)
+    } else if (token === "(" || token === "[" || token === "{") {
+      open.push({ list: token === "[", depth: 1 })
+      depth += 1
+    } else if (token === ")" || token === "]" || token === "}") depth -= open.pop()?.depth ?? 0
+    else if ((token === "×" || token === "→" || token === "::" || token === ",") && inner !== undefined && !inner.list) {
+      inner.depth += 1
+      depth += 1
+    }
+    deepest = Math.max(deepest, depth)
+  }
+  return deepest
+}
+
+/** `file`, a whole Lean file, with the recursion depth that its deepest text needs in the empty line after its imports; so no line moves, and a file
+ * that needs none is as it was. */
+export function withDepth(file: string): string {
+  const nesting = nestingOf(file)
+  if (!elaboration.enabled || nesting < NESTING_FROM) return file
+  return file.replace(/^((?:import .*\n)+)\n/, (_, imports: string) => `${imports}set_option maxRecDepth ${DEFAULT_DEPTH + STEPS_PER_LEVEL * Math.min(Math.ceil(nesting), NESTING_LIMIT)}\n`)
+}

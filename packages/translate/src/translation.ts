@@ -3,6 +3,7 @@ import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
+import { withDepth } from "./elaboration.ts"
 import { MOST_DEFECTS, defectLog, defectOf } from "./defects.ts"
 import type { Defect } from "./defects.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
@@ -434,5 +435,6 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
   const paths = program.modules.map((m) => m.path)
   const rootImports = [`import ${lean.external}`, `import ${lean.shapes}`, ...paths.map((m) => `import ${lean.module(m).lean}`)]
   files[`${root}.lean`] = text(rootImports)
+  for (const [path, content] of Object.entries(files)) files[path] = withDepth(content)
   return { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table, defects: [...known.values()] }
 }

@@ -179,6 +179,18 @@ export interface OracleView {
   readonly lean: LeanNames
 }
 
+/** The longest list that Lean takes as a pattern in brackets (4.34.0). */
+const BRACKET_PATTERN = 32
+
+/** The most arguments an entry reads: the time Lean takes for the pattern grows with the square of their number, 8 s for 200. */
+const ENTRY_ARGUMENTS = 200
+
+/** The pattern of a list of `names`. */
+function listPattern(names: readonly string[]): string {
+  if (names.length > ENTRY_ARGUMENTS) throw new Refused(`it has ${names.length} arguments, more than the ${ENTRY_ARGUMENTS} that an entry reads`)
+  return names.length <= BRACKET_PATTERN ? `[${names.join(", ")}]` : `(${names.join(" :: ")} :: [])`
+}
+
 class Refused extends Error {}
 
 /** What rendering one module's entries reads. */
@@ -333,7 +345,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
       const vs = params.map((_, i) => `v${i}`)
       const canon = params.length === 0
         ? `(fun vs => match vs with | [] => pure [] | vs => ${EO}.argCount 0 vs)`
-        : `(fun vs => match vs with | [${vs.join(", ")}] => do ${params.map((c, i) => `let y${i} ← ${c.dec} v${i}; `).join("")}pure [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] | vs => ${EO}.argCount ${params.length} vs)`
+        : `(fun vs => match vs with | ${listPattern(vs)} => do ${params.map((c, i) => `let y${i} ← ${c.dec} v${i}; `).join("")}pure [${params.map((c, i) => `${c.enc} y${i}`).join(", ")}] | vs => ${EO}.argCount ${params.length} vs)`
       const script = `script${p}_${o}`
       scripts.push(`      let ${script} ← ${O}.reqField port${p} ${leanStringLiteral(op.name)} (${EO}.decOpScript ${canon} ${opFailure.dec} ${opSuccess.dec})`)
       const ys = params.length === 0 ? ["_"] : params.map((_, i) => `y${i}`)
@@ -345,7 +357,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
   const all = [...args.map((_, i) => `a${i}`), "s"]
   const lines = [
     `def ${name} : ${O}.Entry`,
-    `  | [${all.join(", ")}] => ${O}.runDecoded do`,
+    `  | ${listPattern(all)} => ${O}.runDecoded do`,
     ...args.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
     `      let ${ports.length === 0 ? "_" : "services"} ← ${EO}.decServices [${ports.map((p) => leanStringLiteral(p.key)).join(", ")}] s`,
     ...scripts,
@@ -474,7 +486,7 @@ function renderMade(fn: TsirFunction, key: string, mod: TsirModule, ctx: OracleC
     return {
       entry: base,
       body: [
-        `  | [${args.join(", ")}] => ${O}.runDecoded do`,
+        `  | ${listPattern(args)} => ${O}.runDecoded do`,
         ...forms.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
         `      pure (${O}.onMade ${encErr(maker)} ${external(maker)} (${call(maker, xs.slice(0, first))}) fun self =>`,
         `        ${O}.observe ${result.enc} ${encErr(fn)} ${external(fn)} (${call(fn, ["self", ...xs.slice(first)])}))`,
@@ -585,7 +597,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
         lines: [
           `/-- \`${docCommentText(item.id)}\`${mode.k === "backward" ? " (backward mode: the answer carries the post-state of the mutated parameters)" : ""}. -/`,
           `def ${name} : ${O}.Entry`,
-          `  | [${args.join(", ")}] => ${O}.runDecoded do`,
+          `  | ${listPattern(args)} => ${O}.runDecoded do`,
           ...params.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
           `      pure (${observe})`,
           `  | args => ${O}.arity ${params.length} args`,

@@ -37,6 +37,13 @@ import type { TypeDecls } from "./types.ts"
  * too, so there is no exact limit by place, and other places may build a little more. */
 export const TYPE_TREE_LIMIT = 8_388_606
 
+/** What Lean's compiler takes of one type (4.34.0): the constructors of a type with values in them, the fields of a constructor. */
+const VARIANTS_LIMIT = 244
+const FIELDS_LIMIT = 256
+
+/** The members of a tuple: a product nests once for each. The time grows with their square, 16 s for 1,000 (T-P6-273). */
+const MEMBERS_LIMIT = 1000
+
 /** The check: another `limit` is the tests' control. */
 export const typeTree = { limit: TYPE_TREE_LIMIT }
 
@@ -75,6 +82,8 @@ class LargeTypes {
 
   /** Why a declaration with a value of `type` at `place` cannot be compiled; `undefined` when `type` itself is no reason. */
   why(type: TsirType, place: string): string | undefined {
+    const long = this.#longTuple(type)
+    if (long !== undefined) return `has ${place} with a tuple of ${long} members, more than the ${MEMBERS_LIMIT} that Lean builds in a bearable time: make it a list, or a record of shorter tuples`
     const size = this.size(type)
     if (size <= this.#limit) return undefined
     return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, more than the ${count(this.#limit)} that it is asked for, since each further one takes memory: ${unaliased(type, this.#decls).k === "lib" ? LIBRARY_ADVICE : ADVICE}`
@@ -82,12 +91,23 @@ class LargeTypes {
 
   #own(decl: TsirTypeDecl): string | undefined {
     if (decl.k === "alias") return this.why(decl.target, "a target")
+    if (decl.k === "union" && decl.variants.length > VARIANTS_LIMIT) return `has ${decl.variants.length} variants, more than the ${VARIANTS_LIMIT} that Lean's compiler takes: make it a union of smaller unions, each with a field of its own`
     if (decl.k !== "record") return undefined
+    if (decl.fields.length > FIELDS_LIMIT) return `has ${decl.fields.length} fields, more than the ${FIELDS_LIMIT} that Lean's compiler takes: put a part of them into a record of its own`
     for (const field of decl.fields) {
       const why = this.why(field.type, `the field \`${field.name}\``)
       if (why !== undefined) return why
     }
     return undefined
+  }
+
+  /** The members of a tuple in `type` that is over the limit; one behind the name of a declaration is that declaration's. */
+  #longTuple(type: TsirType): number | undefined {
+    let found: number | undefined
+    forEachNode(type, (node) => {
+      if (node["k"] === "tuple" && Array.isArray(node["elems"]) && node["elems"].length > MEMBERS_LIMIT) found ??= node["elems"].length
+    })
+    return found
   }
 
   *#sizeOf(type: TsirType): Walk<number> {
