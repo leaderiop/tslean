@@ -35,6 +35,25 @@ describe("the declarations", () => {
     expect(() => declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/gone.mjs"] })).toThrow("scripts/gone.mjs is declared for tests/heavy-queue.test.ts and is not there")
   })
 
+  it("name a script that a listed one starts by its place beside it: no import says so (red 980c474f0, T-P6-729)", async () => {
+    const tree = worktree(REPO)
+    // For the lanes of a complete check. These tests run `--tests-only`, `--vitest-only`, or one step of their own.
+    const never = ["scripts/lib/step-child.mjs"]
+    const missing = new Set<string>()
+    let started = 0
+    for (const [file, how] of Object.entries(DECLARED)) {
+      if (!("reads" in how)) continue
+      const { looks } = declaredList(REPO, tree, file, how)
+      for (const script of looks.filter((name: string) => /^scripts\/.*\.mjs$/.test(name))) for (const [, to] of readFileSync(path.join(REPO, script), "utf8").matchAll(/import\.meta\.dirname, "([^"]+\.(?:mjs|c))"/g)) {
+        started += 1
+        const place = path.join(path.dirname(script), to!)
+        if (!looks.includes(place) && !never.includes(place)) missing.add(`${script} starts ${place}`)
+      }
+    }
+    expect(started).toBeGreaterThan(20)
+    expect([...missing]).toEqual([])
+  })
+
   it("name a script with all that it imports, and no script that these tests never load (T-P6-622)", () => {
     const tree = worktree(REPO)
     const { looks } = declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/run-check.mjs"] })

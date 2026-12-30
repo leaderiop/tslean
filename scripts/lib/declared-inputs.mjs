@@ -47,6 +47,7 @@ const SETUP = ["tests/known-failures.json", ".gitignore", "package.json", "pnpm-
 /** The commands that these tests start, and what they or their libraries load by its path (T-P6-622). What each imports is on the list with it: `declaredList` follows that. */
 const TOOLS = [
   "scripts/run-check.mjs", "scripts/heavy.mjs", "scripts/test-record.mjs",
+  "scripts/same-installation.mjs", // lib/required-tools.mjs starts it for each command that uses the records (T-P6-729)
   ...["live-reporter.mjs", "vitest-error-reporter.mjs", "load-flakes.mjs", "test-record-run.mjs", "test-record-clock.mjs", "test-record-trace.c", "shared-modules-run.mjs", "shared-modules-plugin.mjs"].map((name) => `scripts/lib/${name}`),
   ...SETUP,
 ]
