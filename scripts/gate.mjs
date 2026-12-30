@@ -297,6 +297,9 @@ const hadNoRoom = (code) => code === NO_ROOM || (code !== 0 && noRoomHere() !== 
 /** The line of a suite that took no result from a record and left none (T-P6-709): scripts/lib/test-reuse.mjs writes it. A check that asks for that itself is no news. */
 const NOTHING_REUSED = /^test-reuse: every test file runs in vitest: (.*)$/m
 
+/** The line of a suite that ran files again whose inputs were on record, for the shell, the packages or a tool of this run (T-P6-737). */
+const ONLY_SHARED = /^test-reuse: (ONLY .*)$/gm
+
 /** Has what the check reads changed since `tree`, by a commit or an edit? A result is about the tree it began with, and is none then. */
 function movedSince(check, tree) {
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
@@ -355,6 +358,7 @@ async function runCheck(job, together = new Together()) {
   if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
   const again = forTheReader(name, () => whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8")))
   if (again !== null) say(again)
+  for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(ONLY_SHARED)) say(`NO REUSE ${name}: ${what}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }

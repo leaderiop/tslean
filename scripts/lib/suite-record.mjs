@@ -23,7 +23,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { environment, git, installedPackages, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, sha256, toolVersions, Unknown } from "./record-key.mjs"
+import { environment, git, installedPackages, isKnown, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, sha256, toolVersions, Unknown } from "./record-key.mjs"
 import { counts as isCurrent, mark, unmark } from "./marks.mjs"
 import { PARTS, partArgument, SPLIT_PACKAGE } from "./stress-lane.mjs"
 
@@ -92,7 +92,8 @@ export function suiteKey(command, cwd = process.cwd(), env = process.env) {
       installed: installedPackages(root),
       tools,
       machine: machine(),
-      env: environment(root, env),
+      // The setup of vitest (`test-variables.mjs`) takes every other variable from the tests.
+      env: environment(root, Object.fromEntries(Object.entries(env).filter(([name]) => isKnown(name)))),
     }))
     return { key, root, tree, tools, files }
   } catch (error) {

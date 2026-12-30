@@ -128,7 +128,7 @@ describe.runIf(linux)("a record counts only for the inputs it was made with", ()
       plant: () => put("settings.ts", "export const limit = 30001\n"),
       says: "alone",
     },
-    { name: "a variable of the environment", file: LEAF, before: () => test(LEAF, "  expect(process.env.SOME_LIMIT).toBeUndefined()"), plant: () => {}, options: () => ({ env: environment({ SOME_LIMIT: "1" }) }) },
+    { name: "a variable of the environment", file: LEAF, before: () => test(LEAF, "  expect(process.env.QADI_PIN).toBeUndefined()"), plant: () => {}, options: () => ({ env: environment({ QADI_PIN: "1" }) }) },
     { name: "the state of git", file: GIT, before: () => test(GIT, '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" }).trim().split("\\n")).toHaveLength(2)'), plant: () => git("commit", "-q", "--allow-empty", "-m", "3"), says: "runs in vitest: asks git about this repository" },
   ]
   it.each(plants)("not reused after a change of $name", async ({ file, before, plant, options, says }) => {

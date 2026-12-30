@@ -91,7 +91,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     ["the names in a folder", () => put("packages/p/test/fixtures/more.json", "7\n"), "1 files: 1 × packages/p/test/fixtures/ changed"],
     ["the settings", () => put("vitest.config.ts", `${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}export const again = 1\n`), "5 files: 5 × the settings changed"],
     ["an installed package", () => put("node_modules/dep/index.js", "export const seven = 7 // seven\n"), "5 files: 5 × the packages changed"],
-    ["a variable", () => ({ env: environment({ NOBODY_KNOWS: "1" }) }), "5 files: 5 × the environment changed"],
+    ["a variable", () => ({ env: environment({ QADI_PIN: "1" }) }), "5 files: 5 × the environment (QADI_PIN) changed"],
   ])("the log names what ended the records: %s", async (_, change, said) => {
     await recorded()
     const options = change() ?? {}
@@ -376,16 +376,18 @@ export const deep = 7
     expect(out).toContain(` > |unit| ${LEAF} runs in vitest: it is in the list of known failures`)
   })
 
-  it("another tree with the same content uses the records, with another caller's variables; a variable nobody knows ends them", async () => {
+  it("another tree with the same content uses the records, with another caller's variables, also one nobody knows; one of the list ends them, and the log says that it alone does", async () => {
     await recorded()
     const other = path.join(dir, "other")
     git("worktree", "add", "-q", "--detach", other)
     spawnSync("cp", ["-r", path.join(root, "node_modules"), other])
     // Both have built: whether `.lake` is there is a part of the names at the root only.
-    const env = environment({ TSL_HEAVY_TOKEN: "x", TSL_VITEST_WORKERS: "8", npm_command: "run", PATH: pathWithTools(`${other}/node_modules/.bin`) })
+    const env = environment({ TSL_HEAVY_TOKEN: "x", TSL_VITEST_WORKERS: "8", npm_command: "run", MERGE: "--merge", PATH: pathWithTools(`${other}/node_modules/.bin`) })
     const there = await start({ root: other, env })
     expect(names(there.reused)).toEqual(ALL.filter((file) => file !== GIT))
-    expect((await start({ env: environment({ SOMETHING: "1" }) })).reused.size).toBe(0)
+    out.length = 0
+    expect((await start({ env: environment({ QADI_PIN: "1" }) })).reused.size).toBe(0)
+    expect(out).toContain(`test-reuse: ONLY the environment (QADI_PIN) differs: ${ALL.length - 1} files have a green record with the same inputs`)
   })
 
   it("a start script that names its program through a link or by its place, as pnpm happens to write it, is one installation; another program is not", () => {

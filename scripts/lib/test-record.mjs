@@ -23,7 +23,7 @@
  *
  * What a build of Lean leaves in `.lake/build` counts as the sources it is made from, and what was looked for there and is not built, as missing. What the run itself wrote is no input.
  *
- * The environment in the key is the one the run gets (`runEnvironment`): what only says who started it, and how, is not
+ * The environment in the key is the one the run gets (`runEnvironment`), a fixed list: what only says who started it, and how, is not
  * handed on, so no test can see it and the gate and the check of main have the same key for the same tree.
  *
  * Not in the key, because no list can hold it: what another test file leaves behind in the memory of a shared vitest worker
@@ -43,7 +43,7 @@ import { describeLeft, endMarked, LEFT_GRACE_MS, MARK as RUN_MARK, newMark, read
 import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { besidesFront } from "./front-doors.mjs"
 import { askedOf, noteInto, readNotes } from "./noted-extractions.mjs"
-import { environment, git, installedPackages, isInstalled, keyScript, machine, MAX_AGE_MS, recordDirectoryOf, SESSION_ENV, sha256, toolVersions } from "./record-key.mjs"
+import { environment, git, installedPackages, isGiven, isInstalled, keyScript, machine, MAX_AGE_MS, pathOfTests, recordDirectoryOf, sha256, toolVersions } from "./record-key.mjs"
 
 export { git, MAX_AGE_MS }
 
@@ -495,21 +495,13 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
 
 // --- keys -------------------------------------------------------------------
 
-/** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. */
-const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_RUN_MARK|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE)|TSL_TEST_MARKS)$/
-
-/** The folders `npx`, `npm` and `pnpm` put before a PATH. */
-const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
-
 /**
- * The environment a test file gets when it runs alone. A variable is left out here, and so out of the key, only because
- * the run does not get it: that is the reason why no test can see it. These are the ones that name the session (`SESSION_ENV`)
- * and the run (`RUN_ENV`); the check, the pre-merge gate and an agent differ in nothing else. Every other variable is
- * handed on and counts, also one nobody thought of.
+ * The environment a test file gets when it runs alone, and its key holds: the variables of the list (`isGiven`) and no other. So the check, the gate and
+ * an agent differ in nothing that a test can see, whatever their shells export (T-P6-737: a `MERGE=--merge` ended every record of a landing place).
  */
 export function runEnvironment(env = process.env) {
-  const kept = Object.entries(env).filter(([name, value]) => value !== undefined && !SESSION_ENV.test(name) && !RUN_ENV.test(name))
-  return Object.fromEntries(kept.map(([name, value]) => [name, name === "PATH" ? [...new Set(value.split(":"))].filter((dir) => !ADDED_TO_PATH.test(dir)).join(":") : value]))
+  const kept = Object.entries(env).filter(([name, value]) => value !== undefined && isGiven(name))
+  return Object.fromEntries(kept.map(([name, value]) => [name, name === "PATH" ? pathOfTests(value) : value]))
 }
 
 /** The settings files every test shares, with what they import. */
@@ -524,22 +516,43 @@ function sharedSettings(tree) {
 export function sharedPart(root, env = process.env) {
   if (env.TSL_LAKE) throw new Error("TSL_LAKE names another lake")
   return partsText({
-    scripts: [keyScript(), ...["test-record.mjs", "test-record-run.mjs", "end-of-output.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c", "noted-extractions.mjs", "extraction-recorder.mjs"].map((name) => sha256(readFileSync(path.join(HERE, name))))],
+    scripts: { "record-key.mjs": keyScript(), ...Object.fromEntries(["test-record.mjs", "test-record-run.mjs", "end-of-output.mjs", "shared-modules.mjs", "shared-modules-run.mjs", "shared-modules-plugin.mjs", "test-record-clock.mjs", "test-record-trace.c", "noted-extractions.mjs", "extraction-recorder.mjs"].map((name) => [name, sha256(readFileSync(path.join(HERE, name)))])) },
     packages: installedPackages(root),
     // The run is started with this Node; the programs a test starts by name get the one of the PATH.
-    tools: [process.versions, toolVersions(root, runEnvironment(env))],
+    tools: { started: process.versions, ...toolVersions(root, runEnvironment(env)) },
     // What is installed says what a test meets. A lockfile that asks for something else is a change nobody has installed yet.
     lockfile: worktree(root).state("pnpm-lock.yaml"),
     machine: machine(),
-    environment: environment(root, runEnvironment(env)),
+    environment: Object.fromEntries(environment(root, runEnvironment(env))),
   })
 }
 
-/** One line for each part, its name and a hash: so a log can say which one is another than before. */
-const partsText = (parts) => Object.entries(parts).map(([name, value]) => `${name} ${sha256(JSON.stringify(value))}`).join("\n")
+/** One line for each part, or for each thing in it that has a name, and a hash: so a log can say which one is another than before. */
+const partsText = (parts) =>
+  Object.entries(parts).flatMap(([part, value]) => {
+    const hash = (what) => sha256(JSON.stringify(what))
+    return typeof value === "object" && !Array.isArray(value) ? Object.entries(value).map(([name, each]) => `${part}:${name} ${hash(each)}`) : [`${part} ${hash(value)}`]
+  }).join("\n")
 
-/** The names of the parts that are not the same in two texts of `sharedPart`. */
-export const changedParts = (before, after) => after.split("\n").filter((line) => !before.split("\n").includes(line)).map((line) => `the ${line.split(" ")[0]}`)
+/** The names of the parts that are not the same in two texts of `sharedPart`, each with the things in it that differ: `the environment (PATH, TZ)`. */
+export function changedParts(before, after) {
+  const [old, now] = [before, after].map((text) => text.split("\n"))
+  const names = [...old.filter((line) => !now.includes(line)), ...now.filter((line) => !old.includes(line))].map((line) => line.split(" ")[0].split(":"))
+  return [...Map.groupBy(names, ([part]) => part)].map(([part, things]) => {
+    const which = [...new Set(things.flatMap(([, ...name]) => (name.length === 0 ? [] : [name.join(":")])))].sort(compare)
+    return `the ${part}${which.length === 0 ? "" : ` (${which.join(", ")})`}`
+  })
+}
+
+/** What alone keeps the records of a file from counting, when one has the same settings and inputs and only parts of every key differ, else null. */
+export function onlyShared(dir, file, keyOf, now = Date.now()) {
+  const of = readRecords(dir, file, now).filter(({ none, marks }) => none === null && marks !== undefined).sort((a, b) => b.startedAt - a.startedAt)
+  for (const record of of) {
+    const is = keyOf.marks(record)
+    if (record.marks.shared !== is.shared && record.marks.settings === is.settings && record.marks.inputs === is.inputs) return changedParts(record.marks.shared, is.shared).join(" and ")
+  }
+  return null
+}
 
 /** The settings files with their texts. A check reads the settings of its runs once, so the keys it writes hold the texts of that time.
  * @returns {[file: string, text: string | null][]} */

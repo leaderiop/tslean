@@ -8,7 +8,7 @@
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { marksScript } from "./marks.mjs"
@@ -124,8 +124,42 @@ export const machine = () => [os.hostname(), os.release(), os.arch(), os.cpus().
 /** The text of this module and of the marks, for the keys. */
 export const keyScript = () => sha256(sha256(readFileSync(import.meta.filename)) + marksScript())
 
-/** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
+/** Variables that name the calling session. No test alone gets them. */
 export const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|INVOCATION_ID|MOTD_SHOWN)$/
+
+/** What the package managers, the heavy-run queue and the check tell their children about a run: which one it is and how it is scheduled. No test alone gets them. */
+const RUN_ENV = /^(?:PWD|TMPDIR|XDG_CACHE_HOME|INIT_CWD|NODE|NODE_PATH|COLOR|NO_COLOR|FORCE_COLOR|npm_\w+|pnpm_\w+|PNPM_(?:SCRIPT_SRC_DIR|PACKAGE_NAME)|COREPACK_\w+|TSL_HEAVY_TOKEN|TSL_HEAVY_LIVE_DIR|TSL_RUN_MARK|TSL_CHECK_(?:SLOT_HELD|PROFILE|TRACKERS|FRESH)|TSL_VITEST_(?:WORKERS|SPAWN_WORKERS|ERRORS_FILE|TIMES_FILE)|TSL_TEST_MARKS)$/
+
+/** The variables that our own sources read by name; `tests/test-variables.test.ts` looks for one that is missing here. */
+const OURS = new Set(`CI EL_PARSER ELAN_HOME FUZZ_STATS GITHUB_ACTIONS GITHUB_EVENT_NAME GITHUB_EVENT_PATH GITHUB_OUTPUT GITHUB_STEP_SUMMARY GIT_SSH GIT_SSH_COMMAND GOGC HAND_MUTANTS_ANSWER HAND_MUTANTS_LIMIT
+MUTATION_DEMO_OUT PANIC_BY_CALLER PANIC_BY_CALLER_SPREAD PANIC_COMPARE PANIC_FIXTURES PANIC_QUERIES PANIC_REACH_DUMP PANIC_SAMPLES PANIC_SITE PANIC_SITE_ALL PANIC_STATIC
+QADI_PIN QADI_ROOT QADI_SRC SOURCE_DATE_EPOCH TSL_BUILD_STORE TSL_CHECK_JOBS TSL_CHECK_STEPS_DIR TSL_GATE_STRESS_START_MS TSL_HEAVY_IDLE_WINDOW_MS TSL_HEAVY_LEFT_MS TSL_HEAVY_MAX_LOAD
+TSL_HEAVY_MEMINFO TSL_HEAVY_MEMORY_LIMIT TSL_HEAVY_MEMORY_WAIT_MS TSL_HEAVY_MIN_IDLE TSL_HEAVY_NAME_HOLDERS_MS TSL_HEAVY_NO_SCOPE TSL_HEAVY_POLL_MS TSL_HEAVY_PRESSURE TSL_HEAVY_PROC
+TSL_HEAVY_SETTLE_MS TSL_HEAVY_SLICE TSL_HEAVY_STAT TSL_HEAVY_YIELD_LOOK_MS TSL_INSPECT_KEY TSL_INSPECT_PATH TSL_INSPECT_REPORT TSL_KNOWN_FAILURES_FILE TSL_LAKE TSL_LAKE_TIMEOUT
+TSL_LEAN_PROBE TSL_LEAN_PROBE_CACHE TSL_LEDGER_MUTATE TSL_LEDGER_PUSH TSL_LEDGER_PUSH_TIMEOUT TSL_LEDGER_REMOTE TSL_LEDGER_SCOPE TSL_LOAD_FOR_TESTS TSL_MAIN_LOCK_HELD TSL_MIN_FREE_GB
+TSL_MUTATION TSL_MUTATION_BASE TSL_MUTATION_PLAN TSL_MUTATION_PR_EVIDENCE TSL_MUTATION_RELEASE TSL_MUTATION_RUNNER_STATE TSL_ORACLE_BUILD_TIMEOUT TSL_PARTIAL_OK TSL_RATCHET_VITEST_STATUS
+TSL_RATCHET_VITEST_TEXT TSL_RECORD_TSIR TSL_RECORD_TSIR_DIRECTORY TSL_RUNNER_ADVISORY TSL_SCALE_LOG TSL_SLOTS TSL_SLOT_DIR TSL_SLOT_WAIT_MIN TSL_STRYKER_BREAK TSL_STRYKER_CONCURRENCY
+TSL_STRYKER_INCREMENTAL TSL_STRYKER_MUTATE TSL_STRYKER_PACKAGE TSL_STRYKER_PHASE TSL_STRYKER_PROFILE TSL_STRYKER_SKIP_FILE TSL_STRYKER_SKIP_TESTS TSL_TEST_COMMAND TSL_TEST_FRESH
+TSL_TEST_MODULES TSL_TEST_TIME_REPORTS TSL_TEXT_PROGRAMS TSL_TEXT_SEED TSL_UPDATE_CATALOGUE_GOLDEN TSL_VITEST_SERIAL TSL_ZONE TUPLES_DUMP WIDE_N XDG_STATE_HOME`.split(/\s+/))
+
+/** Does a test get the variable `name`, and its key hold it? Of the shell what every program reads, what nvm and Node read, and `OURS`. */
+export const isGiven = (name) => /^(?:HOME|USER|LOGNAME|LANG|LC_\w+|TZ|SHELL|TERM|PATH|NVM_(?:DIR|BIN|INC|CD_FLAGS)|NODE_(?:OPTIONS|ENV|COMPILE_CACHE|DISABLE_COMPILE_CACHE|EXTRA_CA_CERTS))$/.test(name) || OURS.has(name)
+
+/** Has a list a word about the variable? In vitest a test sees also those of the session and the run, and those of the two runners. */
+export const isKnown = (name) => isGiven(name) || SESSION_ENV.test(name) || RUN_ENV.test(name) || /^(?:VITEST|__?STRYKER|STRYKER)/.test(name)
+
+/** The folders `npx`, `npm` and `pnpm` put before a PATH. */
+const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
+
+/** The folder of the guard that a session puts before the PATH, for `rm`. A run keeps it, and another session has another name for it. */
+const GUARD = /^(.*\/\.claude\/rm-guard)\/[^/]+$/
+
+/** The programs outside the worktree that tests start. A folder of the PATH with none of them is no matter of a test. */
+const PROGRAMS = ["bash", "busctl", "bwrap", "cc", "corepack", "elan", "git", "lake", "lean", "node", "npm", "npx", "pnpm", "ps", "python3", "sh", "strace", "systemctl", "systemd-run", "tar", "z3"]
+
+/** Of a PATH what a test alone gets: each folder once, where it stands first. A shell can have more of them than another. */
+export const pathOfTests = (value) =>
+  [...new Set(value.split(":"))].filter((dir) => !ADDED_TO_PATH.test(dir) && (GUARD.test(dir) || PROGRAMS.some((name) => existsSync(path.join(dir, name))))).join(":")
 
 /**
  * The word by which `tests/support/run-command.mjs` finds what a killed command had started: another one for each command, and only the
@@ -137,6 +171,6 @@ const TEST_COMMAND = "TSL_TEST_COMMAND"
 export function environment(root, env) {
   return Object.entries(env)
     .filter(([name, value]) => value !== undefined && name !== TEST_COMMAND && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].join(":") : value).replaceAll(root, "<root>")])
+    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].map((dir) => dir.replace(GUARD, "$1/<session>")).join(":") : value).replaceAll(root, "<root>")])
     .sort(([a], [b]) => (a < b ? -1 : 1))
 }

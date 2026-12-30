@@ -54,7 +54,7 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, MEASURE, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, MEASURE, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 
 /** Does this process still run? One that is not ours does. */
 function isRunning(pid) {
@@ -312,6 +312,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const known = [...found].filter(([, { record }]) => record !== undefined)
   /** Of each file without a record that counts, and without a reason to have none. */
   const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(directory, newest, keyOf)]))
+  // Said at once: it is the shell, the packages or a tool of this run that ends them, and no change of the code (T-P6-737).
+  for (const [parts, those] of Map.groupBy([...why.keys()], (file) => onlyShared(directory, file, keyOf, now)))
+    if (parts !== null) log(`test-reuse: ONLY ${parts} differs: ${those.length} files have a green record with the same inputs`)
   /** The most frequent reasons first. */
   const sayWhy = () => {
     if (why.size === 0) return

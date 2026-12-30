@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  buildTracer, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, changedParts, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
@@ -1256,10 +1256,10 @@ describe("records", () => {
     }
   })
 
-  it("a run does not get the variables that are not in its key, and gets every other one", () => {
-    const own = { HOME: "/h", LANG: "C", NEW_VARIABLE: "x", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", XDG_DATA_DIRS: "/d", TSL_VITEST_SERIAL: "0" }
-    const started = { TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_RUN_MARK: "1-a:tests/a.test.ts", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
-    expect(runEnvironment({ ...own, ...started, PATH: "/r/node_modules/.bin:./node_modules/.bin:/n/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin:/usr/bin:/bin:/usr/bin" })).toEqual({ ...own, PATH: "/usr/bin:/bin" })
+  it("a run gets the variables of the list and no others, and of the PATH the folders with programs and that of the session's guard (T-P6-737)", () => {
+    const own = { HOME: "/h", LANG: "C", LC_TIME: "C", TSL_LEAN_PROBE: "skip", TSL_CHECK_JOBS: "3", NODE_OPTIONS: "--x", NVM_DIR: "/n", TSL_VITEST_SERIAL: "0" }
+    const started = { MERGE: "--merge", TSL_NEW: "x", XDG_DATA_DIRS: "/d", TSL_CHECK_PROFILE: "ci", TSL_CHECK_TRACKERS: "1", TSL_CHECK_FRESH: "", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "t", TSL_RUN_MARK: "1-a:tests/a.test.ts", TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "2", npm_config_user_agent: "pnpm", npm_lifecycle_event: "check", INIT_CWD: "/", NODE_PATH: "/n", NODE: "/node", PNPM_SCRIPT_SRC_DIR: "/r", COREPACK_ROOT: "/c", NO_COLOR: "1", PWD: "/r", TMPDIR: "/t", CLAUDE_CODE_SESSION_ID: "s", SHLVL: "3", XDG_RUNTIME_DIR: "/run", GONE: undefined }
+    expect(runEnvironment({ ...own, ...started, PATH: "/r/node_modules/.bin:./node_modules/.bin:/n/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin:/h/.claude/rm-guard/1f:/h/.other/bin:/usr/bin:/bin:/usr/bin" })).toEqual({ ...own, PATH: "/h/.claude/rm-guard/1f:/usr/bin:/bin" })
   })
 
   it("no records on CI and where the mutation runs are local", () => {
@@ -1731,13 +1731,16 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     git("commit", "-qm", "installed")
   }
 
-  it("the shared part: any variable counts, but not the session's, nor which run of the queue it is", () => {
+  it("the shared part: a variable of the list counts, and no other, nor a folder of the PATH that has no program; it says what differs (T-P6-737)", () => {
     install()
     const of = (extra: Record<string, string | undefined>) => sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: "1", ...extra })
     const base = of({})
-    for (const extra of [{ TSL_HEAVY_TOKEN: "2" }, { TSL_HEAVY_TOKEN: undefined }, { TMPDIR: "/elsewhere" }, { CLAUDE_SESSION: "x", SHLVL: "9" }, { TSL_CHECK_PROFILE: undefined }, { TSL_VITEST_WORKERS: "3" }, { npm_config_y: "1" }]) expect(of(extra), JSON.stringify(extra)).toBe(base)
-    expect(of({ NEW_VARIABLE: "x" })).not.toBe(base)
-    expect(of({ PATH: `/elsewhere:${process.env.PATH}` })).not.toBe(base)
+    for (const extra of [{ TSL_HEAVY_TOKEN: "2" }, { TSL_HEAVY_TOKEN: undefined }, { TMPDIR: "/elsewhere" }, { CLAUDE_SESSION: "x", SHLVL: "9" }, { TSL_CHECK_PROFILE: undefined }, { TSL_VITEST_WORKERS: "3" }, { npm_config_y: "1" }, { MERGE: "--merge" }, { PATH: `${path.join(dir, "elsewhere")}:${environment().PATH}` }]) expect(of(extra), JSON.stringify(extra)).toBe(base)
+    const guard = (id: string) => of({ PATH: `/h/.claude/rm-guard/${id}:${environment().PATH}` })
+    expect(guard("1f")).toBe(guard("2e"))
+    expect(changedParts(base, of({ QADI_PIN: "x", TZ: "Asia/Tokyo" }))).toEqual(["the environment (QADI_PIN, TZ)"])
+    expect(changedParts(of({ QADI_PIN: "x" }), base)).toEqual(["the environment (QADI_PIN)"])
+    expect(changedParts(base, guard("1f"))).toEqual(["the environment (PATH)"])
     put("node_modules/vitest/more.js", "")
     expect(of({}), "an installed package").not.toBe(base)
   })
