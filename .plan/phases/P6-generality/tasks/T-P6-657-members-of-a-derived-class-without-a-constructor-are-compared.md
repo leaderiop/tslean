@@ -12,6 +12,10 @@ depends_on: [T-P6-610]
 human_gate: null
 ccr: CCR-EL-647
 touches:
+  - "packages/translate/test/support/value-printer.ts"
+  - "packages/translate/test/value-printer.test.ts"
+  - "packages/translate/test/fixtures/throw-free-compared/not-compared.json"
+  - "packages/cli/test/proven-limits.test.ts"
   - "packages/translate/src/oracle.ts"
   - "packages/translate/test/support/throw-free.ts"
   - "packages/translate/test/throw-free-compared.test.ts"
