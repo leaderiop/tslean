@@ -16,7 +16,7 @@ touches:
   - "packages/front/test/script-files.test.ts"
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/assumption-texts.test.ts"
-  - "spec/components/013-evidence-reports-ci.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
