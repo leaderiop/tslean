@@ -11,4 +11,4 @@ CCR-EL-626 — T-P6-626: §8.2, the optional key `notEs` of the golden manifest.
 
 ## spec/components/009-drt-encoding.md
 
-CCR-EL-626 — T-P6-626: §8.6, `ranAsEs` and the blind spot that is of the project.
+CCR-EL-626 — T-P6-626: §8.6, `ranAsEs`, `mayHaveRunAsEs` and the blind spots that are of the project.

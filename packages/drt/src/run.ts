@@ -1126,6 +1126,8 @@ export interface DrtReport {
   readonly zone?: string
   /** The files of `DrtOptions.notEs` that this run loaded as ES modules, sorted; `blindSpots` says what that hides (T-P6-626). Absent: none. */
   readonly ranAsEs?: readonly string[]
+  /** Those of which Node did not say it: it has no hook for that (before 22.15), or could not read the file (T-P6-626). Absent: none. */
+  readonly mayHaveRunAsEs?: readonly string[]
   readonly warnings: readonly string[]
   readonly blindSpots: readonly string[]
   readonly divergences: readonly DivergenceRecord[]
@@ -1159,9 +1161,10 @@ export const BLIND_SPOTS: readonly string[] = [
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
 
-/** What a run does not show of files that Node ran as ES modules and TypeScript takes for CommonJS modules, or for either (T-P6-626). */
-export const otherFormBlindSpot = (files: readonly string[]): string =>
-  `the module form: TypeScript does not take these files for ES modules, and this run has loaded them as such: ${files.join(", ")}. Nobody can write the exports of an ES module, so an agreement says nothing about code that writes an export of one of them, which an entry a:unwritten excludes`
+/** What a run does not show of files that Node ran as ES modules and TypeScript takes for CommonJS modules, or for either (T-P6-626). `unsure`: Node did not
+ * say in which form it ran them. */
+export const otherFormBlindSpot = (files: readonly string[], unsure = false): string =>
+  `the module form: TypeScript does not take these files for ES modules, and this run ${unsure ? "may have" : "has"} loaded them as such: ${files.join(", ")}. Nobody can write the exports of an ES module, so an agreement says nothing about code that writes an export of one of them, which an entry a:unwritten excludes`
 
 /* ---------------- the run ---------------- */
 
@@ -1863,7 +1866,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
   const pendingWarnings: string[] = []
-  const ranAsEs = new Set<string>()
+  const [ranAsEs, mayHaveRunAsEs] = [new Set<string>(), new Set<string>()]
   const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs, opts.patienceMs), workers: new Map(), ledgers: new Map() }))
   try {
     await Promise.all(lanes.map(async (lane, li) => {
@@ -1913,6 +1916,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
               }
             }
             for (const path of runner?.ranAsEs() ?? []) ranAsEs.add(opts.notEs!.get(path)!)
+            for (const path of runner?.mayHaveRunAsEs() ?? []) mayHaveRunAsEs.add(opts.notEs!.get(path)!)
             runner?.close()
             lane.workers.delete(fn.module)
           }
@@ -1959,7 +1963,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   // lists the not-run ones of the whole selection, as it lists `notRun`; a runnable one of another shard is that shard's.
   const notRunKeys = new Set(notRun.map((n) => n.key))
   const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
-  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains, ranAsEs), zone)
+  return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains, ranAsEs, mayHaveRunAsEs), zone)
 }
 
 /** The report with its zone recorded after `inputDomains` (none when the run stated none). */
@@ -1990,8 +1994,10 @@ function finalizeReport(
   faultWarnings: readonly string[] = [],
   inputDomains: readonly DrtInputDomain[] = [],
   otherForm: Iterable<string> = [],
+  perhaps: Iterable<string> = [],
 ): DrtReport {
   const ranAsEs = [...new Set(otherForm)].sort()
+  const mayHaveRunAsEs = [...new Set(perhaps)].filter((file) => !ranAsEs.includes(file)).sort()
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
@@ -2038,8 +2044,9 @@ function finalizeReport(
     notRun,
     inputDomains: [...inputDomains].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param)),
     ...(ranAsEs.length === 0 ? {} : { ranAsEs }),
+    ...(mayHaveRunAsEs.length === 0 ? {} : { mayHaveRunAsEs }),
     warnings,
-    blindSpots: ranAsEs.length === 0 ? BLIND_SPOTS : [...BLIND_SPOTS, otherFormBlindSpot(ranAsEs)],
+    blindSpots: [...BLIND_SPOTS, ...(ranAsEs.length === 0 ? [] : [otherFormBlindSpot(ranAsEs)]), ...(mayHaveRunAsEs.length === 0 ? [] : [otherFormBlindSpot(mayHaveRunAsEs, true)])],
     divergences,
     harness,
   }
@@ -2062,7 +2069,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
   // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
   const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
-  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? [])), first.zone)
+  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? []), parts.flatMap((p) => p.mayHaveRunAsEs ?? [])), first.zone)
 }
 
 /* ---------------- the outside pin (T-P4-13) ---------------- */

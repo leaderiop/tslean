@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import { BLIND_SPOTS, mergeReports, otherFormBlindSpot, runDrt, type DrtFunction, type DrtReport } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P6-626: TypeScript takes a file for a CommonJS module and Node runs it as an ES module. Nobody can write the exports of that one, so the comparison
  * cannot refute an entry that says nobody writes them, and the report names the file. */
@@ -22,6 +23,13 @@ const FILES = {
   // Only a call loads it.
   "late.ts": `export const f = async (): Promise<number> => (await import("./b.ts")).b + 1\n`,
   "unused.ts": "export const u: number = 1\n",
+  // `require` of a file that states no form: the one that writes `export` runs as an ES module, the other as a CommonJS module.
+  "by-require.ts": `import { q } from "./asks.cts"\nimport { createRequire } from "node:module"\nexport const f = (): number => q + createRequire(import.meta.url)("./late-es.ts").y - 2\n`,
+  "asks.cts": "exports.q = require('./es.ts').x + require('./es-js.js').z + require('./typed-cjs.ts').v + require('./d.js').d - 2\n",
+  "es.ts": "export const x: number = 1\n",
+  "es-js.js": "#!/usr/bin/env node\nexport const z = 1\n",
+  "late-es.ts": "export const y: number = 2\n",
+  "typed-cjs.ts": "const v: number = 1\nmodule.exports.v = v\n",
   "typed/package.json": `{ "type": "commonjs" }`,
   "typed/t.ts": "const f = (): number => 2\nmodule.exports = { f }\n",
 }
@@ -55,6 +63,32 @@ describe("the files that Node runs as ES modules though TypeScript does not (T-P
     expect(report.ranAsEs).toEqual(["a.ts", "b.ts"])
     expect(report.blindSpots).toEqual([...BLIND_SPOTS, otherFormBlindSpot(["a.ts", "b.ts"])])
     expect(report.blindSpots.at(-1)).toContain("this run has loaded them as such: a.ts, b.ts.")
+  })
+  it("one that `require` runs as an ES module is named, and one that it runs as a CommonJS module is not", async () => {
+    const report = await drt(["by-require.ts"], all())
+    expect(report.verdict).toBe("pass")
+    expect(report.ranAsEs).toEqual(["by-require.ts", "es-js.js", "es.ts", "late-es.ts"])
+    expect(report).not.toHaveProperty("mayHaveRunAsEs")
+  })
+  it("on a Node that does not say the form, each file that the caller names may have run as an ES module", async () => {
+    writeFileSync(join(dir, "no-hooks.cjs"), 'delete require("node:module").registerHooks\n')
+    writeFileSync(join(dir, "ask.mjs"), `import { openTsRunner } from ${JSON.stringify(new URL("../src/tsrunner.ts", import.meta.url).href)}
+const runner = openTsRunner(${JSON.stringify(join(dir, "a.ts"))}, { timeoutMs: 20_000, isolation: "per-module", watched: ${JSON.stringify([join(dir, "a.ts"), join(dir, "c.cts")])} })
+const [{ k }] = await runner.run([{ exportName: "f", kind: "function", async: false, args: [] }])
+console.log(JSON.stringify([k, runner.ranAsEs(), runner.mayHaveRunAsEs()]))
+runner.close()
+`)
+    const { code, stdout, stderr } = runCommand(execPath, ["--no-warnings", "--require", join(dir, "no-hooks.cjs"), join(dir, "ask.mjs")])
+    expect(code, stderr).toBe(0)
+    expect(JSON.parse(stdout)).toEqual(["returned", [], [join(dir, "a.ts"), join(dir, "c.cts")]])
+  })
+  it("the report says of such a file that the run may have loaded it so, and not where another shard knows it", async () => {
+    const { ranAsEs: _, ...part } = await drt(["a.ts"], all())
+    const unsure = { ...part, mayHaveRunAsEs: ["b.ts", "lone.ts"] }
+    const merged = mergeReports([unsure, await drt(["lone.ts"], all())])
+    expect([merged.ranAsEs, merged.mayHaveRunAsEs]).toEqual([["lone.ts"], ["b.ts"]])
+    expect(merged.blindSpots).toEqual([...BLIND_SPOTS, otherFormBlindSpot(["lone.ts"]), otherFormBlindSpot(["b.ts"], true)])
+    expect(merged.blindSpots.at(-1)).toContain("this run may have loaded them as such: b.ts.")
   })
   it.each([["one worker for the module", false], ["one worker for each call", true]])("one that only a call loads is named, %s", async (_, mutatesCaptures) => {
     expect((await drt(["late.ts"], all(), { async: true, mutatesCaptures })).ranAsEs).toEqual(["b.ts", "late.ts"])

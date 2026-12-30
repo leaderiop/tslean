@@ -222,6 +222,8 @@ export interface TsRunner {
   pendingAtBound(): number
   /** Which of `TsRunnerOptions.watched` a worker has loaded as an ES module so far. */
   ranAsEs(): readonly string[]
+  /** Those of which this Node does not say in which form it loads them, or whether it does. */
+  mayHaveRunAsEs(): readonly string[]
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
@@ -265,19 +267,38 @@ const listenersOf = process.listeners.bind(process)
 const { max, min, round } = Math
 const store = Atomics.store
 const toBig = BigInt
-// In which form Node runs a file (T-P6-626). \`registerHooks\` came with Node 22.15: an older one says it of no file, and then each one asked about counts.
+// In which form Node runs a file (T-P6-626). \`registerHooks\` came with Node 22.15: an older one says it of no file, and then each one asked about may be one.
 if (workerData.watched.length > 0) {
-  const { registerHooks } = require("node:module")
+  const { registerHooks, stripTypeScriptTypes } = require("node:module")
   const { fileURLToPath } = require("node:url")
+  const { readFileSync } = require("node:fs")
+  const { compileFunction } = require("node:vm")
   const watched = new Set(workerData.watched)
-  if (registerHooks === undefined) post({ asEs: workerData.watched })
+  // \`require\` of a file without a stated form: Node compiles it as a CommonJS module, and runs it as an ES module where that fails. So does this.
+  const formOf = (path, { format, source }) => {
+    if (format === "module" || format === "module-typescript") return "asEs"
+    if (format === "commonjs" || format === "commonjs-typescript") return undefined
+    let text
+    try {
+      text = String(source instanceof ArrayBuffer ? Buffer.from(source) : ArrayBuffer.isView(source) ? Buffer.from(source.buffer, source.byteOffset, source.byteLength) : source ?? readFileSync(path))
+      if (/\\.[cm]?tsx?$/.test(path)) text = stripTypeScriptTypes(text)
+    } catch {
+      return "maybeEs"
+    }
+    try {
+      compileFunction(text.replace(/^#!.*/, ""), ["exports", "require", "module", "__filename", "__dirname"])
+      return undefined
+    } catch {
+      return "asEs"
+    }
+  }
+  if (registerHooks === undefined) post({ maybeEs: workerData.watched })
   else registerHooks({
     load(url, context, next) {
       const loaded = next(url, context)
-      if (loaded.format === "module" || loaded.format === "module-typescript") {
-        const path = url.startsWith("file:") ? fileURLToPath(url) : url
-        if (watched.has(path)) post({ asEs: [path] })
-      }
+      const path = url.startsWith("file:") ? fileURLToPath(url) : url
+      const form = watched.has(path) ? formOf(path, loaded) : undefined
+      if (form !== undefined) post({ [form]: [path] })
       return loaded
     },
   })
@@ -797,6 +818,8 @@ interface WorkerReply {
   readonly ready?: boolean
   /** Files that this worker runs as ES modules (`TsRunnerOptions.watched`). */
   readonly asEs?: readonly string[]
+  /** Files that it may run as such. */
+  readonly maybeEs?: readonly string[]
   /** The call that was sent could not be read: its arguments are too deep. */
   readonly unread?: boolean
   readonly runner?: "load" | "not-callable" | "uncloneable" | "not-effect" | "async-effect" | "effect-runtime"
@@ -905,6 +928,7 @@ class Runner implements TsRunner {
   private readonly handed: { readonly handed?: { readonly url: string; readonly decls: readonly TsirTypeDecl[] } }
   private readonly watched: readonly string[]
   private readonly asEs = new Set<string>()
+  private readonly maybeEs = new Set<string>()
   private nextSettleId = -1
   /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
   private held: AnyOutcome | null = null
@@ -932,6 +956,10 @@ class Runner implements TsRunner {
 
   ranAsEs(): readonly string[] {
     return [...this.asEs]
+  }
+
+  mayHaveRunAsEs(): readonly string[] {
+    return [...this.maybeEs]
   }
 
   faults(): readonly TsFault[] {
@@ -999,8 +1027,9 @@ class Runner implements TsRunner {
         if (gen !== this.generation) return
         const said = (payload ?? {}) as WorkerReply
         const reply: WorkerReply = said.unread === true ? { ...(this.queue[0] === undefined ? {} : { id: this.queue[0].id }), stack: true, ...(said.held === true ? { held: true } : {}) } : said
-        if (reply.asEs !== undefined) {
-          for (const path of reply.asEs) this.asEs.add(path)
+        if (reply.asEs !== undefined || reply.maybeEs !== undefined) {
+          for (const path of reply.asEs ?? []) this.asEs.add(path)
+          for (const path of reply.maybeEs ?? []) this.maybeEs.add(path)
           return
         }
         if (reply.ready === true) {

@@ -1146,7 +1146,8 @@ port stub answers one reply: no run tests the reliance `a:function-input.<name>.
 for an ES module when no `package.json` states a type, where TypeScript takes it for a CommonJS module (EL-COMP-005 §2.1). Nobody can write the exports of an ES module, so
 such a run cannot refute the entry `a:unwritten` of an export. The report names each file that the run loaded in that form and that the manifest lists in `notEs`
 (EL-COMP-005 §8.2), in `ranAsEs` and in a last entry of the blind spots; without such a file it has neither. What decides is the form in which Node loaded the file, also when
-only a call loads it. A Node before 22.15 does not say it, and then each listed file is named. `divergences.json` lists each
+only a call loads it: a file that `require` loads and that states no form is an ES module where it does not compile as a CommonJS module, as Node decides it. A Node
+before 22.15 does not say the form; then `mayHaveRunAsEs` has each listed file, and an entry of the blind spots says that the run may have loaded them so. `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are
