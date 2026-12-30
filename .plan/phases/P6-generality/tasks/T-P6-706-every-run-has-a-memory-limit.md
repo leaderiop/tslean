@@ -11,29 +11,23 @@ priority: critical-path
 depends_on: ["T-P6-703"]
 human_gate: null
 touches:
-  - "scripts/low.mjs"
-  - "scripts/lib/memory-scope.mjs"
-  - "scripts/lib/memory-limit.mjs"
-  - "scripts/lib/stand-back.mjs"
-  - "scripts/record-tsir.mjs"
+  - ".plan/PROTOCOL.md"
+  - "scripts/check-steps/README.md"
   - "scripts/compare-outputs.mjs"
-  - "scripts/throw-free.mjs"
-  - "scripts/lean-scenarios.mjs"
-  - "scripts/tsl-census.mjs"
-  - "scripts/tsl-census-e2e.mjs"
-  - "scripts/tsl-census-generality.mjs"
-  - "scripts/tsl-census-against-node.mjs"
+  - "scripts/drt-mutation.mjs"
   - "scripts/gen-corpus-lean.mjs"
   - "scripts/gen-loop-examples.mjs"
   - "scripts/gen-tsir-goldens.mjs"
   - "scripts/gen-unsupported-features.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/memory-limit.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/stand-back.mjs"
+  - "scripts/low.mjs"
   - "scripts/random-unions.mjs"
-  - "scripts/drt-mutation.mjs"
-  - "scripts/check-steps/README.md"
-  - ".plan/PROTOCOL.md"
+  - "scripts/record-tsir.mjs"
+  - "scripts/throw-free.mjs"
   - "tests/memory-scope.test.ts"
-  - "tests/low.test.ts"
-  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -60,7 +54,7 @@ What has no limit today:
 ## Scope
 1. `node scripts/low.mjs [--memory <GiB>] -- <command>` for work by hand: low weight, 16 GiB, no swap. It replaces the bare `systemd-run` line in README and PROTOCOL §14.
 2. A plain `vitest run` gets a limit too, also one in a scope that has only a weight (it keeps that weight), and also below a gate (with the normal weight there). The limit comes from the memory that the records of its test files give, between 8 and 16 GiB; 16 when a file has no record.
-3. The scripts that run our packages by hand put themselves into such a scope, one line each. A row finds a new script without it.
+3. The scripts that run our packages by hand put themselves into such a scope, one line each. A row finds a new script without it. Not those that are steps of the check (`tsl-census*`, `lean-scenarios`): there and in the queue they have a limit, and the inputs of a step are declared, so the line would repeat minutes of census after each change of `memory-scope.mjs`.
 4. Swap counts: none is allowed, as in the queue.
 5. Whoever reaches the limit says so in one line with the limit and the peak, also when the kernel ended the main process itself, and the exit code is not 0.
 
