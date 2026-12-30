@@ -15,7 +15,6 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/project.ts"
   - "packages/front/src/lower/written-names.ts"
-  - "packages/front/src/lower/built-in-unshown.ts"
   - "packages/front/test/script-files.test.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/assumption-families.ts"
@@ -24,6 +23,7 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-687.md"
+  - "docs/getting-started.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
@@ -56,7 +56,7 @@ None is false against Node, which gives 1. None of them was run in a page.
 3. The table of the families (T-P6-311) gets its row, with a program that makes the text false.
 
 ## Known price
-3 of the 747 programs of `compare-outputs` get the entry (c4b5ca66f → f0136b989; TSIR alone, no outcome and no Lean text changes): `library-container-names/class`, `merged-enum-refused-part` and `refused-enum-member-names/tsconfig.panic.json`, each with two such files. A fourth one with two, `expression-chain-depth/loader`, is refused before.
+3 of the 747 programs of `compare-outputs` get the entry (c4b5ca66f → a330c6da7; TSIR alone, no outcome and no Lean text changes): `library-container-names/class`, `merged-enum-refused-part` and `refused-enum-member-names/tsconfig.panic.json`, each with two such files. A fourth one with two, `expression-chain-depth/loader`, is refused before. The two programs with one such file, `library-container-names/merged` and `container-reads`, have none.
 
 ## Acceptance criteria
 - [ ] Each row of the table that is extracted has the entry; one such file alone, without `eval` and `globalThis`, has none
@@ -80,3 +80,15 @@ None is false against Node, which gives 1. None of them was run in a page.
 - **Checks at f0136b989**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; `script-files`, `front-hygiene`, `counted-assumption-owner` and `builtin-facts-guard` pass (765 tests).
 - **Left for the rebase**: the row in the table of the families and its program (instruction 3), since c4b5ca66f does not hold that table (T-P6-311).
 - Whole suites: in the gate. This task cannot be `done` before T-P6-311 and T-P6-682.
+
+### 2026-12-30T12:11Z · obj-O9 · review, again: the rule is turned round
+- Head: a330c6da7 on `tsl/T-P6-687`, on c4b5ca66f. This entry replaces the rule, the price and "Not covered" of the entry before.
+- **Why**: the coordinator asked whether a program is accepted that writes a name of a script file by a way that was "not covered". 16 small programs were tried at f0136b989, with `document.defaultView`, `frames`, `top`, timers and intervals that get a text, `document.write` and `[].constructor.constructor` among them. All 16 were accepted, and only `document.defaultView!.eval(…)` had the entry. a16a6959638695214 found one more: `this` in a plain function of the script itself, whose code is sloppy.
+- **The rule now**: with two or more such files the entry always stands. With one it stands unless the source shows that no code of the program can reach its names. Harmless are: names that the program declares or imports; names of the language itself; a read of a member of `console`; a read of a name of the language from `globalThis`, `window`, `self` or `global`; `this` in a class or in a function of a module that is no arrow function. Every other name counts, so each name of a page and each that the program only declares. So does each member that the library of a page declares, taken by a name, a key or a pattern, whatever object it is taken from (`e.view`, `e.ownerDocument`), and each member of `any`: a16a6959638695214 found at 1ae639c91 that an event or an element comes in as a parameter. The search of T-P6-490 (`built-in-unshown.ts`) says where an object is written that the source does not show, and where code can be made of a text (`eval`, `Function`, a constructor that is taken out of a value); such a write by a member name that the file does not declare is harmless too.
+- **The note** says now "where code can change what they declare from another file or through the global object": the code can stand in the file itself.
+- **Rows**: 36 forms, each run in Node (1) and as scripts in one `node:vm` context (2). Names of a page (`document`, timers, `frames`) are small stand-ins in that context; no browser was used. Five rows of `this` in the file itself, in both runs. 20 rows with an object of the page that comes in as a parameter, run in the context alone. 9 rows where nothing shows that the use is harmless, and those where the source shows it.
+- **Not covered**: code that is no part of the project, other scripts of the page and packages, also where such code hands in a function, a class or an object with a setter that makes code of what it is given. The spec (EL-COMP-008) and `docs/getting-started.md` name that limit, with the advice `export {}`.
+- **Price**: 3 of 747 programs, TSIR alone, the same three. At 1ae639c91 there was a fourth, `container-reads`: `k["A"] = 90` counted, a literal key that the script does not declare.
+- **Mutants by hand**: 52, all killed.
+- **Checks at a330c6da7**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; 823 tests of `script-files`, `front-hygiene`, `counted-assumption-owner` and `builtin-facts-guard` pass.
+- Whole suites: in the gate.
