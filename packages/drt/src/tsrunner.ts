@@ -271,22 +271,22 @@ const toBig = BigInt
 if (workerData.watched.length > 0) {
   const { registerHooks, stripTypeScriptTypes } = require("node:module")
   const { fileURLToPath } = require("node:url")
-  const { readFileSync } = require("node:fs")
   const { compileFunction } = require("node:vm")
   const watched = new Set(workerData.watched)
   // \`require\` of a file without a stated form: Node compiles it as a CommonJS module, and runs it as an ES module where that fails. So does this.
   const formOf = (path, { format, source }) => {
     if (format === "module" || format === "module-typescript") return "asEs"
     if (format === "commonjs" || format === "commonjs-typescript") return undefined
+    if (source == null) return "maybeEs"
     let text
     try {
-      text = String(source instanceof ArrayBuffer ? Buffer.from(source) : ArrayBuffer.isView(source) ? Buffer.from(source.buffer, source.byteOffset, source.byteLength) : source ?? readFileSync(path))
+      text = typeof source === "string" ? source : new TextDecoder().decode(source)
       if (/\\.[cm]?tsx?$/.test(path)) text = stripTypeScriptTypes(text)
     } catch {
       return "maybeEs"
     }
     try {
-      compileFunction(text.replace(/^#!.*/, ""), ["exports", "require", "module", "__filename", "__dirname"])
+      compileFunction(text, ["exports", "require", "module", "__filename", "__dirname"])
       return undefined
     } catch {
       return "asEs"
