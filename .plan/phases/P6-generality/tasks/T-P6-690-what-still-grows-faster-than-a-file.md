@@ -22,6 +22,10 @@ touches:
   - "packages/translate/src/type-decls.ts"
   - "packages/translate/src/emission.ts"
   - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/module-state-doubt.test.ts"
+  - "packages/translate/test/initialiser-reach.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "packages/tsir/test/graph.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
