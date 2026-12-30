@@ -90,3 +90,21 @@ export class Named {
 }
 //@ ensures __result >= 1
 export function named(y: Named): number { return y.n }
+/** So many parameters that not every choice of arguments is tried. */
+export class Wide {
+  readonly a: number
+  readonly b: number
+  readonly c: number
+  readonly d: number
+  readonly e: number
+  private readonly kept: number = 7
+  constructor(a: number, b: number, c: number, d: number, e: number) {
+    this.a = a
+    this.b = b
+    this.c = c
+    this.d = d
+    this.e = e
+  }
+}
+//@ ensures __result >= 1
+export function wide(y: Wide): number { return y.a * 10 + y.e }

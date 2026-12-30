@@ -693,7 +693,7 @@ const isLike = (value, want) => {
   if (Array.isArray(value) !== Array.isArray(want) || (Array.isArray(want) && value.length !== want.length)) return false
   for (const Kind of [Map, Set]) {
     if (value instanceof Kind !== want instanceof Kind) return false
-    if (want instanceof Kind) return value.size === want.size && isLike([...value], [...want])
+    if (want instanceof Kind) return isLike([...value], [...want])
   }
   return [...new Set([...Object.keys(value), ...Object.keys(want)])].every((key) => isLike(value[key], want[key]))
 }

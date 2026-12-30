@@ -27,6 +27,7 @@ export class Kept {
   private readonly kept: number = 7
   constructor(n: number) { if (n < 0) throw new RangeError("low"); this.n = n }
   static of(n: number): Kept { return new Kept(n) }
+  static text(n: number): string { return String(n) }
   sum(): number { return this.n + this.kept }
 }
 export class Holder { readonly inner: Kept; readonly more: number[]; constructor(inner: Kept, ...more: number[]) { this.inner = inner; this.more = more } }

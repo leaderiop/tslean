@@ -1390,6 +1390,8 @@ describe("objects that a call makes (T-P6-648)", () => {
     expect(await find(calls, { n: 2, kept: 0 })).toMatchObject({ at: 2, exact: false, value: { n: 2, kept: 7 } })
     expect(await find(calls, { n: 9, kept: 0 })).toMatchObject({ at: 1, exact: false })
     expect(await find([make("Kept.constructor", -1), make("sort", { n: 1, kept: 1 })], { n: 2, kept: 7 })).toBeUndefined()
+    // What is no object is none of them, also when nothing better comes.
+    expect(await find([make("Kept.text", 2)], { n: 2, kept: 7 })).toBeUndefined()
     expect(await find([], {})).toBeUndefined()
     expect(await find([make("forever")], {}, { timeoutMs: scaled(100) })).toBeUndefined()
   })

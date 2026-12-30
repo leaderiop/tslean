@@ -146,7 +146,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
     }
     return { replay, close: () => target.close() }
   }
-  const ALL = new Map([["src/money.ts", new Set(["Money.constructor"])], ["src/input.ts", new Set(["V.constructor", "Closed.of"])], ["src/opaque.ts", new Set(["Low.constructor", "High.constructor", "Pair.constructor", "Shut.of"])]])
+  const ALL = new Map([["src/money.ts", new Set(["Money.constructor"])], ["src/input.ts", new Set(["V.constructor", "Closed.of"])], ["src/opaque.ts", new Set(["Low.constructor", "High.constructor", "Pair.constructor", "Wide.constructor", "Shut.of"])]])
 
   it("neither side runs where nothing says who makes it, and the second parameter is looked at too", async () => {
     const { replay, close } = await targetOf({ oracle: () => { throw new Error("asked") } })
@@ -159,7 +159,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
   })
 
   it("a class of another module, an option and a union; the nearest object says that it stands in for the one of the model (T-P6-648)", async () => {
-    const { replay, close } = await targetOf({ callableMembers: ALL, classTypes: new Set(["src/money.ts#Money", "src/input.ts#V", "src/opaque.ts#Low", "src/opaque.ts#Pair"].map((id) => `t:${id}`)) })
+    const { replay, close } = await targetOf({ callableMembers: ALL, classTypes: new Set(["src/money.ts#Money", "src/input.ts#V", "src/opaque.ts#Low", "src/opaque.ts#Pair", "src/opaque.ts#Wide"].map((id) => `t:${id}`)) })
     try {
       expect(await replay("input", "imported", [{ n: 3 }])).toMatchObject({ ts: { k: "returned", value: 3 }, made: [{ at: "y", call: "new Money(3)", from: { Money: "src/money.ts" } }] })
       expect((await replay("input", "imported", [{ n: 3 }])).near).toBeUndefined()
@@ -170,6 +170,10 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
       const both = await replay("opaque", "pair", [{ left: { n: 1, kept: 7 }, right: { n: 2, kept: 7 }, kept: 7 }])
       expect(both).toMatchObject({ ts: { value: 2 }, made: [{ at: "y", call: "new Pair(new Low(1), new Low(2))", from: { Low: "src/opaque.ts", Pair: "src/opaque.ts" } }] })
       expect(both.near).toBeUndefined()
+      // The field with the name of the parameter is tried first: not every choice of five arguments is.
+      const wide = await replay("opaque", "wide", [{ a: 11, b: 12, c: 13, d: 14, e: 15, kept: 7 }])
+      expect(wide).toMatchObject({ ts: { value: 125 }, made: [{ at: "y", call: "new Wide(11, 12, 13, 14, 15)" }] })
+      expect(wide.near).toBeUndefined()
     } finally {
       close()
     }
