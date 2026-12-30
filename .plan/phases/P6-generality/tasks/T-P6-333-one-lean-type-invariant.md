@@ -3,7 +3,7 @@ id: T-P6-333
 title: "An invariant test: one TypeScript type has one Lean type in the whole project (D8)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T14:34Z
 size: M
@@ -94,3 +94,14 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 - Regenerated artifacts: 1 recording, of the fixture.
 - Open: nothing new.
 - Next: review.
+
+### 2026-12-30T15:49Z · obj-O1-rev-262 · review → done
+- **Did:** read the test, its fixture and the change after my first review, approved. The task is a test alone; no source, corpus, proof or spec changes.
+- **My condition is met.** At 2a4e85d3b the test was green over one real kind of two Lean types for one TypeScript type: a record that leaves its constants out, and the same type declared by a name. It compares them now and lists them apart, pinned: 9 in the corpus, 2 in the fixture, 0 in the libraries.
+- **Does it miss a type?** At 2a4e85d3b every structure and inductive type in the generated files belonged to a declaration that the test looks at (fixture 18, corpus 108, std-semver 15, compare-versions 3, tempo 43). I listed each pair of Lean types of one kind with the same names that it calls different (9, 5, 2, 0, 1): by the parts that differ, all are different types.
+- **One type written in two modules** that do not import each other is seen: a program of my own, at 2a4e85d3b, 57 pairs, no copy.
+- **From 128 to 66 pairs in the corpus:** the author's reading holds. In each of the 62 pairs the two records leave out other constants, or one leaves out none (`{}` against a record with a tag alone). None is lost for another reason, and none is new. The same for the 11 of std-semver and the 1 of tempo.
+- **Run by me on 4a0930950:** the test and seven neighbouring files (`recorded-tsir*`, `record-tsir`, `stress-lane`, `translate-front-free-guard`, `source-rows-guard`), 185 of 185; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Hand mutants:** none by me. The author's four were run on the first form of the test.
+- **Not run:** `pnpm check`, the unsound and the false-theorems suite. Whole suites: in the gate.
+- **Lands with T-P6-458 or after it.** Valid for 4a0930950, and a move of it whose range-diff shows only "=".
