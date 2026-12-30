@@ -321,7 +321,7 @@ describe("a type that lies (T-P6-560)", () => {
     expect(believed.map(({ note }) => WHERE.exec(note)?.[1])).toEqual(["a.ts:3"])
   })
   // (Object or the global object is out of sight there, so T-P6-490 refuses what uses a built-in.)
-  const OUT_OF_SIGHT: readonly string[] = ["a member of Object under a computed name", "Object that is handed on", "globalThis that is handed on", "a descriptor"]
+  const OUT_OF_SIGHT: readonly string[] = ["a member of Object under a computed name", "Object that is handed on", "globalThis that is handed on", "a descriptor", "a computed name taken out of Object", "the same with a type that lies"]
   it.each(Object.entries(MAKERS))("a text that has its own replace, by %s: an assumption names the call", async (by, text) => {
     const { node: [before, after], read, believed } = await judged(`${OWN_REPLACE}${text}\nexport const go = (): void => { f(make() as string) }`)
     expect(after).not.toBe(before)
