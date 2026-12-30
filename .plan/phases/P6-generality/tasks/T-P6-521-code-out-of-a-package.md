@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/visible-calls.ts"
   - "packages/front/src/lower/unread-code.ts"
+  - "packages/front/src/lower/node-global-members.ts"
+  - "packages/front/src/compiler-options.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/node-modules.ts"
   - "packages/front/src/lower/node-exports.ts"
@@ -24,7 +26,10 @@ touches:
   - "packages/front/test/values-of-a-package.test.ts"
   - "packages/front/test/node-modules-that-run-code.test.ts"
   - "packages/cli/test/function-input-register.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-unread-code/"
   - "packages/translate/test/recorded/"
+  - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
   - "docs/getting-started.md"
@@ -253,3 +258,5 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 2. Point 4 above stays in force by a second assumption, `a:unread-code.debugger`, on EVERY claim of a program that runs code that nobody read: this code does not use the debugger of the host. None of the nine `a:realm.<n>` and not `a:files.1` says this. Its row: a package with a session of `node:inspector` makes `(n) => n + 1` answer 42 for 1 on Node 26.13.0.
 3. Point 9, a JavaScript file behind a declaration of the project, is named by the assumption. The refusal is T-P6-673.
 4. The six configurations of our own packages do not load, with or without this task: `tsc` refuses each of them alone, for the hand-written declarations of Node are spread over the packages and the repository has no `@types/node`. T-P6-674. Our own code is measured here with the configuration `packages/zz-price` above.
+5. The rule is turned round: an import that stays in the JavaScript, a name and a member of an object of the host are code that nobody read unless they are shown to be harmless. Counted again with all parts: `a:unread-code` in 49 programs and on 817 of 20,977 declarations, `a:unread-code.debugger` in 115 programs with 5429 declarations, and no program newly refused (5677 refusals before and after).
+6. The sources of `cli` and `drt` give 559 extracted declarations, 555 before. The 25 constants that were lost there are still refused: `process` is handed on, `globalThis` is held under another type, and listeners are given to it (T-P6-559).
