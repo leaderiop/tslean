@@ -245,3 +245,92 @@ const refusingNumber = (n: number): number => {
   if (n > 3) throw { code: n }
   return n
 }
+// Nothing here meets a field, so the record stays the error type of all of it, the closures too.
+const refusingAlone = (n: number): F => {
+  if (n > 3) throw { code: n }
+  return () => refusingNumber(n)
+}
+const takesClosure = (f: F): number => {
+  const n = f()
+  return refusingNumber(n)
+}
+const alone = (n: number): number => {
+  try {
+    const f = refusingAlone(n)
+    return f() + refusingNumber(n) + takesClosure(refusingAlone(n))
+  } catch {
+    return -1
+  }
+}
+// ---- what the block of a field calls beside it throws a record too
+export interface Refusal { readonly _tag: "Refusal"; readonly n: number }
+const refusal = (n: number): Refusal => ({ _tag: "Refusal", n })
+const checked = (n: number): number => {
+  if (n > 3) throw refusal(n)
+  return n
+}
+const checkedMaker = (n: number): F => {
+  if (n > 4) throw refusal(n)
+  return () => checked(n)
+}
+const checkedOne = (n: number): One => {
+  if (n > 3) throw refusal(n)
+  return { get: () => n }
+}
+const checkedCall = (f: F): number => {
+  const n = f()
+  if (n > 1) throw refusal(n)
+  return n
+}
+export const makeChecked = (n: number): One => ({ get: checkedMaker(checked(n)) })
+export const checkedRead = (n: number): number => read(makeChecked(n))
+export const besideACall = (n: number): number => {
+  try {
+    const f = checkedMaker(n)
+    return f() + checked(n)
+  } catch {
+    return -1
+  }
+}
+export const inAnArgument = (n: number): number => {
+  try {
+    return checkedCall(checkedMaker(n))
+  } catch {
+    return -1
+  }
+}
+export const afterACall = (n: number): F => {
+  const k = checked(n)
+  return () => k
+}
+export const checkedOneRead = (n: number): number => read(checkedOne(n))
+export const checkedElements = (n: number): readonly One[] => [{ get: later(n) }, checkedOne(n)]
+// ---- the function in the field throws the record itself
+const checkedNine = (): number => checked(9)
+export interface Step { readonly at: (n: number) => number }
+const readStep = (s: Step, n: number): number => {
+  const at = s.at
+  return at(n)
+}
+export const makeCheckedLambda = (n: number): One => ({ get: () => checked(n) })
+export const makeCheckedName = (): Step => ({ at: checked })
+export const makeCheckedCaught = (n: number): One => ({
+  get: () => {
+    try {
+      if (n > 1) throw refusal(n)
+      return n
+    } catch {
+      return -1
+    }
+  },
+})
+export const checkedInField = (n: number): number => read(makeCheckedLambda(n)) + readStep(makeCheckedName(), n) + read(makeCheckedCaught(n))
+export const checkedConstant: One = { get: checkedNine }
+export const checkedConstantRead = (n: number): number => (n > 1 ? read(checkedConstant) : n)
+// ---- and so has what calls it, and what that calls
+const second = (n: number): number => {
+  if (n > 4) throw refusal(n)
+  return n
+}
+export const bothChecks = (n: number): number => checked(n) + second(n)
+export const secondAlone = (n: number): number => second(n) + 1

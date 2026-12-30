@@ -10,6 +10,7 @@
  * `--jobs <n>` sets how many Lean processes run (default 4, or 2 at a low `CPUWeight`). It runs each night (`nightly.yml`), not before a landing.
  * Exit 1 when Lean refuses a program that `REFUSED` does not name, or another number of those it names, or when a program ends the translator.
  */
+import "./lib/memory-limit.mjs"
 import { spawnSync } from "node:child_process"
 import { globSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"

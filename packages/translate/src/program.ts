@@ -378,10 +378,13 @@ const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
     (node.k === "array" && Array.isArray(node.items) && node.items.length === 0 && mentionsFunction(node.type as TsirType, types)),
   ) !== undefined
 
-/** A function that throws a declared type and gives a function: the one it gives would have that error type too, and no place takes it but
- * a block that throws the same. Such a declaration has the error type of a record's field, which every place converts to (T-P6-722). */
-const givesFunctionAndThrowsDeclared = (decl: Declaration, types: TypeDecls): boolean =>
-  "params" in decl && decl.throws !== null && decl.throws.k === "ref" && mentionsFunction(decl.result, types)
+/** Does a function in `value` throw a declared record: by a `throw` of its own, or by a module function that it calls or names? */
+const throwsRecord = (value: unknown, reachesRecord: ReadonlySet<string>): boolean =>
+  findNode(value, (node) =>
+    (node.k === "call" && reachesRecord.has(String(node.callee))) ||
+    (node.k === "var" && reachesRecord.has(String(node.ref))) ||
+    (node.k === "throw" && (node.value as TsirExpr).type.k === "ref"),
+  ) !== undefined
 
 /** Does the declaration meet the `TsLean.TslValue` error type of a record shape's function-typed field (T-OUT-11)? A
  * record shape is a plain `structure` with no `ε`, so such a field is `_ → JsResult TslValue _`, and a function whose own
@@ -389,14 +392,15 @@ const givesFunctionAndThrowsDeclared = (decl: Declaration, types: TypeDecls): bo
  *  - it READS a value that mentions a function type out of a record field (`o.g`, `o.h.g`, `o.gs`), then applies it,
  *    passes it on or returns it;
  *  - it WRITES one: a record literal (`{ g: f }`, `{ ...o, g: f }`) whose function-typed field is given a function typed
- *    under `ε` (a parameter or local of a function type, what a call gives, or a lambda that calls one).
+ *    under `ε` (a parameter or local of a function type, what a call gives, or a lambda that calls one), or one that throws a declared
+ *    record ({@link throwsRecord}).
  * A module function or a lambda that closes over no such function instantiates `ε` at the field and stays generic. */
-const meetsFunctionField = (contents: Contents, types: TypeDecls): boolean =>
+const meetsFunctionField = (contents: Contents, types: TypeDecls, reachesRecord: ReadonlySet<string>): boolean =>
   contents.fieldNodes.some((node) =>
     (node.k === "field" && typeof node.name === "string" && "obj" in node && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
     (Array.isArray(node.fields) && (node.fields as readonly unknown[]).some((field) => {
       const value = (field as { readonly value?: { readonly type?: TsirType } } | null)?.value
-      return value?.type !== undefined && mentionsFunction(value.type, types) && carriesLocalFunction(value, types)
+      return value?.type !== undefined && mentionsFunction(value.type, types) && (carriesLocalFunction(value, types) || throwsRecord(value, reachesRecord))
     })),
   )
 
@@ -457,10 +461,18 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
   // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
   const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
-  const meetingField = sorted.flatMap((m) => [...m.functions, ...m.constants].filter((decl) => meetsFunctionField(contentsOfDeclaration(decl, m.path), types) || givesFunctionAndThrowsDeclared(decl, types)))
   const declarationIds = everyDeclaration.map((decl) => decl.id as string)
   const closeOver = (seed: Set<string>): Set<string> => addReaching(seed, declarationIds, callsAndReads)
+  // One that throws a declared record has that record as its error type, and Lean converts no error at a call. So what a declaration with
+  // the field's error type calls or names has it too, and what calls or names that (T-P6-722).
+  const reachesRecord = closeOver(new Set(everyDeclaration.filter((decl) => "params" in decl && decl.throws?.k === "ref").map((decl) => decl.id as string)))
+  const meetingField = sorted.flatMap((m) => [...m.functions, ...m.constants].filter((decl) => meetsFunctionField(contentsOfDeclaration(decl, m.path), types, reachesRecord)))
   const fieldFixed = closeOver(new Set(meetingField.map((decl) => decl.id as string)))
+  for (let added = [...fieldFixed]; added.length > 0; ) {
+    const met = added.flatMap(callsAndReads).filter((id) => reachesRecord.has(id) && !fieldFixed.has(id))
+    added = [...closeOver(new Set(met))].filter((id) => !fieldFixed.has(id))
+    for (const id of added) fieldFixed.add(id)
+  }
   // A constant throws nothing itself: a function written in it does.
   const throwingConstants = everyDeclaration.filter((decl) => !("params" in decl) && thrownInside(decl).length > 0).map((decl) => decl.id as string)
   const fixed = closeOver(new Set([...throwers, ...fieldFixed, ...throwingConstants]))
