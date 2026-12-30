@@ -3,7 +3,7 @@ id: T-P6-732
 title: "A variable that has no value yet is undefined, and the model says null"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T21:03Z
 size: M
@@ -78,3 +78,12 @@ Node gives 7, 8, 7, 8 for `n` = 1, 0, 2, -3, the model 7 each time. `emitStmt` s
 - **PROTOCOL §7 at 5b27aa731:** `static-steps`, `source-readers` (`--front first`), `source-rows`, `guards` (`--front whole`) and `check-gate-readers.mjs --any --since 0` 0. tsc 0, 579 recordings and the goldens unchanged, 586 of 586 tests in 26 files.
 - **Rows on the old translator** (sources of 8b5bb4280): 4 of the 5 tests are red; the fifth says only what Node gives.
 - Spec: the rows of `TSL-E508` and `TSL-E512`, CCR-EL-732. Whole suites: in the gate. Flakes: none.
+
+### 2026-12-30T22:06Z · obj-O1-rev-262 · review → done
+- **Did:** read the change, approved. `undefinedAt` is the one place that says what `undefined` is at a type; a type whose only nil is `null` has none, so nothing starts at, returns or passes `null` for it any more.
+- **The proof that a write comes first** (`definitelyAssigned`, `pathsOf`), asked against a walk over every path of 300,000 random statement trees (`if`, `switch` with and without a `default`, `try` with a handler and a `finally`, loops, `break`, `continue`, `return`, `throw`; each statement may throw). 92,540 have a path that reads first, and none of them is accepted; 107,676 are accepted. 24,955 are refused though no path reads first, which is safe.
+- **Control:** three faults planted in the proof are found, each with wrong acceptances: a `switch` without a `default` taken as whole (86 of 40,000), the handler not taken as a path (628), the `finally` not asked (560). A fourth, the breaks of a `switch` left in, is caught by the guard after it and only refuses more. The first form of this check used a weak generator and missed the first fault; its numbers do not count.
+- **Not in that check:** closures, labels and loops with an own `let`. A local that a closure, a loop or a compound assignment names before the write is refused by the default of `pathsOf`, which I read.
+- **By the author, not repeated:** the census of 21,344 programs, 1358 false before and 0 after, on 33ff3dd22; the price, 0 of 771 programs; 25 mutants, 22 killed and three equal in meaning, which I read.
+- **Run by me** on 5b27aa731 with the task file of main: `unassigned-local` (with Lean), `mutation-stmt-pure` and `stmt`, 60 of 60; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
