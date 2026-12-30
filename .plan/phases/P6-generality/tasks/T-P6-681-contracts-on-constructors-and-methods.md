@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-678]
 human_gate: null
 touches:
+  - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/front/test/specs-wiring.test.ts"
   - "packages/front/test/same-node-guard.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
