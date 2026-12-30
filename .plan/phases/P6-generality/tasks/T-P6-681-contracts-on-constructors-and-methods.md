@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-678]
 human_gate: null
 touches:
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/src/annotation-places.ts"
   - "packages/front/src/comments.ts"
   - "packages/front/src/specs.ts"
@@ -62,7 +63,7 @@ The front end says `TSL-E261` ("no declaration follows") for it: `annotatedFunct
 5. `TSL-E261` stays for a block above a member that is not in the program.
 
 ## Acceptance criteria
-- [ ] The rows of 1, in the front end, in the Lean text and in `analyze`
+- [ ] The rows of 1, in the front end and in `analyze` (corrected 2026-12-30 by obj-O6: the Lean text has the contract of no function, so there is nothing of a member's to show there; only `analyze` reads `specs` for a claim)
 - [ ] With `requires n >= 1` a false claim is REFUTED by an object that a permitted call makes, and by no other
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
