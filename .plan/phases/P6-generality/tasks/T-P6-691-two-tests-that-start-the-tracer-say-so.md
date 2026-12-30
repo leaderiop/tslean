@@ -3,7 +3,7 @@ id: T-P6-691
 title: "Two test files that start the tracer say so, and are no longer red alone in each check"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:10Z
 size: S
@@ -60,3 +60,12 @@ Seen in the checks of main at 5447ffa53 and ac255a029 (2026-12-30). Every other 
 - `node scripts/test-record.mjs run` over these three, the new file and `test-reuse-commands`: 5 of 5 green alone, 0 in vitest; in the next run 5 of 5 reused.
 - Acceptance on d46f22200: the touched test files, `declared-inputs`, `source-rows-guard` and `gate-table`, 220 of 220. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` green. Not run: the whole suites, `pnpm check` (PROTOCOL §9.2).
 - Probes: `shadow-extractions` undeclared, its list turned into a waiver, helpers of tests not followed: all red.
+
+### 2026-12-30T11:43Z · obj-O1-rev-262 · review → done (head 21e916e0d, one branch for T-P6-689 and T-P6-691)
+- **Did:** read the whole change and approved it.
+- **The waiver of `noted-extractions`** ("lists the processes of the machine") holds. `tests/support/run-command.mjs` alone lists them, and only after a command that did not end by itself. One row does that on purpose, and it drops the error that would name how many processes were ended. The waiver is for the whole file, as for `hand-mutants`: a later row that lists processes for its answer would not be seen.
+- **Rule (h):** I searched all test files more widely, for every call or name of the tracer's tools, also through helpers. Each file that calls the tracer is declared with `reads`. The rule does not see a tracer started by a command or by `import()`; `load-flakes` and `memory-scope` start commands of these tools and are declared already.
+- **Run by me on 21e916e0d:** `test-record.mjs run` over `noted-extractions`, `noted-extractions-traced`, `shadow-extractions`, `test-reuse-commands` and `vitest-projects`: 5 of 5 green alone, 0 in vitest, 87 tests. `declared-inputs`, `gate-readers` and `tests-of-packages`: 70 of 70. `static-steps`, `guards`, `source-readers`, `source-rows`: green.
+- **By the author, not repeated by me:** that the next run reuses all five; `test-lists` and `documents`; the hand mutants. None by me.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** 21e916e0d, and a move of it whose range-diff shows only "=".

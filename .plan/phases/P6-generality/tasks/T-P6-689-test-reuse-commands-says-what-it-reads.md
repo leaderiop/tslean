@@ -3,7 +3,7 @@ id: T-P6-689
 title: "test-reuse-commands.test.ts has a key again: its list names the script that it starts"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:10Z
 size: S
@@ -52,3 +52,11 @@ To name the script alone is not enough. It imports `scripts/check-gate-readers.m
 - `node scripts/test-record.mjs run`: green alone (70 s; 143 s beside more load), and reused in the next run.
 - Acceptance on d46f22200: the touched test files, `declared-inputs`, `source-rows-guard` and `gate-table`, 220 of 220. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` green. Not run: the whole suites, `pnpm check` (PROTOCOL §9.2).
 - Probe: another text for the constant is red in `gate-readers.test.ts`.
+
+### 2026-12-30T11:43Z · obj-O1-rev-262 · review → done (head 21e916e0d, one branch for T-P6-689 and T-P6-691)
+- **Did:** read the whole change and approved it. `check-gate-readers.mjs` now imports from `tests-of-packages.mjs` and not the other way round, so what `test-reuse-commands` starts no longer loads the table of the gate.
+- **Deviation accepted:** the constant is not in `test-record.mjs`, since a change of that file ends every record. The text stands in both files, and `gate-readers.test.ts` is red when they differ (the author's probe).
+- **Run by me on 21e916e0d:** `test-record.mjs run` over `noted-extractions`, `noted-extractions-traced`, `shadow-extractions`, `test-reuse-commands` and `vitest-projects`: 5 of 5 green alone, 0 in vitest, 87 tests. `declared-inputs`, `gate-readers` and `tests-of-packages`: 70 of 70. `static-steps`, `guards`, `source-readers`, `source-rows`: green.
+- **By the author, not repeated by me:** that the next run reuses all five; `test-lists` and `documents`; the hand mutants. None by me.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Valid for:** 21e916e0d, and a move of it whose range-diff shows only "=".
