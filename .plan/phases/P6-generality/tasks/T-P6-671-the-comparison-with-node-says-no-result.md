@@ -3,7 +3,7 @@ id: T-P6-671
 title: "A TypeScript server that ends under the comparison with Node stops the generality census"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T23:40Z
 size: S
@@ -56,3 +56,14 @@ When the TypeScript server ends early under `scripts/tsl-census-against-node.mjs
 - Deviations: none
 - Open: T-P6-684 changes `tsl-census-generality.mjs` and `worker-result.test.ts` too, in other lines
 - Next: review by obj-O1-rev-430
+
+### 2026-12-30T03:04Z · obj-O1-rev-430 · review → done (head fd982b3e8)
+- **Did:** read the change against `requireResult`, `requireEnded` and `NoResult`; followed the comparison from `compareProjectWithNode` to the census. The extraction of the CLI throws `NoResult` when the TypeScript server ended, the script gives its own exit code for that, for a zone's run that ended so and for one that a signal ended, and `compareLibrary` stops the census before a file is written.
+- **Acceptance:** a row for each of the two places and for a killed zone; the census row "compared with Node" writes no file; the rows "any other error" end with 1. Whole suites: in the gate.
+- **Tree:** fd982b3e8 on main 5447ffa53, code in 9097b9e8b. Clean after the run.
+- **Commands:** `vitest run` over `worker-result`, `census-generality` and `census-against-node`: 3 files, 83 passed.
+- **By the author, not repeated by me:** three mutants by hand, each red in the rows meant for it; `check-test-types`; static steps.
+- **Not run by me:** the real census, with a server that is really ended (the rows use stand-ins); static steps; `pnpm check`.
+- **Limits:** three other children of the comparison still end the script with 1 when a signal or the memory ends them, so the page says "not compared": `tsc` in `emitJavaScript`, the programs of `ownCalls`, and the build of the oracle. Main has the same and this change makes none of it worse. The census goes on there; what it does with such a row was not looked at here.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** fd982b3e8, and a move of it whose range-diff shows only "=".
