@@ -815,8 +815,8 @@ tab, line feed, carriage return and space only; a string's units from `0x20` up 
 `-? (0 | [1-9][0-9]*) (.[0-9]+)? ([eE][+-]?[0-9]+)?`. A text that is not a JSON text throws
 the `SyntaxError` (the `thrown` channel; under the opaque thrown type the value
 `TsLean.Json.syntaxError`), which the program may catch (a known thrown type: the catch
-policy of `TSL-E239` admits it); the DRT keeps a JavaScript `Error` apart from every model
-value, so an uncaught one is a divergence, never a pass. A number's value is decided by the
+policy of `TSL-E239` admits it). The message is the engine's text and has no model: an uncaught
+one is outside the model for the DRT, `error-message` (EL-COMP-009 §8.1), never a pass. A number's value is decided by the
 number rows of EL-COMP-006, never by its mathematical value alone: a token whose exact value
 is a safe integer is that `int` (both zeros are `int 0`); an exact integer beyond the safe
 range fails `unsafeNumber` (`JSON.parse("9007199254740993")` is `9007199254740992`, and

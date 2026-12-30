@@ -440,9 +440,11 @@ def members (fuel : Nat) (acc : List (JsString × Unknown)) (lossy : Option Mode
 end
 
 /-- The value `parse` throws for a text that is not JSON under an opaque thrown type (the translator's error type
-`TsLean.TslValue`): it stands for the `SyntaxError`. The DRT keeps a JavaScript `Error` apart from every Lean value, so
-a thrown `SyntaxError` is compared only where the program catches it. -/
-def syntaxError : TslValue := .str (JsString.ofString "SyntaxError")
+`TsLean.TslValue`): the `SyntaxError` without its message, which is the text of the engine and has no model. No translated
+program throws a value of this form, so whoever compares the throw with Node's can tell that only the message is not known,
+and does not take it for the text `"SyntaxError"`, which a program can throw (EL-COMP-009 §8.1, T-P6-644). -/
+def syntaxError : TslValue :=
+  .variant "TsLean.JsError.withoutMessage" (.recV [("name", .str (JsString.ofString "SyntaxError"))])
 
 /-- `JSON.parse(s)` (ECMA-262 §25.5.1, no reviver): the value the JSON text `s` denotes, a `SyntaxError` (`err`, the
 `thrown` channel) when `s` is not a JSON text, a model failure where a number of a JSON text leaves the model (see

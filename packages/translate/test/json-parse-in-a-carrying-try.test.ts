@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
-import { ENDS, scalarTerm, thrownTest } from "./support/value-printer.ts"
+import { ENDS, scalarTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -20,8 +20,8 @@ const INPUTS = ["4", "{", "", "2"]
 
 type Js = (s: string) => number | string
 
-/** The model has one value for each `SyntaxError` of `JSON.parse`: `TsLean.Json.syntaxError`, this text. */
-const SYNTAX_ERROR = thrownTest("SyntaxError", null)
+/** The model has one value for each `SyntaxError` of `JSON.parse`, without its message. */
+const SYNTAX_ERROR = "(TsLean.TslValue.toJson e).compress == (TsLean.TslValue.toJson TsLean.Json.syntaxError).compress"
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly js: Readonly<Record<string, Js>>; readonly text: string }> {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)

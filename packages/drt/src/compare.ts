@@ -395,10 +395,14 @@ export type OutsideReason =
   | "crash"
   | "node-stack"
   | "lean-depth"
+  | typeof ERROR_MESSAGE
   | typeof CLOCK_READ
 
 /** The outside reason of a case whose run in Node read the host clock (H-18, T-P6-60): the path is PROVEN-only. */
 export const CLOCK_READ = "clock-read"
+
+/** The outside reason of a case in which both sides throw the same kind of error, and the model has no message for it (T-P6-644). */
+export const ERROR_MESSAGE = "error-message"
 
 /** The kind of a real mismatch: the Node/Lean outcome pair, or a Node-side
  * observation the model has no counterpart for. Shrinking preserves it. */
@@ -503,15 +507,25 @@ function errorRecordOf(v: TslValue): { readonly name: TslValue; readonly message
   return { name, message }
 }
 
+/** The name of an error that the model has without its message: `TsLean.Json.syntaxError`, a form that no program throws. */
+function errorWithoutMessage(v: TslValue): string | null {
+  if (v.k !== "variant" || v.tag !== "TsLean.JsError.withoutMessage" || v.value.k !== "rec") return null
+  const [field, ...more] = v.value.fields
+  return field !== undefined && more.length === 0 && field[0] === "name" && field[1].k === "str" ? field[1].value : null
+}
+
 /** A Node `Error` against a Lean thrown value (T-P6-43): the case agrees when the error is one the model builds, the
  * declaration throws the error record (its thrown type is `ERROR_VALUE_TYPE`, or opaque) and both `name` and `message`
  * are equal by UTF-16 code unit; everything else is an `error/throw` divergence naming both sides. An agreeing pair is
- * then held to the post-state and to the Node-side observations, exactly like two agreeing throws. */
+ * then held to the post-state and to the Node-side observations, exactly like two agreeing throws. Where
+ * the model has the error without its message, all else is asked as well, and the case is outside: no agreement (T-P6-644). */
 function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean: Extract<LeanAnswer, { readonly k: "throw" }>, sig: CompareSignature, types: TypeTable): Verdict {
   const diverge = (why: string): Verdict => ({ bucket: "divergence", kind: "error/throw", detail: `Node threw ${errorText(node.error)}; Lean threw ${show(lean.value)} (${why})` })
   if (!modelledError(node.error)) return diverge(`the model builds no ${node.error.ctor}: only Error, the six NativeErrors and their subclasses that add nothing to the instance`)
   if (sig.throws === null || (sig.throws !== "opaque" && !isErrorValueType(sig.throws))) return diverge("the declaration does not throw the error record")
-  const record = errorRecordOf(lean.value)
+  const unsaid = errorWithoutMessage(lean.value)
+  if (unsaid !== null && node.error.ctor !== unsaid) return diverge(`the model throws a ${unsaid}`)
+  const record = unsaid === null ? errorRecordOf(lean.value) : { name: { k: "str", value: unsaid } as const, message: { k: "str", value: node.error.message } as const }
   if (record === null) return diverge("the Lean value is not the error record { name, message }")
   const name = compareValues({ k: "str", value: node.error.name }, record.name, null, types)
   if (name !== null) return diverge(`name ${name.replace(/^\$: /, "")}`)
@@ -520,7 +534,7 @@ function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean
   const post = comparePost(node, lean, sig, types)
   if (post !== null) return post
   if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }
-  return { bucket: "agree", outcome: "throw", ...leftOut(node) }
+  return unsaid === null ? { bucket: "agree", outcome: "throw", ...leftOut(node) } : { bucket: "outside", reason: ERROR_MESSAGE }
 }
 
 const leftOut = (node: { readonly dropped?: readonly string[] }): { readonly dropped?: true } => (node.dropped === undefined ? {} : { dropped: true })

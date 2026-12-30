@@ -27,6 +27,7 @@ describe("leanComparisonLines", () => {
     ["refused by the translator", skipped("no oracle entry: TSL-E500 x"), /no oracle entry: TSL-E500 x\. The function has no Lean/],
     ["an argument without a form", skipped("argument u ($): `bigint` has no form"), /cannot be sent to Lean/],
     ["any other reason", skipped("the replay did not run"), /the replay did not run\. See the row/],
+    ["an error without its message", { k: "outside", reason: "error-message" }, /does not have its message\. Catch the error in the function/],
     ["a dead program", { k: "outside", reason: "crash" }, /started and died/],
     ["no answer in time", { k: "outside", reason: "div?" }, /no answer in time/],
     ["Node's stack", { k: "outside", reason: "node-stack" }, /Node ran out of its call stack/],

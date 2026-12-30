@@ -672,6 +672,18 @@ its instances not exported, listed as not run like any such declaration.
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
 | `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export), or gave up a call or a settle whose worker was not seen to use its budget (§8.5); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
 
+**An error without its message (T-P6-644).** `JSON.parse` throws a `SyntaxError`
+whose message is the engine's own text. The model says which error it is and
+not the message: the oracle answers
+`{"throw": {"variant": ["TsLean.JsError.withoutMessage", {"rec": [["name", "SyntaxError"]]}]}}`,
+a value that no translated program throws. Where Node throws an `Error` whose
+constructor and `name` are that name, the post-state and the Node-side
+observations (§8.3) are compared as for any throw, and a case in which they agree is
+`outside` with the reason `error-message`: no agreement, and no difference.
+Any other error, a thrown value or a returned one stays a divergence. The
+reason is held by the outside pin (§8.6). A program that throws the text
+`"SyntaxError"` itself is compared like any other.
+
 **Clock reads (H-18, T-P6-60).** A declaration whose run can read the host clock
 (`new Date()`, `Date.now()`; EL-COMP-007 §10) has `readsClock` in its oracle
 entry. The oracle runs it with one fixed clock (`TsLean.JsDate.Clock.epoch`),

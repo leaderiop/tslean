@@ -275,6 +275,39 @@ describe("runDrt: Node-thrown errors against the Lean error record (T-P6-43)", (
   }, 120000)
 })
 
+describe("classify: an error that the model has without its message (T-P6-644)", () => {
+  const unsaid = (name: unknown = "SyntaxError", tag = "TsLean.JsError.withoutMessage", more: readonly unknown[] = []): unknown => ({ variant: [tag, { rec: [["name", name], ...more] }] })
+  const syntaxError = { ctor: "SyntaxError", name: "SyntaxError", message: "Unexpected token" }
+  const sig: CompareSignature = { ...SIG, throws: "opaque" }
+
+  it("the same error is outside the model, and not agreed", () => {
+    expect(verdict(nodeError(syntaxError), leanThrow(unsaid()), sig)).toEqual({ bucket: "outside", reason: "error-message" })
+    expect(verdict(nodeError({ ...syntaxError, message: "" }), leanThrow(unsaid()), sig)).toEqual({ bucket: "outside", reason: "error-message" })
+  })
+
+  it("another error, another name, a value and a return stay a difference", () => {
+    const others: readonly JsErrorInfo[] = [typeError("m"), { ctor: "RangeError", name: "RangeError", message: "SyntaxError" }, { ...syntaxError, name: "Mine" }, { ...syntaxError, ctor: "Mine" }]
+    for (const error of others) expect(label(nodeError(error), leanThrow(unsaid()), sig), JSON.stringify(error)).toBe("divergence:error/throw")
+    expect(detail(nodeError(typeError("m")), leanThrow(unsaid()), sig)).toContain("the model throws a SyntaxError")
+    expect(label({ k: "throw", value: v("SyntaxError"), post: [], violations: [] }, leanThrow(unsaid()), sig)).toBe("divergence:throw/throw")
+    expect(label({ k: "ok", value: v({ int: "1" }), post: [], violations: [] }, leanThrow(unsaid()), sig)).toBe("divergence:ok/throw")
+    expect(label(nodeError(syntaxError), { k: "ok", value: v({ int: "1" }) }, sig)).toBe("divergence:error/ok")
+  })
+
+  it("a write and a mutation that differ stay a difference", () => {
+    const writes: CompareSignature = { ...sig, mutated: [{ index: 0, type: { k: "num" } }] }
+    expect(label(nodeError(syntaxError, [v({ int: "1" })]), leanThrow(unsaid(), [{ int: "1" }]), writes)).toBe("outside:error-message")
+    expect(label(nodeError(syntaxError, [v({ int: "1" })]), leanThrow(unsaid(), [{ int: "2" }]), writes)).toBe("divergence:post/throw")
+    expect(label(nodeError(syntaxError, [], ["$arg0: argument mutated by the call"]), leanThrow(unsaid()), sig)).toBe("divergence:shape")
+  })
+
+  it("only the library's own form says it: the text, another tag and a record with more in it do not", () => {
+    for (const lean of ["SyntaxError", unsaid("SyntaxError", "SyntaxError"), unsaid({ int: "1" }), unsaid("SyntaxError", undefined, [["message", "m"]])]) {
+      expect(label(nodeError(syntaxError), leanThrow(lean), sig), JSON.stringify(lean)).toBe("divergence:error/throw")
+    }
+  })
+})
+
 /* ---------------- captureNode / describeNode on a Node Error ---------------- */
 
 describe("captureNode: a Node Error is captured as the Error whatever the declared thrown type (T-P6-43)", () => {

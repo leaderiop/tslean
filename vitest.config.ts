@@ -74,6 +74,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-primitive-unions.test.ts",
   "packages/cli/test/drt-local-time.test.ts",
   "packages/cli/test/drt-zones.test.ts",
+  "packages/cli/test/drt-uncaught-syntax-error.test.ts",
   "packages/cli/test/drt-dropped-void.test.ts",
   "packages/cli/test/drt-record-wider-value-plain.test.ts",
   "packages/cli/test/drt-record-member-union.test.ts",
