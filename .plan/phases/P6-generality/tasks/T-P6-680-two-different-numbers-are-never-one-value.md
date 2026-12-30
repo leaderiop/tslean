@@ -3,7 +3,7 @@ id: T-P6-680
 title: "Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal"
 phase: P6
 lane: lean
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-30T01:19Z
 size: L
@@ -205,16 +205,50 @@ Two trials on d6d98477e, each a branch that is not for main. A: `tsl/O1-number-i
 
 ## Acceptance criteria
 - [x] The answer to instruction 1 stands here with its measurements
-- [ ] Two literals that are different doubles are never provably equal, and two that round to one double are equal: `0.1` and `0.1000000000000000055`, `5e-324`, `1e999`, `9007199254740993`, and random literals beside Node
-- [ ] No value of the model is a fraction with an integral, infinite or NaN payload
-- [ ] The DRT finds a planted model that answers another fraction
-- [ ] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
+- [x] Two literals that are different doubles are never provably equal, and two that round to one double are equal: `0.1` and `0.1000000000000000055`, `5e-324`, `1e999`, `9007199254740993`, and random literals beside Node
+- [x] No value of the model is a fraction with an integral, infinite or NaN payload
+- [x] The DRT finds a planted model that answers another fraction
+- [x] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
-- [ ] `MERGED_VALUES` has the two values that the review of T-P6-694 found: how often a function that is handed over calls another one, and how often and in which order it reads what it is given. Each has its row in Node and in Lean; EL-COMP-013 no longer names them as missing
-- [ ] The words of the numbers entry are agreed with the author of T-P6-311
+- [x] `MERGED_VALUES` has the two values that the review of T-P6-694 found: how often a function that is handed over calls another one, and how often and in which order it reads what it is given. Each has its row in Node and in Lean; EL-COMP-013 no longer names them as missing
+- [x] The words of the numbers entry are agreed with the author of T-P6-311
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Arithmetic on fractions (T-P11-02 to T-P11-05), and `-0` as a value (T-P6-683).
 
 ## Handoff log
+
+### 2026-12-30T18:31Z · obj-O1 · claimed → review
+- Did: `JsNum.frac` holds the number, `±(2 · half + 1) / 2 ^ (scale + 1)` (`lean/TsLean/Num.lean`); the writer of literals, the codecs, the interpreter of the model, the comparison and the digest of the DRT follow it. The boundary `zeros` (`packages/cli/src/lean/zeros.ts`) names each theorem that says something of a number which 0 and -0 share. `MERGED_VALUES` loses two fractions and gains how often a function calls another one, and how often and in which order it reads what it is given.
+- What the random rows cover: before this task's grid, 5,974 quotients and decimals, positive only, quotients of whole numbers up to 2^53, decimals down to an exponent of 339. They did not cover subnormal numbers as such, ties to even, the largest fraction and negative numbers. `GridFraction` has fixed rows for these, each with both signs, and its random rows too. The reviewer's own fuzz: 25,997 ratios and 5,997 texts, none wrong.
+- What the type still allows: a fraction with more than 53 bits, or below the last place of a double. No operation gives one. A theorem that there is such a number could use one (EL-COMP-006 §1).
+- The rule of `zeros`: a value that can hold a number and stands in the statement, with its definitions unfolded, gives the boundary, unless what is done with it is known to treat 0 and -0 alike (EL-COMP-013). It can come without a need, as for `AsInt (run three) = 3`. Counted: 242 of 956 theorems of the corpus, 14 of 27 of Semver, 42 of 83 of Tempo; with the first rule, which missed 11 of 18 statements of the reviewer, the corpus had 208. A form between the two, 0b728e453, had 248: it took each function that may throw any value for a part of the codec, and six theorems that say nothing of a number had the boundary.
+- Why a function of the program shows the sign of no zero without a word in the report. JavaScript shows it in five ways only (1,399 cases of the reviewer in Node):
+  - a number divided by a zero, also as `Math.floor(a / b)` and `Math.trunc(a / b)`: the model stops with `signOfZero`; `0 / 0` is NaN for both zeros
+  - a zero to a negative odd power: stops with `signOfZero`
+  - `Math.atan2` and `toLocaleString`, which are externals: the call reads its operand with `External.signed`, which stops at a zero
+  - `Object.is`: refused, TSL-E207
+  - A theorem about a function that can stop has `model-fault`, and `stop-unseen` where the statement does not rule the stop out.
+  - `Math.sign`, `Math.min`, `Math.max`, `Math.round`, `%` and `*` can give -0 where the model gives `int 0`. They hand the zero on, and each of the ways above then stops; a claim about the answer itself has `zeros`.
+  - A function that the caller hands in is told by `a:function-input` not to tell the two apart. A package function: the same entry of its external.
+- NaN: one constructor, equal to itself in Lean as for `Object.is`; `===` on it is false. The infinities: two constructors. Whole numbers from 2^53: exact, as before. Each has its row.
+- Build time (processor time of the user, clean): TsLean 24.1 s, corpus 27.6 s, proofs 64.6 s; the base 36.4 s, 27.7 s, 60.0 s under more load. No clear increase. Measured on d061441fc, before `TsLean.Tests.Carries` and before the move onto main.
+- For T-P6-311: two rows of `packages/cli/test/assumption-texts.test.ts` (0.25 beside 0.5) become rows with 0 and -0; who lands second turns them.
+- For T-P6-683: a lemma for each function of the library, that it does with -0 what it does with 0 but for the sign of its answer, makes a catch-all row that forgets -0 an error of the build. That is safer than reading alone.
+- Texts that were wrong or are now, corrected: `Map.lean`, `Set.lean`, `Array.lean`, `String.lean`, `Num.lean`, `Value.lean`, `Oracle.lean`, `External.lean`, `Lib/Date.lean`, `Examples/EmittedLoopProofs.lean`, `expr/rel.ts`, `model-run/stops.ts` with its tests, EL-COMP-006, 007, 012, 013, 014, 015.
+- `scripts/check-lean-seam.mjs` has one line more: the judge door may load `zeros.ts`.
+- Moved onto 80e1eaa31 as one source commit. Six conflicts: `docs/getting-started.md` (both paragraphs), `external-reads.ts` (imports of main, my comment), `check-lean-seam.mjs` (the lists of main and `zeros.ts`), `DecisionFold.lean`, `PredicateAgreement.lean`, `MatcherEval.lean` (the form of main by field names, my values). The commits before the move: branch `tsl/O1-680-before-main`, 2952ee286.
+- Acceptance, on 63bf99bc7 or on the same content before its commit: `tsc`, `lake build` of the library, its tests and examples, the corpus, its oracle, the proofs and the judge: exit 0. `gen-lean-grids.mjs --check`, `gen-tsir-goldens.mjs`, `record-tsir.mjs --all`, `lean-scenarios.mjs --write`: exit 0. `drt --profile pr`: exit 0, 229 of 229 functions, 44,407 cases. `verify --gate`: exit 0, verdict pass. Step 89 (Semver, Tempo): exit 0. `gate.mjs --only` static-steps, test-lists, source-readers, source-rows: green.
+- Tests on 63bf99bc7: the 53 files that the change or the six conflicts touch; vitest ran 52 (`tests/mutation-ledger.test.ts` is left out by its configuration), 1,887 passed, exit 0. The reviewer's 28 statements about zeros: the 20 of proofs3 and the three `c_` of proofs4 have `zeros`, the other five have `stop-unseen`.
+- **Whole suites: in the gate.** No whole suite ran on this head. Before the move: the 109 files of `packages/drt` and `packages/tsir` that read what this task changes, 3,717 passed, on 2952ee286; the 83 of `packages/front` and `tests`, and the 46 of `packages/cli`, on 0b728e453, with 22 red tests in three files, all repaired and green since. The files of `packages/translate` ran to their end on no head but for those among the 53.
+- The files of `packages/cli/test` that read what this task changes, on 0b728e453: `analyze-class-objects`, `analyze`, `claims`, `compiled-fixpoint`, `counted-assumption-owner`, `cross-module-ref`, `dates-against-node`, `drt-blind-spots`, `drt-gate`, `drt-nothing-compared`, `drt-primitive-unions`, `drt`, `function-input-register`, `gave-up`, `kept-library`, `lean-audit`, `lean-comparison`, `lean-compiled-files`, `lean-judge-build`, `lean-scenarios`, `libraries-against-node`, `library-takes-no-part-cli`, `locate-quoted-name`, `merged-values`, `model-stops-join`, `model-stops`, `module-isolation`, `oracle-is-what-its-build-made`, `proven-limits`, `proven-needs-every-step`, `reliance-id-collision`, `replay-target`, `report-size`, `report`, `report-wide`, `schema-domain-report`, `smt-differential`, `statement-assumptions`, `theorem-notes-on-screen`, `two-numbers`, `verdict`, `verify-matcher-deps`, `verify-project`, `verify-shipped-build`, `verify`, `walled-build`.
+- Tree: ec409e64330b467ada77c4aff011fc0ae662f2f5 of 500def106, base 80e1eaa31. 500def106 adds two rows to `two-numbers.test.ts` to 63bf99bc7 and changes nothing else; the 107 tests of that file are green on it. This entry is a commit of its own that changes the task file only.
+- Baseline-only: no
+- Probes: 53 hand-applied mutants, 47 in TypeScript and 6 in Lean. **31 killed**: the 6 of the rounding in `Num.lean` (by the library or `GridFraction`), 25 in TypeScript. **19 not run yet, running now** on this branch; their result goes to the reviewer before `done`: z-reads, z-reads-all, z-instance, z-instance-own, z-instance-in, z-class-all, z-silent, z-carries, z-field, z-types, z-proj, z-register, z-names, z-ctor, z-thrown, z-kind, z-former, merged-one, merged-note. **3 survived.** `z-type` and `z-tag-holds` change no answer: `shows` already says yes for a type that holds no number, and `TslValue` holds a `JsNum` through `JsKey`. `z-tag-match` (a match on the tagged form is no reason by itself) is open: also with the new row `a_match_on_any_tag` the claim has `zeros` without that line, and I do not know yet by which way. `z-either` survived at first; the row `shown_first_beside_an_open_call` kills it.
+- Regenerated artifacts: four goldens, 85 recordings, ten scenarios, the DRT record, the verify report and its digest, the grids, `TsLeanJudge.lean` and `judge-built.ts`; each by its script, none by hand.
+- Flakes: none seen.
+- Evidence: `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, 63bf99bc7
+- Deviations: 1. `mutation-ledger.test.ts` as said above.
+- Open: T-P6-683 (-0 as a value, takes `zeros.ts` away), T-P6-716 (what the screen says of the merged values).
+- Next: a function of Lean that only passes a value on gets into `carries` with a theorem in `TsLean.Tests.Carries`; `zeros-carries.test.ts` holds the two lists together.
