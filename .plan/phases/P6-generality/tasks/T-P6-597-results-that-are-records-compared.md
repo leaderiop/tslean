@@ -3,7 +3,7 @@ id: T-P6-597
 title: "A function whose result is a record is compared with Node by its value, not only for whether it throws"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -60,3 +60,16 @@ Of 8,619 functions that say they throw nothing, 894 are compared for the throw a
 - Deviations: none
 - Open: the whole run is not repeated on this base, which has other recordings; the check `throw-free` of the gate does it. Whole suites not run.
 - Next: a result that holds a function stays compared for the throw alone.
+
+### 2026-12-30T14:13Z · obj-O1-rev-430 · review → done (head 2b86985ac)
+- **Did:** review of 608ef9fd0 to 2b86985ac on c1c1c6d57, approved. Tests and their support only; no source of ts-lean changes.
+- **Can a difference be hidden now?** "Same" is said only where Lean's `==` holds between its value and the term of Node's. I read each equality this uses: numbers, texts, lists, `Nilable`, maps (their entries in order), sets, `unknown`, dates, and those derived for records and unions. All compare every part. A value of Node that is not of its type is an error in the printer, and is never given a term, but for a literal type, where Lean keeps the text or the number.
+- **Acceptance:** the first two criteria hold: the counts are the author's, and the wrong number inside each of 13 kinds of result is found. Whole suites: in the gate.
+- **Tree:** 2b86985ac, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes:** none of my own; by reading. The 6 mutants are the author's.
+- **Commands:** `throw-free-compared`, `vitest-projects`, `translate-front-free-guard`: 36 passed.
+- **By the author, not repeated by me:** the whole run (9,172 functions, on main 04e5b693d), the static steps.
+- **Not run by me:** `pnpm check`, whole suites, the whole run on this base. The gate's check `throw-free` has to repeat it, since a bound, rows and the base changed after it.
+- **Limits:** not seen are `-0` for `0`, one fraction for another, a missing key for one that holds `undefined` (the model has one value for each pair), and a key of Node's record that its type does not name.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one recording, of the fixture `throw-free-compared`; the rest none.
+- **Valid for:** 2b86985ac, and a move of it whose `git range-diff` shows only equal patches.
