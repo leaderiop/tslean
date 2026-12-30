@@ -10,7 +10,8 @@ export type Sum = Leaf | Node
 
 export function inRecord(s: string): { readonly s: string; readonly n: number } { return { s, n: 7 } }
 export function inUnion(at: number): Shape { return { k: "line", from: { k: "dot", at }, to: { k: "dot", at: 7 } } }
-export function inField(at: number): { readonly shape: Shape } { return { shape: { k: "line", from: { k: "dot", at }, to: { k: "dot", at: 7 } } } }
+/** No other result reaches this union. */
+export function inField(n: number): { readonly state: { readonly k: "on"; readonly n: number; readonly m: number } | { readonly k: "off" } } { return { state: { k: "on", n, m: 7 } } }
 export function inTree(n: number): Tree { return { n, kids: [{ n: 1, kids: [{ n: 7, kids: [] }] }] } }
 export function inSum(n: number): Sum { return { k: "node", left: { k: "leaf", n }, right: { k: "leaf", n: 7 } } }
 export function inTuple(s: string): readonly [string, { readonly n: number }] { return [s, { n: 7 }] }

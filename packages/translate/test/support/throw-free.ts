@@ -37,7 +37,7 @@ export interface Options {
 export type How =
   /** Lean gives the value of Node, or fails in the model. */
   | { readonly k: "value" }
-  /** Only whether it throws: the result has no term to compare with, or the function reaches a library function without a body. */
+  /** Only whether it throws: the result holds what no comparison reads (`NO_VALUE`) or has no copy, or the function reaches a library function without a body. */
   | { readonly k: "throw alone"; readonly why: string }
   | { readonly k: "not compared"; readonly why: string }
 
