@@ -50,6 +50,7 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 1. `scoped`, `enterScope` and `limitHere` put a run that stands back into the slice, and so do `scripts/low.mjs` and the line for runs by hand.
 2. Look at the check of main in its heavy part beside a gate: does a lower weight than the gate's help the gate? Change it only when a measurement shows it.
 3. Measure whether a cap on the slice (`CPUQuota`) makes a real suite faster: the machine has 16 cores with two threads each, and a weight does not stop a run from slowing the other thread of its core. Propose it only with numbers.
+   **Added by the coordinator, 2026-12-30:** both beside a real gate in its heavy part, and also whether fewer of our own suites at once make a gate shorter. A first reading: on 2026-12-29 front ran 319 and 320 files alone, less than an hour apart, with 1,820 s and 2,565 s of processor time; the same work costs up to 40 % more by what runs beside it, or by what changed in the code between them.
 4. From the review of T-P6-706: `node scripts/test-record.mjs run|measure|prove` by hand gets a memory limit too.
 
 ## Acceptance criteria
