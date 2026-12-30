@@ -3,7 +3,7 @@ id: T-P6-699
 title: "A comment in the vitest settings ends no result of a test file"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T12:40Z
 size: S
@@ -45,10 +45,22 @@ Not taken: a key of the settings computed for each file from the loaded configur
 2. The view of a declared test file is made from the same text, so it sees what its key holds.
 
 ## Acceptance criteria
-- [ ] Rows: a comment line, alone or above a row, ends no result; a time limit, an alias, a setup file and a line of a template that looks like a comment still do; each is red without the change or with a mutant of it
-- [ ] Our own settings: what is left out is names of test files and comments, and nothing else
+- [x] Rows: a comment line, alone or above a row, ends no result; a time limit, an alias, a setup file and a line of a template that looks like a comment still do; each is red without the change or with a mutant of it
+- [x] Our own settings: what is left out is names of test files and comments, and nothing else
 - [ ] It lands together with T-P6-684 and T-P6-693, which end the results anyway
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T13:27Z · obj-O7-rev-421 · claimed → review, on T-P6-684 and T-P6-693, base e1a5e8369
+- Did: `settingsText` (`scripts/lib/test-record.mjs`) leaves out the lines that hold nothing but comments. The parser of rolldown, which vitest brings with it, says what a comment is.
+- Decisions: a comment that begins with `@` or `#` may be one for a tool (`@ts-expect-error`, `@vitest-environment`, `@__PURE__`, `# sourceMappingURL`) and counts. A line for eslint does not: no run reads it. A comment behind code counts, and so does the whole of a text that does not parse.
+- On real commits, over all 1,194 test files: from 50884073b to 692be4810, the two commits of the second run of `translate`, 2 files get another settings text, `noted-extractions-traced` and `vitest-projects`, which the two new rows name; before, all did. From `main` before T-P6-452 to 50884073b (a new setup file) all 1,194 do, as they should.
+- Acceptance on 5b9696dee: the twelve changed test files of the three tasks whole, not below a gate, 743 of 743. Gate parts `static-steps`, `guards`, `source-rows`, `documents`, `source-readers`, `test-lists` green. `plan-state` was red: the `touches` on `main` did not have `scripts/test-record.mjs`, `tests/declared-inputs.test.ts` and `tests/test-reuse.test.ts`; they are there now.
+- `gate.mjs --only script-tests`, the same files and their neighbours below a real gate process, was still running when this was written.
+- Probes: eight hand mutants of the final form. Red: errors of the parser ignored; comments for a tool left out; each line with a comment left out; blanks count; the start of a comment ignored; the change taken out; one kept answer for all texts. The end of a comment ignored lived; the row "code behind a comment" is for it, and it is red now.
+- `tests/test-reuse.test.ts`: the row "the settings" changed them with a comment. It adds a line of code now, and a new row says that a comment keeps the results.
+- Not run: the whole suites of the packages, `pnpm check`, any Stryker run (D-21).
+- Open: an empty line outside a comment still counts, since the parser does not say where a template has one.
+- Next: `test-record.mjs` is in the key of every record, so all test files run once more after the landing, for the three tasks together.
