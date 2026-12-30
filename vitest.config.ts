@@ -620,6 +620,7 @@ export const SPAWNING_TESTS = [
   "tests/shadow-extractions.test.ts",
   "tests/run-check-known-failures.test.ts",
   "tests/run-check.test.ts",
+  "tests/same-installation.test.ts",
   // It starts nothing, but loads the declarations of the tests that start the tracer.
   "tests/vitest-projects.test.ts",
   "tests/spec-changes.test.ts",

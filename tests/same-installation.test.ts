@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -39,7 +39,7 @@ describe("the installed packages against those of a fresh installation", () => {
     writeFileSync(path.join(other, "pnpm-lock.yaml"), "lock 2\n")
     expect(isFresh(other)).toBe(false)
     const [from, copy] = [tree(), path.join(dir, "copy")]
-    const before = new Date(Date.now() - 60_000)
+    const before = statSync(path.join(from, "node_modules/.pnpm")).birthtimeMs / 1000 - 60
     utimesSync(path.join(from, "node_modules/.pnpm/lock.yaml"), before, before)
     cpSync(from, copy, { recursive: true, preserveTimestamps: true })
     expect(isFresh(copy)).toBe(false)
@@ -74,6 +74,15 @@ describe("the installed packages against those of a fresh installation", () => {
     expect(judge(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place)).toBeNull()
     expect(judge(tree({ names: ["b"], over: true, bin: "x" }), place)).toBeNull()
     expect(judge(tree({ names: ["b"], over: true }), place)).toMatchObject({ old: true })
+  })
+
+  it("the notes of a lock file that nobody has used for a month go, and never those of this one", () => {
+    const place = notes()
+    const long = Date.now() + 40 * 24 * 3_600_000
+    judge(tree(), place)
+    judge(tree({ lock: "lock 2\n" }), place, long)
+    expect(readdirSync(place)).toHaveLength(1)
+    expect(judge(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place, long)).toMatchObject({ old: true })
   })
 
   it("a fresh installation is never old: two that differ are said, and an old one like either of them is right", () => {

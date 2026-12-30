@@ -69,7 +69,7 @@ export function judge(root, directory, now = Date.now()) {
   const draft = path.join(place, `${mine}.${process.pid}`)
   writeFileSync(draft, JSON.stringify(own))
   renameSync(draft, path.join(place, mine))
-  for (const name of readdirSync(directory)) if (now - statSync(path.join(directory, name)).mtimeMs > KEPT_MS) rmSync(path.join(directory, name), { recursive: true, force: true })
+  for (const name of readdirSync(directory)) if (name !== path.basename(place) && now - statSync(path.join(directory, name)).mtimeMs > KEPT_MS) rmSync(path.join(directory, name), { recursive: true, force: true })
   const others = readdirSync(place).filter((name) => name.endsWith(".json") && name !== mine).sort().map((name) => JSON.parse(readFileSync(path.join(place, name), "utf8")))
   return compare(own, others)
 }
