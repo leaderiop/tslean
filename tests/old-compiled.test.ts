@@ -1,9 +1,10 @@
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { compiledModules, removeOldCompiled } from "../scripts/lib/old-compiled.mjs"
+import { compiledModules, removeOldCompiled, removeUnderLock } from "../scripts/lib/old-compiled.mjs"
 
 /** T-P6-713: what an earlier commit left compiled, and no build of the check has made again, is gone before the tests. With the real Lake, in a package of its own. */
 const lean = processToolchain(resolveLake())
@@ -35,44 +36,118 @@ describe("removeOldCompiled", { timeout: 300_000 }, () => {
 
   it("everything is of its source: nothing is removed", () => {
     expect(compiled()).toEqual(ALL)
-    expect(removeOldCompiled(root, lean)).toEqual([])
+    expect(removeOldCompiled(root)).toEqual([])
     expect(compiled()).toEqual(ALL)
   })
 
   it("a changed module that nobody built again: it goes with what imports it, and the others stay", () => {
     put("A.Tests.One", "import A.Base\ndef one := base + 1\n")
     expect(noBuild(root, ALL)).not.toBe(0)
-    expect(removeOldCompiled(root, lean)).toEqual(["A.Tests", "A.Tests.One"])
+    expect(removeOldCompiled(root)).toEqual(["A.Tests", "A.Tests.One"])
     expect(compiled()).toEqual(["A", "A.Base", "A.Tests.Gone", "A.Tests.Two"])
     expect(globSync(".lake/build/**/Tests/One.*", { cwd: root })).toEqual([])
     expect(noBuild(root, compiled())).toBe(0)
   })
 
   it("a module without a source goes, and one below its name stays", () => {
+    put("A.Tests", "import A.Tests.One\nimport A.Tests.Two\nimport A.Tests.Gone\n")
     expect(lean.build(root, ["A", "A.Tests"]).exit).toBe(0)
     rmSync(path.join(root, "lean/A/Tests/Gone.lean"))
     rmSync(path.join(root, "lean/A/Tests.lean"))
-    expect(removeOldCompiled(root, lean)).toEqual(["A.Tests", "A.Tests.Gone"])
+    expect(removeOldCompiled(root)).toEqual(["A.Tests", "A.Tests.Gone"])
     expect(compiled()).toEqual(["A", "A.Base", "A.Tests.One", "A.Tests.Two"])
   })
 
   it("a change below what the check builds: the build makes that again, and the tests of the library go", () => {
     put("A.Base", "def base := 2\n")
     expect(lean.build(root, ["A"]).exit).toBe(0)
-    expect(removeOldCompiled(root, lean)).toEqual(["A.Tests.One", "A.Tests.Two"])
+    expect(removeOldCompiled(root)).toEqual(["A.Tests.One", "A.Tests.Two"])
     expect(compiled()).toEqual(["A", "A.Base"])
   })
 
-  it("Lake would build something and names nothing that is there: an error with what it said, and nothing is removed", () => {
-    const answers = { build: () => ({ exit: 1, diagnostics: [], lines: ["error: something else"] }) }
-    expect(() => removeOldCompiled(root, answers as unknown as typeof lean)).toThrow("error: something else")
+  /** What Lake says when `A` is out of date, and what it does not say about a compiled file. */
+  const OLD = ["✖ [2/3] Building A", "error: target is out-of-date and needs to be rebuilt"]
+  it.each([
+    ["another exit code", { exit: 1, lines: OLD }],
+    ["another error below the name", { exit: 3, lines: ["✖ [1/3] Replayed A", "error: no space left on device"] }],
+    ["one module out of date, and one with another error", { exit: 3, lines: [...OLD, "✖ [3/3] Running A.Base", "error: no such file or directory (error code: 2)"] }],
+    ["a line about a module in other words", { exit: 3, lines: [...OLD, "✖ A.Base is old"] }],
+    ["a module that is not compiled here", { exit: 3, lines: ["✖ [2/3] Building Other", OLD[1]!] }],
+    ["nothing: it was killed", { exit: null, lines: [] }],
+  ])("an answer of Lake that does not say what is out of date is an error, and nothing is removed, not even a module without a source: %s", (_, answer) => {
+    writeFileSync(path.join(root, ".lake/build/lib/lean/Sourceless.olean"), "")
+    const answers = { build: () => ({ diagnostics: [], ...answer }) }
+    expect(() => removeUnderLock(root, answers as unknown as typeof lean)).toThrow("nothing is removed")
+    expect(compiled()).toEqual(["A", "A.Base", "Sourceless"])
+    rmSync(path.join(root, ".lake/build/lib/lean/Sourceless.olean"))
+  })
+
+  it("a lakefile that cannot be read: an error, and nothing is removed", () => {
+    const file = path.join(root, "lakefile.toml")
+    const text = readFileSync(file, "utf8")
+    writeFileSync(file, "name = \n")
+    expect(() => removeOldCompiled(root)).toThrow()
+    writeFileSync(file, text)
     expect(compiled()).toEqual(["A", "A.Base"])
+  })
+
+  it("the sources of a library in another folder are found by the lakefile: nothing is removed", () => {
+    const other = path.join(root, "../", `${path.basename(root)}-src`)
+    cpSync(root, other, { recursive: true, filter: (from) => !from.endsWith("/.lake") })
+    renameSync(path.join(other, "lean"), path.join(other, "src"))
+    writeFileSync(path.join(other, "lakefile.toml"), readFileSync(path.join(other, "lakefile.toml"), "utf8").replaceAll('"lean"', '"src"'))
+    try {
+      expect(lean.build(other, ["A"]).exit).toBe(0)
+      expect(removeOldCompiled(other)).toEqual([])
+      expect(compiledModules(other)).toEqual(["A", "A/Base"])
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
+  })
+
+  it.each([".lake", ".lake/build", ".lake/build/lib", ".lake/build/ir", ".lake/build/ir/A"])("a link into another package at %s: an error, and the other package keeps every file", (link) => {
+    const other = `${root}-other`
+    const mine = `${root}-mine`
+    for (const copy of [other, mine]) cpSync(root, copy, { recursive: true, preserveTimestamps: true })
+    try {
+      rmSync(path.join(mine, link), { recursive: true })
+      symlinkSync(path.join(other, link), path.join(mine, link))
+      writeFileSync(path.join(mine, "lean/A/Base.lean"), "def base := 3\n")
+      const files = (at: string) => globSync("**/*", { cwd: path.join(at, ".lake") }).sort()
+      const before = files(other)
+      const own = files(mine)
+      expect(() => removeOldCompiled(mine)).toThrow("nothing is removed there")
+      expect(files(other)).toEqual(before)
+      // Lake can leave a note that it did not build (`.nobuild`).
+      expect(files(mine), "nor is anything of its own removed").toEqual(expect.arrayContaining(own))
+    } finally {
+      for (const copy of [other, mine]) rmSync(copy, { recursive: true, force: true })
+    }
+  })
+
+  it("while a build holds the lock nothing is removed: it waits, and without the lock it is an error", async () => {
+    put("A.Base", "def base := 4\n")
+    const holder = spawn("flock", ["--no-fork", ".", "/bin/sh", "-c", "echo held; read -r _"], { cwd: root, stdio: ["pipe", "pipe", "ignore"] })
+    const ended = new Promise((done) => holder.once("exit", done))
+    try {
+      await new Promise((done) => holder.stdout.once("data", done))
+      expect(() => removeOldCompiled(root, { waitSeconds: 1 })).toThrow("another build has held the lock")
+      expect(compiled()).toEqual(["A", "A.Base"])
+      // It waits: the holder lets go only when somebody else is seen to wait for the lock.
+      const later = spawn("/bin/sh", ["-c", 'while ! grep -q -- "-> FLOCK .*:$0 " /proc/locks; do sleep 0.05; done; echo waits', String(statSync(root).ino)], { stdio: ["ignore", holder.stdin, "ignore"] })
+      expect(removeOldCompiled(root, { waitSeconds: 120 })).toEqual(["A", "A.Base"])
+      later.kill()
+    } finally {
+      holder.stdin.end()
+      await ended
+    }
+    expect(compiled()).toEqual([])
   })
 
   it("nothing is compiled: Lake is not asked", () => {
     rmSync(path.join(root, ".lake"), { recursive: true })
     const never = { build: () => expect.unreachable() }
-    expect(removeOldCompiled(root, never as unknown as typeof lean)).toEqual([])
+    expect(removeUnderLock(root, never as unknown as typeof lean)).toEqual([])
     expect(existsSync(path.join(root, ".lake"))).toBe(false)
   })
 })

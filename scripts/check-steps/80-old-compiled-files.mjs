@@ -10,7 +10,7 @@ export function run() {
   const lean = processToolchain(resolveLake())
   const built = reportLeanRun(lean.build(process.cwd(), ["EffectLean", "TsLeanJudge"]), "lake build EffectLean TsLeanJudge failed")
   if (built !== 0) return built
-  const removed = removeOldCompiled(process.cwd(), lean)
+  const removed = removeOldCompiled(process.cwd())
   if (removed.length > 0) console.log(`old-compiled-files: ${removed.length} modules were compiled from other sources and nobody builds them here; their compiled files are removed: ${removed.join(", ")}`)
   return 0
 }

@@ -93,6 +93,7 @@ beforeAll(() => {
   for (const name of ["lake", "lean", "pnpm"]) put(`bin/${name}`, tool(name), true)
   put(".lake/build/bin/tsl-oracle", tool("tsl-oracle"), true)
   put("lean-toolchain", readFileSync(path.join(REPO, "lean-toolchain"), "utf8"))
+  put("lakefile.toml", `name = "steps"\n[[lean_lib]]\nname = "TsLean"\nsrcDir = "lean"\n`)
   put("lean/TsLean.lean", "import TsLean.Num\n")
   put("lean/TsLean/Examples/One.lean", "theorem one : 1 = 1 := by tsl_vcgen\n")
   put("driver.mjs", DRIVER)
