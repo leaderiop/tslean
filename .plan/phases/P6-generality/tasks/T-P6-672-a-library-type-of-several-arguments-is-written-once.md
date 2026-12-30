@@ -3,7 +3,7 @@ id: T-P6-672
 title: "A library type with several arguments is written once and walked once, as a tuple is"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T01:27Z
 size: M
@@ -61,9 +61,9 @@ No wrong result, and no real program is known to show it.
 4. A type below 16 nodes, or one that repeats no part, keeps its text.
 
 ## Acceptance criteria
-- [ ] `deep-types-cost.test.ts` has a chain of `Effect` and of `Result`: no function goes along each path, and 30 levels end
-- [ ] Such a program goes through `verify`, and its TSIR and Lean text grow with the levels
-- [ ] None of the programs of `compare-outputs` changes, front end and translator, or each change is named with its reason
+- [x] `deep-types-cost.test.ts` has a chain of `Effect` and of `Result`: no function goes along each path, and 30 levels end
+- [x] Such a program goes through `verify`, and its TSIR and Lean text grow with the levels
+- [x] None of the programs of `compare-outputs` changes, front end and translator, or each change is named with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -88,3 +88,20 @@ No wrong result, and no real program is known to show it.
 - **Programs:** on the older base, 6ae366bdf to f65671fcb: 0 of 758 changed, 1 new (a fixture of this task). On the port: see the handoff of T-P6-371 of the same time.
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
 - **Next:** review. Lands with T-P6-371 and T-P6-663.
+
+### 2026-12-30T14:15Z · obj-O1-rev-430 · review → done (head b43e5a125)
+- **Did:** review of c6a85a5dd, bdccf54b0, 58f307871, 651778f60 and c1c1c6d57 on d10f77443, approved; the two places joined by hand in `shapes.ts` read apart.
+- **Acceptance:** the first three criteria hold; the comparison of the programs is the author's. Whole suites: in the gate.
+- **Tree:** b43e5a125, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes, programs of my own through `verify` with real Lean:**
+  - Nested `Result`, `Effect`, `Option`, functions, lists and tuples of 5 and 6 levels, and records of the user named `Library` and `Library_2`: all built, each type its own.
+  - Casts that claim a tag or a field that is missing inside a library type, also in the last argument alone, and a wider record where a smaller one is asked: refused (`TSL-E512`), none passes.
+  - 13 recursive records that differ only inside a library type (error and value exchanged, `never`, a deep last argument): only the two equal ones share a Lean type.
+  - A type of 30 levels: `TSL-E500` with the type named; the counts of the summary are right.
+- **Mutants of my own:** 9. Six were killed at once; two lived and are killed by the rows of c1c1c6d57 (`args.length > 0`, `canDouble` alone in `isWrittenWithParts`). One lives, see Limits.
+- **Commands:** `deep-types-cost`, both `shared-types`, `large-types`, `proven-limits` and `verify` on 831d2b356: 507 passed; the shapes and types on 3d64516ff: 218; the three type files on c1c1c6d57: 62.
+- **By the author, not repeated by me:** as in the entry of T-P6-371.
+- **Not run by me:** `pnpm check`, whole suites.
+- **Limits:** no row has two library types whose names clash in the front end (`withOwnName`; the mutant that asks tuples and functions only lives). By reading, the writer then ends with TSL-E108 (`closeSharedTypes`) and makes no one type of two.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one new recording, of the fixture `library`, by the author; the rest none.
+- **Valid for:** b43e5a125, and a move of it whose `git range-diff` shows only equal patches.
