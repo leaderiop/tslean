@@ -3,9 +3,9 @@ id: T-P6-333
 title: "An invariant test: one TypeScript type has one Lean type in the whole project (D8)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T14:34Z
 size: M
 priority: critical-path
 depends_on: [T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349]
@@ -13,15 +13,41 @@ human_gate: null
 touches:
   - "packages/translate/test/one-lean-type.test.ts"
   - "packages/translate/test/fixtures/one-lean-type/**"
-  - "packages/translate/src/program.ts"
-  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "packages/translate/test/recorded/**"
+  - "spec/components/004-source-maps.md"
+  - "spec/changes/CCR-EL-691.md"
+  - "lean/TsLeanCorpus/Shapes.lean"
+  - "lean/TsLeanCorpus/Apps/DecisionFold.lean"
+  - "lean/TsLeanCorpus/Apps/DecisionFold.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/IterativeRoleNames.lean"
+  - "lean/TsLeanCorpus/Apps/IterativeRoleNames.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/MatcherEval.lean"
+  - "lean/TsLeanCorpus/Apps/MatcherEval.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/MatcherRefs.lean"
+  - "lean/TsLeanCorpus/Apps/MatcherRefs.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/MatcherUnion.lean"
+  - "lean/TsLeanCorpus/Apps/MatcherUnion.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/PermissionProvenance.lean"
+  - "lean/TsLeanCorpus/Apps/PermissionProvenance.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/PolicyTrees.lean"
+  - "lean/TsLeanCorpus/Apps/PolicyTrees.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/PredicateTree.lean"
+  - "lean/TsLeanCorpus/Apps/PredicateTree.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/RolePermissions.lean"
+  - "lean/TsLeanCorpus/Apps/RolePermissions.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.lean"
+  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.sourcemap.json"
+  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean"
+  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.sourcemap.json"
   - "spec/components/005-tsir-v0.md"
   - "fixtures/README.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-024]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-691                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-333 — An invariant test: one TypeScript type has one Lean type in the whole project (D8)
@@ -62,3 +88,7 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T14:34Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- Measured first. Records and unions have one Lean type since T-P6-295 and T-P6-279. The copies that are left all reach a recursive declaration: two recursive types of one structure, and also `{ readonly tree: Tree }` and `Tree | string` in two modules, have a Lean type each, with a conversion between them, or a refusal where none exists.
+- So the change is in `shapes.ts` and `type-decls.ts`: a cycle of declarations gets one canonical declaration in `Shapes.lean`. `program.ts` and `convert.ts` do not change. The corpus modules with a recursive type change their declarations.

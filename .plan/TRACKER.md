@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 189 |
-| `claimed` | 32 |
+| `todo` | 188 |
+| `claimed` | 33 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -806,7 +806,7 @@ Sizes: S = 572, M = 493, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `todo` | — |
 | [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
 | [T-P6-332](phases/P6-generality/tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | ★ | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306, T-P6-341, T-P6-349, T-P6-399, T-P6-413 |  | `todo` | — |
-| [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `todo` | — |
+| [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `claimed` | obj-O6 |
 | [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263, T-P6-361 |  | `done` | obj-O5 |
 | [T-P6-335](phases/P6-generality/tasks/T-P6-335-rest-marks-once.md) | `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice | translate | S |  | T-P6-295 |  | `done` | obj-O7 |
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S | ★ | T-P6-251 |  | `claimed` | obj-O6 |
