@@ -857,12 +857,6 @@ describe("from a log to a list", () => {
     expect(read(["r", 0, "/proc/self/fd/7"], ["s", 0, "/proc/self/cwd"], ["r", 0, "/proc/self/task/3/children"]).none).toBeNull()
   })
 
-  it("names what the run wrote in the repository, through a link both paths, and not what it could not write, a build of Lean, a package or its own folder", () => {
-    const { wrote } = read(["w", 0, "/r/tree/b"], ["w", 0, "/r/tree/link", "/r/tree/a"], ["d", 0, "/r/tree/made"], ["m", 0, "/r/tree/new", "/r/tree/old"], ["w", 0, "/r/tree/gone"], ["u", 0, "/r/tree/gone"])
-    expect(wrote).toEqual(["a", "b", "gone", "link", "made", "new"])
-    expect(read(["w", 13, "/r/tree/b"], ["r", 0, "/r/tree/c"], ["w", 0, "/r/tree/.lake/build/x"], ["w", 0, "/r/tree/node_modules/a/x.js"], ["w", 0, "/r/own/t"], ["w", 0, "/tmp/x"]).wrote).toEqual([])
-  })
-
   it("keeps a path outside the repository, whole", () => {
     expect(read(["r", 0, "/usr/lib/libc.so.6"], ["r", 2, "/etc/none"], ["s", 0, "/opt/leaner"]).looks).toEqual(["/etc/none", "/opt/leaner", "/usr/lib/libc.so.6"])
   })

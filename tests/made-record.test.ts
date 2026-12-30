@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { madeAnswers, recorded, runRecorded } from "../scripts/lib/made-record.mjs"
-import { buildTracer } from "../scripts/lib/test-record.mjs"
+import { buildTracer, readLog } from "../scripts/lib/test-record.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, type World } from "./support/gate-world.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -163,6 +163,19 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     rmSync(path.join(root, "node_modules"), { recursive: true })
     expect((await run()).kept).not.toBe(true)
     expect(readFileSync(path.join(root, "out/list"), "utf8")).toBe("new\nb\n")
+  })
+})
+
+describe("what a run wrote, from its log (T-P6-718)", () => {
+  const wrote = (...rows: Array<[operation: string, error: number, file: string, end?: string]>) =>
+    readLog(Buffer.from(rows.map(([operation, error, file, end = ""]) => `${operation}\0${error}\0${file}\0${end}\0`).join("")), { root: "/r/tree", own: ["/r/own"] }).wrote
+
+  it("is each path in the repository that it made, emptied or moved something to, through a link both, and one that it removed again", () => {
+    expect(wrote(["w", 0, "/r/tree/b"], ["w", 0, "/r/tree/link", "/r/tree/a"], ["d", 0, "/r/tree/made"], ["m", 0, "/r/tree/new", "/r/tree/old"], ["w", 0, "/r/tree/gone"], ["u", 0, "/r/tree/gone"])).toEqual(["a", "b", "gone", "link", "made", "new"])
+  })
+
+  it("is not what it could not write, a build of Lean, a package, its own folder or a path outside", () => {
+    expect(wrote(["w", 13, "/r/tree/b"], ["r", 0, "/r/tree/c"], ["w", 0, "/r/tree/.lake/build/x"], ["w", 0, "/r/tree/node_modules/a/x.js"], ["w", 0, "/r/own/t"], ["w", 0, "/tmp/x"])).toEqual([])
   })
 })
 
