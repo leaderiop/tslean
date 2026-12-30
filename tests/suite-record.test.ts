@@ -457,13 +457,16 @@ describe("the key", () => {
   })
   it.each<[string, Record<string, string | undefined>]>([
     ["TZ", { TZ: "Asia/Tokyo" }],
-    ["a variable nobody listed", { SOME_KNOB: "1" }],
+    ["a variable that a source of ours reads", { QADI_PIN: "1" }],
     ["NODE_OPTIONS", { NODE_OPTIONS: "--no-warnings" }],
     ["a temporary directory outside the worktree", { TMPDIR: "/tmp" }],
     ["a new directory in PATH", { PATH: `/opt/x:${process.env.PATH}` }],
   ])("changes with %s", (_, extra) => {
     expect(key(extra).key).toMatch(/^[0-9a-f]{64}$/)
     expect(key(extra).key).not.toBe(key().key)
+  })
+  it("does not change with a variable that no test gets (T-P6-737)", () => {
+    expect(key({ SOME_KNOB: "1" }).key).toBe(key().key)
   })
   it("changes with the order of PATH", () => {
     const [first, second] = [`${bin}:/usr/bin:/bin`, `${bin}:/bin:/usr/bin`].map((PATH) => key({ PATH }).key)

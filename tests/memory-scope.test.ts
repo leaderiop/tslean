@@ -121,7 +121,7 @@ describe.each(WAYS)("a run that needs more than its limit, %s", (_way, way) => {
     const command = [process.execPath, "--input-type=module", "-e", code]
     const keys = (text: string) => /KEYS .*/.exec(text)?.[0]
     const plain = keys(spawnSync(command[0]!, command.slice(1), { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...environment(way), INVOCATION_ID: undefined } }).stdout)
-    expect(plain).toMatch(/^KEYS "(?:[a-z]+ [0-9a-f]{64}(?:\\n|(?="))){6}" [0-9a-f]{64} $/)
+    expect(plain).toMatch(/^KEYS "(?:[^" ]+ [0-9a-f]{64}(?:\\n|(?="))){10,}" [0-9a-f]{64} $/)
     for (const _ of [1, 2]) {
       const queued = run(command, { ...way, INVOCATION_ID: "of a unit around the queue" })
       expect(await queued.ended, queued.out()).toBe(0)
