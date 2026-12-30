@@ -3,7 +3,7 @@ id: T-P6-568
 title: "The 54 mutants of T-P6-490 that can only refuse more, add an entry or change a text are run by hand"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T17:29Z
 size: S
@@ -107,3 +107,17 @@ T-P6-490 has 302 mutants by hand. The 248 that can let a false result through ar
 - None lets a false result through.
 - **Checks:** `changed-built-in`, its table, `missing-answers`, `same-node-guard` and the `lower-panic` files: 1922 of 1922; the two new mutants' rows kill them; `record-tsir --check` and the static steps: see the message to the reviewer.
 - **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
+
+### 2026-12-30T13:00Z · obj-O1-rev-430 · review → done (head 29df4a884)
+- **Did:** read the whole change: two rows and the two conditions that are gone from `built-in-writes.ts`. No code changed by me.
+- **Acceptance:** each of the 54 is killed or has its reason, with the correction below. Whole suites: in the gate. `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- **The two conditions:** without them the rule can only record more. In `#settle` a write to an instance is noted for the global object too, and a note of the global object only opens further places. In `#byType` the write to a named value is entered at once, where it was entered later and only if a built-in object holds code of the project; `#settle` still skips it while the name is unchanged.
+- **Probes:** a comparison of 96212fa4e and this head by a program of mine: each row of the table and 13 of my own, alone and beside five pieces of code that change built-ins or let them out, 2514 projects. In 2509 the writes, their places and the counts of the other lists are equal, in 5 there is more, and in none is anything lost. The five are one row, `holder.takes(any.prototype); any.max = 1`.
+- **Mutants, a correction of the handoff:** `n-global-first`, `n-global-name`, `v-base-class` and `v-held-own` stand there as the same question as another one, and they are not: each removes a condition of its own. I ran them on this head with `changed-built-in.test.ts` and its table: all 4 killed (3, 16, 1 and 1 rows red). `v-this` matches no text of today. The other reasons I read and did not run.
+- **Tree:** 29df4a884 on 96212fa4e, clean but for `.reports/tsl/smt/`.
+- **Commands:** 14 test files, 2068 passed: the `changed-built-in` files, `missing-answers`, `program-config`, `same-node-guard`, the four `lower-panic` files whole, `builtin-facts-guard`, `source-rows-guard`, `import-layers-translate`, `translate-front-free-guard`. The static steps passed.
+- **By the author, not repeated by me:** 24 mutants, 20 killed and the 4 others settled here; `record-tsir --check`, 515 clean.
+- **Not run by me:** the whole suites; `pnpm check`.
+- **Limits:** none new.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=". T-P6-692 changes the same file; whichever lands second is read again.
