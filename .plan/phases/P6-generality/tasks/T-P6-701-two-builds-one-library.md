@@ -17,6 +17,7 @@ touches:
   - "packages/cli/src/pipeline/locate.ts"
   - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/cli/test/module-isolation.test.ts"
+  - "scripts/check-lean-seam.mjs"
   - "docs/cli.md"
 kpis: []
 adrs: []

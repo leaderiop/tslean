@@ -61,8 +61,8 @@ const MODULE_DOOR = `${MODULE_DIR}/index.ts`
 /** The doors of the module, and what each may load. A longer list makes more tests run again after a change: 270 test files load
  * `start.ts`, about 70 `index.ts`, about 25 `judge.ts` (T-P6-415). */
 export const DOORS = new Map([
-  ["index.ts", ["adapter.ts", "built.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "inspect.ts", "judge-build.ts", "kept-library.ts", "lakefile.ts", "toolchain.ts", "version.ts", "wall.ts", "workspace.ts"]],
-  ["start.ts", ["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
+  ["index.ts", ["adapter.ts", "build-lock.ts", "built.ts", "diagnostics.ts", "discovery.ts", "helper-watch.ts", "inspect.ts", "judge-build.ts", "kept-library.ts", "lakefile.ts", "toolchain.ts", "version.ts", "wall.ts", "workspace.ts"]],
+  ["start.ts", ["adapter.ts", "build-lock.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts"]],
   ["judge.ts", ["answers.ts", "audit.ts", "built.ts", "compiled.ts", "inspect.ts", "introspect.ts", "judge-build.ts", "judge-built.ts", "judge-library.ts", "kernel-audit.ts", "lakefile.ts", "lookalikes-table.ts", "lookalikes.ts", "shown.ts", "source-scan.ts", "verdict.ts", "version.ts", "visible.ts"]],
   ["recording.ts", ["inspect.ts", "recorded.ts", "scenario.ts"]],
   ["package-copy.ts", ["lakefile.ts", "proof-build.ts", "workspace.ts"]],
