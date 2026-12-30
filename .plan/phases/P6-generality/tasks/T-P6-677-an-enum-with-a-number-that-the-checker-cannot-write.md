@@ -36,6 +36,8 @@ The checker cannot write the type of a number that is no finite double. Since 7d
 2. What such a value can be is asked without the type of the member. No failure of another kind may be taken for a number.
 3. The rows in which such a number stands beside a real change stay refused.
 
+4. A row for a mutant that lives on 7db2d8c4a: `partsOf` that answers only `number` and leaves out the other parts. `export const put = (o: 1e999 | typeof Math): void => { (o as any).abs = 1 }` tells the two apart: what reads `Math.abs` is refused, and with the mutant it is not.
+
 ## Acceptance criteria
 - [ ] Each form has the outcome that it has with `5`.
 - [ ] A mutant for each condition is killed.
