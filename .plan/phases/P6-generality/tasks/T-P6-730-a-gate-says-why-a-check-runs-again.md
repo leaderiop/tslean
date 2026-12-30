@@ -3,7 +3,7 @@ id: T-P6-730
 title: "A gate keeps the logs of the runs before, and says of each check that runs again what is different"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T20:52Z
 size: S
@@ -51,3 +51,17 @@ T-P6-718 names `scripts/gate.mjs` in its touches; its branch did not change it w
   - Run by me on e248c29ce: static-steps, source-readers, gate-again, gate, gate-merge, gate-together, `check-gate-readers.mjs --any --since 0`: green. On the commit before, which differs in how the age of a log is measured: gate-main-moved, gate-together-made, gate-landed-before.
   - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate, a full check.
 - 2026-12-30 (a091-successor-2, obj-O3): repaired after the review of a868d9042a7000864. `keepLog` could throw: the stress part clears the same folder, and a file that had just gone ended the gate. What fails in `keepLog` or `whyAgain` is now one line, and the check goes on. A new row in gate-again puts a file where the folder should be. Its 4 rows are green.
+
+### 2026-12-30T21:22Z · obj-O1-rev-430 · review → done (head 8298dc830)
+- **Did:** read the change of `scripts/gate.mjs` and `tests/gate-again.test.ts`. On 14014c633 I found one fault: `keepLog` could end a gate by throwing. It is repaired in 8298dc830. Approved.
+- **Acceptance:** the first criterion is met. Whole suites: in the gate.
+- **No verdict depends on it:** `keepLog` and `whyAgain` only move or read logs, and `whyAgain` runs after the record is written. What fails in either is now one line, and the check goes on, also in the early question.
+- **Two at once:** the stress part has a log of its own name. A second gate of the same tree sees "running". When a file that the check reads changed meanwhile, the second one moves the log of the first away; before this task it emptied it.
+- **Tree:** /home/yopu/Project/Perso/tsl-O1-rev-448, detached at 8298dc830.
+- **Probes:** two processes that call `keepLog`, taken from the text of `gate.mjs`, 400 times each on one folder: 7 of 800 calls threw on 14014c633, 0 of 800 on 8298dc830.
+- **Commands:** on 14014c633 `npx vitest run` on gate-again, gate, gate-merge and vitest-projects, 77 passed. On 8298dc830 gate-again, 4 passed.
+- **By the author, not repeated by me:** static-steps and `tests/gate.test.ts` on 8298dc830; source-readers, `check-gate-readers`, gate-together, gate-main-moved, gate-together-made and gate-landed-before on the commits before the repair.
+- **Not run by me:** a whole gate; planted mistakes, which need the user's word for this task.
+- **Limits:** the line names the reasons that `test-reuse` prints, the five most frequent. A check that was ended by a full disk or a changed worktree has no record, so nothing is said when it runs again.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a move over main that leaves the files in `touches` as they are.
