@@ -127,3 +127,9 @@ No file whose text is in the key of a test record changes.
 - **Open:** a full check that has just started counts for nothing beyond the 11 GiB that are in the 16 of every suite, though it may grow to about 24. To be read in the first landing beside a check of the sentinel: the free memory and the waits for memory in the first minutes of both. If it is short there, the full check gets a `mayTake` of its own, like a wide suite.
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Valid for:** 0411c794d, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T17:17Z · obj-O7-rev-421 · note
+- **The first landing with it (place 2, a8f763bcc on main):** 16:42 to 17:18, 36 minutes. Place 1 took 60 before. This is no clean comparison: ten checks of place 2 were kept from an earlier run.
+- **Clock and processor seconds of the suites:** script-tests 1,549 and 4,600; cli 1,485 and 4,404; front 1,144 and 5,987; throw-free 153 and 415; recorded-tsir 142 and 563; translate 115 and 373; drt 84 and 142.
+- **Most memory of a suite, in GiB of 16:** cli 10.8, front 8.1, data-readers 5.0, recorded-tsir 4.8, throw-free 3.7, translate 2.3, drt 1.6. script-tests: 7.8 of 40. So front, translate and drt stay below the 12 GiB that were computed for eight files.
+- **Still open:** a landing beside a full check of the sentinel that has just started.
