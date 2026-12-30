@@ -11,6 +11,7 @@ priority: normal
 depends_on: ["T-P6-490", T-P6-653]
 human_gate: null
 touches:
+  - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
   - "packages/front/test/changed-built-in.test.ts"
 kpis: []
