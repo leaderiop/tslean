@@ -10,11 +10,17 @@ size: M
 priority: normal
 depends_on: [T-P6-458]
 human_gate: null
-ccr: null
+ccr: CCR-EL-694
 touches:
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/**"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "spec/changes/CCR-EL-694.md"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/drt/ceilings.json"
   - ".reports/tsl/drt/mutation.json"
 kpis: [TSL-S3]
 adrs: []
