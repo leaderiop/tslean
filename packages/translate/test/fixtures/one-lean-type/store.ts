@@ -31,3 +31,5 @@ export function holds(n: number): readonly { readonly tree: Tree; readonly at: n
 export function pick(n: number): Tree | string { return n > 1 ? tree(n) : "none" }
 export function picks(n: number): readonly (Tree | string)[] { return [pick(n), pick(n + 1)] }
 export function bush(n: number): Bush { return { v: n > 1 ? "many" : "few", kids: [] } }
+/** No declaration names this type, so its record leaves the constant out; `Marked` of `user.ts` is the same type and keeps it. */
+export function marked(n: number): { readonly mark: "yes"; readonly n: number } { return { mark: "yes", n } }
