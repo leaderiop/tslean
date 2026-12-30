@@ -200,6 +200,14 @@ describe("the encoder checks sort agreement at every flow site (T-FLOW-09)", () 
     expect(encoded.script).toContain("(assert bound-exceeded)")
   })
 
+  it("a call into another module is unsupported as a call, and the other sites are still checked (T-P6-700)", () => {
+    const call = (callee: string): TsirExpr => e("call", { callee, args: [x, s] }, NUM)
+    expect(encodeFunction(moduleOf({ body: [ret(call("v:other.ts#h"))] }), "probe", 3).unsupported.filter((u) => /flow|call/.test(u))).toEqual(["call to v:other.ts#h"])
+    expect(flowEntries({ body: [letOf("r", REC, objectOf(s)), ret(call("v:other.ts#h"))] })).toHaveLength(1)
+    // One of this module that nothing declares is an error of ours.
+    expect(flowEntries({ body: [ret(call("v:m.ts#h"))] })).toEqual(["flow enumeration failed: ts-lean internal error: call of unknown function v:m.ts#h"])
+  })
+
   it("the encoded term's own sort is checked too: a type that lies about its term is a flow entry", () => {
     // `x < 1` is typed num but encodes to Bool; its result site is num
     const lying = e("num", { op: "lt", args: [x, e("lit", { value: 1 }, NUM)] }, NUM)

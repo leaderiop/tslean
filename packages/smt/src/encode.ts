@@ -1,5 +1,5 @@
 import { eachNodeOnce, pushAll, settleFacts } from "@ts-lean/tsir"
-import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable, valuePlaceKey } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, idModule, programFlowContext, programTypeTable, valuePlaceKey } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { DeclaredLeaf, DeclaredValues, DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, TypeTable, ValuePlace } from "@ts-lean/tsir"
 import { specEnvironment } from "./bindings.ts"
@@ -661,11 +661,14 @@ class Encoder {
    * lands at is unsupported, whatever the position (`let`, `assign`, `return`, a record slot, an array item, a
    * logic or conditional operand, a call argument, a lambda result, a thrown value, a cast). A site with no sort
    * on either side is outside the encoded subset and is reported where its value is used, not here. Library
-   * calls stay opaque (`NO_LIBRARY_FACTS`): their arguments are opaque sites, not `parameter` sites. */
+   * calls stay opaque (`NO_LIBRARY_FACTS`): their arguments are opaque sites, not `parameter` sites. The encoder has one
+   * module: the arguments of a call into another land at no site it knows, and the call itself is unsupported (T-P6-700). */
   private checkFlowSorts(fn: TsirFunction): void {
     let flows: DeclFlows
     try {
-      flows = functionFlows(fn, programFlowContext([this.tsir], this.types), NO_LIBRARY_FACTS)
+      const own = programFlowContext([this.tsir], this.types)
+      const signature = (callee: string): readonly TsirType[] | undefined => own.signature(callee) ?? (idModule(callee) === this.tsir.path ? undefined : [])
+      flows = functionFlows(fn, { ...own, signature }, NO_LIBRARY_FACTS)
     } catch (error) {
       // An enumeration that cannot type the body: nothing is known about its flows, so no verdict (bound-exceeded).
       this.reportUnsupported(`flow enumeration failed: ${error instanceof Error ? error.message : String(error)}`)
