@@ -590,6 +590,23 @@ describe("a branch that was begun before", () => {
     expect(world.changes("--take")).toMatchObject({ code: 1, out: expect.stringContaining("fixtures/README.md: changed: | `apps/two.ts`") })
   })
 
+  it.each<[string, (w: World, row: string) => void]>([
+    ["with the table, as the branch had it", (w, row) => w.put("fixtures/README.md", FIXTURES([row]))],
+    ["alone, where the table was", (w, row) => w.put("fixtures/README.md", `${w.read("fixtures/README.md")}\n${row}\n`)],
+    ["under the table of the folders", (w, row) => w.put("fixtures/README.md", `| Directory | Holds | Consumers |\n| --- | --- | --- |\n| \`apps/\` | a | b |\n${row}\n`)],
+  ])("a branch that was rebased without --take is red while its row stands in the old place: %s", (_, leave) => {
+    const { world } = begun(() => {})
+    world.git("switch", "-q", "main")
+    world.changes("--move", "fixtures")
+    world.commit("move fixtures")
+    expect(world.changes("--check").code).toBe(0)
+    leave(world, fixture("apps/three.ts"))
+    const { code, out } = world.changes("--check")
+    expect(code).toBe(1)
+    expect(out.match(/the row of/g)).toHaveLength(1)
+    expect(out).toContain("the row of `apps/three.ts` is a file of its own now, fixtures/provenance/apps_three.ts.md. Before the rebase of the branch, run node scripts/spec-changes.mjs --take")
+  })
+
   const [ONE, TWO] = [fixture("apps/one.ts"), fixture("apps/two.ts")]
   const FILE = "fixtures/provenance/apps_two.ts.md"
   it.each<[string, string, (w: World) => void, (w: World) => void, string | null]>([

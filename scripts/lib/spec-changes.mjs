@@ -206,6 +206,17 @@ export function fixtureRows(text) {
   const end = lines.findIndex((line, index) => index > at && !line.startsWith("|"))
   return lines.slice(at + 2, end === -1 ? undefined : end).map((line) => ({ key: line.split("|")[1].trim(), line }))
 }
+/** The rows of fixtures that stand in `text` without their table, which a rebase over the change of form can leave: every table row but those of the folders. */
+export function strayFixtureRows(text) {
+  const own = new Set(fixtureRows(text).map(({ line }) => line))
+  let folders = false
+  return text.split("\n").filter((line, index, all) => {
+    if (!line.startsWith("|")) return false
+    if (!all[index - 1]?.startsWith("|")) folders = /^\| Directory +\|/.test(line)
+    const cells = line.split("|").length - 2
+    return !own.has(line) && !/^\| (?:Fixture +\||-+)/.test(line) && (!folders || cells >= 5)
+  }).map((line) => ({ key: line.split("|")[1].trim(), line }))
+}
 export const FIXTURE_HEAD = "| Fixture | Kind | Owning IDs | Determinism notes | Born via |\n| --- | --- | --- | --- | --- |"
 /** The key is the path of the fixture in backticks. */
 export function fixtureFile(key) {

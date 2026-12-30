@@ -22,7 +22,7 @@ import os from "node:os"
 import path from "node:path"
 import {
   FIXTURES, fixtureFault, fixtureFile, fixtureRows, hasHeader, headerTwice, historyOf, labelOf, movedRows, newTable, OLD, parseOld, parseRecord, parseTable, pointerOf, PROVENANCE, RECORDS, recordsOf,
-  REGISTER, registered, rowOf, TABLE, tableFaults, uncited, withoutOwnFixtures, withoutOwnRows, withRows, writeFixture, writeOld,
+  REGISTER, registered, rowOf, strayFixtureRows, TABLE, tableFaults, uncited, withoutOwnFixtures, withoutOwnRows, withRows, writeFixture, writeOld,
 } from "./lib/spec-changes.mjs"
 
 class Refused extends Error {}
@@ -130,7 +130,10 @@ function check() {
   const fixtures = here(PROVENANCE)
   if (fixtures.length > 0) {
     faults.push(...fixtures.map((file) => fixtureFault(file, read(file))).filter(Boolean))
-    for (const { key } of fixtureRows(read(FIXTURES))) faults.push(`${FIXTURES}: the row of ${key} is a file of its own now: ${fixtureFile(key)}`)
+    const text = read(FIXTURES)
+    for (const { key } of [...fixtureRows(text), ...strayFixtureRows(text)]) {
+      faults.push(`${FIXTURES}: the row of ${key} is a file of its own now, ${fixtureFile(key)}. Before the rebase of the branch, run node scripts/spec-changes.mjs --take; after it, move the row there by hand`)
+    }
   }
   for (const fault of faults) console.error(`spec-changes: ${fault}`)
   if (faults.length > 0) process.exitCode = 1
