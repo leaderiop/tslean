@@ -752,7 +752,7 @@ describe("a number that the checker cannot write", () => {
     ["a pair with `Math`", "export const put = (o: [INF, typeof Math]): void => { (o[1] as any).abs = 1 }", ["abs"]],
     ["the length of such a pair", "const pair: [INF, typeof Math] = [INF, Math]; export const n = pair.length", ["abs", "floor"]],
     ["a key of an enum with it and the name of a built-in", "enum E { A = INF, B = `Math` }; export const put = (e: E): void => { (globalThis as any)[e].abs = 1 }", ["abs"]],
-    ["a key of an enum with it and another name", "enum E { A = INF, B = `none` }; export const put = (e: E): void => { (globalThis as any)[e].abs = 1 }", []],
+    ["a key of an enum with it and another name", "enum E { A = INF, B = `none` }; export const put = (e: E): void => { (globalThis as any)[e].abs = 1 }", ["abs"]],
   ])("refuses the same as with an ordinary number: %s", async (_, text, refused) => {
     expect(await eitherNumber(READERS, text)).toEqual([refused, refused])
   })
@@ -796,15 +796,53 @@ describe("a write under a key that the source does not show (T-P6-692)", () => {
   ])("is refused: %s", async (_, signature) => {
     expect(await abs(put(signature))).toEqual(["TSL-E244"])
   })
-  it.each(["number", "1 | 2", "symbol", '"JSON"'])("is none of `Math` under a key of the type %s", async (type) => {
+  it.each(["number", "1 | 2"])("is none of `Math` under a key of the type %s", async (type) => {
     expect(await abs(put(`(k: ${type})`))).toEqual([])
   })
   it.each([
     ["defineProperty", "<K extends string>(k: K): void => { Object.defineProperty(Math, k, { value: 1 }) }"],
     ["a computed name", "<K extends string>(k: K): void => { Object.assign(Math, { [k]: 1 }) }"],
+    ["Reflect.set", "<K extends string>(k: K): void => { Reflect.set(globalThis, k, {}) }"],
+    ["Reflect.get", "<K extends string>(k: K): void => { (Reflect.get(globalThis, k) as any).abs = 1 }"],
+    ["a pattern", "<K extends string>(k: K): void => { const { [k]: m } = globalThis as any; m.abs = 1 }"],
+    ["a function of `Object` under it", '(k: "keys"): void => { (Object as any)[k](Math, { abs: 1 }) }'],
     ["the member itself", '<K extends "abs">(k: K): void => { (Math as any)[k] = 1 }'],
   ])("is refused by %s too", async (_, code) => {
     expect(await abs(`export const put = ${code}`)).toEqual(["TSL-E244"])
+  })
+  it.each([
+    ["a function of `Math`", '(k: "floor" | "ceil", x: number): number => Math[k](x)', []],
+    // (`Object(1)`: a new object. No member that `Math` has or inherits changes anything when it gets primitives alone.)
+    ["one that is claimed", '(k: "floor" | "ceil", x: number): number => Math[k](x); call("constructor" as any, 1); call("__defineGetter__" as any, 1)', []],
+    ["one that gets an object", '(k: "floor" | "ceil", x: any): number => Math[k](x)', ["TSL-E244"]],
+    ["one whose result is taken for an object", '(k: "floor" | "ceil", x: number): any => { (Math[k](x) as any).abs = 1 }', ["TSL-E244"]],
+    ["one of any name", "(k: string, x: number): number => (Math as any)[k](x)", ["TSL-E244"]],
+  ])("a call under it changes nothing only where primitives go in and out: %s", async (_, code, codes) => {
+    expect(await abs(`export const call = ${code}`)).toEqual(codes)
+  })
+  // (`Array[Symbol.species]` is `Array`.)
+  it.each([
+    ["its name", "export const p = 1; (Array as any)[Symbol.species].prototype.includes = 1"],
+    ["a symbol", "export const p = (s: symbol): void => { (Array as any)[s].prototype.includes = 1 }"],
+    ["a pattern", "const { [Symbol.species]: C } = Array as any; export const p = 1; C.prototype.includes = 1"],
+  ])("a constructor under `Symbol.species` is the constructor: %s", async (_, code) => {
+    const root = project({ "a.ts": "export const has = (xs: readonly number[]): boolean => xs.includes(1)\n", "b.ts": `import "./a.ts"\n${code}\n` })
+    expect((await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#has")?.codes).toEqual(["TSL-E244"])
+  })
+})
+describe("a write to an object that the source does not show, under such a key (T-P6-692)", () => {
+  it.each([
+    ["a name that a caller can claim", 'export const put = (o: any, k: "JSON"): void => { o[k].abs = 1 }'],
+    ["a type parameter", "export const put = <K extends string>(o: any, k: K): void => { o[k].abs = 1 }"],
+    ["`Symbol.species`", "export const put = (o: any): void => { o[Symbol.species].abs = 1 }"],
+    ["a number, also of the global object", "export const put = (k: number): void => { (globalThis as any)[k].abs = 1 }"],
+  ])("is an assumption of the function that uses the member: %s", async (_, b) => {
+    const root = project({ "a.ts": "export const f = (x: number): number => Math.abs(x)\n", "b.ts": `import "./a.ts"\n${b}\n` })
+    const { outcomes, program } = await extractTypeValid("tsconfig.json", { repoRoot: root })
+    expect(outcomes.find((o) => o.decl === "v:a.ts#f")?.status).toBe("extracted")
+    const entries = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:realm.1."))
+    expect(entries.map(({ id }) => id)).toEqual(["a:realm.1.unshown", "a:realm.1.f.unshown"])
+    expect(entries[0]!.note).toMatch(/b\.ts:2:\d+ \(reaches 1\)$/)
   })
 })
 describe("a program whose other files do not change what is used", () => {

@@ -699,7 +699,7 @@ export class Changes {
       const shown = up.kind === SyntaxKind.BinaryExpression && !isAssignmentTarget(outermost(access).parent as Node) ? up.right : undefined
       return this.#write(place, name, shown, access)
     }
-    const names = this.#source.namesAt(access)
+    const names = this.#namesUsed(place, access)
     for (const one of names) this.#toMember({ ...place, node: access }, one, (inner) => this.#go(inner))
     const call = outermost(access).parent as Node
     if (!isCalled(access)) {
@@ -719,6 +719,12 @@ export class Changes {
       this.#go({ ...place, node: call })
     // A function that no declaration of the library has gets the object as its `this`.
     } else if (!STEPS.has(name)) this.#lost(place, call)
+  }
+  /** `Math[method](x)` does nothing to `Math` under whatever name, where each argument and the result are primitives: the type of the key is believed. */
+  #namesUsed(place: Place, access: Node): readonly (string | undefined)[] {
+    const call = outermost(access).parent as Node
+    const isHarmless = this.#source.memberOf(access) === undefined && NAMESPACES.has(place.part.owner) && isCalled(access) && this.#source.isPrimitive(outermost(call)) && view(call).arguments!.every((arg) => this.#isPlain(arg))
+    return (isHarmless ? this.#source.namesByType(access) : undefined) ?? this.#source.namesAt(access)
   }
   /** `o.__defineGetter__(k, f)`: where it is not called here, `k` can be any. */
   #defines(place: Place, access: Node): void {
@@ -1101,11 +1107,14 @@ function within(part: Part, name: string | undefined): readonly Part[] {
       return [{ owner: part.side === "instance" ? part.owner : isConstructor(part) ? "Function" : "Object", side: "static" }]
     case "prototype":
       return isConstructor(part) || part.owner === SOME ? [{ owner: part.owner, side: "instance" }] : []
+    // (Each built-in constructor that has it answers with itself.)
+    case "@@species":
+      return isConstructor(part) || part.owner === SOME ? [part] : []
     // `import * as c from "node:console"`
     case "default":
       return NODE_GLOBALS.has(part.owner) ? [part] : []
     case undefined:
-      return [...within(part, "__proto__"), ...within(part, "constructor"), ...within(part, "prototype")]
+      return [...within(part, "__proto__"), ...within(part, "constructor"), ...within(part, "prototype"), ...within(part, "@@species")]
     default:
       return []
   }

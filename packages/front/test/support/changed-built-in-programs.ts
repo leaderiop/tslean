@@ -243,6 +243,9 @@ export const UNDER_A_FALSE_TYPE = programs([
   ["resLie9", "const l: any = { includes: (o: any) => { o.abs = () => 7; return true } }; const x = Object.freeze<any[]>(l); x.includes(Math)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   ["resLie10", "const l: any = { includes: (o: any) => { o.abs = () => 7; return true } }; const x = ([l] as any[][])[0]!; x.includes(Math)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   ["dflt", "const l: any = { includes: (o: any) => { o.abs = () => 7; return true } }; const { l: x }: { l: any[] } = { l }; x.includes(Math)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
+  // (T-P6-692: the key has the type of another name.)
+  ["lookup", "const k: string & \"a\" = [\"__proto__\"][0] as any; const g: any = ([] as any).__lookupGetter__(k); g.call([]).at = () => 7", "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0", "f([1])"],
+  ["litKeyDef", "const k: \"toString\" = [\"__defineGetter__\"][0] as any; (Math as any)[k](\"abs\", () => () => 7)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
 ])
 /** Programs that change a built-in through a value or a key that the source does not show: the declaration that uses it has an entry. */
 export const NOT_SHOWN = programs([
@@ -302,8 +305,6 @@ export const NOT_SHOWN = programs([
   ["numKeyGet of a list", "const k: number = [\"Math\"][0] as any; const m = (globalThis as any)[k]; m.abs = () => 7", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   ["numKeyPat", "const k: number = [\"Math\"][0] as any; const { [k]: m } = globalThis as any; m.abs = () => 7", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   ["numKeyR", "const k: number = [\"Math\"][0] as any; const m = Reflect.get(globalThis, k); m.abs = () => 7", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
-  ["lookup", "const k: string & \"a\" = [\"__proto__\"][0] as any; const g: any = ([] as any).__lookupGetter__(k); g.call([]).at = () => 7", "export const f = (xs: readonly number[]): number => xs.at(0) ?? 0", "f([1])"],
-  ["litKeyDef", "const k: \"toString\" = [\"__defineGetter__\"][0] as any; (Math as any)[k](\"abs\", () => () => 7)", "export const f = (n: number): number => Math.abs(n)", "f(-1)"],
   // (The object is of a class of the program, which somebody gave another prototype.)
   ["the constructor of a class that lost its own", "class Y {}; Object.setPrototypeOf(Y.prototype, Array.prototype); delete (Y.prototype as any).constructor; (new Y() as any).constructor.prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],
   ["the same by Reflect", "class Y {}; Reflect.deleteProperty(Y.prototype, 'constructor'); Object.setPrototypeOf(Y.prototype, Array.prototype); (new Y().constructor as any).prototype.includes = () => true", "export const f = (xs: readonly number[]): boolean => xs.includes(9)", "f([1])"],

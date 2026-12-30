@@ -463,24 +463,28 @@ export class Source {
     return [...objects.filter(isConstructor).map(({ owner }): Part => ({ owner, side: "instance" })), ...(isOpen || objects.length === 0 ? [{ owner: ESCAPED, side: "instance" } as const] : [])]
   }
 
-  /** The members that the key of `access` can name, `undefined` among them for any. Only a type that is known to name none (a number, a
-   * symbol) is left out: a type parameter, `T["k"]`, a conditional type and an intersection can be a name. */
+  /** The members that the key of `access` can name, `undefined` among them for any. */
   namesAt(access: Node): readonly (string | undefined)[] {
     const name = this.memberOf(access)
     return name !== undefined ? [name] : this.namesOfKey(access.kind === SyntaxKind.PropertyAccessExpression ? undefined : view(access).argumentExpression)
   }
+  /** A key that the source does not show can be every name, whatever type it has: a type parameter, `T["k"]`, `"JSON"` too, which a caller can
+   * claim. Only a number is believed, and names none. */
   namesOfKey(key: Node | undefined): readonly (string | undefined)[] {
-    if (key === undefined) return [undefined]
     const name = this.valueOf(key)
-    if (name !== undefined) return [name]
+    if (key === undefined || name !== undefined) return [name]
+    const parts = this.#partsOfKey(key)
+    return parts?.every((part) => this.adapter.typeFacts(part).has("numberLike")) === true ? [] : [undefined]
+  }
+  /** The names that the type of the key says, where it says each: for a use that does no harm under another name. */
+  namesByType(access: Node): readonly string[] | undefined {
+    const parts = access.kind === SyntaxKind.PropertyAccessExpression ? undefined : this.#partsOfKey(view(access).argumentExpression!)
+    const names = parts?.map((part) => certain(() => this.adapter.stringLiteralText(part)))
+    return names?.every((name) => name !== undefined) === true ? names : undefined
+  }
+  #partsOfKey(key: Node): readonly TypeRef[] | undefined {
     const type = this.typeAt(key)
-    if (type === undefined) return [undefined]
-    const { adapter } = this
-    return this.partsOf(type).flatMap((part) => {
-      const text = certain(() => adapter.stringLiteralText(part))
-      const facts = adapter.typeFacts(part)
-      return text !== undefined ? [text] : facts.has("numberLike") || facts.has("esSymbolLike") ? [] : [undefined]
-    })
+    return type === undefined ? undefined : this.partsOf(type)
   }
 
   isPrimitive(node: Node): boolean {

@@ -1413,9 +1413,13 @@ extracted, or whether anybody seems to call it.
   another built-in reads without a name (every symbol and index, `next`, `then`, `toString`, `join`, `constructor`, `exec`, …;
   `READ_UNNAMED`), each piece of syntax that iterates, converts or awaits, and each call of a built-in that gets or runs on more than
   primitives. A member that the project adds under a name nobody reads refuses nothing.
-- *A key that the source does not show* names what its type says: the text of a literal type, and none for a number or a symbol. Each other type
-  can be any name: `string`, and also a type parameter whatever its constraint is (`<K extends "Math">(k: K)`; `any` fits it too), `keyof T`,
-  `T["k"]`, a conditional type and an intersection (`string & {}`) (T-P6-692).
+- *A key that the source does not show* can be every name, whatever type it has (T-P6-692): `string`, a type parameter with or without a constraint, `keyof T`,
+  `T["k"]`, a conditional or a template type, an enum, a symbol, and `"JSON"` too, which a cast or a caller can claim. Two types are believed. A number names no
+  member but an index. And `Math[method](x)` with a `method` of the type `"floor" | "ceil"` is a use of these two and no change of `Math`, where each argument
+  and the result are primitives by their types. A claimed name does no harm there: no member that `Math` has or inherits changes anything when it gets
+  primitives alone (`constructor` makes a new object, `__defineGetter__` throws). `valueOf` gives `Math` itself, as a number: who writes to it needs a
+  second cast, and one at the call is seen.
+- *A constructor under `Symbol.species`* is that constructor (`Array[Symbol.species] === Array`).
 - *A member that can be missing* from its object is asked of the object's prototype, so where the changed member is not known, reading one
   that the types let be `undefined` (`p?.a`, `xs[0]`) is a use too (T-P6-646). Of a change of a namespace object (`Math`, `JSON`, `Reflect`, `Atomics`,
   `Intl`, `WebAssembly`) it is one only where another object of the program can inherit from that object: where the namespace object, or the global object
