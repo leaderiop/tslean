@@ -20,11 +20,16 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { BROKEN_LOG } from "./check-gate-readers.mjs"
 import { DECLARED } from "./lib/declared-inputs.mjs"
 import { git, readRecords, recordDirectory, staticImports, testFiles, worktree } from "./lib/test-record.mjs"
 
 const SET_UP = "packages/translate/test/support/no-defects.ts"
+
+/**
+ * The reason of `readLog` in test-record.mjs for a log that breaks off: what such a record lists are the imports of the test, not what it read. It is not
+ * taken from there, since a change of that module ends every record. It is here because this module does not load the table of the gate (T-P6-689).
+ */
+export const BROKEN_LOG = "the log of the run is not whole"
 
 /** The newest record that says what a run read. One of a test that was red alone names the test itself only; one whose log broke off names imports. */
 export const listOf = (file, records) => records.find(({ none, looks }) => none !== BROKEN_LOG && looks.some((name) => name !== file)) ?? null

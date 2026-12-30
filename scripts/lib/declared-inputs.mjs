@@ -71,10 +71,14 @@ export const DECLARED = {
   "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], clock: true },
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
-  "tests/test-reuse-commands.test.ts": { reads: TOOLS, clock: true },
+  // Its row about the check `script-tests` starts that script (T-P6-689).
+  "tests/test-reuse-commands.test.ts": { reads: [...TOOLS, "scripts/tests-of-packages.mjs"], clock: true },
   "tests/kept-results.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
+  "tests/shadow-extractions.test.ts": { reads: TOOLS, clock: true },
+  // It traces a run of that test file, with the program that the file extracts.
+  "tests/noted-extractions-traced.test.ts": { reads: [...TOOLS, "packages/smt/test/exponentiation.test.ts", "packages/translate/test/fixtures/exponentiation/"], clock: true },
 }
 // It makes the list of each file that has one, and asks of the others whether they are there.
 const LISTED = Object.keys(DECLARED).filter((file) => DECLARED[file].reads !== undefined)

@@ -3,10 +3,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { BROKEN_LOG } from "../scripts/check-gate-readers.mjs"
 import { DECLARED } from "../scripts/lib/declared-inputs.mjs"
 import { git, staticImports, worktree } from "../scripts/lib/test-record.mjs"
-import { changedFolders, foldersOf, parted, readersOf, sayLeft } from "../scripts/tests-of-packages.mjs"
+import { BROKEN_LOG, changedFolders, foldersOf, parted, readersOf, sayLeft } from "../scripts/tests-of-packages.mjs"
 
 /** T-P6-668: which test files of tests/ a change under packages/ asks for. */
 

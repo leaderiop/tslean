@@ -3,7 +3,6 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { askedOf, canonicalText, noteInto, readNotes, withoutPlaceInHash } from "../scripts/lib/noted-extractions.mjs"
-import { buildTracer, readLog, runAlone, testFiles, withScratch } from "../scripts/lib/test-record.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /**
@@ -206,22 +205,6 @@ describe("the notes of the front end", () => {
     expect(events.filter((event) => event.loaded).length).toBe(2)
     expect(events.map((event) => event.ask).filter((ask) => ask !== undefined)).toEqual([0, 1])
     expect(askedOf(new Map([["7", [events]]]), SEVEN, 1e9)).toHaveProperty("requests.length", 2)
-  })
-
-  it.runIf(process.platform === "linux")("are kept by a test of this repository that imports the front end itself, from the process that runs it", async () => {
-    const file = "packages/smt/test/exponentiation.test.ts"
-    const settings = (await testFiles(REPO)).get(file)!
-    const run = await withScratch(REPO, () => runAlone({ root: REPO, file, settings, tracer: buildTracer(dir) }))
-    expect(run.green, run.output).toBe(true)
-    const { loading } = readLog(run.log!, { root: REPO, own: [run.own], gitFolders: [], tools: [] })
-    const says = (what: "serves" | "loaded" | "answer") => [...run.notes!].filter(([, threads]) => (threads as Event[][]).flat().some((event) => event[what] !== undefined)).map(([pid]) => pid)
-    // Vitest reads the modules in one process and runs the test in another.
-    expect(says("serves")).toHaveLength(1)
-    expect(says("loaded")).toHaveLength(1)
-    expect(says("answer")).toEqual(says("loaded"))
-    expect(says("loaded")).not.toEqual(says("serves"))
-    const asked = askedOf(run.notes!, loading!, 1e9)
-    expect(asked).toMatchObject({ requests: [{ hash: expect.stringMatching(/^[0-9a-f]{64}$/) }] })
   })
 
   it("have another name for another program, and another hash for another result", () => {

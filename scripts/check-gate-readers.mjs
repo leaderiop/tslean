@@ -36,6 +36,7 @@ import { belowGate } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { committed, git, readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree, writtenAt } from "./lib/test-record.mjs"
 import { findRecord, listedFiles, offReason } from "./lib/test-reuse.mjs"
+import { BROKEN_LOG } from "./tests-of-packages.mjs"
 
 /** Sources, tests and the plan: their rules are of folders, and what they leave to the sentinel is said by `leftToTheSentinel`. */
 const NO_DATA = /^(?:packages\/[^/]+\/(?:src|test)|scripts|lean|proof|tests|features|\.plan|\.tasks)\//
@@ -108,9 +109,6 @@ export function listers(files, records, { choose = pickFirst, ignore = LISTS_ELS
     return left.length === 0 ? [] : [{ test, folders: left.map(([folder]) => folder) }]
   })
 }
-
-/** The reason of `readLog` in test-record.mjs for a log that breaks off: what such a record lists are the imports of the test, not what it read. */
-export const BROKEN_LOG = "the log of the run is not whole"
 
 /**
  * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those whose reads nobody

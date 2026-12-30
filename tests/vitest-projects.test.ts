@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { DECLARED } from "../scripts/lib/declared-inputs.mjs"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE, TIMEOUTS } from "../vitest.config.ts"
 
@@ -21,12 +22,17 @@ import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCL
  *      run that names no project has every test file once, and so do the two parts of a suite together;
  *  (g) no project runs on threads: the workers would share the memory of one process, and each child that a test starts would hold
  *      them all up (T-P6-564). That holds for `unit` too: the checker of the front end is a child, which (d) does not see.
+ *  (h) a test file that starts the tracer has a list of what it reads (`reads` in scripts/lib/declared-inputs.mjs). A file that runs alone is
+ *      traced, and a traced process cannot trace: without the list it is red alone in every check, and runs again in vitest (T-P6-691).
  */
 
 // Built from pieces so that this file does not match its own rule. The module counts where it is taken: the front end has its name in a list (T-P6-522).
 const CHILD_PROCESS_API = new RegExp(
   [`(?:\\bfrom|\\bimport|\\brequire|\\bgetBuiltinModule)\\s*\\(?\\s*["'\`](?:node:)?${["child", "process"].join("_")}`, "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
 )
+
+// Built so too.
+const STARTS_TRACER = new RegExp(["\\bbuild" + "Tracer\\(", "\\bstart" + "Reuse\\("].join("|"))
 
 const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
 
@@ -46,30 +52,38 @@ function resolveRelative(from: string, specifier: string): string | undefined {
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
 }
 
-/** Whether a file names a child-process API, and the files that its relative imports lead to. Many tests import the same ones. */
-const read = new Map<string, { readonly calls: boolean; readonly imports: readonly string[] }>()
-function contentOf(file: string): { readonly calls: boolean; readonly imports: readonly string[] } {
-  const known = read.get(file)
+interface Source {
+  readonly spawns: boolean
+  readonly traces: boolean
+  readonly imports: readonly string[]
+}
+const sources = new Map<string, Source>()
+/** What the rules ask of a file, read once: most of the front end is reached from each of hundreds of test files (T-P6-691). */
+function sourceOf(file: string): Source {
+  const known = sources.get(file)
   if (known !== undefined) return known
   const text = readFileSync(file, "utf8")
-  const calls = CHILD_PROCESS_API.test(text)
-  const imports = calls ? [] : [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
-  read.set(file, { calls, imports })
-  return { calls, imports }
+  const imports = [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
+  const source = { spawns: CHILD_PROCESS_API.test(text), traces: STARTS_TRACER.test(text), imports }
+  sources.set(file, source)
+  return source
 }
 
-/** First file reachable through relative imports (including the file itself) that references a child-process API. */
-export function reachesChildProcess(file: string, seen = new Set<string>()): string | undefined {
-  if (seen.has(file)) return undefined
+/** First file reachable through relative imports (including the file itself) of which `asks` is true. Only files that `follows` takes are looked at. */
+function reaches(file: string, asks: (source: Source) => boolean, follows: (file: string) => boolean = () => true, seen = new Set<string>()): string | undefined {
+  if (seen.has(file) || !follows(file)) return undefined
   seen.add(file)
-  const { calls, imports } = contentOf(file)
-  if (calls) return file
-  for (const next of imports) {
-    const hit = reachesChildProcess(next, seen)
+  const source = sourceOf(file)
+  if (asks(source)) return file
+  for (const next of source.imports) {
+    const hit = reaches(next, asks, follows, seen)
     if (hit !== undefined) return hit
   }
   return undefined
 }
+const reachesChildProcess = (file: string): string | undefined => reaches(file, ({ spawns }) => spawns)
+/** The tools that hold the tracer are loaded by many tests for something else: only a test or a helper of tests that calls it counts. */
+const startsTracer = (file: string): string | undefined => reaches(file, ({ traces }) => traces, (name) => /(?:^|\/)tests?\//.test(name))
 
 describe("vitest project classification", () => {
   it("(a) every file in the spawning list exists, once, and matches an include glob", () => {
@@ -162,6 +176,13 @@ describe("vitest project classification", () => {
   it("(g) every project runs its files in processes, not in threads of one process", () => {
     const pools = (config.test!.projects as { readonly test: { readonly name: string; readonly pool?: string } }[]).map(({ test }) => [test.name, test.pool ?? config.test!.pool])
     expect(pools).toEqual(PROJECT_DEFINITIONS.map(({ name }) => [name, "forks"]))
+  })
+
+  it("(h) a test file that starts the tracer is declared with what it reads", () => {
+    const tracing = allTestFiles().filter((file) => startsTracer(file) !== undefined)
+    expect(tracing).toEqual(expect.arrayContaining(["tests/noted-extractions-traced.test.ts", "tests/shadow-extractions.test.ts", "tests/test-record.test.ts"]))
+    const declared = new Set(Object.entries(DECLARED).filter(([, how]) => "reads" in how).map(([file]) => file))
+    expect(tracing.filter((file) => !declared.has(file)), "add them to DECLARED").toEqual([])
   })
 
   it("(e) the TIMEOUTS table has a key for each project and no other", () => {

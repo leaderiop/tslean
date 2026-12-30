@@ -586,6 +586,7 @@ export const SPAWNING_TESTS = [
   "tests/pipe-12-lean-scripts.test.ts",
   "tests/qadi-snapshot.test.ts",
   "tests/noted-extractions.test.ts",
+  "tests/noted-extractions-traced.test.ts",
   "tests/record-tsir.test.ts",
   "tests/run-command.test.ts",
   "tests/recorded-tsir-faults.test.ts",
@@ -598,6 +599,8 @@ export const SPAWNING_TESTS = [
   "tests/shadow-extractions.test.ts",
   "tests/run-check-known-failures.test.ts",
   "tests/run-check.test.ts",
+  // It starts nothing, but loads the declarations of the tests that start the tracer.
+  "tests/vitest-projects.test.ts",
   "tests/spec-changes.test.ts",
   "tests/spec-gate.test.ts",
   "tests/step-lanes.test.ts",
