@@ -5,7 +5,7 @@ import { typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType, isOptionType } from "../types.ts"
 import { unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
-import { asked, leanTypeOf } from "./questions.ts"
+import { leanTypeOf, question } from "./questions.ts"
 import { present, tagOf } from "./places.ts"
 import { at } from "./run.ts"
 import type { Run } from "./run.ts"
@@ -27,6 +27,9 @@ const EXTRACTS: Readonly<Record<string, (v: Value) => boolean>> = {
   "TsLean.Unknown.asUndef": (v) => v === undefined,
 }
 
+/** The type a read is at, by the kind its place holds (`expr/held.ts#ofHeldKind`). */
+const kindOf = question((e: TsirExpr, ctx) => ofHeldKind(e, ctx).type, (e) => e.type)
+
 /** The value `v` of a place declared at `declared`, read at the type `at_` the checker narrowed it to. An option read at a type
  * without `undefined` is unwrapped with `getDM`, which fails on `none`; a value declared `unknown` is extracted from its carrier;
  * a nil or a value of a union is taken to what the read claims ({@link claims}); what it claims of a container or of a record is
@@ -40,8 +43,7 @@ export function narrowed(run: Run, v: Value, e: TsirExpr, declared: TsirType | u
   if (isNil(v) && declared !== undefined && run.types.resolve(declared).k === "option" && !isOptionType(run.types.resolve(at_)) && !isNilType(run.types.resolve(at_))) {
     return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
   }
-  const kind = (): TsirType => asked(run, scope, (ctx) => ofHeldKind(e, ctx).type, at_)
-  const claimed = declared === undefined || (isNilType(run.types.resolve(at_)) ? claimsNil(run, v, e, declared, scope, held) : claims(run, v, kind(), declared, held))
+  const claimed = declared === undefined || (isNilType(run.types.resolve(at_)) ? claimsNil(run, v, e, declared, scope, held) : claims(run, v, kindOf(run, scope, e), declared, held))
   if (!claimed) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
   return v
 }
@@ -79,20 +81,12 @@ function claimsNil(run: Run, v: Value, e: TsirExpr, declared: TsirType, scope: S
 }
 
 /** The types the emission checks the value of `e` to be of (`expr/landing.ts#checkedClaims`, T-P6-232): what a type predicate or a cast
- * claims of it, where it lands. An expression has one consumer, and a local is held at one type wherever it runs, so the
- * answer is that of the expression. */
-function claimsOn(run: Run, e: TsirExpr, scope: Scope, use: ConversionOverride): readonly TsirType[] {
-  let claims = run.claimed.get(e)
-  if (claims === undefined) {
-    claims = asked(run, scope, (ctx) => checkedClaims(e, use, ctx), [])
-    run.claimed.set(e, claims)
-  }
-  return claims
-}
+ * claims of it, where it lands. */
+const claimsOn = question((e: TsirExpr, ctx, use: ConversionOverride) => checkedClaims(e, use, ctx), () => [])
 
 /** `v`, the value of `e`, after the checks of the emission; `what` names it. */
 export function judged(run: Run, v: Value, e: TsirExpr, scope: Scope, use: ConversionOverride, what: () => string): Value {
-  return claimsOn(run, e, scope, use).every((type) => holds(run, v, type)) ? v : fail("unsupported", what())
+  return claimsOn(run, scope, e, use).every((type) => holds(run, v, type)) ? v : fail("unsupported", what())
 }
 
 /** Whether the record `v` has the tags the record type `type` says. */

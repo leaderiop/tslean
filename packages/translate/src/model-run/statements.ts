@@ -3,7 +3,7 @@ import type { Place, TsirExpr, TsirStmt, Walk } from "@ts-lean/tsir"
 import { namedType, namesCarrier, tagOfPlace } from "../expr.ts"
 import { isOptionType } from "../types.ts"
 import { BLOCK_DEPTH, NODE_COST } from "./costs.ts"
-import { asked } from "./questions.ts"
+import { question } from "./questions.ts"
 import { ev } from "./evaluation.ts"
 import { indexRead } from "./expr/index-read.ts"
 import { numberOf } from "./numbers.ts"
@@ -14,6 +14,12 @@ import { isArr, isRec, isSet, NORMAL, NOTHING, strictEquals, Thrown } from "./va
 import type { Cell, Completion, Frame, Held, Scope, Value } from "./values.ts"
 
 /** The statements of a function the run calls. */
+
+/** The type the name of a `let` holds its value at. */
+const nameHolds = question((s: Extract<TsirStmt, { readonly k: "let" }>, ctx) => (s.init === null ? s.type : namedType(s.init, s.type, ctx)), (s) => s.type)
+
+/** The tag an assignment to a place gives. */
+const tagGiven = question(tagOfPlace, () => undefined)
 
 /** Mirrors `stmt.ts#labelledJumpFromNestedLoop`: a labelled `break`/`continue` naming `label` that sits inside a nested loop
  * of `body` makes the `for…of` a `TsLean.Loop.run`, which Lean does not reduce. */
@@ -69,14 +75,13 @@ function* stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Walk<Completion>
       const v = s.init === null ? undefined : keeps ? yield* indexRead(run, s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : yield* ev(run, s.init, scope, fr, { named: true })
       // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr/fallible.ts#namesCarrier`): a read at a kind is checked.
       // A name of a record a type predicate claims is another holds the record as it is stored (`expr/claims.ts#namedType`).
-      const init = s.init
-      const named = init === null ? s.type : asked(run, scope, (ctx) => namedType(init, s.type, ctx), s.type)
+      const named = nameHolds(run, scope, s)
       scope.cells.set(String(s.id), { v, t: namesCarrier(s, run.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named, held: run.held() })
       return NORMAL
     }
     case "assign": {
       const v = yield* ev(run, s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
-      const tag = s.target.k === "field" ? asked(run, scope, (ctx) => tagOfPlace(s.target, ctx), undefined) : undefined
+      const tag = s.target.k === "field" ? tagGiven(run, scope, s.target) : undefined
       if (tag !== undefined && v !== tag) return fail("unsupported", `the assignment at ${at(s.value)} (a tag that is not the one its type says)`)
       assign(run, s.target, v, scope)
       return NORMAL

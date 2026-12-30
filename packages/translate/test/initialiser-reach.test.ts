@@ -28,28 +28,29 @@ const PROGRAMS: Readonly<Record<string, readonly [reached: string | null, source
   aLongChain: ["`LATER`; reached through `f4999`", `${range(5000).map((i) => `function f${i}(): number { return ${i === 4999 ? "LATER" : `f${i + 1}()`} }`).join("\n")}\nexport const C = f0()\nexport const LATER = 1`],
 }
 
-it.each(Object.entries(PROGRAMS))("%s", async (_, [reached, source]) => {
+async function programOf(source: string): Promise<Parameters<typeof translate>[0]> {
   const dir = mkdtempSync(join(tmpdir(), "tslean-reach-"))
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
   writeFileSync(join(dir, "index.ts"), source)
-  const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
-  const { detail } = translate(program.modules).declarations.get("v:index.ts#C") as { readonly detail?: string }
+  return (await recorded(join(dir, "tsconfig.json"), { root: dir })).program.modules
+}
+
+it.each(Object.entries(PROGRAMS))("%s", async (_, [reached, source]) => {
+  const { detail } = translate(await programOf(source)).declarations.get("v:index.ts#C") as { readonly detail?: string }
   const said = /it reaches (`\w+`), declared after it in the module.*a ReferenceError(?:; (reached through `\w+`))?\)/.exec(detail ?? "")
   expect(said === null ? null : said.slice(1).filter((part) => part !== undefined).join("; ")).toBe(reached)
 }, 60_000)
 
 /** Each constant calls a function that calls the one before. The run of all of them is as long as the square, and is what the program asks for. */
+const calling = (n: number): string => range(n).map((i) => `const k${i}: number = Math.max(${i}, 1)\nfunction r${i}(n: number): number { return ${i === 0 ? "k0" : `r${i - 1}(n) + k${i}`} }\nexport const u${i}: number = r${i}(1)\n`).join("")
+
 it("beside that run, four times as many constants take four times the steps (T-P6-690)", { timeout: 120_000 }, async () => {
   const steps: number[] = []
   reference.enabled = false
   try {
     for (const n of [60, 60, 240]) {
-      const dir = mkdtempSync(join(tmpdir(), "tslean-reach-"))
-      dirs.push(dir)
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
-      writeFileSync(join(dir, "index.ts"), range(n).map((i) => `const k${i}: number = Math.max(${i}, 1)\nfunction r${i}(n: number): number { return ${i === 0 ? "k0" : `r${i - 1}(n) + k${i}`} }\nexport const u${i}: number = r${i}(1)\n`).join(""))
-      const { modules } = (await recorded(join(dir, "tsconfig.json"), { root: dir })).program
+      const modules = await programOf(calling(n))
       steps.push(await callsMade(() => {
         const { declarations } = translate(modules)
         expect([...declarations.values()].filter(({ status }) => status === "emitted").length).toBe(3 * n)
@@ -61,3 +62,26 @@ it("beside that run, four times as many constants take four times the steps (T-P
   // The first run reads what every program needs.
   expect(steps[2]! / steps[1]!).toBeLessThan(5)
 })
+
+it("the run asks the emission once about each part of a function, however many constants call it (T-P6-708)", { timeout: 120_000 }, async () => {
+  const asked: number[] = []
+  for (const n of [60, 240]) {
+    const modules = await programOf(calling(n))
+    asked.push(await callsMade(() => translate(modules), "questionScope"))
+  }
+  expect(asked[0]).toBeGreaterThan(0)
+  expect(asked[1]! / asked[0]!).toBeLessThan(5)
+})
+
+/** What is kept is the question, not the judgement: a predicate that says too much is true of the value of one constant and false of the other's. */
+const FALSE_CLAIMS: Readonly<Record<string, readonly [source: string, held: string, other: string]>> = {
+  "a text": ["function is(x: string | number): x is string { return true }\nfunction f(x: string | number): string { return is(x) ? x : \"\" }", "\"s\"", "1"],
+  "a list of texts": ["function is(x: (string | number)[]): x is string[] { return true }\nfunction f(x: (string | number)[]): string[] { return is(x) ? x : [] }", "[\"s\"]", "[1]"],
+}
+it.each(Object.entries(FALSE_CLAIMS).flatMap(([name, [source, held, other]]) => [
+  [name, "last", `${source}\nexport const A = f(${held})\nexport const B = f(${other})`, "B"],
+  [name, "first", `${source}\nexport const A = f(${other})\nexport const B = f(${held})`, "A"],
+]))("of two constants through one false claim of %s, the %s is refused", async (_, __, source, refused) => {
+  const { declarations } = translate(await programOf(source!))
+  expect([...declarations].filter(([, { status }]) => status !== "emitted").map(([id]) => String(id).split("#").at(-1))).toEqual([refused])
+}, 60_000)

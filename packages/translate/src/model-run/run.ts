@@ -36,10 +36,6 @@ export class Run extends Counters {
   readonly program: ProgramIndex
   readonly types: TypeResolver
   readonly constants: Constants
-  /** Made on first use: few constants need the Lean type of a value. */
-  names: LeanNames | undefined
-  /** What the emission checks of the value of an expression ({@link claimsOn}). */
-  readonly claimed = new WeakMap<TsirExpr, readonly TsirType[]>()
   readonly evaluators: Evaluators
 
   /** The link of a chain under a `!` whose receiver is still to be evaluated. */

@@ -77,18 +77,34 @@ class HeldTypes extends Map<string, TsirType> {
   }
 }
 
-/** The answer of the emission to `question`, asked at `scope`; `otherwise` where it refuses: the declaration has no emission then. */
-export function asked<T>(run: Run, scope: Scope, question: (ctx: DeclarationScope) => T, otherwise: T): T {
-  try {
-    return question(questionScope(scope.home, run.program, namesOf(run), new HeldTypes(scope)))
-  } catch (error) {
-    if (error instanceof TranslatorRefusal) return otherwise
-    throw error
+/** A question to the emission about a part of a program (an expression, a statement, a place), asked at a scope; `otherwise` is the answer where
+ * the emission refuses: the declaration has no emission then. It is asked once for each part, whichever constants run it and how often
+ * (T-P6-708): a part is in one declaration and has one consumer, and a local is held at one type wherever it runs. */
+export function question<N extends object, A extends readonly unknown[], T>(ask: (part: N, ctx: DeclarationScope, ...more: A) => T, otherwise: (part: N) => T): (run: Run, scope: Scope, part: N, ...more: A) => T {
+  const programs = new WeakMap<ProgramIndex, WeakMap<N, { readonly answer: T }>>()
+  return (run, scope, part, ...more) => {
+    let known = programs.get(run.program)
+    if (known === undefined) programs.set(run.program, (known = new WeakMap()))
+    let kept = known.get(part)
+    if (kept === undefined) {
+      try {
+        kept = { answer: ask(part, questionScope(scope.home, run.program, namesOf(run), new HeldTypes(scope)), ...more) }
+      } catch (error) {
+        if (!(error instanceof TranslatorRefusal)) throw error
+        kept = { answer: otherwise(part) }
+      }
+      known.set(part, kept)
+    }
+    return kept.answer
   }
 }
 
+const programNames = new WeakMap<ProgramIndex, LeanNames>()
+
 export function namesOf(run: Run): LeanNames {
-  return (run.names ??= leanNames(run.program, DEFAULT_LEAN_ROOT))
+  let names = programNames.get(run.program)
+  if (names === undefined) programNames.set(run.program, (names = leanNames(run.program, DEFAULT_LEAN_ROOT)))
+  return names
 }
 
 /** A key of the Lean type of `type`, as `emission.ts#sameText` compares it. */
