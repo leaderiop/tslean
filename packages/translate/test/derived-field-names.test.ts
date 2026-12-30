@@ -74,9 +74,18 @@ describe("a field that has the name of a constant Lean derives (T-P6-254)", () =
     ]
     const one = moduleOf(ONE_PATH, { types })
     const text = `${HEADER([one])}\n${moduleText(one).join("\n")}`
-    const structures = [...text.matchAll(/^\s*structure (\S+) where$/gm)].map((m) => m[1]!).filter((name) => /^(?:Shape|Record)_/.test(name))
-    expect(structures.filter((name) => name.startsWith("Record_")).sort()).toEqual(["Record_Even", "Record_Holds", "Record_Odd", "Record_Self"])
-    expect(structures.filter((name) => name.startsWith("Shape_"))).toHaveLength(3)
+    const bodies = new Map([...text.matchAll(/^ *structure (Shape_\S+) where\n((?: +f\d.*\n)*)/gm)].map((m) => [m[1]!, m[2]!] as const))
+    const structures = [...bodies.keys()]
+    // Every record is a name for one shape of its own, also one that holds itself (T-P6-458).
+    const shapes = new Map([...text.matchAll(/^abbrev Record_(\S+) := TsLeanCorpus\.Shapes\.(\S+)$/gm)].map((m) => [m[1]!, m[2]!] as const))
+    expect([...shapes.keys()].sort()).toEqual(["Empty", "Even", "Holds", "Odd", "Plain", "Runs", "Self"])
+    expect([...shapes.values()].sort()).toEqual([...structures].sort())
+    const pick = /^abbrev Union_Pick := TsLeanCorpus\.Shapes\.(\S+)$/m.exec(text)![1]!
+    const named = new Map([...shapes, ["Pick", pick] as const])
+    /** The declarations whose types the fields of `name` hold. */
+    const holds = (name: string): string[] => [...named].filter(([, type]) => bodies.get(shapes.get(name)!)!.includes(type)).map(([other]) => other).sort()
+    expect(Object.fromEntries([...shapes.keys()].sort().map((name) => [name, holds(name)]))).toEqual({ Empty: [], Even: ["Odd", "Pick"], Holds: ["Pick"], Odd: ["Even"], Plain: [], Runs: [], Self: ["Self"] })
+    expect(new RegExp(`inductive ${pick} where\\n((?: +\\| .*\\n)*)`).exec(text)?.[1]).toContain(shapes.get("Even")!)
     const result = await lean(`import Lean\n${text}
 open Lean Elab Command in
 run_cmd do
