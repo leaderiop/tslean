@@ -140,3 +140,9 @@ JavaScript gives a plain class a constructor without parameters, which sets the 
 - **Both reads are swept again:** traced on cfbff71d5, `panic-module-state` reaches `module-init.ts:2566` (`symbolAt`) and `2567` (`resolveAll`), through `Unbuilt`.
 - **Ran by me on cfbff71d5:** all rows of `panic-module-state` and the two rows that were red, 13 passed. The four panic files whole are the author's run.
 - Not blocking: the comment over `InitBase` in `class-member-kinds/refusals.ts` still says that `InitDerived` has no constructor function.
+
+### 2026-12-30T00:51Z · obj-O6 · note, from the shared gate
+- `throw-free`, share 1: ten members of `derived-class-constructor` have no object, because the constructor of their class is refused: `Under`, `Over`, `Calls`, `Tall`, `Later`, `OfDefault`, `OfPattern`, `OfPair` with the codes that `derived-class-constructor.test.ts` asserts for each, and `Open`, for which there is no constructor function. They are on the list with that reason.
+- `throw-free`, share 3: `columns`, `pushed`, `spliced` and `unshifted` of T-P6-256 give lists of 2400 to 3003 numbers, and the printer of the tests wrote Node's value as one Lean list. It writes one of more than 256 elements in pieces now. The four are compared and agree. The product writes no value as a Lean term, so `verify` and `drt` do not meet this.
+- `proven-limits.test.ts`: `WideGate` writes no constructor and has that of `Gate`, which takes `open` from a caller; Node agrees. The register names 19 declarations.
+- `node --experimental-strip-types scripts/throw-free.mjs --only derived-class-constructor` and `--only literal-of-many-elements`: 0 functions with a fault. `proven-limits.test.ts` 390, `value-printer.test.ts` and `throw-free-compared.test.ts` 43 passed.

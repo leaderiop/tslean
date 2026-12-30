@@ -317,6 +317,8 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
       expect(theorem("add_same").callers).toEqual([id("add")])
       // The receiver, a field written from outside, the answer of a callback.
       expect(inNode(`[a.Gate.prototype.closed.call({ open: 0 }), Object.assign(new a.Gate(false), { open: 0 }).closed(), a.asked(() => 0)]`)).toEqual([false, false, false])
+      // The constructor that `WideGate` has from `Gate` takes it as well.
+      expect(inNode("[new a.WideGate(0).open, new a.WideGate(0).closed()]")).toEqual([0, false])
     })
 
     it("one entry of the register says it as a user would, with each declaration and what it takes", () => {
@@ -333,6 +335,8 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
         { decl: id("Gate.same"), takes: ["this", "self"] },
         { decl: id("Gate.shut"), takes: ["this"] },
         { decl: id("WideGate.closed"), takes: ["this"] },
+        // It writes no constructor and has that of `Gate`, with its parameter (T-P6-657).
+        { decl: id("WideGate.constructor"), takes: ["open"] },
         { decl: id("WideGate.same"), takes: ["this", "self"] },
         { decl: id("WideGate.shut"), takes: ["this"] },
         { decl: id("add"), takes: ["a", "b"] },
@@ -375,7 +379,7 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
 
     it("the printed report says both", () => {
       expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types · about a function never compared with Node/)
-      expect(printed).toContain("verify: assumed of 18 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
+      expect(printed).toContain("verify: assumed of 19 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
       expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · rests on .*c:callers.* · no wrong value changes kept( · |\n)/)
       expect(printed).toMatch(/verify: a wrong value could also change 3 constants that hold an object \(kept, shown, table\)\. It could come through \d+ declarations, and every theorem .*: .*\bput, run\b.*\n/)
     })
