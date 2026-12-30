@@ -3,7 +3,7 @@ id: T-P6-714
 title: "A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T16:10Z
 size: S
@@ -73,6 +73,21 @@ It meets this file because it prints far more lines than most at its end, one fo
 - The script is a part of every key, so the change ends all kept records once. It lands together with T-P6-712, which does the same.
 
 ## Acceptance criteria
-- [ ] A row with the real script and a test file of many slow tests, whose reader is held: all lines and the totals are there. It is red without the change.
-- [ ] The scripts of point 3 wait for their output, and a guard names a new script that prints a report and then calls `process.exit`.
-- [ ] A row: a red run stays red when its reader is late.
+- [x] A row with the real script and a test file of many slow tests, whose reader is held: all lines and the totals are there. It is red without the change.
+- [x] The scripts of point 3 wait for their output, and a guard names a new script that prints a report and then calls `process.exit`.
+- [x] A row: a red run stays red when its reader is late.
+
+## Handoff log
+
+### 2026-12-30T18:04Z · obj-O7-rev-421 · claimed → review
+- **A test file that runs alone** (`scripts/lib/test-record-run.mjs`): after its totals it waits until both outputs have been handed over, and then exits. It does not write in blocking mode, since its workers would wait for a blocked output.
+- **The 15 scripts of point 3** import `scripts/lib/handed-over.mjs` first: each line is handed over before the next statement runs.
+- **A guard** (`tests/handed-over.test.ts`): a script that calls `process.exit` imports that module, or stands in a list of those that print a few lines at most.
+- **Found by the gate parts, and repaired:** the step `71-census-freshness` copies `tsl-census.mjs` with a fixed list of its modules, and the new one was missing, so the step would have failed. Four steps did not declare the module, and five rows of the gate's table did not ask for their checks when it changes.
+- **The record key** (`scripts/lib/record-key.mjs`): a comment only, that Node counts a CPU quota among the cores.
+- **Red without the change, shown:** with main's `test-record-run.mjs` both new rows of `tests/test-record.test.ts` are red, the green run as well as the red one. A reader is held there while 600 tests print.
+- **The outputs of 2026-12-30 fit:** those of 17:00 and 18:10 stop after the same line, 174, with exit code 0, though one has 584 bytes more. Landing place 1 has reproduced the loss by itself: 171 lines at 250, 400 and 1,000. `held-early` itself was not run with the repair.
+- **Checked on 0f34d99eb:** `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` 0; `gate-table`, `gate-readers`, `step-record` 234 of 234. **On the commits before it:** `test-record` and `handed-over` 261 of 261 (2a94699d8 with dd33cbb1f); 13 files that run or check the changed scripts 392 of 392, and the steps `14-determinism` and `71-census-freshness` for real (e1890df7d).
+- **Not run:** the steps `88-qadi-e2e-fresh` and `88-census-generality-fresh`; the other changed scripts for real, beyond what the tests do; whole suites.
+- **Not shown:** a reader that is gone, or one that never reads (point 2 of the scope). By reading: a write to a reader that is gone ends the wait or the run with an error, so it does not make a red run green; the limit of the run ends one that waits for ever.
+- **Lands** in the round that ends all kept records, with T-P6-712, T-P6-680, T-P6-354 and T-P6-717, and not before.
