@@ -371,7 +371,7 @@ export const CHECKS = [
   },
   // --- before the first Lean run ---
   {
-    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/lib/old-compiled.mjs", "scripts/check-lean-axioms.mjs"], reads: ["packages/cli/src/lean/"],
+    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/lib/old-compiled.mjs", "scripts/check-lean-axioms.mjs", HANDED_OVER], reads: ["packages/cli/src/lean/"],
     run: [steps("50-lake-tslean", "52-lake-tslean-examples", "75-lake-corpus", "76-lake-proofs", "80-lake-oracle", "80-old-compiled-files")],
     why: "The Lean library, the corpus and the proofs build, and every check that starts Lean beside another one finds them built.",
   },
@@ -400,7 +400,7 @@ export const CHECKS = [
     why: "The translator emits the loop examples as committed, the ones the library proves something about, and the corpus twice the same.",
   },
   {
-    name: "library", seconds: 530, builds: true, compiles: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
+    name: "library", seconds: 530, builds: true, compiles: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", HANDED_OVER, "scripts/lib/lean-run.mjs"],
     run: [steps("49-lean-grids", "51-lake-tslean-tests")],
     why: "The tests of the Lean library hold, and its tables are those Node gives.",
   },
