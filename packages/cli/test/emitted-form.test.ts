@@ -1,8 +1,9 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { openTsRunner } from "@ts-lean/drt"
+import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
 import { emittedForm, type EmittedForm } from "../src/pipeline/emitted-form.ts"
 
 /* T-P6-627: a file that TypeScript compiles to CommonJS runs as what the compiler writes for it, with the options of the project, and not as the ES module
@@ -112,5 +113,24 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     const form = await formOf(dir, ["a.ts"])
     expect(form.unavailable).toBe("the project was not compiled to CommonJS: a.ts has no output: a.ts(1,1): error TS0: no output")
     expect(form.fileOf(join(dir, "a.ts"))).toBe(join(dir, "a.ts"))
+  })
+
+  it("a file outside the folder of the sources has no output, which is said", async () => {
+    const dir = projectOf({ "app/a.ts": 'import { n } from "../n.ts"\nexport const f = (): number => n\n', "n.ts": "export const n: number = 1\n" })
+    writeFileSync(join(dir, "app/tsconfig.json"), readFileSync(join(dir, "tsconfig.json"), "utf8"))
+    const form = await formOf(join(dir, "app"), ["../n.ts", "a.ts"])
+    expect(form.unavailable).toMatch(/^the project was not compiled to CommonJS: \.\.\/n\.ts has no output/)
+  })
+
+  it("a schema that inputs are drawn from is loaded out of the output too", async () => {
+    const dir = projectOf({ "n.ts": 'import { Schema } from "effect"\nexport const N = Schema.Number\n', "a.ts": 'import { N } from "./n"\nexport const Same = N\n' })
+    symlinkSync(join(REPOSITORY, "packages/drt/node_modules"), join(dir, "node_modules"))
+    const domains = [{ decl: "v:a.ts#f", param: 0, schema: { module: "a.ts", name: "Same", exported: true } }] as unknown as Parameters<typeof withSchemaDomains>[1]
+    const own = [{ key: "v:a.ts#f" }] as unknown as Parameters<typeof withSchemaDomains>[0]
+    const { fileOf } = await formOf(dir, ["a.ts", "n.ts"])
+    // vitest would load the source, which Node does not: without it only the output is left.
+    rmSync(join(dir, "a.ts"))
+    const [f] = await withSchemaDomains(own, domains, dir, fileOf)
+    expect(f!.schemaDomains?.[0]).toMatchObject({ param: 0, schemaId: "a.ts#Same", schema: expect.anything() })
   })
 })

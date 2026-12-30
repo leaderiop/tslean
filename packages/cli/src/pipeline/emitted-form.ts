@@ -1,5 +1,5 @@
 /**
- * The program that the user runs, where TypeScript writes CommonJS for it (T-P6-627, EL-COMP-009 §3.3): Node's type stripping makes an ES module
+ * The program that the user runs, where TypeScript writes CommonJS for it (T-P6-627, EL-COMP-009 §8.6): Node's type stripping makes an ES module
  * of each file, so a project with files that TypeScript does not take for ES modules is run from the output of its own compiler, with its options.
  */
 import { execFile } from "node:child_process"
@@ -103,7 +103,11 @@ export async function emittedForm({ tsconfig, sources: root, notEs, work, reposi
       const path = resolve(source)
       return path.startsWith(`${sources}/`) ? join(out, emittedName(path.slice(sources.length + 1))) : undefined
     }
-    const missing = notEs.find((file) => !/\.d\.[cm]?ts$/.test(file) && !existsSync(inOut(join(sources, file)) ?? ""))
+    const hasOutput = (file: string): boolean => {
+      const js = inOut(join(sources, file))
+      return js !== undefined && existsSync(js)
+    }
+    const missing = notEs.find((file) => !/\.d\.[cm]?ts$/.test(file) && !hasOutput(file))
     if (missing !== undefined) return none(`${missing} has no output${emitted.ok ? "" : `: ${emitted.text.split("\n")[0] ?? ""}`}`)
     // A file whose form its ending does not state: all of them are CommonJS modules, or the `package.json` beside each says it.
     const open = compiled(sources, out).filter((file) => /\.tsx?$/.test(file))

@@ -10,7 +10,7 @@ import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { outsideScopeLines } from "../lean-comparison.ts"
-import { emittedForm } from "../pipeline/emitted-form.ts"
+import { emittedForm, SOURCE_FORM, type EmittedForm } from "../pipeline/emitted-form.ts"
 import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
@@ -357,18 +357,17 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       if (args.shard === null) console.log("drt: --no-build: .lake/build/bin/tsl-oracle is taken as it was last built; if the Lean text changed since, this run compares the older one")
     }
   }
-  // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
-  const withDomains = await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot))
   // Files that are no ES modules for TypeScript run as its output (T-P6-627).
-  let functions = withDomains
+  let form: EmittedForm = SOURCE_FORM
   if (notEs.length > 0) {
     const work = mkdtempSync(join(tmpdir(), "tsl-drt-form-"))
     temporary.push(work)
     guard.track(work)
-    const form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, repository: defaultRepositoryRoot(), signal: guard.signal })
+    form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, repository: defaultRepositoryRoot(), signal: guard.signal })
     if (form.unavailable !== undefined && args.shard === null) console.error(`drt: ${form.unavailable}; Node runs its sources as ES modules`)
-    functions = withDomains.map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
   }
+  // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
+  const functions = (await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf)).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
   const runnable = functions.filter((f) => f.exported && f.refused === null)
   // From the whole corpus, not the `--only` selection: a replay runs exactly
   // the cases the full run gave that declaration.

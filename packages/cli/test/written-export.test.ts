@@ -9,6 +9,7 @@ import { assembleReport, type ReportStep } from "../src/commands/verify.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
+import { emittedForm, SOURCE_FORM } from "../src/pipeline/emitted-form.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
@@ -79,6 +80,40 @@ describe("an export that built code can write (T-P6-609)", () => {
       expect([...new Set(report.divergences.map((d) => d.key))].sort()).toEqual([id("calls"), id("reads")])
     } finally {
       rmSync(oracleDir, { recursive: true, force: true })
+    }
+  })
+})
+
+/** T-P6-627: the same, where the export stands in a `.ts` file that the project's compiler writes as CommonJS. Node makes an ES module of the source, whose exports nobody can write. */
+describe("an export of a TypeScript file that built code can write (T-P6-627)", () => {
+  it("the comparison finds the write where Node runs the output of the compiler, and cannot find it where it runs the sources", { timeout: 1_800_000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), "tsl-written-export-ts-"))
+    const work = mkdtempSync(join(tmpdir(), "tsl-written-export-form-"))
+    const oracleDir = mkdtempSync(join(tmpdir(), "tsl-written-export-ts-oracle-"))
+    try {
+      const files = {
+        "package.json": FILES["package.json"], "tsconfig.json": FILES["tsconfig.json"],
+        "r.ts": `export const x: number = 5\nnew Function(${JSON.stringify(WRITES)})()\n`,
+        "b.ts": FILES["b.ts"].replace("./r.js", "./r.ts"),
+      }
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text)
+      const tsconfig = join(root, "tsconfig.json")
+      const made = await recorded(tsconfig, { root })
+      const own = made.program.modules as readonly TsirModule[]
+      const oracle = buildProgramOracle(processToolchain(resolveLake()), { modules: own, repository: resolve(import.meta.dirname, "../../..") }, oracleDir)
+      if ("unavailable" in oracle) throw new Error(oracle.unavailable)
+      const { functions, codec, literals } = corpusFunctions([...own], root)
+      const output = await emittedForm({ tsconfig, sources: root, notEs: ["b.ts", "r.ts"], work, repository: resolve(import.meta.dirname, "../../..") })
+      expect(output.unavailable).toBeUndefined()
+      const diverging = async (form: typeof SOURCE_FORM): Promise<readonly string[]> => {
+        const report = await runDrt({ functions: functions.map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) })), codec, literals, oracle, modules: own.map((m) => ({ path: m.path, tsirHash: "0".repeat(64) })), seed: 0x627, casesPerFunction: 20, timeoutMs: 8000, profile: "test", maxShrinks: 20 })
+        expect(report.verdict).toBe(report.divergences.length === 0 ? "pass" : "fail")
+        return [...new Set(report.divergences.map((d) => d.key))].sort()
+      }
+      expect(await diverging(output)).toEqual([id("calls"), id("reads"), "v:r.ts#x"])
+      expect(await diverging(SOURCE_FORM)).toEqual([])
+    } finally {
+      for (const dir of [root, work, oracleDir]) rmSync(dir, { recursive: true, force: true })
     }
   })
 })

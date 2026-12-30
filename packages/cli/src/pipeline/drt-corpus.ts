@@ -113,11 +113,12 @@ export function realFiles(sourceRoot: string, names: readonly string[]): Readonl
  * (`schemaDomains`) is attached to its function as a {@link SchemaParam}, with the schema value imported from the
  * module under `sourceRoot` when the const is exported and `Schema.isSchema` holds of it (`loadSchema`); otherwise the
  * schema is undefined, the parameter keeps its TSIR-type inputs and its discharge stays ASSUMED. A module that does
- * not import throws (the run cannot say what its domain is). A function with no domain is returned as it was. */
-export async function withSchemaDomains(functions: readonly DrtFunction[], domains: readonly GoldenSchemaDomain[], sourceRoot: string): Promise<DrtFunction[]> {
+ * not import throws (the run cannot say what its domain is). A function with no domain is returned as it was.
+ * `fileOf`: the file that Node runs for a source file (`emittedForm`, T-P6-627). */
+export async function withSchemaDomains(functions: readonly DrtFunction[], domains: readonly GoldenSchemaDomain[], sourceRoot: string, fileOf: (source: string) => string = (source) => source): Promise<DrtFunction[]> {
   const byDecl = new Map<string, SchemaParam[]>()
   for (const d of domains) {
-    const schema = d.schema.exported ? await loadSchema(resolve(sourceRoot, d.schema.module), d.schema.name) : undefined
+    const schema = d.schema.exported ? await loadSchema(fileOf(resolve(sourceRoot, d.schema.module)), d.schema.name) : undefined
     byDecl.set(d.decl, [...(byDecl.get(d.decl) ?? []), { param: d.param, schemaId: `${d.schema.module}#${d.schema.name}`, schema }])
   }
   return functions.map((f) => {

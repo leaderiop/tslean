@@ -1150,7 +1150,15 @@ stubs, never the module's own Layers; each port operation answers one reply per 
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
 made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
 operation that answers two equal calls differently", since a function that is handed in answers by its arguments and a
-port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262). One blind spot is of the project and not of every run (T-P6-626): Node takes a `.ts` file with `import` or `export`
+port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91; and "a value at a place of type void", §8.3, T-P6-262).
+
+**The program that runs (T-P6-627).** A project whose manifest lists files in `notEs` runs as the output of its own TypeScript (the nearest
+`node_modules/.bin/tsc` above its `tsconfig.json`, else that of ts-lean) with its options; only where the output goes, and that it is written, is set. A `.ts` import ending is
+rewritten from TypeScript 5.7 on. A schema that inputs are drawn from (EL-COMP-011 §6) is loaded from the output too, and `analyze` replays a counterexample in it. The output is made in a temporary folder with the `package.json` files and packages of
+the project. The exports are read from the object that the file has at each call, so that a later write shows. A project without `notEs` runs from its sources and nothing is
+compiled. Where a listed file has no output, the whole project runs from its sources: the run says why on stderr, and the next blind spot holds.
+
+One blind spot is of the project and not of every run (T-P6-626): Node takes a `.ts` file with `import` or `export`
 for an ES module when no `package.json` states a type, where TypeScript takes it for a CommonJS module (EL-COMP-005 §2.1). Nobody can write the exports of an ES module, so
 such a run cannot refute the entry `a:unwritten` of an export. The report names each file that the run loaded in that form and that the manifest lists in `notEs`
 (EL-COMP-005 §8.2), in `ranAsEs` and in a last entry of the blind spots; without such a file it has neither. What decides is the form in which Node loaded the file, also when
