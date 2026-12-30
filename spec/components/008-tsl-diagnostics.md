@@ -190,7 +190,7 @@ file. With two or more of them it always stands. With one it stands unless the s
 
 - every name that a running file uses is declared by the program, imported, or one of the language itself. A name of a page (`document`, `frames`,
   `setTimeout`) or one that the program only declares is none of these; reading a member of `console` is harmless;
-- no member is taken that only the library of a page declares, or that nothing declares because the object is `any`: an event or an element that a
+- no member is taken that the library of a page declares, or that nothing declares because the object is `any`: an event or an element that a
   function is given leads to the global object (`e.view`, `e.ownerDocument`);
 - `eval` and `Function` are not used, and `globalThis`, `window`, `self` and `global` only to read a name of the language (`globalThis.Math`);
 - `this` stands in a class, or in a function of a module that is no arrow function;

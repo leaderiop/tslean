@@ -132,7 +132,7 @@ export interface ScriptFiles {
  * The files without import and export of which it matters that each is a module of its own, as Node loads it. A web page can load them as scripts, in
  * one scope, and then code can change what one of them declares, from another file or as a property of the global object. **The default is that it
  * matters.** It does not where there is one such file and every name that the program uses is its own, one that it imports, or one of the language that
- * does not give the global object and does not make code. A member that only a page has counts, whatever object it is read from, and so does each member
+ * does not give the global object and does not make code. A member that the library of a page declares counts, whatever object it is read from, and so does each member
  * of `any`: an event and an element lead to the global object. What the program writes to an object that the source does not show is asked in
  * {@link scriptFilesAssumption}.
  */
@@ -167,7 +167,7 @@ function isOpen(node: Node, adapter: CheckerAdapter): boolean {
   if (text === "console") return accessOf(node) === undefined
   return !isDeclaredByTheLanguage(symbol, adapter)
 }
-/** `node` takes a member out of an object, and only the library of a page declares it, or the object is `any`. */
+/** `node` takes a member out of an object, and the library of a page declares it, or the object is `any`. */
 function isMemberOfPage(node: Node, adapter: CheckerAdapter): boolean {
   if (isAccess(node)) {
     const object = strip((node as unknown as Access).expression)
@@ -178,7 +178,7 @@ function isMemberOfPage(node: Node, adapter: CheckerAdapter): boolean {
   if (node.kind === SyntaxKind.BindingElement && node.parent.kind === SyntaxKind.ObjectBindingPattern) return isPageMember(node.parent, patternName(node, adapter), adapter)
   if ((node.kind !== SyntaxKind.PropertyAssignment && node.kind !== SyntaxKind.ShorthandPropertyAssignment) || !isAssignmentTarget(node.parent)) return false
   // What comes to a pattern inside another one, or to that of a loop, is not asked.
-  const { operatorToken, right } = outermost(node.parent).parent as unknown as { readonly operatorToken?: Node; readonly right?: Node }
+  const { operatorToken, right } = node.parent.parent as unknown as { readonly operatorToken?: Node; readonly right?: Node }
   return operatorToken === undefined || isPageMember(right!, patternName(node, adapter), adapter)
 }
 function patternName(element: Node, adapter: CheckerAdapter): string | undefined {
@@ -196,8 +196,7 @@ function isPageMember(object: Node, name: string | undefined, adapter: CheckerAd
   const type = certain(() => adapter.typeAt(object))
   if (type === undefined || certain(() => adapter.typeFacts(type)).has("any") || certain(() => adapter.typeFacts(type)).has("error")) return true
   const symbol = name === undefined ? undefined : certain(() => adapter.propertyNamed(adapter.nonNullable(type) ?? type, name))
-  const paths = symbol === undefined ? [] : certain(() => adapter.declarationPaths(symbol))
-  return paths.length > 0 && paths.every(isOfThePage)
+  return symbol !== undefined && certain(() => adapter.declarationPaths(symbol)).some(isOfThePage)
 }
 const LABELS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement])
 const isOfTheProgram = (symbol: SymbolRef | undefined, adapter: CheckerAdapter): boolean =>
