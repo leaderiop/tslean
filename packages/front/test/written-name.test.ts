@@ -113,6 +113,8 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "by the text of `eval` that counts down": row("TypeError", `${G}export const w = (): void => { eval("--g") }${F}g()`),
   "by the text of `eval` that deletes": row("1", `${G}export const w = (): void => { eval("delete g") }${F}g()`),
   "by the text of `eval` in the head of a loop": row("2", `${G}const h = (): number => 2\nexport const w = (): void => { eval("for (g of [h]) 0") }${F}g()`),
+  // A call without a parenthesis, with an escaped `=`. It writes the global `g`, which only a page has.
+  "by the text of `eval` that calls with a template": row("1", `${G}export const w = (): void => { eval("Function\`g\\\\x3d h\`\`\`") }${F}g()`),
   "by a text of `eval` that is no literal": row("2", `${G}const e: string = "g = () => 2"\nexport const w = (): void => { eval(e) }${F}g()`),
   "by a text of `eval` with a second argument": row("2", `${G}export const w = (): void => { (eval as any)("g = () => 2", 0) }${F}g()`),
   "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),

@@ -74,9 +74,9 @@ function isEval(node: Node): boolean {
   return callee.kind === SyntaxKind.Identifier && text === "eval" && CAN_WRITE.test(evalText(callee) ?? "=")
 }
 
-/** What a text needs to write a name: an assignment, `++`, `--`, `delete`, or a parenthesis, for the head of a loop and a call. Through what it only reads
+/** What a text needs to write a name: an assignment, `++`, `--`, `delete`, or a parenthesis or a template, for the head of a loop and a call. Through what it only reads
  * (`eval("module")`) something can be written afterwards: that is no write to a name, and the state of the module judges it (`inertEvalCall`). */
-const CAN_WRITE = /[=(]|\+\+|--|\bdelete\b/
+const CAN_WRITE = /[=(`]|\+\+|--|\bdelete\b/
 
 /** The code of `callee("…")`, a literal in printable ASCII; `undefined` for any other. */
 function evalText(callee: Node): string | undefined {
