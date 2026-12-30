@@ -3,7 +3,7 @@ id: T-P6-698
 title: "A function with fewer parameters that a library call stores is converted to the type of its place"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T12:33Z
 size: S
@@ -88,3 +88,14 @@ The emitted Lean stores `f : Unit → …` where `TsLean.JsNum → …` stands, 
 - Deviations: none
 - Open: a function with one more optional parameter than its place has (`(n = 5) => …` stored as `() => number`) is refused with `TSL-E512`, before and after this change.
 - Next: T-P6-273 stands on this branch.
+
+### 2026-12-30T13:08Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change of T-P6-291 with T-P6-698 and approved it. In the first round I asked for one addition, a function inside the parameters or the result of a callback that a library call runs; a8a3a5f95 has it.
+- **Own programs, run in Node and in real Lean with 0, 2 and 7:** 58 on f96c02477 that the front end takes (array literal, nested list, record, default value, return, tuple, `push`, `splice`, `Map.set`, `new Map` from pairs and from a map, `reduce`, `??`, a condition). Lean accepts all that are emitted, and those without an external give Node's value. On the base about half are refused by Lean. Of `concat`, `Array.from`, `Array.of`, `fill` on a list, `flatMap` and `reduceRight`, which are externals, only the types are judged.
+- **Callbacks:** 13 programs, ten of them refused by Lean on f96c02477; they are rows of the fixture now. On a8a3a5f95 also deeper results, `flatMap`, `Array.from` and a rest function as callback: no failure, and `etaRestFunction` needs no change.
+- **Refused as before, loudly:** a Set of functions (`TSL-E304`, `TSL-E205`), `fill` on `new Array(n)` (`TSL-E205`), and a function that has an optional parameter more than its place (`(n = 5) => …` stored as `() => number`, `TSL-E512`).
+- **Run by me on a8a3a5f95:** the six touched test files with `externals` and `library-callback-flows`, 319 of 319; `gen-corpus-lean.mjs --check`, 161 files the same; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **By the author, not repeated by me:** the hand mutants and the wider test runs. No mutant by me.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Base:** faf1a9c81, two repairs of T-P6-458 after its `done`. I ran on it and did not review it.
+- **Valid for:** a8a3a5f95, and a move of it whose range-diff shows only "=" outside of generated files.
