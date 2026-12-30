@@ -3,7 +3,7 @@ id: T-P6-675
 title: "The rows of the gate that look at a time ask the clock that the gate asks"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T00:20Z
 size: S
@@ -55,3 +55,11 @@ A row of T-P6-595 compares the time that the gate gave to its early question wit
 - Deviations: none
 - Open: `build-store.test.ts`, as above; the file runs in half a second.
 - Next: lands after T-P6-668.
+
+### 2026-12-30T00:59Z · obj-O1-rev-262 · review → done (head c2123c6d9)
+- **Read:** the whole diff to 8156d7533. The bounds in `gate.test.ts` are closer than before: the time lies between two times of the files around this gate, not in the last ten minutes. In `gate-readers.test.ts` the end of the run and the time of the file have a clock each, as in a real record.
+- **Run by me on c2123c6d9:** both files, 59 of 59 with the real date and 59 of 59 with the date moved. With the two test files of 8156d7533 and the date moved, 57 green and exactly the two rows red. `static-steps`, `guards` (489), `source-readers` (315), `source-rows` (74) green.
+- **By the author, not repeated by me:** the two mutants, the record run with its reuse at the second call, and the search over the other test files.
+- **`build-store.test.ts`:** open here, filed as T-P6-676.
+- Whole suites: in the gate. The change touches two test files only.
+- **Valid for:** c2123c6d9, and a move of it whose range-diff shows only "=".
