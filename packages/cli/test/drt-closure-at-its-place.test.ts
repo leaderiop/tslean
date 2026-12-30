@@ -38,6 +38,6 @@ it("a closure in a field, a list or a local gives and throws what it does in Nod
   const numbers = modules[0]!.functions.filter((f) => f.exported && f.result.k === "num").map((f) => f.name)
   expect(numbers.filter((name) => !compared.has(name))).toEqual([])
   // Those that throw did so, and gave a number too.
-  for (const name of ["throwerRead", "inTryAndAfter"]) expect({ name, ok: compared.get(name)!.ok > 0, thrown: compared.get(name)!.throw > 0 }).toEqual({ name, ok: true, thrown: true })
+  for (const name of ["throwerRead", "inTryAndAfter", "refusingRead"]) expect({ name, ok: compared.get(name)!.ok > 0, thrown: compared.get(name)!.throw > 0 }).toEqual({ name, ok: true, thrown: true })
   expect(compared.get("throwerCaught")!.throw).toBe(0)
 })

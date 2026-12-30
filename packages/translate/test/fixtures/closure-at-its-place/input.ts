@@ -203,3 +203,34 @@ export const iterated = (n: number): number => {
   for (const f of [() => () => n, () => () => 1]) t = t + 1
   return t
 }
+
+// ---- a library function is handed the name of one that gives a closure: in a choice, in a cast, after a `??`
+// (`externals.ts` has the library functions that are externals)
+type Mk = (n: number) => F
+const next = (n: number): F => () => n + 1
+export const makeMappedChoice = (ns: readonly number[], up: boolean): Many => ({ all: ns.map(up ? next : later) })
+export const makeMappedCast = (ns: readonly number[]): Many => ({ all: ns.map(later as Mk) })
+export const makeMappedOrElse = (ns: readonly number[], k: Mk | undefined): Many => ({ all: ns.map(k ?? next) })
+export const handedNameRead = (n: number): number =>
+  sum(makeMappedChoice([n, 1], n > 1).all) + sum(makeMappedCast([n, 2]).all) + sum(makeMappedOrElse([n], undefined).all)
+// ---- a function that throws a record of its own gives the closure
+const refusing = (n: number): F => {
+  if (n > 3) throw { code: n }
+  return () => n
+}
+export const makeFromRefusing = (n: number): One => ({ get: refusing(n) })
+export const refusingRead = (n: number): number => read(makeFromRefusing(n))
+export const refusingCaught = (n: number): number => {
+  try {
+    const g = refusing(n)
+    return g()
+  } catch {
+    return -1
+  }
+}
+// ---- an empty list of closures, and constants
+export const makeEmpty = (n: number): Many => (n > 1 ? { all: [] } : { all: [later(n)] })
+export const emptyRead = (n: number): number => sum(makeEmpty(n).all)
+export const emptyConstant: Many = { all: [] }
+export const mappedConstant: Many = { all: [1, 2].map((n) => () => n) }
+export const constantsRead = (n: number): number => sum(emptyConstant.all) + sum(mappedConstant.all) + n

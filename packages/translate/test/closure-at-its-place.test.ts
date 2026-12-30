@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { runsAsNode } from "./support/runs-as-node.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
@@ -17,6 +18,8 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/closure-at-its-place"
 const REL = `${DIR}/input.ts`
+/** What the two externals are, for the probe that runs them. */
+const EXTERNALS = { flatMap_693ac5ff: "do return (← TsLean.Array.mapM p1 p0).flatten", from_163d3275: "TsLean.Array.mapM p1 p0" }
 const NUMBERS = [0, 1, 2, 5]
 
 async function fixture() {
@@ -42,6 +45,7 @@ async function fixture() {
 describe("a closure has the type its place wants (T-P6-722)", () => {
   it("Lean compiles every function of the fixture, and what they give is what Node gives", { timeout: 900000 }, async () => {
     const { mod, translation, run, guards, probe } = await fixture()
+    expect(mod.constants.map((c) => [c.name, translation.declarations.get(c.id)?.status])).toEqual([["emptyConstant", "emitted"], ["mappedConstant", "emitted"]])
     expect(mod.functions.filter((f) => translation.declarations.get(f.id)?.status !== "emitted").map((f) => f.name)).toEqual([])
     expect(run.length).toBeGreaterThan(20)
     // Both ends occur, so neither kind of guard is idle.
@@ -49,6 +53,16 @@ describe("a closure has the type its place wants (T-P6-722)", () => {
     const outcome = await lean(probe(guards.map((g) => g.text)), { name: "ClosureAtItsPlace" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+  })
+
+  it("a library function that is an external gives closures of the field's error type too", { timeout: 900000 }, async () => {
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const modules = program.modules.filter((m) => m.path === `${DIR}/externals.ts`)
+    const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["externals"], { externals: ["flatMappedRead", "fromRead"] }, EXTERNALS)
+    expect(ran).toHaveLength(2)
+    expect(agrees).toMatchObject({ status: 0 })
+    expect(agrees.output).not.toContain("error")
+    expectRejected(wrong, FALSE_GUARD)
   })
 
   it("control: a guard with a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
@@ -60,8 +74,10 @@ describe("a closure has the type its place wants (T-P6-722)", () => {
   it("only a declaration that puts a closure of its own block into a field has the field's error type", async () => {
     const { mod, errorType } = await fixture()
     for (const { name } of mod.functions.filter((f) => /^make[A-Z](?!esult|akerOfModule|nreadInALambda)/.test(f.name))) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "opaque" })
+    // One that throws a record and gives a closure has that error type itself.
+    expect(errorType("refusing")).toBe("opaque")
     // The name of a module function takes the field's error type where it stands, so these stay generic.
-    for (const name of ["later", "deep", "many", "maybe", "sum", "makeResult", "makeMakerOfModule", "plainCall", "plainMap", "eitherMaker", "makerOfMakers", "listOfMakers"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "generic" })
+    for (const name of ["later", "deep", "many", "maybe", "sum", "makeResult", "makeMakerOfModule", "plainCall", "plainMap", "eitherMaker", "makerOfMakers", "listOfMakers", "next"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "generic" })
   })
 
   it("the name of a local function is written with its type", async () => {

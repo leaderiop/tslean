@@ -355,16 +355,33 @@ export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<str
   }
 }
 
+/** Is `value` the name of a module function that gives a function, or a choice of such names? What a library function makes with it
+ * (`ns.map(later)`) holds closures of the calling block. A lambda is none: its place gives it its type. */
+const namesMaker = (value: TsirExpr, types: TypeDecls): boolean => {
+  if (value.k === "cond") return namesMaker(value.then, types) || namesMaker(value.else, types)
+  if (value.k === "logic") return namesMaker(value.l, types) || namesMaker(value.r, types)
+  if (value.k === "assumeCast") return namesMaker(value.arg, types)
+  if (value.k !== "var") return false
+  const type = value.type.k === "ref" ? typeTable(types).resolve(value.type) : { k: "type" as const, ty: value.type }
+  return type.k === "type" && type.ty.k === "fn" && mentionsFunction(type.ty.result, types)
+}
+
 /** Does `value` (an expression) carry a function that is typed under the declaration's own error type: a local or a
  * parameter of a function type, a call of one, or a call that gives one, by the declaration itself or by a library function that is handed
- * its name (the call runs in the declaration's own block, T-P6-722)? Such a function
- * is `_ → JsResult ε _` when the declaration is generic. */
+ * the name of one that does (the call runs in the declaration's own block, T-P6-722)? An empty list counts: its text names the type of
+ * its elements. Such a function is `_ → JsResult ε _` when the declaration is generic. */
 const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
   findNode(value, (node) =>
     (node.k === "var" && String(node.ref).startsWith("l:") && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
     (node.k === "call" && (String(node.callee).startsWith("l:") || mentionsFunction(node.type as TsirType, types))) ||
-    (node.k === "libCall" && (node.args as readonly TsirExpr[]).some((arg) => arg.k === "var" && arg.type.k === "fn" && mentionsFunction(arg.type.result, types))),
+    ((node.k === "libCall" || node.k === "extCall") && (node.args as readonly TsirExpr[]).some((arg) => namesMaker(arg, types))) ||
+    (node.k === "array" && Array.isArray(node.items) && node.items.length === 0 && mentionsFunction(node.type as TsirType, types)),
   ) !== undefined
+
+/** A function that throws a declared type and gives a function: the one it gives would have that error type too, and no place takes it but
+ * a block that throws the same. Such a declaration has the error type of a record's field, which every place converts to (T-P6-722). */
+const givesFunctionAndThrowsDeclared = (decl: Declaration, types: TypeDecls): boolean =>
+  "params" in decl && decl.throws !== null && decl.throws.k === "ref" && mentionsFunction(decl.result, types)
 
 /** Does the declaration meet the `TsLean.TslValue` error type of a record shape's function-typed field (T-OUT-11)? A
  * record shape is a plain `structure` with no `ε`, so such a field is `_ → JsResult TslValue _`, and a function whose own
@@ -440,7 +457,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
   // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
   const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
-  const meetingField = sorted.flatMap((m) => [...m.functions, ...m.constants].filter((decl) => meetsFunctionField(contentsOfDeclaration(decl, m.path), types)))
+  const meetingField = sorted.flatMap((m) => [...m.functions, ...m.constants].filter((decl) => meetsFunctionField(contentsOfDeclaration(decl, m.path), types) || givesFunctionAndThrowsDeclared(decl, types)))
   const declarationIds = everyDeclaration.map((decl) => decl.id as string)
   const closeOver = (seed: Set<string>): Set<string> => addReaching(seed, declarationIds, callsAndReads)
   const fieldFixed = closeOver(new Set(meetingField.map((decl) => decl.id as string)))
