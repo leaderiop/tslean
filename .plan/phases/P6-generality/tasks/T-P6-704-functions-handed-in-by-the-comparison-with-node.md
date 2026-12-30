@@ -3,9 +3,9 @@ id: T-P6-704
 title: "The comparison of all recorded programs with Node hands in functions, and compares the calls they get"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: L
 priority: normal
 depends_on: [T-P6-597]
