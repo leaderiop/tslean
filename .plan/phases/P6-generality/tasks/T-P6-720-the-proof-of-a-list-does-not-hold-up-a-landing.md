@@ -22,6 +22,8 @@ touches:
   - "tests/noted-extractions.test.ts"
   - "tests/test-record.test.ts"
   - "tests/tests-of-packages.test.ts"
+  - "tests/test-reuse-during.test.ts"
+  - "scripts/lib/old-compiled.mjs"
 kpis: []
 adrs: []
 evidence: []
