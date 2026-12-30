@@ -56,11 +56,11 @@ interface Process { kill(pid: number, signal?: string | number): void; env: Reco
 declare var process: Process
 `,
 }
+const OPTIONS = { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, allowImportingTsExtensions: true }
 const directory = (files: Readonly<Record<string, string>>): string => {
   const dir = mkdtempSync(join(tmpdir(), "tsl-unread-"))
   scratch.push(dir)
-  const options = { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, allowImportingTsExtensions: true }
-  for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions: options, include: ["*.ts", "*.mts"] }), "package.json": '{ "type": "module" }', ...PACKAGE, ...files })) {
+  for (const [name, text] of Object.entries({ "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts", "*.mts"] }), "package.json": '{ "type": "module" }', ...PACKAGE, ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
   }
@@ -243,7 +243,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     "node_modules/aug/package.json": '{ "name": "aug", "version": "1.0.0", "types": "./i.d.ts" }',
     "node_modules/aug/i.d.ts": `export {}\ndeclare global { interface Math { ext(): unknown } interface Array<T> { ext(): unknown } var ext: ${EXT} }\n`,
   }
-  const BY_TYPES = { "tsconfig.json": programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: ["aug"], strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, allowImportingTsExtensions: true }, include: ["*.ts"] }) }
+  const BY_TYPES = { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, types: ["aug"] }, include: ["*.ts"] }) }
   it.each([
     ["Math.ext by the option types", "Math.ext()", BY_TYPES, "`Math.ext`, which the project only declares (w.ts:2:1)"],
     ["Math.ext by an import type", `import type {} from "aug"\nMath.ext()`, {}, "`Math.ext`, which the project only declares (w.ts:3:1)"],
@@ -349,15 +349,11 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     expect(await answer(reached(w, files))).toMatchObject({ of: { read: "extracted" }, under: ["L", "read"], names })
   })
   it("the helpers of the compiler come out of tslib", async () => {
-    const dir = reached("export const one = 1")
-    const config = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8")) as { readonly compilerOptions: object }
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, importHelpers: true } }))
+    const dir = reached("export const one = 1", { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, importHelpers: true }, include: ["*.ts"] }) })
     expect((await answer(dir)).names).toBe("the package `tslib`, by the option `importHelpers` (a.ts:1:1)")
   })
   it("JSX calls a function that no file shows", async () => {
-    const dir = reached("export const one = 1", { "j.tsx": "const C = (): unknown => 1\nexport const y: unknown = <C />\n", "node_modules/late/package.json": '{ "name": "late", "version": "1.0.0", "type": "module", "exports": { ".": { "types": "./i.d.ts", "default": "./i.js" }, "./jsx-runtime": { "types": "./jsx.d.ts", "default": "./i.js" } } }', "node_modules/late/jsx.d.ts": "export declare function jsx(a: unknown, b: unknown): unknown\nexport namespace JSX { type ElementType = unknown; interface IntrinsicElements { a: object } }\n" })
-    const config = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8")) as { readonly compilerOptions: object }
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, include: ["*.ts", "*.tsx"], compilerOptions: { ...config.compilerOptions, jsx: "react-jsx", jsxImportSource: "late" } }))
+    const dir = reached("export const one = 1", { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, jsx: "react-jsx", jsxImportSource: "late" }, include: ["*.ts", "*.tsx"] }), "j.tsx": "const C = (): unknown => 1\nexport const y: unknown = <C />\n", "node_modules/late/package.json": '{ "name": "late", "version": "1.0.0", "type": "module", "exports": { ".": { "types": "./i.d.ts", "default": "./i.js" }, "./jsx-runtime": { "types": "./jsx.d.ts", "default": "./i.js" } } }', "node_modules/late/jsx.d.ts": "export declare function jsx(a: unknown, b: unknown): unknown\nexport namespace JSX { type ElementType = unknown; interface IntrinsicElements { a: object } }\n" })
     expect((await answer(dir)).names).toBe("the function that JSX calls (j.tsx:2:27)")
   })
   it("every member that is listed is one of this Node", () => {

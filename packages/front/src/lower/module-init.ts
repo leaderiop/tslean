@@ -14,7 +14,7 @@ import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_
 import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
 import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
-import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf, within } from "./syntax-shape.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
@@ -2298,7 +2298,7 @@ class ModuleInitAnalysis {
     const named = writtenMember(from) ?? textOf(from) ?? ""
     while (from.kind === SyntaxKind.PropertyAccessExpression) from = ownerOf(from)
     const module = from.kind === SyntaxKind.Identifier ? this.nodeValue(from)?.module.replace(/^node:/, "") : undefined
-    if (!["eval", "Function"].includes(named) && !["vm", "worker_threads", "child_process"].includes(module ?? "")) return false
+    if (named !== "eval" && named !== "Function" && !["vm", "worker_threads", "child_process"].includes(module ?? "")) return false
     const queue = [...((call as unknown as { readonly arguments?: readonly Node[] }).arguments ?? [])]
     for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
       if (this.stringKeys(at)?.some(namesDebugger) === true) return true
@@ -2351,8 +2351,7 @@ class ModuleInitAnalysis {
       pushAll(queue, children(node))
       if (node.kind !== SyntaxKind.Identifier) continue
       const text = textOf(node)
-      const isInside = node.pos >= own.pos && node.end <= own.end
-      if (isInside && (text === "arguments" || text === "eval" || (text === textOf(view.name) && isGivenAValue(node)))) return undefined
+      if (within(node, own) && (text === "arguments" || text === "eval" || (text === textOf(view.name) && isGivenAValue(node)))) return undefined
       if (text !== textOf(name) || same(node, name)) continue
       // Another thing with the same name, a member too, is not asked for: then the parameter is not known.
       const call = outerOf(node).parent as (Node & { readonly expression?: Node; readonly arguments?: readonly Node[] }) | undefined

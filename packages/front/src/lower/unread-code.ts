@@ -2,7 +2,7 @@ import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { idName, pushAll } from "@ts-lean/tsir"
 import { listOfPlaces, placeInFile } from "../foreign-writes.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
-import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type SymbolRef } from "../tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type SymbolRef, type VariableStatement } from "../tsapi.ts"
 import { memberAround } from "./built-in-source.ts"
 import { NODE_GLOBAL_MEMBERS } from "./node-global-members.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE } from "./node-globals.ts"
@@ -114,7 +114,7 @@ class Finder {
       if (statement.kind === SyntaxKind.InterfaceDeclaration || (statement.kind === SyntaxKind.ClassDeclaration && view.name !== undefined && isAmbient(statement))) this.#add(view.name!, view.members!)
       if (statement.kind !== SyntaxKind.ModuleDeclaration || view.body === undefined) continue
       const inside = view.body.kind === SyntaxKind.ModuleBlock ? children(view.body) : [view.body]
-      this.#add(view.name!, inside.flatMap((each) => (each as unknown as { readonly declarationList?: { readonly declarations: readonly Node[] } }).declarationList?.declarations ?? [each]))
+      this.#add(view.name!, inside.flatMap((each) => (each.kind === SyntaxKind.VariableStatement ? children((each as VariableStatement).declarationList) : [each])))
       this.#findAdded(inside)
     }
   }
@@ -192,7 +192,7 @@ class Finder {
       }
       case SyntaxKind.StringLiteral:
       case SyntaxKind.NoSubstitutionTemplateLiteral:
-        // `Reflect.get(Math, "ext")`. A key in brackets is judged with its object.
+        // `Reflect.get`, which is given the name as a text. A key in brackets is judged with its object.
         return node.parent?.kind === SyntaxKind.ElementAccessExpression ? undefined : this.#addedMember(textOf(node), undefined)
       case SyntaxKind.BindingElement: {
         const { propertyName, name } = node as unknown as { readonly propertyName?: Node; readonly name: Node }
