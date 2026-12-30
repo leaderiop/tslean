@@ -8,8 +8,8 @@
  *
  * Several finished branches: scripts/gate-together.mjs judges and lands them with one gate.
  *
- * The table is scripts/lib/gate-rules.mjs. The quick checks run first, and a red one stops the gate. Then Lean's libraries are
- * built, if a check needs them, and the others run side by side; the queue of scripts/heavy.mjs admits them. Everything must be
+ * The table is scripts/lib/gate-rules.mjs. The quick checks begin at once, and beside them the build of Lean's libraries, if a check
+ * needs them, and then the others side by side; the queue of scripts/heavy.mjs admits them. A red quick check ends the long ones. Everything must be
  * committed, and rebased onto `main` when `main` has gained more than changes of the plan: a gate on another tree is wasted.
  *
  * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
@@ -230,17 +230,51 @@ function processorSeconds(log) {
   return system === undefined ? 0 : user + system
 }
 
+/** Checks that end together: `ended` once `end` was called, and the commands of theirs that run. */
+class Together {
+  ended = false
+  running = new Set()
+  end() {
+    if (this.ended) return
+    this.ended = true
+    for (const { pid } of this.running) {
+      try {
+        process.kill(-pid, "SIGTERM")
+      } catch {
+        // it has just ended
+      }
+    }
+  }
+}
+
+/** Resolves when nothing of the process group `pid` is left: `sh` ends at once, and what it started takes its scope of systemd down first. */
+async function groupGone(pid) {
+  for (const end = Date.now() + 30_000; Date.now() < end; await setTimeout(50)) {
+    try {
+      process.kill(-pid, 0)
+    } catch {
+      return
+    }
+  }
+  say(`the process group ${pid} was ended 30 s ago and still runs`)
+}
+
 /** Runs one command, with what it says in the open file `log`, and resolves to its exit code; null when it did not start or was ended. */
-function runCommand([program, ...args], log) {
+function runCommand([program, ...args], log, together = new Together()) {
   return new Promise((resolve) => {
     const child = spawn("sh", ["-c", TIMED, "sh", program, ...args], { cwd: root, env: environment(args), stdio: ["ignore", log, log], detached: true })
-    if (child.pid !== undefined) running.add(child)
+    if (child.pid !== undefined) {
+      running.add(child)
+      together.running.add(child)
+    }
     child.on("error", (error) => {
       running.delete(child)
       writeFileSync(log, `cannot start: ${error.message}\n`)
       resolve(null)
     })
-    child.on("exit", (code) => {
+    child.on("exit", async (code) => {
+      together.running.delete(child)
+      if (together.ended) await groupGone(child.pid)
       running.delete(child)
       resolve(code)
     })
@@ -263,8 +297,9 @@ function movedSince(check, tree) {
  * Runs one check: true when it is green, false when it is red. No result is null when the folder of temporary files is full, and "moved" when what the
  * check reads changed meanwhile. The folder is asked before each command,
  * and again after one that failed (`hadNoRoom`). A folder that has room again by then is not seen.
+ * A check that was ended with others, `together`, is "ended" and has no record. One that was green before that keeps it.
  */
-async function runCheck(job) {
+async function runCheck(job, together = new Together()) {
   const { name, check, commands } = job
   const started = Date.now()
   const before = readRecord(name)
@@ -274,8 +309,11 @@ async function runCheck(job) {
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
   let full = false
+  let ended = false
   let processor = 0
   for (const [program, ...args] of commands) {
+    ended = together.ended
+    if (ended) break
     const short = noRoomHere()
     if (short !== null) {
       writeFileSync(log, `${short}\n`)
@@ -284,13 +322,20 @@ async function runCheck(job) {
       break
     }
     writeFileSync(log, `$ ${program} ${args.join(" ")}\n`)
-    const code = await runCommand([program, ...args], log)
-    full = hadNoRoom(code)
+    const code = await runCommand([program, ...args], log, together)
     ok = code === 0
+    ended = together.ended && !ok
+    if (ended) break
+    full = hadNoRoom(code)
     processor += processorSeconds(fileOf(name, "log"))
     if (!ok) break
   }
   closeSync(log)
+  if (ended) {
+    rmSync(fileOf(name, "json"), { force: true })
+    say(`ENDED  ${name}  ${seconds(Date.now() - started)}: a quick check is not green`)
+    return "ended"
+  }
   const moved = movedSince(check, record.tree)
   if (moved || full) rmSync(fileOf(name, "json"), { force: true })
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
@@ -375,8 +420,11 @@ function earlyQuestion(job) {
   }
 }
 
-/** Runs the jobs: the quick ones, the build of Lean, the others, and what judges their records (`last`), each in the order of `TAKES`. Those that compile Lean go one after the
- * other, the longest first, beside all the rest (T-P6-499). True when all are green. */
+/**
+ * Runs the jobs: the quick ones, beside them the build of Lean and after it the others (T-P6-733), and then what judges their records (`last`), each in the order of `TAKES`.
+ * Those that compile Lean go one after the other, the longest first, beside all the rest (T-P6-499). A quick one that is not green ends the build and the others, and the other
+ * quick ones go on. True when all are green.
+ */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
   const build = byTime.filter(({ name }) => name === "lean-build")
@@ -384,17 +432,19 @@ async function runAll(jobs) {
   const last = byTime.filter(({ check }) => check.last)
   const early = earlyQuestion(last.find(({ check }) => check.early !== undefined))
   const suites = byTime.filter((job) => ![quick, build, last].some((stage) => stage.includes(job)))
-  const stages = [quick, build, suites, last]
-  for (const stage of stages) {
+  const long = new Together()
+  /** Resolves to the result of each check of `stage` that ran. */
+  const run = async (stage, together) => {
     const results = []
     const queues = []
     let busy = 0
     const lane = async (queue, take) => {
-      for (let job = queue[take](); job !== undefined; job = queue[take]()) {
+      for (let job = queue[take](); job !== undefined && !together?.ended; job = queue[take]()) {
         busy++
-        const result = await runCheck(job)
+        const result = await runCheck(job, together)
         busy--
         results.push(result)
+        if (stage === quick && result !== true) long.end()
         // After the last suite the run at the end comes at once.
         if (stage !== suites || result !== true || (busy === 0 && queues.every(({ length }) => length === 0)) || (await early())) continue
         results.push(false)
@@ -407,10 +457,19 @@ async function runAll(jobs) {
     const beside = [others.filter(waitsInQueue), others.filter((job) => !waitsInQueue(job))]
     queues.push(compiling, making, ...beside)
     await Promise.all([lane(compiling, "pop"), lane(making, "pop"), ...beside.flatMap((queue) => TAKES.map((take) => lane(queue, take)))])
+    return results
+  }
+  const green = (results) => {
     if (results.includes(false) || results.includes("moved")) return false
     if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
+    return true
   }
-  return true
+  const buildAndSuites = async () => {
+    const built = await run(build, long)
+    return built.every((result) => result === true) ? [...built, ...(await run(suites, long))] : built
+  }
+  const all = (await Promise.all([run(quick), buildAndSuites()])).flat()
+  return green(all) && green(await run(last))
 }
 
 function describe(jobs, now) {

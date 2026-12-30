@@ -1,0 +1,68 @@
+import { existsSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { git, started, world, type World } from "./support/gate-world.ts"
+
+/** T-P6-733: a gate stood still for the 42 to 62 s of its quick checks. */
+describe("the long checks begin beside the quick ones", { timeout: 200_000 }, () => {
+  const has = ({ work }: World, name: string): boolean => existsSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), `tsl-gate/${name}.json`))
+
+  it("a suite begins while a quick check runs, and what judges the records waits for both", () => {
+    const { gate, ran, after } = world({ "a/x": "1", "last/x": "1" })
+    after("slow-quick", "end a")
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+    const lines = ran()
+    expect(lines.indexOf("start a")).toBeLessThan(lines.indexOf("end slow-quick"))
+    expect(lines.indexOf("start judges")).toBeGreaterThan(lines.indexOf("end slow-quick"))
+  })
+
+  it("the build of Lean begins beside the quick checks, and no suite before it is green", () => {
+    const made = world({ "a/x": "1", "lean/x": "1" })
+    const { dir, gate, ran, after } = made
+    after("slow-quick", "end lean-build")
+    writeFileSync(path.join(dir, "red-lean-build"), "")
+    expect(gate().status).toBe(1)
+    const red = ran()
+    expect(red.indexOf("end lean-build")).toBeLessThan(red.indexOf("end slow-quick"))
+    expect(started(red)).not.toContain("a")
+    rmSync(path.join(dir, "red-lean-build"))
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    expect(lines.indexOf("start a")).toBeGreaterThan(lines.indexOf("end lean-build"))
+  })
+
+  it("a red quick check ends a suite with all that it started, which leaves no record; the other quick checks and what was green stay", () => {
+    const made = world({ "a/x": "1", "b/x": "1" })
+    const { dir, gate, ran, after } = made
+    for (const file of ["red-slow-quick", "slow", "hold-a"]) writeFileSync(path.join(dir, file), "")
+    after("slow-quick", "start a", "end b")
+    after("plan", "end slow-quick")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/^gate: ENDED {2}a {2}\d+ s: a quick check is not green$/m)
+    expect(out).not.toMatch(/RED {2}a /)
+    expect(["slow-quick", "plan", "b", "a"].filter((name) => has(made, name))).toEqual(["slow-quick", "plan", "b"])
+    for (const file of ["red-slow-quick", "hold-a", "slow", "after-slow-quick", "after-plan"]) rmSync(path.join(dir, file))
+    const lines = ran()
+    expect(lines).toContain("end plan")
+    expect(lines).not.toContain("end a")
+
+    const next = gate()
+    expect(next.status, next.out).toBe(0)
+    const again = ran()
+    expect(started(again).sort()).toEqual(["a", "slow-quick"])
+    expect([...lines, ...again], "the child of the ended suite lived on").not.toContain("child of a")
+  })
+
+  it("no suite begins after a red quick check, also when the build of Lean was running", () => {
+    const made = world({ "a/x": "1", "lean/x": "1" })
+    const { dir, gate, ran, after } = made
+    for (const file of ["red-slow-quick", "hold-lean-build"]) writeFileSync(path.join(dir, file), "")
+    after("slow-quick", "start lean-build")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    expect(started(ran()).sort()).toEqual(["lean-build", "plan", "slow-quick"])
+    expect([has(made, "lean-build"), has(made, "a")]).toEqual([false, false])
+  })
+})
