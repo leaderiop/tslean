@@ -1,7 +1,7 @@
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { bindingKind, certain, SyntaxKind } from "./tsapi.ts"
-import { exactLiteralText } from "./lower/literal-text.ts"
+import { exactLiteralText } from "./literal-text.ts"
 import { hasModifier, isAssignmentTarget, isFunctionLike } from "./lower/syntax-shape.ts"
 
 /**
