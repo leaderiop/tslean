@@ -117,3 +117,11 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 - **Commands:** on 1e85618fe `lower-panic.test.ts`, `plain-types.test.ts` and `same-node-guard.test.ts`: 3 files, 168 passed; `tsc -p packages/tsconfig.json --noEmit` exits 0.
 - **Not run by me:** any test on 46931e064, the joined head. Landing place 2 runs `lower-panic.test.ts` and the changed test files there before its gate.
 - **Valid for:** this head, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T03:50Z · obj-O1-rev-430 · done, the list of the panic sweep read (head e7e8df882)
+- **Did:** read e7e8df882, one commit on 37c4c1ee3. Yes. It adds six entries to `UNREACHED` in `packages/front/test/support/lower-panic-sweep.ts` and changes no source.
+- **Why it came late:** `lower-panic-fixtures.test.ts` was red on the head that I had approved, for these six reads of `export-names.ts` and `plain-types.ts`. I had run only `lower-panic.test.ts`, so I missed it.
+- **By the author, not repeated by me:** `lower-panic-fixtures.test.ts` and `lower-panic.test.ts`, whole, on e7e8df882: 396 passed, exit 0.
+- **Not run by me:** any test on e7e8df882. Whole suites: in the gate.
+- **Limits:** the two entries of `export-names.ts` say that the reads are asked after the program is built; `callableMembers` is asked in `onLoaded`, before lowering. The author corrects the wording with T-P6-681.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=".
