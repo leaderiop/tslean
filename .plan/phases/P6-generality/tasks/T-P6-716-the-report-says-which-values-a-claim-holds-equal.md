@@ -2,12 +2,12 @@
 id: T-P6-716
 title: "The report and the docs say which values a claim holds equal, and what a function handed in must not do"
 phase: P6
-lane: cli
+lane: evidence
 status: todo
 owner: null
 claimed_at: null
 size: S
-priority: high
+priority: normal
 depends_on: [T-P6-680, T-P6-694]
 human_gate: null
 touches:
