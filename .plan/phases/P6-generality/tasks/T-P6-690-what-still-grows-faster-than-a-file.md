@@ -26,6 +26,7 @@ touches:
   - "packages/translate/test/initialiser-reach.test.ts"
   - "packages/translate/test/recorded/**"
   - "packages/tsir/test/graph.test.ts"
+  - "packages/tsir/test/flows.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
