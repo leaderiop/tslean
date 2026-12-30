@@ -3,18 +3,17 @@ id: T-P6-689
 title: "test-reuse-commands.test.ts has a key again: its list names the script that it starts"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T11:10Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "scripts/lib/declared-inputs.mjs"
-  - "scripts/lib/test-record.mjs"
   - "scripts/check-gate-readers.mjs"
   - "scripts/tests-of-packages.mjs"
+  - "scripts/lib/declared-inputs.mjs"
   - "tests/gate-readers.test.ts"
   - "tests/tests-of-packages.test.ts"
 kpis: []

@@ -3,9 +3,9 @@ id: T-P6-691
 title: "Two test files that start the tracer say so, and are no longer red alone in each check"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T11:10Z
 size: S
 priority: normal
 depends_on: []
@@ -13,8 +13,10 @@ human_gate: null
 touches:
   - "scripts/lib/declared-inputs.mjs"
   - "tests/noted-extractions.test.ts"
-  - "tests/shadow-extractions.test.ts"
-  - "tests/declared-inputs.test.ts"
+  - "tests/noted-extractions-traced.test.ts"
+  - "tests/vitest-projects.test.ts"
+  - "vitest.config.ts"
+  - "scripts/check-extract-callers.mjs"
 kpis: []
 adrs: []
 evidence: []
