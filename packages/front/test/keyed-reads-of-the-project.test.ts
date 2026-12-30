@@ -174,6 +174,7 @@ process.stdout.write(JSON.stringify(out))`
     expect(note).toContain("the code of packages, files outside its configuration and code loaded at run time are not looked at")
   })
 
+  // All of tempo is extracted four times, which takes about 30 s on a busy machine: the limit is there for a hang, not to measure speed.
   it("answers for a module of tempo alone as in the project, but for a name of another module", async () => {
     const tempo = join(REPO, "fixtures/generality/tempo@e80e7f2")
     const tsconfig = join(tempo, "tsconfig.ts-lean.json")
@@ -189,5 +190,5 @@ process.stdout.write(JSON.stringify(out))`
       expect(other.filter(({ codes }) => !codes.includes("TSL-E213"))).toEqual([])
     }
     expect(entries).toBeGreaterThan(0)
-  })
+  }, 120_000)
 })
