@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, leftToTheSentinel, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths } from "../scripts/lib/gate-rules.mjs"
+import { unkept } from "../scripts/lib/generators.mjs"
+import { FIGURE_FILE } from "../scripts/lib/qadi-figure.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
@@ -216,6 +218,64 @@ describe("the table (T-P6-385)", () => {
     expect(unjudged([".reports/tsl/verify/report.json", ".reports/tsl/drt/pr.json"], all)).toHaveLength(2)
     // `digest` runs inside the suite that contains it.
     expect(unjudged(["packages/cli/test/golden/corpus.report.digest.json"], ["cli-suite"])).toEqual([])
+  })
+
+  describe("what a check compares with a fresh run is made before the gate (T-P6-684)", () => {
+    /** The command without what does not decide what it writes. */
+    const bare = (command: readonly string[]) => command.filter((word) => !["node", "--experimental-strip-types", "--check", "--write", "--build", "--all"].includes(word)).join(" ")
+    const made = MAKERS.map(({ run }) => unkept(insideSlot(run)).command)
+    /** What no landing can make: each with the reason. */
+    const NOTHING_TO_MAKE = new Map([
+      ["scripts/gen-lookalikes.mjs", "it is given a file of Unicode that this repository does not have, and no check runs it"],
+      ["scripts/spec-changes.mjs", "gate.mjs --merge gives the records their rows, under the lock over main"],
+    ])
+
+    it("each `--check` that the table runs, itself or in a check-step, has its command in MAKERS", () => {
+      const everything = CHECKS.flatMap(({ run }) => (typeof run === "function" ? run({ paths: [], tasks: [], everything: true }) : run)).map((command) => insideSlot(command) as string[])
+      const ofSteps = everything.filter((command) => command.includes("--step")).flatMap((command) => command.slice(command.indexOf("--step") + 1)).filter((name) => /^\d\d-/.test(name))
+        .flatMap((name) => [...readFileSync(`scripts/check-steps/${name}.mjs`, "utf8").matchAll(/\[([^[\]]*"--check"[^[\]]*)\]/g)].map(([, words]) => JSON.parse(`[${words!.trim().replace(/,$/, "")}]`) as string[]))
+      const comparing = [...everything, ...ofSteps].filter((command) => command.includes("--check")).map(bare)
+      expect(comparing.length).toBeGreaterThanOrEqual(8)
+      expect(comparing.filter((command) => !made.map(bare).includes(command) && !NOTHING_TO_MAKE.has(command))).toEqual([])
+    })
+
+    it("so has each script that is called a generator, and each variable with which a test writes what it compares", () => {
+      const scripts = globSync("scripts/gen-*.mjs")
+      const variables = globSync(["packages/*/test/**/*.test.ts", "tests/*.test.ts"]).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/process\.env\.(TSL_UPDATE_\w+)/g)].map(([, name]) => `${name}=1`))
+      expect(scripts.length).toBeGreaterThan(5)
+      expect(variables.length).toBeGreaterThan(0)
+      expect([...scripts, ...variables].filter((name) => !made.flat().includes(name) && !NOTHING_TO_MAKE.has(name))).toEqual([])
+    })
+
+    it("each file that a check compares is made, or has its reason", () => {
+      for (const [file, check] of GENERATED) {
+        const maker = MAKERS.find(({ writes }) => writes.some(([pattern]) => pattern === file))
+        const reason = NOT_MADE.find(([pattern]) => pattern === file)?.[2]
+        expect(maker?.check ?? reason, String(file)).toBeTruthy()
+        if (maker !== undefined) expect(maker.check).toBe(check)
+      }
+      expect(GENERATED.find(([file]) => file === FIGURE_FILE)).toEqual([FIGURE_FILE, "qadi-e2e"])
+    })
+
+    it("a step for which a generator is recorded is the one its row compares with, and the gate lets it take the record", () => {
+      const steps = MAKERS.flatMap(({ check, run }) => { const { step } = unkept(insideSlot(run)); return step === null ? [] : [{ check, step }] })
+      expect(steps).toHaveLength(4)
+      for (const { check, step } of steps) {
+        const command = (CHECKS.find(({ name }) => name === check)!.run as string[][])[0]!
+        expect(command).toContain(step)
+        expect(command.slice(2, 4)).toEqual(["--step", "--kept"])
+      }
+    })
+
+    it("a long one is asked for when its check is; that of the number of qadi for the pipeline too", () => {
+      const asked = (file: string) => MAKERS.filter((maker) => maker.reads === undefined && asksFor(maker, [file])).map(({ check }) => check)
+      expect(asked("docs/a.md")).toEqual([])
+      expect(asked("packages/translate/src/a.ts")).toEqual(["generality-census", "qadi-e2e"])
+      expect(asked("lean/TsLean/Lib/Any.lean")).toEqual(["generality-census", "qadi-e2e", "lean-scenarios"])
+      expect(asked("scripts/lib/step-record.mjs")).toEqual(["qadi-e2e"])
+      expect(asked(".plan/KPI-GATES.md")).toEqual([])
+      expect(asked("nobody-knows-it")).toHaveLength(5)
+    })
   })
 
   it("a changed support file runs the tests of other packages that use it, also through another support file", () => {

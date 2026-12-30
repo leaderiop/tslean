@@ -41,7 +41,7 @@ import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
-import { affecting, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { touchesDiff } from "./check-plan.mjs"
@@ -336,6 +336,25 @@ function placeNow(entry, layers, values) {
   return { ...entry, head, paths }
 }
 
+/** One without `reads` takes a minute or more, so it runs once on top of all branches, and behind each only when something has moved there (T-P6-684). */
+const runsBehindEach = ({ reads }) => reads !== undefined
+const movedOnTop = new Set()
+
+/** Runs the makers that wait for the top of the stack. Has one of them changed something, or failed, then whose doing that is has to be asked behind each branch. */
+async function movesOnTop(layers) {
+  const top = layers.at(-1).head
+  const waiting = MAKERS.filter((maker) => !runsBehindEach(maker) && !movedOnTop.has(maker) && layers.slice(1).some(({ paths }) => asksFor(maker, paths)))
+  const before = movedOnTop.size
+  for (const maker of waiting) {
+    const moved = await make(maker, top)
+    if (moved === null) continue
+    say(`${maker.run.join(" ")} ${moved.failed ? "fails" : `moves ${moved.files.join(", ")}`} on top of all branches: it runs behind each that asks for it, to see whose that is`)
+    movedOnTop.add(maker)
+  }
+  git("switch", "-q", "-C", JOINT, top)
+  return movedOnTop.size > before
+}
+
 /** {@link place}, and behind it what the makers write there. */
 async function layer(entry, layers, values) {
   const there = place(entry, layers, values)
@@ -344,8 +363,7 @@ async function layer(entry, layers, values) {
   let { head } = there
   const paths = () => changedPaths(root, layers.at(-1).head, head)
   for (const maker of MAKERS) {
-    const written = maker.writes.map(([pattern]) => pattern)
-    if (!paths().some((file) => matchesAny([...maker.reads, ...written], file))) continue
+    if (!(runsBehindEach(maker) || movedOnTop.has(maker)) || !asksFor(maker, paths())) continue
     let moved = await make(maker, head)
     if (moved?.failed) moved = await make(maker, head) // once more: a full machine takes no branch out
     if (moved === null) continue
@@ -587,6 +605,8 @@ async function together(values) {
     // Whoever cannot land stops the command: that is said of all of them before the first maker, which can take minutes (T-P6-509).
     const early = asked || values["go-on"] ? [] : await stack(left, main, [], out, values, place)
     layers = out.length > 0 && early.length > 0 ? early : await stack(left, main, layers, out, values)
+    // Not when the next lines stop: nothing would be judged.
+    while (layers.length > 1 && (out.length === 0 || asked || values["go-on"]) && (await movesOnTop(layers))) layers = await stack(left.filter(({ name }) => !out.some((gone) => gone.name === name)), main, [], out, values)
     // A gate can take an hour, and whoever asked for all of them does not want it for a part (T-P6-471). Once it has run, the others go on.
     if (!asked && out.length > 0 && !values["go-on"]) {
       const rest = layers.slice(1).map(({ name }) => name).join(", ")

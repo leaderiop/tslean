@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { GENERATED, CHECKS, MAKERS } from "../scripts/lib/gate-rules.mjs"
+import { CHECKS, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
 
 /** T-P6-443: the files that a command writes, and what the review found, on fake checks in repositories of their own (the rest is in gate-together.test.ts). */
@@ -20,11 +20,8 @@ const trackers = (...tasks: string[]): string => `${tasks.join(", ")}: regenerat
 describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () => {
   const made1: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
 
-  it("every maker names a check of the table and writes what the table calls generated", () => {
-    for (const { check, writes } of MAKERS) {
-      expect(CHECKS.map(({ name }) => name)).toContain(check)
-      for (const pattern of writes.map(([written]) => written).filter((file) => file !== ".reports/tsl/verify/report.json")) expect(GENERATED).toContainEqual([pattern, check])
-    }
+  it("every maker names a check of the table", () => {
+    for (const { check } of MAKERS) expect(CHECKS.map(({ name }) => name)).toContain(check)
   })
 
   it("lines that claim nothing are made again behind the task that moved them, and land", () => {
@@ -103,6 +100,59 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
     expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*node make\\.mjs fails with it`))
     expect(made.landed().at(-1)).toBe(trackers(A))
     expect(git(made.joint, "status", "--porcelain")).toBe("")
+  })
+})
+
+describe("a command that takes long waits for the top of the stack (T-P6-684)", { timeout: 180_000 }, () => {
+  const slow = (task: string, name: string, more: Record<string, string> = {}): Branch => ({ task, commits: [{ [`slow/${name}`]: "1", ...more }] })
+  const late = (...branches: Branch[]): Joint => {
+    const made = joint(branches)
+    put(made.dir, "make-late", "")
+    return made
+  }
+  const runs = (made: Joint): number => made.ran().filter((line) => line === "late").length
+
+  it("it runs once for all branches when nothing moves, and not at all when none asks for it", () => {
+    const branches = [slow(A, "quiet"), { task: B, commits: [{ "slow/quiet-too": "1", "b/one": "1" }] }, c]
+    const made = late(...branches)
+    const { status, out } = land(made, ...branches)
+    expect(out).toContain(`MERGED ${A}, ${B}, ${C}`)
+    expect(status).toBe(0)
+    expect(runs(made)).toBe(1)
+    const none = late(b)
+    expect(land(none, b).status).toBe(0)
+    expect(runs(none)).toBe(0)
+  })
+
+  it("something moves: the branch whose doing it is goes out before a check has begun, and not the one on top", () => {
+    const branches = [slow(A, "new"), slow(B, "quiet")]
+    const made = late(...branches)
+    const { status, out } = made.together("--merge", ...all(...branches))
+    expect(out).toContain("node late.mjs moves late/list on top of all branches")
+    expect(out).toMatch(new RegExp(`OUT +${A}[^\\n]*moves lines of late/list that its branch does not have`))
+    expect(out).toMatch(/late\/list, line 1:\n +\+new/)
+    expect(out).not.toMatch(new RegExp(`OUT +${B}[^\\n]*moves lines`))
+    expect(status).toBe(3)
+    expect(started(made.ran())).toEqual([])
+  })
+
+  it("two that are right alone and not together: the later one is made again, and lands when a person has read the line", () => {
+    const branches = [slow(A, "one", { "late/list": "one\n" }), slow(B, "two")]
+    const made = late(...branches)
+    const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(made.together(...all(...branches)).out)![1]!
+    const { status, out } = made.together("--merge", "--moved", moved, ...all(...branches))
+    expect(out).toContain(`MERGED ${A}, ${B}`)
+    expect(status).toBe(0)
+    expect(readFileSync(path.join(made.primary, "late/list"), "utf8")).toBe("one\ntwo\n")
+  })
+
+  it("the branch on which it fails goes, and the others land", () => {
+    const branches = [slow(A, "quiet"), slow(B, "breaks")]
+    const made = late(...branches)
+    const { status, out } = land(made, ...branches)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*node late\\.mjs fails with it`))
+    expect(status).toBe(1)
+    expect(made.landed().at(-1)).toBe(trackers(A))
   })
 })
 

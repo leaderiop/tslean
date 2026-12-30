@@ -98,6 +98,7 @@ export const CHECKS = [
   { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
+  { name: "late", seconds: 1, when: ["slow/", "late/"], run: [["node", "late.mjs", "--check"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
 ]
 const enough = [".plan/", ".tasks/", "spec/", "ran", CONFIG_ROWS]
@@ -105,7 +106,10 @@ export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
 export const pick = (paths) => real.pick(paths, CHECKS, enough)
 export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
 export const MAKERS = [{ check: "made", reads: ["in/"], run: ["node", "make.mjs"], writes: [["made/", /^sum /]] }]
-export const GENERATED = [["made/", "made"]]
+/** One that waits for the top of the stack (T-P6-684): the file \`make-late\` beside the repositories brings its row. */
+if (existsSync(process.env.GATE_NOTES + "/make-late")) MAKERS.push({ check: "late", run: ["node", "late.mjs"], writes: [["late/", null]] })
+export const asksFor = (maker, paths) => real.asksFor(maker, paths, CHECKS, enough)
+export const GENERATED = [["made/", "made"], ["late/", "late"]]
 const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
 export const unjudged = (paths, names) => real.unjudged(paths, names, generated, CHECKS)
 `
@@ -137,6 +141,17 @@ const text = names.filter((name) => name !== "quiet").map((name) => name + " " +
 if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
 mkdirSync("made", { recursive: true })
 writeFileSync("made/list", text)
+`
+/** The same for a command that takes long: a line for each file of \`slow/\` but those that begin with \`quiet\`. Each run that writes is noted. */
+const LATE = `
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+const names = existsSync("slow") ? readdirSync("slow").sort() : []
+const text = names.filter((name) => !name.startsWith("quiet")).map((name) => name + "\\n").join("")
+if (process.argv.includes("--check")) process.exit(readFileSync("late/list", "utf8") === text ? 0 : 1)
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "late\\n")
+if (names.includes("breaks")) throw new Error("the generator fails")
+mkdirSync("late", { recursive: true })
+writeFileSync("late/list", text)
 `
 const HEAVY = `
 import { existsSync } from "node:fs"
@@ -178,6 +193,8 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
   put(primary, "make.mjs", MAKE)
   put(primary, "made/list", "sum 0\n")
+  put(primary, "late.mjs", LATE)
+  put(primary, "late/list", "")
   put(primary, "scripts/heavy.mjs", HEAVY)
   put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
   put(primary, ".gitignore", ".tmp/\n")

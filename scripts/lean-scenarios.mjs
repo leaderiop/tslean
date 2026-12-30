@@ -3,7 +3,7 @@
  * Recorded Lean scenarios (T-PIPE-03, D-07 Decision 6; check step 81).
  *
  *   node scripts/lean-scenarios.mjs --check [name…]   re-derive every recording from the real toolchain; exit 1 on any difference
- *   node scripts/lean-scenarios.mjs --write [name…]   re-record the named scenarios (all when none is named)
+ *   node scripts/lean-scenarios.mjs --write [--build] [name…]   re-record the named scenarios (all when none is named); --build builds the library first
  *
  * A scenario (`packages/cli/test/fixtures/lean/<name>.scenario.json`, format
  * `tsl-lean-scenario/0`) is a scratch Lake workspace (`files`, with the
@@ -33,6 +33,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
+import { leanRunText } from "./lib/lean-run.mjs"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -40,7 +41,7 @@ const SCENARIOS = path.join(REPO, "packages/cli/test/fixtures/lean")
 const SUFFIX = ".scenario.json"
 
 const usage = () => {
-  console.error("usage: node scripts/lean-scenarios.mjs --check | --write [scenario-name…]")
+  console.error("usage: node scripts/lean-scenarios.mjs --check | --write [--build] [scenario-name…]")
   return 2
 }
 
@@ -73,7 +74,8 @@ function inParallel(mode, selected, jobs) {
 /** `folder`: where the recordings are; a test gives another one. */
 export async function main(argv, folder = SCENARIOS) {
   const child = argv.includes("--child")
-  const [mode, ...names] = argv.filter((a) => a !== "--child")
+  const build = argv.includes("--build")
+  const [mode, ...names] = argv.filter((a) => a !== "--child" && a !== "--build")
   if (mode !== "--check" && mode !== "--write") return usage()
   const all = readdirSync(folder).filter((f) => f.endsWith(SUFFIX)).map((f) => f.slice(0, -SUFFIX.length)).sort()
   if (all.length === 0) {
@@ -87,6 +89,13 @@ export async function main(argv, folder = SCENARIOS) {
     }
   }
   const selected = names.length === 0 ? all : names
+  if (mode === "--write" && build) {
+    const built = processToolchain(resolveLake()).build(REPO, ["TsLean", "TsLeanCorpus"])
+    if (built.exit !== 0) {
+      console.error(`lean-scenarios: nothing is recorded: the library does not build:\n${leanRunText(built)}`)
+      return 1
+    }
+  }
   if (mode === "--write" && !child && !libraryIsBuilt(processToolchain(resolveLake()), REPO)) {
     console.error("lean-scenarios: nothing is recorded: the library of this repository is not built from its sources as they are. First: lake build TsLean TsLeanCorpus")
     return 1

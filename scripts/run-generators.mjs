@@ -9,7 +9,7 @@
  */
 import { spawnSync } from "node:child_process"
 import { heldAdmission } from "./lib/check-slots.mjs"
-import { insideSlot, MAKERS, matchesAny } from "./lib/gate-rules.mjs"
+import { asksFor, insideSlot, MAKERS } from "./lib/gate-rules.mjs"
 import { ALL_GENERATORS } from "./lib/generators.mjs"
 
 const say = (text) => console.log(`run-generators: ${text}`)
@@ -39,7 +39,6 @@ process.chdir(git("rev-parse", "--show-toplevel").trimEnd())
 const from = git("merge-base", base, "HEAD").trimEnd()
 const names = (...args) => git(...args, "-z").split("\0").filter(Boolean)
 const changed = () => [...names("diff", "--name-only", "--no-renames", from), ...names("ls-files", "--others", "--exclude-standard")]
-const asksFor = ({ reads, writes }, paths) => paths.some((file) => matchesAny([...reads, ...writes.map(([pattern]) => pattern)], file))
 
 const first = changed()
 if (!MAKERS.some((maker) => asksFor(maker, first))) {

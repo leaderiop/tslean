@@ -60,7 +60,8 @@
  *
  * A slow check-step that declares its inputs (`export const inputs`, scripts/lib/step-record.mjs, T-P6-118) is reused in
  * the full run when it was green on the same inputs: `REUSED <step> <hash> <recorded at>`, counted apart in the summary.
- * GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 run every step, and `--step` always runs what it names.
+ * GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 run every step, and `--step` always runs what it names,
+ * but with `--kept`, which the gate gives for a step whose generator is recorded for it (scripts/keep-made.mjs, T-P6-684).
  *
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
@@ -417,7 +418,7 @@ async function lakeBuild(targets) {
 
 const stepName = (step) => step.file.replace(/\.mjs$/, "")
 
-/** `reuse: false` (`--step`) runs the step whatever is recorded; its result is recorded like any other. `apart`: other work goes on beside it. */
+/** `reuse: false` (`--step` without `--kept`) runs the step whatever is recorded; its result is recorded like any other. `apart`: other work goes on beside it. */
 async function runCheckStep(step, { reuse = true, apart = false } = {}) {
   const name = stepName(step)
   if (!apart) console.log(`> check-step ${step.file}: ${step.title}`)
@@ -789,7 +790,7 @@ function argumentProblem([mode, ...rest]) {
   if (mode === undefined || mode === "--vitest-only") return null
   if (mode === "--list") return rest.length === 0 ? null : `--list takes no argument, got ${rest[0]}`
   if (mode === "--step" || mode === "--tests-only") {
-    const option = rest.find((name) => name.startsWith("-"))
+    const option = rest.find((name, at) => name.startsWith("-") && !(mode === "--step" && at === 0 && name === "--kept"))
     return option === undefined ? null : `${mode} takes names, not the option ${option}`
   }
   if (mode === "--ratchet-report") return rest[0] !== undefined && (rest.length === 1 || (rest.length === 3 && rest[1] === "--errors")) ? null : "--ratchet-report takes <vitest.json> [--errors <file>]"
@@ -797,7 +798,7 @@ function argumentProblem([mode, ...rest]) {
 }
 const badArgument = argumentProblem(process.argv.slice(2))
 if (badArgument !== null) {
-  console.error(`run-check: ${badArgument}; nothing was run\nusage: node scripts/run-check.mjs [--list | --step <name>... | --tests-only [file|folder/...] | --vitest-only [vitest argument...] | --ratchet-report <vitest.json> [--errors <file>]]`)
+  console.error(`run-check: ${badArgument}; nothing was run\nusage: node scripts/run-check.mjs [--list | --step [--kept] <name>... | --tests-only [file|folder/...] | --vitest-only [vitest argument...] | --ratchet-report <vitest.json> [--errors <file>]]`)
   process.exit(2)
 }
 
@@ -870,7 +871,8 @@ if (stepOnly !== -1) {
   // PARTIAL RUN: exactly the named check-step modules, in the order given, judged by mustPass as in `pnpm check`;
   // the heavy ones (number < 10 or > 19) after the heavy-phase slot and disk guard. No legacy chain, no vitest.
   // TSL_CHECK_STEPS_DIR (read by this mode only, never by the full run) points it at a scratch directory for the tests.
-  const names = process.argv.slice(stepOnly + 1)
+  const kept = process.argv[stepOnly + 1] === "--kept"
+  const names = process.argv.slice(stepOnly + (kept ? 2 : 1))
   console.log(`run-check: PARTIAL RUN (--step ${names.join(" ")}): only the named check-step modules run; this is not \`pnpm check\``)
   // A name with a colon is a step of the older chain; one that ends with it is all of its kind (`check:`).
   const older = names.filter((name) => name.includes(":"))
@@ -905,7 +907,7 @@ if (stepOnly !== -1) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
       heavy = true
     }
-    await runCheckStep(step, { reuse: false })
+    await runCheckStep(step, { reuse: kept })
   }
   finish(partialCode(0))
 }

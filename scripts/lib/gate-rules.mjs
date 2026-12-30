@@ -30,7 +30,8 @@
 import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
-import { QUEUED_GENERATORS } from "./generators.mjs"
+import { isKept, keptFor, QUEUED_GENERATORS } from "./generators.mjs"
+import { FIGURE_DOCUMENTS, FIGURE_FILE } from "./qadi-figure.mjs"
 
 /** The TSIR of the corpus programs. */
 const GOLDENS = "fixtures/golden/tsir/"
@@ -205,7 +206,8 @@ const readersOf = (table) => ({ paths }) => {
 }
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
-const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...names]
+/** A step whose generator is recorded for it takes that record (T-P6-684). */
+const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some(isKept) ? ["--kept"] : []), ...names]
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 /** The command of `run` without its place in the queue, for a process that holds one. */
@@ -548,38 +550,24 @@ export function leftToTheSentinel(paths, jobs) {
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
 export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]
 
-/**
- * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such
- * a file can merge without a conflict into one that no command would write (T-P6-437). The first row that matches counts.
- */
-export const GENERATED = [
-  ["fixtures/golden/tsir/", "outcomes"],
-  ["lean/TsLeanCorpus/", "static-steps"],
-  ["lean/TsLeanCorpus.lean", "static-steps"],
-  ["lean/TsLean/Examples/EmittedLoops.lean", "emission"],
-  ["lean/TsLean/Tests/Grid*.lean", "library"],
-  ["lean/TsLeanJudge.lean", "compiled-judge"],
-  ["packages/cli/src/lean/judge-built.ts", "compiled-judge"],
-  ["packages/translate/test/recorded/", "recorded-tsir"],
-  ["packages/translate/src/lean-tokens.ts", "translate-suite"],
-  ["packages/tsir/test/fixtures/mutation-catalogue/", "tsir-suite"],
-  ["packages/cli/test/golden/corpus.report.digest.json", "digest"],
-  [".reports/tsl/census/generality/", "generality-census"],
-  [".reports/tsl/census/qadi.json", "outcomes"],
-  [".reports/tsl/drt/mutation.json", "static-steps"],
-  [".reports/", null], // step 80 refuses a rise over drt/pr.json, and does not compare the file
-]
-
 const strip = (script) => ["node", "--experimental-strip-types", script]
 const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]
 /** What in the digest of the corpus report claims nothing (PROTOCOL §8 R3): the size and the sum of the report move with every line of it. */
 const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
 /** The hashes of `judge-built.ts`: they follow from the text beside them, and `compiled-judge` holds them against a build of it. */
 const NO_CLAIM_OF_A_HASH = /^\s*(?:text|olean): "[0-9a-f]{64}",$/
+/** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
+const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 /**
- * The commands that write such files, in the order in which one reads what another wrote (T-P6-443): scripts/gate-together.mjs runs them on the tree of several
- * branches before it is judged. `check` is the one that compares the files, `reads` the generator map of PROTOCOL §7. `writes`: each pattern with the lines that
- * may move unread, `null` for none and `true` for all. Without a row: what takes hours (`drt/mutation.json`), and what follows a foreign project (`census/qadi.json`).
+ * The commands that write files which a check makes again and compares, in the order in which one reads what another wrote (T-P6-443):
+ * scripts/gate-together.mjs and scripts/run-generators.mjs run them on the joined tree before it is judged. `check` is the one that compares.
+ * `writes`: each pattern with the lines that may move unread, `null` for none and `true` for all.
+ *
+ * With `reads`, the generator map of PROTOCOL §7, a command takes seconds and runs behind each branch. The others take a minute or more (T-P6-684): they are asked
+ * for when their check is, by its row above, and by `also`; and they run once, on top of all branches, and behind each only when something has moved.
+ * With `keptFor` the run of the command counts for that check-step, which compares.
+ *
+ * Every `--check` of the table has its command here or a reason in `NOT_MADE`; tests/gate-table.test.ts is red for one that has neither.
  */
 export const MAKERS = [
   { check: "outcomes", reads: [FRONT, ...CORPUS_CODE, "fixtures/apps/", "fixtures/tsconfig.json"], writes: [["fixtures/golden/tsir/", null]], run: strip("scripts/gen-tsir-goldens.mjs") },
@@ -589,9 +577,40 @@ export const MAKERS = [
   { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
   { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
   { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(QUEUED_GENERATORS.recordedTsir) },
-  { check: "generality-census", reads: ["fixtures/generality/"], writes: [[".reports/tsl/census/generality/", null]], run: queued(QUEUED_GENERATORS.census) },
   { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(QUEUED_GENERATORS.digest) },
+  { check: "tsir-suite", reads: [TSIR, "packages/tsir/test/mutation-catalogue.test.ts"], writes: [["packages/tsir/test/fixtures/mutation-catalogue/", null]], run: ["env", "TSL_UPDATE_CATALOGUE_GOLDEN=1", ...vitest("packages/tsir/test/mutation-catalogue.test.ts")] },
+  { check: "front-suite", writes: [["docs/unsupported-features.md", null]], run: queued(QUEUED_GENERATORS.unsupportedFeatures) },
+  { check: "outcomes", writes: [[".reports/tsl/census/qadi.json", null]], run: queued(keptFor("71-census-freshness")) },
+  { check: "generality-census", writes: [[".reports/tsl/census/generality/", null]], run: queued(keptFor("88-census-generality-fresh")) },
+  // The gate leaves this check to the sentinel for a change of the pipeline, and then main is red for an old file.
+  { check: "qadi-e2e", also: PIPELINE, writes: [[FIGURE_FILE, null], ...FIGURE_DOCUMENTS.map((file) => [file, null])], run: queued(keptFor("88-qadi-e2e-fresh")) },
+  { check: "lean-scenarios", writes: [["packages/cli/test/fixtures/lean/*.scenario.json", null]], run: queued(keptFor("81-lean-scenarios")) },
 ]
+
+/** What a check compares and no landing makes: the files, the check (`null`: none compares them), and why. */
+export const NOT_MADE = [
+  [".reports/tsl/drt/mutation.json", "static-steps", "it takes hours (D-22, D-35), and check-step 86 says which results are old"],
+  [".reports/", null, "evidence: no check makes it again. Step 80 refuses a rise over drt/pr.json, and does not compare the file"],
+]
+
+/** Files with one generated sentence between marks: the rest is written by people, and a guard of every gate holds the sentence against its file. */
+const SHARED = new Set(FIGURE_DOCUMENTS)
+/**
+ * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such
+ * a file can merge without a conflict into one that no command would write (T-P6-437). The first row that matches counts.
+ */
+export const GENERATED = [
+  ...MAKERS.flatMap(({ check, writes }) => writes.filter(([file, free]) => free !== true && !SHARED.has(file)).map(([file]) => [file, check])),
+  ...NOT_MADE.map(([file, check]) => [file, check]),
+]
+
+/** Do these changed paths ask for `maker`? */
+export function asksFor({ check, reads, also = [], writes }, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
+  const own = writes.map(([pattern]) => pattern).filter((pattern) => !SHARED.has(pattern))
+  if (reads !== undefined) return paths.some((file) => matchesAny([...reads, ...own], file))
+  const { when } = checks.find(({ name }) => name === check)
+  return unknownPaths(paths, checks, enough).length > 0 || paths.some((file) => matchesAny([...when, ...also, ...own], file))
+}
 
 /** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */
 export function unjudged(paths, names, generated = GENERATED, checks = CHECKS) {

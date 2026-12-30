@@ -63,7 +63,23 @@ describe("--translate", () => {
     expect(repo.read(FIGURE_FILE)).toBe(publishedText(census()))
     for (const name of FIGURE_DOCUMENTS) expect(repo.read(name).replaceAll("\n", " ")).toMatch(/^before .*of 1000 declarations, 120 functions.* after $/)
     expect(await repo.publish()).toMatchObject({ outcome: 0, written: [FIGURE_FILE] })
-    expect(repo.records()).toBe(0)
+    // The first run found no file with this text, so it says nothing of it; the second did.
+    expect(repo.records()).toBe(1)
+    // The next takes the answer of Lean from there, and repairs a document without asking (T-P6-684).
+    const name = FIGURE_DOCUMENTS[0]!
+    const right = repo.read(name)
+    repo.put(name, spoiled(right))
+    expect(await repo.run({ result: new Error("Lean was asked") })).toMatchObject({ outcome: 0, written: [name] })
+    expect(repo.read(name)).toBe(right)
+  })
+
+  it("the answer of Lean for one text is not taken for another", async () => {
+    const repo = repository()
+    await repo.publish()
+    await repo.publish()
+    repo.put(FIGURE_FILE, spoiled(repo.read(FIGURE_FILE)))
+    expect(await repo.publish()).toMatchObject({ outcome: 0, written: [FIGURE_FILE] })
+    expect(repo.read(FIGURE_FILE)).toBe(publishedText(census()))
   })
 
   it("of another source than the pinned commit goes to .tmp alone", async () => {
@@ -108,8 +124,9 @@ describe("--translate --check", () => {
     const repo = repository()
     await repo.publish()
     await repo.run(CHECK)
-    await repo.publish(census(121))
-    expect(await repo.run(CHECK)).toMatchObject({ outcome: 1, said: expect.stringContaining("is stale") })
+    await repo.run({ fresh: true, result: { census: census(121) } })
+    expect(repo.read(FIGURE_FILE)).toBe(publishedText(census(121)))
+    expect(await repo.run(CHECK)).toMatchObject({ outcome: 1, said: expect.stringMatching(/is stale.*What differs:\n  \/summary\/extracted: 121 -> 120$/s) })
   })
 
   it("a document is stale: red with its name, Lean's answer known or not", async () => {
