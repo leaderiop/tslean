@@ -4,7 +4,7 @@ import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { UNKNOWN_TYPE, decodeTsirModule, programTypeTable, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { TEXT_WEIGHT, correlateAsked, correlateKeys } from "../src/arbitrary.ts"
+import { DEPTH_LIMIT, TEXT_WEIGHT, correlateAsked, correlateKeys } from "../src/arbitrary.ts"
 import type { Asked, KeyTie, LiteralPools } from "../src/arbitrary.ts"
 import { caseArbitrary, functionSeed, literalPools } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -12,6 +12,7 @@ import type { DrtFunction } from "../src/run.ts"
 /* T-P6-696: values of one call that are related to each other and to what the source asks. Drawn one by one they meet in one case of some
  * hundred, so that the pr profile, 200 cases, missed 15 mistakes of `.reports/tsl/drt/mutation.json` that the nightly one finds. */
 
+const plainObject = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === "object" && !Array.isArray(x)
 const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
 const ref = (name: string): TsirType => ({ k: "ref", decl: `t:u#${name}` }) as TsirType
@@ -148,6 +149,16 @@ describe("a key of the object becomes a literal of the module, and a string asks
   it("an object is put behind it where there is none, but not always", () => {
     expect(of({ x: 1 }, read({}))).toEqual([{ "*": { a: 1 } }, "*"])
     expect(of({ x: 1 }, read({ picks: [3] }))).toEqual([{ "*": 1 }, "*"])
+    const [value] = of({ x: 1 }, read({}), { ...pools, compared: ["__proto__"] }) as [object]
+    expect(Object.keys(value)).toEqual(["__proto__"])
+    expect(Object.getPrototypeOf(value)).toBe(Object.prototype)
+  })
+  it("no object is put behind it where the value would be deeper than one is drawn", () => {
+    const deep = Array.from({ length: DEPTH_LIMIT - 2 }).reduce<unknown>((x) => [x], 1)
+    for (const [levels, wrapped] of [[deep, false], [[1], true]] as const) {
+      const [value] = of({ x: levels }, read({})) as [{ readonly "*": unknown }]
+      expect(plainObject(value["*"])).toBe(wrapped)
+    }
   })
   it("a second literal behind it where the module has a separator", () => {
     expect(of({ a: { b: 2 } }, read({ picks: [0, 0] }))).toEqual([{ "*": { b: 2 } }, "*.*"])
@@ -176,13 +187,12 @@ describe("200 cases hold what each of the 15 mistakes needs, with every seed of 
   const { schemaVersion } = JSON.parse(readFileSync(join(DIR, "manifest.json"), "utf8")) as { schemaVersion: string }
   const modules = ["field-path-project", "json-parse", "number-guard-erasure", "predicate-tree"].map((name) => decodeTsirModule(schemaVersion, JSON.parse(readFileSync(join(DIR, `apps__${name}.tsir.json`), "utf8"))))
   const codec = valueCodec(programTypeTable(modules))
-  const plain = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === "object" && !Array.isArray(x)
   /** No spec gives the whole object away, which would end the function before its question. */
   const isOpen = (specs: readonly string[]): boolean => !specs.includes("**")
   const exact = (x: number): boolean => !Number.isFinite(x) || Number.isInteger(x)
   type Node = { readonly tag: string; readonly op: string; readonly bound: number }
   const NEEDS: readonly (readonly [string, string, (...args: never[]) => boolean])[] = [
-    ["the object behind the key * is asked for by *", "apps/field-path-project.ts#project", (data: Record<string, unknown>, specs: readonly string[]) => isOpen(specs) && specs.includes("*") && plain(data["*"]) && Object.keys(data["*"]).length > 0],
+    ["the object behind the key * is asked for by *", "apps/field-path-project.ts#project", (data: Record<string, unknown>, specs: readonly string[]) => isOpen(specs) && specs.includes("*") && plainObject(data["*"]) && Object.keys(data["*"]).length > 0],
     ["the key ** is asked for by a path, and nothing else gives it", "apps/field-path-project.ts#project", (data: Record<string, unknown>, specs: readonly string[]) => isOpen(specs) && !specs.includes("*") && Object.hasOwn(data, "**") && specs.some((s) => s === "**.*" || s === "**.**")],
     ["a null beside a *", "apps/field-path-project.ts#project", (data: Record<string, unknown>, specs: readonly string[]) => isOpen(specs) && specs.includes("*") && Object.entries(data).some(([key, x]) => x === null && !specs.some((s) => s.split(".")[0] === key))],
     ["the text null", "apps/json-parse.ts#entryCount", (text: string) => text.trim() === "null"],

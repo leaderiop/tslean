@@ -1234,12 +1234,15 @@ export const KEY_TIE_WEIGHT = 80
 /** A plain object with at least one own key. */
 const isKeyed = (x: unknown): boolean => x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length > 0
 
+/** `o[key] = value` as an own data property, `__proto__` too. */
+const setOwn = (o: Record<string, unknown>, key: string, value: unknown): unknown => Object.defineProperty(o, key, { value, writable: true, enumerable: true, configurable: true })
+
 /** `o` with its key `from` called `to`, in place and in the same order; as it is where it has a key `to`. */
 function renameKey(o: Record<string, unknown>, from: string, to: string): void {
   if (Object.hasOwn(o, to)) return
   const entries = Object.entries(o)
   for (const [key] of entries) delete o[key]
-  for (const [key, value] of entries) Object.defineProperty(o, key === from ? to : key, { value, writable: true, enumerable: true, configurable: true })
+  for (const [key, value] of entries) setOwn(o, key === from ? to : key, value)
 }
 
 /** Apply `reads` to a COPY of `args`. A module that splits or joins on a separator gets a path of names, any other one name: a random
@@ -1275,11 +1278,11 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
         renameKey(object, from[read.picks[0]! % from.length]!, literal)
         const held = object[literal]
         if (inner.length === 0 && read.picks[0]! % 4 !== 3) {
-          object[literal] = { a: held }
-          if (anyTooDeep(value)) object[literal] = held
+          setOwn(object, literal, { a: held })
+          if (anyTooDeep(value)) setOwn(object, literal, held)
         }
         if (separator !== undefined && read.picks.length > 1 && read.picks[1]! % 4 !== 3) names.push(lasts[Math.floor(read.picks[1]! / 4) % lasts.length]!)
-      } else if (read.picks[0]! % 2 === 0) object[keys[read.holder % keys.length]!] = null
+      } else if (read.picks[0]! % 2 === 0) setOwn(object, keys[read.holder % keys.length]!, null)
       strings[read.target % strings.length]!.set(names.join(separator ?? ""))
       // The last read of the case: one after it would mostly ask for something else with the same string.
       break
