@@ -3,7 +3,7 @@ id: T-P6-492
 title: "With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-29T23:06:49Z
 size: S
@@ -105,3 +105,18 @@ A value of an intersection is a value of every member. So the narrowest type and
 - **Over Lean:** the program `intersection-in-every-order/exact`, six functions, agrees with Node; a wrong answer is rejected.
 - **A loss that stays:** such a record where a member of it with a text enum is wanted (`const plain: { f: "a" | "b" } = v`) is TSL-E512, for `"a" | undefined` has no conversion to the enum. All of it was refused before the task.
 - **Mutants:** one for each new condition; two conditions went out because nothing reaches them.
+
+### 2026-12-30T03:17Z · obj-O1-rev-430 · review → done (head c69250f60)
+- **Did:** read the repair of my two points and ran my programs again.
+- **The field and its read:** right. A field now also holds `undefined` where the checker's type of that property of the whole intersection does. That only adds `undefined` to a field, so no value is lost and the read has the type of the field. Lean accepts the module that it rejected on e9ba2753d.
+- **A type parameter whose argument holds `undefined`:** `{ f: T | undefined } & { f: T }` is accepted again; read, and in the author's rows.
+- **Acceptance:** met, but for the first line as it is written: every order has the same outcome, not always the same field. Under `exactOptionalPropertyTypes` TypeScript itself reads some of these fields differently by the order of the members, and the field follows it (`AS_READ`, and the line of `IntersectionType` in EL-COMP-016). One field for all orders would again be a type that its read does not have, so I take this as right. Whole suites: in the gate, or by the author before the landing (§9.2).
+- **Tree:** c69250f60 on a719b6c54. Clean after the runs.
+- **Probes:** `verify` on a program with the three members in different orders, `??`, a local, one order handed to another, a cast and a result: 21 of 21 declarations extracted, translated and built. My random sweep, 320 intersections of two to four members in every order (seeds 7 and 41, with the option and without): no value lost, no order refused where another is accepted, 2 groups whose field differs by its `undefined`, both with the option.
+- **Mutants:** none by me on this head. The author ran none after the last simplification.
+- **Commands:** `intersection-in-every-order` of front and translate, the four `lower-panic` files and five guard files: 11 files, 773 passed; static steps passed. `same-node-guard.test.ts` does not exist on this base: the landing runs it.
+- **By the author, not repeated by me:** the comparison of every order with TypeScript (1892 and 1916 fields), `record-tsir --all` with 0 written, 756 tests in 12 files.
+- **Not run by me:** whole suites, `pnpm check`.
+- **Limits:** handing such a record to a member type with a text enum is TSL-E512. It was refused before the task too.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one recording more, of the new program; the others by the author's word; no flakes.
+- **Valid for:** c69250f60, and a move of it whose range-diff shows only "=".
