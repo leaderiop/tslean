@@ -3,19 +3,23 @@ id: T-P6-731
 title: "Three programs that we call translated and that Lean refuses: a generator that writes a local of its function, the tag of an Option in a type predicate, a file named nul.ts"
 phase: P6
 lane: translate
-status: todo
+status: claimed
 owner: obj-O6
-claimed_at: null
+claimed_at: "2026-12-30T23:22Z"
 size: M
 priority: critical-path
 depends_on: [T-P6-722, T-P6-742]
 human_gate: null
 touches:
-  - "packages/translate/src/**"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/translate/src/expr/type-test.ts"
+  - "packages/translate/src/expr/tag-reads.ts"
+  - "packages/translate/src/expr/field.ts"
   - "packages/translate/test/**"
   - "packages/front/test/**"
   - "scripts/lean-of-recordings.mjs"
-  - "lean/TsLeanCorpus/**"
+  - "tests/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
