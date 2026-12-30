@@ -17,6 +17,7 @@ touches:
   - "scripts/run-check.mjs"
   - "scripts/check-gate-readers.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/gate-rebase.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/lib/test-reuse.mjs"
@@ -24,6 +25,8 @@ touches:
   - ".plan/PROTOCOL.md"
   - "tests/gate.test.ts"
   - "tests/gate-table.test.ts"
+  - "tests/gate-merge.test.ts"
+  - "tests/gate-landed-before.test.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/memory-scope.test.ts"
@@ -51,8 +54,11 @@ Measured on 2026-12-30, landing place 1, 14:11 to 15:00 local time, all suites w
 | data-readers | 51 s | 778 s | 2.7 |
 | support-readers | 55 s | 569 s | 3.2 |
 | drt | 107 s | 366 s | 3.6 |
-| cli | 231 s | began at 14:26 | 3.3 to 3.6 |
-| front | 84 s | began at 14:39 | 2.7 to 3.4 |
+| cli | 231 s | with the wait 2,468 s | 3.3 to 3.6 |
+| front | 84 s | with the wait 1,906 s | 2.7 to 3.4 |
+| script-tests | not in the queue | 1,803 s | 2.5 |
+
+The gate took 60 minutes, 14:11:10 to 15:11:34, with the full check of main beside it. That is the "before".
 
 The gate held itself back. It has three places for suites with four files each, and it begins with the short ones, so `cli` and `front`, the two longest, begin last. Before each start it waits until a quarter of the processor was idle for 20 s, and 40 s after the start before. Its groups waited 14 to 22 % of the time for a processor.
 
@@ -74,6 +80,7 @@ Each part is a commit of its own.
 5. `cli` gets 8 files at a time after T-P6-587, which keeps its large files apart.
 
 6. The folders `tsl-measure-<pid>-…` that killed runs left under the name from before T-P6-699 are removed too, when that process is gone.
+7. A conflict of the merge in nothing but `.plan/TRACKER.md` and `.tasks/TRACKER.md` is solved: main's text of them stands, the rebase goes on, and the merge makes them again on main as it always does. Any other file in the conflict stays a refusal. (The green gate above could not merge for this.)
 
 No file whose text is in the key of a test record changes.
 
