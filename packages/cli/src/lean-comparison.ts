@@ -64,6 +64,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
 /** The way out of an oracle that is missing, where its reason tells it. */
 function unreplayable(why: string): string {
   if (why.includes("does not export")) return "export it"
+  if (why.includes(" has a comment `")) return "write the contract of that comment in a line that begins with `//@`"
   if (why.includes("that ts-lean did not read")) return "repair the annotation that is named below"
   if (why.includes("whether a caller can pass it")) return "give the parameter a type of its own, of numbers, texts, or template texts"
   return why.includes("is a function") ? "write an exported function that calls it with a function of its own" : "write it as an exported function that takes the fields as a record"

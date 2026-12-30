@@ -158,8 +158,8 @@ export function right(n: number): number { return n }
 //@ ensures unknownName >= 1
 export function promised(n: number): number { return n }
 `)
-    expect([...unreadRequires].sort()).toEqual(["v:a.ts#Low.constructor", "v:a.ts#Low.of", "v:a.ts#misspelled", "v:a.ts#wrong"])
-    expect((await read("//@ requires n >= 1\nexport function right(n: number): number { return n }\n")).unreadRequires).toEqual(new Set())
+    expect([...unreadRequires.keys()].sort()).toEqual(["v:a.ts#Low.constructor", "v:a.ts#Low.of", "v:a.ts#misspelled", "v:a.ts#wrong"])
+    expect((await read("//@ requires n >= 1\nexport function right(n: number): number { return n }\n")).unreadRequires).toEqual(new Map())
   })
 
   it("a `requires` that nobody read is found by what the syntax tree has below it (T-P6-654)", async () => {
@@ -181,6 +181,6 @@ export function promised(n: number): number { return n }
       [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["g", "h"]],
       [`export function g${f}\n${refused}`, ["g"]],
     ]
-    for (const [source, unread] of rows) expect([...(await read(`${source}\n`)).unreadRequires].map((id) => id.replace("v:a.ts#", "")).sort(), source).toEqual(unread)
+    for (const [source, unread] of rows) expect([...(await read(`${source}\n`)).unreadRequires.keys()].map((id) => id.replace("v:a.ts#", "")).sort(), source).toEqual(unread)
   })
 })

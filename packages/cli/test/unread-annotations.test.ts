@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { startCheckersWith } from "../../front/src/tsapi.ts"
 import { validateReport } from "../src/commands/verify.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
-import { DOUBLE, REPO, exists, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { DOUBLE, REPO, exists, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
 // T-P6-578: who wrote an annotation takes a `pass` for a word about it. So one that is not read is named, and the run does not pass.
@@ -55,6 +55,20 @@ describe("verify of a program with an annotation that is not read", () => {
   it("annotations that are read leave the step at pass", async () => {
     const { report } = await verified(good)
     expect(report.steps[0]).toMatchObject({ status: "pass", failures: [], detail: expect.not.stringContaining("not read") })
+  })
+
+  it("a contract in the words of a comment is counted with its place, and fails nothing (T-P6-697)", async () => {
+    const { report } = await verified(`${good}/** @requires n >= 1 */\n${DOUBLE}`)
+    expect(report.steps[0]).toMatchObject({ status: "pass", failures: [], detail: expect.stringMatching(/; 1 comment\(s\) with the words of a contract, which is not read \(TSL-E264\): index\.ts:5$/) })
+    const many = await verified(Array.from({ length: 6 }, (_, i) => `// @requires n >= ${String(i)}\nexport function f${String(i)}(n: number): number { return n }\n`).join(""))
+    expect(many.report.steps[0]!.detail).toMatch(/; 6 comment\(s\) .*: index\.ts:1, index\.ts:3, index\.ts:5, index\.ts:7, index\.ts:9, …$/)
+  })
+
+  it("`extract` names both forms and those of a declaration file, and counts only the errors (T-P6-697)", () => {
+    const project = tsProject({ "index.ts": `/** @requires n >= 1 */\n${DOUBLE}`, "d.d.ts": "//@ requires n >= 1\nexport declare function g(n: number): number\n" })
+    const { stdout } = runCli(["extract", "-p", join(project, "tsconfig.json"), "--out", join(tempDir("tsl-unread-"), "tsir")])
+    expect(stdout.split("\n").filter((line) => line.includes("TSL-E26")).map((line) => line.slice(0, line.indexOf(" ", line.indexOf("TSL-"))))).toEqual(["d.d.ts:1:1: TSL-E261", "index.ts:1:5: TSL-E264"])
+    expect(stdout).toContain("0 refused, 1 error diagnostics")
   })
 
   it("an error of ts-lean while they are read is told as one of ts-lean (exit 4), and not of the annotation or the project", async () => {

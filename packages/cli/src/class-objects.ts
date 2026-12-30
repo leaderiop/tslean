@@ -19,7 +19,7 @@ export interface ClassProgram {
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declared: DeclaredValues
   /** `unreadRequires` of the front end. A call of such a member may break what its author requires, and refutes nothing (T-P6-678). */
-  readonly unreadRequires: ReadonlySet<string>
+  readonly unreadRequires: ReadonlyMap<string, string>
   /** The name by which code outside the class calls the member in Node, undefined when it cannot. */
   readonly nameOf: (module: TsirModule, fn: TsirFunction) => string | undefined
   readonly fileOf: (module: TsirModule) => string
@@ -33,10 +33,11 @@ export interface ClassProgram {
  * arguments that there were. */
 export interface Search {
   readonly tried: number
-  readonly unread: readonly string[]
+  /** `requires`: what says that there is one, an annotation or a comment. */
+  readonly unread: readonly { readonly maker: string; readonly requires: string }[]
   readonly barred: readonly string[]
   /** The makers that can run a function with a contract: whether each of these inner calls keeps it is not asked. */
-  readonly inner: readonly { readonly maker: string; readonly runs: string }[]
+  readonly inner: readonly { readonly maker: string; readonly runs: string; readonly requires: string }[]
 }
 
 export interface InputOfCalls {
@@ -183,11 +184,12 @@ function namesOf(modules: ClassProgram["modules"]): ReadonlyMap<string, Readonly
 }
 
 /** A function with a `requires`, read or not, that a call of `fn` can run inside. A call of `fn` that breaks it is a fault of `fn`, and not of what gets the object. */
-function contractIn(program: ClassProgram, fn: TsirFunction): string | undefined {
+function contractIn(program: ClassProgram, fn: TsirFunction): { readonly runs: string; readonly requires: string } | undefined {
   const names = namesOf(program.modules)
   const reached = new Set<string>(names.get(fn.id))
   for (const id of reached) for (const next of names.get(id) ?? []) reached.add(next)
-  return program.modules.flatMap(({ functions }) => functions).find(({ id, specs }) => reached.has(id) && ((specs?.requires.length ?? 0) > 0 || program.unreadRequires.has(id)))?.name
+  const found = program.modules.flatMap(({ functions }) => functions).find(({ id, specs }) => reached.has(id) && ((specs?.requires.length ?? 0) > 0 || program.unreadRequires.has(id)))
+  return found === undefined ? undefined : { runs: found.name, requires: program.unreadRequires.get(found.id) ?? "`//@ requires`" }
 }
 
 /** The call that makes `object`, or what was looked for. */
@@ -196,13 +198,14 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
   if (decl?.k !== "record") return NOTHING
   const want = object.value as Readonly<Record<string, unknown>>
   let tried = 0
-  const unread = new Set<string>()
+  const unread = new Map<string, string>()
   const barred = new Set<string>()
-  const inner = new Map<string, string>()
+  const inner = new Map<string, { readonly runs: string; readonly requires: string }>()
   let near: { readonly tried: Tried; readonly found: FoundCall; readonly same: number } | undefined
   for (const { module, fn, exportName } of makersOf(program, object.decl)) {
-    if (program.unreadRequires.has(fn.id)) {
-      unread.add(fn.name)
+    const requires = program.unreadRequires.get(fn.id)
+    if (requires !== undefined) {
+      unread.set(fn.name, requires)
       continue
     }
     const runs = contractIn(program, fn)
@@ -216,9 +219,9 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     for (const args of choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program, bounds)))) {
       const found = await inputOf(program, fn.params.map(({ type }) => type), args, depth + 1)
       const search = "unknown" in found ? found : found.near
-      for (const name of search?.unread ?? []) unread.add(name)
+      for (const { maker, requires } of search?.unread ?? []) unread.set(maker, requires)
       for (const name of search?.barred ?? []) barred.add(name)
-      for (const { maker, runs } of search?.inner ?? []) inner.set(maker, runs)
+      for (const { maker, ...runs } of search?.inner ?? []) inner.set(maker, runs)
       if ("unknown" in found) continue
       // A call that the author forbids makes no object that a caller has. One whose `requires` cannot be evaluated is not known to be allowed.
       if (refusedBy(fn, found.args) !== undefined) {
@@ -246,7 +249,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     const same = found === undefined ? 0 : decl.fields.filter(({ name }) => sourceOf((found.value as Readonly<Record<string, unknown>>)[name]) === sourceOf(want[name])).length
     if (found !== undefined && (near === undefined || same > near.same)) near = { tried: calls[found.at]!, found, same }
   }
-  const search = { tried, unread: [...unread], barred: [...barred], inner: [...inner].map(([maker, runs]) => ({ maker, runs })) }
+  const search = { tried, unread: [...unread].map(([maker, requires]) => ({ maker, requires })), barred: [...barred], inner: [...inner].map(([maker, runs]) => ({ maker, ...runs })) }
   return near === undefined ? search : { ...near.tried, value: near.found.value, nearOf: search }
 }
 

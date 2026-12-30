@@ -10,6 +10,9 @@ const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E2
  * a function with one of them counts: a part of a specification would read as the whole. */
 export const unreadAnnotations = (program: ExtractResult["program"]): readonly Diagnostic[] => program.diagnostics.filter((d) => SPEC_CODES.has(d.code))
 
+/** The contracts in the words of a comment, which are no annotations (T-P6-697). No error: each can be a remark. */
+export const documentedContracts = (program: ExtractResult["program"]): readonly Diagnostic[] => program.diagnostics.filter((d) => d.code === "TSL-E264")
+
 /** The functions whose annotation `d` is about: the first below it, which is every instance of a generic one. `null` when nobody can
  * say: the annotation is attached to no extracted function (`TSL-E261`), or the diagnostic names another one. */
 export function annotatedBy(modules: readonly TsirModule[], d: Diagnostic): readonly string[] | null {
@@ -35,7 +38,7 @@ export type CliExtractResult = ExtractResult & {
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declaredValues: DeclaredValues
   /** The functions with a `requires` in the source that the TSIR does not have (T-P6-678). */
-  readonly unreadRequires: ReadonlySet<string>
+  readonly unreadRequires: ReadonlyMap<string, string>
 }
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for

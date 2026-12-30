@@ -17,7 +17,7 @@ import type { NoOracle } from "../pipeline/drt-corpus.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { DEFECT_HELP, NO_RESULT_HELP, NoResult, failingOnDefects, failureOf, sayFailure } from "../pipeline/defects.ts"
 import type { TranslatorFailure } from "../pipeline/defects.ts"
-import { extractTypeValid, unreadAnnotations } from "../pipeline/extract.ts"
+import { documentedContracts, extractTypeValid, unreadAnnotations } from "../pipeline/extract.ts"
 import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
@@ -933,8 +933,8 @@ async function analyzeRun(
     }
   })()
   // `//@` annotations that could not be attached (T-PS-12): reported, never
-  // silently dropped — the function is then analyzed without its spec.
-  for (const d of unreadAnnotations(program)) {
+  // silently dropped — the function is then analyzed without its spec. After them the contracts in the words of a comment (T-P6-697).
+  for (const d of [...unreadAnnotations(program), ...documentedContracts(program)]) {
     specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
   }
   let bench: Record<string, unknown> | undefined

@@ -143,7 +143,7 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps = {}
   }
 
   const total = result.outcomes.length
-  console.log(`extract: ${total} declarations, ${extracted} extracted, ${refused} refused, ${diagnostics.length} error diagnostics`)
+  console.log(`extract: ${total} declarations, ${extracted} extracted, ${refused} refused, ${diagnostics.filter((d) => d.category === "error").length} error diagnostics`)
 
   if (refused > 0) return 1
   return 0

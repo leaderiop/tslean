@@ -164,9 +164,16 @@ function with one such line is taken without any of its annotations. A comment t
 not begin its line (`f() //@ ensures …`) and one in `/*@ ensures … */` are not read either, and
 are named in the same way (`TSL-E261`). So is a contract above a class, a field, a member of
 an object literal or of a type, a function with type parameters, and a signature of an
-overloaded function: write it above the implementation. Nothing is said about a contract in
-a declaration file (`.d.ts`), of which nothing is extracted, nor about `// @requires` in
-prose: a contract begins with `//@`.
+overloaded function: write it above the implementation. So is one in a declaration file
+(`.d.ts`) of your project, of which nothing is extracted; those of packages are not looked at.
+
+**A contract in the words of a comment.** `/** @requires n >= 1 */` and `// @requires n >= 1`
+are no contracts for `ts-lean`: one begins with `//@`. `extract` and `analyze` name each with
+its place (`TSL-E264`), and `verify` counts them and gives the first five places. No command
+fails for it, since it can be a remark. `analyze` confirms no counterexample of a function
+whose comment has a `@requires`, also in prose (`@requires a positive number`), because the input can be
+one that you do not allow; the row quotes the comment. `@requires module:x`, the tag of JSDoc,
+is not taken for a contract.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, runs out of

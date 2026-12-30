@@ -850,6 +850,8 @@ and nothing else; a kind of failure that is not in this list belongs to none:
 | audit | an axiom that the proof library declares; a declaration of it that depends on an axiom that is not allowed; the word `sorry`, `admit`, `axiom` or `native_decide` in the source of one of these, or after it and before the next declaration (a macro there): whoever uses that has the axiom itself | that declaration and what depends on it: these have the axiom among their own |
 | theorems | a theorem that depends on an axiom that is not allowed, or that rests on a name of the program that belongs to no declaration | that theorem |
 
+A contract in the words of a comment (`TSL-E264`, advisory) is no failure: the detail of the step counts them and names the first five places.
+
 An annotation that is attached to no extracted function (`TSL-E261`), and one whose
 function is not in Lean, belong to none. The step has the names in `only`: `{ "declarations": [ids] }` for extract, `{ "proofs": [Lean
 names] }` for the other two. The key is there only when every failure of the step has one. A theorem of a run with such an annotation has in `unread` those of

@@ -28,6 +28,7 @@ describe("leanComparisonLines", () => {
     ["an argument without a form", skipped("argument u ($): `bigint` has no form"), /cannot be sent to Lean/],
     ["a value that no caller passes", skipped("not replayed: `n` is NaN, which its declared type does not have"), /does not have\. No caller can pass this value/],
     ["a value of which nobody can say it", skipped("not replayed: `s` is \"\", and whether a caller can pass it is not known: why"), /not known: why\. .*give the parameter a type of its own/],
+    ["a `requires` in a comment", skipped("not replayed: `f` has a comment `@requires n >= 1` on line 3 that ts-lean did not read"), /did not read\. .*write the contract of that comment in a line that begins with `\/\/@`/],
     ["a `requires` that was not read", skipped("not replayed: `f` has a `//@ requires` that ts-lean did not read"), /did not read\. .*repair the annotation that is named below/],
     ["any other reason", skipped("the replay did not run"), /the replay did not run\. See the row/],
     ["an error without its message", { k: "outside", reason: "error-message" }, /does not have its message\. Catch the error in the function/],

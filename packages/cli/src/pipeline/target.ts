@@ -10,7 +10,7 @@ import type { WorkspaceProblem } from "../lean/index.ts"
 import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
 import type { ProofBuild } from "../lean/package-copy.ts"
 import { NoResult, TranslatorFailure, defectLine, failureOf } from "./defects.ts"
-import { annotatedBy, extractTypeValid, unreadAnnotations } from "./extract.ts"
+import { annotatedBy, documentedContracts, extractTypeValid, unreadAnnotations } from "./extract.ts"
 import type { CliExtractResult } from "./extract.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
@@ -112,6 +112,10 @@ async function extracted(tsconfig: string, projectDir: string): Promise<CliExtra
 const unreadDetail = (unread: ReturnType<typeof unreadAnnotations>): string =>
   unread.length === 0 ? "" : `; ${unread.length} \`//@\` annotation(s) not read, and a function with one of them is taken without any of its annotations`
 
+/** Beside it, and no fault of the run: the contracts in the words of a comment, each of which can be a remark (T-P6-697). */
+const documentedDetail = (said: ReturnType<typeof documentedContracts>): string =>
+  said.length === 0 ? "" : `; ${said.length} comment(s) with the words of a contract, which is not read (TSL-E264): ${[...said.slice(0, 5).map(({ span }) => `${span.file}:${span.line}`), ...(said.length > 5 ? ["…"] : [])].join(", ")}`
+
 const sourceMaps = (files: Readonly<Record<string, string>>): ModuleSourceMap[] =>
   Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
 
@@ -164,7 +168,7 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
         const failures = [...stale, ...refusalFailures({ diagnostics: unread }, CORPUS.sourceRoot)]
         const refused = result.outcomes.filter((o) => o.status === "refused").length
-        return { ...step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${stale.length === 0 ? "identical" : "STALE"}${unreadDetail(unread)}`, failures, { tsirDir: goldens }), ...onlyOf("declarations", [...stale.map(() => null), ...unread.map((d) => annotatedBy(result.program.modules, d))]) }
+        return { ...step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${stale.length === 0 ? "identical" : "STALE"}${unreadDetail(unread)}${documentedDetail(documentedContracts(result.program))}`, failures, { tsirDir: goldens }), ...onlyOf("declarations", [...stale.map(() => null), ...unread.map((d) => annotatedBy(result.program.modules, d))]) }
       } catch (error) {
         return refusedExtract(error, CORPUS.sourceRoot)
       }
@@ -271,7 +275,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
         for (const [f, text] of Object.entries(golden.files)) writeFileSync(join(tsirDir, f), text, "utf8")
         const refusedDecls = result.outcomes.filter((o) => o.status === "refused").length
         const unread = unreadAnnotations(result.program)
-        return { ...step("extract", unread.length === 0 ? "pass" : "fail", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace${unreadDetail(unread)}`, refusalFailures({ diagnostics: unread }, layout.sourceRoot), { tsirDir }), ...onlyOf("declarations", unread.map((d) => annotatedBy(result.program.modules, d))) }
+        return { ...step("extract", unread.length === 0 ? "pass" : "fail", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace${unreadDetail(unread)}${documentedDetail(documentedContracts(result.program))}`, refusalFailures({ diagnostics: unread }, layout.sourceRoot), { tsirDir }), ...onlyOf("declarations", unread.map((d) => annotatedBy(result.program.modules, d))) }
       } catch (error) {
         return refusedExtract(error, layout.sourceRoot)
       }

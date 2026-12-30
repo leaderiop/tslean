@@ -378,7 +378,7 @@ emitted until registered here.
 > a depth bound (bounded at depth 16; beyond it the tuple refuses honestly
 > under TSL-E122). The qadi cold-extraction failure set fell 31 → 0.
 
-## Spec-annotation block (`TSL-E260`–`TSL-E263`)
+## Spec-annotation block (`TSL-E260`–`TSL-E264`)
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
@@ -386,6 +386,26 @@ emitted until registered here.
 | `TSL-E261` | spec | Spec annotation not attached to an extracted function. The declaration below the block is found in the syntax tree, comments between them do not matter, and the message names what stands there. A contract that has not the form of a block has the code too: `//@` with a tag behind code, and `/*@` with a tag (T-P6-681). | a `//@` line inside a function body, at the end of a file, or above a refused declaration, a class, a field, a member of an object literal, a signature without a body or a function with type parameters; `return n } //@ ensures __result > 0`; `/*@ requires n > 0 */` | Put the `//@` lines directly above the function they specify, and make sure that function extracts. |
 | `TSL-E262` | spec | Spec does not type-check, or its lowering is refused; or an `//@ exact` names no parameter of its function. | `//@ ensures __result > "a"`; `//@ requires Date.now() > n` (a call: specs are side-effect free); `//@ exact q` above `(p: P) => …` | A spec is a Boolean TypeScript expression in the verified subset over `__result` and the parameters; `//@ exact` names one of the function's parameters. |
 | `TSL-E263` | spec | Annotated function has a parameter named `__result`. | `//@ ensures __result > 0` above `function f(__result: number)` | Rename the parameter: `__result` is reserved for the result in specs. |
+
+| `TSL-E264` | spec | **Advisory.** A contract in the words of a comment, which ts-lean does not read (T-P6-697, CCR-EL-690; see below). | `/** @requires n >= 1 */` or `// @requires n >= 1` above a function | Write `//@ requires n >= 1` on a line of its own directly above the function, if it is meant as a contract. |
+
+**A contract in the words of a comment** is `@requires`, `@ensures` or `@exact` (also `@require` and `@ensure`, in any case) in a `//` or block
+comment that is no annotation, at the beginning of a line of the comment or behind a space. Its text ends at the next tag, at an empty line and with
+the comment. `@requires` is a tag of JSDoc too, so not each of them is a contract:
+
+| The text | Named as `TSL-E264` | A `requires`: its functions have no known inputs (EL-COMP-010) |
+| --- | --- | --- |
+| begins with `module:`, or is empty, or stands in backquotes or braces | no | no |
+| has an operator of a condition (`<`, `>`, `=`, `!`, `&&`, `\|\|`, `≤`, `≥`, `≠`), or speaks of a parameter of a function that it can be meant for | yes | yes |
+| is other prose, and the syntax tree shows its function | no: it can be a remark | yes, and the row quotes it |
+| is other prose, and the syntax tree shows no function | no | no |
+
+It is no error, and fails no step: ts-lean cannot tell a contract from a remark for certain. It is of the functions that a `//@` line at the same
+place would be of, but for those that have the same text in an annotation that is read. On 2026-12-30 no comment in the sources of `fixtures/` and in
+the declaration files of the installed packages had such a tag, so what is prose is decided by the rows of the test and not by a count.
+
+**Declaration files.** Nothing is extracted from a `.d.ts` file, so an annotation there is `TSL-E261`, which says so, and a contract in the words of a
+comment there is `TSL-E264` when it has an operator. The declaration files asked are those of the project; the ones of a package below `node_modules` are not.
 
 Registered by T-PS-12 (CCR-EL-157). Emitted by the extraction spec pass
 (`attachSpecAnnotations`, `packages/front/src/specs.ts`), located on the

@@ -519,6 +519,11 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   next line after something else counts too. An unknown form thus costs a
   verdict and gives no false one. An `ensures` alone allows every input.
 
+  So it is too for a `requires` in the words of a comment, `/** @requires n >= 1 */`
+  or `// @requires n >= 1` (`TSL-E264`, EL-COMP-008, which says what counts as one;
+  T-P6-697). The row quotes the comment and gives its line. Prose with no operator
+  counts only where the syntax tree shows its function.
+
   A constructor or a static method that can run a function with a `requires`,
   read or not, makes no object: the inner call can break that contract, and the
   fault is then in the maker and not in the function that gets the object. The

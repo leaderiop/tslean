@@ -151,7 +151,7 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
 }
 
 const notMade = ({ param, unknown, tried, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }): string =>
-  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map((name) => `; \`${name}\` was not called, since ts-lean did not read its \`//@ requires\``).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose \`//@ requires\` such a call can break`).join("")}`
+  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
@@ -165,7 +165,7 @@ export interface ReplayTargetOptions {
   /** What the declared types have where the TSIR has a wider type (T-P6-678). Default: every value of the TSIR type. */
   readonly declared?: DeclaredValues
   /** The functions with a `requires` that was not read (`unreadRequires` of the front end): no input of them counts, and no object that they make. Default: none. */
-  readonly unreadRequires?: ReadonlySet<string>
+  readonly unreadRequires?: ReadonlyMap<string, string>
   /** `callableMembers` of the front end: per module, the constructors and static methods that code outside their class can call. Default: none. */
   readonly callableMembers?: ReadonlyMap<string, ReadonlySet<string>>
   /** The modules whose classes make objects, all under one directory. Default: the module of the request. */
@@ -225,15 +225,17 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       open: options.openTypes ?? new Set(),
       classes: options.classTypes ?? new Set(),
       declared: options.declared ?? new Map(),
-      unreadRequires: options.unreadRequires ?? new Set(),
+      unreadRequires: options.unreadRequires ?? new Map(),
       nameOf: (of, maker) => (noValue({ module: of, fn: maker }) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
       fileOf: (of) => (of === module ? file : `${root}${of.path}`),
       find: (calls, want) => probeOf(request).find(drtFunctionOf(request), calls, want),
       known,
     }, fn, args)
   }
-  const unable = (request: Pick<ReplayRequest, "module" | "fn">): string | undefined =>
-    options.unreadRequires?.has(request.fn.id) === true ? `\`${request.fn.name}\` has a \`//@ requires\` that ts-lean did not read, so which inputs it allows is not known` : noValue(request)
+  const unable = (request: Pick<ReplayRequest, "module" | "fn">): string | undefined => {
+    const unread = options.unreadRequires?.get(request.fn.id)
+    return unread === undefined ? noValue(request) : `\`${request.fn.name}\` has a ${unread} that ts-lean did not read, so which inputs it allows is not known`
+  }
   let closed = false
   return {
     unable,

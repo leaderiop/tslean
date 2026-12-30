@@ -17,7 +17,7 @@ async function read(source: string) {
     return {
       read: Object.fromEntries(module!.functions.flatMap(({ name, specs }) => (specs === null ? [] : [[name, [specs.requires.length, specs.ensures.length]]]))),
       said: program.diagnostics.filter(({ code }) => /^TSL-E26/.test(code)).map(({ code, span, message }) => `${String(span.line)} ${code} ${message}`),
-      unread: [...unreadRequires].map((id) => id.slice(id.indexOf("#") + 1)).sort(),
+      unread: [...unreadRequires.keys()].map((id) => id.slice(id.indexOf("#") + 1)).sort(),
       module: module!,
     }
   } finally {
@@ -132,7 +132,7 @@ describe("the contracts of members and the contracts that nothing reads (T-P6-68
       [`/*@ requires a >= 1 */\n${f}`, ["1 " + block], ["f"]],
       [`/*@ ensures __result >= 1\n    requires a >= 1 */\n${f}`, ["1 " + block], ["f"]],
       [`/*@ ensures __result >= 1 */\n${f}`, ["1 " + block], []],
-      [`${f} //@ts-ignore`, [], []], [`${f} //@ a remark`, [], []], [`/*@__PURE__*/ ${f}`, [], []], [`/* @requires a */\n${f} // requires a`, [], []],
+      [`${f} //@ts-ignore`, [], []], [`${f} //@ a remark`, [], []], [`/*@__PURE__*/ ${f}`, [], []], [`/* requires a */\n${f} // requires a`, [], []],
       [`${f}\nexport const s = "//@ requires a" + "/*@ requires a */"`, [], []],
     ]
     for (const [source, said, unread] of rows) expect(await read(`${source}\n`), source).toMatchObject({ read: {}, said, unread })

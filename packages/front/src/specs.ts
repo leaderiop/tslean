@@ -12,6 +12,7 @@ import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi
 import type { Node, SourceFile } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { placeBehind, placeBelow, type AnnotationPlace } from "./annotation-places.ts"
+import { documentedContracts, hasContractTag, speaksOf, type DocumentedContract } from "./documented-contracts.ts"
 import { SELF_ID, lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, reserveLocalId, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { makeLowerContext } from "./lower/lowerers.ts"
@@ -277,6 +278,8 @@ interface PlacedBlock extends AnnotationBlock {
   readonly place: AnnotationPlace
   /** Why it is not read, when it has not the form of an annotation, and whether it can have a precondition (T-P6-681). */
   readonly stray?: { readonly why: string; readonly mayRequire: boolean }
+  /** The contract, when it stands in the words of a comment and is no annotation (T-P6-697). */
+  readonly documented?: DocumentedContract
 }
 
 const RESULT_NAME = idName(RESULT_LOCAL)
@@ -441,7 +444,50 @@ function notAttached(module: TsirModule, block: PlacedBlock): string {
 }
 
 /** Whether the block has a line that is more than a promise of the function: a precondition, or one of which nobody knows whether it is one. */
-const mayRequire = (block: PlacedBlock): boolean => block.stray?.mayRequire === true || block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
+const mayRequire = (block: PlacedBlock): boolean => block.documented?.tag === "requires" || block.stray?.mayRequire === true || block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
+
+/** The functions that a contract in the words of a comment (T-P6-697) can be meant for, but those that have the same text in an annotation. A text without a condition
+ * that stands at no function is a remark on the file. */
+function documentedAt(module: TsirModule, block: PlacedBlock, documented: DocumentedContract, blocks: readonly PlacedBlock[]): readonly TsirFunction[] {
+  if (block.place.meant === undefined && !documented.isCondition) return []
+  const bare = (text: string): string => text.replace(/[\s;.]+/g, "")
+  const isRead = (fn: TsirFunction): boolean =>
+    blocks.some((other) => other.lines.some(({ kind, expression }) => kind === documented.tag && bare(expression) === bare(documented.text)) && annotatedFunction(module, other) === fn)
+  return functionsAt(module, block).filter((fn) => !isRead(fn))
+}
+
+const shortened = (text: string): string => (text.length <= 80 ? text : `${text.slice(0, 79)}…`)
+
+/** What is said of a contract in the words of a comment, and nothing when it can be prose: it has no condition, and speaks of no parameter. */
+function documentedDiagnostic(span: SourceSpan, documented: DocumentedContract, functions: readonly TsirFunction[]): Diagnostic | undefined {
+  if (!documented.isCondition && !speaksOf(documented.text, new Set(functions.flatMap(({ params }) => params.map(({ name }) => name))))) return undefined
+  const { tag, text } = documented
+  return {
+    code: "TSL-E264",
+    category: "advisory",
+    message: `A comment says \`@${tag} ${shortened(text)}\`, and ts-lean reads no contract from it: a contract stands in lines that begin with \`//@\``,
+    span,
+    hint: `Write \`//@ ${tag} …\` on a line of its own directly above the function, if it is meant as a contract.`,
+  }
+}
+
+/** The contracts in the declaration files of the project (T-P6-697). Nothing is extracted from such a file, so nothing reads them. Those of a package are not
+ * looked for: its author wrote them, not the user. */
+export function contractsOfDeclarationFiles(files: ReadonlyMap<string, SourceFile>): readonly Diagnostic[] {
+  return [...files].filter(([, file]) => file.isDeclarationFile).sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([path, file]) =>
+    annotationBlocks(path, file).flatMap((block): readonly Diagnostic[] => {
+      if (block.documented !== undefined) {
+        const said = documentedDiagnostic(block.span, block.documented, [])
+        return said === undefined ? [] : [said]
+      }
+      return [specDiagnostic(
+        "TSL-E261",
+        "Spec annotation is not attached to a function: it stands in a declaration file, of which nothing is extracted",
+        block.span,
+        "Write the contract above the function where its body is, in a file that ts-lean extracts.",
+      )]
+    }))
+}
 
 /** The parameters that the function has in the source: a method and an accessor have their object besides. */
 const ownParams = (fn: TsirFunction, { ofObject }: AnnotationPlace): TsirFunction["params"] => (ofObject ? fn.params.slice(1) : fn.params)
@@ -481,7 +527,7 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
 /** The annotation blocks of one file, each with what it stands at (exported for tests). */
 export function annotationBlocks(path: string, source: SourceFile): readonly PlacedBlock[] {
   const { text } = source
-  if (!text.includes("//@") && !text.includes("/*@")) return []
+  if (!text.includes("//@") && !text.includes("/*@") && !hasContractTag(text)) return []
   const { lines, blocks: ends } = commentsOf(source)
   const blocks: PlacedBlock[] = scanSpecAnnotations(path, text, (at) => lines.has(at)).map((block) => ({ ...block, place: placeBelow(source, block.span.end) }))
   for (const at of [...lines, ...ends.keys()]) {
@@ -491,9 +537,19 @@ export function annotationBlocks(path: string, source: SourceFile): readonly Pla
     const isBehind = text.slice(lineStart, at).trim() !== ""
     const isBlock = ends.has(at)
     const contract = text[at + 2] === "@" && (isBehind || isBlock) ? strayContract(text.slice(at, end)) : undefined
-    if (contract === undefined) continue
+    const place = (): AnnotationPlace => (isBehind ? placeBehind(source, at) : placeBelow(source, end))
+    if (contract === undefined) {
+      if (!isSpecLine(text.slice(at, end))) {
+        for (const documented of documentedContracts(text.slice(at, end))) {
+          const start = source.getLineAndCharacterOfPosition(at + documented.start)
+          const span = { file: path, start: at + documented.start, end: at + documented.end, line: start.line + 1, column: start.character + 1 }
+          blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span, place: place(), documented })
+        }
+      }
+      continue
+    }
     const why = isBlock ? "a contract stands in lines that begin with `//@`, and a comment that begins with `/*@` is not read" : "a contract stands on lines of its own, and this one is behind code"
-    blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span: lineSpan(path, position.line + 1, lineStart, at, end), place: isBehind ? placeBehind(source, at) : placeBelow(source, end), stray: { why, ...contract } })
+    blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span: lineSpan(path, position.line + 1, lineStart, at, end), place: place(), stray: { why, ...contract } })
   }
   return blocks.sort((a, b) => a.span.start - b.span.start)
 }
@@ -702,14 +758,22 @@ export async function attachSpecAnnotations(
   repoRoot: string,
   registry: LibraryRegistry,
   types?: readonly string[],
-  /** Gets the functions with a `requires` in the source that the TSIR does not have (T-P6-678). */
-  unreadRequires: Set<DeclId> = new Set(),
+  /** Gets the functions with a `requires` in the source that the TSIR does not have (T-P6-678), and what it is called. */
+  unreadRequires: Map<DeclId, string> = new Map(),
 ): Promise<ExtractResult> {
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; params: TsirFunction["params"]; ofObject: boolean; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
   for (const module of result.program.modules) {
-    for (const block of annotations.get(module.path) ?? []) {
+    const blocks = annotations.get(module.path) ?? []
+    for (const block of blocks) {
+      if (block.documented !== undefined) {
+        const functions = documentedAt(module, block, block.documented, blocks)
+        // Not when every function that it can be meant for has it in an annotation too.
+        const said = functions.length === 0 && functionsAt(module, block).length > 0 ? undefined : documentedDiagnostic(block.span, block.documented, functions)
+        if (said !== undefined) diagnostics.push(said)
+        continue
+      }
       pushAll(diagnostics, block.malformed)
       const fn = annotatedFunction(module, block)
       if (fn === undefined) {
@@ -746,7 +810,10 @@ export async function attachSpecAnnotations(
       annotated.push({ module, fn, params, ofObject: block.place.ofObject, lines: block.lines, span: block.span })
     }
   }
-  if (annotated.length === 0 && diagnostics.length === 0) return result
+  if (annotated.length === 0 && diagnostics.length === 0) {
+    noteUnread(result.program.modules, annotations, unreadRequires)
+    return result
+  }
 
   const specs = new Map<TsirFunction, { requires: TsirExpr[]; ensures: TsirExpr[]; failed: boolean }>()
   const assumptionsByFn = new Map<TsirFunction, Assumption[]>()
@@ -940,17 +1007,30 @@ export async function attachSpecAnnotations(
     }
   })
   const { contentHash: _previous, ...rest } = result.program
-  for (const module of modules) {
-    for (const block of annotations.get(module.path) ?? []) {
-      if (!mayRequire(block)) continue
-      const reader = annotatedFunction(module, block)
-      // Another block of the function can be read where this one is not.
-      for (const fn of reader === undefined ? functionsAt(module, block) : [reader]) if (reader === undefined || fn.specs === null) unreadRequires.add(fn.id)
-    }
-  }
+  noteUnread(modules, annotations, unreadRequires)
   return {
     ...result,
     program: withContentHash({ ...rest, modules, diagnostics: [...result.program.diagnostics, ...diagnostics] }),
+  }
+}
+
+const UNREAD_ANNOTATION = "`//@ requires`"
+
+/** Notes each function of which nobody knows which inputs its author allows, with what says so: an annotation before a comment. */
+function noteUnread(modules: readonly TsirModule[], annotations: Annotations, unreadRequires: Map<DeclId, string>): void {
+  for (const module of modules) {
+    const blocks = annotations.get(module.path) ?? []
+    for (const block of blocks) {
+      if (!mayRequire(block)) continue
+      if (block.documented !== undefined) {
+        const said = `comment \`@requires ${shortened(block.documented.text)}\` on line ${String(block.span.line)}`
+        for (const fn of documentedAt(module, block, block.documented, blocks)) if (!unreadRequires.has(fn.id)) unreadRequires.set(fn.id, said)
+        continue
+      }
+      const reader = annotatedFunction(module, block)
+      // Another block of the function can be read where this one is not.
+      for (const fn of reader === undefined ? functionsAt(module, block) : [reader]) if (reader === undefined || fn.specs === null) unreadRequires.set(fn.id, UNREAD_ANNOTATION)
+    }
   }
 }
 

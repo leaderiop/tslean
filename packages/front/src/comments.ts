@@ -1,5 +1,6 @@
 import type { Node, SourceFile } from "./tsapi.ts"
 import { createScanner, skipTrivia, SyntaxKind } from "./tsapi.ts"
+import { hasContractTag } from "./documented-contracts.ts"
 
 /* The comments of a file (T-P6-357). A text can hold `//@ requires x > 0` and `@ts-ignore` too, and only the syntax tree says what is a text. */
 
@@ -29,7 +30,7 @@ export function commentsOf(file: SourceFile): Comments {
   const lines = new Set<number>()
   const blocks = new Map<number, number>()
   const suppressions: number[] = []
-  if (!/\/[/*]@|@ts-/.test(text)) return { lines, blocks, suppressions }
+  if (!/\/[/*]@|@ts-/.test(text) && !hasContractTag(text)) return { lines, blocks, suppressions }
   const read = (from: number, to: number): void => {
     const scanner = createScanner(false, file.languageVariant, text, from, to - from)
     for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {

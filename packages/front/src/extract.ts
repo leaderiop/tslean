@@ -45,7 +45,7 @@ import type { KeyedReads } from "./lower/module-init.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { predicateAssumptions } from "./type-predicates.ts"
-import { annotationsOf, attachSpecAnnotations, collectExactBoundaries, type Annotations } from "./specs.ts"
+import { annotationsOf, attachSpecAnnotations, collectExactBoundaries, contractsOfDeclarationFiles, type Annotations } from "./specs.ts"
 import type { BelievedPlaces, GivenExports } from "./foreign-writes.ts"
 import { functionSources } from "./function-sources.ts"
 
@@ -152,7 +152,7 @@ export async function extractProgram(tsconfigPath: string, options: FrontExtract
 }
 
 /** `onBuilt`: called with the project, still open, when the program is final. */
-async function extract(tsconfigPath: string, options: FrontExtractOptions, onBuilt?: (project: LoadedProject, program: TsirProgram) => void, unreadRequires?: Set<DeclId>): Promise<ExtractResult> {
+async function extract(tsconfigPath: string, options: FrontExtractOptions, onBuilt?: (project: LoadedProject, program: TsirProgram) => void, unreadRequires?: Map<DeclId, string>): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
@@ -363,6 +363,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)
+      if (options.onlyModule === undefined) pushAll(program.diagnostics as unknown as Diagnostic[], contractsOfDeclarationFiles(files))
       onBuilt?.(project, program)
     },
   })
@@ -481,8 +482,8 @@ interface WithSchemaDomains extends TypesByLiteral {
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declaredValues: DeclaredValues
   /** The functions with a `requires` in the source that the TSIR does not have, for the reason that a diagnostic gives. Nobody knows which inputs
-   * their author allows (T-P6-678). */
-  readonly unreadRequires: ReadonlySet<DeclId>
+   * their author allows (T-P6-678). With what says so: an annotation, or a comment (T-P6-697). */
+  readonly unreadRequires: ReadonlyMap<DeclId, string>
   readonly listedExports: ListedExports
   readonly callableMembers: CallableMembers
   readonly schemaDomains: readonly SchemaInputDomain[]
@@ -495,7 +496,7 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
   let listed: ListedExports = new Map()
   let callable: CallableMembers = new Map()
   let declared: DeclaredValues = new Map()
-  const unreadRequires = new Set<DeclId>()
+  const unreadRequires = new Map<DeclId, string>()
   let byLiteral: TypesByLiteral = { plainTypes: new Set(), openTypes: new Set(), classTypes: new Set() }
   let notEs: readonly string[] = []
   const result = await extract(tsconfigPath, {
