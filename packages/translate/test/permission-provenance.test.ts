@@ -64,7 +64,7 @@ const PRELUDE = `import TsLeanCorpus.Apps.PermissionProvenance
 open TsLean TsLeanCorpus.Apps.PermissionProvenance
 def s (x : String) : JsString := JsString.ofUtf16 x
 def p (r a : String) : Record_Permission := { resource := s r, action := s a }
-def mk (name : String) (ps : List Record_Permission) (i : List Record_Role) : Record_Role := ⟨s name, ps, i⟩
+def mk (name : String) (ps : List Record_Permission) (i : List Record_Role) : Record_Role := { name := s name, permissions := ps, inherits := i }
 def okOf {α : Type} (r : Option (Except (JsFault Empty) α)) : Option α :=
   match r with
   | some (Except.ok v) => some v

@@ -22,10 +22,10 @@ const REL = "packages/translate/test/fixtures/callback-recursion/input.ts"
 const S = `def s (x : String) : JsString := JsString.ofUtf16 x
 def n (k : Int) : JsNum := JsNum.int k
 def file (k : Int) : Union_Entry := Union_Entry.File ⟨n k⟩
-def dir (name : String) (es : List Union_Entry) : Union_Entry := Union_Entry.Dir ⟨⟨s name, es⟩⟩
-def inner : Record_Folder := ⟨s "in", [file 3, file 4]⟩
-def outer : Record_Folder := ⟨s "out", [file 1, Union_Entry.Dir ⟨inner⟩, dir "empty" [], file 10]⟩
-def empty : Record_Folder := ⟨s "e", []⟩`
+def dir (name : String) (es : List Union_Entry) : Union_Entry := Union_Entry.Dir ⟨{ name := s name, entries := es }⟩
+def inner : Record_Folder := { name := s "in", entries := [file 3, file 4] }
+def outer : Record_Folder := { name := s "out", entries := [file 1, Union_Entry.Dir ⟨inner⟩, dir "empty" [], file 10] }
+def empty : Record_Folder := { name := s "e", entries := [] }`
 
 const GUARDS = `
 -- Mutual recursion through map/reduce: 1 + (3 + 4) + 0 + 10 = 18; an empty folder is 0; a file is its size.
