@@ -3,9 +3,9 @@ id: T-P6-718
 title: "The gate keeps the answer of a generator by the content of what it reads"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-30T19:27Z
 size: S
 priority: normal
 depends_on: []
@@ -14,6 +14,9 @@ touches:
   - "scripts/gate-together.mjs"
   - "scripts/run-generators.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/gate.mjs"
+  - "scripts/lib/made-record.mjs"
+  - "tests/made-record.test.ts"
   - "tests/gate-together-made.test.ts"
   - "tests/run-generators.test.ts"
   - "tests/gate-table.test.ts"
