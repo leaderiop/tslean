@@ -1,18 +1,24 @@
 ---
 id: T-P6-723
-title: "A run of the queue that was killed outright leaves no process behind and holds no slot"
+title: "A run of the queue that was killed outright holds no slot, and no script loses the end of its output"
 phase: P6
 lane: process
 status: in-progress
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T19:06Z
-size: S
+size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "scripts/heavy.mjs"
   - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/handed-over.mjs"
+  - "scripts/lib/test-record-run.mjs"
+  - "scripts/run-generators.mjs"
+  - "scripts/gate-together.mjs"
+  - "scripts/tests-of-packages.mjs"
+  - "tests/handed-over.test.ts"
   - "scripts/lib/memory-scope.mjs"
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
@@ -54,8 +60,18 @@ On 2026-12-30 a suite was ended with TaskStop at about 19:26. Its slot for runs 
 4. The row of the second case stops its worker whatever fails after the start.
 5. No deliberate mistakes in code that ends processes outside the closed box.
 
+## The end of an output (added by the coordinator, 2026-12-30)
+T-P6-714 repaired the loss in the scripts that print a report. `low.mjs` had it too, and by reading `heavy.mjs` has it: the output of a suite passes through it, and `process.exit` drops what a late reader has not taken. The exit code stays right. In the list of T-P6-714 both stood as scripts that print a few lines, by a reason that was only read. So the kind is closed, not the place:
+
+6. First show the loss in `heavy.mjs` with a late reader, then repair it.
+7. One shared way to end a script after its output has been taken, from what T-P6-714 made. All of them use it: `heavy.mjs`, `run-generators.mjs`, `gate-together.mjs`, `tests-of-packages.mjs` and those of T-P6-714. While a reader is late, `heavy.mjs` still watches the memory and gives way.
+8. A static row finds every script under `scripts/` that passes on the output of a child, or prints without a bound, and ends with `process.exit`. The exceptions stand in a list, each with a reason that a test proves by running it.
+
 ## Acceptance criteria
 - [ ] The case of 2026-12-30 is shown in the box, with the reason why the slot was held; the row is red without the repair.
 - [ ] Rows: the slot of a killed run is free and its scope empty; a live `heavy.mjs`, a number that another process has now, a record without a unit, and a unit with another name end nothing.
 - [ ] A row: the waiting run names the holder and the states of its processes.
 - [ ] The row of the second case, made to fail at its wait in the closed box, leaves no process.
+- [ ] A row with a late reader for `heavy.mjs`: every line of the suite and its own last line arrive. It is red without the repair.
+- [ ] The static row, and a run for each exception on its list.
+- [ ] A row: `heavy.mjs` with a late reader still ends a command at its memory limit, and gives way.
