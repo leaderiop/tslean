@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.563 | 2026-12-29 | [CCR-EL-632](changes/CCR-EL-632.md) | T-P6-287 | components/016-construct-coverage | |
+| 1.562 | 2026-12-29 | [CCR-EL-631](changes/CCR-EL-631.md) | T-P6-283 | components/005-tsir-v0 | |
+| 1.561 | 2026-12-29 | [CCR-EL-628](changes/CCR-EL-628.md) | T-P6-329 | components/016-construct-coverage, components/006-jsnum-semantics, components/007-ownership-tier1, components/012-jsstring-semantics, decisions/010-loop-lowering, process/definitions-of-done | |
 | 1.560 | 2026-12-29 | [CCR-EL-636](changes/CCR-EL-636.md) | T-P6-632 | components/007-ownership-tier1, components/008-tsl-diagnostics, components/009-drt-encoding | |
 | 1.559 | 2026-12-29 | [CCR-EL-633](changes/CCR-EL-633.md) | T-P6-314 | components/009-drt-encoding, process/definitions-of-done | |
 | 1.558 | 2026-12-29 | [CCR-EL-643](changes/CCR-EL-643.md) | T-P6-256 | components/008-tsl-diagnostics | |
