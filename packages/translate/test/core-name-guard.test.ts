@@ -77,6 +77,14 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
     const { file } = translation.modules.get(ONE_PATH)!
     const deriving = { ...translation, files: { ...translation.files, [file]: translation.files[file]!.replace(/^mutual$/m, "deriving instance Hashable for M.N\nmutual") } }
     expect(capturableTypeNames(deriving, ONE_PATH)).toContain("Hashable")
+    // The line that allows more depth holds no such name (T-P6-273); any other option does, and so does that line elsewhere.
+    const withLine = (line: string, at: RegExp) => capturableTypeNames({ ...translation, files: { ...translation.files, [file]: translation.files[file]!.replace(at, (found) => found.slice(0, -1) + line) } }, ONE_PATH)
+    const below = /^(?:import .*\n)+\n/
+    expect(withLine("set_option maxRecDepth 1536\n", below)).toEqual([])
+    expect(withLine("set_option maxHeartbeats 1536\n", below)).toEqual(["set_option", "maxHeartbeats"])
+    expect(withLine("set_option maxRecDepth 1536 in\n", below)).toEqual(["set_option", "maxRecDepth", "in"])
+    expect(withLine("set_option maxRecDepth 1536\nset_option maxRecDepth 1536\n", below)).toEqual(["set_option", "maxRecDepth"])
+    expect(withLine("\nset_option maxRecDepth 1536\n", /^namespace .*\n/m)).toEqual(["set_option", "maxRecDepth"])
   })
 
   it("the one-component check: what a declaration reads, and what it declares or binds", () => {

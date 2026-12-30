@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["fields.ts", "variants.ts", "nested.ts", "refused.ts"]
+  "files": ["fields.ts", "variants.ts", "nested.ts", "names.ts", "refused.ts"]
 }

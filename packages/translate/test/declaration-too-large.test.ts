@@ -39,7 +39,7 @@ const guard = (ref: string, n: number, value: unknown): string =>
   `#guard (match (${ref} (ε := Empty) ${numberTerm(n)}).run with | some (.ok v) => v == ${typeof value === "boolean" ? value : numberTerm(value as number)} | _ => false)`
 
 describe("a type or a term as large as Lean takes (T-P6-273)", () => {
-  it.each([["fields", 2], ["variants", 1], ["nested", 9]] as const)("%s.ts elaborates and answers as Node does", { timeout: 900_000 }, async (name, count) => {
+  it.each([["fields", 2], ["variants", 1], ["nested", 9], ["names", 3]] as const)("%s.ts elaborates and answers as Node does", { timeout: 900_000 }, async (name, count) => {
     const translation = only(name)
     expect([...translation.declarations].filter(([, o]) => o.status === "refused")).toEqual([])
     expect(translation.oracle.flatMap((entry) => (entry.refused === null ? [] : [entry.refused]))).toEqual([])
@@ -54,6 +54,20 @@ describe("a type or a term as large as Lean takes (T-P6-273)", () => {
     const outcome = await lean([text, ...guards].join("\n"), { name: `TooLarge_${name}`, runTimeoutMs: 800_000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+  })
+
+  it("the line that allows the depth is Lean's own, also where declarations of the source have its words as names", { timeout: 300_000 }, async () => {
+    const translation = only("names")
+    const { file, lean: namespace } = translation.modules.get(`${DIR}/names.ts`)!
+    expect(translation.files[file]).toMatch(/^(?:import .*\n)+set_option maxRecDepth \d+\n/)
+    expect([...translation.declarations.values()].map((o) => (o.status === "emitted" ? o.lean.slice(namespace.length + 1) : o.status))).toEqual(expect.arrayContaining(["maxRecDepth", "«set_option»"]))
+    // The same line where all those names are in reach.
+    const plain = `def negated (b : Bool) : Bool := ${"(!".repeat(240)}b${")".repeat(240)}\n`
+    const inReach = (line: string): string => `${programText(translation)}\nopen ${namespace}\nnamespace ${namespace}\n${line}${plain}end ${namespace}\n`
+    const outcome = await lean(inReach("set_option maxRecDepth 1536\n"), { name: "TooLargeNames" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+    expectRejected(await lean(inReach(""), { name: "TooLargeNamesFlat" }), /maximum recursion depth/)
   })
 
   it("a guard of a wrong value is rejected", { timeout: 900_000 }, async () => {
