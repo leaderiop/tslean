@@ -204,9 +204,9 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
     // It notes each start of a generator, outside the tracer: a note by the generator itself would be one of its files.
     put(primary, "scripts/make-recorded.mjs", `import { appendFileSync } from "node:fs"\nappendFileSync(process.env.GATE_NOTES + "/made.txt", "1")\nawait import(${by("scripts/make-recorded.mjs")})\n`)
     copyFileSync(path.resolve("scripts/run-generators.mjs"), path.join(primary, "scripts/run-generators.mjs"))
-    commit(primary, { ".gitignore": ".tmp/\nnode_modules/\n", "packages/.keep": "" })
+    commit(primary, { ".gitignore": ".tmp/\nnode_modules/\n", "packages/.keep": "", "pnpm-lock.yaml": "1\n" })
   }
-  const install = (dir: string): void => put(dir, "node_modules/.pnpm/lock.yaml", "")
+  const install = (dir: string): void => put(dir, "node_modules/.pnpm/lock.yaml", "1\n")
   const command = (made: Joint, cwd: string, ...args: string[]) => {
     const settings = { GATE_NOTES: made.dir, TSL_SLOT_DIR: path.join(made.dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "" }
     const { code, stdout, stderr } = runCommand("node", args, { cwd, env: { ...env, ...settings } })

@@ -296,7 +296,8 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
       expect(ran[0]).toBe(`install 2 ${FLAGS}`)
       expect(installs(ran)).toHaveLength(1)
       expect(land(made, urgent, locked()).status).toBe(0)
-      expect(made.ran().filter((line) => /^(install|start)/.test(line))).toEqual([])
+      // What the records say is asked before each start (T-P6-718).
+      expect(made.ran().filter((line) => /^(install|start)/.test(line))).toEqual(["start early"])
       expect(made.landed().at(-1)).toBe(trackers(B, A))
     })
 
