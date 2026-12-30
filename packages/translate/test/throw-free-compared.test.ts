@@ -97,6 +97,12 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     expect(rows.get("grown")).toMatchObject({ same: 0, stopped: 0, tooLarge: OPTIONS.cases })
   })
 
+  it("is compared at an argument of more different numbers and texts than one definition of Lean can hold (T-P6-680)", async () => {
+    const cycle = (await recorded("packages/translate/test/fixtures/shared-types/cycle/tsconfig.json")).program.modules
+    // With this seed one argument is a text of 200 kB, and one answer is 6e-323.
+    expect(named(await compareThrowFree(only(cycle, "tailAt"), { seed: 573, cases: 5 })).get("tailAt")).toMatchObject({ same: 5, stopped: 0, faults: [] })
+  })
+
   it("gets a longer limit once when it runs out of time at every call, if that is asked for", async () => {
     const of = async (patient: boolean) => named(await compareThrowFree(only(await modules(), "slow"), { ...OPTIONS, cases: 2, patient: (id) => patient && id.endsWith("#slow"), limits: [30, 20_000] })).get("slow")
     expect(await of(false)).toMatchObject({ how: { k: "not compared", why: "Node: does not end" }, ran: 0 })

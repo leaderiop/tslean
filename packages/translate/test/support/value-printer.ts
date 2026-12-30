@@ -95,14 +95,34 @@ export interface PrinterOptions {
   /** The term of a value that only the test knows, a callback above all; `undefined` leaves the value to the printer. */
   readonly given?: (value: unknown, type: TsirType) => string | undefined
   readonly root?: string
+  /** The name of {@link LATER} in the text, for values of any size: after {@link PIECE} numbers and texts, each further part of the value is
+   * a function of its own. Lean recurses along the different constants of one definition: about 1250 fractions or 1550 integers are its limit, whatever
+   * their size (T-P6-680). One value typed `unknown` is not divided. */
+  readonly later?: string
 }
+
+/** A function that gives what another one holds, which stays a function of its own in the compiled text. */
+export const LATER = (name: string): string => `@[noinline] def ${name} {α : Type} (held : _root_.Unit → α) : α := held ()\n`
 
 /** The printer of a program: `modules` hold the declarations its types name. */
 export function valuePrinter(modules: readonly TsirModule[], options: PrinterOptions = {}): TermOf {
   const types = programTypeTable(modules)
   const names = leanNames(indexProgram(modules), options.root ?? DEFAULT_LEAN_ROOT)
 
+  /** The numbers and texts that the function written now holds. */
+  let held = 0
   const print = (v: unknown, type: TsirType, at: string): string => {
+    const before = held
+    const term = termOf(v, type, at)
+    // A value that is printed again at a narrower type (an option, a union) counts once.
+    if (typeof v === "number" || typeof v === "string") held = before + 1
+    else if (isUnknownType(type)) held += term.match(/TsLean\.Js(?:Num|String)\./g)?.length ?? 0
+    if (options.later === undefined || held <= PIECE || held - before < 2) return term
+    held = before + 1
+    return `(${options.later} fun _ => ${term})`
+  }
+
+  const termOf = (v: unknown, type: TsirType, at: string): string => {
     const given = options.given?.(v, type)
     if (given !== undefined) return given
     const wrong = (what: string): NotOfItsType => new NotOfItsType(v, what, at)
@@ -206,7 +226,10 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
       }
     }
   }
-  return (value, type) => print(value, type, "the value")
+  return (value, type) => {
+    held = 0
+    return print(value, type, "the value")
+  }
 }
 
 /** How a run of the model ends, each a pattern of its own: a throw of JavaScript, a failure of the model and no result at all

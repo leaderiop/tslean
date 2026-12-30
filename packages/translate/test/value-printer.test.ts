@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
-import { endGuard, ENDS, inWords, NotOfItsType, numberTerm, pairTerm, PIECE, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { endGuard, ENDS, inWords, LATER, NotOfItsType, numberTerm, pairTerm, PIECE, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
@@ -61,6 +61,30 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     const whole = (some: readonly number[]): string => `[${some.map((i) => `(TsLean.JsNum.int (${i}))`).join(", ")}]`
     expect(term(list(PIECE), array(NUM))).toBe(whole(list(PIECE)))
     expect(term(list(2 * PIECE + 1), array(NUM))).toBe(`(TsLean.List.ofPieces [fun _ => ${whole(list(PIECE))}, fun _ => ${whole(list(2 * PIECE).slice(PIECE))}, fun _ => ${whole([2 * PIECE])}])`)
+  })
+
+  it("a value of more different numbers than one definition of Lean can hold is divided into functions, where the reader asks for it (T-P6-680)", { timeout: 120000 }, async () => {
+    const SIDE = 12
+    const tuple = (elem: TsirType): TsirType => ({ k: "tuple", elems: Array.from({ length: SIDE }, () => elem), readonly: true })
+    const type = tuple(tuple(tuple(NUM)))
+    // The two smallest doubles, the smallest normal one and the largest; then fractions of every exponent.
+    const first = [5e-324, 6e-323, 2.2250738585072014e-308, 1.7976931348623157e308]
+    const at = (i: number): number => first[i] ?? (2 * i + 1) * 2 ** -(1 + ((i * 7) % 1074))
+    const value = Array.from({ length: SIDE }, (_, a) => Array.from({ length: SIDE }, (_, b) => Array.from({ length: SIDE }, (_, c) => at((a * SIDE + b) * SIDE + c))))
+    expect(new Set(value.flat(2)).size).toBe(SIDE ** 3)
+    const whole = term(value, type)
+    const divided = valuePrinter([MOD], { later: "later" })(value, type)
+    expect(divided.replaceAll("(later fun _ => ", "").replace(/\)/g, "")).toBe(whole.replace(/\)/g, ""))
+    // No function holds more than PIECE numbers and the parts that its own parts became.
+    expect(Math.max(...divided.split("(later fun _ => ").map((part) => part.match(/JsNum/g)?.length ?? 0))).toBeLessThanOrEqual(PIECE + SIDE)
+    const small = [[[0.5, 1]]]
+    const one = (elem: TsirType, n: number): TsirType => ({ k: "tuple", elems: Array.from({ length: n }, () => elem), readonly: true })
+    expect(valuePrinter([MOD], { later: "later" })(small, one(one(one(NUM, 2), 1), 1))).toBe(term(small, one(one(one(NUM, 2), 1), 1)))
+    const text = (written: string): string => [HEADER([MOD]), LATER("later"), `def value := ${written}`, ...first.map((x, i) => `#guard value.1.1.${"2.".repeat(i)}1 == ${numberTerm(x)}`), `#guard value.1.1.2.1 != ${numberTerm(5e-324)}`, ""].join("\n")
+    const [good, bad] = [await lean(text(divided), { name: "Divided" }), await lean(text(whole), { name: "Whole" })]
+    expect(good.output).toBe("")
+    expect(good.status).toBe(0)
+    expect(bad.output).toContain("maximum recursion depth")
   })
 
   it.each(APART)("%s: two values never have one term, nor one word", (_, type, values) => {

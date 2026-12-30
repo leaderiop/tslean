@@ -13,7 +13,7 @@ import { type ClassFields, classReader } from "./throw-free-classes.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { resultsOf } from "./throw-free-results.ts"
-import { NotOfItsType, scalarTerm, valuePrinter } from "./value-printer.ts"
+import { LATER, NotOfItsType, scalarTerm, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
 const ANY_STOP = ["unsafeNumber", "nonIntegral", "signOfZero", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
@@ -353,9 +353,9 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   if (process.env.TZ !== "UTC") throw new Error("compareThrowFree: TZ is not UTC, the zone that Lean is given")
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))
-  const print = valuePrinter(modules)
+  const print = valuePrinter(modules, { later: "tslLater" })
   // A literal type is in Lean only the text, the number or the boolean of it, so a value that claims another one is kept.
-  const printKind = valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined) })
+  const printKind = valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined), later: "tslLater" })
   const results = resultsOf(modules)
   const emitted = emittedText(translation, modules)
   const madeBy = makers(modules, translation, await classReader())
@@ -461,7 +461,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
     }
 
     if (asked.length > 0) {
-      const { output } = await lean(`${programText(translation, modules)}${results.equalities(compared)}\n`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
+      const { output } = await lean(`${programText(translation, modules)}${results.equalities(compared)}\n${prints.some((term) => term.includes("(tslLater ")) ? LATER("tslLater") : ""}`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
       const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no object|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
       const errors = output.split("\n").filter((line) => line.includes("error"))
       asked.forEach(({ id, text, node, threw, wants }, i) => {
