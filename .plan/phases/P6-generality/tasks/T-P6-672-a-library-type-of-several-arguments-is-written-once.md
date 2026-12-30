@@ -18,6 +18,8 @@ touches:
   - "packages/tsir/src/shared-types.ts"
   - "packages/tsir/test/shared-types.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "packages/cli/src/caller-inputs.ts"
+  - "packages/cli/test/proven-limits.test.ts"
   - "spec/changes/CCR-EL-672.md"
   - "packages/translate/src/types.ts"
   - "packages/translate/src/convert.ts"
