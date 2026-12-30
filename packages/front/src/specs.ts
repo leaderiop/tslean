@@ -461,7 +461,6 @@ function namesIn(functions: readonly TsirFunction[], words: ReadonlySet<string>,
   const names = new Set(words)
   const seen = new Set<string>()
   const open: unknown[] = functions.flatMap(({ params }) => params.map((param) => param.type))
-  for (const { params } of functions) for (const { name } of params) names.add(name)
   while (open.length > 0) {
     const part = open.pop()
     if (typeof part !== "object" || part === null) continue
@@ -477,7 +476,7 @@ function namesIn(functions: readonly TsirFunction[], words: ReadonlySet<string>,
 /** The functions that a contract in the words of a comment (T-P6-697) counts for: each that it can be meant for, unless an annotation settles it, one that says
  * the same, or any with that tag when the comment has only prose. None when the text is known to be no condition: the name of a module, or a version in a comment
  * about the file. `undefined`: nothing is said of it. */
-function documentedAt(module: TsirModule | undefined, block: PlacedBlock, documented: DocumentedContract, blocks: readonly PlacedBlock[], declOf: DeclOf = () => undefined): readonly TsirFunction[] | undefined {
+function documentedAt(module: TsirModule | undefined, block: PlacedBlock, documented: DocumentedContract, blocks: readonly PlacedBlock[], declOf: DeclOf): readonly TsirFunction[] | undefined {
   const functions = module === undefined ? [] : functionsAt(module, block)
   const { tag, text } = documented
   const { imported, parameters } = block.words!
@@ -509,7 +508,7 @@ export function contractsOfDeclarationFiles(files: ReadonlyMap<string, SourceFil
   return [...files].filter(([, file]) => file.isDeclarationFile).sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([path, file]) =>
     annotationBlocks(path, file).flatMap((block): readonly Diagnostic[] => {
       if (block.documented !== undefined) {
-        return documentedAt(undefined, block, block.documented, []) === undefined ? [] : [documentedDiagnostic(block.span, block.documented)]
+        return documentedAt(undefined, block, block.documented, [], () => undefined) === undefined ? [] : [documentedDiagnostic(block.span, block.documented)]
       }
       return [specDiagnostic(
         "TSL-E261",

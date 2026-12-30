@@ -90,15 +90,21 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
     for (const [text, said, line] of rows) expect((await read(`${text}\n${f}\n`)).unread, text).toEqual({ f: comment(said, line) })
     // A parameter that has the name of a tool or a package, whole or in part.
     const lib = { "node_modules/path/package.json": '{ "name": "path", "types": "index.d.ts" }', "node_modules/path/index.d.ts": "export declare const x: number\n" }
-    const imports = 'import { x } from "path"\nimport type { Of } from "./b.ts"\nexport const y: number = x\nexport type Z = Of\n'
-    const other = "export interface Of { readonly inner: { readonly path: string; readonly node: number } }\n"
+    const imports = 'import { x } from "path"\nimport type { Of, Way } from "./b.ts"\nexport const y: number = x\nexport type Z = Of | Way\n'
+    const other = "export interface Of { readonly inner: { readonly path: string; readonly node: number } }\nexport type Way = { readonly path: \"up\" } | { readonly path: \"down\"; readonly far: number }\n"
     const texts = ["path", "path >= 1", "node >= 18"]
     /** What is said of three functions with this parameter, each below one of the texts. */
-    const of = async (parameter: string, said = texts) => Object.values((await read({ ...lib, "b.ts": other, "a.ts": imports + said.map((text, i) => `/** @module a\n * @requires ${text} */\nexport function h${String(i)}(${parameter}): number { return 1 }\n`).join("") })).unread)
+    const of = async (parameter: string, below = texts) => {
+      const { said, unread } = await read({ ...lib, "b.ts": other, "a.ts": imports + below.map((text, i) => `/** @module a\n * @requires ${text} */\nexport function h${String(i)}(${parameter}): number { return 1 }\n`).join("") })
+      expect(said, parameter).toHaveLength(Object.keys(unread).length)
+      return Object.values(unread)
+    }
     for (const parameter of ["n: number", "o: { readonly way: string }"]) expect(await of(parameter), parameter).toEqual([])
     for (const parameter of ["{ path, node }: { readonly path: string; readonly node: number }", "{ path: p, node: n }: { readonly path: string; readonly node: number }", "o: Of", "os: readonly Of[]"]) {
       expect(await of(parameter), parameter).toEqual(texts.map((text, i) => comment(text, 6 + 3 * i)))
     }
+    // Its name is only in the source, or is the field that tells the variants of a union apart.
+    for (const parameter of ["{ way: path }: { readonly way: string }", "w: Way"]) expect(await of(parameter, texts.slice(0, 2)), parameter).toEqual([comment("path", 6), comment("path >= 1", 9)])
     expect(await of("n: number", ["path must not be empty", "path is absolute"])).toEqual([comment("path must not be empty", 6), comment("path is absolute", 9)])
     const own = "export function g(lodash: boolean): number { return lodash ? 1 : 0 }"
     expect((await read({ "a.ts": `import type { X } from "lodash"\nexport type Y = X\n/** @requires lodash */\n${own}\n`, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export type X = number\n" })).unread).toEqual({ g: comment("lodash", 3) })
