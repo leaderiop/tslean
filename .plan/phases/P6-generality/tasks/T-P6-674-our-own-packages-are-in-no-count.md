@@ -3,7 +3,7 @@ id: T-P6-674
 title: "Our own packages open as projects of their own, so that a count of programs has our own code in it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T01:51Z
 size: S
@@ -54,3 +54,11 @@ The repository has no `@types/node`. What it uses of Node is declared by hand in
 - Deviations: (1) One file of declarations of Node, named by six configurations, was the other way. It keeps six files that say the same thing and that nothing opens. (2) Instruction 3: a count over the sources of our packages uses the configuration in T-P6-521 (sources and declaration files only). `packages/tsconfig.json` opens too, but it has every test: its extraction was stopped after 17 minutes on the busy machine and gave no number.
 - Open: none
 - Next: a package that needs an option of its own has to get it in `packages/tsconfig.json`, for all.
+
+### 2026-12-30T02:29Z · obj-O1-rev-262 · review → done (head 5f51baade)
+- **Read**: the whole change on 0a30ada2e.
+- **Was anything checked only by one of the six?** No. All six were the same four lines: they extend `tsconfig.base.json`, as `packages/tsconfig.json` does, with no option and no reference of their own, and take `src` and `test`. The one difference is `test/fixtures`, which the one leaves out; no script, test or workflow ran the six, so no check of the fixtures is lost. An editor no longer finds a package's configuration for a fixture without one of its own.
+- **Who names the paths**: beside the changed list only a row of `tests/gate-table.test.ts`, which uses one as the name of a changed file and opens nothing. The measurement in T-P6-570 opened `packages/cli/tsconfig.json`; to repeat it, take an older commit.
+- **Planted type errors**: one in `src` and one in `test` of each package; `tsc -p packages/tsconfig.json` ends with 1 and names all twelve, and nothing else.
+- **The guard** is red for a configuration put back into `front`, for an `include` without the tests of `tsir`, and for a package without code; green unchanged.
+- **Checks by me** on 5f51baade: `static-steps`, `guards`, `source-readers`, `source-rows` green. Whole suites: in the gate; none of them judges this change.
