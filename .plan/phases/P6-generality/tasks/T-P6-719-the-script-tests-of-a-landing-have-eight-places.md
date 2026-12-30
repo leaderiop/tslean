@@ -66,3 +66,16 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
 - **Checked on 20124bce8:** the 8 new rows green; `heavy-queue` 62, `test-reuse-commands` 12, `declared-inputs` 29, the last two in both views; `check-gate-readers.mjs --any --since 0` for the three ok; types of the test files; `static-steps`, `guards`, `source-readers`, `source-rows`, `documents` 0. The 20 test files that watch processes, load or memory, eight at a time: exit 0.
 - **Open, the second criterion:** the whole suite with eight places has not run. By the coordinator's order it runs once, ahead of the joined head of a round, and its clock, processor time and memory come here beside 1,747 s and 4,640 s.
 - **Lands** in the round after round 3 of landing place 2; it changes files of the declared lists, so the records of those files end.
+
+### 2026-12-30T20:29Z · obj-O7-rev-421 · the whole run with eight places, and the rest that goes to vitest
+| | Four places (the gate of 7a25e493d) | Eight places (1af1b0558, head of round 3) |
+|---|---|---|
+| Clock | 1,747 s | 1,056 s |
+| Processor time | 4,640 s | 4,580 s |
+| Memory, at most | 7.8 of 40 GiB | 8.5 of 40 GiB |
+| Test files | 173, alone | 176: 175 alone, 1 in vitest, none reused |
+
+- **How:** `TSL_VITEST_WORKERS=8 node scripts/run-check.mjs --tests-only tests/`, once, 20:11:29Z to 20:29:05Z. That head does not hold this task, so the number was set by hand.
+- **The two are not alike:** not the same commit, and this run had the lowest weight on a machine with a load of 45 to 71 before and after, beside a landing. So 1,056 s is no promise for a landing. The file with the longest first run, `test-reuse`, took 494 s.
+- **Not green as a whole:** 175 files are green. `tests/drt-mutation-fresh.test.ts` is red in 2 of 35 rows, alone as well as in vitest: 458 of 717 results in the committed `.reports/tsl/drt/mutation.json` are older than an input they share. Landing place 2 had said before that the new report was still to come. It has nothing to do with the places. The seven test files that start Stryker do not run (D-21).
+- **Added on the reviewer's point** (684a28b6e, a54edf3e0, 082b7cafe): the files that go to vitest have eight at a time too, when they fit into the memory. Before, less room gave more workers. The whole of `tests/test-reuse.test.ts` still has to run on 082b7cafe.
