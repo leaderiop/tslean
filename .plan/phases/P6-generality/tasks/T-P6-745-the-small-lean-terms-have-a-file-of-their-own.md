@@ -3,7 +3,7 @@ id: T-P6-745
 title: "The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: "2026-12-30T22:33Z"
 size: S
@@ -43,7 +43,7 @@ It ends all 254 records once. So it lands beside T-P6-722, which ends 279 of the
 - [x] 104 test files no longer read the printer
 - [x] A test is red when `scalar-terms.ts` imports anything but the translator's writer of a number
 - [x] `node scripts/check-test-types.mjs` and the guard of the printer are green; all files that take a term have run
-- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -54,3 +54,15 @@ It ends all 254 records once. So it lands beside T-P6-722, which ends 279 of the
 - **Runs on 7a150199d, on main:** all 158 files with a term, 1290 tests, green (241 s, four at a time, in a plain vitest, so without new records). The guard and the test of the printer with records, 78 tests. `check-gate-readers`: ok, 1071 of 1227 test files have a record that counts. Lean is built. Green too: static-steps, guards, source-readers, source-rows, test-lists, documents, plan-state.
 - **After that:** rebased onto 21874295f, which has T-P6-742, without a conflict. Its new test `generator-capture.test.ts` takes `numberTerm` from the new file. The types of all tests are clean there.
 - **What it would have saved:** four of the eight changes of the printer since 27 December left the small terms alone.
+
+### 2026-12-30T23:52Z · obj-O1-rev-430 · review → done (head 66eef9631)
+  - **Did:** read the whole change and approved it. On this head I compared the declarations of `scalar-terms.ts` with the printer of cde557f1e by script, and looked for imports of a small term that still name the printer.
+  - **Acceptance:** the first four criteria are met. "`pnpm check` exits 0" is unticked again, since nobody has run it. Whole suites: in the gate.
+  - **Tree:** 66eef9631 on cde557f1e, own worktree. Range-diff to dbadcd836, the head I had read, shows four equal commits.
+  - **Probes:** none planted.
+  - **Commands:** on 66eef9631, by me: the comparison of the declarations with their comments: the eight are the same, none is left in the printer, and its other 15 are unchanged; no file takes a small term from the printer; `check-test-types.mjs` ok; value-printer-guard, value-printer and generator-capture, 79 tests, exit 0.
+  - **By the author, not repeated by me:** plan-state, static-steps and source-readers on 66eef9631; the Lean build on dbadcd836; all 158 files that take a term, 1290 tests, on 7a150199d, before two rebases with equal commits.
+  - **Not run by me:** the 158 files; the whole suites; `pnpm check`.
+  - **Limits:** landing it ends the records of all files that read the printer, once; so it lands with T-P6-722.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 66eef9631, and each rebase of it whose range-diff shows only equal commits.
