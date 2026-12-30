@@ -1013,7 +1013,8 @@ describe("a file starts only when its known memory fits beside those that run (T
     const said = { TSL_VITEST_WORKERS: "4", TSL_VITEST_SPAWN_WORKERS: "4" }
     const fresh = { ...FRESH_TESTS, TSL_TEST_MARKS: expect.any(String) }
     expect((await start({ fresh: "--fresh", jobs: 8, memoryLimit: 12 })).env).toEqual({ ...fresh, ...said })
-    expect((await start({ fresh: "--fresh", jobs: 8, memoryLimit: 100 })).env).toEqual(fresh)
+    expect((await start({ fresh: "--fresh", jobs: 8, memoryLimit: 100 })).env, "room for all eight").toEqual({ ...fresh, TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "8" })
+    expect((await start({ fresh: "--fresh", jobs: 4, memoryLimit: 100 })).env, "four is what vitest takes by itself").toEqual(fresh)
     expect((await start({ always: new Set(ALL), jobs: 8, memoryLimit: 12 })).env).toEqual(said)
   })
 })

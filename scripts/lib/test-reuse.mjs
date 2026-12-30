@@ -288,10 +288,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   let files, tree, shared, keyOf, texts, tracer
   const room = roomOf(memoryLimit)
   const size = sizes()
-  /** The variables that keep the vitest of these files under the limit. */
+  /** The variables by which the vitest of these files has as many at a time as the runs alone, or fewer to stay under the limit. Without them it takes what the caller asked for, or four. */
   const fewer = (names) => {
     const workers = workersFor(names.map(size.of), jobs, memoryLimit)
-    return workers < jobs ? { TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SPAWN_WORKERS: String(workers) } : {}
+    return workers !== (Number(env.TSL_VITEST_WORKERS) || 4) ? { TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SPAWN_WORKERS: String(workers) } : {}
   }
   try {
     texts = settingsOf(worktree(root))

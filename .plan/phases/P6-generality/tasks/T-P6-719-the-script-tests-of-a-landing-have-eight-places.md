@@ -57,7 +57,7 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
 5. The whole run with eight places is the one ahead of the round in which this lands, on the joined head, so that its results count for the gate (coordinator). Before that the files that watch load, memory or processes run eight at a time.
 
 ## Acceptance criteria
-- [ ] A row: a landing gets eight places, a run by hand four.
+- [x] A row: a landing gets eight places, a run by hand four.
 - [ ] One whole run with eight places is green, with its clock, processor time and memory beside the numbers above.
 
 ### 2026-12-30T20:06Z · obj-O7-rev-421 · in-progress → review (code 20124bce8)
