@@ -3,7 +3,7 @@ id: T-P6-688
 title: "A verify that finds something unproved asks Lean once, and the longest cli tests repeat less"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T03:20Z
 size: M
@@ -77,12 +77,41 @@ After a finding, `verify` drops the one run and starts three more. For one `sorr
 **What the separate runs protect against.** A library that puts something into the environment for the compiler or the elaborator has a finding of the kind `extension`, `unsafe`, `shadow`, `redeclare`, `reserved` or `toolchain-name`; compiled code in a statement brings `Lean.trustCompiler`. All of these end the one run, also beside a `sorry`, so the separate runs stay for them.
 
 ## Acceptance criteria
-- [ ] For an axiom and a `sorry`, in the generated library and in the proof library: one Lean run, and the same evidence as the separate runs — `verdict.test.ts`
-- [ ] For each other kind of finding: the separate runs — `verdict.test.ts`
-- [ ] The judge compiled and as text says the same; `node scripts/gen-judge.mjs --check` → 0; the recorded scenarios are made again
+- [x] For an axiom and a `sorry`, in the generated library and in the proof library: one Lean run, and the same evidence as the separate runs — `verdict.test.ts`
+- [x] For each other kind of finding: the separate runs — `verdict.test.ts`
+- [x] The judge compiled and as text says the same; `node scripts/gen-judge.mjs --check` → 0; the recorded scenarios are made again
 - [ ] Seconds before and after, for `proven-needs-every-step` and for the ten files in a landing
 - [ ] A reviewer who looks at soundness
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T11:55Z · obj-O3 · claimed → review
+- **Did:** the one Lean run of `verify` goes on after an axiom that a library declares, and after a declaration that rests on it or on `sorryAx`. The list is closed twice: in the Lean program (`onlyUnproved`, `kernel-audit.ts`) and in TypeScript (`auditsOf`, `audit.ts`), which also takes only the words `axiom`, `sorry` and `admit` of the sources. The rows of `proven-needs-every-step` share a store of builds of the test.
+- **The goal is not reached.** The ten files, each alone with one worker, before (3ef05d720) and after (23d4a883d) side by side, one pair each, load 17 to 88, processor / elapsed seconds:
+
+  | test file | before | after |
+  |---|---|---|
+  | proven-needs-every-step | 361 / 366 | 296 / 295 |
+  | verify-shipped-build | 341 / 488 | 339 / 449 |
+  | verdict | 299 / 391 | 353 / 491 |
+  | lean-compiled-files | 271 / 242 | 274 / 241 |
+  | walled-build | 191 / 239 | 185 / 230 |
+  | kept-library | 264 / 253 | 270 / 254 |
+  | library-takes-no-part | 220 / 283 | 221 / 282 |
+  | analyze-lean-replay | 330 / 296 | 328 / 294 |
+  | verify-project | 161 / 170 | 161 / 173 |
+  | report-size | 209 / 220 | 211 / 222 |
+  | together | 2647 / 2947 | 2637 / 2930 |
+
+  `proven-needs-every-step` gains 18 %. `verdict` pays nearly all of it back, because each of its cases with the real Lean now runs the separate runs too and compares them whole. The other eight have hardly a row with such a finding. What the ten files cost is the work that their rows ask for: the start of Lean, the replay of `TsLean`, and builds that are themselves the question. 900 s is not to be had by removing repeated work.
+- **What a user gains:** a `verify` of a small project with one `sorry` took 41 s of processor in four Lean runs. One run that goes on took 16.5 s, measured with a prototype on the same workspace. In the test file such a `verify` as a whole went from about 48 to 23 s.
+- **Conditions of the coordinator:** 1. every `verify` with the real Lean in `verdict.test.ts` is run again with the separate runs only; steps, failures, audits and introspection are equal, times aside. 2. Rows for each other kind of finding, an unknown kind, an axiom of Lean's own, a finding beside a crash, a cut report, a missing summary; a time limit throws and has its row as before, without a finding beside it. 3. Rows with `sorry` in a helper that a claim uses, one that no claim uses, an axiom beside them, and `sorry` beside `Lean.trustCompiler` and beside `implemented_by`.
+- **Commands:** on 27871cf44: 14 test files, 438 passed; `lean-scenarios.mjs --check`, 12 equal. On fc04b840e: `gate.mjs --task T-P6-688 --only static-steps` green; `typecheck:packages`, `check-test-types`, `check-gate-readers --any` ok; 4 files, 125 passed. On 23d4a883d: the ten files above, all passed. The rebases between them are "=" by range-diff. `gen-judge.mjs --check` was run before the last change, which does not touch the text of the judge; `lean-judge-build` passed after it.
+- **Probes:** no mistake was planted by hand. The user's yes to that named other tasks only.
+- **Regenerated:** `lean/TsLeanJudge.lean`, its hash and ten recordings. In the recordings only the hashes of programs and one line number (2170, now 2174) differ.
+- **Deviations:** 1. `proven-needs-every-step` starts `verify-in-store.ts` and no longer `main.ts`. The start through `main.ts` stays in `verify-project`, `verify-interrupt` and `library-takes-no-part-cli`. 2. Instruction 2, names that look alike, was not done: at most about 1 s in each Lean run.
+- **Flakes:** none seen.
+- **Not run:** a full gate, `pnpm check` (deferred to the sentinel, PROTOCOL §9.2). The seconds in a landing are open.
+- **Next:** the review for soundness. After a change of `kernel-audit.ts`: `gen-judge.mjs`, then `lean-scenarios.mjs --write`.
