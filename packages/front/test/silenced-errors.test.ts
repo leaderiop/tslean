@@ -198,7 +198,15 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [2614, "import { only } from \"./only.ts\"; only"],
   [2305, "export { gone } from \"./lib.ts\""],
   [2304, "export { gone }"],
-  [2552, "const agent = 1; export { agemt }"],]
+  [2552, "const agent = 1; export { agemt }"],
+  [2459, "import { secret } from \"./kept.ts\"; secret"],
+  [2459, "export { secret } from \"./kept.ts\""],
+  [2460, "import { inner } from \"./kept.ts\"; inner"],
+  [2460, "export { inner } from \"./kept.ts\""],
+  [2613, "import kept from \"./kept.ts\"; kept"],
+  [1155, "namespace N { const a: number }"],
+  [1155, "namespace N { export function q(): void { const a: number } }"],
+  [1155, "namespace N { export const q = () => { for (const a;;) {} } }"],]
 /** Node reads the file: what the error is about is dropped with the types, or JavaScript allows it. */
 const LOADED: typeof NOT_LOADED = [
   [1014, "let g: (...a: number[], b: number) => void"],
@@ -247,7 +255,7 @@ const LOADED: typeof NOT_LOADED = [
 describe("an error after which Node does not load the file, under a comment", () => {
   const all = [...NOT_LOADED, ...LOADED]
   const root = projectOf({
-    ...LIB, "only.ts": "const only = 1\nexport default only\n", "long.ts": "export const agent = 1\n", "b.ts": "export const v = 1\nexport default 5\n",
+    ...LIB, "only.ts": "const only = 1\nexport default only\n", "long.ts": "export const agent = 1\n", "kept.ts": "const secret = 5, inner = 6\nexport { inner as outer }\nexport const kept = 3\n", "b.ts": "export const v = 1\nexport default 5\n",
     ...Object.fromEntries(all.map(([, text], i) => [`p${i}.ts`, `export const f: any = () => 1\n// @ts-ignore\n${text}\n`])),
     // The same without the comment, for the numbers of the errors.
     ...Object.fromEntries(all.map(([, text], i) => [`shown/p${i}.ts`, `export const f: any = () => 1\n${text.replaceAll('"./', '"../')}\n`])),
@@ -267,12 +275,33 @@ describe("an error after which Node does not load the file, under a comment", ()
     expect(node[`p${i}.js`]).toBe(isRefused ? "SyntaxError" : "1")
     if (!isRefused) return
     const its = own.find(({ typescriptCode }) => typescriptCode === code)!
-    expect([its.line, its.message]).toEqual([3, expect.stringMatching(/^Silenced error that the program runs into: TS\d+: .* Node does not load a file (?:with it|that imports or exports a name that is not there)\.$/)])
+    expect([its.line, its.message]).toEqual([3, expect.stringMatching(/^Silenced error that the program runs into: TS\d+: .* (?:Node does not load a file with it|The name is not there when the program runs: Node does not load the file, or reads undefined in CommonJS)\.$/)])
   })
   it("has a row for each number of the rule", () => {
     const [, numbers] = /const NOT_READ[^[]*\[([^\]]*)\]/.exec(readFileSync(join(REPO, "packages/front/src/project.ts"), "utf8"))!
     const rows = new Set(NOT_LOADED.map(([code]) => code))
     expect(numbers!.split(",").map(Number).filter((code) => code > 0 && !rows.has(code))).toEqual([])
+  })
+})
+
+describe("a name that the other file does not have, where a file is CommonJS", () => {
+  const EQUALS = "class K { a = 1 }\nexport = K\n"
+  const ES = '{"type":"module"}'
+  it.each<[string, number, string, string, Readonly<Record<string, string>>, string]>([
+    ["export =, in an ES module", 2595, "nodenext", "SyntaxError", { "package.json": ES, "a.ts": 'import { K } from "./eq.cjs"\n', "eq.cts": EQUALS }, "K"],
+    ["export =, in a CommonJS file", 2595, "nodenext", "undefined", { "package.json": "{}", "a.ts": 'import { K } from "./eq"\n', "eq.ts": EQUALS }, "K"],
+    ["export =, for module commonjs", 2616, "commonjs", "undefined", { "package.json": "{}", "a.ts": 'import { K } from "./eq"\n', "eq.ts": EQUALS }, "K"],
+    ["export =, in JavaScript", 2597, "commonjs", "undefined", { "package.json": "{}", "a.js": 'import { K } from "./eq"\n', "eq.ts": EQUALS }, "K"],
+    ["no export of the name", 2305, "nodenext", "undefined", { "package.json": "{}", "a.ts": 'import { gone } from "./b"\n', "b.ts": "export const v = 1\n" }, "gone"],
+    ["a name that is not exported", 2459, "nodenext", "undefined", { "package.json": "{}", "a.ts": 'import { kept } from "./b"\n', "b.ts": "const kept = 1\nexport const v = 1\n" }, "kept"],
+  ])("%s: %i", (_, number, module, value, files, name) => {
+    const own = Object.keys(files).find((file) => file.startsWith("a."))!
+    const compilerOptions = { ...OPTIONS, target: "esnext", allowImportingTsExtensions: false, module, moduleResolution: module === "nodenext" ? module : "bundler", allowJs: true, checkJs: true, noEmit: false, outDir: "out", rootDir: "." }
+    const root = projectOf({ ...files, [own]: `// @ts-ignore\n${files[own]}export const f = () => typeof ${name}\n`, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts", "*.cts", "*.js"] }) })
+    expect(read(root).map(({ code, typescriptCode, line }) => [code, typescriptCode, line])).toEqual([["TSL-E013", number, 2]])
+    runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", root])
+    writeFileSync(join(root, "out/package.json"), files["package.json"]!)
+    expect(inNode(join(root, "out"), ["a.js"], "")["a.js"]).toBe(value)
   })
 })
 

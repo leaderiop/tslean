@@ -443,8 +443,10 @@ const NOT_READ: ReadonlySet<number> = new Set([
   1188, 1189, 1190, 1197, 1210, 1211, 1213, 1214, 1215, 1232, 1233, 1258, 1262, 1300, 1308, 1312, 1341, 1344, 1346, 1347, 1359, 1368, 1491, 1492,
   1493, 1494, 1495, 1547, 1548, 2337, 2462, 2660, 2699, 18011, 18012, 18013, 18016, 18024, 18037, 18038, 18041,
 ])
-/** No export of the other file has the name (1192 for the default, 2305, 2614, 2724), or this file does not have it (2304, 2552). */
-const NOT_THERE: ReadonlySet<number> = new Set([1192, 2305, 2614, 2724])
+/** No export of the other file has the name (1192 and 2613 for the default, 2305, 2614, 2724), it keeps the name to itself (2459) or exports
+ * it as another one (2460), or it is `export =` of something else (2595, 2597, 2616). Or this file does not have it (2304, 2552).
+ * 2596 and 2617 say the last of a setting that TypeScript 7 no longer has. */
+const NOT_THERE: ReadonlySet<number> = new Set([1192, 2305, 2459, 2460, 2595, 2597, 2613, 2614, 2616, 2724])
 const NOT_HERE: ReadonlySet<number> = new Set([2304, 2552])
 
 const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.ExportDeclaration, SyntaxKind.ExportSpecifier])
@@ -463,13 +465,14 @@ function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string
   const around: Node[] = []
   for (let at: Node | undefined = file; at !== undefined; at = at.forEachChild((child) => (child.pos <= pos && pos < child.end ? child : undefined))) around.push(at)
   if (around.some(isErased)) return undefined
-  const isIn = (wanted: SyntaxKind): boolean => around.some(({ kind }) => kind === wanted)
   // `"v" cannot be used as a value because it was imported (1361) or exported (1362) using a type-only form`.
   if (code === 1361 || code === 1362) return "The program runs without the value, and the checker reads the name as if it were there."
   // A constant that a namespace exports is a property of an object, and needs no value. A private name that its class does not have is a 2339 as any other.
-  if ((NOT_READ.has(code) && !(code === 1155 && isIn(SyntaxKind.ModuleDeclaration))) || (code === 2339 && file.text[pos] === "#")) return "Node does not load a file with it."
-  const names = NOT_THERE.has(code) || (NOT_HERE.has(code) && isIn(SyntaxKind.ExportSpecifier))
-  return names ? "Node does not load a file that imports or exports a name that is not there." : undefined
+  const list = around.findLastIndex(({ kind }) => kind === SyntaxKind.VariableDeclarationList)
+  const isProperty = around[list - 2]?.kind === SyntaxKind.ModuleBlock && hasModifier(around[list - 1]!, SyntaxKind.ExportKeyword)
+  if ((NOT_READ.has(code) && !(code === 1155 && isProperty)) || (code === 2339 && file.text[pos] === "#")) return "Node does not load a file with it."
+  const names = NOT_THERE.has(code) || (NOT_HERE.has(code) && around.some(({ kind }) => kind === SyntaxKind.ExportSpecifier))
+  return names ? "The name is not there when the program runs: Node does not load the file, or reads undefined in CommonJS." : undefined
 }
 
 /** TSL-E013 at each error that a comment silences and the program runs into (T-P6-685).
