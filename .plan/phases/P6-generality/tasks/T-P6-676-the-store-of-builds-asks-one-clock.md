@@ -3,7 +3,7 @@ id: T-P6-676
 title: "The store of builds tells the age of a folder by the clock of the files, so a run never removes its own"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T00:50Z
 size: S
@@ -35,8 +35,8 @@ A run keeps what it built, whatever date its process has.
 3. The row for what a stopped run left sets its time by the clock of the files.
 
 ## Acceptance criteria
-- [ ] Both test files are green under the right date and with `scripts/lib/test-record-clock.mjs`
-- [ ] The new row is red with the old code
+- [x] Both test files are green under the right date and with `scripts/lib/test-record-clock.mjs`
+- [x] The new row is red with the old code
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -50,3 +50,16 @@ A run keeps what it built, whatever date its process has.
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
 - **Seen and not changed:** `take` marks an entry as used by the clock of the process, so with a wrong clock the order in which old entries go can be another. No build is wrong by that.
 - **Next:** review. Lands after the 14.
+
+### 2026-12-30T01:10Z · obj-O1-rev-430 · review → done (head d87ad641b)
+- **Did:** read both commits and approved them. Criteria 1 and 2 ticked by me, the first on my runs, the second on the author's.
+- **Acceptance:** criteria 1 and 2 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **The two questions of the author:** (1) The time of the new folder is a fair "now": it changes only when an entry is made directly in it, which happens at the start of the copy, and the times that are set on the copied files do not touch it. It is at worst as old as this copy, so less is removed, never more, and the run's own folder has the age 0. (2) A half-written build is not taken: the list has the hashes of the bytes that were written, the folder gets the name of the key only by the rename, and `take` hashes what it copies and compares the whole list, so a missing, an extra or a changed file is a miss.
+- **Tree:** head d87ad641b, base 4b7b33ac6 (the join of the 14), which must land first.
+- **Probes, mutants:** none by me.
+- **Commands:** on d87ad641b `build-store.test.ts` and `walled-build.test.ts`, 50 tests, green under the right date and again with `scripts/lib/test-record-clock.mjs`. The static steps of the gate passed (partial run, exit 3).
+- **By the author, not repeated by me:** the new row is red with the old code; a file taken away during the copy.
+- **Not run by me:** whole suites.
+- **Limits:** `take` marks an entry as used by the clock of the process, so with a wrong clock another entry can go first. No build is wrong by that.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** d87ad641b, and a move of it whose range-diff shows only "=".
