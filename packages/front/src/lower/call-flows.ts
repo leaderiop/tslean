@@ -195,6 +195,9 @@ function reachesRecord(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>,
   }
 }
 
+/** A lost read of the parts of `whole` answers `whole` itself. That says nothing: met again, it would count as looked at, or as related. */
+const isPart = (walk: Walk, part: CheckerType, whole: CheckerType): boolean => walk.adapter.typeId(part) !== walk.adapter.typeId(whole)
+
 /** True when no declared record is reachable in a value of the checker type `type`: inert facts; a type the
  * mapper takes that reaches no record; a union or an intersection of such; an object type (not a mapped one,
  * whose template the checker does not expand) whose properties, index signatures and call signatures are all such.
@@ -207,8 +210,8 @@ function holdsNoRecord(walk: Walk, type: CheckerType, depth = 0, met: Set<number
   const mapped = walk.scratch.map(type, walk.at)
   if (mapped !== undefined) return !reachesRecord(mapped, decls(walk))
   const facts = walk.adapter.typeFacts(type)
-  if (facts.has("union")) return certain(() => walk.adapter.unionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1, met))
-  if (facts.has("intersection")) return certain(() => walk.adapter.intersectionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1, met))
+  if (facts.has("union")) return certain(() => walk.adapter.unionParts(type)).every((part) => isPart(walk, part, type) && holdsNoRecord(walk, part, depth + 1, met))
+  if (facts.has("intersection")) return certain(() => walk.adapter.intersectionParts(type)).every((part) => isPart(walk, part, type) && holdsNoRecord(walk, part, depth + 1, met))
   if (!facts.has("object") || facts.has("mapped")) return false
   const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol)))
   const indexed = certain(() => walk.adapter.indexInfos(type)).map((info) => info.value)
@@ -360,6 +363,7 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
 function unionRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   if (!walk.adapter.typeFacts(param).has("union")) return NOT_APPLICABLE
   const parts = certain(() => walk.adapter.unionParts(param))
+  if (!parts.every((part) => isPart(walk, part, param))) return residualOf(walk, param)
   let flow: Settled | undefined
   let residual: Settled | undefined
   for (const constituent of argumentConstituents(walk, site)) {
@@ -405,6 +409,7 @@ function intersectionRule(walk: Walk, site: Site, param: CheckerType, depth: num
   if (!walk.adapter.typeFacts(param).has("intersection")) return NOT_APPLICABLE
   let residual: Settled | undefined
   for (const part of certain(() => walk.adapter.intersectionParts(param))) {
+    if (!isPart(walk, part, param)) return residualOf(walk, param)
     const verdict = relate(walk, site, part, depth + 1)
     if (verdict.k === "flow") return verdict
     if (verdict.k === "residual") residual = heavier(residual, verdict)
@@ -462,7 +467,7 @@ function elementSource(walk: Walk, source: CheckerType | undefined): CheckerType
 function characterSource(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
   if (source === undefined) return undefined
   const facts = walk.adapter.typeFacts(source)
-  if (facts.has("union")) return characterSource(walk, certain(() => walk.adapter.unionParts(source))[0])
+  if (facts.has("union")) return characterSource(walk, certain(() => walk.adapter.unionParts(source)).find((part) => isPart(walk, part, source)))
   return returnTypeOf(walk, memberSource(walk, source, "charAt"))
 }
 
@@ -877,9 +882,10 @@ function relateUnmappedPair(walk: Walk, arg: CheckerType, declared: CheckerType,
     return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
   }
   if (walk.substitution === undefined && walk.adapter.typeId(arg) === walk.adapter.typeId(param)) return related("R1")
-  if (walk.adapter.typeFacts(arg).has("union")) return firstOf(certain(() => walk.adapter.unionParts(arg)).map((part) => relateUnmapped(walk, part, param, depth + 1)), "R2")
+  if (walk.adapter.typeFacts(arg).has("union")) return firstOf(certain(() => walk.adapter.unionParts(arg)).map((part) => (isPart(walk, part, arg) ? relateUnmapped(walk, part, param, depth + 1) : residualOf(walk, param))), "R2")
   if (walk.adapter.typeFacts(param).has("union")) {
     const parts = certain(() => walk.adapter.unionParts(param))
+    if (!parts.every((part) => isPart(walk, part, param))) return residualOf(walk, param)
     const assignable = parts.filter((part) => certain(() => walk.adapter.isAssignable(arg, standsFor(walk, part))) !== false)
     const verdicts = (assignable.length > 0 ? assignable : parts).map((part) => relateUnmapped(walk, arg, part, depth + 1))
     const says = (part: CheckerType, verdict: Settled | undefined): boolean =>

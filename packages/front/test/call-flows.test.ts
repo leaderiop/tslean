@@ -37,7 +37,7 @@ interface Fixture {
   /** The first call or `new` below the declaration `name` of input.ts. */
   readonly callOf: (name: string) => Node
   /** The relation of argument `index` of the first call below `name` to the parameter type of its resolved signature. */
-  readonly relationOf: (name: string, index?: number, argMapped?: TsirType) => Relation
+  readonly relationOf: (name: string, index?: number, argMapped?: TsirType, reads?: Partial<LowerContext["adapter"]>) => Relation
 }
 
 afterAll(closeKeptChecker)
@@ -79,7 +79,7 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         if (call === undefined) throw new Error(`no call in ${name}`)
         return call
       }
-      const relationOf = (name: string, index = 0, supplied?: TsirType): Relation => {
+      const relationOf = (name: string, index = 0, supplied?: TsirType, reads: Partial<LowerContext["adapter"]> = {}): Relation => {
         const call = callOf(name)
         const argument = (call as unknown as { arguments: readonly Node[] }).arguments[index] as Node
         const signature = adapter.resolvedSignature(call)
@@ -89,7 +89,7 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
           if (arg === undefined || param === undefined) throw new Error(`${name}: argument ${index + 1} has no checker type`)
           // An argument the mapper does not map is related by its checker type (T-FLOW-33): `argMapped` is then undefined.
           const argMapped = supplied ?? scratch.map(arg, argument)
-          return relateArgument(adapter, types, scratch, arg, argMapped, param, argument)
+          return relateArgument({ ...adapter, ...reads }, types, scratch, arg, argMapped, param, argument)
         })
       }
       return use({ ctx, callOf, relationOf })
@@ -1196,6 +1196,32 @@ describe("an argument the mapper does not map is related by its checker type, no
       expect(found?.code).toBe("TSL-E305")
       expect(found?.message).toContain("the parameter type `Readonly<Record<number, Len>>` of takesLenRecord (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1")
       expect(lost(Object.values({ a: { length: 1 }, extra: [1, 2] })), "Node: the callee reads `extra` as a Len").toBe(true)
+    })
+  })
+
+  it("a lost read of the parts of a union or an intersection relates nothing that was not related (T-P6-663)", async () => {
+    await callFlowsFixture(({ relationOf, ctx }) => {
+      const names = [...ctx.sf.text.matchAll(/^export (?:const|function) (\w+)/gm)].map((match) => match[1]!)
+      const whole = (type: Parameters<LowerContext["adapter"]["unionParts"]>[0]) => [type]
+      const wrong: string[] = []
+      const met = { unionParts: 0, intersectionParts: 0 }
+      for (const name of names) {
+        let relation: Relation
+        try {
+          relation = relationOf(name)
+        } catch {
+          continue // no call with an argument
+        }
+        if (relation.k === "related") continue
+        for (const read of ["unionParts", "intersectionParts"] as const) {
+          let asked = false
+          const lost = relationOf(name, 0, undefined, { [read]: (type: Parameters<typeof whole>[0]) => ((asked = true), whole(type)) })
+          if (asked) met[read] += 1
+          if (lost.k === "related") wrong.push(`${name}: ${read}, ${lost.rule}`)
+        }
+      }
+      expect(wrong).toEqual([])
+      expect(Math.min(met.unionParts, met.intersectionParts), JSON.stringify(met)).toBeGreaterThan(2)
     })
   })
 
