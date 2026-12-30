@@ -3,7 +3,7 @@ id: T-P6-626
 title: "The DRT report names the files that Node runs as ES modules though the project says CommonJS"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-29T23:16Z
 size: S
@@ -90,3 +90,16 @@ To run the file in the other form: T-P6-627.
 - a copy of the reviewer's programs: main, esm, esm2, esm3 and tla are named, cjs, none, viareq and d are not
 - planted mistakes in the repair: 16. 15 killed (4 after new rows). `decode` lives: Node gives the source as a text or a Buffer, and only the hook of somebody else gives other bytes.
 - The seven files of `packages/drt`, the goldens and the recordings were not run again after the repair. **Whole suites: in the gate.**
+
+### 2026-12-30T01:05Z · obj-O1-rev-430 · review → done (head ed8e1c8e9)
+- **Did:** read the whole change; sent the first head back, because files that `require` runs as ES modules were not named; read the repair and approved it. The row in `KEEP_FRONT` is right: the subject of that test is the way of `notEs` out of the front end.
+- **Acceptance:** criteria 1 to 3 hold. `pnpm check` stays unticked. Whole suites: in the gate.
+- **Tree:** head ed8e1c8e9, base 7db2d8c4a (the repair of T-P6-653), which must land first.
+- **Probes:** a copy of the rule (`formOf`) against what Node 26.13.0 really does, on 148 loads: 37 texts, each as `.ts` and `.js`, by `require` and by `import` (byte order mark, `#!`, top-level `await`, `return`, `with`, own declarations of `module`, `exports`, `require`, `__filename`, `export` in a comment, type-only imports, syntax errors). Wherever Node ran the file, the rule says the form in which it ran. The 34 others were run in no form; the rule names some of them, which only adds a sentence.
+- **Mutants:** none by me on this head.
+- **Commands:** on ed8e1c8e9 ten files, `module-form`, `drt-module-form`, `tsrunner`, `worker-isolation`, `program-config`, `same-node-guard`, `source-rows-guard`, `builtin-facts-guard`, `import-layers-translate`, `translate-front-free-guard`: 376 tests, green. `gen-tsir-goldens --check`: 54 goldens byte-identical. The static steps of the gate passed (partial run, exit 3).
+- **By the author, not repeated by me:** 19 and 16 planted mistakes; the one that lives, `decode`, needs a hook of somebody else that gives other bytes than a Buffer. `record-tsir --check` and the other DRT files, on the head before the repair.
+- **Not run by me:** whole suites; a real Node before 22.15.
+- **Limits:** the branch for a Node without `registerHooks` is tested only with the hook taken away. A manifest from before this task names no such file.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** ed8e1c8e9, and a move of it whose range-diff shows only "=".
