@@ -635,6 +635,7 @@ describe("a read through an object that can inherit from a changed built-in obje
     ["the global object, asked for its type", "const made: any = typeof globalThis"],
     ["the type of the global object", "type G = typeof globalThis; const made: any = ((g?: G): number => 1)()"],
     ["a constant of the program called `self`", "const self = { n: 1 }; const made: any = [self].length"],
+    ["a field of the program called `self`", "const o = { self: { n: 1 } }; const made: any = [o.self].length"],
     ["the global object in the name of an import", "import M = globalThis.Math; const made: any = M.abs(1)"],
     ["`Object.create` of the global object, with nothing for a base", "const made: any = Object.keys(globalThis.Object.create(null)).length"],
     ["another member of a `constructor` under a type of the program", "const o: { constructor: { name: string } } = {} as any; const made: any = o.constructor.name.length"],
