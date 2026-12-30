@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "vitest.config.ts"
   - "scripts/gate.mjs"
   - "tests/gate-again.test.ts"
 kpis: []
