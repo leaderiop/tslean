@@ -3,7 +3,7 @@ id: T-P6-556
 title: "The search for the ways of an object out of the program names a way too many where objects lie in each other in a ring"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T23:45Z
 size: S
@@ -59,3 +59,10 @@ Twelve programs of such shapes were tried by hand. Every one is refused before t
 ### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
 - Head: b21b3c7ac on T-P6-311's 8e5efdac6. The range-diff has only "=".
 - **Checks at b21b3c7ac**: goldens and 560 recordings are what the front end gives; 704 tests of `object-names`, `front-hygiene` and `long-programs` pass; the four cheap gates 0. Whole suites: in the gate.
+
+### 2026-12-30T16:27Z · obj-O1-rev-262 · review → done
+- **Did:** approved. I read the change before; since then only an import in a test stands in another place.
+- **Run by me on 3a7825b6b, the top of T-P6-311, 556, 679 and 682, for all four:** their eight touched test files, `recorded-tsir`, `record-tsir` and `recorded-tsir-shares`, 445 of 445; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
+- **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
+- **Valid for:** 838269f55, and a move of it whose range-diff shows only "=" outside of generated files.
