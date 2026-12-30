@@ -3,7 +3,7 @@ id: T-P6-668
 title: "The gate asks for a test in tests/ when the code of packages/ that it loads or reads changes"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-29T22:55Z
 size: M
@@ -71,3 +71,11 @@ A change of `packages/*/src` that breaks a test in `tests/` is red in the gate o
 - Deviations: none
 - Open: "first" does not hold in the daily check that runs without reuse. The wall time follows when the shared gate has ended.
 - Next: `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+
+### 2026-12-30T00:04Z · obj-O1-rev-262 · review → done
+- **Read:** 71428aca2, 1e2caa452 and the entry (ca14d3236).
+- **Found, and repaired in 1e2caa452:** a new file in a new folder, a new file that another test had opened by then, and a deleted file did not ask for the tests that list the folder. Before, 11 test files listed `packages/translate/test/fixtures` and a new folder there asked for 2.
+- **Tried by me on 1e2caa452** with the records of this machine, for a new file and a new folder in `packages/translate/test/fixtures`, `packages/front/src` and `packages/translate/test`: no test file that lists the folder is missed. That run used `foldersOf` and `readersOf`; `changedFolders` is read, and has a row with a real repository.
+- **Limits that stand:** a test file is found by its last run on record, so a read that this run did not make is not known; the 11 files with declared reads are red only on main, and the gate names them.
+- **Ran by me on ca14d3236:** `static-steps`, `guards` (489), `source-readers` (315), `source-rows` (74), green. The mutants (31 of 31) and the 34 test files are the author's runs.
+- Whole suites: in the gate.
