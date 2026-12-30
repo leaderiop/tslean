@@ -11,7 +11,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
 import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, scalarTerm, scalarTerm as bool, stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, scalarTerm, scalarTerm as bool, stringTerm as str } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)

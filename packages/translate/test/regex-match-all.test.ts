@@ -6,7 +6,8 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { endGuard, ENDS, scalarTerm as expected, stringTerm as units, thrownTest } from "./support/value-printer.ts"
+import { scalarTerm as expected, stringTerm as units } from "./support/scalar-terms.ts"
+import { endGuard, ENDS, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

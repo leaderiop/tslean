@@ -11,7 +11,8 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, numberTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
+import { ENDS, endGuard, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

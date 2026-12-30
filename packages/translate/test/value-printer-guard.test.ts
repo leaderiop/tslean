@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest"
 const DIR = import.meta.dirname
 /** Its name is no literal here: the types of `vitest/node` bring those of Node, and `packages` has its own. */
 const { parseAst } = (await import("vitest/node" as string)) as { readonly parseAst: (source: string, options: { readonly lang: "ts"; readonly sourceType: "module" }) => unknown }
-/** The printer, and the two tests about it. */
-const OWN = ["support/value-printer.ts", "value-printer.test.ts", "value-printer-guard.test.ts"]
+/** The printer with its small terms, and the two tests about it. */
+const OWN = ["support/value-printer.ts", "support/scalar-terms.ts", "value-printer.test.ts", "value-printer-guard.test.ts"]
 
 /** What a printer writes: a Lean number or string out of a value, a word for a nil or a number that is no integer, or a pattern
  * that takes every failure for one. A word in a table (`lean: "none"` beside `js: null`) is left out on purpose: a person wrote
@@ -158,6 +158,18 @@ const standInRows = (name: string, source: string): readonly string[] => {
 describe("no test of the translator writes a printer of its own (T-P6-427)", () => {
   it("only the listed files have one, and each of them has", () => {
     expect(wrong(new Map(FILES.map((name) => [name, readFileSync(join(DIR, name), "utf8")])), HAND_WRITTEN)).toEqual([])
+  })
+
+  it("the small terms read the translator's writer of a number and nothing else, and the printer does not hand them on: a test that takes them alone does not depend on it (T-P6-745)", () => {
+    const [small, printer] = ["scalar-terms", "value-printer"].map((name) => readFileSync(join(DIR, `support/${name}.ts`), "utf8"))
+    const loads = (source: string): readonly string[] => source.split("\n").filter((line) => /^\s*(?:import|export)\b.*\bfrom\b|\bimport\s*[("]|\brequire\(/.test(line))
+    expect(loads(small!)).toEqual(['import { leanNumLiteral } from "../../src/print.ts"'])
+    expect(loads(printer!)).toContainEqual(expect.stringContaining("./scalar-terms.ts"))
+    const terms = [...small!.matchAll(/^export (?:const|function|class) (\w+)/gm)].map(([, name]) => name!)
+    expect(terms).toContain("numberTerm")
+    const handedOn = [...printer!.matchAll(/^export (?:(?:const|function|class) (\w+)|(?:type )?\{([^}]*)\}|\*)/gm)].flatMap(([whole, name, list]) => name ?? list?.split(/[,\s]+/) ?? whole)
+    expect(handedOn).toContain("valuePrinter")
+    expect(handedOn.filter((name) => terms.includes(name) || name.endsWith("*"))).toEqual([])
   })
 
   it("no file writes a value of Node as what is left over (T-P6-503)", () => {

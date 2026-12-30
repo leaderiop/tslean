@@ -9,7 +9,8 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str, ENDS, endGuard } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/scalar-terms.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)

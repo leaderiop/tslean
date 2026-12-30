@@ -9,7 +9,7 @@ import { TranslatorRefusal } from "../src/refusal.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { numberTerm as num } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 const codec = valueCodec(typeTable([]))

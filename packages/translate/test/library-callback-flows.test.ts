@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/scalar-terms.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 

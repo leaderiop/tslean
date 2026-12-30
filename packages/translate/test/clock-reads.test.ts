@@ -13,7 +13,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { numberTerm as num } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

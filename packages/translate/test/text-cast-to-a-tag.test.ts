@@ -7,7 +7,7 @@ import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { scalarTerm as term } from "./support/value-printer.ts"
+import { scalarTerm as term } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

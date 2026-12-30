@@ -9,7 +9,7 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import type { Key } from "./fixtures/array-to-sorted/alias.ts"
 import * as js from "./fixtures/array-to-sorted/input.ts"
 import { moduleOf } from "./support/translate-one.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/scalar-terms.ts"
 import { below } from "../../../tests/support/random.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)

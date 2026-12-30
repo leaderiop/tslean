@@ -14,7 +14,8 @@ import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { type Given, type Recorded, type Rows, askedOf, callerOf, givenOf, outcomeOf, threwTest } from "./throw-free-given.ts"
 import { resultsOf } from "./throw-free-results.ts"
-import { LATER, NotOfItsType, scalarTerm, valuePrinter } from "./value-printer.ts"
+import { NotOfItsType, scalarTerm } from "./scalar-terms.ts"
+import { LATER, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
 const ANY_STOP = ["unsafeNumber", "nonIntegral", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")

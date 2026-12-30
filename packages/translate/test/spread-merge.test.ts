@@ -4,7 +4,7 @@ import { translate } from "../src/translation.ts"
 import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { lean, moduleText, renderRun } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
-import { numberTerm as N, optionTerm } from "./support/value-printer.ts"
+import { numberTerm as N, optionTerm } from "./support/scalar-terms.ts"
 
 /** `spreadMerge` (CCR-EL-142): several sources, later wins per key, an optional
  * key of a spread source falls through when absent, an explicit property

@@ -9,7 +9,8 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { RANDOM_PRELUDE, randomFunctions } from "./support/random-recursion.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
+import { resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-P6-358: what `monotone.ts` accepts is what Lean accepts, on random recursive functions that hold themselves in a variable. In both
  * directions: every function that is emitted is defined by the real Lean compiler and answers as Node does, and Lean rejects every

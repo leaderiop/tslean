@@ -11,7 +11,8 @@ import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, endGuard, inWords, leanTerm, numberTerm, resultGuard, stringTerm, throwGuard } from "./support/value-printer.ts"
+import { inWords, numberTerm, stringTerm } from "./support/scalar-terms.ts"
+import { ENDS, endGuard, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

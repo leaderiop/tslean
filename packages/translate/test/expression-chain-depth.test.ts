@@ -11,7 +11,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { BOOL, C, COUNTER, NUM, REL, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, ret, strictEq, when } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, scalarTerm, thrownTest } from "./support/value-printer.ts"
+import { numberTerm, scalarTerm } from "./support/scalar-terms.ts"
+import { ENDS, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

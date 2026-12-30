@@ -9,7 +9,8 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
-import { ENDS, endGuard, inWords, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
+import { inWords } from "./support/scalar-terms.ts"
+import { ENDS, endGuard, leanTerm, resultGuard, throwGuard } from "./support/value-printer.ts"
 
 /** T-BLT-12: a method call on the value of an optional chain (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`)
  * is the plain call mapped over the chain's `Option`, inside the `some` branch: the arguments are evaluated only when

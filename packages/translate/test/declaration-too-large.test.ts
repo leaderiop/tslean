@@ -8,7 +8,7 @@ import type { Translation } from "../src/translation.ts"
 import { REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

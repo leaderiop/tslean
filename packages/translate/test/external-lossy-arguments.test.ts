@@ -11,7 +11,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { checkedOperands } from "../src/external-operands.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { numberTerm, optionTerm, stringTerm } from "./support/value-printer.ts"
+import { numberTerm, optionTerm, stringTerm } from "./support/scalar-terms.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands, and an encoding drops details
  * the member may read (which fraction, the key order of an object, what a callback does outside the

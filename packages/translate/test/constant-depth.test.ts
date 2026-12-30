@@ -6,7 +6,7 @@ import { add, arrayOf, arrayT, call, cond, constOf, field, fnOf, lambda, libCall
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { translatedOnOneMegabyte } from "./support/translate-worker.ts"
 import { moduleOf } from "./support/translate-one.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 /** T-P6-435: the value of a constant that goes through many calls. Only the budget of the kernel's depth (`DEPTH_BUDGET`) says how many, never the
  * stack of the translator: the last constant below the budget is emitted and Lean proves it, and the first one past it is refused at its name. */

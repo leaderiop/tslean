@@ -13,7 +13,8 @@ import * as input from "./fixtures/shared-types/input.ts"
 import { HEADER, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
-import { ENDS, NotOfItsType, endGuard, leanTerm, numberTerm, resultGuard } from "./support/value-printer.ts"
+import { NotOfItsType, numberTerm } from "./support/scalar-terms.ts"
+import { ENDS, endGuard, leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

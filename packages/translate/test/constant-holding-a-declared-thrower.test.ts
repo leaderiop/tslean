@@ -8,7 +8,8 @@ import { C, FN, NUM, REL, SPAN, TYPES, assign, at, call, cn, e, fn, lit, num, ob
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { moduleOf } from "./support/translate-one.ts"
-import { numberTerm, throwGuard, valueGuard } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
+import { throwGuard, valueGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

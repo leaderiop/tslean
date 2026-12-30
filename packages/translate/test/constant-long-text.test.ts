@@ -16,7 +16,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { expectRejected } from "./support/rejected.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { scalarTerm } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/scalar-terms.ts"
 import { below } from "../../../tests/support/random.ts"
 
 const recorded = recordings(import.meta.url)

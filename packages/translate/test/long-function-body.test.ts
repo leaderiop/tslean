@@ -8,7 +8,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as intTerm } from "./support/value-printer.ts"
+import { numberTerm as intTerm } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

@@ -11,7 +11,8 @@ import { mentionsRegExp } from "../src/regex-term.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm as units, valuePrinter } from "./support/value-printer.ts"
+import { stringTerm as units } from "./support/scalar-terms.ts"
+import { valuePrinter } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

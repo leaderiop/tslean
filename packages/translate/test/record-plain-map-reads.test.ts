@@ -9,7 +9,7 @@ import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
-import { numberTerm as num } from "./support/value-printer.ts"
+import { numberTerm as num } from "./support/scalar-terms.ts"
 
 /** T-CHK-25 (C09.24, CCR-EL-239): a rest parameter is an ordinary LIST parameter of the Lean function, flagged `rest` in TSIR, so a call packs
  * its trailing arguments into one list (`sum(a, b, c)` is `sum [a, b, c]`, `sum()` is `sum []`, `sum(...ys)` is `sum ys`, `sum(a, ...ys)` is

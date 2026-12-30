@@ -11,7 +11,8 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, inWords, numberTerm, optionTerm, scalarTerm, thrownTest } from "./support/value-printer.ts"
+import { inWords, numberTerm, optionTerm, scalarTerm } from "./support/scalar-terms.ts"
+import { ENDS, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)

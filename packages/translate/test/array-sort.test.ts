@@ -5,7 +5,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-sort/input.ts"
-import { numberTerm as num, stringTerm as str } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm as str } from "./support/scalar-terms.ts"
 import { below } from "../../../tests/support/random.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)

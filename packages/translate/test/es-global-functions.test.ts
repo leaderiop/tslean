@@ -11,7 +11,7 @@ import type { Translation } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm, stringTerm as units } from "./support/value-printer.ts"
+import { numberTerm, stringTerm as units } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

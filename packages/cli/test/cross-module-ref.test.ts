@@ -10,7 +10,8 @@ import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 import type { ProjectLayout } from "../src/pipeline/layout.ts"
 import { indexMaps, locateLean } from "../src/pipeline/locate.ts"
 import { expectRejected } from "../../translate/test/support/rejected.ts"
-import { ENDS, numberTerm, thrownTest } from "../../translate/test/support/value-printer.ts"
+import { numberTerm } from "../../translate/test/support/scalar-terms.ts"
+import { ENDS, thrownTest } from "../../translate/test/support/value-printer.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one

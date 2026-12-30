@@ -4,7 +4,7 @@ import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 /** T-BUG-04 (B4): a callee that is a LOCAL (`l:k`, a parameter or a lambda
  * bound in the body) is never a module declaration, whatever the module

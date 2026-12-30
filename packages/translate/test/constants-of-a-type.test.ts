@@ -8,7 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
-import { scalarTerm } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/scalar-terms.ts"
 
 /** T-P6-279: a required property whose type is one string or one boolean is a constant of the type, and no field of its record. Every
  * use of the record says it: in a module with no union, beside a file with one that nothing imports, with two constants, and in the

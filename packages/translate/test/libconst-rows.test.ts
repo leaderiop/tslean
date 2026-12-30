@@ -3,7 +3,7 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinConstants } from "@ts-lean/tsir/builtins"
 import { lean } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
 

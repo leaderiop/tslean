@@ -6,7 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { scalarTerm as text } from "./support/value-printer.ts"
+import { scalarTerm as text } from "./support/scalar-terms.ts"
 
 /** T-P6-337: a record whose tag may be absent was the variant of a union, so `x._tag ?? "none"` was `"A"` in Lean where Node gives `"none"`;
  * and a variant converted to a record whose tag may be absent, or is a text or a nil, was given `none` for the tag it has. Each function of

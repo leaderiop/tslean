@@ -7,7 +7,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../src/translation.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 /** T-P6-425: every way found to bring a value that is `undefined` to a place whose type says `null`, or the reverse, each asked every
  * question a program can ask of an absence. A program is refused, or Lean gives Node's value (or says that the model has none). The

@@ -9,7 +9,7 @@ import { translate } from "../src/translation.ts"
 import { AT, NUM, STR, arrayOf, at, constOf, fails, field, global, index, libCall, lit, objectOf, option, outcome, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { stringTerm } from "./support/value-printer.ts"
+import { stringTerm } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

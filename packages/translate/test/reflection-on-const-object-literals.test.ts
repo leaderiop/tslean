@@ -9,7 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { scalarTerm } from "./support/value-printer.ts"
+import { scalarTerm } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

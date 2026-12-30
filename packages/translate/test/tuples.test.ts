@@ -10,7 +10,8 @@ import { REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import * as js from "./fixtures/tuples/input.ts"
-import { leanTerm, numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 /** T-CHK-06 / T-P0-67: a fixed tuple is the right-nested product `A × B × C` in Lean and an array in JavaScript, so
  * every position where a tuple-typed value reaches the translator is either MODELLED (the emitted Lean elaborates and

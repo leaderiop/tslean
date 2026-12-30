@@ -5,7 +5,8 @@ import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { endGuard, ENDS, numberTerm as num, scalarTerm as bool, stringTerm as str, thrownTest } from "./support/value-printer.ts"
+import { numberTerm as num, scalarTerm as bool, stringTerm as str } from "./support/scalar-terms.ts"
+import { endGuard, ENDS, thrownTest } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

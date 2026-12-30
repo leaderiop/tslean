@@ -5,7 +5,8 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
-import { endGuard, ENDS, inWords, LATER, NotOfItsType, numberTerm, pairTerm, PIECE, scalarTerm, stringTerm, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { inWords, NotOfItsType, numberTerm, pairTerm, scalarTerm, stringTerm } from "./support/scalar-terms.ts"
+import { endGuard, ENDS, LATER, PIECE, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of

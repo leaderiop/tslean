@@ -8,7 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { DIR, EXTRACTED, REL } from "./support/builder-frames.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { numberTerm as num, stringTerm } from "./support/value-printer.ts"
+import { numberTerm as num, stringTerm } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 

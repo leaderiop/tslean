@@ -5,7 +5,8 @@ import { indexProgram } from "../src/program.ts"
 import * as input from "./fixtures/record-narrowing-once/input.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { NotOfItsType, leanTerm } from "./support/value-printer.ts"
+import { NotOfItsType } from "./support/scalar-terms.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

@@ -13,7 +13,8 @@ import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
-import { NotOfItsType, leanTerm } from "./support/value-printer.ts"
+import { NotOfItsType } from "./support/scalar-terms.ts"
+import { leanTerm } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 

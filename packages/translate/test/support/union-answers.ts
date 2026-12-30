@@ -5,7 +5,8 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../../src/translation.ts"
 import { HEADER, derivingInstance, lean } from "./lean-probe.ts"
 import type { UnionProgram, UnionRun } from "./random-unions.ts"
-import { NotOfItsType, valuePrinter } from "./value-printer.ts"
+import { NotOfItsType } from "./scalar-terms.ts"
+import { valuePrinter } from "./value-printer.ts"
 
 /** What Node and Lean answer for the functions without parameters of some modules (T-P6-572). */
 

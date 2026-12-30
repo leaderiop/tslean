@@ -12,7 +12,8 @@ import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, 
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { ENDS, numberTerm, optionTerm, scalarTerm, stringTerm, thrownTest } from "./support/value-printer.ts"
+import { numberTerm, optionTerm, scalarTerm, stringTerm } from "./support/scalar-terms.ts"
+import { ENDS, thrownTest } from "./support/value-printer.ts"
 import { defectMet } from "./support/no-defects.ts"
 
 const recorded = recordings(import.meta.url)
