@@ -3,7 +3,7 @@ id: T-P6-644
 title: "`drt` reports the `SyntaxError` that `JSON.parse` throws out of a function as a confirmed difference, and only its message is not modelled"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T01:01Z
 size: S
@@ -87,3 +87,12 @@ The model is right in what it states: `parse` throws where the text is no JSON. 
 - Deviations: (1) A write of a parameter cannot be shown with a whole program: the front end refuses it (`TSL-E313`). The post-state has rows with made-up answers in `error-throws.test.ts`; the whole program shows an argument that Node writes and the model does not (`shape`).
 - Open: could a wrong translation hide here? With the text it could: a program that throws `"SyntaxError"` and one that lets the error out looked the same to Lean. Now only `parse` and `parseAs` give this value. What stays unseen: a Lean that says "no JSON" at another text than Node's error came from, when both throw at that input. No other form throws an error without its message: `JSON.parse` is the only form with `throws` in the table of the built-ins, and `reduce` without a first value is not emitted.
 - Next: another form of the library that throws an engine error takes the same shape with its own name, and needs no change in `drt`.
+
+### 2026-12-30T02:09Z · obj-O1-rev-262 · review → done (head c19e47365)
+- **Read**: the whole change on 3494bc609.
+- **Does the new reason hide a difference?** None found. About 70 small functions of mine, with `JSON.parse` in and out of a `try`:
+  - Every one that reads, returns, stores, compares or rethrows the caught error is refused (`TSL-E100`, `E101`, `E213`, `E303`, `E407`), so the value cannot reach a program. A second kind of throw beside the parse is refused too (`E240`, `E205`), and so is a throw of an object that resembles the value (`E116`).
+  - 10 accepted functions that let the error out (two or more parses, a parse in a callback, a loop or an inner function, a method on the parsed value), 60 cases each, compared with Node through real Lean: no difference reported, and each case with the reason `error-message` in no count of agreement.
+- **By reading**: a thrown constructor or name that differs, a value on one side and a differing post-state are judged before the new reason. An Effect defect goes through the same rule.
+- **Limit**, as the entry above says: when both sides throw at one input, a Lean that failed at another text than Node is not seen.
+- **Checks by me**: `static-steps`, `guards`, `source-readers`, `source-rows` green on c19e47365. No mutant by me; the author's 7 of 7 are not run again. Whole suites: in the gate.
