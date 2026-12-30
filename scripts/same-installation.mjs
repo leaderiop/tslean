@@ -3,6 +3,7 @@
  * Are the packages of this worktree those that an installation from nothing gives? (T-P6-729)
  *
  *   node scripts/same-installation.mjs
+ *   node scripts/same-installation.mjs --just-installed     for whoever has just installed: are they those of the lock file?
  *
  * `pnpm install` over an older installation leaves packages behind that no lock file asks for, and says "Already up to date". The content of
  * `node_modules` is a part of the key of every record (`installedPackages` in scripts/lib/record-key.mjs), so such a worktree uses no record of
@@ -12,7 +13,7 @@
  * made from nothing, and not what most have: of 157 worktrees 30 shared the old packages of main's check (2026-12-30), and all 85 fresh ones were equal.
  *
  * Exit 0: nothing is known against these packages, or what is known stands on standard error. Exit 3: they are old, and a gate or main's check
- * stops; the reason is on standard output. `withoutTools` in scripts/lib/required-tools.mjs asks this for every command that uses the records.
+ * stops; the reason is on standard output. With `--just-installed` every doubt is exit 3 (T-P6-738). `withoutTools` in scripts/lib/required-tools.mjs asks this for every command that uses the records.
  */
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -60,8 +61,8 @@ export function compare(own, others) {
   return { old, why }
 }
 
-/** Notes the packages of `root` in `directory` and compares them with the notes of the other worktrees. */
-export function judge(root, directory, now = Date.now()) {
+/** Notes the packages of `root` in `directory` and compares them with the notes of the other worktrees, those that `counts` takes. */
+export function judge(root, directory, now = Date.now(), counts = () => true) {
   const own = { root, packages: installedPackages(root), fresh: isFresh(root) }
   const place = path.join(directory, sources(root))
   const mine = `${sha256(root).slice(0, 16)}.json`
@@ -71,7 +72,7 @@ export function judge(root, directory, now = Date.now()) {
   renameSync(draft, path.join(place, mine))
   for (const name of readdirSync(directory)) if (name !== path.basename(place) && now - statSync(path.join(directory, name)).mtimeMs > KEPT_MS) rmSync(path.join(directory, name), { recursive: true, force: true })
   const others = readdirSync(place).filter((name) => name.endsWith(".json") && name !== mine).sort().map((name) => JSON.parse(readFileSync(path.join(place, name), "utf8")))
-  return compare(own, others)
+  return compare(own, others.filter(counts))
 }
 
 /** Has this worktree packages of its own? A linked `node_modules` is that of another one. */
@@ -83,9 +84,21 @@ export function ending(found, stops) {
   return found.old && stops ? { code: 3, out: `${found.why}\n`, err: "" } : { code: 0, out: "", err: `same-installation: LOOK: ${found.why}\n` }
 }
 
+/** The answer to `--just-installed`: whoever has installed from nothing stops for every doubt, also when no other worktree has the same lock file. */
+export function justInstalled(root, directory) {
+  if (!hasPackages(root)) return "no packages are installed"
+  if (!isFresh(root)) return "the installed packages are not those of pnpm-lock.yaml, or their installation from nothing took more than 5 minutes"
+  return directory === null ? null : (judge(root, directory, Date.now(), ({ fresh }) => fresh)?.why ?? null)
+}
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const root = realpathSync(process.cwd())
   const directory = recordDirectoryOf("installations")
+  const doubt = process.argv.includes("--just-installed") ? justInstalled(root, directory) : null
+  if (doubt !== null) {
+    console.log(`same-installation: ${doubt}`)
+    process.exit(3)
+  }
   const found = directory === null || !hasPackages(root) ? null : judge(root, directory)
   const { code, out, err } = ending(found, found !== null && mayGoFirst())
   process.stdout.write(out)

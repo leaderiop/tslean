@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, stat
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { compare, ending, isFresh, judge } from "../scripts/same-installation.mjs"
+import { compare, ending, isFresh, judge, justInstalled } from "../scripts/same-installation.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-729: main's check had old packages for a day, and no record of another worktree counted there. */
@@ -101,8 +101,23 @@ describe("the installed packages against those of a fresh installation", () => {
     expect(ending(null, true)).toEqual({ code: 0, out: "", err: "" })
   })
 
+  it("whoever has just installed stops for every doubt, and old packages elsewhere are none (T-P6-738)", () => {
+    const place = notes()
+    asked(tree({ names: ["a", "old"], over: true }), place)
+    expect(justInstalled(tree(), place)).toBeNull()
+    expect(justInstalled(tree({ over: true }), place)).toMatch(/not those of pnpm-lock.yaml/)
+    expect(justInstalled(tree({ names: ["a", "b"] }), place)).toMatch(/both were installed from nothing/)
+    const none = tree()
+    rmSync(path.join(none, "node_modules"), { recursive: true })
+    expect(justInstalled(none, place)).toMatch(/no packages are installed/)
+    expect(run(tree(), {}, "--just-installed")).toMatchObject({ code: 0, stdout: "" })
+    expect(run(none, {}, "--just-installed")).toMatchObject({ code: 3, stdout: "same-installation: no packages are installed\n" })
+  })
+
   const command = path.resolve("scripts/same-installation.mjs")
   const env = { PATH: process.env.PATH, XDG_CACHE_HOME: path.join(dir, "cache"), TSL_CHECK_PROFILE: "ci" }
+
+  const run = (cwd: string, more: Record<string, string>, ...args: string[]) => runCommand(process.execPath, [command, ...args], { cwd, env: { ...env, ...more } })
 
   it.each(["scripts/gate.mjs", "scripts/gate-together.mjs", "tslean-sentinel/sentinel.sh"])("below %s the command stops with the reason", (name) => {
     const file = path.join(dir, name)

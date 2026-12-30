@@ -280,12 +280,61 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(made.landed().at(-1)).toBe(trackers(A, C))
   })
 
-  it("a branch that changes the packages to install lands alone", () => {
-    const made = joint([{ ...a, commits: [{ "a/package.json": "{}" }] }, b])
-    const { status, out } = goOn(made, a, b)
-    expect(status).toBe(1)
-    expect(out).toMatch(new RegExp(`OUT +${A}[^\\n]*a/package\\.json: it lands alone`))
-    expect(made.landed().at(-1)).toBe(trackers(B))
+  // T-P6-738. A fake check is red, and notes it, when the packages here are not those of its tree.
+  describe("branches that change the packages to install", () => {
+    const FLAGS = "--offline --frozen-lockfile --ignore-scripts"
+    const locked = (files: Record<string, string> = {}): Branch => ({ task: B, commits: [{ "pnpm-lock.yaml": "2\n", ...files }] })
+    const installs = (lines: string[]): string[] => lines.filter((line) => /^(install|WRONG)/.test(line))
+
+    it("one of them is the lowest, and its packages are there before the first check; the next command installs nothing", () => {
+      const urgent: Branch = { ...a, priority: "critical-path" }
+      const made = joint([urgent, locked()])
+      const { status, out } = made.together(...all(urgent, locked()))
+      expect(out).toContain(`order: ${B} (changes the packages), ${A} (critical-path)`)
+      expect(status).toBe(0)
+      const ran = made.ran()
+      expect(ran[0]).toBe(`install 2 ${FLAGS}`)
+      expect(installs(ran)).toHaveLength(1)
+      expect(land(made, urgent, locked()).status).toBe(0)
+      expect(made.ran().filter((line) => /^(install|start)/.test(line))).toEqual([])
+      expect(made.landed().at(-1)).toBe(trackers(B, A))
+    })
+
+    it("a second one goes out, and so does one that stands on another branch", () => {
+      const second: Branch = { task: C, commits: [{ "a/package.json": "{}" }] }
+      const made = joint([locked(), second])
+      expect(goOn(made, locked(), second).out).toMatch(new RegExp(`OUT +${C}[^\\n]*a/package\\.json, and only the lowest branch may: ${B} is below it`))
+      expect(made.landed().at(-1)).toBe(trackers(B))
+      const above: Branch = { ...locked(), on: A }
+      const other = joint([a, above])
+      expect(goOn(other, a, above).out).toMatch(new RegExp(`OUT +${B}[^\\n]*pnpm-lock\\.yaml, and only the lowest branch may: ${A} is below it`))
+    })
+
+    it("each tree that the search for the branch at fault asks has its own packages, and so have the commands that write files", () => {
+      const guilty: Branch = { task: C, commits: [{ "a/bad": "1", "in/quiet": "1" }] }
+      const other: Branch = { task: A, commits: [{ "shared/one": "1" }] }
+      const low = locked({ "a/two": "1" })
+      const made = joint([low, guilty, other])
+      const { status, out } = land(made, low, guilty, other)
+      expect(status).toBe(1)
+      expect(out).toMatch(new RegExp(`OUT +${C} [^\\n]*a is red with it, also without the others`))
+      const ran = made.ran()
+      // Together, and then that branch alone on main, and back.
+      expect(installs(ran)).toEqual([`install 2 ${FLAGS}`, `install none ${FLAGS}`, `install 2 ${FLAGS}`])
+      expect(made.landed().at(-1)).toBe(trackers(B, A))
+    })
+
+    it.each([["no-store", /cannot be installed offline/], ["others-packages", /not what the lock file of this tree asks for/]])("%s: it stops before a check, and the next command installs again", (file, why) => {
+      const made = joint([locked()])
+      writeFileSync(path.join(made.dir, file), "")
+      const { status, out } = land(made, locked())
+      expect(out).toMatch(why)
+      expect(status).toBe(3)
+      expect(started(made.ran())).toEqual([])
+      rmSync(path.join(made.dir, file))
+      expect(land(made, locked()).status).toBe(0)
+      expect(installs(made.ran())).toEqual([`install 2 ${FLAGS}`])
+    })
   })
 
   it.each([true, false])("a repair that reaches main while the branches are judged waits for nobody, and what it affects is judged again; to land: %s", async (merge) => {

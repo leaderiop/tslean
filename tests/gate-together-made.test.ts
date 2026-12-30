@@ -218,23 +218,25 @@ describe("what a branch is refused for without a run is said first (T-P6-509)", 
     expect(existsSync(file)).toBe(false)
   })
 
-  it.each([
-    ["the packages that are installed", (made: Joint, state: string) => (put(made.joint, "node_modules/.pnpm/lock.yaml", state), {})],
-    ["a variable of ours", (_: Joint, state: string) => ({ TSL_MADE_WITH: state })],
-  ])("an answer is not that of the same tree with another state of what git does not hold: %s", (_title, set) => {
+  it("packages that somebody put here and that are not those of the tree are replaced before anything runs (T-P6-738)", () => {
+    const made = joint([asks])
+    put(made.joint, "node_modules/.pnpm/lock.yaml", "of another tree")
+    expect(made.together(...all(asks)).status).toBe(0)
+    expect(made.ran()[0]).toMatch(/^install none /)
+  })
+
+  it("an answer is not that of the same tree with another variable of ours", () => {
     const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }
     const made = joint([quiet])
-    writeFileSync(path.join(made.primary, ".git/info/exclude"), "node_modules/\n")
     made.commit(made.primary, {
-      "make.mjs": `import { existsSync, readFileSync, writeFileSync } from "node:fs"
-const lock = "node_modules/.pnpm/lock.yaml"
-const text = "sum " + (existsSync(lock) ? readFileSync(lock, "utf8") : process.env.TSL_MADE_WITH) + "\\n"
+      "make.mjs": `import { readFileSync, writeFileSync } from "node:fs"
+const text = "sum " + process.env.TSL_MADE_WITH + "\\n"
 if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
 writeFileSync("made/list", text)
 `,
     })
     const together = (state: string, ...flags: string[]) => {
-      const env = { ...process.env, GATE_NOTES: made.dir, ...set(made, state) }
+      const env = { ...process.env, GATE_NOTES: made.dir, TSL_MADE_WITH: state }
       return spawnSync("node", ["scripts/gate-together.mjs", ...flags, ...all(quiet)], { cwd: made.joint, encoding: "utf8", env, timeout: 60_000, killSignal: "SIGKILL" })
     }
     expect(together("old").status).toBe(0)
@@ -289,15 +291,20 @@ writeFileSync("made/list", text)
     expect(status).toBe(1)
   })
 
-  it("main changes the packages to install while the branches are judged: nothing is judged with the old ones", async () => {
+  it("main changes the packages to install while the branches are judged: they are installed, and it is judged again with them", async () => {
     const made = joint([a])
     put(made.dir, "hold-a", "")
     const child = made.startTogether("--merge", ...all(a))
     await until(() => runs(made).includes("start a"))
-    made.commit(made.primary, { "package.json": "{}" })
+    made.commit(made.primary, { "pnpm-lock.yaml": "1\n" })
     rmSync(path.join(made.dir, "hold-a"))
-    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(3)
-    expect(made.landed()).toEqual(["c"])
+    expect(await new Promise((resolve) => child.on("exit", resolve))).toBe(0)
+    const ran = runs(made).split("\n")
+    const at = ran.findIndex((line) => line.startsWith("install 1 "))
+    expect(ran.slice(0, at)).toContain("start a")
+    expect(ran.slice(at)).toContain("start a")
+    expect(ran.join("\n")).not.toContain("WRONG")
+    expect(made.landed().at(-1)).toMatch(/regenerate both trackers/)
   })
 
   it("the commits of a task that is not named, and not done, do not land under the name of the branch above them", () => {
@@ -384,13 +391,13 @@ writeFileSync("made/list", text)
     expect(readFileSync(file!, "utf8").split("\n").filter((line) => line.startsWith("  +"))).toHaveLength(25)
   })
 
-  it("the worktree is installed for an older main: refused before anything runs", () => {
+  it("the worktree is installed for an older main: the packages of now are installed before anything runs (T-P6-738)", () => {
     const made = joint([a])
-    made.commit(made.primary, { "package.json": "{}" })
-    const { status, out } = land(made, a)
-    expect(out).toContain("main has another package.json than this worktree is installed with")
-    expect(status).toBe(3)
-    expect(started(made.ran())).toEqual([])
+    made.commit(made.primary, { "pnpm-lock.yaml": "1\n" })
+    expect(land(made, a).status).toBe(0)
+    const ran = made.ran()
+    expect(ran[0]).toMatch(/^install 1 /)
+    expect(ran.filter((line) => /^(install|WRONG)/.test(line))).toHaveLength(1)
   })
 
   it("what is asked after the landing cannot run: the landing is reported all the same, with the way back and who went out", async () => {

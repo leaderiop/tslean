@@ -1,6 +1,6 @@
 /** The world of the tests of the gate: repositories of their own, with a table of fake checks (T-P6-385, T-P6-443). */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach } from "vitest"
@@ -29,12 +29,22 @@ export const put = (dir: string, file: string, text: string): void => {
  * `fills-<name>` holds an exit code: the check fills the folder (the file `full`) and ends with it. `edits-<name>` names a file of the worktree that it changes. `quick-<name>` lets it end at once. Only the rows that
  * look at the time put the file `slow` there, and `hold-<name>` keeps a check running: then `a` and `b` last, `a` leaves a child, and the build uses a second of the processor.
  * `after-<name>` keeps it until each file named there has its text (`after`): checks that have to overlap wait for each other, and never for a time. For the
- * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`.
+ * shared gate (T-P6-443) the content decides: a check is red where the file `<name>/bad` is, or `<name>/half` beside `shared/half`. In a tree with a lock file
+ * it is red with the packages of another tree, and notes that (T-P6-738).
  */
+const PACKAGES = `
+const lockOf = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "none")
+const wrongPackages = lockOf("pnpm-lock.yaml") !== lockOf("node_modules/.pnpm/lock.yaml")
+`
 const FAKE = `
 import { spawn } from "node:child_process"
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+${PACKAGES}
 const [name, ms] = process.argv.slice(2)
+if (wrongPackages) {
+  appendFileSync(process.env.GATE_NOTES + "/ran.txt", "WRONG PACKAGES " + name + "\\n")
+  process.exit(1)
+}
 const slow = existsSync(process.env.GATE_NOTES + "/slow")
 if (slow && name === "a") spawn(process.execPath, ["-e", "const wait = () => setTimeout(() => (fs.existsSync(process.env.GATE_NOTES + '/hold-a') ? wait() : fs.appendFileSync(process.env.GATE_NOTES + '/ran.txt', 'child of a\\\\n')), 500); wait()"], { stdio: "ignore" })
 appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start " + name + "\\n")
@@ -131,6 +141,8 @@ if (called && process.argv[2] === "--write") for (const dir of [".plan", ".tasks
 /** What a command writes: a line for each file of `in/` but `quiet`, and one that every change moves, as the digest of a report has. */
 const MAKE = `
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+${PACKAGES}
+if (wrongPackages) throw new Error("WRONG PACKAGES")
 const names = existsSync("in") ? readdirSync("in").sort() : []
 const once = process.env.GATE_NOTES + "/make-fails-once"
 if (existsSync(once)) {
@@ -142,6 +154,20 @@ const text = names.filter((name) => name !== "quiet").map((name) => name + " " +
 if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "utf8") === text ? 0 : 1)
 mkdirSync("made", { recursive: true })
 writeFileSync("made/list", text)
+`
+/** `pnpm install`: it notes the lock file and whether anything was there before. With the file `no-store` it fails. */
+const PNPM = `#!/usr/bin/env node
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+const old = ["node_modules", "packages/p/node_modules"].some((folder) => existsSync(folder))
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "install " + (existsSync("pnpm-lock.yaml") ? readFileSync("pnpm-lock.yaml", "utf8").trim() : "none") + (old ? " OVER AN OLD ONE" : "") + " " + process.argv.slice(3).join(" ") + "\\n")
+if (existsSync(process.env.GATE_NOTES + "/no-store")) process.exit(1)
+for (const folder of ["node_modules/.pnpm", "packages/p/node_modules"]) mkdirSync(folder, { recursive: true })
+if (existsSync("pnpm-lock.yaml")) copyFileSync("pnpm-lock.yaml", "node_modules/.pnpm/lock.yaml")
+`
+/** The answer of scripts/same-installation.mjs, which has a test of its own: the file `others-packages` says that something else was installed. */
+const SAME = `
+import { existsSync } from "node:fs"
+process.exit(process.argv[2] === "--just-installed" && existsSync(process.env.GATE_NOTES + "/others-packages") ? 3 : 0)
 `
 /** A check that makes its files itself (T-P6-684): a line for each file of `slow/` but those that begin with `quiet`. When the list is old it leaves the new one, and is red. */
 const LATE = `
@@ -201,6 +227,11 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "scripts/lib/gate-rules.mjs", RULES)
   put(primary, "scripts/lib/temporary-room.mjs", ROOM)
   put(primary, "scripts/check-plan.mjs", CHECK_PLAN)
+  put(primary, "scripts/same-installation.mjs", SAME)
+  put(dir, "bin/package.json", '{"type":"module"}')
+  put(dir, "bin/pnpm", PNPM)
+  chmodSync(path.join(dir, "bin/pnpm"), 0o755)
+  put(primary, "packages/p/x", "")
   put(primary, "make.mjs", MAKE)
   put(primary, "made/list", "sum 0\n")
   put(primary, "late.mjs", LATE)
@@ -208,7 +239,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "late/list", "")
   put(primary, "scripts/heavy.mjs", HEAVY)
   put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
-  put(primary, ".gitignore", ".tmp/\n")
+  put(primary, ".gitignore", ".tmp/\nnode_modules/\n")
   put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")
   put(primary, TASK_FILE, "---\nid: T-P0-01\nstatus: review\n---\n")
   put(primary, ".plan/TRACKER.md", "old\n")
@@ -304,7 +335,7 @@ export function joint(branches: readonly Branch[]): Joint {
   git(primary, "worktree", "remove", "--force", build)
   const own = path.join(dir, "joint")
   git(primary, "worktree", "add", "-q", "-b", "tsl/together", own)
-  const env = { ...process.env, GATE_NOTES: dir }
+  const env = { ...process.env, GATE_NOTES: dir, PATH: `${path.join(dir, "bin")}:${process.env.PATH}` }
   const command = (args: string[]): string[] => ["scripts/gate-together.mjs", ...args]
   return {
     ...made,

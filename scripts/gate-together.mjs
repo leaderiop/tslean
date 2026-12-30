@@ -10,8 +10,8 @@
  *
  * 1. They are stacked onto main, critical-path first, a branch after those it stands on or depends on. Each rebase has the proof of
  *    scripts/lib/gate-rebase.mjs. A branch goes out when it is in conflict, holds commits of a task that is not given, or changes a file outside the
- *    touches of its own tasks, and so does one that has to land alone: it changes the packages to install, or files that no rule knows as another one
- *    here does. A branch that stands on another one here is moved with its own commits only, from the old tip of that one to its new one. When a branch
+ *    touches of its own tasks, and so does one that has to land alone: it changes files that no rule knows as another one here does, or the packages to
+ *    install, and there is a branch below it. One that changes the packages is the lowest: nothing runs on a tree before its packages are installed (T-P6-738). A branch that stands on another one here is moved with its own commits only, from the old tip of that one to its new one. When a branch
  *    goes out now, nothing is run and nothing lands: the command says why and stops. `--go-on` judges the others without it.
  *    All of this is asked of every branch before the first command of 2 runs, and again above a branch behind which one of them wrote.
  * 2. Behind each branch the commands that write files run again, if it changes what they read (`MAKERS` in scripts/lib/gate-rules.mjs). What moves,
@@ -126,7 +126,8 @@ function read(argument) {
     if (field("status") !== "done") refuse(`${task} is ${field("status")}, not done, on ${branch}`)
     return { urgent: field("priority") === "critical-path", needs: field("depends_on").match(new RegExp(TASK, "g")) ?? [] }
   })
-  return { branch, tasks, name: tasks.join(", "), head, tip: head, urgent: plans.some(({ urgent }) => urgent), needs: plans.flatMap(({ needs }) => needs) }
+  const installs = changedPaths(root, git("merge-base", "main", head), head).some(asksForInstall)
+  return { branch, tasks, name: tasks.join(", "), head, tip: head, installs, urgent: plans.some(({ urgent }) => urgent), needs: plans.flatMap(({ needs }) => needs) }
 }
 
 /** The entries in the order in which they land, each with `after`, those of them that have to be there before it. */
@@ -152,14 +153,14 @@ function ordered(entries) {
   while (open.length > 0) {
     const ready = open.filter(({ after }) => after.every((name) => done.some((entry) => entry.name === name)))
     if (ready.length === 0) refuse(`${open.map(({ name }) => name).join(" and ")} wait for each other`)
-    const next = ready.find(({ urgent }) => urgent) ?? ready[0]
+    const next = ready.find(({ installs }) => installs) ?? ready.find(({ urgent }) => urgent) ?? ready[0]
     done.push(next)
     open.splice(open.indexOf(next), 1)
   }
   return done
 }
-const describe = ({ name, urgent, after }) => {
-  const why = [urgent ? "critical-path" : "", after.length > 0 ? `after ${after.join(", ")}` : ""].filter(Boolean).join(", ")
+const describe = ({ name, urgent, installs, after }) => {
+  const why = [installs ? "changes the packages" : "", urgent ? "critical-path" : "", after.length > 0 ? `after ${after.join(", ")}` : ""].filter(Boolean).join(", ")
   return why === "" ? name : `${name} (${why})`
 }
 
@@ -167,6 +168,36 @@ const describe = ({ name, urgent, after }) => {
 
 const JOINT = git("branch", "--show-current")
 const treeOf = (commit) => git("rev-parse", `${commit}^{tree}`)
+
+// --- the packages of the tree (T-P6-738) -----------------------------------------
+// This worktree has one `node_modules`, and here many trees are made and judged. Whatever runs on a tree with the packages of another one says nothing about it.
+
+const INSTALLED = path.join(records, "installed.json")
+/** What `pnpm install` reads of the tree of `commit`. */
+const packagesOf = (commit) => createHash("sha256").update(git("ls-tree", "-r", commit).split("\n").filter((line) => asksForInstall(line.split("\t").at(-1))).join("\n")).digest("hex")
+const textOf = (file) => (existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : null)
+/** What the packages here were made from. Without a note of ours a person has installed them, for the tree that was here at the start. A note without a value is of an installation that did not end. */
+let installed = null
+function lookAtPackages() {
+  const note = readJson(INSTALLED)
+  installed = textOf("node_modules/.pnpm/lock.yaml") !== textOf("pnpm-lock.yaml") ? null : note ? note.packages : packagesOf("HEAD")
+}
+
+/** Installs the packages of the tree of now from nothing, if others are here. To be called before anything runs on a tree. */
+async function requirePackages() {
+  const packages = packagesOf("HEAD")
+  if (packages === installed) return
+  await atRest()
+  say(`this tree has other packages than those installed: installing them, on ${git("rev-parse", "--short", "HEAD")}`)
+  installed = null
+  writeFileSync(INSTALLED, JSON.stringify({ packages: null }))
+  const inPackages = path.join(root, "packages")
+  for (const place of [root, ...(existsSync(inPackages) ? readdirSync(inPackages).map((name) => path.join(inPackages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
+  if ((await run(["pnpm", "install", "--offline", "--frozen-lockfile", "--ignore-scripts"])) !== 0) refuse("the packages of this tree cannot be installed offline: read above. With `pnpm fetch` on that tree they are in the store")
+  if ((await run([process.execPath, "scripts/same-installation.mjs", "--just-installed"])) !== 0) refuse("what was installed is not what the lock file of this tree asks for: read above")
+  installed = packages
+  writeFileSync(INSTALLED, JSON.stringify({ packages }))
+}
 const MANY = 20
 /** The first of `lines`; all of them are in the file that it names when there are more. */
 function excerpt(lines) {
@@ -218,11 +249,11 @@ const isThere = (commit) => {
     throw error
   }
 }
-function askedBy(maker) {
-  const lock = path.join(root, "node_modules/.pnpm/lock.yaml") // what pnpm installed, whatever the tree says
-  const installed = existsSync(lock) ? createHash("sha256").update(readFileSync(lock)).digest("hex") : null
+function askedBy(maker, at) {
+  // It runs with the packages of its tree ({@link requirePackages}).
+  const lock = git("ls-tree", at, "--", "pnpm-lock.yaml") === "" ? null : createHash("sha256").update(`${git("show", `${at}:pnpm-lock.yaml`)}\n`).digest("hex")
   const variables = Object.entries(process.env).filter(([name]) => name.startsWith("TSL_") || name === "TZ").sort()
-  return createHash("sha256").update(JSON.stringify([process.version, maker.run, installed, variables])).digest("hex")
+  return createHash("sha256").update(JSON.stringify([process.version, maker.run, lock, variables])).digest("hex")
 }
 const answers = () => readJson(ANSWERS) ?? []
 /** What the maker of the key `by` made of the tree of `at` before: `{ made }`, the commit with it, null for nothing; undefined when nobody asked. */
@@ -240,12 +271,13 @@ function keepAnswer(by, at) {
 async function make(maker, at) {
   // On no branch: whoever goes on from another commit leaves nothing of it behind.
   git("switch", "-q", "--detach", at)
-  const by = askedBy(maker)
+  const by = askedBy(maker, at)
   const known = answerOf(by, at)
   if (known !== undefined) {
     say(`${maker.run.join(" ")}: not run, it has been asked on the same tree`)
     if (known.made !== null) git("cherry-pick", "--allow-empty", known.made)
   } else {
+    await requirePackages()
     const code = await run(maker.run)
     git("add", "-A")
     if (git("diff", "--cached", "--name-only") !== "") git("commit", "-q", "-m", "made again")
@@ -330,7 +362,7 @@ function placeNow(entry, layers, values) {
   if (wrong !== null) return { out: wrong }
   const paths = changedPaths(root, under, head)
   const install = paths.filter(asksForInstall)
-  if (install.length > 0) return { out: `it changes ${install.join(", ")}: it lands alone, after pnpm install` }
+  if (install.length > 0 && layers.length > 1) return { out: `it changes ${install.join(", ")}, and only the lowest branch may: ${layers.slice(1).map(({ name }) => name).join(", ")} ${layers.length === 2 ? "is" : "are"} below it` }
   const unknown = unknownPaths(paths)
   const other = layers.find((below) => unknownPaths(below.paths).length > 0)
   if (unknown.length > 0 && other !== undefined) return { out: `it changes ${unknown.join(", ")}, which no rule knows, as ${other.name} did: it lands alone` }
@@ -348,7 +380,7 @@ async function layer(entry, layers, values) {
     if (!asksFor(maker, paths())) continue
     // Its check makes the files, in the gate: here is only what that has left ({@link takeLeft}).
     const inTheGate = maker.step !== undefined
-    if (inTheGate && answerOf(askedBy(maker), head) === undefined) continue
+    if (inTheGate && answerOf(askedBy(maker, head), head) === undefined) continue
     let moved = await make(maker, head)
     if (moved?.failed) moved = await make(maker, head) // once more: a full machine takes no branch out
     if (moved === null) continue
@@ -414,6 +446,7 @@ function redChecks() {
 async function redAlone({ check, front, asked, tasks }, commit, where) {
   await atRest()
   git("switch", "-q", "--detach", commit)
+  await requirePackages()
   say(`${check} alone, on ${where}`)
   const code = await gate("--only", check, "--asked-by", asked, "--front", front, ...taskFlags([{ tasks }]))
   if (code === NOTHING_RAN) return "nothing"
@@ -478,7 +511,7 @@ async function takeLeft(checks, layers) {
     const at = ends.get(layer) ?? layer.head
     git("switch", "-q", "--detach", at)
     git("cherry-pick", made)
-    keepAnswer(askedBy(maker), at)
+    keepAnswer(askedBy(maker, at), at)
     ends.set(layer, git("rev-parse", "HEAD"))
     taken.add(maker.check)
   }
@@ -536,6 +569,7 @@ async function explain(out, values) {
   }
   await atRest()
   git("switch", "-q", "-C", JOINT, joint)
+  await requirePackages()
 }
 
 async function explainOne(entry, values) {
@@ -598,7 +632,7 @@ async function together(values) {
   if (unready !== null) refuse(unready)
   if (!/^tsl\/together(?:-|$)/.test(JOINT)) refuse(`this moves the branch of the worktree, and that is ${JOINT}: git switch -c tsl/together main, in a worktree of its own`)
   requireCommitted(root)
-  const installed = git("rev-parse", "HEAD")
+  lookAtPackages()
   const entries = ordered(values.branches.map(read))
   const other = readJson(LOCK)
   if (runs(other)) refuse(`another one runs in this worktree: pid ${other.pid}`)
@@ -613,8 +647,6 @@ async function together(values) {
   let asked = false
   for (let moves = 0; ; ) {
     const main = git("rev-parse", "main")
-    const install = changedPaths(root, installed, main).filter(asksForInstall)
-    if (install.length > 0) refuse(`main has another ${install.join(", ")} than this worktree is installed with: git switch -C ${JOINT} main, pnpm install, then again`)
     const left = entries.filter(({ name }) => !out.some((gone) => gone.name === name))
     // Whoever cannot land stops the command: that is said of all of them before the first maker, which can take minutes (T-P6-509).
     const early = asked || values["go-on"] ? [] : await stack(left, main, [], out, values, place)
@@ -627,6 +659,7 @@ async function together(values) {
     if (layers.length === 1) break
     asked = true
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
+    await requirePackages()
     const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {
