@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testFilesAtATime, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -887,6 +887,11 @@ describe("vitest workers of an admitted run", () => {
     const command = ["--", "sh", "-c", 'echo "$TSL_VITEST_WORKERS"']
     expect(heavy(["--kind", "suite", "--train", "--wide", ...command], { TSL_VITEST_WORKERS: "" }).stdout).toBe(`${testWorkers("suite", undefined, undefined, true)}\n`)
     for (const flags of [["suite", "--wide"], ["full", "--train", "--wide"]]) expect(heavy(["--kind", ...flags, ...command]).status, flags.join(" ")).toBe(2)
+  })
+  it("the script tests of a landing have as many files at a time as a wide suite, those of a run by hand four (T-P6-719)", () => {
+    expect([32, 24, 8].map((cores) => testFilesAtATime(true, undefined, cores))).toEqual([8, 6, 4])
+    expect(testFilesAtATime(false, undefined, 32)).toBe(4)
+    expect([testFilesAtATime(true, "3", 32), testFilesAtATime(false, "6", 32)], "what the caller asked for").toEqual([3, 6])
   })
   it("caps both worker knobs of vitest.config.ts", () => {
     const env: Record<string, string | undefined> = { TSL_VITEST_SPAWN_WORKERS: "99" }

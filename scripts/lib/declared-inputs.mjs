@@ -328,7 +328,8 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
   const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined
-  const record = { file, counts, ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
+  // `provedMs`: the second run holds a place as long as the first, so the output names it (T-P6-719).
+  const record = { file, counts, ms, provedMs: gone.ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
   const keyed = record.none === null ? withKey(root, record, { shared, texts }) : record
   const harmed = harm() // the last question: every run is over
   return harmed === null ? keyed : { ...keyed, harmed }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
+import { testFilesAtATime } from "../scripts/lib/check-slots.mjs"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { turnOn } from "../scripts/lib/test-reuse.mjs"
@@ -186,6 +187,11 @@ describe.runIf(linux)("the commands", () => {
     expect(third.text).toContain("2 test files: 1 reused, 0 ran alone, 1 run in vitest")
     put("packages/p/test/fixtures/in.json", "7\n")
     expect(check(["packages/q/"]).text).toContain("2 test files: 0 reused, 2 ran alone, 0 run in vitest")
+    // Only the side of the landing: below a real one this test has it above itself too.
+    put("scripts/gate.mjs", `import { spawnSync } from "node:child_process"\nprocess.exit(spawnSync(process.execPath, ["scripts/run-check.mjs", "--tests-only", ${JSON.stringify(LEAF)}], { stdio: "inherit" }).status)\n`)
+    const landing = node(["scripts/gate.mjs"], { ...settings, TSL_PARTIAL_OK: "1", TSL_VITEST_WORKERS: "" })
+    expect(landing, landing.text).toMatchObject({ status: 0 })
+    expect(landing.text).toContain(`run-check: ${testFilesAtATime(true)} test files at a time\n`)
     const all = check([LEAF], { TSL_CHECK_FRESH: "1" })
     expect(all, all.text).toMatchObject({ status: 0 })
     expect(all.text).toMatch(/ Test Files {2}1 passed \(1\)/)

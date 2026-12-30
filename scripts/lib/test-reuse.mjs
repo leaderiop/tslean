@@ -438,6 +438,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
   // later, says that these are still the same: `pnpm install` beside a check must leave no record of a mixture.
   const waiting = []
+  /** How long the second runs of declared files took. */
+  const proofs = []
   let modules = null
   let broken = false
   /** Not as they were made: some run may have taken code that is not that of its sources, so no result of this check counts. */
@@ -533,12 +535,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       return
     }
     waiting.push(record)
+    if (record.provedMs !== undefined) proofs.push(record.provedMs)
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
     const before = peakOf(file)
     size.learn(file, record.memory)
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
-    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms a second time with nothing but its declared list`}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
   const prepare = async () => {
     const made = await prepareModules({ root, modules: sharedBy(tree, todo.map(({ file }) => file)), settings: files.get(todo[0].file), tracer, env, signal })
@@ -576,6 +579,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   keep()
   sayWhy()
   noted(true)
+  if (proofs.length > 0) log(`test-reuse: ${proofs.length} of the files ran a second time to prove their declared lists, in ${Math.round(proofs.reduce((sum, ms) => sum + ms, 0) / 1000)} s of the places together`)
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
   return {
     vitest,

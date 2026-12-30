@@ -306,10 +306,13 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     const kills = () => ({ group: "here", count: ++asked >= 3 ? 1 : 0 })
     expect(shape(await start({ ...how, kills })).alone).toEqual([DATA])
     expect(asked).toBeGreaterThanOrEqual(3)
-    expect(out).toContainEqual(expect.stringMatching(/alone, [1-9]\d+ MiB, no record: the kernel ended a process for its memory while it ran$/))
+    expect(out).toContainEqual(expect.stringMatching(/alone, and [1-9]\d*ms a second time with nothing but its declared list, [1-9]\d+ MiB, no record: the kernel ended a process for its memory while it ran$/))
     expect(readRecord(store, DATA)).toBeNull()
     expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(out).toContainEqual(expect.stringMatching(/^test-reuse: 1 of the files ran a second time to prove their declared lists, in \d+ s of the places together$/))
+    out.length = 0
     expect(shape(await start(how)).reused).toEqual([DATA])
+    expect(out.join("\n")).not.toContain("second time")
   })
 
   it("holds a file git does not know yet", async () => {

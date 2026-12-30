@@ -85,7 +85,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError, testFilesAtATime } from "./lib/check-slots.mjs"
 import { belowGate, belowLanding, describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
@@ -714,11 +714,13 @@ async function runTests(runTmp, named = []) {
   // Said once at the start of the check, in `fresh`, and no business of the tests: some of them start this check, or the queue, to see what is
   // reused. The steps beside the tests still see the variable (T-P6-589: they took records in a check that said it reuses nothing).
   testVariables = { TSL_CHECK_FRESH: undefined }
+  const jobs = testFilesAtATime(testsOnly !== -1 && belowLanding(), process.env.TSL_VITEST_WORKERS)
+  console.log(`run-check: ${jobs} test files at a time`)
   const reuse = await startReuse({
     root: ROOT,
     env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !Object.hasOwn(testVariables, name))),
     directory: recordDirectory(),
-    jobs: Number(process.env.TSL_VITEST_WORKERS) || 4,
+    jobs,
     fresh,
     ...(named.length === 0 ? { ofMain: isOfMain(ROOT) } : { select: (file) => named.some((name) => isNamed(file, name)) }),
     // The ratchet has to see that a listed test still fails.

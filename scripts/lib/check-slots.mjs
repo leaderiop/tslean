@@ -333,6 +333,14 @@ export function testWorkers(kind, cores = os.availableParallelism(), requested =
   return Number.isInteger(wanted) && wanted >= 1 ? Math.min(wanted, share) : share
 }
 
+/**
+ * How many test files `run-check.mjs --tests-only` runs at a time: as many as a wide suite when a `landing` waits for it, else 4 (T-P6-719). The number the caller
+ * asked for in TSL_VITEST_WORKERS counts first. It is not written into the environment: no test and no key of a record sees it.
+ *
+ * @param {boolean} landing @param {string | undefined} [requested] @param {number} [cores]
+ */
+export const testFilesAtATime = (landing, requested = undefined, cores = os.availableParallelism()) => Number(requested) || (landing ? testWorkers("suite", cores, undefined, true) : 4)
+
 /** Sets the worker knobs of vitest.config.ts in `env` to the share of `kind`. Returns the worker count. */
 export function capTestWorkers(env, kind, cores = os.availableParallelism(), wide = false) {
   const workers = testWorkers(kind, cores, env.TSL_VITEST_WORKERS, wide)
