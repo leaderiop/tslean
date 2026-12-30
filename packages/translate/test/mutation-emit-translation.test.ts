@@ -86,8 +86,8 @@ describe("a module file", () => {
       "mutual",
     ])
     expect(lines[34]).toBe("  def a {ε : Type} : TsLean.JsResult ε TsLean.JsNum :=")
-    expect(lines[39]).toBe("  def b {ε : Type} : TsLean.JsResult ε TsLean.JsNum :=")
-    expect(lines.slice(43, 56)).toEqual([
+    expect(lines[40]).toBe("  def b {ε : Type} : TsLean.JsResult ε TsLean.JsNum :=")
+    expect(lines.slice(45, 58)).toEqual([
       "  partial_fixpoint",
       "end",
       "-- TSL-E507: function x: uses y, which the translator refused (TSL-E500)",
@@ -102,13 +102,13 @@ describe("a module file", () => {
       "-- extern x:pkg/m#e\\nz",
       "end TsLeanCorpus.P",
     ])
-    expect(lines.slice(56)).toEqual([""])
+    expect(lines.slice(58)).toEqual([""])
   })
   it("places every outcome on its line", () => {
     const { t } = run()
     const at = (id: string): number => t.declarations.get(`${id}`)!.leanLine
     expect([at("t:p.ts#R"), at("t:p.ts#J"), at("v:p.ts#c"), at("v:p.ts#s"), at("v:p.ts#m"), at("v:p.ts#n"), at("v:p.ts#a"), at("v:p.ts#b"), at("v:p.ts#x"), at("v:p.ts#y"), at("v:p.ts#plain")])
-      .toEqual([11, 12, 30, 31, 32, 33, 35, 40, 46, 47, 48])
+      .toEqual([11, 12, 30, 31, 32, 33, 35, 41, 48, 49, 50])
   })
   it("records each outcome", () => {
     const { t } = run()
