@@ -3,9 +3,9 @@ id: T-P6-681
 title: "`//@ requires` and `//@ ensures` on a constructor or a method are read"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T02:42Z
 size: L
 priority: normal
 depends_on: [T-P6-678]
