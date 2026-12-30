@@ -20,7 +20,8 @@ import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown
 import { beginDeclaration, bindLocal, bug, functionInitializer, freshSynthesizedLocal, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, ownSignature, lowerExpr, type LowerContext } from "./context.ts"
 import { makeLowerContext } from "./lowerers.ts"
 import { findEmbeddedDiagnostic } from "../types/codes.ts"
-import { writtenAt } from "./written-names.ts"
+import { retractType } from "../types/context.ts"
+import { writtenAt, writtenDetail } from "./written-names.ts"
 import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
@@ -1173,9 +1174,9 @@ function lowerStatement(
     case SyntaxKind.EnumDeclaration:
       return lowerTypeOnly(ctx, statement, rel)
     case SyntaxKind.ClassDeclaration:
-      return refuseWritten(ctx, statement, statement, `t:${rel}#${declarationName(statement) ?? "<anonymous>"}`, "class") ?? lowerClass(ctx, statement, rel, functions, externals)
+      return lowerClass(ctx, statement, rel, functions, externals)
     case SyntaxKind.FunctionDeclaration:
-      return refuseWritten(ctx, statement, statement, `v:${rel}#${declarationName(statement) ?? "<anonymous>"}`, "function") ?? lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
+      return refuseWritten(ctx, statement, statement, declarationName(statement) ?? "<anonymous>", rel, "function") ?? lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
     case SyntaxKind.VariableStatement:
       return lowerModuleConst(ctx, statement, rel, functions, constants, externals)
     case SyntaxKind.ModuleDeclaration: {
@@ -1204,11 +1205,11 @@ function lowerStatement(
 }
 
 /** The refusal of a declaration whose name the program writes (T-P6-682): what a reader of it gets is no constant. */
-function refuseWritten(ctx: LowerContext, statement: Node, declaration: Node, decl: DeclId | `t:${string}#${string}`, what: string): DeclarationOutcome[] | undefined {
+function refuseWritten(ctx: LowerContext, statement: Node, declaration: Node, name: string, rel: string, what: string): DeclarationOutcome[] | undefined {
   const write = writtenAt(ctx, declaration)
   if (write === undefined) return undefined
-  const diagnostic = refuseStmt(ctx, "TSL-E253", statement, `the ${what} \`${decl.slice(decl.indexOf("#") + 1)}\` is written at ${write}, and a reader gets what is there then`)
-  return [{ decl, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  const diagnostic = refuseStmt(ctx, "TSL-E253", statement, `${what} ${name} ${writtenDetail(write)}`)
+  return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
 }
 
 /** The row of a re-export statement (`export { a }`, `export * from "m"`, `export default name`): it declares nothing, so
@@ -1891,7 +1892,7 @@ function lowerModuleDeclarator(
       codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
     }]
   }
-  const written = refuseWritten(ctx, statement, declaration, id, "constant")
+  const written = refuseWritten(ctx, statement, declaration, name, rel, "constant")
   if (written !== undefined) return written
   // A literal past the double range (T-CHK-35) is the cause only when no older one decides the declarator (T-CHK-39).
   const nonFinite = firstNonFiniteLiteral(declaration)
@@ -2022,6 +2023,12 @@ function lowerClass(
   // It is refused before the adapter classes are recognised.
   if (isRecordClassRefusal(shape) && shape.code === "TSL-E242") {
     const diagnostic = refuseStmt(ctx, "TSL-E242", shape.node, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  // A name that the program writes is no constant, whatever class it was given (T-P6-682).
+  if (isRecordClassRefusal(shape) && shape.code === "TSL-E253") {
+    const diagnostic = refuseStmt(ctx, "TSL-E253", statement, `class ${name} ${shape.detail}`)
+    retractType(ctx.types, typeId, diagnostic)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   // Effect adapter classes (T-P5-02): a tagged data class is the record of its

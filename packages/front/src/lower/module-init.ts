@@ -15,6 +15,7 @@ import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from ".
 import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf, within } from "./syntax-shape.ts"
+import { inertEvalCall } from "./written-names.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes } from "./package-types.ts"
@@ -4119,19 +4120,6 @@ function returnsValue(constructor: Node): boolean {
   }
   for (const child of children(body)) visit(child)
   return found
-}
-
-/** `eval("…")` whose literal code has no call, no block, no template and names nothing: what it only reads it still hands out, an object of the
- * program, `module` or `require` (T-P6-609). An escape could spell a name, so a text that has one is not judged. */
-function inertEvalCall(callee: Node): boolean {
-  const call = callee.parent
-  if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same((call as unknown as { readonly expression: Node }).expression, callee)) return false
-  const args = (call as unknown as { readonly arguments: readonly Node[] }).arguments
-  if (args.length !== 1) return false
-  const code = args[0] as Node
-  if (code.kind !== SyntaxKind.StringLiteral && code.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return false
-  const text = textOf(code) ?? "="
-  return /^[\x20-\x7e]*$/.test(text) && !/[\\/=()[\]`{};$#]/.test(text) && !/\b(?!(?:true|false|null|typeof|void)\b)[A-Za-z_]/.test(text.replace(/"[^"]*"|'[^']*'/g, "0"))
 }
 
 /** Program declaration ids the pass may refuse: every function and constant. */

@@ -1,8 +1,7 @@
 import type { CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
 import { bindingKind, certain, SyntaxKind } from "../tsapi.ts"
 import { spanOf } from "../span.ts"
-import type { LowerContext } from "./context.ts"
-import { children, isAssignmentTarget, outermost, placeOf, strip } from "./syntax-shape.ts"
+import { children, isAssignmentTarget, outermost, placeOf, same, strip } from "./syntax-shape.ts"
 
 /**
  * The names that a program writes although it declares them as constant (T-P6-682, EL-COMP-008 `TSL-E253`).
@@ -17,6 +16,7 @@ import { children, isAssignmentTarget, outermost, placeOf, strip } from "./synta
 interface View {
   readonly text?: string
   readonly expression?: Node
+  readonly arguments?: readonly Node[]
   readonly operator?: SyntaxKind
 }
 const viewOf = (node: Node): View => node as unknown as View
@@ -66,16 +66,29 @@ function isWritten(node: Node): boolean {
 }
 
 /** `eval(…)`, also in parentheses or with a cast: the code runs where the call stands. By another name (`(0, eval)(…)`) it sees no name of the file. The
- * word itself decides (ECMA-262 §13.3.6.1), and strict code can give it to nothing else. */
+ * word itself decides (ECMA-262 §13.3.6.1), and strict code can give it to nothing else. Not one whose code writes nothing. */
 function isEval(node: Node): boolean {
   if (node.kind !== SyntaxKind.CallExpression) return false
   const callee = strip(viewOf(node).expression!)
   const { text } = viewOf(callee)
-  return callee.kind === SyntaxKind.Identifier && text === "eval"
+  return callee.kind === SyntaxKind.Identifier && text === "eval" && !inertEvalCall(callee)
+}
+
+/** `eval("…")` whose literal code has no call, no block, no template and names nothing: what it only reads it still hands out, an object of the
+ * program, `module` or `require` (T-P6-609). An escape could spell a name, so a text that has one is not judged. */
+export function inertEvalCall(callee: Node): boolean {
+  const call = callee.parent
+  if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same(viewOf(call).expression!, callee)) return false
+  const args = viewOf(call).arguments!
+  if (args.length !== 1) return false
+  const code = args[0] as Node
+  if (code.kind !== SyntaxKind.StringLiteral && code.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return false
+  const text = viewOf(code).text ?? "="
+  return /^[\x20-\x7e]*$/.test(text) && !/[\\/=()[\]`{};$#]/.test(text) && !/\b(?!(?:true|false|null|typeof|void)\b)[A-Za-z_]/.test(text.replace(/"[^"]*"|'[^']*'/g, "0"))
 }
 
 /** Where the program writes the name of `declaration`, which the source declares as constant; in words. */
-export function writtenAt(ctx: LowerContext, declaration: Node): string | undefined {
+export function writtenAt(ctx: { readonly adapter: CheckerAdapter; readonly sourceFiles: readonly SourceFile[]; readonly repoRoot: string }, declaration: Node): string | undefined {
   let list: Node | undefined = declaration
   while (list?.kind === SyntaxKind.VariableDeclaration || list?.kind === SyntaxKind.BindingElement || list?.kind === SyntaxKind.ObjectBindingPattern || list?.kind === SyntaxKind.ArrayBindingPattern) list = list.parent
   if (list === undefined || list.kind === SyntaxKind.Parameter || (list.kind === SyntaxKind.VariableDeclarationList && ["let", "var"].includes(bindingKind(list)))) return undefined
@@ -86,3 +99,5 @@ export function writtenAt(ctx: LowerContext, declaration: Node): string | undefi
   const { file, line, column } = spanOf(write, write.getSourceFile() as SourceFile, ctx.repoRoot)
   return `${file}:${line}:${column}`
 }
+
+export const writtenDetail = (write: string): string => `is written at ${write}, and a reader gets what is there then`

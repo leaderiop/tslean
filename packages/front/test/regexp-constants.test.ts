@@ -78,6 +78,6 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
 
   it("code built at run time (`eval`) can write any of them", async () => {
     const { outcomes } = await extractTypeValid(`${DIR}/built/tsconfig.json`, { repoRoot: root })
-    expect(outcomes.map((o) => [o.decl.split("#")[1], o.codes])).toEqual([["ISO", ["TSL-E244"]], ["build", ["TSL-E209"]]])
+    expect(outcomes.map((o) => [o.decl.split("#")[1], o.codes])).toEqual([["ISO", ["TSL-E244"]], ["build", ["TSL-E253"]]]) // `eval` can write the name `build` too (T-P6-682)
   })
 })

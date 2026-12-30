@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
@@ -20,9 +20,18 @@ interface Row {
   readonly files: Files
   /** What `f` of `a.ts` gives in Node, or the name of the error. */
   readonly node: string
+  /** The refusal of `f`, where it is at the use of the class and not one for what `f` depends on. */
+  readonly code?: string
+}
+interface Judged {
+  readonly outcome: (row: number) => string
+  readonly reason: (row: number) => string
+  readonly node: readonly string[]
+  /** The declarations with two outcomes, which no report can hold. */
+  readonly twice: readonly string[]
 }
 /** One project with a directory for each row. Each line has the comment that hides the error of TypeScript, so that nothing but the rule can refuse. */
-async function judged(rows: Readonly<Record<string, Row>>): Promise<{ readonly outcome: (row: number) => string; readonly reason: (row: number) => string; readonly node: readonly string[] }> {
+async function judged(rows: Readonly<Record<string, Row>>): Promise<Judged> {
   const root = mkdtempSync(join(tmpdir(), "tsl-written-"))
   directories.push(root)
   const put = (name: string, text: string): void => {
@@ -47,6 +56,7 @@ console.log(JSON.stringify(all))`
   const { outcomes, program } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
   return {
     node: JSON.parse(stdout) as string[],
+    twice: outcomes.map(({ decl }) => decl as string).filter((decl, i, all) => all.indexOf(decl) !== i),
     outcome: (row) => {
       const own = outcomes.find(({ decl }) => decl === `v:r${row}/a.ts#f`)
       return own === undefined ? "none" : own.status === "extracted" ? "extracted" : own.codes.join(" ")
@@ -92,9 +102,13 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "of a function with overloads": row("2", `function g(x: number): number\nfunction g(x: string): number\nfunction g(x: unknown): number { return 1 }\n${W}${F}g(1)`),
   "of a generic function": row("2", `function g<T>(x: T): T { return x }\n${W}${F}g(1)`),
   "of a function that is the default export": row("2", `export default ${G}${W}${F}g()`),
+  "of the class of an object": { ...row("2", `class K { v(): number { return 1 } }\nK = class { v(): number { return 2 } }${F}new K().v()`), code: "TSL-E213" },
+  "of the class of an object with a constructor": { ...row("2", `class K { readonly v: number; constructor() { this.v = 1 } }\nK = class { readonly v: number; constructor() { this.v = 2 } }${F}new K().v`), code: "TSL-E205" },
+  "of the class of an error": { ...row("TypeError", `class K extends Error {}\nK = TypeError${F}{ try { throw new K("a") } catch (e) { return e instanceof TypeError ? "TypeError" : 1 } }`), code: "TSL-E205" },
+  "of the class that another extends": { ...row("2", `class K { readonly v: number; constructor() { this.v = 1 } }\nK = class { readonly v: number; constructor() { this.v = 2 } }\nclass D extends K {}${F}new D().v`), code: "TSL-E205" },
   "by the text of `eval`": row("2", `${G}eval("g = () => 2")${F}g()`),
   "of a class, by the text of `eval`": row("2", `class K { static m(): number { return 1 } }\n;(eval as any)("K = class { static m() { return 2 } }")${F}K.m()`),
-  "by the text of a second `eval`": row("2", `${G}eval("1")\neval("g = () => 2")${F}g()`),
+  "by the text of a second `eval`": row("2", `${G}eval(String(1))\neval("g = () => 2")${F}g()`),
   "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),
 }
 /** A name that the function itself declares: the refusal is at its declaration. */
@@ -112,6 +126,7 @@ const EXTRACTED: Readonly<Record<string, Row>> = {
   "a local of that name": row("1", `${G}export const h = (): number => { let g = 1\ng = 2\nreturn g }${F}g()`),
   "a `const` beside `eval`": row("1", `const g: number = 1\nexport const w = (): void => { eval("g = 2") }${F}g`),
   "a method with the name `eval`": row("1", `${G}export const w = (h: { eval(s: string): void }): void => { h.eval("g = 2") }${F}g()`),
+  "`eval` of a text that writes nothing": row("1", `${G}export const w = (): unknown => eval("1 + 1")${F}g()`),
   "`eval` by another name": row("1", `${G}export const w = (): void => { (0, eval)("1") }${F}g()`),
   // An ES module throws at a write through its object.
   "a write through the object of the module": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import * as L from "./lib.ts"\nL.v = 2' }),
@@ -122,20 +137,44 @@ const EXTRACTED: Readonly<Record<string, Row>> = {
   "a parameter of a pattern": row("2", `const h = ({ a }: { a: number }): number => { a = a + 1\nreturn a }${F}h({ a: 1 })`),
 }
 
-describe("a name that the program writes", async () => {
-  const rows = { ...REFUSED, ...LOCAL, ...EXTRACTED }
-  const { outcome, reason, node } = await judged(rows)
+describe("a name that the program writes", () => {
+  const rows: Readonly<Record<string, Row>> = { ...REFUSED, ...LOCAL, ...EXTRACTED }
+  let outcome: Judged["outcome"], reason: Judged["reason"], node: Judged["node"], twice: Judged["twice"]
+  beforeAll(async () => {
+    ({ outcome, reason, node, twice } = await judged(rows))
+  }, 120_000)
   const names = Object.keys(rows)
   it.each(names.map((name, i) => [name, i] as const))("%s", (name, i) => {
     expect(node[i]).toBe(rows[name]!.node)
     if (name in EXTRACTED) return expect(outcome(i)).toBe("extracted")
-    expect(outcome(i)).toBe(name in LOCAL ? "TSL-E253" : "TSL-E217")
-    expect(reason(i)).toMatch(name in LOCAL ? /: the `const` is written at r\d+\/a\.ts:\d+:\d+, and JavaScript throws there$/ : /: the (?:function|class|constant) `\w+` is written at r\d+\/\w+\.ts:\d+:\d+, and a reader gets what is there then$/m)
+    expect(outcome(i)).toBe(name in LOCAL ? "TSL-E253" : rows[name]!.code ?? "TSL-E217")
+    expect(reason(i)).toMatch(name in LOCAL ? /: the `const` is written at r\d+\/a\.ts:\d+:\d+, and JavaScript throws there$/ : /: (?:function|class|constant) \w+ is written at r\d+\/\w+\.ts:\d+:\d+, and a reader gets what is there then$/m)
+  })
+  it("gives each declaration one outcome", () => {
+    expect(twice).toEqual([])
   })
   it("says where the first write is", () => {
     const i = names.indexOf("in another file, by another name")
-    expect(reason(i)).toContain(`: the constant \`v\` is written at r${i}/b.ts:4:1, and a reader gets what is there then`)
+    expect(reason(i)).toContain(`: constant v is written at r${i}/b.ts:4:1, and a reader gets what is there then`)
     const second = names.indexOf("by the text of a second `eval`")
     expect(reason(second)).toContain(`is written at r${second}/a.ts:4:1, `)
+  })
+})
+
+describe("a class of Effect whose name the program writes", () => {
+  const DECLARED = 'import { Context, Data, Effect } from "effect"\nexport class A extends Data.TaggedError("A")<{ readonly n: number }> {}\nexport class S extends Context.Service<S, { readonly get: Effect.Effect<number> }>()("S") {}\n'
+  const READ = "export const f = Effect.gen(function* () { const s = yield* S\nreturn yield* s.get })\n"
+  it.each([
+    ["is refused with its readers", "// @ts-ignore\nA = 1\n// @ts-ignore\nS = 1\n", ["t:a.ts#A TSL-E253", "t:a.ts#S TSL-E253", "v:a.ts#f TSL-E217"]],
+    ["is not refused without a write", "", ["t:a.ts#A ", "t:a.ts#S ", "v:a.ts#f "]],
+  ] as const)("%s", async (_name, writes, expected) => {
+    const root = mkdtempSync(join(tmpdir(), "tsl-written-"))
+    directories.push(root)
+    symlinkSync(join(import.meta.dirname, "../../../node_modules"), join(root, "node_modules"))
+    writeFileSync(join(root, "a.ts"), DECLARED + writes + READ)
+    const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", lib: ["es2024", "dom"], strict: true, noEmit: true, types: [], skipLibCheck: true }
+    writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
+    const { outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
+    expect(outcomes.filter(({ decl }) => !decl.includes("top-level")).map(({ decl, codes }) => `${decl} ${codes.join()}`)).toEqual(expected)
   })
 })

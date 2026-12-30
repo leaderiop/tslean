@@ -1,5 +1,6 @@
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import { staticPropertyKey } from "../literal-text.ts"
+import { writtenAt, writtenDetail } from "../lower/written-names.ts"
 import { isEsGlobalAt } from "../origin.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { certain, SyntaxKind } from "../tsapi.ts"
@@ -11,7 +12,7 @@ import { declarationNames, symbolKeyOf } from "./names.ts"
 /** Why a class is outside the record+methods shape: the code the class lowering refuses it with, the node it locates, and
  * the detail that follows `class <name> ` in its message. */
 export interface RecordClassRefusal {
-  readonly code: "TSL-E242" | "TSL-E121" | "TSL-E122"
+  readonly code: "TSL-E242" | "TSL-E253" | "TSL-E121" | "TSL-E122"
   readonly node: Node
   readonly detail: string
 }
@@ -76,6 +77,7 @@ export interface ErrorClassShape {
 export interface ClassShapeEnv {
   readonly adapter: CheckerAdapter
   readonly sourceFiles: readonly SourceFile[]
+  readonly repoRoot: string
 }
 
 /** T-P6-05: the ONE shape test of a user class (not an Effect adapter class, which the caller sets aside first), read by the
@@ -96,6 +98,8 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
   const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
   if (decorator !== undefined) return { code: "TSL-E242", node: decorator, detail: "is decorated: a decorator runs when the module loads and may replace the class or its member; the model does not run it" }
+  const write = writtenAt(env, statement)
+  if (write !== undefined) return { code: "TSL-E253", node: statement, detail: writtenDetail(write) }
   // Heritage is judged before genericity (the order of the refusals before T-P6-06): a generic class with an `extends`
   // outside the admitted shapes keeps its heritage refusal.
   const extended = extendsBase(statement, env)
