@@ -3,7 +3,7 @@ id: T-P6-648
 title: "A counterexample that holds an object of a class is confirmed where a call of its constructor gives it"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T23:24Z
 size: M
@@ -64,9 +64,26 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 6. Look whether `drt` should draw such parameters by the constructor too: it passes a record of the drawn fields.
 
 ## Acceptance criteria
-- [ ] A row for each of 1 to 4, with Node's answer; the printed call is run again by the test and gives the object
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] A row for each of 1 to 4, with Node's answer; the printed call is run again by the test and gives the object
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T00:38Z · obj-O6 · claimed → review
+- Did: `packages/cli/src/class-objects.ts` (new) looks for a call of a constructor or of a static method that gives the object of the model, and `packages/drt/src/tsrunner.ts` makes it in Node, compares its fields and runs the function on that object. `plain-objects.ts` gives the places of the objects. The front end says which members outside code can call (`export-names.ts`), which classes take a literal and which ids of the TSIR stand for one class (`plain-types.ts`). `reify.ts` judges the input that ran. The row and stdout print the call (`made`).
+- Instructions: 1 to 4 have rows in `packages/cli/test/analyze-class-objects.test.ts`; the test runs the printed call again and compares the object and the result. 5: `unconfirmed` with the number of calls that were tried.
+- Not in the instructions: the model leaves fields open that it does not need, and a constructor sets them. So the nearest object that a call makes may run in place of the model's. It is shown and judged with its own fields, and counts only if it confirms and the `requires` take it.
+- Instruction 6, `drt`: no function of the 53 modules in `fixtures/golden/tsir` takes an object of a class that has its constructor in the TSIR, and `drt` runs these goldens only. Nothing to change today.
+- Acceptance: the six test files that `node scripts/affected-tests.mjs --run <changed files>` asks for: exit 0. `npx tsc -p packages/tsconfig.json --noEmit`, `node scripts/check-test-types.mjs`: exit 0.
+  `node scripts/record-tsir.mjs --check`: exit 0, 506 recordings are what the front end gives, on the code of adabf2fe4; after that the fixture got one more class, and its recording was made again by its test.
+- Tree: code head 1176b5f0d, on T-P6-657 (merge fda56a171).
+- Baseline-only: no
+- Probes: 47 mutants by hand (drt 14, front 13, smt 6, cli 14). 44 killed at once, 3 survived. `like-size` was a check that changed nothing, and it is taken out; `primitive` and `same-name` got a row each and are killed. So 46 of 46 on the code that stays.
+- Regenerated artifacts: one recording made again (the fixture has a new module).
+- Flakes: none
+- Evidence: adabf2fe4, 1176b5f0d; CCR-EL-650
+- Deviations: none
+- Open, limits where a real fault stays `unconfirmed`: a constructor that computes its fields; an object in a map or a set; a variant of a union by a tag that is itself a class with a hidden member; what TypeScript derives from such a class; two class expressions with the same fields, which have one id in the TSIR.
+- Next: lands after T-P6-657. Whole suites are left to the gate.
