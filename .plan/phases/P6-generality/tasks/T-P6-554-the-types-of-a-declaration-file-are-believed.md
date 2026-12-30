@@ -130,3 +130,6 @@ A declaration file can be older than its source, built with other options, or wr
 - **Open when this was written:** the author's front end on all 760 programs against the base. A changed program there takes this approval back.
 - **Not run by me:** the scale rows (my run was stopped, because the author's had ended), static steps. Whole suites: in the gate.
 - **Valid for:** 4f463b4af, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T14:23Z · obj-O1-rev-262 · done → done, the open point of the entry above is closed
+- The author ran the front end on all 760 programs with the repair 4f463b4af and without it: no program changed. The coordinator passed this on; I did not run it myself. The approval stands.
