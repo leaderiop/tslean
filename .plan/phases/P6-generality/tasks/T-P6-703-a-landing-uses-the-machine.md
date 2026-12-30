@@ -32,9 +32,8 @@ touches:
   - "tests/memory-scope.test.ts"
   - "tests/test-reuse-during.test.ts"
   - "tests/support/gate-world.ts"
-  - "vitest.config.ts"
-  - "tests/gates-on-the-repository.test.ts"
-  - "packages/smt/test/support/solver-bound.ts"
+  - "packages/front/test/keyed-reads-of-the-project.test.ts"
+  - "tests/test-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
