@@ -22,7 +22,7 @@ touches:
   - "vitest.config.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-733.md"
-  - "spec/CHANGES.md"
+  - ".plan/mutation-scope.json"
   - "spec/behaviors/004-tier1-ownership.md"
   - "spec/components/016-construct-coverage.md"
 kpis: [TSL-S1]
