@@ -83,3 +83,6 @@ It removes the number cases of S6 at the root and makes every fraction usable.
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/num.ts`, `expr/eq.ts`, `expr/rel.ts`, `expr/lit.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-30T01:43Z · obj-O1 · plan amendment (PROTOCOL §6.3, coordinator's decision)
+- T-P6-680 gives a fraction its value and makes the DRT compare it, and T-P6-683 makes `-0` a value. What stays here is the arithmetic on fractions, whole numbers beyond 2^53 in arithmetic, and one carrier for all numbers if the trial of T-P11-04 passes.

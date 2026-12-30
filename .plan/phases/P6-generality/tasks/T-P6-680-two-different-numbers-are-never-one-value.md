@@ -14,6 +14,74 @@ touches:
   - "lean/TsLean/Num.lean"
   - "spec/components/006-jsnum-semantics.md"
   - "spec/changes/CCR-EL-680.md"
+  - "spec/decisions/019-binary64-numbers.md"
+  - "spec/components/013-tsl-report.md"
+  - "packages/translate/src/print.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/test/**"
+  - "packages/tsir/src/value.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/handed.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/test/**"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/test/**"
+  - "lean/TsLean/Array.lean"
+  - "lean/TsLean/Examples/EmittedLoopProofs.lean"
+  - "lean/TsLean/External.lean"
+  - "lean/TsLean/Global.lean"
+  - "lean/TsLean/Lib/Date.lean"
+  - "lean/TsLean/Lib/DateZone.lean"
+  - "lean/TsLean/Lib/Json.lean"
+  - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Spec.lean"
+  - "lean/TsLean/String.lean"
+  - "lean/TsLean/Value.lean"
+  - "proof/TsLeanProofs/DecisionFold.lean"
+  - "proof/TsLeanProofs/FieldPathShape.lean"
+  - "proof/TsLeanProofs/Generality/A/SemverProofs.lean"
+  - "proof/TsLeanProofs/Generality/B/TempoProofs.lean"
+  - "proof/TsLeanProofs/JsonDepthGuard.lean"
+  - "proof/TsLeanProofs/LabelLattice.lean"
+  - "proof/TsLeanProofs/PredicateAgreement.lean"
+  - "proof/TsLeanProofs/PredicateTree.lean"
+  - "proof/TsLeanProofs/SchemaStructWidening.lean"
+  - "proof/TsLeanProofs/SecurityLabel.lean"
+  - "lean/TsLean/Tests/Array.lean"
+  - "lean/TsLean/Tests/DateZone.lean"
+  - "lean/TsLean/Tests/Facade.lean"
+  - "lean/TsLean/Tests/GridArray.lean"
+  - "lean/TsLean/Tests/GridCollections.lean"
+  - "lean/TsLean/Tests/GridDate.lean"
+  - "lean/TsLean/Tests/GridDateObjects.lean"
+  - "lean/TsLean/Tests/GridDateZones.lean"
+  - "lean/TsLean/Tests/GridGlobals.lean"
+  - "lean/TsLean/Tests/GridNum.lean"
+  - "lean/TsLean/Tests/GridString.lean"
+  - "lean/TsLean/Tests/IndexSemantics.lean"
+  - "lean/TsLean/Tests/MathCallee.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
+  - "lean/TsLean/Tests/Unknown.lean"
+  - "lean/TsLean/Tests/Value.lean"
+  - "proof/TsLeanProofs/MatcherEval.lean"
+  - "proof/TsLeanProofs/NumberGuardErasure.lean"
+  - "scripts/grids/array.mjs"
+  - "scripts/grids/collections.mjs"
+  - "scripts/grids/date-objects.mjs"
+  - "scripts/grids/date-zones.mjs"
+  - "scripts/grids/date.mjs"
+  - "scripts/grids/globals.mjs"
+  - "scripts/grids/num-boundary.mjs"
+  - "scripts/grids/num.mjs"
+  - "scripts/grids/relational.mjs"
+  - "scripts/grids/string.mjs"
+  - "packages/translate/src/model-run/library/arrays.ts"
+  - "packages/translate/src/model-run/library/globals.ts"
+  - "packages/translate/src/model-run/library/keyed.ts"
+  - "packages/translate/src/model-run/library/texts.ts"
+  - "packages/translate/src/model-run/number-text.ts"
+  - "packages/translate/src/model-run/numbers.ts"
+  - "packages/translate/src/model-run/values.ts"
 kpis: [TSL-S1]
 adrs: [ADR-EL-008, ADR-EL-019]
 evidence: []
@@ -74,14 +142,26 @@ Two trials on d6d98477e, each a branch that is not for main. A: `tsl/O1-number-i
 
 **Proposal:** A now, as this task: it closes two of the three programs. B next, as a task of its own with the row-by-row review, and until then the named condition of instruction 2 for 0 and -0.
 
+## Decided by the coordinator, 2026-12-30
+1. This task is A, the fractions. B, `-0` as a value, is T-P6-683, directly behind it.
+2. Until T-P6-683 lands, a claim that can hold 0 or -0 carries the named condition that the two count as equal, exactly where it applies. The false theorem of `FieldPathShape` is named by it.
+3. `frac 1.0` must be impossible by the type (a proof field or a normal form), unless the measured build time forbids it; then that is said here.
+4. Numbers beyond 2^53, the infinities and NaN: two different ones are never provably equal, with a row for each. The value is that of the double that the literal rounds to, compared with Node over random literals. `0.1 + 0.2` stays refused.
+5. A proof of a user that names `.frac` breaks: a line in the release notes, and a lemma that makes the usual cases short.
+6. Measured before the review: the Semver and Tempo proofs, the grids, the goldens, the DRT and the build time. The DRT compares fractions by value.
+7. The amendment of ADR-EL-019 belongs here.
+
 ## Acceptance criteria
 - [x] The answer to instruction 1 stands here with its measurements
+- [ ] Two literals that are different doubles are never provably equal, and two that round to one double are equal: `0.1` and `0.1000000000000000055`, `5e-324`, `1e999`, `9007199254740993`, and random literals beside Node
+- [ ] No value of the model is a fraction with an integral, infinite or NaN payload
+- [ ] The DRT finds a planted model that answers another fraction
 - [ ] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
 - [ ] The words of the numbers entry are agreed with the author of T-P6-311
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
-Arithmetic on fractions (T-P11-02 to T-P11-05).
+Arithmetic on fractions (T-P11-02 to T-P11-05), and `-0` as a value (T-P6-683).
 
 ## Handoff log

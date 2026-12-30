@@ -57,3 +57,6 @@ Core has almost no lemmas about floats, and one addition takes about 6 ms in the
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T01:43Z · obj-O1 · plan amendment (PROTOCOL §6.3, coordinator's decision)
+- T-P6-683 does the part of instruction 1 on `-0`: the condition "the result is not -0" on `*`, `/`, `%`, unary `-` and the rounding functions. What stays here is the step from doubles to integers.

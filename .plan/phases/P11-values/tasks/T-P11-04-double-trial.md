@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-P11-03]
+depends_on: [T-P6-683, T-P11-03]
 human_gate: null
 touches:
   - ".plan/reports/P11-double-trial.md"
@@ -53,3 +53,6 @@ The report adopts doubles only after this test (D-31).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T01:43Z · obj-O1 · plan amendment (PROTOCOL §6.3, coordinator's decision)
+- The baseline is the model after T-P6-680 and T-P6-683: whole numbers as `int`, a fraction with its value, `-0` as a value. That is the narrower form of the stop rule in ADR-EL-019, without arithmetic on fractions.
