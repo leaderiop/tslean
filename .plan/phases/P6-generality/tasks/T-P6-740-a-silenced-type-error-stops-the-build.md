@@ -3,18 +3,20 @@ id: T-P6-740
 title: "One silenced type error stops the Lean build of the whole project"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-30T23:09Z
 size: M
 priority: normal
 depends_on: [T-P6-732, T-P6-739]
 human_gate: null
 touches:
   - "packages/translate/test/silenced-type-errors.test.ts"
-  - "packages/translate/test/fixtures/silenced-type-errors/**"
-  - "spec/components/008-tsl-diagnostics.md"
-  - "spec/changes/CCR-EL-740.md"
+  - "packages/translate/src/expr/eq.ts"
+  - "packages/translate/src/expr/field.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/front/src/ownership/external.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
@@ -56,3 +58,6 @@ The ten programs are examples. The cause is general: an operand, an argument or 
 
 ### 2026-12-30T21:58Z · obj-O9 · filed
 - Taken after T-P6-739, by obj-O9.
+
+### 2026-12-30T23:09Z · obj-O9 · todo → claimed
+- Branch `tsl/T-P6-740`, on the head of T-P6-739.
