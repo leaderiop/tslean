@@ -45,6 +45,7 @@ touches:
   - "spec/components/010-smt-analyzer.md"
   - "spec/changes/CCR-EL-667.md"
   - "docs/cli.md"
+  - ".plan/mutation-scope.json"
   - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: []
