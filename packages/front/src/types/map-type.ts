@@ -1318,15 +1318,15 @@ const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): 
 const definedType = (type: TsirType): TsirType =>
   type.k !== "option" || type.none === "null" ? type : type.none === "undef" ? type.some : { ...type, none: "null" }
 
-const withUndefined = (type: TsirType): TsirType =>
-  isUnknownType(type) ? type : type.k === "option" ? { ...type, none: "both" } : { k: "option", some: type, none: "undef" }
+/** (A field that may be absent and may be `null` is refused before, so no `null` comes here.) */
+const withUndefined = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
 
-/** Is every value of `a` but `undefined` a value of `b`? */
+/** Is every value of `a` but `undefined` a value of `b`, and is there one? */
 function isWithin(adapter: CheckerAdapter, a: CheckerType, b: CheckerType): boolean {
   if (certain(() => adapter.isAssignable(a, b)) === true) return true
   const parts = certain(() => adapter.unionParts(a))
   const defined = parts.filter((part) => !adapter.typeFacts(part).has("undefined"))
-  return defined.length < parts.length && defined.every((part) => certain(() => adapter.isAssignable(part, b)) === true)
+  return defined.length > 0 && defined.every((part) => certain(() => adapter.isAssignable(part, b)) === true)
 }
 
 /** The field that the members of an intersection give together (T-P6-438, T-P6-492). A value of the intersection is one of every member, so the
@@ -1344,11 +1344,11 @@ function fieldOfAll(adapter: CheckerAdapter, all: readonly MergedField[]): TsirF
   const narrowest = all.filter((one) => all.every((other) => key(one) === key(other) || (isWithin(adapter, one.type, other.type) && !isWithin(adapter, other.type, one.type))))
   const exact = narrowest.find(asItIs)
   if (exact !== undefined) return exact.field
-  // Nothing but `undefined`: no value is left where a member does not allow it, and no type to put it beside.
-  const field = narrowest.find((one) => one.field.type.k !== "undef")?.field
+  const field = narrowest[0]?.field
   if (field === undefined) return undefined
   const type = definedType(field.type)
-  if (optional) return { name: field.name, type: type.k === "ref" ? withUndefined(type) : type, optional, ...(isUndefinedToo && !isUnknownType(type) ? { admitsUndefined: true } : {}) }
+  // An optional one is not as it is only where another member forbids the `undefined` that it names; a reference has it all the same.
+  if (optional) return { name: field.name, type: type.k === "ref" ? withUndefined(type) : type, optional }
   return { name: field.name, type: isUndefinedToo ? withUndefined(type) : type, optional }
 }
 

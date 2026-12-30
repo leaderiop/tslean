@@ -23,7 +23,8 @@ const optional = (type: object): object => ({ name: "f", type, optional: true })
 const orUndefined = (type: object): object => ({ ...optional(type), admitsUndefined: true })
 const E108 = "TSL-E108"
 const E116 = "TSL-E116"
-/** The members, and the field with and without `exactOptionalPropertyTypes`. */
+/** The members, and the field with and without `exactOptionalPropertyTypes`: a field, the one of an interface with this member alone, or the code of a
+ * refusal. */
 type Row = readonly [members: readonly string[], exact: object | string, loose?: object | string]
 const ROWS: readonly Row[] = [
   // The narrowest type and the strictest presence are of two members.
@@ -52,6 +53,18 @@ const ROWS: readonly Row[] = [
   [[`f: void`, `f: undefined`], required({ k: "undef" })],
   [[`f: void`, `f: void`], required({ k: "void" })],
   [[`f?: 1`, `f: void`], E108],
+  [[`f: undefined`, `f: 1`], E108],
+  [[`f: undefined`, `f: number | null`], E108],
+  // `null` stays, whatever becomes of `undefined`.
+  [[`f: 1 | null | undefined`, `f: number | null`], required({ k: "option", some: ONE, none: "null" })],
+  [[`f?: 1 | null`, `f: number | null | undefined`], "TSL-E123"],
+  // Each type is one of the other: nobody can say which is the narrower.
+  [[`f: One`, `f: Same`], E108],
+  // A reference.
+  [[`f?: One`, `f?: Some`], `f?: One`],
+  [[`f?: One | undefined`, `f?: Some`], `f?: One`, `f?: One | undefined`],
+  [[`f?: One`, `f: Some`], `f: One`],
+  [[`f?: One`, `f: Some | undefined`], `f: One | undefined`],
   // A list and a function.
   [[`f?: readonly 1[]`, `f: readonly number[]`], required({ k: "array", elem: ONE, readonly: true })],
   [[`f?: (x: number) => 1`, `f: (x: number) => number`], required({ k: "fn", params: [NUM], result: ONE, throws: null })],
@@ -64,30 +77,38 @@ const ROWS: readonly Row[] = [
 ]
 const orders = <T>(all: readonly T[]): readonly (readonly T[])[] => (all.length < 2 ? [all] : all.flatMap((one, i) => orders(all.filter((_, j) => j !== i)).map((rest) => [one, ...rest])))
 
-/** The field of the parameter of each order, or the codes of its refusal. */
-async function outcomes(exact: boolean): Promise<(row: number) => readonly unknown[]> {
+interface Outcomes {
+  /** The field of the parameter of each order, or the codes of its refusal. */
+  readonly given: readonly unknown[]
+  readonly wanted: unknown
+}
+async function outcomes(exact: boolean): Promise<(row: number) => Outcomes> {
   const dir = mkdtempSync(join(tmpdir(), "intersection-order-"))
   scratch.push(dir)
+  const wanted = ROWS.map(([, whenExact, whenLoose = whenExact]) => (exact ? whenExact : whenLoose))
+  const isMember = (want: object | string): boolean => typeof want === "string" && !want.startsWith("TSL-")
   const text = ROWS.map(([members], i) => [
     ...members.map((member, j) => `interface M${i}_${j} { readonly ${member} }`),
     ...orders(members.map((_, j) => `M${i}_${j}`)).map((order, k) => `export const g${i}_${k} = (x: ${order.join(" & ")}): number => 1`),
-  ].join("\n")).join("\n")
-  writeFileSync(join(dir, "input.ts"), text)
+    ...(isMember(wanted[i]!) ? [`interface W${i} { readonly ${wanted[i] as string} }`, `export const w${i} = (x: W${i}): number => 1`] : []),
+  ].join("\n"))
+  writeFileSync(join(dir, "input.ts"), ["interface One { readonly a: 1 }", "interface Same { readonly a: 1 }", "interface Some { readonly a: number }", ...text].join("\n"))
   writeFileSync(join(dir, "tsconfig.json"), programConfig({ files: ["input.ts"], compilerOptions: { strict: true, module: "nodenext", target: "es2022", types: [], exactOptionalPropertyTypes: exact } }))
   const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
   const [module] = program.modules
-  return (row) => orders(ROWS[row]![0]).map((_, k) => {
-    const type = module!.functions.find((f) => f.name === `g${row}_${k}`)?.params[0]!.type
-    if (type === undefined) return outcomes.find((o) => o.decl.endsWith(`#g${row}_${k}`))!.codes.join()
+  const fieldOf = (name: string): unknown => {
+    const type = module!.functions.find((f) => f.name === name)?.params[0]!.type
+    if (type === undefined) return outcomes.find((o) => o.decl.endsWith(`#${name}`))!.codes.join()
     const record = module!.types.find((t) => type.k === "ref" && t.id === type.decl)
     return (record as unknown as { readonly fields: readonly TsirField[] }).fields[0]
-  })
+  }
+  return (row) => ({ given: orders(ROWS[row]![0]).map((_, k) => fieldOf(`g${row}_${k}`)), wanted: isMember(wanted[row]!) ? fieldOf(`w${row}`) : wanted[row] })
 }
 
 describe.each([["with", true], ["without", false]] as const)("an intersection has one outcome in every order of its members (T-P6-492), %s exactOptionalPropertyTypes", (_, exact) => {
   const extracted = outcomes(exact)
-  it.each(ROWS.map((row, i) => [row[0].join(" & "), i] as const))("%s", async (_, i) => {
-    const [members, whenExact, whenLoose = whenExact] = ROWS[i]!
-    expect((await extracted)(i)).toEqual(orders(members).map(() => (exact ? whenExact : whenLoose)))
+  it.each(ROWS.map(([members], i) => [members.join(" & "), i] as const))("%s", async (_, i) => {
+    const { given, wanted } = (await extracted)(i)
+    expect(given).toEqual(orders(ROWS[i]![0]).map(() => wanted))
   })
 })
