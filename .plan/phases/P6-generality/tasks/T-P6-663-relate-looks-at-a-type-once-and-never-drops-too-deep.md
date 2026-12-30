@@ -18,6 +18,8 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-663.md"
   - "packages/front/test/deep-types-cost.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
