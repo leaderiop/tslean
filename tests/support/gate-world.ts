@@ -253,7 +253,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   commit(primary, { "a/x": "0", "b/x": "0", "shared/x": "0", "front/x": "0" })
   git(primary, "worktree", "add", "-q", "-b", "tsl/T-P0-01-x", work)
   commit(work, files)
-  const env = { ...process.env, GATE_NOTES: dir }
+  const env = { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") }
   return {
     dir,
     primary,
@@ -335,7 +335,7 @@ export function joint(branches: readonly Branch[]): Joint {
   git(primary, "worktree", "remove", "--force", build)
   const own = path.join(dir, "joint")
   git(primary, "worktree", "add", "-q", "-b", "tsl/together", own)
-  const env = { ...process.env, GATE_NOTES: dir, PATH: `${path.join(dir, "bin")}:${process.env.PATH}` }
+  const env = { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots"), PATH: `${path.join(dir, "bin")}:${process.env.PATH}` }
   const command = (args: string[]): string[] => ["scripts/gate-together.mjs", ...args]
   return {
     ...made,

@@ -66,3 +66,9 @@ Today each stage waits for the whole one before: quick checks, build of Lean, su
   - Two rows of `tests/gate.test.ts` said the old order and say the new one now.
   - Run by me: static-steps, source-readers, the eight gate test files and vitest-projects (211 passed), `check-gate-readers.mjs --any --since 0`: green.
   - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate with all its suites, a full check. So the gain in a whole gate is not measured.
+- 2026-12-30 (a091-successor-2, obj-O3): repaired after the review of a868d9042a7000864: the queue did not count the memory of the quick checks.
+  - A gate puts a note beside the slots while its quick checks run (`noteBeside` in `scripts/lib/check-slots.mjs`): they may take 4.5 GiB in all, and these are their process groups. Every run that asks for memory, of any gate and also main's check, asks for that less what the groups hold already.
+  - The note takes no slot and waits for nothing. It goes with the last quick check, with its gate, and by the next run in the queue when the gate was killed. No variable carries it, so no key changes.
+  - `--status` of `heavy.mjs` shows it. The header of `gate.mjs` says that the stress part outlives a red quick check.
+  - Rows: in heavy-guards with made-up memory, in gate-stages with a gate whose suite outlives its quick checks. The gates of the tests have a queue of their own now, else they would hold back real runs.
+  - A checkout without this change does not see the note and starts as before.

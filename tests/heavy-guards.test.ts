@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, keepReading, keptReadings, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, describeQueue, FULL_YIELD_MS, idleMeter, idleShare, keepReading, keptReadings, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, noteBeside, QUICK_MEMORY, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -774,6 +774,31 @@ describe("the memory beside live suites (T-P6-433)", () => {
     // It holds more than it said: the others do not get that as room.
     ;(await start(() => 26, () => 20)).release()
     await heldBackBy(/^25\.9 GiB of memory available, below 26\.0 GiB/, (stoppable) => start(stoppable(() => 25.9), () => 20))
+  })
+  it("the quick checks of a gate, which stand in no slot, count with what they may still take, until they or their gate are gone (T-P6-733)", async () => {
+    const start = (kind: string, free: () => number) => acquireSlot({ dir: slots, kind, settleMs: 0, pollMs: 20, idleWindowMs: 60, minMemory: 16, memoryPerLiveSuite: 4, readMemory: free, memoryOf: (group: number) => (group === 77 ? 1.5 : 0.5), timeoutMs: 15_000 })
+    const note = noteBeside(QUICK_MEMORY, "the quick checks of a gate", slots)
+    await heldBackBy(/^20\.4 GiB of memory available, below 20\.5 GiB/, (stoppable) => start("suite", stoppable(() => 20.4)))
+    ;(await start("suite", () => 20.5)).release()
+    expect(describeQueue(slots)).toEqual([`beside: pid ${process.pid} the quick checks of a gate`])
+    // What runs by now is in what is available already.
+    note.holds([77, 78])
+    await heldBackBy(/^18\.4 GiB of memory available, below 18\.5 GiB/, (stoppable) => start("full", stoppable(() => 18.4)))
+    ;(await start("suite", () => 18.5)).release()
+    note.holds([77, 77, 77, 77])
+    ;(await start("suite", () => 16)).release() // they hold more than was said: nobody gets that as room
+    note.holds([])
+    const waiting = start("suite", () => 16)
+    await until(() => expect(reason()).toMatch(/^16\.0 GiB of memory available, below 20\.5 GiB/))
+    note.end()
+    ;(await waiting).release()
+    // A killed gate leaves its note, which the next run in the queue removes.
+    mkdirSync(path.join(slots, "beside-1-ab"))
+    writeFileSync(path.join(slots, "beside-1-ab/owner.json"), JSON.stringify({ mayTake: QUICK_MEMORY, groups: [], token: "t", host: os.hostname(), pid: 2 ** 22 + 1 })) // no process has that number
+    const left = () => readdirSync(slots).filter((name) => name.startsWith("beside-"))
+    expect(left()).toHaveLength(1)
+    ;(await start("suite", () => 16)).release()
+    expect(left()).toEqual([])
   })
   it("a run that looks at the memory alone waits neither for an idle processor nor for the start before it, and waits for the memory (T-P6-703)", async () => {
     const memory = { free: 30 }

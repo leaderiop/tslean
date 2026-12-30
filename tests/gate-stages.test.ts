@@ -1,7 +1,8 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { git, started, world, type World } from "./support/gate-world.ts"
+import { QUICK_MEMORY } from "../scripts/lib/check-slots.mjs"
+import { git, started, until, world, type World } from "./support/gate-world.ts"
 
 /** T-P6-733: a gate stood still for the 42 to 62 s of its quick checks. */
 describe("the long checks begin beside the quick ones", { timeout: 200_000 }, () => {
@@ -15,6 +16,22 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     const lines = ran()
     expect(lines.indexOf("start a")).toBeLessThan(lines.indexOf("end slow-quick"))
     expect(lines.indexOf("start judges")).toBeGreaterThan(lines.indexOf("end slow-quick"))
+  })
+
+  it("the queue knows of the quick checks while they run, and no longer", async () => {
+    const { dir, start } = world({ "a/x": "1" })
+    writeFileSync(path.join(dir, "hold-slow-quick"), "")
+    writeFileSync(path.join(dir, "hold-a"), "")
+    const notes = (): { mayTake: number; groups: number[]; pid: number }[] => (existsSync(path.join(dir, "slots")) ? readdirSync(path.join(dir, "slots")) : []).filter((name) => name.startsWith("beside-")).map((name) => JSON.parse(readFileSync(path.join(dir, "slots", name, "owner.json"), "utf8")))
+    const child = start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => notes()[0]?.groups.length === 1)
+    expect(notes()).toEqual([expect.objectContaining({ mayTake: QUICK_MEMORY, pid: child.pid })])
+    rmSync(path.join(dir, "hold-slow-quick"))
+    await until(() => notes().length === 0) // a suite still runs
+    expect(child.exitCode).toBeNull()
+    rmSync(path.join(dir, "hold-a"))
+    expect(await ended).toBe(0)
   })
 
   it("the build of Lean begins beside the quick checks, and no suite before it is green", () => {

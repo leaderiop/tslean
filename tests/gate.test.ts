@@ -280,7 +280,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const { dir, gate } = world({ "variables/x": "1" })
     expect(gate().status).toBe(0)
     const given = JSON.parse(readFileSync(path.join(dir, "variables"), "utf8")) as Record<string, string>
-    const mine: Record<string, string | undefined> = { ...process.env, GATE_NOTES: dir }
+    const mine: Record<string, string | undefined> = { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") }
     expect(Object.keys(given).filter((name) => given[name] !== mine[name] && !["TMPDIR", "PWD", "OLDPWD", "SHLVL", "_"].includes(name))).toEqual([])
     expect(given["TMPDIR"]).toMatch(/work\/\.tmp$/)
   })
@@ -303,7 +303,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("runs from a folder of the worktree as from its root", () => {
     const { dir, work } = world()
-    const there = spawnSync("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), encoding: "utf8", env: { ...process.env, GATE_NOTES: dir } })
+    const there = spawnSync("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), encoding: "utf8", env: { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") } })
     expect(there.stdout).toContain("GREEN: 4 checks")
   })
 

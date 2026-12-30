@@ -9,7 +9,8 @@
  * Several finished branches: scripts/gate-together.mjs judges and lands them with one gate.
  *
  * The table is scripts/lib/gate-rules.mjs. The quick checks begin at once, and beside them the build of Lean's libraries, if a check
- * needs them, and then the others side by side; the queue of scripts/heavy.mjs admits them. A red quick check ends the long ones. Everything must be
+ * needs them, and then the others side by side; the queue of scripts/heavy.mjs admits them. A red quick check ends the long ones, but
+ * not the stress part of the front suite, which runs on its own. Everything must be
  * committed, and rebased onto `main` when `main` has gained more than changes of the plan: a gate on another tree is wasted.
  *
  * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
@@ -45,7 +46,7 @@ import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
-import { processStart } from "./lib/check-slots.mjs"
+import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
@@ -230,10 +231,18 @@ function processorSeconds(log) {
   return system === undefined ? 0 : user + system
 }
 
-/** Checks that end together: `ended` once `end` was called, and the commands of theirs that run. */
+/** Checks that end together: `ended` once `end` was called, and the commands of theirs that run. `changed` is called whenever one begins or ends. */
 class Together {
   ended = false
   running = new Set()
+  changed = () => {}
+  add(child) {
+    this.running.add(child)
+    this.changed()
+  }
+  delete(child) {
+    if (this.running.delete(child)) this.changed()
+  }
   end() {
     if (this.ended) return
     this.ended = true
@@ -265,7 +274,7 @@ function runCommand([program, ...args], log, together = new Together()) {
     const child = spawn("sh", ["-c", TIMED, "sh", program, ...args], { cwd: root, env: environment(args), stdio: ["ignore", log, log], detached: true })
     if (child.pid !== undefined) {
       running.add(child)
-      together.running.add(child)
+      together.add(child)
     }
     child.on("error", (error) => {
       running.delete(child)
@@ -273,7 +282,7 @@ function runCommand([program, ...args], log, together = new Together()) {
       resolve(null)
     })
     child.on("exit", async (code) => {
-      together.running.delete(child)
+      together.delete(child)
       if (together.ended) await groupGone(child.pid)
       running.delete(child)
       resolve(code)
@@ -468,7 +477,19 @@ async function runAll(jobs) {
     const built = await run(build, long)
     return built.every((result) => result === true) ? [...built, ...(await run(suites, long))] : built
   }
-  const all = (await Promise.all([run(quick), buildAndSuites()])).flat()
+  // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.
+  const runQuick = async () => {
+    if (quick.length === 0) return []
+    const beside = noteBeside(QUICK_MEMORY, `the quick checks of a gate in ${root}`)
+    const short = new Together()
+    short.changed = () => beside.holds([...short.running].map(({ pid }) => pid))
+    try {
+      return await run(quick, short)
+    } finally {
+      beside.end()
+    }
+  }
+  const all = (await Promise.all([runQuick(), buildAndSuites()])).flat()
   return green(all) && green(await run(last))
 }
 

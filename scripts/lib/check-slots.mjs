@@ -38,6 +38,8 @@
  *
  * An owner that recorded the process group of its command (`group`) is dead only
  * when that group is gone too: the machine is still busy while the command runs.
+ *
+ * What takes memory without a place here says so in a note `beside-<pid>-<rand>` (`noteBeside`, T-P6-733). It holds no place and waits for nothing.
  */
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
@@ -47,6 +49,7 @@ import path from "node:path"
 
 const SLOT_NAME = /^slot-(low-)?(?:(full|suite)-)?\d+/
 const TICKET_NAME = /^wait-/
+const BESIDE_NAME = /^beside-/
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
@@ -243,6 +246,11 @@ export const MEMORY_PER_LIVE_SUITE = 4.2
 export const WIDE_MEMORY = 13
 /** What a live suite may still take: a wide one says how much in all, and holds a part of it already. */
 const stillToCome = ({ owner }, perSuite, heldBy) => (owner?.mayTake === undefined ? perSuite : Math.max(0, owner.mayTake - (owner.group === undefined ? 0 : heldBy(owner.group))))
+/** GiB that all quick checks of a gate take together: 4.5 at most in a run of 2026-12-30 (T-P6-733). They stand in no slot, and begin with the first suites. */
+export const QUICK_MEMORY = 4.5
+/** What the notes beside the slots may still take, as `stillToCome`. A note names each process group that runs now. */
+const stillToComeBeside = (dir, heldBy) =>
+  besides(dir).reduce((sum, owner) => sum + Math.max(0, (owner?.mayTake ?? 0) - (owner?.groups ?? []).reduce((held, group) => held + heldBy(group), 0)), 0)
 /**
  * A run starts when at most this share of the working time of the machine was lost to waits for memory over the last minute (T-P6-282):
  * memory that is only available while the swap is being read is no memory for a test with a time limit. Measurements: scripts/check-steps/README.md.
@@ -445,7 +453,7 @@ export function reapStaleSlots(dir) {
   }
   const reaped = []
   for (const name of entries) {
-    if (SLOT_NAME.test(name) || TICKET_NAME.test(name)) {
+    if (SLOT_NAME.test(name) || TICKET_NAME.test(name) || BESIDE_NAME.test(name)) {
       if (reapSlot(dir, name)) reaped.push(name)
     } else if (name.startsWith(".tmp-") || name.startsWith(".reap-")) {
       const pid = Number(name.split("-")[1])
@@ -464,6 +472,39 @@ function occupants(dir) {
   } catch {
     return []
   }
+}
+
+/** The owner records of the notes beside the slots. */
+function besides(dir) {
+  try {
+    return readdirSync(dir).filter((name) => BESIDE_NAME.test(name)).map((name) => readOwner(path.join(dir, name)))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Says to every run that wants to start that this process and its children may take `mayTake` GiB in all, without a slot (T-P6-733). `holds(groups)` names the process groups
+ * that run now, whose memory is no longer to come. The note ends with `end()`, with this process, and by the next run in the queue when this process was killed.
+ */
+export function noteBeside(mayTake, label, dir = defaultSlotDir()) {
+  const owner = { mayTake, groups: [], label, token: randomBytes(8).toString("hex"), pid: process.pid, host: os.hostname(), startedAt: Date.now(), procStart: processStart(process.pid), cwd: process.cwd() }
+  const draft = path.join(dir, `.tmp-${unique()}`)
+  const note = path.join(dir, `beside-${unique()}`)
+  mkdirSync(draft, { recursive: true })
+  writeFileSync(path.join(draft, "owner.json"), JSON.stringify(owner))
+  renameSync(draft, note)
+  const end = () => {
+    process.off("exit", end)
+    rmSync(note, { recursive: true, force: true })
+  }
+  process.on("exit", end)
+  const holds = (groups) => {
+    const next = path.join(note, `.owner-${unique()}`)
+    writeFileSync(next, JSON.stringify({ ...owner, groups }))
+    renameSync(next, path.join(note, "owner.json"))
+  }
+  return { holds, end }
 }
 
 /** How long the stress part of a suite lets every other run pass (T-P6-376). Then it keeps its place by arrival, so a stream of suites cannot starve it. */
@@ -597,6 +638,7 @@ export function describeQueue(dir) {
   const why = (owner) => (heads.includes(owner) ? noPlace(live, owner, waiting) : null) ?? owner.waitsFor
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
+    ...besides(dir).map((owner) => `beside: ${describeOwner(owner)}`),
     ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.generator === true ? " (generator)" : owner.low === true ? " (stands back)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
   ]
 }
@@ -624,7 +666,7 @@ export class SlotTimeoutError extends Error {}
  * optional: with `minIdle` the run also waits (but not when `low` is given and no live run has the same value: T-P6-447) until at least that share of the
  * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`, which it takes from the kept readings if it can, as it does with the memory (T-P6-656); with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
- * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one, or for one whose owner record has `mayTake` what that is above the GiB that `memoryOf` its process group holds) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
+ * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one, or for one whose owner record has `mayTake` what that is above the GiB that `memoryOf` its process group holds, and for each note beside the slots the same) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
  * record keeps it as `measure`.
@@ -725,7 +767,7 @@ export async function acquireSlot(opts = {}) {
     if (!looksAtProcessor && memory === null && opts.maxPressure === undefined) return null
     // The amount of a full check has room for an ordinary suite, and not for one with eight files.
     const suites = live.filter((run) => run.kind === "suite" && (kind === "suite" || run.owner?.mayTake !== undefined))
-    const minMemory = suites.reduce((sum, run) => sum + stillToCome(run, opts.memoryPerLiveSuite ?? 0, opts.memoryOf ?? (() => 0)), opts.minMemory)
+    const minMemory = suites.reduce((sum, run) => sum + stillToCome(run, opts.memoryPerLiveSuite ?? 0, opts.memoryOf ?? (() => 0)), opts.minMemory + stillToComeBeside(dir, opts.memoryOf ?? (() => 0)))
     const memoryReadings = [
       ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= minMemory ? "" : `, below ${gib(minMemory)}` }]),
       ...(pressure === null ? [] : [{ reading: `${percent(pressure)} of the last minute lost to waits for memory`, lack: pressure <= opts.maxPressure ? "" : `, above ${percent(opts.maxPressure)}` }]),
