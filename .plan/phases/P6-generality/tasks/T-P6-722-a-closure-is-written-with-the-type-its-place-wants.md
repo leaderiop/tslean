@@ -3,7 +3,7 @@ id: T-P6-722
 title: "A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: "2026-12-30T20:03Z"
 size: M
@@ -53,12 +53,29 @@ Both seem to have one root, which is to be confirmed first: the type of a closur
 4. Compile once all recorded programs that we call translated. `.tmp/calls2.mjs` of T-P6-354 did so for 53 of 764.
 
 ## Acceptance criteria
-- [ ] The three functions are accepted by Lean, with rows that were red before the change
-- [ ] A row for each place of instruction 3, compiled by Lean; the DRT compares the ones that throw
-- [ ] All recorded programs that we call translated were compiled by Lean once. The list of the functions that Lean refuses is empty, or each one is named with its reason and its task
-- [ ] The cost of that run is given, with the place where it may live (the daily run rather than each landing), and it runs there
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] The three functions are accepted by Lean, with rows that were red before the change
+- [x] A row for each place of instruction 3, compiled by Lean; the DRT compares the ones that throw
+- [x] All recorded programs that we call translated were compiled by Lean once. The list of the functions that Lean refuses is empty, or each one is named with its reason and its task
+- [x] The cost of that run is given, with the place where it may live (the daily run rather than each landing), and it runs there
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T22:15Z · obj-O6 · claimed → review
+- **Did:** one rule in place of the analysis of uses. (a) Every local that holds a function, and what a `for…of` iterates when it holds functions, is written with its type (`emitStmt`, `iterableList`). (b) A declaration that puts the closure that a call gives into a field "meets the function field" (`carriesLocalFunction`), so it has the field's error type, as it had for a closure of a name. That counts for a call by the declaration itself and for one by a library function that is handed the name (`ns.map(later)`). `leavesFunctionOpen` and all that only it used are gone from `stmt.ts` (about 470 lines).
+- **The root** (to be confirmed first): two, not one. `viaEitherMaker` had no type at the `let`. `ownLater` and `builtInLoopAfter` had the type of their own block, `ε`, where the field wants `TslValue`.
+- **Instruction 2, a conversion of the thrown type: not needed**, so there is no lemma. No value is converted; the declaration has the field's error type from the start. `lean/TsLean` is unchanged. The price: such a declaration, and what calls it, is no longer generic in its error type.
+- **Changed outcome:** a module constant like `const c: R = { get: later(3) }` is refused now with `TSL-E502` ("its error type is fixed to TslValue"). Before it was emitted, and Lean refused it. No declaration of the 507 recorded programs (37,765) or of the fixture projects changed its outcome; 16 of the recorded ones have a fixed error type and were generic.
+- **All programs, once:** `scripts/lean-of-recordings.mjs` lets Lean compile every recorded program and every fixture project of all packages: 775 different programs, 42,768 emitted declarations. Lean accepts 763. The other 12 are named in `REFUSED` with their number, so one more is red: 10 are the types of `large-types.test.ts` that stand just over the limit on purpose (T-P6-448: the command reads that error and translates again without them), 2 are new and are T-P6-731. A third case of T-P6-731, a file named `nul.ts`, is not seen by the script, because it joins the modules of a program in one text.
+- **Cost:** 17.3 min at 4 jobs on a loaded machine, 2,289 s user and 520 s system, 7.5 min of it before Lean starts (the front end on the fixtures). It is a job of its own in `nightly.yml` (`compiled-programs`), and the night's row has a fifth result. No local check starts the whole run; `tests/lean-of-recordings.test.ts` compiles one fixture program and three of one line.
+- **Acceptance:** the rows are in `closure-at-its-place.test.ts`: a field, an argument, an element of an array, a tuple and a map, a result, a branch, a captured name, closures that give closures, and the locals of a lambda in a field. Red before: on a probe with the same forms Lean refused 20 declarations of the old text and none of the new one. `drt-closure-at-its-place.test.ts` compares the same functions on drawn numbers, with those that throw.
+- **Tree:** c64c175f2 on f1644267a (the handoff of T-P6-354, which has to land first).
+- **Regenerated artifacts:** none changed. `run-generators.mjs main` is green, and the corpus, its digest, the verify report and `pr.json` are the same bytes.
+- **Probes:** 6 hand mutants, 6 killed, all by `closure-at-its-place.test.ts`: the type at the `let` left out; the call that gives a closure left out; every call counted; the name handed to a library function left out; every such name counted; the type of what is iterated left out.
+- **Evidence:** all 425 files of `translate`: 5,610 green and 5 red rows that held the old text, repaired, and those files green after it. `cli` and `drt`, with two files of `tests/`: 3,778 green and 2 red in `drt.test.ts`, both at their time limit (see Flakes). Gate groups on c64c175f2: `source-readers`, `guards` and `source-rows` 0; `static-steps` red for check 86 alone. `check-gate-readers --any --since 0`: ok. The new test files have a record.
+- **Flakes:** two rows of `packages/cli/test/drt.test.ts` (T-RUN-13: `--jobs` without `process.execve`, and SIGTERM while shards run) reached their limits of 60 s and 120 s in the run of all files at low weight on a loaded machine. Alone the file is 41 of 41.
+- **Tests taken out:** `function-uses-skipped.test.ts` and `open-function-locals.test.ts`: they tested the analysis that is gone. Rows "keeps its text" of five other files say "has its type" now.
+- **Open:** check 86 is red as on T-P6-354, whose base this is: the corpus and `lean/TsLean` are not changed here. New text means new answers for `throw-free`, once. `pnpm check` is left to the sentinel (§9.2).
+- **Next:** T-P6-731, then T-P6-741.
