@@ -3,7 +3,7 @@ id: T-P6-311
 title: "Each assumption text has a counterexample test: the text must be false of the program that breaks the claim"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T23:06Z
 size: M
@@ -107,3 +107,12 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - **Correction of the entry above**: only `any` and `as const` begin with "no assumption". The entry on numbers is an assumption: an equality that is proven of two numbers is read as one of what the model holds. Two different fractions are one there, and so are 0 and -0. Two rows of `assumption-texts.test.ts` show it. T-P6-680 changes this for fractions, and whichever of the two tasks lands second edits the words.
 - **Checks at 8e5efdac6**: 1,861 tests pass (the touched files, `verify`, the panic sweep, `false-theorems`, `unsound-programs`); `source-readers`, `source-rows`, `static-steps`, `guards` and the readers of the gate 0.
 - The whole front suite runs once on the head after the landing. Whole suites: in the gate.
+
+### 2026-12-30T16:27Z · obj-O1-rev-262 · review → done
+- **Did:** approved. I read the change before; since then the source has the two assumptions of T-P6-521 as rows of the table and of the test, and is else the same text on another base.
+- **Generated files, each changed value compared with the commit before:** the goldens differ in 39 notes; the DRT record in 8 hashes; the verify report in 92 statements and 8 hashes; its digest in the size and the hash. The recordings differ in notes, content hashes and six entries of the two assumptions of T-P6-521. No verdict, status or count differs.
+- **Open, by the note of 13:01Z:** the whole front suite runs once on the head after the landing.
+- **Run by me on 3a7825b6b, the top of T-P6-311, 556, 679 and 682, for all four:** their eight touched test files, `recorded-tsir`, `record-tsir` and `recorded-tsir-shares`, 445 of 445; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
+- **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
+- **Valid for:** f4a95fe52, and a move of it whose range-diff shows only "=" outside of generated files.
