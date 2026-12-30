@@ -12,6 +12,8 @@ depends_on: [T-P6-677]
 human_gate: null
 ccr: null
 touches:
+  - "packages/front/test/support/shown-target-programs.ts"
+  - "packages/front/test/types-that-lie.test.ts"
   - "packages/front/src/lower/built-in-source.ts"
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/test/changed-built-in.test.ts"
