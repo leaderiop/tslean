@@ -3,7 +3,7 @@ id: T-P6-726
 title: "A kept list of the program index is compared with a fresh one"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T19:56Z
 size: S
@@ -47,3 +47,10 @@ Since T-P6-711 `packages/translate/src/program.ts` keeps, for each declaration, 
 - Mistake made on purpose: a line in `translate` after `indexProgram` that takes the last statement from one body in place turns the row red (the kept lists and the fresh ones differ). It is gone again.
 - Times under load: 1.6 s and 5 ms for the two rows, the file 8 s (39 rows, green).
 - Run: static-steps and source-readers of the gate, types, the record of the test file with check-gate-readers. Not run: the suite of translate, the full check.
+
+### 2026-12-30T20:06Z · obj-O1-rev-262 · review → done
+- **Did:** read the change, one test file, approved. The comparison is right: a copy of each declaration has nothing kept, and its nodes are the same ones.
+- **Tried:** a line at the start of `renderProgramOracle` that takes statements from one body in place turns the first row red. My first try stood in `argumentDecoder`, which `translate` never calls, and was green for that reason.
+- **Limit, not blocking:** where `atHeldTypes` rebuilds a function, `translate` indexes the new object, and the row compares the list of the old one. A write in place that meets only such a function is not seen. The others of the same programs are the original objects, so a pass that writes to all it meets is seen.
+- **Run by me on 4861e2a3b:** `program.test.ts` 39 of 39; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** the suite of translate and `pnpm check`. Whole suites: in the gate.
