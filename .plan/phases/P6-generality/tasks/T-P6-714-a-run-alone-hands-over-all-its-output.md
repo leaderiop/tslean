@@ -31,6 +31,13 @@ touches:
   - "scripts/lib/handed-over.mjs"
   - "tests/handed-over.test.ts"
   - "scripts/lib/record-key.mjs"
+  - "scripts/check-steps/14-determinism.mjs"
+  - "scripts/check-steps/71-census-freshness.mjs"
+  - "scripts/check-steps/88-census-generality-fresh.mjs"
+  - "scripts/check-steps/88-qadi-e2e-fresh.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/worker-result.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
