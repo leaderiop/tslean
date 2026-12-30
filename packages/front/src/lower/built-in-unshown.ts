@@ -371,8 +371,7 @@ const baseOf = (of: Node): Node | undefined => view(of).heritageClauses?.find(({
 /** A static that the class really gets. One with `declare` is a word about what it inherits, and so can one without a value be (`useDefineForClassFields`). */
 const isWrittenStatic = (member: Node): boolean => hasModifier(member, SyntaxKind.StaticKeyword) && !hasModifier(member, SyntaxKind.DeclareKeyword) && (member.kind !== SyntaxKind.PropertyDeclaration || view(member).initializer !== undefined)
 const isMakerOfLists = (ref: LibraryFunction): boolean => ref.owner === "Array" && ref.placement === "static" && TO_WHAT_IT_MAKES.has(ref.member)
-/** What makes code of a text. */
-export const MAKERS_OF_CODE: ReadonlySet<string | undefined> = new Set(["Function", "eval"])
+const MAKERS_OF_CODE: ReadonlySet<string | undefined> = new Set(["Function", "eval"])
 /** (The rest of what a name can be is a key or a declaration.) */
 const isNameOfMember = (name: Node): boolean => isDeclaredName(name) && name.parent?.kind !== SyntaxKind.ShorthandPropertyAssignment
 /** `x instanceof C` only asks for the prototype of `C`. */

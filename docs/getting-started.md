@@ -51,6 +51,13 @@ export function double(n: number): number {
 The project must type-check. An ill-typed project is refused before anything
 is translated, with the TypeScript error (`TSL-E001`) at its location.
 
+A file without `import` and `export` is taken as a module of its own, as Node
+loads it. What is proven about it does not cover a web page that loads it as a
+script beside other code: there all scripts share one scope, and one of them can
+change a function of another. When code of the project itself could do that, the
+report has the assumption `a:script-files.1`. Code outside the project is not
+seen, so add `export {}` to the file and load it with `type="module"`.
+
 ## 2. State a theorem
 
 ts-lean translates `index.ts` to a Lean module, `TsLeanProject.Index`. In it,

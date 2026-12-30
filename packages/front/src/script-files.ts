@@ -1,7 +1,6 @@
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
-import type { CheckerAdapter, Node, SourceFile, TsSymbol } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "./tsapi.ts"
 import { SyntaxKind, certain, isEsLibraryPath, isTypeNode } from "./tsapi.ts"
-import { MAKERS_OF_CODE } from "./lower/built-in-unshown.ts"
 import { isDeclaredName, isFunctionLike, outermost } from "./lower/syntax-shape.ts"
 import { isWritten } from "./lower/written-names.ts"
 
@@ -153,7 +152,7 @@ function reachesGlobals(file: SourceFile, adapter: CheckerAdapter): boolean {
   visit(file)
   return found
 }
-/** The name could give the global object, or make code of a text. */
+/** The name could give the global object. (`eval` and `Function` are among the `writes` of {@link scriptFilesAssumption}.) */
 function isOpen(node: Node, adapter: CheckerAdapter): boolean {
   // `{ globalThis }` hands the object on.
   const isShorthand = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment
@@ -163,25 +162,24 @@ function isOpen(node: Node, adapter: CheckerAdapter): boolean {
   if (isOfTheProgram(symbol, adapter) || WITHOUT_DECLARATION.has(text)) return false
   if (GLOBAL_OBJECTS.has(text)) return !readsTheLanguage(node, adapter)
   if (text === "console") return accessOf(node) === undefined
-  return MAKERS_OF_CODE.has(text) || !isDeclaredByTheLanguage(symbol, adapter)
+  return !isDeclaredByTheLanguage(symbol, adapter)
 }
 const LABELS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.LabeledStatement, SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement])
-const isOfTheProgram = (symbol: TsSymbol | undefined, adapter: CheckerAdapter): boolean =>
+const isOfTheProgram = (symbol: SymbolRef | undefined, adapter: CheckerAdapter): boolean =>
   symbol !== undefined && certain(() => adapter.declarationsOf(symbol)).some((declaration) => !certain(() => adapter.sourceFileOf(declaration))!.isDeclarationFile && !isAmbient(declaration))
-const isDeclaredByTheLanguage = (symbol: TsSymbol | undefined, adapter: CheckerAdapter): boolean =>
+const isDeclaredByTheLanguage = (symbol: SymbolRef | undefined, adapter: CheckerAdapter): boolean =>
   symbol !== undefined && certain(() => adapter.declarationsOf(symbol)).some((declaration) => isOfTheLanguage(certain(() => adapter.sourceFileOf(declaration))!.fileName))
-/** The access to a member of `object` that only reads it. */
+/** The access to a member of `object`. */
 function accessOf(object: Node): Node | undefined {
   const access = outermost(object).parent
-  return (access.kind === SyntaxKind.PropertyAccessExpression || access.kind === SyntaxKind.ElementAccessExpression) && !isWritten(access) ? access : undefined
+  return access.kind === SyntaxKind.PropertyAccessExpression || access.kind === SyntaxKind.ElementAccessExpression ? access : undefined
 }
-/** `globalThis.Math` and `globalThis["Math"]`: a name of the language, and not the global object again or a maker of code. */
+/** `globalThis.Math` and `globalThis["Math"]`. The names of the global object are none of the language here: nothing in its library declares them. */
 function readsTheLanguage(object: Node, adapter: CheckerAdapter): boolean {
   const access = accessOf(object)
   if (access === undefined) return false
   const key = access.kind === SyntaxKind.PropertyAccessExpression ? seen(access).name! : (access as unknown as Access).argumentExpression!
-  const { text } = seen(key)
-  return text !== undefined && !GLOBAL_OBJECTS.has(text) && !MAKERS_OF_CODE.has(text) && isDeclaredByTheLanguage(certain(() => adapter.symbolAt(key)), adapter)
+  return isDeclaredByTheLanguage(certain(() => adapter.symbolAt(key)), adapter)
 }
 /** The `this` of a script is the global object, and so is that of its functions where nothing else is given. The code of a module and of a class is strict. */
 function isGlobalThis(node: Node, file: SourceFile): boolean {

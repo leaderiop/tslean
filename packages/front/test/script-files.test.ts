@@ -229,6 +229,9 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a timer that is given a text", 'setTimeout("g = () => 2")\n'],
     ["an interval that is given a text", 'setInterval("g = () => 2")\n'],
     ["a timer of `globalThis`", 'globalThis.setTimeout("g = () => 2")\n'],
+    ["a timer as a property by its name alone", 'const all = { setTimeout }\nall.setTimeout("g = () => 2")\n'],
+    ["a timer of the `this` of an arrow function", 'const w = (): void => { (this as any).setTimeout("g = () => 2") }\nw()\n'],
+    ["a constructor that is taken out first", 'const make = ((() => 1) as any).constructor\nmake("g = () => 2")()\n'],
     ["the constructor of a constructor", '// @ts-ignore\n;[].constructor.constructor("g = () => 2")()\n'],
     ["the constructor of a function, with a cast", ';((() => 1) as any).constructor("g = () => 2")()\n'],
     ["the constructor under a key", 'const k = "constructor"\n;((() => 1) as any)[k]("g = () => 2")()\n'],
@@ -254,6 +257,7 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a write to an object from outside, by another name", "export const y = (o: { a: number }): void => { o.a = 2 }\n"],
     ["a function of the module that is called on an object", "export function y(this: { v: number }): void { this.v = 2 }\n"],
     ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
+    ["a read of `globalThis` in brackets", "export const y = (): number => (globalThis!).Math.abs(1)\n"],
     ["`declare global`", "declare global { interface Mine { readonly a: number } }\nexport const y = (): number => 1\n"],
     ["the member `global` of a regular expression", "export const y = (): boolean => /a/g.global\n"],
     ["a name `self` of its own", "export const y = (self: { a: number }): void => { self.a = 2 }\n"],
@@ -275,6 +279,7 @@ describe("a file without import and export is taken as a module of its own", () 
   it.each<[string, string]>([
     ["a function", "function put(this: any): void { if (this) this.g = () => 2 }\n// @ts-ignore\nput()\n"],
     ["a function in a constant", 'const put = function (this: any): void { if (this) this["g"] = () => 2 }\n// @ts-ignore\nput()\n'],
+    ["a function that takes a timer from it", 'function put(this: any): void { if (this) this.setTimeout("g = () => 2") }\n// @ts-ignore\nput()\n'],
     ["a method that is taken out of its object", "const o = { put(this: any): void { if (this) this.g = () => 2 } }\nconst { put } = o\n// @ts-ignore\nput()\n"],
   ])("is said for one such file with a `this` in %s of its own", async (_name, text) => {
     const files = { "a.ts": `${SCRIPT}${text}` }
