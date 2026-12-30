@@ -23,6 +23,7 @@ touches:
   - "fixtures/README.md"
   - "packages/translate/test/recorded/**"
   - "packages/front/test/literal-at-a-union.test.ts"
+  - ".reports/tsl/census/qadi-e2e.json"
   - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
