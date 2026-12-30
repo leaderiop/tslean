@@ -2,7 +2,7 @@ import type { Diagnostic, LocalId, SourceSpan, TsirExpr, TsirStmt, TsirType } fr
 import { allFields, fieldValueType, isUnknownType, pushAll, recordsOf, typeKey } from "@ts-lean/tsir"
 import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { staticPropertyKey } from "../literal-text.ts"
-import { assignedIdentifiers } from "../ownership/captures.ts"
+import { writesByName } from "../ownership/captures.ts"
 import type { Node } from "../tsapi.ts"
 import { SyntaxKind } from "../tsapi.ts"
 import { declarations } from "../types/context.ts"
@@ -76,7 +76,7 @@ function carriedType(node: Node, type: TsirType, mutable: boolean, init: TsirExp
 function assignedAgain(ctx: LowerContext, name: Node, id: LocalId): boolean {
   let root = name
   while (root.parent !== undefined && root.parent.kind !== SyntaxKind.SourceFile) root = root.parent
-  return assignedIdentifiers(root as never).some((target) => {
+  return (writesByName(root as never).get((name as unknown as { readonly text: string }).text) ?? []).some((target) => {
     const node = target as unknown as Node
     return localOf(ctx, node, node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? node.parent : undefined) === id
   })

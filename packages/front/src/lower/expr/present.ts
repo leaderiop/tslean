@@ -10,7 +10,7 @@ import { same } from "../syntax-shape.ts"
 
 /* Tests of the program that prove a name bound to an index read present (T-P6-90). */
 
-/** Does a test of the program prove, at `node`, that the local `name` is not `undefined` (T-P6-90)? The checker's own
+/** Does a test of the program prove, at `node`, a read of the name, that the local `name` is not `undefined` (T-P6-90)? The checker's own
  * narrowing does not say: it types the name as the element everywhere. The name is never assigned again
  * (`patterns.ts` `bindName`), so a test that ran before `node` still holds at it, in a closure too: the condition of an
  * enclosing `if`, `?:`, `while` or `for`, the left operand of an enclosing `&&` or `||`, or an earlier `if` of the same
@@ -53,12 +53,9 @@ export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boo
       case SyntaxKind.Block:
       case SyntaxKind.CaseClause:
       case SyntaxKind.DefaultClause:
-        for (const earlier of at.statements) {
-          if (earlier.pos >= child.pos) break
-          if (earlier.kind !== SyntaxKind.IfStatement) continue
-          const test = earlier as unknown as { readonly expression: Node; readonly thenStatement: Node; readonly elseStatement?: Node }
-          if (leaves(test.thenStatement) && proves(test.expression, false)) return true
-          if (test.elseStatement !== undefined && leaves(test.elseStatement) && proves(test.expression, true)) return true
+        for (const { pos, test, truth } of leavingTests(parent, at.statements).get(textOf(node)) ?? []) {
+          if (pos >= child.pos) break
+          if (proves(test, truth)) return true
         }
         break
       default:
@@ -67,6 +64,49 @@ export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boo
   }
   return false
 }
+
+interface LeavingTest {
+  readonly pos: number
+  readonly test: Node
+  /** What `test` was where the statements after the `if` run. */
+  readonly truth: boolean
+}
+const leavingMemo = new WeakMap<Node, ReadonlyMap<string, readonly LeavingTest[]>>()
+/** The tests of the `if`s of a statement list one branch of which leaves the list, by each name they have, in the order of the source: each read of a name
+ * after them asks for those with that name, and a test without it proves nothing of it. */
+function leavingTests(list: Node, statements: readonly Node[]): ReadonlyMap<string, readonly LeavingTest[]> {
+  const known = leavingMemo.get(list)
+  if (known !== undefined) return known
+  const tests = new Map<string, LeavingTest[]>()
+  for (const statement of statements) {
+    if (statement.kind !== SyntaxKind.IfStatement) continue
+    const { pos } = statement
+    const { expression: test, thenStatement, elseStatement } = statement as unknown as { readonly expression: Node; readonly thenStatement: Node; readonly elseStatement?: Node }
+    const found: LeavingTest[] = []
+    if (leaves(thenStatement)) found.push({ pos, test, truth: false })
+    if (elseStatement !== undefined && leaves(elseStatement)) found.push({ pos, test, truth: true })
+    if (found.length === 0) continue
+    for (const name of namesOf(test)) {
+      const named = tests.get(name)
+      if (named === undefined) tests.set(name, [...found])
+      else named.push(...found)
+    }
+  }
+  leavingMemo.set(list, tests)
+  return tests
+}
+
+function namesOf(test: Node): ReadonlySet<string> {
+  const names = new Set<string>()
+  const visit = (node: Node): void => {
+    if (node.kind === SyntaxKind.Identifier) names.add(textOf(node))
+    node.forEachChild(visit)
+  }
+  visit(test)
+  return names
+}
+
+const textOf = (name: Node): string => (name as unknown as { readonly text: string }).text
 
 /** Does `condition` evaluating to a value of truthiness `truth` prove that the local `name` is not `undefined`? A read of
  * the name is truthy; it is compared (`===`, `!==`) with `undefined` or a literal; its `typeof` is compared with a

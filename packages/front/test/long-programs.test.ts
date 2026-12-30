@@ -74,6 +74,10 @@ const SHAPES: Readonly<Record<string, { readonly of: (n: number) => string; read
   "names behind typeof in one body": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\n${lines(n, (i) => `const c${i}: unknown = x; if (typeof c${i} !== "string") return 1; o[c${i}] = 1`)}return 0 }`, emits: () => 1, from: 240 },
   "one name behind typeof, used often": { of: (n) => `export function all(x: unknown, o: Record<string, number>): number {\nif (typeof x !== "string") return 1\n${lines(n, () => "o[x] = 1")}return 0 }`, emits: () => 1, from: 240 },
   "sums of the sum before, each a key": { of: (n) => `export function all(xs: number[], c0: number): number {\n${lines(n, (i) => `const c${i + 1} = c${i} + 1; xs[c${i + 1}] = 1`)}return c0 }`, emits: () => 0, from: 240 },
+  "elements read by index, each with an early return": { of: (n) => `export function all(xs: readonly number[]): number {\n${lines(n, (i) => `const c${i} = xs[${i}]; if (c${i} === undefined) return ${i}`)}return 0 }`, emits: () => 1 },
+  "objects that are each one of the two before, written to": { of: (n) => `${V}export function all(k: number): number { const c0: V = { v: 0 }; const c1: V = { v: 1 }\n${lines(n, (i) => `const c${i + 2} = k > ${i} ? c${i} : c${i + 1}; c${i + 2}.v = 1`)}return k }`, emits: () => 1 },
+  "lists that each hold what the one before holds, written to": { of: (n) => `${V}export function all(k: number): number { const a0: V[] = [{ v: 1 }]\n${lines(n, (i) => `const a${i + 1}: V[] = [a${i}[0]!]; a${i + 1}[0]!.v = 1`)}return k }`, emits: () => 1 },
+  "variables that are each a key": { of: (n) => `export function all(xs: number[]): number {\n${lines(n, (i) => `let c${i} = ${i}; xs[c${i}] = 1`)}return 0 }`, emits: () => 0 },
   "members of a class": { of: (n) => `export class C { readonly a: number = 1\n${lines(n, (i) => `m${i}(): number { return this.a + ${i} }`)}}`, emits: (n) => n + 2 },
 }
 
@@ -144,7 +148,22 @@ const CHAINS: Readonly<Record<string, { readonly of: string; readonly emits: num
   "the last one holds an `unknown` value": { of: `${chain("A", 2000, "{ readonly v: unknown }")}export const f = (x: A0): number => x.k`, emits: 2002 },
 }
 
+/** What a function does to an object that it reaches through several names, and whether that may be the object of the file (T-P6-736). */
+const REACHED: Readonly<Record<string, readonly [body: string, shared: boolean]>> = {
+  "its own object, by one name met twice": ["const a: V = { v: 1 }; const b = k > 0 ? a : a; b.v = 1", false],
+  "its own objects, by two ways to one name": ["const a: V = { v: 1 }; const b = k > 0 ? a : { v: 2 }; const c = k > 1 ? a : b; c.v = 1", false],
+  "the shared one behind two names": ["const a = shared; const b = k > 0 ? a : { v: 2 }; const c = k > 1 ? { v: 3 } : b; c.v = 1", true],
+  "its own objects in two lists that fill each other": ["const a: V[] = [{ v: 1 }]; const b: V[] = [a[0]!]; a.push(b[0]!); b[0]!.v = 1; a[0]!.v = 2", false],
+  "the shared one put into the second of two such lists": ["const a: V[] = [{ v: 1 }]; const b: V[] = [a[0]!]; a.push(b[0]!); b.push(shared); a[0]!.v = 1", true],
+  "the shared one put into the last of three such lists": ["const a: V[] = [{ v: 1 }]; const b: V[] = [a[0]!]; const c: V[] = [b[0]!]; a.push(c[0]!); b.push(a[0]!); c.push(shared); a[0]!.v = 1", true],
+}
+
 describe("long programs", () => {
+  it.each(Object.entries(REACHED))("a function writes to %s: the constant that holds the shared one is refused only then", async (_, [body, shared]) => {
+    const { modules } = await programOf(`${V}const shared: V = { v: 0 }\nexport const read = (): number => shared.v\nexport function all(k: number): number { ${body}; return k }`)
+    expect(modules[0]!.functions.map(({ name }) => name).includes("read")).toBe(!shared)
+  }, 60_000)
+
   it.each(Object.entries(CHAINS))("2,000 types in each other, %s: no walk needs a stack as deep", async (_, { of, emits }) => {
     const outcomes = await outcomesOnOneMegabyte(written(of))
     expect({ emitted: outcomes.filter((d) => d.status === "emitted").length, refused: outcomes.filter((d) => d.status === "refused") }).toEqual({ emitted: emits, refused: [] })

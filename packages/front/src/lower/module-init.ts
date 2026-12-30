@@ -443,6 +443,15 @@ export function unverifiedWriters(inputs: ModuleInitInputs): UnverifiedWriters {
   return new ModuleInitAnalysis(inputs).writers()
 }
 
+/** One question of `freshOwned`: the names whose answer is not final yet, in the order they were met, each with its number, and the lowest number that
+ * the answer under way rests on. */
+interface FreshQuestion {
+  readonly names: string[]
+  readonly at: Map<string, number>
+  lowest: number
+}
+const newQuestion = (): FreshQuestion => ({ names: [], at: new Map(), lowest: Infinity })
+
 class ModuleInitAnalysis {
   private readonly adapter: CheckerAdapter
   private readonly program: Program
@@ -450,6 +459,9 @@ class ModuleInitAnalysis {
   private readonly files = new Map<string, SourceFile>()
   private readonly unitsByFile = new Map<string, Unit[]>()
   private readonly unitByKey = new Map<string, Unit>()
+  /** What `judgedOnce` found, and what `namesIn` listed. */
+  private readonly fresh = new Map<string, boolean>()
+  private readonly namesByScope = new Map<string, ReadonlyMap<string, readonly Node[]>>()
   private readonly summaries = new Map<string, Summary>()
   private readonly outcomesAt = new Map<string, OutcomeView[]>()
   private readonly lowered: ReadonlySet<string>
@@ -1054,7 +1066,7 @@ class ModuleInitAnalysis {
    * into it changes no module state), or is `this` in a constructor. */
   private isFreshBase(base: Node, inConstructor: boolean): boolean {
     if (base.kind === SyntaxKind.ThisKeyword) return inConstructor
-    return this.freshOwned(base, new Set())
+    return this.freshOwned(base, newQuestion())
   }
 
   /** An expression whose value is an object this code allocates: a literal, a
@@ -1064,7 +1076,7 @@ class ModuleInitAnalysis {
    * such objects and never escapes (`freshContents`). Anything a write could
    * have PUBLISHED into module state before writing it is published by another
    * write, which is counted where it is. */
-  private freshOwned(expression: Node, visiting: Set<string>): boolean {
+  private freshOwned(expression: Node, open: FreshQuestion): boolean {
     const bare = strip(expression)
     switch (bare.kind) {
       case SyntaxKind.ObjectLiteralExpression:
@@ -1074,32 +1086,29 @@ class ModuleInitAnalysis {
         return this.newAllocates(bare)
       case SyntaxKind.ConditionalExpression: {
         const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
-        return this.freshOwned(view.whenTrue, visiting) && this.freshOwned(view.whenFalse, visiting)
+        return this.freshOwned(view.whenTrue, open) && this.freshOwned(view.whenFalse, open)
       }
       case SyntaxKind.BinaryExpression: {
         const view = bare as unknown as { readonly left: Node; readonly right: Node; readonly operatorToken: Node }
         const op = view.operatorToken.kind
         if (op !== SyntaxKind.QuestionQuestionToken && op !== SyntaxKind.BarBarToken) return false
-        return this.freshOwned(view.left, visiting) && this.freshOwned(view.right, visiting)
+        return this.freshOwned(view.left, open) && this.freshOwned(view.right, open)
       }
       case SyntaxKind.CallExpression: {
         const callee = strip((bare as unknown as { readonly expression: Node }).expression)
         if (callee.kind !== SyntaxKind.PropertyAccessExpression) return false
         const member = textOf((callee as unknown as { readonly name: Node }).name) ?? ""
         if (this.givesNew(bare)) return true
-        if (ELEMENT_READS.has(member) && this.runsLibrary(callee)) return this.freshContents(strip((callee as unknown as { readonly expression: Node }).expression), visiting)
+        if (ELEMENT_READS.has(member) && this.runsLibrary(callee)) return this.freshContents(strip((callee as unknown as { readonly expression: Node }).expression), open)
         return false
       }
       case SyntaxKind.ElementAccessExpression:
-        return this.freshContents(strip((bare as unknown as { readonly expression: Node }).expression), visiting)
+        return this.freshContents(strip((bare as unknown as { readonly expression: Node }).expression), open)
       case SyntaxKind.Identifier: {
         const declaration = this.constLocal(bare)
         if (declaration === undefined) return false
-        const key = placeOf(declaration)
-        if (visiting.has(key)) return false
-        visiting.add(key)
         const init = (declaration as unknown as { readonly initializer?: Node }).initializer
-        return init !== undefined && this.freshOwned(init, visiting)
+        return init !== undefined && this.judgedOnce(placeOf(declaration), open, () => this.freshOwned(init, open))
       }
       default:
         return false
@@ -1109,39 +1118,79 @@ class ModuleInitAnalysis {
   /** A local `const` container this code allocates, that never escapes (it is
    * only read, iterated, spread, or stored into), and into which only objects
    * this code allocates are stored: its elements are this code's too. */
-  private freshContents(container: Node, visiting: Set<string>): boolean {
+  private freshContents(container: Node, open: FreshQuestion): boolean {
     if (container.kind !== SyntaxKind.Identifier) return false
     const declaration = this.constLocal(container)
     if (declaration === undefined) return false
-    const key = `contents:${placeOf(declaration)}`
-    if (visiting.has(key)) return true // assumed while its own stores are checked
-    visiting.add(key)
-    const init = (declaration as unknown as { readonly initializer?: Node }).initializer
-    if (init === undefined || !this.freshContainer(init, visiting)) return false
-    const name = textOf(container)
-    // The binding's scope: the function (or block) that declares it.
-    let scope: Node | undefined = declaration.parent
-    while (scope !== undefined && !isFunctionLike(scope) && scope.kind !== SyntaxKind.SourceFile) scope = scope.parent
-    if (scope === undefined) return false
-    const symbol = certain(() => this.adapter.symbolAt(container))
-    let ok = true
-    const visit = (node: Node): void => {
-      if (!ok) return
-      if (node.kind === SyntaxKind.Identifier && textOf(node) === name && !same(node, (declaration as unknown as { readonly name: Node }).name)) {
+    return this.judgedOnce(`contents:${placeOf(declaration)}`, open, () => {
+      const { initializer, name } = declaration as unknown as { readonly initializer?: Node; readonly name: Node }
+      if (initializer === undefined || !this.freshContainer(initializer, open)) return false
+      // The binding's scope: the function (or block) that declares it.
+      let scope: Node | undefined = declaration.parent
+      while (scope !== undefined && !isFunctionLike(scope) && scope.kind !== SyntaxKind.SourceFile) scope = scope.parent
+      if (scope === undefined) return false
+      const symbol = certain(() => this.adapter.symbolAt(container))
+      return (this.namesIn(scope).get(textOf(container) ?? "") ?? []).every((node) => {
+        if (same(node, name)) return true
         const at = certain(() => this.adapter.symbolAt(node))
-        if (at !== undefined && symbol !== undefined && this.adapter.symbolId(at) === this.adapter.symbolId(symbol) && !this.containerUse(node, visiting)) ok = false
-        return
-      }
-      for (const child of children(node)) visit(child)
+        return at === undefined || symbol === undefined || this.adapter.symbolId(at) !== this.adapter.symbolId(symbol) || this.containerUse(node, open)
+      })
+    })
+  }
+
+  /** The identifiers in `scope` by their text, in the order of the source: each container that it declares asks for those of its name. */
+  private namesIn(scope: Node): ReadonlyMap<string, readonly Node[]> {
+    const key = placeOf(scope)
+    const known = this.namesByScope.get(key)
+    if (known !== undefined) return known
+    const names = new Map<string, Node[]>()
+    const visit = (node: Node): void => {
+      if (node.kind !== SyntaxKind.Identifier) return children(node).forEach(visit)
+      const text = textOf(node) ?? ""
+      const named = names.get(text)
+      if (named === undefined) names.set(text, [node])
+      else named.push(node)
     }
     visit(scope)
-    return ok
+    this.namesByScope.set(key, names)
+    return names
+  }
+
+  /** The answer about one name (`key`), found once. Every rule of `freshOwned`, `freshContents` and `containerUse` asks that ALL its parts are fresh, so
+   * - a "no" is final, and ends the whole question;
+   * - a name met again while its own answer is sought is taken as fresh: what it holds was put there before, by a store that is asked about as well;
+   * - a "yes" that rests on such a name is final with the "yes" of that name, and only then. */
+  private judgedOnce(key: string, open: FreshQuestion, judge: () => boolean): boolean {
+    const known = this.fresh.get(key)
+    if (known !== undefined) return known
+    const met = open.at.get(key)
+    if (met !== undefined) {
+      open.lowest = Math.min(open.lowest, met)
+      return true
+    }
+    const own = open.names.length
+    const before = open.lowest
+    open.names.push(key)
+    open.at.set(key, own)
+    open.lowest = Infinity
+    if (!judge()) {
+      this.fresh.set(key, false)
+      return false
+    }
+    if (open.lowest >= own) {
+      for (const name of open.names.splice(own)) {
+        this.fresh.set(name, true)
+        open.at.delete(name)
+      }
+      open.lowest = before
+    } else open.lowest = Math.min(open.lowest, before)
+    return true
   }
 
   /** A use of a fresh container that keeps it fresh: a read, an iteration, a
    * spread, or a store of an object this code allocates (`c[k] = v`, `c.set`,
    * `c.push`; what any other form stores is not looked at). */
-  private containerUse(reference: Node, visiting: Set<string>): boolean {
+  private containerUse(reference: Node, open: FreshQuestion): boolean {
     const parent = reference.parent
     if (parent === undefined) return false
     switch (parent.kind) {
@@ -1156,7 +1205,7 @@ class ModuleInitAnalysis {
         // `c[i] = v`: v must be this code's; `c[i]` read: fine. As a destructuring element, `c[i] = v` stores another value.
         if (outer !== undefined && outer.kind === SyntaxKind.BinaryExpression && same((outer as unknown as { readonly left: Node }).left, access)) {
           const op = (outer as unknown as { readonly operatorToken: Node }).operatorToken.kind
-          return op === SyntaxKind.EqualsToken && !isAssignmentTarget(outer) && this.freshOwned((outer as unknown as { readonly right: Node }).right, visiting)
+          return op === SyntaxKind.EqualsToken && !isAssignmentTarget(outer) && this.freshOwned((outer as unknown as { readonly right: Node }).right, open)
         }
         return same((access as unknown as { readonly expression: Node }).expression, reference) && !isAssignmentTarget(access)
       }
@@ -1173,8 +1222,8 @@ class ModuleInitAnalysis {
         const args = (call as unknown as { readonly arguments: readonly Node[] }).arguments
         // A program class's own `get()` or `union()` is none of the catalogue's members, whatever its name.
         if (CONTAINER_READS.has(member) && this.isBuiltin(parent)) return true
-        if (member === "set") return args[1] !== undefined && this.freshOwned(args[1], visiting)
-        if (member === "push" || member === "unshift") return args.every((a) => this.freshOwned(a, visiting))
+        if (member === "set") return args[1] !== undefined && this.freshOwned(args[1], open)
+        if (member === "push" || member === "unshift") return args.every((a) => this.freshOwned(a, open))
         return false
       }
       default:
@@ -1187,14 +1236,14 @@ class ModuleInitAnalysis {
    * collection (`new Map()`). A built-in member's new container (`concat`,
    * `slice`, `Array.from`) or a collection built from arguments holds the
    * elements it was given, which may be module state. */
-  private freshContainer(expression: Node, visiting: Set<string>): boolean {
+  private freshContainer(expression: Node, open: FreshQuestion): boolean {
     const bare = strip(expression)
     switch (bare.kind) {
       case SyntaxKind.ArrayLiteralExpression:
-        return children(bare).every((element) => element.kind === SyntaxKind.OmittedExpression || (element.kind !== SyntaxKind.SpreadElement && this.freshOwned(element, visiting)))
+        return children(bare).every((element) => element.kind === SyntaxKind.OmittedExpression || (element.kind !== SyntaxKind.SpreadElement && this.freshOwned(element, open)))
       case SyntaxKind.ObjectLiteralExpression:
         return children(bare).every((property) => {
-          if (property.kind === SyntaxKind.PropertyAssignment) return this.freshOwned((property as unknown as { readonly initializer: Node }).initializer, visiting)
+          if (property.kind === SyntaxKind.PropertyAssignment) return this.freshOwned((property as unknown as { readonly initializer: Node }).initializer, open)
           // A method is a function this code allocates; an accessor computes its
           // element, a spread copies another object's, a shorthand names a binding.
           return property.kind === SyntaxKind.MethodDeclaration
@@ -1207,7 +1256,7 @@ class ModuleInitAnalysis {
       }
       case SyntaxKind.ConditionalExpression: {
         const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
-        return this.freshContainer(view.whenTrue, visiting) && this.freshContainer(view.whenFalse, visiting)
+        return this.freshContainer(view.whenTrue, open) && this.freshContainer(view.whenFalse, open)
       }
       default:
         return false
@@ -2802,7 +2851,7 @@ class ModuleInitAnalysis {
     const init = this.constInitializer(unit)
     if (init === undefined || (init.kind !== SyntaxKind.ArrayLiteralExpression && init.kind !== SyntaxKind.CallExpression)) return false
     try {
-      return this.freshOwned(init, new Set()) && this.holdsPrimitives(init)
+      return this.freshOwned(init, newQuestion()) && this.holdsPrimitives(init)
     } catch (error) {
       if (!(error instanceof CheckerPanicError)) throw error
       return false
