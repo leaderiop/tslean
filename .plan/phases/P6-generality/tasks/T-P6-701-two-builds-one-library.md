@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/cli/src/lean/adapter.ts"
   - "packages/cli/src/lean/toolchain.ts"
   - "packages/cli/src/lean/walled-build.ts"
