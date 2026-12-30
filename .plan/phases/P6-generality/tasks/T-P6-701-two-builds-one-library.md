@@ -68,7 +68,7 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - [x] A row: a build of what is built does not wait for a lock on a required package
 - [x] A row: a killed build gives all its locks back
 - [x] A row for the message of instruction 5
-- [ ] Ten cold starts of `lean-scenarios.mjs --check`, all green
+- [x] Ten cold starts of `lean-scenarios.mjs --check`, all green
 
 ## Handoff log
 
@@ -83,4 +83,5 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **The shell text** also ran under dash 0.5.13, by hand.
 - **What it does not cover.** A `lake build` that somebody starts by hand takes no lock. If the sources of a library change between the question and the build, two builds can still make it at once. And a file in the workspace's own source folder that has the name of a module of the package (a stray `L.lean`) makes that missing module look like the workspace's own: the build then takes only its own lock, as before (found by the reviewer, by reading).
 - **Checked:** 34 test files that start Lean or read the scripts: 32 green, and two were red in 14 rows that list the files of a door. The lists are repaired; those two and six more files were then run again, 452 of 452. Types of tests and packages, `static-steps`, `guards`, `source-readers` and `source-rows` are green.
+- **Ten cold starts of `lean-scenarios.mjs --check`** on 9703f26ce: ten of ten green, 12 scenarios each.
 - **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake.
