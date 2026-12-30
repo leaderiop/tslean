@@ -172,7 +172,7 @@ describe("a class of Effect whose name the program writes", () => {
     directories.push(root)
     symlinkSync(join(import.meta.dirname, "../../../node_modules"), join(root, "node_modules"))
     writeFileSync(join(root, "a.ts"), DECLARED + writes + READ)
-    const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", lib: ["es2024", "dom"], strict: true, noEmit: true, types: [], skipLibCheck: true }
+    const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", lib: ["es2024", "dom"], strict: true, noEmit: true, types: [] }
     writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
     const { outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
     expect(outcomes.filter(({ decl }) => !decl.includes("top-level")).map(({ decl, codes }) => `${decl} ${codes.join()}`)).toEqual(expected)
