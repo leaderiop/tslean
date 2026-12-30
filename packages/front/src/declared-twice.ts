@@ -1,6 +1,7 @@
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { bindingKind, certain, SyntaxKind } from "./tsapi.ts"
+import { exactLiteralText } from "./lower/literal-text.ts"
 import { hasModifier, isAssignmentTarget, isFunctionLike } from "./lower/syntax-shape.ts"
 
 /**
@@ -64,7 +65,9 @@ interface View {
   readonly modifiers?: readonly Node[]
 }
 const viewOf = (node: Node): View => node as unknown as View
-const textOf = (name: Node): string => viewOf(name).text!
+/** The API drops a U+FEFF at the start of a string. */
+const textOf = (name: Node): string =>
+  name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral ? exactLiteralText(name.getSourceFile(), name) : viewOf(name).text!
 const eachChild = (node: Node, visit: (child: Node) => void): void => void node.forEachChild(visit)
 
 class Scope {
@@ -101,12 +104,14 @@ const TYPE: readonly Meaning[] = ["type"]
 const BOTH: readonly Meaning[] = ["value", "type"]
 const NAMESPACE: readonly Meaning[] = ["namespace"]
 
-/** The name that a member or a key has for sure. Two keys in brackets that are no literals can differ in an object; in a class each is one value. */
+/** The name that a member or a key has for sure, after a mark of what it is and a colon: `#a`, `"#a"` and `[a]` are three names. Two keys in brackets
+ * that are no literals can differ in an object; in a class each is one value. */
 function keyOf(name: Node, isMember: boolean): string | undefined {
-  if (name.kind !== SyntaxKind.ComputedPropertyName) return viewOf(name).text
+  if (name.kind === SyntaxKind.PrivateIdentifier) return `#:${textOf(name)}`
+  if (name.kind !== SyntaxKind.ComputedPropertyName) return `:${textOf(name)}`
   const expression = viewOf(name).expression!
-  if (expression.kind === SyntaxKind.StringLiteral || expression.kind === SyntaxKind.NumericLiteral || expression.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return textOf(expression)
-  return isMember ? `[${expression.getText()}]` : undefined
+  if (expression.kind === SyntaxKind.StringLiteral || expression.kind === SyntaxKind.NumericLiteral || expression.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return keyOf(expression, isMember)
+  return isMember ? `[:[${expression.getText()}]` : undefined
 }
 
 /** Whether a namespace has a value: one of types alone has none. */
@@ -177,7 +182,7 @@ class Search {
       const first = entries.slice(0, i).find((one) => !isOne(one, second))
       if (first === undefined) continue
       // The exported names of a namespace are looked at in its body and with those of its other bodies.
-      if (!this.found.some((one) => one.second.node === second.node)) this.found.push({ file: this.#file, name: name.replace(/^static |\(\)$/g, ""), first, second })
+      if (!this.found.some((one) => one.second.node === second.node)) this.found.push({ file: this.#file, name: name.slice(name.indexOf(":") + 1), first, second })
       break
     }
   }
@@ -226,13 +231,12 @@ class Search {
     return commentsOf(this.#file).suppressions.length > 0
   }
 
-  /** What an import brings is asked only when its name is declared again. One of which nothing is known brings both. */
+  /** What an import brings is asked only when its name is declared again. One of which nothing is known (none was found) brings both. */
   #meansOf(entry: Entry): readonly Meaning[] {
     if (entry.means !== undefined) return entry.means
     const symbol = certain(() => this.#adapter.symbolAt(entry.node))
     const facts = symbol === undefined ? undefined : certain(() => this.#adapter.symbolFacts(this.#adapter.canonicalSymbol(symbol)))
-    if (facts === undefined) return BOTH
-    const has = (...names: readonly Parameters<typeof facts.has>[0][]): boolean => names.some((name) => facts.has(name))
+    const has = (...names: readonly Parameters<NonNullable<typeof facts>["has"]>[0][]): boolean => names.some((name) => facts?.has(name) === true)
     const isType = has("class", "enum", "enumMember", "interface", "typeAlias")
     const isValue = has("class", "enum", "enumMember", "variable", "function", "property", "valueModule")
     const means = [...(isType ? TYPE : []), ...(isValue ? VALUE : []), ...(has("module", "valueModule") ? NAMESPACE : [])]
@@ -248,9 +252,9 @@ class Search {
     return { node, form, what, means, hasBody: viewOf(declaration).body !== undefined, exported, isAmbient, within }
   }
   /** The names of a pattern, or the one name. */
-  #bind(name: Node, form: Form, statement: Node, scope: Scope, isAmbient: boolean): void {
+  #bind(name: Node, form: Form, statement: Node, scope: Scope, isAmbient: boolean, isInside = false): void {
     if (name.kind === SyntaxKind.Identifier) {
-      const entry = this.#entry(name, form, statement, VALUE, isAmbient)
+      const entry = this.#entry(name, form, statement, VALUE, isAmbient, undefined, isInside)
       scope.add(textOf(name), entry)
       // A `var` in a block is one of the function, and it passes the names of each block on its way.
       if (form === "var") for (let at = scope.parent; at !== undefined; at = at.parent) at.add(textOf(name), entry)
@@ -258,13 +262,13 @@ class Search {
     }
     for (const element of viewOf(name).elements ?? []) {
       const inner = viewOf(element).name
-      if (inner !== undefined) this.#bind(inner, form, statement, scope, isAmbient)
+      if (inner !== undefined) this.#bind(inner, form, statement, scope, isAmbient, isInside)
     }
   }
-  #variables(list: Node, statement: Node, scope: Scope, isAmbient: boolean): void {
+  #variables(list: Node, statement: Node, scope: Scope, isAmbient: boolean, isInside: boolean): void {
     const binding = bindingKind(list)
     const form: Form = binding === "var" ? "var" : binding === "let" ? "variable" : "constant"
-    for (const declaration of viewOf(list).declarations ?? []) this.#bind(viewOf(declaration).name!, form, statement, scope, isAmbient)
+    for (const declaration of viewOf(list).declarations ?? []) this.#bind(viewOf(declaration).name!, form, statement, scope, isAmbient, isInside)
     this.#visitAll(list, scope, isAmbient)
   }
   #typeParameters(node: Node, scope: Scope): void {
@@ -289,9 +293,9 @@ class Search {
     if (isFunctionLike(node) || SIGNATURES.has(node.kind)) return this.#function(node, isAmbient)
     switch (node.kind) {
       case SyntaxKind.VariableStatement:
-        return this.#variables(viewOf(node).declarationList!, node, scope, isAmbient)
+        return this.#variables(viewOf(node).declarationList!, node, scope, isAmbient, isAround)
       case SyntaxKind.VariableDeclarationList:
-        return this.#variables(node, node, scope, isAmbient)
+        return this.#variables(node, node, scope, isAmbient, isAround)
       case SyntaxKind.ClassDeclaration:
         declare("class", BOTH)
         return this.#members(node, type(), isAmbient)
@@ -380,11 +384,11 @@ class Search {
   /** The members of a class, an interface or a type in braces. Those of a class and of the interfaces with its name are of one type. */
   #members(node: Node, members: Scope, isAmbient: boolean): void {
     const add = (name: Node, form: Form, member: Node): void => {
-      const key = form === "constructor" ? "constructor" : keyOf(name, true)
+      const key = form === "constructor" ? "():constructor" : keyOf(name, true)
       if (key === undefined) return
       // A name with `#` is one of the class, static or not.
       const isStatic = hasModifier(member, SyntaxKind.StaticKeyword) && name.kind !== SyntaxKind.PrivateIdentifier
-      members.add(form === "constructor" ? "constructor()" : isStatic ? `static ${key}` : key, this.#entry(name, form, member, VALUE, isAmbient, node))
+      members.add(isStatic ? `static${key}` : key, this.#entry(name, form, member, VALUE, isAmbient, node))
     }
     for (const member of viewOf(node).members ?? []) {
       const form = MEMBERS.get(member.kind)
@@ -418,7 +422,7 @@ class Search {
 
   #exports(statement: Node, exports: Scope): void {
     const { name, declarationList, exportClause } = viewOf(statement)
-    const add = (exported: string, at: Node, form: Form, means?: readonly Meaning[]): void => exports.add(exported, this.#entry(at, form, statement, means, false))
+    const add = (exported: string, at: Node, form: Form, means?: readonly Meaning[]): void => exports.add(`:${exported}`, this.#entry(at, form, statement, means, false))
     if (statement.kind === SyntaxKind.ExportAssignment) return add("default", statement, "export")
     if (statement.kind === SyntaxKind.ExportDeclaration) {
       if (exportClause?.kind === SyntaxKind.NamespaceExport) return add(textOf(viewOf(exportClause).name!), viewOf(exportClause).name!, "export", [...VALUE, ...NAMESPACE])
@@ -451,7 +455,7 @@ class Search {
       const type = module === undefined ? undefined : certain(() => this.#adapter.typeOfSymbol(module))
       for (const property of type === undefined ? [] : certain(() => this.#adapter.properties(type))) {
         const name = this.#adapter.symbolName(property)
-        if (name === "default" || own.names.has(name)) continue
+        if (name === "default" || own.names.has(`:${name}`)) continue
         const id = this.#adapter.symbolId(certain(() => this.#adapter.canonicalSymbol(property)))
         const known = brought.get(name)
         if (known === undefined) brought.set(name, { id, star })

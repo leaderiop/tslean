@@ -17,7 +17,7 @@ afterAll(() => {
 })
 const LIB = {
   "lib.ts": "export const v = 1\nexport const w = 2\nexport type T = 1\nexport interface I { p: number }\nexport class C { p: number = 1 }\nexport default 5\n",
-  "lib2.ts": "export const v = 1\nexport const z = 2\n", "lib3.ts": 'export { v } from "./lib.ts"\nexport type z = 1\n',
+  "lib2.ts": "export const v = 1\nexport const z = 2\n", "lib3.ts": 'export { v } from "./lib.ts"\nexport type z = 1\n', "lib4.ts": "export default 6\n",
 }
 function projectOf(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), "tsl-twice-"))
@@ -70,6 +70,12 @@ const TWICE: Readonly<Record<string, readonly [string, string, string]>> = {
   "a member of any type": [`interface T { a: any }\ninterface T { a: number }\n${F}{ const x: T = { a: 1 }; return x.a }`, "1", "a 1 a property 2 a property"],
   "two type parameters": [`const g = <T, T>(x: T): T => x\n${F}g(1)`, "1", "T 1 a type parameter 1 a type parameter"],
   "a label in itself": [`${F}{ a: for (;;) {\na: for (;;) break a\nreturn 1 } }`, "SyntaxError", "a 1 a label 2 a label"],
+  "one key written as a number and as a text": [`const o = { 0x10: 1,\n"16": 2 }\n${F}o[16]`, "2", "16 1 a property 2 a property"],
+  "one key past the exact numbers": [`const o = { 123456789012345678901234567890: 1,\n"1.2345678901234568e+29": 2 }\n${F}Object.keys(o).length`, "1", "1.2345678901234568e+29 1 a property 2 a property"],
+  "a type of two bodies that `declare` says": [`declare namespace N { type a = 1 }\ndeclare namespace N { type a = 2 }\n${F}1`, "1", "a 1 a type 2 a type"],
+  "a name of two bodies that `declare` says": [`declare namespace N { const a: number }\ndeclare namespace N { const a: string }\n${F}1`, "1", "a 1 a constant 2 a constant"],
+  "a name of one such body, exported": [`declare namespace N { export const a: number\nexport const a: string }\n${F}1`, "1", "a 1 a constant 2 a constant"],
+  "an import of a name that is not there": [`import { none } from "./lib.ts"\nconst none = 7\n${F}none`, "SyntaxError", "none 1 an import 2 a constant"],
   // TypeScript has no error for these. JavaScript has.
   "a `var` and a function in a block": [`${F}{ {\nvar a = 1\nfunction a(): number { return 2 }\n}\nreturn 1 }`, "SyntaxError", "a 2 a `var` 3 a function"],
   "a caught error and a function": [`${F}{ try { throw 1 } catch (a) {\nfunction a(): number { return 2 }\n}\nreturn 1 }`, "SyntaxError", "a 1 a caught error 2 a function"],
@@ -90,6 +96,13 @@ const ONCE: Readonly<Record<string, readonly [string, string]>> = {
   "two keys that a program computes": [`const k = "a" as string\nconst o = { [k]: 1, [k]: 2 }\n${F}o[k]`, "2"],
   "a key read twice": [`let x = 0, y = 0;\n({ a: x, a: y } = { a: 1 })\n${F}x + y`, "2"],
   "a label after a label": [`${F}{ a: for (;;) break a; a: for (;;) break a; return 1 }`, "1"],
+  "a label in a function in it": [`${F}{ a: for (;;) { const g = (): number => { a: for (;;) break a; return 1 }; return g() } }`, "1"],
+  "the default of two files with an `export *`": [`export * from "./lib.ts"\nexport * from "./lib4.ts"\n${F}1`, "1"],
+  "a property and its setter in two interfaces": [`interface T { a: number }\ninterface T { set a(x: number) }\n${F}{ const x: T = { a: 1 }; return x.a }`, "1"],
+  "a key after a byte order mark": [`const o = { a: 1, "\uFEFFa": 2, "\\uFEFFb": 3, b: 4 }\n${F}o.a + o.b`, "5"],
+  "a private name beside its text": [`class A { #a: number = 1; "#a": number = 2; m(): number { return this.#a } }\n${F}new A().m()`, "1"],
+  "a static member beside its words": [`class A { static a: number = 1; "static a": number = 2; "constructor()": number = 3; constructor() {} }\n${F}A.a`, "1"],
+  "a name in brackets beside its text": [`const a = "k"\nclass A { [a]: number = 1; "[a]": number = 2 }\n${F}new A()[a]`, "1"],
   "a type of an import beside a constant": [`import type { T } from "./lib.ts"\nconst T: T = 1\n${F}T`, "1"],
   "one name of two `export *`, exported here": [`export * from "./lib.ts"\nexport * from "./lib2.ts"\nexport const v = 1\n${F}v`, "1"],
 }
