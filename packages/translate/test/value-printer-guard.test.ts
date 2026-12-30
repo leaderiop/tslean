@@ -162,9 +162,22 @@ describe("no test of the translator writes a printer of its own (T-P6-427)", () 
 
   it("the small terms read the translator's writer of a number and nothing else, and the printer does not hand them on: a test that takes them alone does not depend on it (T-P6-745)", () => {
     const [small, printer] = ["scalar-terms", "value-printer"].map((name) => readFileSync(join(DIR, `support/${name}.ts`), "utf8"))
-    const loads = (source: string): readonly string[] => source.split("\n").filter((line) => /^\s*(?:import|export)\b.*\bfrom\b|\bimport\s*[("]|\brequire\(/.test(line))
-    expect(loads(small!)).toEqual(['import { leanNumLiteral } from "../../src/print.ts"'])
-    expect(loads(printer!)).toContainEqual(expect.stringContaining("./scalar-terms.ts"))
+    /** The files that a source names in an import, an export, `import(…)` or `require(…)`; what is no text there stands as it is written. */
+    const loads = (source: string): readonly string[] => {
+      const found: string[] = []
+      const visit = (x: unknown): void => {
+        if (Array.isArray(x)) x.forEach(visit)
+        if (!isNode(x)) return
+        const from = x.type === "CallExpression" && (x["callee"] as { name?: string }).name === "require" ? (x["arguments"] as readonly unknown[])[0] : x["source"]
+        if (isNode(from)) found.push(typeof from["value"] === "string" ? from["value"] : source.slice(from.start, from.end))
+        for (const [key, each] of Object.entries(x)) if (key !== "type") visit(each)
+      }
+      visit(parseAst(source, { lang: "ts", sourceType: "module" }))
+      return found
+    }
+    expect(loads('import {\n  a,\n} from "./a.ts"\nexport * from "./b.ts"\nexport { c } from "./c.ts"\nimport "./d.ts"\nvoid import("./e.ts")\nrequire("./f.ts")\nvoid import(g)\nexport const h = 1')).toEqual(["./a.ts", "./b.ts", "./c.ts", "./d.ts", "./e.ts", "./f.ts", "g"])
+    expect(loads(small!)).toEqual(["../../src/print.ts"])
+    expect(loads(printer!)).toContain("./scalar-terms.ts")
     const terms = [...small!.matchAll(/^export (?:const|function|class) (\w+)/gm)].map(([, name]) => name!)
     expect(terms).toContain("numberTerm")
     const handedOn = [...printer!.matchAll(/^export (?:(?:const|function|class) (\w+)|(?:type )?\{([^}]*)\}|\*)/gm)].flatMap(([whole, name, list]) => name ?? list?.split(/[,\s]+/) ?? whole)
