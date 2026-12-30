@@ -236,6 +236,38 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     expect([of["read"], of["add"], under, found]).toEqual(["extracted", "extracted", ["L", "read"], names])
     expect(byModule).toContain(`a.ts: ${names}`)
   })
+  // The types of a package say what a host may add, not that it is there.
+  const AUG = {
+    "node_modules/aug/package.json": '{ "name": "aug", "version": "1.0.0", "types": "./i.d.ts" }',
+    "node_modules/aug/i.d.ts": `export {}\ndeclare global { interface Math { ext(): unknown } interface Array<T> { ext(): unknown } var ext: ${EXT} }\n`,
+  }
+  const BY_TYPES = { "tsconfig.json": programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: ["aug"], strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, allowImportingTsExtensions: true }, include: ["*.ts"] }) }
+  it.each([
+    ["Math.ext by the option types", "Math.ext()", BY_TYPES, "`Math.ext`, which the project only declares (w.ts:2:1)"],
+    ["Math.ext by an import type", `import type {} from "aug"\nMath.ext()`, {}, "`Math.ext`, which the project only declares (w.ts:3:1)"],
+    ["Math.ext by a reference", "Math.ext()", { "r.ts": '/// <reference types="aug" />\nexport const one = 1\n' }, "`Math.ext`, which the project only declares (w.ts:2:1)"],
+    ["a member of each list by the option types", ";[1].ext()", BY_TYPES, "the member `ext`, which a package adds to a type of others (w.ts:2:2)"],
+    ["a member of a list out of a pattern", "const { ext } = [1]\next()", BY_TYPES, "the member `ext`, which a package adds to a type of others (w.ts:2:9)"],
+    ["a global by the option types", "globalThis.ext.run()", BY_TYPES, "the global `ext`, which the project only declares (w.ts:2:1)"],
+  ] as const)("the types of a package add %s: Node reads 2 and then 3, and it is named", async (_, w, files, names) => {
+    const dir = reached(w, { ...AUG, ...files })
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, under, names: found } = await answer(dir)
+    expect([of["read"], under, found]).toEqual(["extracted", ["L", "read"], names])
+  })
+  // Whoever has the global object has each file that Node can load: `a:realm.1` does not speak of that, as it does of a changed `Math`.
+  it.each([
+    ["a key that the source does not show", "const at = (k: string): any => (globalThis as any)[k]\nat('ext').run()"],
+    ["a parameter without a type", "const g = (m: any): unknown => m.ext.run()\ng(globalThis)"],
+    ["a parameter under a type of the project", `declare global { var ext: ${EXT} }\nconst g = (m: { ext: ${EXT} }): unknown => m.ext.run()\ng(globalThis)`],
+    ["a type with an optional member", `declare global { var ext: ${EXT} }\nconst m: { ext?: ${EXT} } = globalThis\nm.ext?.run()`],
+  ])("the global object through %s: Node reads 2 and then 3, and every claim has the entry of the debugger", async (_, w) => {
+    const dir = reached(w)
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, under, debugger: byModule } = await answer(dir)
+    expect(of["read"] === "TSL-E217" || under.includes("read")).toBe(true)
+    expect([of["add"], byModule.length]).toEqual(["extracted", 2])
+  })
   it("an import type of the same package: Node reads 2 and 2, and there is no entry", async () => {
     const dir = reached(`import type { T } from "late"\nexport type U = T`)
     expect(listInNode(dir)).toBe("2 2")

@@ -62,6 +62,8 @@ const isText = ({ kind }: Node): boolean => kind === SyntaxKind.StringLiteral ||
 const isJsx = ({ kind }: Node): boolean => kind === SyntaxKind.JsxOpeningElement || kind === SyntaxKind.JsxSelfClosingElement || kind === SyntaxKind.JsxClosingElement
 const isAccess = ({ kind }: Node): boolean => kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression
 const isCast = (node: Node): boolean => (node.kind === SyntaxKind.AsExpression || node.kind === SyntaxKind.TypeAssertionExpression) && textOf((node as unknown as { readonly type: { readonly typeName?: Node } }).type.typeName ?? node) !== "const"
+/** The types of Node, and those that they give for `fetch` and its classes. */
+const TYPES_OF_NODE: ReadonlySet<string> = new Set(["@types/node", "undici-types"])
 const IS_GLOBAL_OBJECT: ReadonlySet<string> = new Set(["globalThis", "global"])
 interface AccessView {
   readonly expression: Node
@@ -76,6 +78,8 @@ class Finder {
   /** The members that the project adds to a type, a namespace or a module of the library, of Node or of a package: by name, and each declaration. */
   readonly #added = new Set<string>()
   readonly #addedAt = new Set<string>()
+  /** Whether a package adds the member to a type of others, by the id of its symbol. */
+  readonly #byPackage = new Map<number, boolean>()
 
   constructor(adapter: CheckerAdapter, read: ReadonlySet<string>, sourceFiles: readonly SourceFile[]) {
     this.#adapter = adapter
@@ -264,7 +268,31 @@ class Finder {
     if (text === undefined) return undefined
     const path = this.#hostPath(value)
     if (path !== undefined && !isAssignmentTarget(access) && !this.#isOfHost(value, path, key, text)) return `\`${path}.${text}\`, which the project only declares`
-    return this.#addedMember(text, key)
+    return this.#addedMember(text, key) ?? this.#addedByPackage(text, () => this.#adapter.symbolAt(key))
+  }
+
+  /** `[1].ext()`, where the types of a package declare `interface Array<T> { ext(): … }`. */
+  #addedByPackage(name: string, ask: () => SymbolRef | undefined): string | undefined {
+    const isAdded = this.#answered(() => {
+      const member = certain(ask)
+      if (member === undefined) return false
+      const id = this.#adapter.symbolId(member)
+      const answer = this.#byPackage.get(id) ?? this.#isAddedByPackage(member)
+      this.#byPackage.set(id, answer)
+      return answer
+    }, true)
+    return isAdded ? `the member \`${name}\`, which a package adds to a type of others` : undefined
+  }
+
+  #isAddedByPackage(member: SymbolRef): boolean {
+    const paths = this.#adapter.declarationPaths(member)
+    if (paths.length === 0 || !paths.every((path) => declarationPackage(this.#adapter, path) !== undefined && !this.#isKnown(path))) return false
+    // The checker merges the declarations of a type under the name: the parent of the member has those of its own file alone.
+    return certain(() => this.#adapter.declarationsOf(member)).some((declaration) => {
+      const { name } = declaration.parent as unknown as { readonly name?: Node }
+      const owner = name === undefined ? undefined : certain(() => this.#adapter.symbolAt(name))
+      return owner !== undefined && this.#adapter.declarationPaths(owner).some((path) => this.#isKnown(path))
+    })
   }
 
   /** A member of the global object that is none of the language and none of Node. Through a cast the checker knows no more than what the project wrote. */
@@ -277,14 +305,21 @@ class Finder {
     }, true)
   }
 
-  /** The library, a package such as `@types/node` or Node itself says that the object at `path` has the member. */
+  /** The library or the types of Node say what is there. The types of another package say what a host may add. */
+  #isKnown(path: string): boolean {
+    if (isLanguagePath(path)) return true
+    const from = declarationPackage(this.#adapter, path)
+    return from !== undefined && TYPES_OF_NODE.has(from.manifest?.name ?? from.installedAs)
+  }
+
+  /** The library, the types of Node or Node itself say that the object at `path` has the member. */
   #isOfHost(value: Node, path: string, key: Node, name: string): boolean {
     if (path === "process.env" || path.startsWith("process.env.")) return true
     if (NODE_GLOBAL_MEMBERS.get(path === "process.stdout" ? "process.stderr" : path)?.has(name) === true) return true
     return this.#answered(() => {
       const type = certain(() => this.#adapter.typeAt(value))
       const members = [certain(() => this.#adapter.symbolAt(key)), type === undefined ? undefined : certain(() => this.#adapter.propertyNamed(type, name))]
-      return members.some((member) => member !== undefined && this.#adapter.declarationPaths(member).some((at) => this.#isOfOthers(at)) && !this.#isAdded(member))
+      return members.some((member) => member !== undefined && this.#adapter.declarationPaths(member).some((at) => this.#isKnown(at)))
     }, false)
   }
 
@@ -312,7 +347,11 @@ class Finder {
       const path = this.#hostPath(value)
       if (path !== undefined && !this.#isOfHost(value, path, key, name)) return `\`${path}.${name}\`, which the project only declares`
     }
-    return this.#addedMember(name, undefined)
+    if (name === undefined) return undefined
+    return this.#addedMember(name, undefined) ?? this.#addedByPackage(name, () => {
+      const type = value === undefined ? undefined : certain(() => this.#adapter.typeAt(value))
+      return type === undefined ? undefined : certain(() => this.#adapter.propertyNamed(type, name))
+    })
   }
 
   /** `const m = Math as unknown as { ext(): void }`: from there on nobody sees whose member `m.ext` is. A member that is read in place is judged there. */

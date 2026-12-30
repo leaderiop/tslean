@@ -548,12 +548,14 @@ harmless, and everything else is such code:
   imports too: the option `importHelpers` counts, and so does each JSX element.
 - *A name* is harmless where a file that was read declares it with its value, or it is one of the language or of Node (`node-globals.ts`). A type or a namespace of the same name says
   nothing of the value. `lib.dom.d.ts` speaks of a host, so `document` and `WebAssembly` count, and so does a global `Worker`. A name in `{ ext }` and in `export { ext }` is asked as well.
-- *A member* of an object that the language or Node gives is harmless where the library or a package declares it, or Node 26.13.0 has it (`node-global-members.ts`): `Math.max`,
-  `process.stdout.write`. One that only the project declares was put there by a file that nobody read: `globalThis.ext`, also through a cast, `Math.ext()` and `[1].ext()` after
+- *A member* of an object that the language or Node gives is harmless where the library or `@types/node` declares it, or Node 26.13.0 has it (`node-global-members.ts`): `Math.max`,
+  `process.stdout.write`. One that only the project or the types of another package declare was put there by a file that nobody read: `globalThis.ext`, also through a cast, `Math.ext()` and `[1].ext()` after
   `declare global { interface Array<T> { ext(): unknown } }`, `import.meta.ext()`, `const { ext } = Math`. Such an object that is held under another type, or under `any`, counts where that is written.
 - *A text that is run as code*, a file that is loaded while the program runs, a part of Node that can do it, and a timer that is given what is not shown to be a function count.
 
-In doubt a place counts. (A member that a host adds to a built-in, and that is read off another library object under a type that was made up, is a changed built-in: `a:realm.1`.) Such a
+In doubt a place counts. Known limit: a member that a host has added to a built-in is not named where the source does not show at the read whose member it is: `(Math as any)[k]()`; `m.ext()` of a
+parameter `m` that is given `Math`; `const m: { ext?: () => unknown } = Math; m.ext?.()`; another object of the library under a type that was made up. There a built-in was changed, and
+`a:realm.1` assumes of every module that none is. `globalThis` in these places refuses the state or is named, for `a:realm.1` does not speak of a new global. Such a
 program has two `external` assumptions, and each names every such code with its places:
 
 - `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project. It stands on each declaration that holds or reads
