@@ -8,14 +8,19 @@ owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
 priority: normal
-depends_on: [T-P6-732, T-P6-739]
+depends_on: [T-P6-732, T-P6-685]
 human_gate: null
 touches:
   - "packages/translate/test/silenced-type-errors.test.ts"
   - "packages/translate/src/expr/eq.ts"
-  - "packages/translate/src/expr/field.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/front/src/ownership/external.ts"
+  - "packages/front/src/lower/expr/field.ts"
+  - "packages/front/src/lower/expr/index-read.ts"
+  - "packages/front/src/lower/expr/syntax.ts"
+  - "packages/translate/src/expr/iteration.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/fixtures/silenced-type-errors/**"
   - "packages/translate/test/recorded/**"
 kpis: [TSL-S1]
 adrs: []
