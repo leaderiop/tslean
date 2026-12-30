@@ -159,10 +159,12 @@ export function yieldedShare(from, to) {
 
 /**
  * A function that takes a reading and returns `{ share, yielded, ms }`, the idle share and `yieldedShare` over at least the last `windowMs`; `share`
- * is null until the readings cover the window. Returns null when the processor times cannot be read.
+ * is null until the readings cover the window. Returns null when the processor times cannot be read. `kept` are readings of other runs, from
+ * {@link keptReadings}: `{ age, cpu }`, the oldest first.
  */
-export function idleMeter(windowMs, read = readCpuTimes, now = () => performance.now()) {
-  let readings = []
+export function idleMeter(windowMs, read = readCpuTimes, now = () => performance.now(), kept = []) {
+  const begun = now()
+  let readings = kept.map(({ age, cpu }) => ({ at: begun - age, cpu }))
   return () => {
     const cpu = read()
     if (cpu === null) {
@@ -177,6 +179,48 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
     return { share: full ? idleShare(readings[0].cpu, cpu) : null, yielded: full ? yieldedShare(readings[0].cpu, cpu) : 0, ms }
   }
 }
+
+/** The last readings of the processor, the free memory and the memory pressure by any run of the queue, in its directory (T-P6-656). */
+const READINGS = "cpu-readings.json"
+/** A run of the queue takes one this often, while it waits and while its command runs. */
+export const KEEP_READING_MS = 4000
+
+/** Every kept reading that can be read, `{ at, cpu, free, pressure }`, the oldest first; the last two are null when they could not be read. One that is no reading, or is from the future, is left out. */
+function readKept(dir, now) {
+  try {
+    return JSON.parse(readFileSync(path.join(dir, READINGS), "utf8"))
+      .filter(({ at, cpu }) => at <= now && Number.isFinite(cpu.idle) && Number.isFinite(cpu.total))
+      .map(({ at, cpu, free, pressure }) => ({ at, cpu: { ...cpu, low: new Map(cpu.low) }, free: Number.isFinite(free) ? free : null, pressure: Number.isFinite(pressure) ? pressure : null }))
+      .sort((a, b) => a.at - b.at)
+  } catch {
+    return [] // there is none yet, or it is not one of ours
+  }
+}
+
+/** Adds a reading to the kept ones, unless there is one of just now, and drops those that nobody uses any more. Two at one time: the last one stays. */
+export function keepReading(dir, windowMs, { readCpu, readMemory, readPressure }, now = Date.now()) {
+  const kept = readKept(dir, now).filter(({ at }) => now - at <= 2 * windowMs)
+  if (kept.length > 0 && now - kept.at(-1).at < KEEP_READING_MS / 2) return
+  const cpu = readCpu()
+  if (cpu === null) return
+  const next = path.join(dir, `.tmp-${unique()}`)
+  mkdirSync(dir, { recursive: true })
+  try {
+    writeFileSync(next, JSON.stringify([...kept, { at: now, cpu, free: readMemory(), pressure: readPressure() }].map(({ cpu: { low = [], ...times }, ...reading }) => ({ ...reading, cpu: { ...times, low: [...low] } }))))
+    renameSync(next, path.join(dir, READINGS))
+  } catch (error) {
+    rmSync(next, { force: true }) // on a full disk each try would leave one
+    throw error
+  }
+}
+
+/**
+ * The kept readings from which a run may tell at once what was idle and how the memory was (`idleMeter`, `memoryMeter`, `pressureMeter`): `{ age, cpu, free, pressure }`. None is older than one and a half windows, or from
+ * before `since`, when the last run started: that one uses what was idle then.
+ * @returns {{ age: number, cpu: { idle: number, total: number, low: Map<string, { weight: number, ticks: number }> }, free: number | null, pressure: number | null }[]}
+ */
+export const keptReadings = (dir, windowMs, since = 0, now = Date.now()) =>
+  readKept(dir, now).filter(({ at }) => now - at <= 1.5 * windowMs && at >= since).map(({ at, ...reading }) => ({ age: now - at, ...reading }))
 
 /**
  * GiB of memory a run needs to start (T-P6-157): the peak of a run of its kind and room for the run beside it to grow.
@@ -216,9 +260,10 @@ export function readMemoryPressure(file = "/proc/pressure/memory") {
   }
 }
 
-/** A function that takes a reading and returns the lowest one of the last `windowMs`; null when memory cannot be read. */
-export function memoryMeter(windowMs, read = readAvailableMemory, now = () => performance.now()) {
-  let readings = []
+/** A function that takes a reading and returns the lowest one of the last `windowMs`; null when memory cannot be read. `kept` as for {@link idleMeter}. */
+export function memoryMeter(windowMs, read = readAvailableMemory, now = () => performance.now(), kept = []) {
+  const begun = now()
+  let readings = kept.filter(({ free }) => free !== null).map(({ age, free }) => ({ at: begun - age, free }))
   return () => {
     const free = read()
     if (free === null) {
@@ -228,6 +273,20 @@ export function memoryMeter(windowMs, read = readAvailableMemory, now = () => pe
     const at = now()
     readings = [...readings.filter((reading) => at - reading.at <= windowMs), { at, free }]
     return Math.min(...readings.map((reading) => reading.free))
+  }
+}
+
+/**
+ * A function that reads the memory pressure and returns it, or a higher one of `kept` that is of the last `windowMs`; null when it cannot be read. Of its own
+ * readings a run takes the last alone, which covers a minute.
+ */
+export function pressureMeter(windowMs, read = readMemoryPressure, now = () => performance.now(), kept = []) {
+  const begun = now()
+  const before = kept.filter(({ pressure }) => pressure !== null).map(({ age, pressure }) => ({ at: begun - age, pressure }))
+  return () => {
+    const pressure = read()
+    const at = now()
+    return pressure === null ? null : Math.max(pressure, ...before.filter((reading) => at - reading.at <= windowMs).map((reading) => reading.pressure))
   }
 }
 
@@ -549,7 +608,7 @@ export class SlotTimeoutError extends Error {}
  * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
  * optional: with `minIdle` the run also waits (but not when `low` is given and no live run has the same value: T-P6-447) until at least that share of the
- * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
+ * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`, which a `train` run takes from the kept readings if it can, as it does with the memory (T-P6-656); with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
  * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
@@ -623,8 +682,14 @@ export async function acquireSlot(opts = {}) {
     }
     return null
   }
-  const meter = opts.minIdle === undefined ? null : idleMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readCpu)
-  const memory = opts.minMemory === undefined ? null : memoryMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readMemory)
+  /** When the last of the live runs started whose start this run counts. What a run that stands back uses is free for the others at once, so its start gives them nothing to wait for. */
+  const lastStart = (live) => Math.max(0, ...live.filter((run) => opts.low !== false || !run.low).map((run) => run.owner?.admittedAt ?? 0))
+  const idleWindowMs = opts.idleWindowMs ?? IDLE_WINDOW_MS
+  // A landing does not measure again what the runs before it have just measured (T-P6-656).
+  const kept = opts.train === true ? keptReadings(dir, idleWindowMs, lastStart(liveRuns(dir))) : []
+  const meter = opts.minIdle === undefined ? null : idleMeter(idleWindowMs, opts.readCpu, undefined, kept)
+  const memory = opts.minMemory === undefined ? null : memoryMeter(idleWindowMs, opts.readMemory, undefined, kept)
+  const pressed = opts.maxPressure === undefined ? null : pressureMeter(idleWindowMs, opts.readPressure, undefined, kept)
   const memoryWaitMs = opts.memoryWaitMs ?? MEMORY_WAIT_MS
   let shortMs = 0 // how long memory alone has held this run back, added up over interruptions
   let shortAt = null // the time of the last poll, if memory alone held the run back then
@@ -633,7 +698,7 @@ export async function acquireSlot(opts = {}) {
   const heldBack = () => {
     const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
     const free = memory === null ? null : memory()
-    const pressure = opts.maxPressure === undefined ? null : (opts.readPressure ?? readMemoryPressure)()
+    const pressure = pressed === null ? null : pressed()
     const shortBefore = shortAt
     shortAt = null
     const live = liveRuns(dir)
@@ -661,9 +726,7 @@ export async function acquireSlot(opts = {}) {
       if (cpu.share + cpu.yielded < opts.minIdle && !alone) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
-    // What a run that stands back uses is free for the others at once, so its start gives them nothing to wait for.
-    const last = Math.max(0, ...live.filter((run) => opts.low !== false || !run.low).map((run) => run.owner?.admittedAt ?? 0))
-    if (Math.abs(Date.now() - last) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
+    if (Math.abs(Date.now() - lastStart(live)) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
     measure = [processor, ...memoryReadings.map(({ reading }) => reading)].join(", ")
     const short = memoryReadings.filter(({ lack }) => lack !== "")
     if (short.length === 0) return null

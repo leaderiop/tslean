@@ -659,6 +659,23 @@ describe("the idle guard (T-P6-136)", () => {
       await exited(first)
     }
   }, 60_000)
+  it("a landing takes the measurement that the run before it kept, and a suite of a task measures (T-P6-656)", async () => {
+    const window = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "10000" }
+    const task = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...step("task")], { env: environment(window), stdio: ["ignore", "ignore", "pipe"] })
+    children.push(task)
+    let stderr = ""
+    task.stderr.on("data", (chunk) => (stderr += chunk))
+    const readings = () => (existsSync(path.join(slots, "cpu-readings.json")) ? JSON.parse(readFileSync(path.join(slots, "cpu-readings.json"), "utf8")).map(({ at }: { at: number }) => at) : [])
+    // Of its wait and of the time its command runs: the oldest is a window old, and the newest came after the start.
+    await until(() => expect(log()).toEqual(["in task"]))
+    const started = Date.now()
+    await until(() => expect(readings().at(-1)).toBeGreaterThan(started))
+    expect(stderr).toMatch(/slot-low-suite-0 after \d\d s/)
+    const landing = heavy(["--kind", "suite", "--train", "--", "true"], window)
+    expect([landing.status, landing.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after [0-2] s \([\d.]+ % of the processor was idle/)])
+    go("task")
+    await exited(task)
+  }, 60_000)
   it("heavy.mjs uses it unless TSL_HEAVY_MAX_LOAD is set, and prints what it read", async () => {
     const idle = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
     const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, arrange, defaultSlotDir, FULL_YIELD_MS, idleMeter, idleShare, keepReading, keptReadings, LOW_YIELD_MS, mayStart, MAX_START_PRESSURE, MIN_START_IDLE, readLowWeight, yieldedShare, memoryMeter, nextInQueue, readAvailableMemory, readCpuTimes, readMemoryPressure, RUN_LIMITS, SlotTimeoutError, STRESS_YIELD_MS } from "../scripts/lib/check-slots.mjs"
 import { pathWithFixedStartTimes } from "./support/start-times.ts"
 
 /** Which waiting run of the heavy-run queue is next and when it may start (scripts/lib/check-slots.mjs). Every reading of the processor, the
@@ -470,6 +470,109 @@ describe("the idle guard (T-P6-136)", () => {
     cpu = null
     expect(meter()).toBe(null)
     expect(after(5, 1, 0)).toEqual({ share: null, yielded: 0, ms: 0 })
+  })
+})
+
+describe("the kept readings of the processor and the memory (T-P6-656)", () => {
+  const WINDOW = 20_000
+  const file = () => path.join(slots, "cpu-readings.json")
+  /** Readings of a machine with this idle share, taken so many seconds ago. */
+  const kept = (share: number, ...ages: number[]) => keptWith(share, ages.map((age) => ({ age })))
+  const keptWith = (share: number, readings: { age: number; free?: number; pressure?: number }[]) => {
+    mkdirSync(slots, { recursive: true })
+    writeFileSync(file(), JSON.stringify(readings.map(({ age, ...memory }) => ({ ...memory, at: Date.now() - age * 1000, cpu: { idle: (1000 - age) * 3200 * share, total: (1000 - age) * 3200, low: [] } }))))
+  }
+  /** One look of a run, never a second one: what it says when it may not start. */
+  const look = (idleNow: number, extra: object = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", train: true, low: false, minIdle: 0.25, idleWindowMs: WINDOW, settleMs: 0, timeoutMs: 0, readCpu: () => ({ idle: idleNow * 3_200_000, total: 3_200_000 }), ...extra })
+  /** Another run of a landing is live, and started so many seconds ago: without one, the first starts on a busy processor too. */
+  const live = (seconds: number, extra: object = {}, name = "slot-suite-0") => {
+    mkdirSync(path.join(slots, name), { recursive: true })
+    writeFileSync(path.join(slots, name, "owner.json"), JSON.stringify({ token: name, pid: process.pid, host: os.hostname(), train: true, admittedAt: Date.now() - seconds * 1000, ...extra }))
+  }
+  const MEASURES = /next in the queue; measuring how much of the processor is idle/
+  // The clock stands still: on a busy machine a reading of 24 s ago is one of 25 s ago when a run looks at it.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date", "performance"] }))
+  afterEach(() => void vi.useRealTimers())
+
+  it("a recent good measurement: a landing starts at its first look", async () => {
+    live(600)
+    kept(0.4, 24, 12, 4)
+    const slot = await look(0.4)
+    expect(slot.measure).toBe("40.0 % of the processor was idle over the last 24 s")
+    slot.release()
+  })
+  it("a recent bad one: it waits, and says so without a measurement of its own", async () => {
+    live(600)
+    kept(0.1, 24, 12, 4)
+    await expect(look(0.1)).rejects.toThrow(/10\.0 % of the processor was idle over the last 24 s, below 25\.0 %/)
+  })
+  it.each([
+    ["none", () => {}],
+    ["an old one", () => kept(0.4, 50, 31)],
+    ["one that covers no whole window", () => kept(0.4, 15, 4)],
+    ["one from the future", () => kept(0.4, -30, -60)],
+    ["one that cannot be read", () => (mkdirSync(slots, { recursive: true }), writeFileSync(file(), '[{"at": 1'))],
+    ["one that is something else", () => (mkdirSync(slots, { recursive: true }), writeFileSync(file(), '{"at": 1}'))],
+    ["one without numbers", () => (mkdirSync(slots, { recursive: true }), writeFileSync(file(), JSON.stringify([{ at: Date.now() - 24_000, cpu: { idle: "1", total: null } }])))],
+  ])("%s: it measures", async (_, before) => {
+    live(600)
+    before()
+    await expect(look(0.4)).rejects.toThrow(MEASURES)
+  })
+  it("one from before the last start does not count, but the start of a suite that stands back changes nothing", async () => {
+    live(600)
+    kept(0.4, 24, 12, 4)
+    live(10, { train: false }, "slot-low-suite-0")
+    ;(await look(0.4)).release()
+    live(10)
+    await expect(look(0.4)).rejects.toThrow(MEASURES)
+  })
+  it.each([
+    ["free memory", { minMemory: 16, readMemory: () => 40 }, (free: number) => ({ free }), 40, 15.9, 16, /15\.9 GiB of memory available, below 16\.0 GiB/, "16.0 GiB of memory available"],
+    ["memory pressure", { maxPressure: 0.1, readPressure: () => 0 }, (pressure: number) => ({ pressure }), 0, 0.101, 0.1, /10\.1 % of the last minute lost to waits for memory, above 10\.0 %/, "10.0 % of the last minute lost to waits for memory"],
+  ] as const)("%s: the worst that was kept of the last 20 s counts, though it is good now", async (_, memory, of, good, bad, bound, refused, measure) => {
+    live(600)
+    keptWith(0.4, [{ age: 24, ...of(good) }, { age: 12, ...of(bad) }, { age: 4, ...of(good) }])
+    await expect(look(0.4, memory)).rejects.toThrow(refused)
+    await expect(look(0.4, { ...memory, train: false }), "a run without --train takes nothing of it").rejects.toThrow(MEASURES)
+    keptWith(0.4, [{ age: 24, ...of(bad) }, { age: 12, ...of(bound) }, { age: 4, ...of(good) }])
+    const slot = await look(0.4, memory)
+    expect(slot.measure).toBe(`40.0 % of the processor was idle over the last 24 s, ${measure}`)
+    slot.release()
+  })
+  it("a run without --train measures as before", async () => {
+    live(600)
+    kept(0.4, 24, 12, 4)
+    await expect(look(0.4, { train: false })).rejects.toThrow(MEASURES)
+    await expect(look(0.4, { train: false, low: true })).rejects.toThrow(MEASURES)
+  })
+  it("a run adds its reading, with the groups of low weight, and drops the old ones; one of just now is enough", () => {
+    const cpu = (idle: number) => ({ idle, total: 100, low: new Map([["low.scope", { weight: 5, ticks: idle }]]) })
+    const read = (idle: number) => ({ readCpu: () => cpu(idle), readMemory: () => 40, readPressure: () => 0.01 })
+    const ages = (now: number) => keptReadings(slots, WINDOW, 0, now).map(({ age }) => age)
+    keepReading(slots, WINDOW, read(1), 1_000_000)
+    keepReading(slots, WINDOW, read(2), 1_001_000)
+    expect(ages(1_001_000), "the second came too soon").toEqual([1000])
+    keepReading(slots, WINDOW, read(3), 1_020_000)
+    expect(keptReadings(slots, WINDOW, 0, 1_020_000)).toEqual([{ age: 20_000, cpu: cpu(1), free: 40, pressure: 0.01 }, { age: 0, cpu: cpu(3), free: 40, pressure: 0.01 }])
+    keepReading(slots, WINDOW, { ...read(3), readCpu: () => null }, 1_030_000)
+    expect(ages(1_030_000), "nothing could be read").toEqual([30_000, 10_000])
+    keepReading(slots, WINDOW, read(4), 1_041_000)
+    expect(JSON.parse(readFileSync(file(), "utf8")).map(({ at }: { at: number }) => at)).toEqual([1_020_000, 1_041_000])
+    expect(readdirSync(slots), "nothing else is left").toEqual(["cpu-readings.json"])
+  })
+  const unread = { readCpu: () => ({ idle: 1, total: 2 }), readMemory: () => null, readPressure: () => null }
+  it("a kept reading from the future, of a clock that was set back, does not stop the others", () => {
+    kept(0.4, -600)
+    const now = Date.now()
+    keepReading(slots, WINDOW, unread, now)
+    expect(keptReadings(slots, WINDOW, 0, now)).toEqual([{ age: 0, cpu: { idle: 1, total: 2, low: new Map() }, free: null, pressure: null }])
+  })
+  it("a reading that cannot be kept leaves no file", () => {
+    mkdirSync(file(), { recursive: true }) // nothing can take this name
+    expect(() => keepReading(slots, WINDOW, unread)).toThrow(/EISDIR|ENOTDIR|EEXIST/)
+    expect(readdirSync(slots)).toEqual(["cpu-readings.json"])
   })
 })
 

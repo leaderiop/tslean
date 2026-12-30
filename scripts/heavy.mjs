@@ -12,7 +12,7 @@
  * and no other: it is refused where neither a gate (scripts/gate.mjs, scripts/gate-together.mjs) nor the watcher of main has started this run (T-P6-447).
  * Only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
- * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
+ * and not in the 40 s after another start. Every run keeps its readings of the processor and of the memory in the slot directory; one with `--train` counts these 20 s from them and starts at once when they are recent (T-P6-656). Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
  * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. Within these 30 minutes it also gives way while it runs
  * (T-P6-662): when a run of a landing has waited longer than 60 s, its command ends, and starts again when it is its turn; what was green stays. Beside a landing one such suite is live at most. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
@@ -46,7 +46,7 @@ import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { isGenerator } from "./lib/generators.mjs"
 import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
@@ -357,6 +357,20 @@ function yieldToLandings(group) {
     clearTimeout(hard)
     return told
   }
+}
+
+/** Every run reads the processor and the memory while it waits and while its command runs, so that a landing need not measure them again (T-P6-656). */
+const { readCpu, idleWindowMs } = startGuard("suite", true)
+if (readCpu !== undefined) {
+  const keepOne = () => {
+    try {
+      keepReading(dir, idleWindowMs, { readCpu, readMemory, readPressure })
+    } catch (error) {
+      if (error.code === undefined) throw error // of the program and not of the disk: without a kept reading the next landing measures, as before
+    }
+  }
+  keepOne()
+  setInterval(keepOne, KEEP_READING_MS).unref()
 }
 
 /** Waits for a place and runs the command. Ends this process with its result; a run that gave way has none, and resolves to true. */
