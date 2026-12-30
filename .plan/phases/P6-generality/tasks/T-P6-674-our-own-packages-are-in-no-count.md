@@ -18,7 +18,7 @@ touches:
   - "packages/translate/tsconfig.json"
   - "packages/tsir/tsconfig.json"
   - "scripts/lib/declared-inputs.mjs"
-  - "tests/package-configs.test.ts"
+  - "tests/package-configs-guard.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
