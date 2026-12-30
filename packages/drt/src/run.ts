@@ -1,4 +1,5 @@
 import { fitted, idModule, isUnknownType, programTypeTable, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
+import { builtinRef } from "@ts-lean/tsir/builtins"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -346,7 +347,7 @@ function askedTogether(mod: TsirModule, fields: ReadonlyMap<string, PoolSets>): 
 }
 
 /** What asks whether a number is finite, NaN or an integer. */
-const ASKS_FINITE = /^lib:es\/.*#(?:isFinite|isNaN|isInteger|isSafeInteger)$/
+const ASKS_FINITE: ReadonlySet<string | undefined> = new Set(["isFinite", "isNaN", "isInteger", "isSafeInteger"])
 
 /** The directed pools of a module (T-P4-07): for every comparison of a
  * record field or a parameter with a literal (`self.tag === "compare"`,
@@ -389,7 +390,8 @@ function directedPools(mod: TsirModule, types: TypeTable): { fields: Map<string,
       const o = v as { k?: unknown; op?: unknown; l?: unknown; r?: unknown; args?: unknown }
       if (o.k === "eq") pair(o.l, o.r)
       const read = (o.k === "assumeCast" ? (v as { arg?: unknown }).arg : v) as { k?: unknown; model?: unknown; args?: readonly { k?: unknown; ref?: unknown }[] } | undefined
-      if (read?.k === "libCall" && read.model === "lib:es/JSON#parse" && read.args?.[0]?.k === "var" && index.has(String(read.args[0].ref))) {
+      const called = read?.k === "libCall" ? builtinRef(String(read.model)) : undefined
+      if (read !== undefined && called?.owner === "JSON" && called.member === "parse" && read.args?.[0]?.k === "var" && index.has(String(read.args[0].ref))) {
         const byIndex = params.get(fn.id) ?? new Map<number, PoolSets>()
         params.set(fn.id, byIndex)
         const i = index.get(String(read.args[0].ref))!
@@ -424,7 +426,7 @@ export function literalPools(mod: TsirModule, types: TypeTable = programTypeTabl
   })
   let asksFinite = false
   forEachNode(mod.functions, (o) => {
-    if (o["k"] === "libCall" && ASKS_FINITE.test(String(o["model"]))) asksFinite = true
+    if (o["k"] === "libCall" && ASKS_FINITE.has(builtinRef(String(o["model"]))?.member)) asksFinite = true
   })
   const directed = directedPools(mod, types)
   const together = askedTogether(mod, directed.fields)

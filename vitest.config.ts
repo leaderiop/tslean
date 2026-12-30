@@ -160,6 +160,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/probe.test.ts",
   "packages/drt/test/record-class-instances.test.ts",
   "packages/drt/test/record-wider-value-plain.test.ts",
+  "packages/drt/test/related-values.test.ts",
   "packages/drt/test/rest-params.test.ts",
   "packages/drt/test/run.test.ts",
   "packages/drt/test/schema-gate.test.ts",

@@ -1222,7 +1222,7 @@ const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
   target: fc.nat(),
   holder: fc.nat(),
   picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }),
-  end: fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }, { weight: 6, arbitrary: fc.constant("key" as const) }, { weight: 3, arbitrary: fc.constant("alone" as const) }),
+  end: fc.oneof({ weight: 9, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }, { weight: 6, arbitrary: fc.constant("key" as const) }, { weight: 3, arbitrary: fc.constant("alone" as const) }),
   pick: fc.nat(),
   again: fc.boolean(),
 })
