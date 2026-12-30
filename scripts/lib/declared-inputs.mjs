@@ -82,9 +82,9 @@ export const DECLARED = {
   // It traces a run of that test file, with the program that the file extracts.
   "tests/noted-extractions-traced.test.ts": { reads: [...TOOLS, "packages/smt/test/exponentiation.test.ts", "packages/translate/test/fixtures/exponentiation/"], clock: true },
 }
-// It makes the list of each file that has one, and asks of the others whether they are there.
+// It makes the list of each file that has one, so each path of these lists has to be there for it too, and asks of the others whether they are there.
 const LISTED = Object.keys(DECLARED).filter((file) => DECLARED[file].reads !== undefined)
-DECLARED["tests/declared-inputs.test.ts"] = { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean", ...LISTED], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
+DECLARED["tests/declared-inputs.test.ts"] = { reads: [...new Set(LISTED.flatMap((file) => [file, ...DECLARED[file].reads]))], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
