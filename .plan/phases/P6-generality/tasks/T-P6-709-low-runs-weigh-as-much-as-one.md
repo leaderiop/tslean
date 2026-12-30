@@ -87,4 +87,7 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 - **Added on the coordinator's order, two things:**
   - The gate says the most memory of a check beside its time: `at most 10.8 of 40 GiB of memory`, from the line that `heavy` or `run-check` leaves in the check's log.
   - The row "a busy processor lets a landing start …" of `memory-scope` was red in main's check of d89386c0d, and once here on the rebased head. It waited for the sentence "measuring how much", which a run skips since T-P6-703 when the kept readings cover its window. It takes either sentence now. The row already had its processor readings from the test; "over the last 0 s" is its window of 200 ms, rounded. The queue itself never decides before the readings cover its whole window, 20 s in use (`idleMeter`).
+- **No test touches the real slice.** While a cap was tried here, a row set the real slice to one core for a moment. A run with a queue of its own (`TSL_SLOT_DIR`, as every knob for tests in `scripts/heavy.mjs`) is in `app-tsltest.slice` now, and a row shows which slice is asked for.
+  - Test files that start a real run without a queue of their own were not looked for; such a run sets the weight that the slice has anyway.
+- **For T-P6-714:** the same warning about a cap belongs beside the core count in `scripts/lib/record-key.mjs`. A comment there ends every kept record, and T-P6-714 does that in any case.
 - **Contains T-P6-706,** approved as 17d42377a and not on main yet; the two land together or 706 first.

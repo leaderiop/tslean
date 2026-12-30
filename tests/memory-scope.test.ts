@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { readLowWeight } from "../scripts/lib/check-slots.mjs"
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
@@ -22,8 +22,11 @@ const HAS_SYSTEMD = useUserSystemd()
 
 let dir: string
 const children: ChildProcess[] = []
+const slots = process.env.TSL_SLOT_DIR
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), "tsl-memory-test-"))
+  // Also for the runs that this process starts itself: with a queue of its own a run is in `TEST_SLICE`, never in the slice of the real ones.
+  process.env.TSL_SLOT_DIR = path.join(dir, "slots")
 })
 afterEach(async () => {
   for (const child of children.splice(0)) {
@@ -31,6 +34,8 @@ afterEach(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
     await ended(child)
   }
+  if (slots === undefined) delete process.env.TSL_SLOT_DIR
+  else process.env.TSL_SLOT_DIR = slots
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -466,14 +471,14 @@ describe("a check nobody put into a scope", () => {
 /** T-P6-447: what nobody waits for stands back. */
 describe("the weight of a run", () => {
   const LIB = JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))
-  const WHERE = `const { readFileSync } = require("node:fs"); const group = readFileSync("/proc/self/cgroup", "utf8").trim().slice(3); console.log("AT " + group.split("/").slice(group.includes("${LOW_SLICE}") ? -2 : -1).join("/") + " " + readFileSync("/sys/fs/cgroup" + group + "/cpu.weight", "utf8").trim())`
+  const WHERE = `const { readFileSync } = require("node:fs"); const group = readFileSync("/proc/self/cgroup", "utf8").trim().slice(3); console.log("AT " + group.split("/").slice(group.includes("${TEST_SLICE}") ? -2 : -1).join("/") + " " + readFileSync("/sys/fs/cgroup" + group + "/cpu.weight", "utf8").trim())`
   const heavy = (kind: string, ...flags: string[]) => {
     const { code, stdout, stderr } = runCommand(process.execPath, [HEAVY, "--kind", kind, ...flags, "--", process.execPath, "-e", WHERE], { env: environment({}) })
     expect(code, stderr).toBe(0)
     return /AT (.*)/.exec(stdout)?.[1]
   }
   it.skipIf(!HAS_SYSTEMD)("a suite has a low one; one of a landing, and a full check, have the normal one", () => {
-    expect(heavy("suite")).toMatch(new RegExp(`^${LOW_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}$`))
+    expect(heavy("suite")).toMatch(new RegExp(`^${TEST_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}$`))
     expect(heavy("suite", "--train")).toMatch(/^tsl-run-.* 100$/)
     expect(heavy("full")).toMatch(/^tsl-run-.* 100$/)
   })
@@ -497,8 +502,8 @@ describe("the weight of a run", () => {
   const node = (script: string, file?: string, scope: string[] = []) => adopted(["systemd-run", "--user", "--scope", "--quiet", ...scope, process.execPath, written(script, file)])
   const ASIDE = `import { createRequire } from "node:module"\nimport { limitHere } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(await limitHere(2), await limitHere(1))\n${WHERE}`
   it.skipIf(!HAS_SYSTEMD)("a run outside the queue moves once, for a low weight and a limit; not one that has a limit, or one of the queue; below a gate it keeps the normal weight (T-P6-706)", () => {
-    expect(node(ASIDE).stdout).toMatch(new RegExp(`^true false\nAT ${LOW_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}\n$`))
-    expect(node(ASIDE, "x.mjs", ["-p", "CPUWeight=20"]).stdout).toMatch(new RegExp(`^true false\nAT ${LOW_SLICE}/tsl-low-.* 20\n$`))
+    expect(node(ASIDE).stdout).toMatch(new RegExp(`^true false\nAT ${TEST_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}\n$`))
+    expect(node(ASIDE, "x.mjs", ["-p", "CPUWeight=20"]).stdout).toMatch(new RegExp(`^true false\nAT ${TEST_SLICE}/tsl-low-.* 20\n$`))
     expect(node(ASIDE, "x.mjs", ["-p", "MemoryMax=4G"]).stdout, "it would lose the limit that somebody gave it").toMatch(/^false false\nAT run-.* 100\n$/)
     expect(node(ASIDE, "x.mjs", [`--unit=tsl-run-${process.pid}-row.scope`]).stdout).toMatch(/^false false\nAT tsl-run-.* 100\n$/)
     for (const gate of ["scripts/gate.mjs", "scripts/gate-together.mjs"]) expect(node(`import { spawnSync } from "node:child_process"\nprocess.stdout.write(spawnSync("sh", ["-c", "node " + ${JSON.stringify(path.join(dir, "x.mjs"))} + "; exit 0"]).stdout)`, gate).stdout, gate).toMatch(/^true false\nAT tsl-check-.* 100\n$/)
@@ -508,7 +513,7 @@ describe("the weight of a run", () => {
     mkdirSync(steps)
     writeFileSync(path.join(steps, "70-where.mjs"), `import { createRequire } from "node:module"\nexport const title = "where"\nexport function run() { const require = createRequire(import.meta.url); ${WHERE}; return 0 }`)
     const script = `import { spawnSync } from "node:child_process"\nconst { stdout, stderr } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-where"], { cwd: ${JSON.stringify(process.cwd())}, encoding: "utf8", env: { ...process.env, TSL_CHECK_STEPS_DIR: ${JSON.stringify(steps)}, TSL_CHECK_FRESH: "", GITHUB_ACTIONS: "" } })\nprocess.stdout.write(stdout + stderr)`
-    expect(node(script).stdout).toMatch(new RegExp(`^AT ${LOW_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}$`, "m"))
+    expect(node(script).stdout).toMatch(new RegExp(`^AT ${TEST_SLICE}/tsl-low-.* ${STAND_BACK_WEIGHT}$`, "m"))
     expect(node(script, "scripts/gate.mjs").stdout).toMatch(/^AT tsl-check-.* 100$/m)
   })
   it("a gate is one of those that started the process, not a program that names it", () => {
@@ -529,12 +534,12 @@ describe("the weight of a run", () => {
     const all = [start("one", scoped(1, { low: true })!.words), start("two", [process.execPath, path.resolve("scripts/low.mjs"), "--"]), start("landing", scoped(1)!.words)]
     await vi.waitFor(() => expect(["one", "two", "landing"].map(said)).not.toContain(""), 20_000)
     const slice = path.dirname(said("one"))
-    expect(path.basename(slice)).toBe(LOW_SLICE)
+    expect(path.basename(slice)).toBe(TEST_SLICE)
     expect(path.dirname(said("two"))).toBe(slice)
     expect(path.dirname(said("landing"))).toBe(path.dirname(slice))
     const beside = path.join("/sys/fs/cgroup", path.dirname(slice))
     expect(sliceOfRuns()).toBe(beside)
-    expect(readLowWeight(beside).get(LOW_SLICE)?.weight).toBe(STAND_BACK_WEIGHT)
+    expect(readLowWeight(beside).get(TEST_SLICE)?.weight).toBe(STAND_BACK_WEIGHT)
     writeFileSync(path.join(dir, "go"), "")
     expect(await Promise.all(all)).toEqual([0, 0, 0])
   })
@@ -607,16 +612,32 @@ describe("the weight of a run", () => {
       const bin = path.join(dir, "bin")
       mkdirSync(bin)
       writeFileSync(path.join(bin, "systemd-run"), `#!/bin/sh\necho "$*" >> "${dir}/asked"\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n`, { mode: 0o755 })
+      writeFileSync(path.join(bin, "systemctl"), `#!/bin/sh\necho "$*" >> "${dir}/slices"\n`, { mode: 0o755 })
       writeFileSync(path.join(bin, "busctl"), `#!/bin/sh\necho "$*" >> "${dir}/asked"\nexit 1\n`, { mode: 0o755 })
       vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
     })
     afterEach(() => void vi.unstubAllEnvs())
 
+    it("a run of a test never touches the slice of the real runs, and no slice gets a cap: that would change the keys of the records (T-P6-709)", async () => {
+      const slices = async () => {
+        rmSync(path.join(dir, "slices"), { force: true })
+        scoped(1, { low: true })
+        enterScope(1, { low: true })
+        await limitHere(() => 1, machine({ weight: "20" }))
+        return [...new Set(readFileSync(path.join(dir, "slices"), "utf8").trim().split("\n"))]
+      }
+      const sets = (name: string) => `--user set-property --runtime ${name} CPUWeight=${STAND_BACK_WEIGHT}`
+      expect(await slices()).toEqual([sets(TEST_SLICE)])
+      expect(TEST_SLICE).not.toBe(LOW_SLICE)
+      // Without a queue of its own it is a real one. Here a stand-in is asked, not systemd.
+      vi.stubEnv("TSL_SLOT_DIR", undefined)
+      expect(await slices()).toEqual([sets(LOW_SLICE)])
+    })
     it("a scope: the limit on the memory always, the weight only for one that stands back", () => {
       const [normal, low] = [scoped(1)!, scoped(1, { low: true })!]
       for (const { words } of [normal, low]) expect(words).toEqual(expect.arrayContaining(["MemoryMax=1073741824", "MemorySwapMax=0", "OOMPolicy=kill"]))
       expect(normal.words.join(" ")).not.toContain("CPUWeight")
-      expect(low.words.join(" ")).toContain(`--slice=${LOW_SLICE} -p CPUWeight=${STAND_BACK_WEIGHT} -- `)
+      expect(low.words.join(" ")).toContain(`--slice=${TEST_SLICE} -p CPUWeight=${STAND_BACK_WEIGHT} -- `)
       expect(normal.words.join(" ")).not.toContain("--slice")
       expect(normal.unit).toMatch(/^tsl-run-/)
       expect(low.unit).toMatch(/^tsl-low-/)
@@ -629,9 +650,9 @@ describe("the weight of a run", () => {
       const calls = asked().map((line) => / StartTransientUnit \S+ (tsl-[a-z]+)-\S+ (.*)$/.exec(line)?.slice(1))
       expect(calls).toEqual([
         ["tsl-check", `fail 4 ${limit} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${LOW_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${LOW_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${LOW_SLICE} CPUWeight t 20 0`],
+        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t 20 0`],
         ["tsl-check", `fail 4 ${limit} 0`],
       ])
     })

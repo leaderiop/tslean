@@ -295,13 +295,18 @@ export const STAND_BACK_WEIGHT = 5
  * All runs that stand back are in this one slice, which has that weight as a whole (T-P6-709). With a scope of its own beside the suite of a landing each of them counts by
  * itself, and a run with one busy thread has all its weight on one core, where the suite has only a part of its own. The dash puts the slice into `app.slice`, beside the
  * scopes of the other runs: the queue counts there what gives way (`readLowWeight`).
+ *
+ * NEVER A `CPUQuota` ON IT: Node counts one as fewer usable cores, and that count is in every key (`machine` of record-key.mjs), so such a run and a gate would share no result.
  */
 export const LOW_SLICE = "app-tsllow.slice"
+/** That of a run of a test, which has a queue of its own (`TSL_SLOT_DIR`): no test changes the slice in which real runs are. */
+export const TEST_SLICE = "app-tsltest.slice"
+const sliceName = () => (process.env.TSL_SLOT_DIR ? TEST_SLICE : LOW_SLICE)
 const LOW = "tsl-low-"
 const unitName = (prefix) => `${prefix}${process.pid}-${randomBytes(4).toString("hex")}.scope`
 
 /** The slice of the runs that stand back, with its weight, or null when systemd does not make it. The weight is systemd's until the next boot, so each run sets it. */
-const lowSlice = () => (systemctl("set-property", "--runtime", LOW_SLICE, `CPUWeight=${STAND_BACK_WEIGHT}`).status === 0 ? LOW_SLICE : null)
+const lowSlice = (name = sliceName()) => (systemctl("set-property", "--runtime", name, `CPUWeight=${STAND_BACK_WEIGHT}`).status === 0 ? name : null)
 
 /** What a scope that stands back asks for: its slice, and its weight there, where all have the same, or beside the other runs when there is no slice. */
 function lowProperties(weight = STAND_BACK_WEIGHT) {
