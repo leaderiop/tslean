@@ -121,3 +121,12 @@ A declaration file can be older than its source, built with other options, or wr
 - **Limits:** why 89 programs have the entry and 77 had it before is known only in part. That is accepted: no Lean text changes and no program throws, and an entry too many hides nothing.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** 55 recordings differ from the parent commit in the new entries and the content hash alone: 33 in `a:declared-types.1`, 20 in `a:held-early.*`, 2 in both. The entries `a:held-early.*` are those of T-P6-640, whose own commits do not bring these recordings, so T-P6-640 has to land together with this task. One recording is replaced by another for a changed test program.
 - **Valid for:** a84ff84f1, and a move of it whose range-diff shows only "=" for the first five commits; generated files may be made again.
+
+### 2026-12-30T11:21Z · obj-O1-rev-262 · done → done, a repair after the entry above (head 4f463b4af)
+- **Why:** `filesRead` sent the checker one question for each statement. That is 57 requests for an interface with its object literal, where `scale-sweep.test.ts` allows 56. Neither the review of this task nor mine of T-P6-686 ran the scale rows.
+- **Change (by obj-O7):** all open statements of a round ask together. The answer is a set and each statement is still followed once, so rounds change nothing; an unknown kind of node still gives every file, and a question that fails still ends in the same fallback. Approved.
+- **Run by me, against ef4a9523b:** `declaredTypesOf` on 122 random projects with three packages and a declaration file of the program: all equal. One question with 201,680 names: the same answer, 1.7 s against 1.5 s, and 518 MB against 279 MB of memory.
+- **By the author on 4f463b4af, not repeated by me:** the three scale rows for size, green; `declared-types`, `held-early`, `places-in-order`, `same-node-guard` and the source guards, 485 of 485; static steps, green.
+- **Open when this was written:** the author's front end on all 760 programs against the base. A changed program there takes this approval back.
+- **Not run by me:** the scale rows (my run was stopped, because the author's had ended), static steps. Whole suites: in the gate.
+- **Valid for:** 4f463b4af, and a move of it whose range-diff shows only "=".
