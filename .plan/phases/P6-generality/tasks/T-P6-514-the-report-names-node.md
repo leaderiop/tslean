@@ -3,9 +3,9 @@ id: T-P6-514
 title: "the report says that the program is taken to run in Node"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: S
 priority: normal
 depends_on: [T-P6-490]
@@ -15,10 +15,22 @@ touches:
   - "packages/front/test/*realm*.test.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-*.md"
+  - "packages/front/test/date-local-time.test.ts"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/ownership-realm.test.ts"
+  - "packages/front/test/mutation-ownership-params-realm.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/rest-migration.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "features/ts_lean_extract.feature"
+  - "spec/components/013-tsl-report.md"
+  - "spec/behaviors/004-tier1-ownership.md"
+  - "spec/invariants.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-689
 ---
 
 # T-P6-514 — The report names the environment
