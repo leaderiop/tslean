@@ -12,7 +12,7 @@ import { notCopied } from "../lean/package-copy.ts"
 import type { LeanRun, LeanToolchain, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
 import { join } from "node:path"
-import { byString, declarationsBehind, entryOf, gaveUpIn, indexMaps, lakeFailures, locateLean, namedExactly, relative, toPosix, tsPath, typesByShape, unknownNames } from "./locate.ts"
+import { byString, declarationsBehind, gaveUpIn, indexMaps, lakeFailures, locateLean, namedExactly, relative, toPosix, tsPath, typesByShape, unknownNames } from "./locate.ts"
 import type { SourceIndex } from "./locate.ts"
 import { moduleBuilds, moduleBuildsDetail } from "./module-builds.ts"
 import type { ModuleBuild } from "./module-builds.ts"
@@ -38,11 +38,12 @@ export function evidenceIn(intro: Pick<Introspection, "kernel" | "decls">, index
     const id = namedExactly(index, d.lean)?.tsirId
     return id === undefined || names.length === 0 ? [] : [[id, names] as const]
   }))
-  return (t) => evidenceOf(t, intro, index, trusted, below)
+  const types = typesByShape(index, intro.decls)
+  return (t) => evidenceOf(t, intro, index, trusted, declarationsBehind(index, types, t.about).flatMap((e) => below.get(e.tsirId) ?? []))
 }
 
-function evidenceOf(t: IntrospectedTheorem, intro: Pick<Introspection, "kernel">, index: SourceIndex, trusted: boolean, below: ReadonlyMap<string, readonly string[]>): TheoremEvidence {
-  const unknown = [...new Set([...unknownNames(index, t.about), ...t.about.flatMap((lean) => below.get(entryOf(index, lean)?.tsirId ?? "") ?? [])])].sort(byString)
+function evidenceOf(t: IntrospectedTheorem, intro: Pick<Introspection, "kernel">, index: SourceIndex, trusted: boolean, below: readonly string[]): TheoremEvidence {
+  const unknown = [...new Set([...unknownNames(index, t.about), ...below])].sort(byString)
   const unread = t.followed?.map((lean) => namedExactly(index, lean)?.tsirId ?? lean).sort(byString)
   return { name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms, ...(trusted ? { buildTrusted: true } : {}), ...(unread === undefined ? {} : { unread }), ...(unknown.length === 0 ? {} : { unknown }) }
 }
