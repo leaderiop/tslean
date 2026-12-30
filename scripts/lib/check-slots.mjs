@@ -416,6 +416,20 @@ function unique() {
 }
 
 /**
+ * Gives the place `name` back in one step: its folder moves away, and is removed there. Removed at its place it is empty for a moment, another run
+ * moves its own folder onto it, and the removal ends with ENOTEMPTY: that run of `heavy.mjs` died in the queue, before its command (T-P6-750).
+ */
+function free(dir, name) {
+  const gone = path.join(dir, `.tmp-${unique()}`)
+  try {
+    renameSync(path.join(dir, name), gone)
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+  }
+  rmSync(gone, { recursive: true, force: true })
+}
+
+/**
  * Remove the slot `name` if its owner is provably dead. Returns true when it was reaped.
  * `judged` is the owner record the caller saw earlier; the slot may have changed hands since
  * (exported so the tests can drive exactly that race).
@@ -731,7 +745,7 @@ export async function acquireSlot(opts = {}) {
     held = null
     cleanup()
     const name = findHeld()
-    if (name !== null) rmSync(path.join(dir, name), { recursive: true, force: true })
+    if (name !== null) free(dir, name)
     rmSync(mine, { recursive: true, force: true })
   }
   /** Rewrite the owner record in `where` atomically: a reader sees the old record or the new one, never half of one. */

@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { acquireSlot, atLowWeight, ownerProvablyDead, processStart, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, atLowWeight, describeQueue, ownerProvablyDead, processStart, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
 
 const SLOTS_MODULE = pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -121,6 +121,55 @@ describe("check slots: owner record and release", () => {
     await exited(child)
     expect(slotNames()).toEqual([])
   }, 20000)
+
+  it("gives its place back in one step: a run that takes the place at that moment does not end the release with an error", async () => {
+    // It moves a folder onto the place as soon as it can, and away again.
+    const eager = `
+      import { mkdirSync, renameSync, writeFileSync } from "node:fs"
+      const { DIR } = process.env
+      mkdirSync(DIR + "/mine")
+      writeFileSync(DIR + "/mine/owner.json", "{}")
+      writeFileSync(DIR + "/ready", "")
+      for (;;) {
+        try {
+          renameSync(DIR + "/mine", DIR + "/slot-0")
+        } catch {
+          continue
+        }
+        renameSync(DIR + "/slot-0", DIR + "/mine")
+      }
+    `
+    children.push(spawn(process.execPath, ["--input-type=module", "-e", eager], { env: { ...process.env, DIR: dir }, stdio: "ignore" }))
+    await waitFor(() => existsSync(path.join(dir, "ready")))
+    for (let round = 0; round < 200; round++) {
+      const slot = await acquireSlot({ dir, slots: 1, pollMs: 1 })
+      expect(() => slot.release(), `round ${round}`).not.toThrow()
+    }
+    expect(readdirSync(dir).filter((name) => name.startsWith(".tmp-"))).toEqual([])
+  }, 60_000)
+
+  it("a run that is killed while it gives its place back leaves no place taken and no waiter, and the next run clears what is left", async () => {
+    const killed = `
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
+      import { acquireSlot } from ${JSON.stringify(SLOTS_MODULE)}
+      const slot = await acquireSlot({ dir: process.env.DIR, kind: "suite", train: true })
+      fs.rmSync = () => process.kill(process.pid, "SIGKILL")
+      syncBuiltinESMExports()
+      slot.release()
+    `
+    const child = spawn(process.execPath, ["--input-type=module", "-e", killed], { env: { ...process.env, DIR: dir }, stdio: "ignore" })
+    children.push(child)
+    await exited(child)
+    expect(child.signalCode).toBe("SIGKILL")
+    const left = readdirSync(dir).filter((name) => name !== "gate")
+    expect(left).toEqual([expect.stringMatching(new RegExp(`^\\.tmp-${child.pid}-`))])
+    expect(existsSync(path.join(dir, left[0]!, "owner.json"))).toBe(true)
+    expect(describeQueue(dir)).toEqual([])
+    const next = await acquireSlot({ dir, kind: "suite", train: true, timeoutMs: 0 })
+    expect(readdirSync(dir).filter((name) => name !== "gate")).toEqual([next.name])
+    next.release()
+  })
 })
 
 describe("check slots: stale-owner reaping", () => {
