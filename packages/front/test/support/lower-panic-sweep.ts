@@ -555,7 +555,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/structural.ts|return refuse(\"TSL-E310\", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)": MESSAGE_ONLY,
 }
 
-const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, and the sweep holds that a project survives. `lower-panic-fixtures.test.ts` puts a panic at each such read of `panic-declared-twice`, and nothing is accepted"
+const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The row \"no question on names that are declared twice lets a declaration through\" of `lower-panic-fixtures.test.ts` covers the seven places of the file, and it fails for a new question that `panic-declared-twice` does not reach (T-P6-679)"
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 export const UNREACHED: Readonly<Record<string, string>> = {
   "src/lower/expr/member-sources.ts|if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError(\"baseConstraint\", true)": "asked only when the checker gives no constraint of a type parameter whose value is read by its iterator: such a value has one. `missing-answers.test.ts` loses the constraint there",
