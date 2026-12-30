@@ -3,7 +3,7 @@ id: T-P6-663
 title: "How an argument relates to a parameter type is asked once for each pair of types, and an answer 'too deep' refuses"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T01:13Z
 size: M
@@ -46,9 +46,9 @@ ccr: CCR-EL-663
 3. Compare over all our programs.
 
 ## Acceptance criteria
-- [ ] The calls of `relate` and of what it calls grow as the types do, in the row of T-P6-649, for tuples of width 2 and 4
-- [ ] A row for each shape at 7, 8 and 12 levels, with a constrained type parameter, asks the relation itself and is refused by it
-- [ ] None of the 739 programs changes, or each change is named
+- [x] The calls of `relate` and of what it calls grow as the types do, in the row of T-P6-649, for tuples of width 2 and 4
+- [x] A row for each shape at 7, 8 and 12 levels, with a constrained type parameter, asks the relation itself and is refused by it
+- [x] None of the 739 programs changes, or each change is named
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -73,3 +73,15 @@ ccr: CCR-EL-663
 - **On the port:** the commits are those that were read on e7f526787, unchanged. The checks of the whole stack are in the handoff of T-P6-371 of the same time.
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
 - **Next:** review of the port. Lands with T-P6-371.
+
+### 2026-12-30T14:15Z · obj-O1-rev-430 · review → done (head b43e5a125)
+- **Did:** review of the port, 9b4686e6b, 8d6d035e6, 95b5cb114 and bec02b8ae on d10f77443, approved. The source is what I read and approved on dc48fe2ca, with one comment corrected; the test takes its random numbers from `tests/support/random.ts`.
+- **Acceptance:** the first three criteria hold; the comparison of the programs is the author's. Whole suites: in the gate.
+- **Tree:** b43e5a125, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes:** my 1,500 random programs were run on the older join and not again: the code is the same.
+- **Commands,** on 831d2b356: `call-flows`, `deep-flow-relations` and the four `lower-panic` files: 1006 passed.
+- **By the author, not repeated by me:** as in the entry of T-P6-371.
+- **Not run by me:** `pnpm check`, whole suites.
+- **Limits:** none beside the author's.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** b43e5a125, and a move of it whose `git range-diff` shows only equal patches.
