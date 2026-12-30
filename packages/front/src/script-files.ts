@@ -168,8 +168,10 @@ class Harmless {
 
   #type(node: Node): boolean {
     if (node.kind === SyntaxKind.AnyKeyword || node.kind === SyntaxKind.UnknownKeyword || node.kind === SyntaxKind.ObjectKeyword) return false
+    if (node.kind !== SyntaxKind.Identifier || isDeclaredName(node)) return true
+    const { text } = seen(node)
     // (`as const` has a name that is none.)
-    return node.kind !== SyntaxKind.Identifier || isDeclaredName(node) || seen(node).text === "const" || (!NOT_HARMLESS.has(seen(node).text!) && this.#isKnown(certain(() => this.#adapter.symbolAt(node))))
+    return text === "const" || (!NOT_HARMLESS.has(text!) && this.#isKnown(certain(() => this.#adapter.symbolAt(node))))
   }
   #value(node: Node): boolean {
     switch (node.kind) {
