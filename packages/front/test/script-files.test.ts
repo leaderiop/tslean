@@ -208,6 +208,9 @@ describe("a file without import and export is taken as a module of its own", () 
     ["`eval` by a key of `globalThis`", 'globalThis["eval"]("g = () => 2")\n'],
     ["a key that is computed", 'const k = "g"\n;(globalThis as any)[k] = () => 2\n'],
     ["`self`", "declare const self: any\nself.g = () => 2\n"],
+    ["a key that is computed and read", 'const k = "eval"\n;(globalThis as any)[k]("g = () => 2")\n'],
+    ["`eval.call`", 'eval.call(undefined, "g = () => 2")\n'],
+    ["`this` of an arrow function", "const w = (): void => { (this as any).g = () => 2 }\nw()\n"],
     ["`this` of the file", "(this as any).g = () => 2\n"],
   ])("is said for one such file beside a module with %s", async (_name, text) => {
     // The page has no modules: there `b.ts` stands for a script, or for the code of a module, where `this` is not the global object.
@@ -226,6 +229,9 @@ describe("a file without import and export is taken as a module of its own", () 
   it.each<[string, string]>([
     ["nothing else", "export const y: number = 1\n"],
     ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
+    ["a read of `globalThis` with a cast", "export const y = (): number => (globalThis as any).Math.abs(1)\n"],
+    ["a read of `this`", "// @ts-ignore\nexport const y = this.Math\n"],
+    ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
     ["a name `self` of its own", "export const y = (self: { g: number }): void => { self.g = 2 }\n"],
     ["a key and a member with the name `eval`", "export const y = (h: { eval(s: string): void }): unknown => ({ eval: 1, self: 2, Function: 3 })\n"],
     ["`Function` as a type", "export const y = (h: Function): Function => h\n"],

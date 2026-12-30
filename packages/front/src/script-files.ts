@@ -112,7 +112,6 @@ const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["globalThis", "window", "se
 const CODE_MAKERS: ReadonlySet<string> = new Set(["eval", "Function"])
 
 interface Access {
-  readonly expression?: Node
   readonly argumentExpression?: Node
 }
 
@@ -140,17 +139,15 @@ function reachesGlobals(file: SourceFile, adapter: CheckerAdapter): boolean {
 function isGlobalUse(node: Node, adapter: CheckerAdapter): boolean {
   const text = seen(node).text!
   if (!CODE_MAKERS.has(text) && !GLOBAL_OBJECTS.has(text)) return false
-  if (seen(node.parent).name === node) return node.parent.kind === SyntaxKind.PropertyAccessExpression && CODE_MAKERS.has(text)
-  // Not a name of the program: `self` is a common one.
+  // Not a name of the program, or a key of an object in it: `self` is a common one.
   const symbol = certain(() => adapter.symbolAt(node))
   if (symbol !== undefined && certain(() => adapter.declarationsOf(symbol)).some((declaration) => !certain(() => adapter.sourceFileOf(declaration))!.isDeclarationFile && !isAmbient(declaration))) return false
   return CODE_MAKERS.has(text) || !isPlainRead(node)
 }
 /** `globalThis.name` and `globalThis["name"]`, not written, where the name is not the global object again or a maker of code. */
 function isPlainRead(object: Node): boolean {
-  const at = outermost(object)
-  const access = at.parent
-  if ((access.kind !== SyntaxKind.PropertyAccessExpression && access.kind !== SyntaxKind.ElementAccessExpression) || (access as unknown as Access).expression !== at || isWritten(access)) return false
+  const access = outermost(object).parent
+  if ((access.kind !== SyntaxKind.PropertyAccessExpression && access.kind !== SyntaxKind.ElementAccessExpression) || isWritten(access)) return false
   const key = access.kind === SyntaxKind.PropertyAccessExpression ? seen(access).name! : (access as unknown as Access).argumentExpression!
   const text = key.kind === SyntaxKind.Identifier && access.kind === SyntaxKind.ElementAccessExpression ? undefined : seen(key).text
   return text !== undefined && !GLOBAL_OBJECTS.has(text) && !CODE_MAKERS.has(text)
