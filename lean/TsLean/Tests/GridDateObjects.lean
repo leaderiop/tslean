@@ -46,9 +46,9 @@ open TsLean
 #guard (JsDate.timeValue <$> JsDate.ofTime (.int 0) : JsResult Unit JsNum).run = some (.ok (.int 0)) -- new Date(-0).getTime()
 #guard (JsDate.timeValue <$> JsDate.ofTime (.int 1000000000000000) : JsResult Unit JsNum).run = some (.ok (.int 1000000000000000)) -- new Date(1000000000000000).getTime()
 #guard (JsDate.timeValue <$> JsDate.ofTime (.int (-1000000000000000)) : JsResult Unit JsNum).run = some (.ok (.int (-1000000000000000))) -- new Date(-1000000000000000).getTime()
-#guard (JsDate.ofTime .frac : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(0.5) is 0 in Node; the model erased the fraction
-#guard (JsDate.ofTime .frac : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(-1.5) is -1 in Node; the model erased the fraction
-#guard (JsDate.ofTime .frac : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(1000000000000000.5) is 1000000000000000 in Node; the model erased the fraction
+#guard (JsDate.ofTime (.frac ⟨false, 0, 0⟩) : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(0.5) is 0 in Node; the model does not truncate a fraction
+#guard (JsDate.ofTime (.frac ⟨true, 1, 0⟩) : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(-1.5) is -1 in Node; the model does not truncate a fraction
+#guard (JsDate.ofTime (.frac ⟨false, 1000000000000000, 0⟩) : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(1000000000000000.5) is 1000000000000000 in Node; the model does not truncate a fraction
 -- new Date(d) of a Date (§21.4.2.1 step 4.a): the slot read, a NEW object with the same time value; a write to the
 -- copy leaves d unchanged (Node), which is what a separate cell models; getTime / valueOf (§21.4.4.10, §21.4.4.44)
 #guard JsDate.timeValue (JsDate.copy (JsDate.cellOfInt 0)) = (.int 0) -- new Date(new Date(0)).getTime()
@@ -5500,9 +5500,9 @@ open TsLean
 #guard (JsDate.setUTCFullYear JsDate.nanCell .negInf (some (.int (-1))) (some (.int 0)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setUTCFullYear(-Infinity, -1, 0)
 #guard (JsDate.setUTCFullYear JsDate.nanCell .negInf (some .nan) (some (.int 1)) : JsResult Unit JsNum).run = some (.ok .nan) -- new Date(NaN).setUTCFullYear(-Infinity, NaN, 1)
 -- model failures, each justified on the JavaScript side
-#guard (JsDate.setUTCHours (JsDate.cellOfInt 0) .frac none none none : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCHours(1.5) is 3600000 in Node
-#guard (JsDate.setUTCMilliseconds (JsDate.cellOfInt 0) .frac : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCMilliseconds(0.25) is 0 in Node
-#guard (JsDate.setUTCFullYear (JsDate.cellOfInt 0) (.int 2024) (some .frac) none : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCFullYear(2024, 0.5) is 1704067200000 in Node
+#guard (JsDate.setUTCHours (JsDate.cellOfInt 0) (.frac ⟨false, 1, 0⟩) none none none : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCHours(1.5) is 3600000 in Node
+#guard (JsDate.setUTCMilliseconds (JsDate.cellOfInt 0) (.frac ⟨false, 0, 1⟩) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCMilliseconds(0.25) is 0 in Node
+#guard (JsDate.setUTCFullYear (JsDate.cellOfInt 0) (.int 2024) (some (.frac ⟨false, 0, 0⟩)) none : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- new Date(0).setUTCFullYear(2024, 0.5) is 1704067200000 in Node
 #guard (JsDate.setUTCHours (JsDate.cellOfInt 0) (.int 10000000000000) none none none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- new Date(0).setUTCHours(10000000000000) is NaN in Node
 #guard (JsDate.setUTCMilliseconds (JsDate.cellOfInt 0) (.int 9007199254740992) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- new Date(0).setUTCMilliseconds(9007199254740992) is NaN in Node
 #guard (JsDate.setUTCDate (JsDate.cellOfInt 0) (.int 1000000000) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- new Date(0).setUTCDate(1000000000) is NaN in Node

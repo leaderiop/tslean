@@ -30,7 +30,7 @@ private def xs : List JsNum := [.int 10, .int 20, .int 30]
 #guard Array.getIndex xs (.int (-3)) = none
 #guard Array.getIndex xs (.int (-4)) = none
 #guard Array.getIndex xs .nan = none
-#guard Array.getIndex xs .frac = none
+#guard Array.getIndex xs (.frac .oneHalf) = none
 #guard Array.getIndex xs .posInf = none
 #guard Array.getIndex xs .negInf = none
 #guard Array.getIndex ([] : List JsNum) (.int 0) = none
@@ -46,7 +46,7 @@ private def abc : JsString := JsString.ofUnits #[97, 98, 99]
 #guard JsString.get abc (.int (-1)) = none
 #guard JsString.get abc (.int (-3)) = none
 #guard JsString.get abc .nan = none
-#guard JsString.get abc .frac = none
+#guard JsString.get abc (.frac .oneHalf) = none
 #guard JsString.get abc .posInf = none
 #guard JsString.get abc .negInf = none
 #guard JsString.get (JsString.ofUnits #[]) (.int 0) = none
@@ -61,8 +61,8 @@ private def abc : JsString := JsString.ofUnits #[97, 98, 99]
 #guard Array.getIndex xs .nan = none
 #guard (Array.atIndex xs .nan : JsResult Empty (Option JsNum)).run = some (.ok (some (.int 10)))
 -- `xs[1.5]` is `undefined`, `xs.at(1.5)` fails (`nonIntegral`) in the model.
-#guard Array.getIndex xs .frac = none
-#guard (match (Array.atIndex xs .frac : JsResult Empty (Option JsNum)).run with | some (.ok _) => false | _ => true)
+#guard Array.getIndex xs (.frac .oneHalf) = none
+#guard (match (Array.atIndex xs (.frac .oneHalf) : JsResult Empty (Option JsNum)).run with | some (.ok _) => false | _ => true)
 -- Strings: `s[-1]` is `undefined`, `s.at(-1)` is the last unit.
 #guard JsString.get abc (.int (-1)) = none
 #guard (JsString.atIdx abc (.int (-1)) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[99])))
@@ -76,7 +76,7 @@ private def abc : JsString := JsString.ofUnits #[97, 98, 99]
 #guard (Array.atIndex ([] : List JsNum) (.int (-1)) : JsResult Empty (Option JsNum)).run = some (.ok none)
 #guard (Array.atIndex ([] : List JsNum) .nan : JsResult Empty (Option JsNum)).run = some (.ok none)
 #guard (Array.atIndex [JsNum.int 7] (.int (-1)) : JsResult Empty (Option JsNum)).run = some (.ok (some (.int 7)))
-#guard (match (Array.atIndex ([] : List JsNum) .frac : JsResult Empty (Option JsNum)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
+#guard (match (Array.atIndex ([] : List JsNum) (.frac .oneHalf) : JsResult Empty (Option JsNum)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
 -- Strings (`abc`): the whole index set of `s.at(i)`.
 #guard (JsString.atIdx abc (.int 0) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[97])))
 #guard (JsString.atIdx abc (.int 2) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[99])))
@@ -88,7 +88,7 @@ private def abc : JsString := JsString.ofUnits #[97, 98, 99]
 #guard (JsString.atIdx abc .negInf : JsResult Empty (Option JsString)).run = some (.ok none)
 #guard (JsString.atIdx (JsString.ofUnits #[]) (.int (-1)) : JsResult Empty (Option JsString)).run = some (.ok none)
 #guard (JsString.atIdx (JsString.ofUnits #[]) .nan : JsResult Empty (Option JsString)).run = some (.ok none)
-#guard (match (JsString.atIdx abc .frac : JsResult Empty (Option JsString)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
+#guard (match (JsString.atIdx abc (.frac .oneHalf) : JsResult Empty (Option JsString)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
 -- `s[NaN]` is `undefined`, `s.at(NaN)` is the first unit; `s[-3]` is `undefined`, `s.at(-3)` the first unit.
 #guard JsString.get abc .nan = none
 #guard JsString.get abc (.int (-3)) = none
@@ -109,7 +109,7 @@ example : Array.getIndex xs (.int 3) = none := Array.getIndex_ge xs (by decide)
 example : (Array.atIndex xs (.int 1) : JsResult Empty (Option JsNum)) = pure (Array.getIndex xs (.int 1)) :=
   Array.getIndex_eq_atIndex_nonneg xs (by decide)
 example : JsString.get abc (.int (-1)) = none := JsString.get_neg abc (by decide)
-example : JsString.get abc .frac = none := JsString.get_nonInt abc (Or.inr (Or.inl rfl))
+example : JsString.get abc (.frac .oneHalf) = none := JsString.get_nonInt abc (Or.inr (Or.inl ⟨_, rfl⟩))
 example : JsString.get abc (.int 3) = none := JsString.get_ge abc (by decide)
 
 end TsLean.Tests.IndexSemantics

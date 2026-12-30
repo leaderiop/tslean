@@ -4,7 +4,7 @@ type ModelError = "unsafeNumber" | "nonIntegral" | "signOfZero" | "unsupported"
 
 const REASON: Readonly<Record<ModelError, string>> = {
   unsafeNumber: "an integer beyond the safe range ±(2^53 - 1), where JavaScript would round",
-  nonIntegral: "a non-integral number, whose value the model erases",
+  nonIntegral: "a non-integral number, with which the model does not compute",
   signOfZero: "a division by zero, whose result depends on the sign of a zero the model folds",
   unsupported: "an operation the model does not support",
 }

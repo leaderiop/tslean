@@ -1,8 +1,9 @@
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { fieldValueType, isUnknownType, memberKindOf, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { fieldValueType, fractionText, isUnknownType, memberKindOf, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../../src/lean-names.ts"
 import { projName } from "../../src/names.ts"
+import { leanNumLiteral } from "../../src/print.ts"
 import { indexProgram } from "../../src/program.ts"
 import { typeofCtorName } from "../../src/typeof-unions.ts"
 import { ctorName } from "../../src/unions.ts"
@@ -11,7 +12,7 @@ import { ctorName } from "../../src/unions.ts"
  * type, and two values that the model keeps apart never get one term. A value that is not of the type is an error, never a
  * term: `null` at `T | undefined` would else be `none`, which is Lean's word for `undefined` there, and the test would be green
  * although the two differ. What the model itself does not keep apart (EL-COMP-009 §2, §7.4) has one term here too: `-0` and
- * `0`, two fractions, a missing key and one that holds `undefined`. */
+ * `0`, a missing key and one that holds `undefined`. */
 
 /** A value of Node that its TSIR type does not hold: the recorded type is wrong, or a claim of the program is. */
 export class NotOfItsType extends Error {
@@ -41,7 +42,7 @@ export function numberTerm(v: unknown): string {
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
   if (v === Infinity) return "TsLean.JsNum.posInf"
   if (v === -Infinity) return "TsLean.JsNum.negInf"
-  return Number.isInteger(v) ? `(TsLean.JsNum.int (${BigInt(v)}))` : "TsLean.JsNum.frac"
+  return Number.isInteger(v) ? `(TsLean.JsNum.int (${BigInt(v)}))` : leanNumLiteral(v)
 }
 
 /** The Lean term of a string: a literal where Lean reads it as JSON does, else its code units. */
@@ -234,7 +235,7 @@ const captured = valueCodec(typeTable([]))
 export function thrownTest(thrown: unknown, type: TsirType | null, mod?: TsirModule): string {
   if (type?.k === "ref" && mod !== undefined) return `e == (${leanTerm(thrown, type, mod)} : type_of% e)`
   if (thrown instanceof Error && Object.keys(thrown).length > 0) throw new NotOfItsType(thrown, "an Error of a name and a message", "the thrown value")
-  const text = JSON.stringify(toJson(captured.encodeUntyped(thrown instanceof Error ? { name: thrown.name, message: thrown.message } : thrown))).replace(/\{"frac":"[^"]*"\}/g, '{"frac":""}')
+  const text = JSON.stringify(toJson(captured.encodeUntyped(thrown instanceof Error ? { name: thrown.name, message: thrown.message } : thrown))).replace(/\{"frac":"([^"]*)"\}/g, (_, decimal: string) => `{"frac":"${fractionText(Number(decimal))}"}`)
   if (!/^[\x20-\x7e]*$/.test(text)) throw new Error(`no Lean text for the thrown value ${text}`)
   return `(TsLean.TslValue.toJson e).compress == ${JSON.stringify(text)}`
 }

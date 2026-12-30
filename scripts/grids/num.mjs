@@ -13,6 +13,8 @@
 // (which is `0n`) is the encoder for every zero result and no grid row observes
 // a zero's sign.
 
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
+
 const isSafe = (v) => Number.isSafeInteger(v)
 
 const VALUES = [
@@ -76,7 +78,7 @@ function lit(v) {
     case "nan": return ".nan"
     case "posInf": return ".posInf"
     case "negInf": return ".negInf"
-    case "frac": return ".frac"
+    case "frac": return `(${fractionLiteral(v)})`
     case "int": return `(.int (${BigInt(v)}))`
   }
 }
@@ -340,15 +342,15 @@ function encPow(a, b) {
   if (b === 0) return exact(1)
   if (ka === "nan") return exact(NaN)
   if (kb === "frac") {
-    // A frac exponent: its magnitude and sign are erased; a negative finite base gives NaN (step 13),
-    // 1 ** x is 1; every other base depends on the erased value.
+    // A frac exponent: the model does not compute with it; a negative finite base gives NaN (step 13),
+    // 1 ** x is 1; every other base depends on its value.
     if (ka === "int" && a === 1) return exact(1)
     if (ka === "int" && a < 0) return exact(NaN)
     check(ka !== "int" || a === 0 || a > 1 || isInfiniteKind(a), `${a} ** ${b}: unexpected frac-exponent shape`)
     return fail("nonIntegral")
   }
   if (ka === "frac") {
-    // A frac base under a nonzero exponent: 0.5 ** -1 = 2, 1.5 ** 2 = 2.25; the value is erased.
+    // A frac base under a nonzero exponent: 0.5 ** -1 = 2, 1.5 ** 2 = 2.25; the model does not compute it.
     return fail("nonIntegral")
   }
   if (kb === "posInf" || kb === "negInf") {

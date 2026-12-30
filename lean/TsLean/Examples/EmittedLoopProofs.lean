@@ -278,7 +278,7 @@ theorem breakContinue_spec {ε : Type} (n : JsNum) :
       | .int m => pure (JsNum.int (bcSum m))
       | .nan | .negInf => pure (JsNum.int 0)
       | .posInf => pure (JsNum.int 8)
-      | .frac => failModel .nonIntegral := by
+      | .frac _ => failModel .nonIntegral := by
   cases n with
   | int m => exact breakContinue_of_lt _ m (fun _ _ _ => rfl)
   | nan => exact breakContinue_of_lt _ 0 (fun k h0 _ => by simp [JsNum.lt]; omega)
@@ -429,7 +429,7 @@ theorem firstAbove_zero_diverges {ε : Type} (b : Int) (hb : 0 ≤ b) :
 
 /-- **Divergence**: `forever(n)` never returns for any `n` but `NaN` (and the
 model's non-integral boundary): `i === i` holds forever. -/
-theorem forever_diverges {ε : Type} (n : JsNum) (hnan : n ≠ .nan) (hfrac : n ≠ .frac) :
+theorem forever_diverges {ε : Type} (n : JsNum) (hnan : n ≠ .nan) (hfrac : ∀ v, n ≠ .frac v) :
     TsLean.run (forever (ε := ε) n) = none := by
   unfold forever
   dsimp only
@@ -441,7 +441,7 @@ theorem forever_diverges {ε : Type} (n : JsNum) (hnan : n ≠ .nan) (hfrac : n 
   | posInf => simp [JsNum.strictEq]
   | negInf => simp [JsNum.strictEq]
   | nan => exact absurd rfl hnan
-  | frac => exact absurd rfl hfrac
+  | frac v => exact absurd rfl (hfrac v)
 
 /-- `forever(NaN) = NaN`: `NaN === NaN` is false, the only exit. -/
 theorem forever_nan {ε : Type} : forever (ε := ε) JsNum.nan = pure JsNum.nan := by
@@ -450,10 +450,10 @@ theorem forever_nan {ε : Type} : forever (ε := ε) JsNum.nan = pure JsNum.nan 
   rw [run_unfold]
   simp [JsNum.strictEq]
 
-/-- A non-integral finite `n` is the model's boundary: `frac === frac` needs
-the erased value, so the model fails `nonIntegral` at the first test
+/-- A non-integral finite `n` is the model's boundary: the model does
+not compare two fractions, so it fails `nonIntegral` at the first test
 (JavaScript loops forever); never a wrong value. -/
-theorem forever_frac {ε : Type} : forever (ε := ε) JsNum.frac = failModel .nonIntegral := by
+theorem forever_frac {ε : Type} (v : Fraction) : forever (ε := ε) (JsNum.frac v) = failModel .nonIntegral := by
   unfold forever
   dsimp only
   rw [run_eq_failModel_of_body _ _ ModelError.nonIntegral (by rfl)]

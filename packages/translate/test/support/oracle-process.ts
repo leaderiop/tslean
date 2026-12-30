@@ -212,14 +212,14 @@ export async function nodeOutcome(exports: Record<string, unknown>, entry: Oracl
 }
 
 /** The comparison's equivalences (EL-COMP-009 §2, §7.4): `-0` is `int 0` in
- * the model, a fraction carries no magnitude on the Lean side, and an
+ * the model, a fraction is the double that its text names, and an
  * optional field that is absent equals one that is `undefined`. */
 function norm(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(norm)
   if (v === null || typeof v !== "object") return v
   const o = v as Record<string, unknown>
   if ("negZero" in o) return { int: "0" }
-  if ("frac" in o) return { frac: "" }
+  if ("frac" in o) return { frac: Number(o.frac) }
   if ("rec" in o) {
     return { rec: (o.rec as [string, unknown][]).filter(([, x]) => !(x !== null && typeof x === "object" && "undef" in (x as object))).map(([k, x]) => [k, norm(x)]) }
   }

@@ -26,15 +26,15 @@ const codec = valueCodec(typeTable(decls))
 describe("the number of the arguments", () => {
   it("is that of Lean", () => {
     const rows = [...readFileSync(resolve(import.meta.dirname, "../../../lean/TsLean/Tests/Oracle.lean"), "utf8").matchAll(/^ {2}\((".*"), (\d+)\)[,\]]/gm)]
-    expect(rows.length).toBe(27)
+    expect(rows.length).toBe(30)
     for (const [, json, number] of rows) expect(digest(2166136261, fromJson(JSON.parse(JSON.parse(json!) as string))), json).toBe(Number(number))
   })
 
   it("is one for what the model holds as one, and another for another value, order or place", () => {
     const of = (...values: unknown[]) => values.map((v) => fromJson(v)).reduce(digest, 2166136261)
     const rec = (...fields: unknown[]) => ({ rec: fields })
-    expect([of({ negZero: true }), of({ frac: "0.5" }), of(rec(["a", { undef: true }]))]).toEqual([of({ int: "0" }), of({ frac: "1.5" }), of(rec())])
-    const apart = [of(), of({ int: "1" }), of("1"), of({ int: "1" }, { int: "2" }), of({ int: "2" }, { int: "1" }), of({ arr: [{ int: "1" }, { int: "2" }] }), of({ arr: [{ int: "2" }, { int: "1" }] }), of(rec(["a", "b"])), of(rec(["b", "a"])), of("ab"), of("a", "b"), of({ map: [["a", "b"]] }), of({ set: ["a", "b"] }), of({ variant: ["a", "b"] }), of({ undef: true }), of({ null: true }), of({ date: "NaN" }), of({ date: "0" }), of({ date: "1" })]
+    expect([of({ negZero: true }), of(rec(["a", { undef: true }]))]).toEqual([of({ int: "0" }), of(rec())])
+    const apart = [of(), of({ frac: "0.5" }), of({ frac: "1.5" }), of({ frac: "-0.5" }), of({ int: "1" }), of("1"), of({ int: "1" }, { int: "2" }), of({ int: "2" }, { int: "1" }), of({ arr: [{ int: "1" }, { int: "2" }] }), of({ arr: [{ int: "2" }, { int: "1" }] }), of(rec(["a", "b"])), of(rec(["b", "a"])), of("ab"), of("a", "b"), of({ map: [["a", "b"]] }), of({ set: ["a", "b"] }), of({ variant: ["a", "b"] }), of({ undef: true }), of({ null: true }), of({ date: "NaN" }), of({ date: "0" }), of({ date: "1" })]
     expect(new Set(apart).size).toBe(apart.length)
   })
 

@@ -274,7 +274,7 @@ describe("the encoder and decoder of each value form (leanEncoder, leanDecoder)"
     expect(leanEncoder(form, view)).toBe(enc)
     expect(leanEncoder(form, view, "structural")).toBe(enc)
     expect(leanDecoder(form, view)).toBe(
-      `(fun (v : TsLean.TslValue) => match v with | TsLean.TslValue.str _ => ${SN}.string <$> ${O}.decStr v | TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf => ${SN}.number <$> ${O}.decNum v | TsLean.TslValue.bool _ => ${SN}.boolean <$> ${O}.decBool v | _ => ${O}.malformed "a string or number or boolean (SN)" v)`,
+      `(fun (v : TsLean.TslValue) => match v with | TsLean.TslValue.str _ => ${SN}.string <$> ${O}.decStr v | TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac _ | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf => ${SN}.number <$> ${O}.decNum v | TsLean.TslValue.bool _ => ${SN}.boolean <$> ${O}.decBool v | _ => ${O}.malformed "a string or number or boolean (SN)" v)`,
     )
   })
 

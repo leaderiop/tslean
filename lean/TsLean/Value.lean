@@ -19,13 +19,12 @@ proofs.
 -/
 namespace TsLean
 
-/-- The decoder's view of a captured value. `frac` carries no magnitude
-(EL-COMP-006 §1) — the comparator, not the encoder, decides what a `frac`
-on each side means (§2). -/
+/-- The decoder's view of a captured value. A `frac` carries its value
+(EL-COMP-006 §1). -/
 inductive TslValue where
   | int (digits : Int)
   | negZero
-  | frac
+  | frac (value : Fraction)
   | nan
   | posInf
   | negInf
@@ -79,7 +78,7 @@ def keyToValue (k : JsKey) : TslValue :=
   | .num .nan => .nan
   | .num .posInf => .posInf
   | .num .negInf => .negInf
-  | .num .frac => .frac
+  | .num (.frac v) => .frac v
   | .str s => .str s
   | .bool b => .bool b
 
@@ -95,10 +94,14 @@ def utf16Json (s : JsString) : Lean.Json :=
   Lean.Json.mkObj [("utf16",
     .arr (s.units.map (fun u => .num (Lean.JsonNumber.fromInt (u.toNat : Int)))))]
 
+/-- The exact value of a fraction as a decimal, `36e-1`: `m / 2 ^ k` is `m * 5 ^ k / 10 ^ k`. JavaScript's `Number` reads it as the same double. -/
+def fractionText (f : Fraction) : String :=
+  let k := f.scale + 1
+  s!"{if f.negative then "-" else ""}{(2 * f.half + 1) * 5 ^ k}e-{k}"
+
 /-- Encode to the canonical JSON shape (§1–§5).
 
-A Lean `frac` emits `{"frac":""}` — the magnitude is erased on this side by
-design (§2); a `.str` whose units contain lone surrogates, or that spells
+A `frac` emits its exact value as a decimal, `{"frac":"36e-1"}`; a `.str` whose units contain lone surrogates, or that spells
 exactly one of the IEEE sentinels ("NaN", "+Inf", "-Inf"), falls back to the
 `{utf16}` form — a lone surrogate cannot travel as a JSON string (§3), and a
 sentinel-spelled string must not share its JSON with the number sentinel.
@@ -109,7 +112,7 @@ def toJsonWith : Nat → TslValue → Lean.Json
     match v with
     | .int digits => Lean.Json.mkObj [("int", .str (toString digits))]
     | .negZero => Lean.Json.mkObj [("negZero", .bool true)]
-    | .frac => Lean.Json.mkObj [("frac", .str "")]
+    | .frac v => Lean.Json.mkObj [("frac", .str (fractionText v))]
     | .nan => .str "NaN"
     | .posInf => .str "+Inf"
     | .negInf => .str "-Inf"
@@ -146,7 +149,7 @@ def keyFromValue (v : TslValue) : Option JsKey :=
   match v with
   | .int i => some (.num (.int i))
   | .negZero => some (.num (.int 0))
-  | .frac => some (.num .frac)
+  | .frac v => some (.num (.frac v))
   | .nan => some (.num .nan)
   | .posInf => some (.num .posInf)
   | .negInf => some (.num .negInf)
@@ -222,6 +225,29 @@ private def canonicalInt (payload : Lean.Json) : Option Int := do
     let magnitude := body.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
     some (if negative then -(magnitude : Int) else (magnitude : Int))
 
+/-- The fraction that a JavaScript number text names (ECMA-262 §Number::toString: `0.1`, `-1.5e-7`); `none` for any other text, and where the double
+is an integer. -/
+def fractionOfText (text : String) : Option Fraction := do
+  let negative := text.startsWith "-"
+  let body := (if negative then (text.drop 1).toString else text).toList
+  let mantissa := body.takeWhile (· != 'e')
+  let digits := mantissa.filter (· != '.')
+  if digits.isEmpty || !digits.all Char.isDigit || (mantissa.filter (· == '.')).length > 1 then none
+  let decimals := ((mantissa.dropWhile (· != '.')).drop 1).length
+  let power : Int ← match body.dropWhile (· != 'e') with
+    | [] => some 0
+    | _ :: rest =>
+      let below := rest.head? == some '-'
+      let own := if below || rest.head? == some '+' then rest.drop 1 else rest
+      if own.isEmpty || !own.all Char.isDigit then none
+      else some ((if below then (-1 : Int) else 1) * (own.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0 : Nat))
+  let whole := digits.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
+  let down := (decimals : Int) - power
+  if down ≤ 0 || down > 2000 then none
+  match JsNum.ofRatio negative whole (10 ^ down.toNat) with
+  | .frac f => some f
+  | _ => none
+
 /-- The name in a `{rec}` row: a JSON string, or `{utf16}` for one with a lone surrogate (§4). -/
 private def rowName (decode : Lean.Json → Option TslValue) (j : Lean.Json) : Option JsString :=
   match j with
@@ -239,9 +265,8 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
   | "int" => (canonicalInt payload).map .int
   | "negZero" => if payload == .bool true then some .negZero else none
   | "frac" => do
-      -- The magnitude is erased on this side (§2), but the payload must still be a string.
-      let _ ← payload.getStr?.toOption
-      some .frac
+      let text ← payload.getStr?.toOption
+      (fractionOfText text).map .frac
   | "undef" => if payload == .bool true then some .undef else none
   | "null" => if payload == .bool true then some .null else none
   | "date" =>
@@ -589,14 +614,14 @@ def hasProperty (v : Unknown) (k : JsString) : Option Bool :=
   | _ => none
 
 /-- SameValueZero (ECMA-262 §7.2.11) of two values: `some b` where the carrier decides it, `none` where it needs what
-the carrier erases (the identity of two objects of one kind, two `symbol`s or two `bigint`s, the value of two
-fractional numbers). Values of different kinds are never equal, and two objects of different kinds are two objects. -/
+the carrier erases (the identity of two objects of one kind, two `symbol`s or two `bigint`s), or for two fractions, which
+the model does not compare. Values of different kinds are never equal, and two objects of different kinds are two objects. -/
 def sameValueZero : Unknown → Unknown → Option Bool
   | .null, .null => some true
   | .undef, .undef => some true
   | .bool a, .bool b => some (a == b)
   | .num .nan, .num .nan => some true
-  | .num .frac, .num .frac => none
+  | .num (.frac _), .num (.frac _) => none
   | .num a, .num b => some (decide (a = b))
   | .str a, .str b => some (decide (a = b))
   | .arr _, .arr _ => none

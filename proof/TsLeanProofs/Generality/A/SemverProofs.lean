@@ -51,7 +51,7 @@ open TsLean TsLean.Loop TsLeanProject.Semver.Shared
 /-! ## `compareNumber` -/
 
 /-- D-13 §6.1 on `compareNumber`: a number that is not `NaN` compares equal to itself. -/
-theorem compareNumber_refl (a : JsNum) (hn : a ≠ .nan) (hf : a ≠ .frac) :
+theorem compareNumber_refl (a : JsNum) (hn : a ≠ .nan) (hf : ∀ v, a ≠ .frac v) :
     compareNumber a a = pure (JsNum.int 0) := by
   cases a <;> simp_all [compareNumber, JsNum.isNaN, JsNum.strictEq] <;> rfl
 
@@ -257,7 +257,7 @@ theorem compareIdentifier_eq {ε : Type} (o1 o2 : Option (List S))
 /-- The sign flip of `JsNum.neg` on every constructor. -/
 def opp : JsNum → JsNum
   | .int i => .int (-i)
-  | .frac => .frac
+  | .frac v => .frac v.neg
   | .nan => .nan
   | .posInf => .negInf
   | .negInf => .posInf
@@ -302,21 +302,21 @@ theorem cmpSpec_antisymm {ε : Type} : ∀ xs ys : List S,
     | none => exact cmpSpec_antisymm as bs
     | some r => cases r <;> simp [neg_eq, opp]
 
-theorem stepSpec_refl {ε : Type} (a : S) (h : a ≠ .number .frac) :
+theorem stepSpec_refl {ε : Type} (a : S) (h : ∀ v, a ≠ .number (.frac v)) :
     (stepSpec a a : JsResult ε (Option JsNum)) = pure none := by
   cases a with
   | string x => simp [stepSpec, sn, JsStrNum.gt, JsStrNum.lt_str, JsString.lt_irrefl]
   | number n =>
     cases n <;> simp_all [stepSpec, sn, JsStrNum.gt, lt_num, JsNum.lt]
 
-theorem cmpSpec_refl {ε : Type} : ∀ xs : List S, (∀ x ∈ xs, x ≠ .number .frac) →
+theorem cmpSpec_refl {ε : Type} : ∀ xs : List S, (∀ x ∈ xs, ∀ v, x ≠ .number (.frac v)) →
     (cmpSpec xs xs : JsResult ε JsNum) = pure (.int 0)
   | [], _ => rfl
   | a :: as, h => by
     simp only [cmpSpec, stepSpec_refl a (h a (List.mem_cons_self ..)), pure_bind]
     exact cmpSpec_refl as (fun x hx => h x (List.mem_cons_of_mem _ hx))
 
-theorem cmpSpec_prefix {ε : Type} : ∀ (p xs ys : List S), (∀ x ∈ p, x ≠ .number .frac) →
+theorem cmpSpec_prefix {ε : Type} : ∀ (p xs ys : List S), (∀ x ∈ p, ∀ v, x ≠ .number (.frac v)) →
     (cmpSpec (p ++ xs) (p ++ ys) : JsResult ε JsNum) = cmpSpec xs ys
   | [], _, _, _ => rfl
   | a :: p, xs, ys, h => by
@@ -336,7 +336,7 @@ theorem compareIdentifier_antisymm {ε : Type} (o1 o2 : Option (List S))
 /-- D-13 §6.1 on the pre-release comparator: an identifier list compares equal to itself (no `frac` element: the
 model cannot compare an erased fraction with itself). `NaN` elements are allowed: neither `<` nor `>` holds. -/
 theorem compareIdentifier_refl {ε : Type} (o : Option (List S)) (h : ArrLen (o.getD []))
-    (hf : ∀ x ∈ o.getD [], x ≠ .number .frac) :
+    (hf : ∀ x ∈ o.getD [], ∀ v, x ≠ .number (.frac v)) :
     compareIdentifier (ε := ε) o o = pure (.int 0) := by
   rw [compareIdentifier_eq o o h h]
   exact cmpSpec_refl _ hf
@@ -344,7 +344,7 @@ theorem compareIdentifier_refl {ε : Type} (o : Option (List S)) (h : ArrLen (o.
 /-- `compare_test.ts` "handles prerelease" (`1.2.3-alpha.0.pr.1` vs `1.2.3-alpha.0.2` is 1; SemVer 2.0.0 §11.4.3):
 at the first identifier where two lists differ, a string identifier ranks above a numeric one, whatever follows. -/
 theorem compareIdentifier_string_above_number {ε : Type} (p xs ys : List S) (s : JsString) (n : JsNum)
-    (hp : ∀ x ∈ p, x ≠ .number .frac)
+    (hp : ∀ x ∈ p, ∀ v, x ≠ .number (.frac v))
     (h1 : ArrLen (p ++ .string s :: xs)) (h2 : ArrLen (p ++ .number n :: ys)) :
     compareIdentifier (ε := ε) (some (p ++ .string s :: xs)) (some (p ++ .number n :: ys)) = pure (.int 1) := by
   rw [compareIdentifier_eq (some _) (some _) h1 h2]

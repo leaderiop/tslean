@@ -27,10 +27,8 @@ NaN, either zero sign matches, and only same-typed keys can be equal —
 `1`, `"1"`, and `true` are three distinct keys. Object keys, symbol keys,
 `WeakMap`, and `WeakSet` are refused by the front-end (§6).
 
-**Erased fractions.** A number key that is a finite non-integer is `frac` in
-the model with its value erased, so two `frac` keys cannot be told apart
-(`new Set([0.5, 0.7])` has two elements in JavaScript). Key equality over
-numbers is therefore fallible, like `JsNum.strictEq` (EL-COMP-006 §4): the
+**Fractions.** The model does not compare two `frac` keys (until T-P11-05).
+Key equality over numbers is therefore fallible, like `JsNum.strictEq` (EL-COMP-006 §4): the
 `…M` operations (`JsKey.sameValueZeroM`; `JsMap.hasM/getM/setM/deleteM/
 ofEntriesM`; `JsSet.hasM/addM/deleteM/ofValuesM`) fail `nonIntegral` as soon as
 two `frac` keys are compared, and decide every other pair exactly. The pure
@@ -65,7 +63,7 @@ the `Map` rows:
 | `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below) and whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` whose keys are of the constructed map's key type, or of its kind | `JsMap.copy m` |
-| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (the model does not compare two `frac` keys, §1) |
 
 The **kind** of a type is that of the Lean value that carries it: a string literal, a union of
 string literals and a string enum are strings, a number literal is a number, a boolean literal
@@ -129,8 +127,7 @@ TSL-E205 with the argument's kind (§2).
 Every admitted `Math.*` function **is** the EL-COMP-006 row of the same name,
 re-exposed under its JavaScript name as the translator's emission target:
 `floor`, `ceil`, `trunc`, `round`, `abs`, `sign`, `min`, `max`, and `pow`
-(`a ** b`). `abs` is exact on `frac` (the magnitude of an erased value is
-still `frac`); `floor`/`ceil`/`trunc`/`round`/`sign` need the erased value
+(`a ** b`). `abs` is exact on `frac` (the fraction without its sign); `floor`/`ceil`/`trunc`/`round`/`sign` do not compute with a `frac`
 and fail `nonIntegral`; `min`/`max`/`pow` follow their EL-COMP-006 rows.
 `Math.random` (nondeterminism), trigonometric and logarithmic functions, and
 non-integral constants such as `Math.PI` are refused per EL-COMP-006 §7.

@@ -158,7 +158,7 @@ const ROWS: readonly Row[] = [
   { fn: "containsValue", args: [[{}], {}], fails: true },
   { fn: "containsValue", args: [[[1]], [1]], fails: true },
   { fn: "containsValue", args: [[{}, 1], 1] },
-  // Two fractions are one erased `frac`: SameValueZero of two is undecided (a model failure, never Node's other answer);
+  // Two fractions are one `frac`: SameValueZero of two is undecided (a model failure, never Node's other answer);
   // an integer never equals a fraction.
   ...[0.5, 0.25].map((n) => ({ fn: "containsValue", args: [[0.5], n], fails: true as const })),
   { fn: "containsValue", args: [[0.5], 1] },

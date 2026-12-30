@@ -75,11 +75,11 @@ theorem isValidPermits_guard_not_erased :
 
 /-- `p > 0` alone FAULTS on an erased fraction; the guard makes the function
 answer `false` (`Number.isInteger(0.5)` is false in JavaScript). -/
-theorem isValidPermits_frac :
-    JsNum.gt (ε := ε) .frac (.int 0) = failModel .nonIntegral ∧
-    isValidPermits (ε := ε) .frac = pure false := by
+theorem isValidPermits_frac (f : Fraction) :
+    JsNum.gt (ε := ε) (.frac f) (.int 0) = failModel .nonIntegral ∧
+    isValidPermits (ε := ε) (.frac f) = pure false := by
   refine ⟨by simp [JsNum.gt, JsNum.lt], ?_⟩
-  simpa using isValidPermits_eq .frac
+  simpa using isValidPermits_eq (.frac f)
 
 /-- NaN is not a valid permit count. -/
 theorem isValidPermits_nan : isValidPermits (ε := ε) .nan = pure false := by
@@ -144,8 +144,8 @@ theorem isBoundedValue_guard_not_erased :
 /-- An erased fraction is finite, so the comparison is reached and FAULTS
 (`nonIntegral`); JavaScript would answer.  This is a model limit, not a claim
 about the TypeScript. -/
-theorem isBoundedValue_frac_faults (b : Int) :
-    isBoundedValue (ε := ε) .frac (.int b) = failModel .nonIntegral := by
+theorem isBoundedValue_frac_faults (b : Int) (f : Fraction) :
+    isBoundedValue (ε := ε) (.frac f) (.int b) = failModel .nonIntegral := by
   rw [isBoundedValue_of_finite _ _ rfl rfl]
   simp [JsNum.ge, JsNum.le]
 

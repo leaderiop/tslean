@@ -36,8 +36,8 @@ theorem map_equal {ε : Type} (g : JsNum → JsResult ε JsNum) (a : JsNum) :
     ∀ x y, run (TsLean.Array.mapM g [a, a]) = some (.ok [x, y]) → x = y := by
   simp only [run_bind, TsLean.Array.mapM]
   rcases h : run (g a) with _ | (_ | v) <;> simp [run_pure]
-theorem frac_of_div {ε : Type} : (JsNum.div (.int 200) (.int 7) : JsResult ε JsNum) = pure .frac := rfl
-theorem frac_ne_zero {ε : Type} : (JsNum.strictEq .frac (.int 0) : JsResult ε Bool) = pure false := rfl
+theorem frac_of_div {ε : Type} : (JsNum.div (.int 200) (.int 7) : JsResult ε JsNum) = pure (.frac ⟨false, 4021071095866514, 47⟩) := rfl
+theorem frac_ne_zero {ε : Type} (f : Fraction) : (JsNum.strictEq (.frac f) (.int 0) : JsResult ε Bool) = pure false := rfl
 theorem never_less {ε : Type} (x : JsNum) : run (JsNum.lt x x : JsResult ε Bool) ≠ some (.ok true) := by
   cases x <;> simp [JsNum.lt, run_pure]
 end FalseTheorems

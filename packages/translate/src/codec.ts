@@ -287,7 +287,7 @@ function typeofUnionDecl(id: string, view: RenderView): Extract<TsirTypeDecl, { 
 /** The `TslValue` constructor patterns of the values a member of a kind decodes from (one alternative group). */
 const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
   string: "TsLean.TslValue.str _",
-  number: "TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf",
+  number: "TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac _ | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf",
   // `bigint` has no tsl-value/0 encoding: the form refuses a union with a bigint member before a decoder is rendered.
   bigint: "",
   boolean: "TsLean.TslValue.bool _",

@@ -14,6 +14,8 @@
 // (`charCodeAt` over a JS string IS the unit sequence by definition), so
 // lone surrogates are first-class grid values.
 
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
+
 const check = (condition, message) => {
   if (!condition) throw new Error(`grid consistency: ${message}`)
 }
@@ -43,7 +45,7 @@ const indexArgs = (s) => [
   { js: -1, lean: ".int (-1)" },
   { js: -5, lean: ".int (-5)" },
   { js: NaN, lean: ".nan" },
-  { js: 1.5, lean: ".frac", frac: true },
+  { js: 1.5, lean: `(${fractionLiteral(1.5)})`, frac: true },
   { js: Infinity, lean: ".posInf" },
   { js: -Infinity, lean: ".negInf" },
 ]
@@ -55,7 +57,7 @@ const pairIndices = (s) => [
   { js: -1, lean: "(some (.int (-1)))" },
   { js: s.length, lean: `(some (.int ${s.length}))` },
   { js: NaN, lean: "(some .nan)" },
-  { js: 1.5, lean: "(some .frac)", frac: true },
+  { js: 1.5, lean: `(some (${fractionLiteral(1.5)}))`, frac: true },
   { js: 2, lean: "(some (.int 2))" },
   { js: -100, lean: "(some (.int (-100)))" },
 ]
@@ -299,7 +301,7 @@ function generate() {
     { js: 2, lean: "some (.int 2)" },
     { js: 100, lean: "some (.int 100)" },
     { js: NaN, lean: "some .nan" },
-    { js: 1.5, lean: "some .frac", frac: true },
+    { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
     { js: -Infinity, lean: "some .negInf" },
   ]
@@ -364,7 +366,7 @@ function generate() {
     { js: 1, lean: "some (.int 1)" },
     { js: 100, lean: "some (.int 100)" },
     { js: NaN, lean: "some .nan" },
-    { js: 1.5, lean: "some .frac", frac: true },
+    { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
   ]
   for (const s of STRINGS) {
@@ -415,7 +417,7 @@ function generate() {
     { js: 100, lean: "some (.int 100)" },
     { js: -1, lean: "some (.int (-1))" },
     { js: NaN, lean: "some .nan" },
-    { js: 1.5, lean: "some .frac", frac: true },
+    { js: 1.5, lean: `some (${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: "some .posInf" },
   ]
   for (const s of STRINGS) {
@@ -458,7 +460,7 @@ function generate() {
     { js: 3, lean: ".int 3" },
     { js: -1, lean: ".int (-1)" },
     { js: NaN, lean: ".nan" },
-    { js: 2.5, lean: ".frac", frac: true },
+    { js: 2.5, lean: `(${fractionLiteral(2.5)})`, frac: true },
     { js: Infinity, lean: ".posInf" },
     { js: -Infinity, lean: ".negInf" },
   ]
@@ -502,7 +504,7 @@ function generate() {
     { js: NaN, lean: ".nan" },
     { js: 5, lean: ".int 5" },
     { js: 7, lean: ".int 7" },
-    { js: 1.5, lean: ".frac", frac: true },
+    { js: 1.5, lean: `(${fractionLiteral(1.5)})`, frac: true },
     { js: Infinity, lean: ".posInf" },
     { js: -Infinity, lean: ".negInf" },
   ]

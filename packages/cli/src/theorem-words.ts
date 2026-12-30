@@ -15,6 +15,7 @@ export const BOUNDARY_WORDS: Readonly<Record<TheoremBoundary, string>> = {
   "model-fault": "the model may stop where Node does not, and says nothing of Node there",
   "fidelity-refuted": "Node answered otherwise than the model in a function that it is about or that this one calls",
   "not-compared": "about a function never compared with Node: only the translator says that the model answers as the TypeScript does",
+  zeros: "0 and -0 count as one number in what it says, as for `===`: `Object.is` and `1 / x` tell them apart in Node",
   "stop-unseen": "MAY BE FALSE IN NODE: the model may have stopped where Node throws or goes on, and the statement does not rule that out",
 }
 
@@ -26,7 +27,7 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   any: "no assumption: a value of type `any` is taken as `unknown`",
   tsIgnore: "an error of TypeScript that the source silences does not stop the program",
   external: "code outside the program behaves as described",
-  numberInput: "two numbers are equal where the model holds them as one: every fraction is one value, and so are 0 and -0",
+  numberInput: "two numbers are equal where the model holds them as one, as it does 0 and -0",
   compilerOption: "a compiler option is set as described",
   exact: "an argument has no fields but the declared ones (`//@ exact`)",
   "exact-boundary": "an argument has no fields but the declared ones (`//@ exact`)",
@@ -53,10 +54,10 @@ export function boundariesText(boundaries: readonly TheoremBoundary[], stopping:
   return boundaries.map((b) => ` · ${BOUNDARY_WORDS[b]}${b === "model-fault" && stopping.length > 0 ? ` (${stopping.join(", ")})` : ""}`).join("")
 }
 
-/** One line for each boundary that a theorem has, without the table of the theorems too. The theorems that may be false in Node are named. */
+/** One line for each boundary that a theorem has, without the table of the theorems too. The theorems that may be false in Node, or say less of it than they seem to, are named. */
 export function boundaryLines(command: string, theorems: readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]): string[] {
   return (Object.keys(BOUNDARY_WORDS) as TheoremBoundary[]).flatMap((b) => {
     const own = theorems.filter((t) => t.boundaries.includes(b)).map((t) => t.name)
-    return own.length === 0 ? [] : [`${command}: ${own.length} of ${theorems.length} theorems, boundary ${b}: ${BOUNDARY_WORDS[b]}${b === "stop-unseen" ? `: ${own.join(", ")}` : ""}`]
+    return own.length === 0 ? [] : [`${command}: ${own.length} of ${theorems.length} theorems, boundary ${b}: ${BOUNDARY_WORDS[b]}${b === "stop-unseen" || b === "zeros" ? `: ${own.join(", ")}` : ""}`]
   })
 }

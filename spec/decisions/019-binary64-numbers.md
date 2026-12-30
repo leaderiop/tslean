@@ -2,7 +2,7 @@
 > **Status:** Proposed — conditional on the trial of T-P11-04
 > **Date:** 2026-12-26
 > **Extracted-from:** [D-31](../../.tasks/decisions/D-31-coverage-programme.md) decision D4 and the [coverage study](../../.plan/reports/coverage-study-2026-12-26.md) §4.8
-> **Change:** CCR-EL-415
+> **Change:** CCR-EL-415; amended by CCR-EL-680 (T-P6-680: a fraction carries its value before the trial)
 > **Will replace:** [ADR-EL-008](./008-jsnum-checked-safe-integers.md), when T-P11-05 lands, and only if the trial passes the stop rule below. Until then ADR-EL-008 holds
 
 ## Context
@@ -86,6 +86,15 @@ T-P11-04 rebuilds the library, the corpus, the proofs and the three generality l
 5. **No constant is lost.** No module constant that is accepted on the baseline is refused for the kernel's work (`TSL-E502`).
 
 **If one limit is broken**, the narrower form is taken: `JsNum` stays for safe integers, and a double is used for every other number, `-0` included. This ADR is then amended with the measured cost, and ADR-EL-008 is narrowed and not replaced. The known price is one value with two possible forms, so a canonical form must be proved, and each operator has a case at the border. If only limit 1 is broken, no form is adopted until the operator is right.
+
+## Amendment (2026-12-30, CCR-EL-680): a fraction carries its value before the trial
+
+Every fraction was one value until T-P11-05, and `ts-lean verify` reported `0.1 = 0.2` as PROVEN (T-P6-680). So a part of the narrower form is taken now. `JsNum.frac` holds a `Fraction`: a sign and two naturals, for `±(2 · half + 1) / 2 ^ (scale + 1)`. An odd number over a power of two is no integer and has one such form, so the canonical form that the stop rule asks of the narrower form holds by the type and needs no proof.
+
+- **Why no `Float` in the constructor.** `frac (1.0 : Float)` would be a second form of `int 1`, and a condition in the constructor would have to be proved at each use. Naturals are also decided by the kernel without the float model.
+- **What does not change.** The model does not compute with a fraction. The trial of T-P11-04 and its limits stand. Its baseline is `main` with this change.
+- **`-0` is still `int 0`.** T-P6-683 gives it a value of its own. Until then a theorem whose statement compares values that can hold a zero has the boundary `zeros`.
+- ADR-EL-008 holds but for its sentence that a fraction has no value.
 
 ## Changes to older decisions
 

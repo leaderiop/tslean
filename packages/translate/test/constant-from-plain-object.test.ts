@@ -72,7 +72,7 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     }
     const model = "has an initialiser that leaves the verified model when the module loads: "
     const unsupported = " leaves the verified model: an operation the model does not support"
-    const erased = " leaves the verified model: a non-integral number, whose value the model erases (at "
+    const erased = " leaves the verified model: a non-integral number, with which the model does not compute (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
     const heavy = "its evaluation takes more than 500000 steps, the most the translator leaves to Lean's kernel in one constant"
     const long = (bytes: number): string => `it reads a text of ${bytes} bytes, where the translator leaves a text of at most 1200 bytes to Lean's kernel`

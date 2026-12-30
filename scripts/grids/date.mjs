@@ -6,13 +6,15 @@
 // arguments of the row (a row with fewer than seven arguments checks the defaults the translator fills in: month 0,
 // date 1, every time field 0). Where the model deliberately fails although Node has a value, the row names the failure
 // AND a consistency assertion checks that the JavaScript side justifies it (the pattern of `num.mjs`):
-//  - `nonIntegral`: every argument is finite and one is not an integer (ToIntegerOrInfinity truncates an erased value);
+//  - `nonIntegral`: every argument is finite and one is not an integer (ToIntegerOrInfinity truncates it, the model does no arithmetic on it);
 //  - `unsupported`: the year (after MakeFullYear) or the month is outside the engine's MakeDay range, and Node answers
 //    NaN there;
 //  - `unsafeNumber`: the result of a double operation of MakeTime / MakeDay / MakeDate, computed exactly with BigInt, is
 //    outside the safe-integer range, where the operation can round.
 // Every row the model answers is also recomputed exactly with BigInt and compared with Node, so the classification
 // above and the engine agree on every value row.
+
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 const check = (condition, message) => {
   if (!condition) throw new Error(`grid consistency: ${message}`)
@@ -28,7 +30,7 @@ function lit(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) return ".frac"
+  if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
   return `(.int ${int(BigInt(v))})`
 }
 
@@ -88,7 +90,7 @@ const UTC_ROWS = [
   // NaN dates: a NaN or infinite argument wins over everything, a non-integral one included
   [NaN], [Infinity], [-Infinity], [2024, NaN], [2024, 0, Infinity], [2024, 0, 1, -Infinity], [2024, 0, 1, 0, NaN],
   [2024, 0, 1, 0, 0, Infinity], [2024, 0, 1, 0, 0, 0, NaN], [NaN, 0.5], [1.5, Infinity], [2024, 0, 1.5, 0, 0, 0, NaN],
-  // a non-integral argument: JavaScript truncates it, the model erased it (nonIntegral)
+  // a non-integral argument: JavaScript truncates it, the model does not (nonIntegral)
   [2024.5], [2024, 1.5], [2024, 0, 1.5], [2024, 0, 1, 0.5], [2024, 0, 1, 0, 0.5], [2024, 0, 1, 0, 0, 0.5], [2024, 0, 1, 0, 0, 0, 0.5],
   [-0.5], [99.9], [2024, -0.5],
   // the engine's MakeDay range (|year| ≤ 10^6, |month| ≤ 10^7): outside it the answer is the engine's (unsupported)

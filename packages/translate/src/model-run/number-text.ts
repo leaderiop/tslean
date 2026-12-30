@@ -1,4 +1,4 @@
-import { FRAC, int, MAX_SAFE, NAN, NINF, PINF } from "./numbers.ts"
+import { frac, int, MAX_SAFE, NAN, NINF, PINF } from "./numbers.ts"
 import type { Num } from "./numbers.ts"
 import { fail } from "./stops.ts"
 
@@ -33,7 +33,7 @@ function ofDecimalM(neg: boolean, mant: bigint, exp: bigint, what: string): Num 
   if (OVERFLOW_BOUND * d <= mant) return neg ? NINF : PINF
   if (mant * POW2_1076 <= d) return int(0n)
   if (mant * POW2_1074 < d) return fail("unsupported", what)
-  if (mant < (rem < d - rem ? rem : d - rem) * POW2_52) return FRAC
+  if (mant < (rem < d - rem ? rem : d - rem) * POW2_52) return frac(Number(`${neg ? "-" : ""}${mant}e${exp}`))
   if (MAX_SAFE * d < mant) return fail("unsafeNumber", what)
   return fail("unsupported", what)
 }

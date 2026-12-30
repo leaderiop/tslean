@@ -91,7 +91,7 @@ def num (a : JsNum) : JsResult ε JsString :=
   | .int i => do
       let digits ← JsNum.toJsStringDigits i
       pure (JsString.ofString digits)
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .nan | .posInf | .negInf => pure (JsString.ofString "null")
 
 /-- A string (`SerializeJSONProperty` step 8). -/
@@ -176,7 +176,7 @@ private def ok (s : String) : Option (Except (JsFault Unit) (Array UInt16)) := s
 #guard run (stringify num .nan) = ok "null"
 #guard run (stringify num .negInf) = ok "null"
 #guard run (stringify num (.int (-42))) = ok "-42"
-#guard run (stringify num .frac) = some (.error (.model .nonIntegral))
+#guard run (stringify num (.frac ⟨false, 0, 0⟩)) = some (.error (.model .nonIntegral))
 #guard run (stringify num (.int 9007199254740992)) = some (.error (.model .unsafeNumber))
 -- JSON.stringify("a\"b\\c\n\u0001") === "\"a\\\"b\\\\c\\n\\u0001\""
 #guard run (stringify str (JsString.ofString "a\"b\\c\n\x01")) = ok "\"a\\\"b\\\\c\\n\\u0001\""

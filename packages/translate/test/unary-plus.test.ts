@@ -37,7 +37,7 @@ function formsOf(mod: TsirModule, name: string): unknown[] {
   return found
 }
 
-/** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction erased to `frac`). */
+/** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction). */
 const num = (v: number): string => (Number.isInteger(v) && !Number.isSafeInteger(v) ? "some (.error (.model .unsafeNumber))" : `some (.ok ${numberTerm(v)})`)
 
 const NUMBER = ["lib:es/globalThis#Number", "globalThis.Number"]
@@ -83,7 +83,7 @@ describe("unary `+` translates through the ToNumber row of `Number(x)` (T-P6-30)
     for (const n of [0, -7, 255, 2 ** 53 - 1, NaN, Infinity, -Infinity]) {
       guards.push(`#guard (plusNumber (ε := Empty) ${numberTerm(n)}).run = ${num(call("plusNumber", n))}`)
     }
-    guards.push(`#guard (plusNumber (ε := Empty) .frac).run = some (.ok .frac)`)
+    guards.push(`#guard (plusNumber (ε := Empty) (.frac .oneHalf)).run = some (.ok (.frac .oneHalf))`)
     // a fraction read from a string is erased, and the sum of a fraction fails the model, never a rounded integer (ADR-EL-008)
     expect(call("parsePair", "1.5", "2")).toBe(3.5)
     guards.push(`#guard (parsePair (ε := Empty) ${units("1.5")} ${units("2")}).run = some (.error (.model .nonIntegral))`)

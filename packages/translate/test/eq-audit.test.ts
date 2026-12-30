@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest"
  * `isNone`): `string`, `boolean`, `bigint`, non-number literals, string enums
  * and options of those have a reflexive structural `==` that equals `===`. A
  * `number` payload (also inside an `option`, also a number literal) does not
- * (`NaN !== NaN`; two erased `frac` values), so it is never allowed to reach a
+ * (`NaN !== NaN`; two `frac` values), so it is never allowed to reach a
  * plain `==`: two plain numbers are the front-end's `num` relation, an optional
  * number goes through `JsNum.strictEq` in the translator (T-P0-35). Everything
  * else (records, arrays, unions) is refused earlier as TSL-E303.
@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest"
  * Audited paths (each recorded in the T-P0-35 handoff): `===`/`!==` (this
  * test), `switch` labels (built as `eq` nodes by the translator, covered by the
  * option-eq guards), `includes`/`indexOf` rows (number elements only, with
- * `sameValueZeroNumM`/`strictNumM`, fallible on two erased `frac` values since
+ * `sameValueZeroNumM`/`strictNumM`, fallible on two `frac` values since
  * T-P1-21; other element types are the opaque external), `Map`/`Set` keys
  * (`JsKey`; a `Set` of numbers is built by the fallible `ofValuesM`, T-P1-21;
  * object keys are out of scope: TSL-E304). */

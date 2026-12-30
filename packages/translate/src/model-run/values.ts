@@ -124,9 +124,9 @@ export function truthy(v: Value): boolean {
   return true
 }
 
-/** Lean's structural `==` below the top level (derived `BEq`/`DecidableEq`): a `frac` equals a `frac`, a `nan` a `nan`. */
+/** Lean's structural `==` below the top level (derived `BEq`/`DecidableEq`): a `frac` equals one of the same value, a `nan` a `nan`. */
 function structuralEq(a: Value, b: Value): boolean {
-  if (isNum(a) && isNum(b)) return a.k === b.k && (a.k !== "int" || a.v === (b as { v: bigint }).v)
+  if (isNum(a) && isNum(b)) return a.k === b.k && ((a.k !== "int" && a.k !== "frac") || a.v === (b as { readonly v: bigint | number }).v)
   if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return a === b
   if (a.k === "big" && b.k === "big") return a.v === b.v
   if (isArr(a) && isArr(b)) return a.a.length === b.a.length && a.a.every((x, i) => structuralEq(x, b.a[i]))
@@ -154,7 +154,7 @@ export function keyEq(a: Value, b: Value): boolean {
   return false
 }
 
-/** A value as the tests write it: numbers as digits (`frac` for a non-integral one), strings quoted, arrays and sets in
+/** A value as the tests write it: numbers as JavaScript writes them, strings quoted, arrays and sets in
  * brackets, records in braces. */
 export function show(v: Value): string {
   if (typeof v === "string") return JSON.stringify(v)
@@ -163,7 +163,7 @@ export function show(v: Value): string {
   if (typeof v === "boolean") return String(v)
   switch (v.k) {
     case "int": return v.v.toString()
-    case "frac": return "frac"
+    case "frac": return String(v.v)
     case "nan": return "NaN"
     case "pinf": return "Infinity"
     case "ninf": return "-Infinity"

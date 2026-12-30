@@ -30,19 +30,19 @@ const GUARDS = `
 #guard (incFrac (ε := Empty)).run = some (.error (.model .nonIntegral))
 #guard (idxFrac (ε := Empty)).run = some (.error (.model .nonIntegral))
 -- Same for arguments: JS answers true for ([0.5], 0.5) and false for ([0.5], 0.7); the model cannot tell them apart.
-#guard (incFracArg (ε := Empty) [.frac] .frac).run = some (.error (.model .nonIntegral))
-#guard (idxFracArg (ε := Empty) [.frac] .frac).run = some (.error (.model .nonIntegral))
-#guard (idxFracArg (ε := Empty) [n 1, .frac] .frac).run = some (.error (.model .nonIntegral))
+#guard (incFracArg (ε := Empty) [(.frac .oneHalf)] (.frac .oneHalf)).run = some (.error (.model .nonIntegral))
+#guard (idxFracArg (ε := Empty) [(.frac .oneHalf)] (.frac .oneHalf)).run = some (.error (.model .nonIntegral))
+#guard (idxFracArg (ε := Empty) [n 1, (.frac .oneHalf)] (.frac .oneHalf)).run = some (.error (.model .nonIntegral))
 -- A frac against a non-frac is decided: [0.5].includes(1) = false, [1, 0.5].includes(1) = true (hit before the frac),
 -- [0.5, 1].includes(1) = true, [0.5].includes(NaN) = false, [0.5].indexOf(Infinity) = -1.
-#guard (incFracArg (ε := Empty) [.frac] (n 1)).run = some (.ok false)
-#guard (incFracArg (ε := Empty) [n 1, .frac] (n 1)).run = some (.ok true)
-#guard (incFracArg (ε := Empty) [.frac, n 1] (n 1)).run = some (.ok true)
-#guard (incFracArg (ε := Empty) [.frac] .nan).run = some (.ok false)
-#guard (idxFracArg (ε := Empty) [.frac] .posInf).run = some (.ok (n (-1)))
+#guard (incFracArg (ε := Empty) [(.frac .oneHalf)] (n 1)).run = some (.ok false)
+#guard (incFracArg (ε := Empty) [n 1, (.frac .oneHalf)] (n 1)).run = some (.ok true)
+#guard (incFracArg (ε := Empty) [(.frac .oneHalf), n 1] (n 1)).run = some (.ok true)
+#guard (incFracArg (ε := Empty) [(.frac .oneHalf)] .nan).run = some (.ok false)
+#guard (idxFracArg (ε := Empty) [(.frac .oneHalf)] .posInf).run = some (.ok (n (-1)))
 -- indexOf walks left to right and stops at the first hit: [0.5, 1, 0.7].indexOf(1) = 1, [1, 0.5, 1].indexOf(1) = 0.
-#guard (idxFracArg (ε := Empty) [.frac, n 1, .frac] (n 1)).run = some (.ok (n 1))
-#guard (idxFracArg (ε := Empty) [n 1, .frac, n 1] (n 1)).run = some (.ok (n 0))
+#guard (idxFracArg (ε := Empty) [(.frac .oneHalf), n 1, (.frac .oneHalf)] (n 1)).run = some (.ok (n 1))
+#guard (idxFracArg (ε := Empty) [n 1, (.frac .oneHalf), n 1] (n 1)).run = some (.ok (n 0))
 -- includes is SameValueZero (NaN found), indexOf strict (NaN never found): [NaN].includes(NaN) = true, [NaN].indexOf(NaN) = -1.
 #guard (incFracArg (ε := Empty) [.nan] .nan).run = some (.ok true)
 #guard (idxFracArg (ε := Empty) [.nan] .nan).run = some (.ok (n (-1)))
@@ -58,12 +58,12 @@ const GUARDS = `
 #guard (idxFracArg (ε := Empty) [n (-9007199254740991), n 9007199254740991] (n 9007199254740991)).run = some (.ok (n 1))
 -- Set of numbers: new Set([0.5, 0.7]) has two elements in JS; two frac keys cannot be told apart, the model refuses.
 -- new Set([1, 1]) = [1], new Set([NaN, NaN]) = [NaN], new Set([0, -0]) = [0], new Set([0.5, 1]) = [0.5, 1], new Set([0.5]) = [0.5].
-#guard (setNums (ε := Empty) .frac .frac).run = some (.error (.model .nonIntegral))
+#guard (setNums (ε := Empty) (.frac .oneHalf) (.frac .oneHalf)).run = some (.error (.model .nonIntegral))
 #guard (setNums (ε := Empty) (n 1) (n 1)).run = some (.ok [n 1])
 #guard (setNums (ε := Empty) .nan .nan).run = some (.ok [.nan])
 #guard (setNums (ε := Empty) (n 0) (n 0)).run = some (.ok [n 0])
-#guard (setNums (ε := Empty) .frac (n 1)).run = some (.ok [.frac, n 1])
-#guard (setOne (ε := Empty) .frac).run = some (.ok [.frac])
+#guard (setNums (ε := Empty) (.frac .oneHalf) (n 1)).run = some (.ok [(.frac .oneHalf), n 1])
+#guard (setOne (ε := Empty) (.frac .oneHalf)).run = some (.ok [(.frac .oneHalf)])
 `
 
 describe("number search and Set keys over erased fractional values (T-P1-21)", () => {

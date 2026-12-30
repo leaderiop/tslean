@@ -19,7 +19,7 @@ import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/built
  *                 load) — the gate fails too, it is never a pass.
  *
  * The value comparison applies the EL-COMP-009 §2/§7.4 equivalences and ONLY
- * those: `-0` equals `int 0`; a Lean `{frac: ""}` equals any TS fraction; an
+ * those: `-0` equals `int 0`; two fractions are equal when they are the same double; an
  * absent OPTIONAL record field equals one holding `undefined`. Everything
  * else is strict: NaN equals only NaN, the infinities only themselves, an
  * `int` never equals a `frac`; strings are compared by UTF-16 code unit (the
@@ -194,20 +194,14 @@ const show = (v: TslValue): string => {
 /** `int` digits as an exact integer (`-0` and `0` are both zero). */
 const intOf = (digits: string): bigint => BigInt(digits)
 
-/** Number equality under §2/§7.4: `-0` = `int 0`; a Lean `{frac: ""}` (the
- * model erased the magnitude) equals any TS fraction; a Lean fraction with
- * digits equals only the same double; NaN = NaN (for reporting: the same
+/** Number equality under §2/§7.4: `-0` = `int 0`; two fractions are equal
+ * when they are the same double; NaN = NaN (for reporting: the same
  * outcome, not IEEE equality); ±Inf only themselves. */
 function sameNumber(node: TslValue, lean: TslValue): boolean {
   const zeroish = (v: TslValue): boolean => v.k === "negZero" || (v.k === "int" && intOf(v.digits) === 0n)
   if (zeroish(node) || zeroish(lean)) return zeroish(node) && zeroish(lean)
   if (node.k === "int" && lean.k === "int") return intOf(node.digits) === intOf(lean.digits)
-  if (node.k === "frac" && lean.k === "frac") {
-    if (lean.decimal === "") return true
-    const a = Number(node.decimal)
-    const b = Number(lean.decimal)
-    return !Number.isNaN(a) && Object.is(a, b)
-  }
+  if (node.k === "frac" && lean.k === "frac") return Number(node.decimal) === Number(lean.decimal)
   return node.k === lean.k && (node.k === "nan" || node.k === "posInf" || node.k === "negInf")
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { fractionText, UNKNOWN_TYPE, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
 import { UNKNOWN_NO_CODEC, UNKNOWN_THROWN } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
@@ -13,14 +13,14 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 const own = (...entries: readonly (readonly [string, unknown])[]): unknown => Object.fromEntries(entries)
 const VALUES: readonly unknown[] = [
-  undefined, null, true, false, 0, -0, 3, -(2 ** 60), 0.5, Number.NaN, Infinity, -Infinity, "", "a", "NaN", "\uD800", "😀",
+  undefined, null, true, false, 0, -0, 3, -(2 ** 60), 0.5, -0.1, Number.NaN, Infinity, -Infinity, "", "a", "NaN", "\uD800", "😀",
   [], [[undefined], null, [[]]], {}, { a: { b: [1, "x"] }, c: undefined }, own(["__proto__", { a: 1 }]), { constructor: 1, toString: null },
   own(["b", 1], ["10", 2], ["2", 3]), { "\uDC00": [{}] },
 ]
 const codec = valueCodec(typeTable(new Map() as never))
 const wire = (json: unknown): string => JSON.stringify(JSON.stringify(json))
-/** The wire form of a value, and what Lean writes for it: -0 is `int 0` in the model, and a fraction has no magnitude. */
-const asLean = (json: unknown): unknown => JSON.parse(JSON.stringify(json), (_k, v: unknown) => (v !== null && typeof v === "object" && "negZero" in v ? { int: "0" } : v !== null && typeof v === "object" && "frac" in v ? { frac: "" } : v))
+/** The wire form of a value, and what Lean writes for it: -0 is `int 0` in the model, and a fraction is written as the exact value of its double. */
+const asLean = (json: unknown): unknown => JSON.parse(JSON.stringify(json), (_k, v: unknown) => (v !== null && typeof v === "object" && "negZero" in v ? { int: "0" } : v !== null && typeof v === "object" && "frac" in v ? { frac: fractionText(Number(v.frac)) } : v))
 
 describe("the Lean codec of a value typed `unknown` (T-P6-412)", () => {
   it("decodes what Node writes to the carrier, and encodes the carrier to what Node writes", { timeout: 600000 }, async () => {

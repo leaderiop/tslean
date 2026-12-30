@@ -360,7 +360,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 43) -- new Date(-3000000000000).getMinutes() is 43
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 58) -- new Date(-3000000000000).getSeconds() is 58
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is 296 in Node, §21.4.4.11 gives 296.03333333333336 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨false, 2603936737674308, 43⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is 296 in Node, §21.4.4.11 gives 296.03333333333336 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 13) -- new Date(1300000000000).getDate() is 13
@@ -567,7 +567,7 @@ attribute [local instance] zoneAmericaNewYork
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2717650800001)) = (.int 3) -- new Date(-2717650800001).getMinutes() is 3
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2717650800001)) = (.int 57) -- new Date(-2717650800001).getSeconds() is 57
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2717650800001)) = (.int 999) -- new Date(-2717650800001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2717650800001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2717650800001).getTimezoneOffset() is 296 in Node, §21.4.4.11 gives 296.03333333333336 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2717650800001)) = (.frac ⟨false, 2603936737674308, 43⟩) -- V8 FINDING (realm.8 engine half): new Date(-2717650800001).getTimezoneOffset() is 296 in Node, §21.4.4.11 gives 296.03333333333336 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2717650800000)) = (.int 1883) -- new Date(-2717650800000).getFullYear() is 1883
 #guard JsDate.getMonth (JsDate.cellOfInt (-2717650800000)) = (.int 10) -- new Date(-2717650800000).getMonth() is 10
 #guard JsDate.getDate (JsDate.cellOfInt (-2717650800000)) = (.int 18) -- new Date(-2717650800000).getDate() is 18
@@ -1439,7 +1439,7 @@ attribute [local instance] zoneEuropeLondon
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3852662325001)) = (.int 59) -- new Date(-3852662325001).getMinutes() is 59
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3852662325001)) = (.int 59) -- new Date(-3852662325001).getSeconds() is 59
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3852662325001)) = (.int 999) -- new Date(-3852662325001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3852662325001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3852662325001).getTimezoneOffset() is 1 in Node, §21.4.4.11 gives 1.25 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3852662325001)) = (.frac ⟨false, 2, 1⟩) -- V8 FINDING (realm.8 engine half): new Date(-3852662325001).getTimezoneOffset() is 1 in Node, §21.4.4.11 gives 1.25 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-3852662325000)) = (.int 1847) -- new Date(-3852662325000).getFullYear() is 1847
 #guard JsDate.getMonth (JsDate.cellOfInt (-3852662325000)) = (.int 11) -- new Date(-3852662325000).getMonth() is 11
 #guard JsDate.getDate (JsDate.cellOfInt (-3852662325000)) = (.int 1) -- new Date(-3852662325000).getDate() is 1
@@ -2137,7 +2137,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 16) -- new Date(-3000000000000).getMinutes() is 16
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 20) -- new Date(-3000000000000).getSeconds() is 20
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -636 in Node, §21.4.4.11 gives -636.3333333333334 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨true, 2798623596565845, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -636 in Node, §21.4.4.11 gives -636.3333333333334 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 13) -- new Date(1300000000000).getDate() is 13
@@ -2344,7 +2344,7 @@ attribute [local instance] zoneAustraliaLordHowe
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2364114980001)) = (.int 59) -- new Date(-2364114980001).getMinutes() is 59
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2364114980001)) = (.int 59) -- new Date(-2364114980001).getSeconds() is 59
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2364114980001)) = (.int 999) -- new Date(-2364114980001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2364114980001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2364114980001).getTimezoneOffset() is -636 in Node, §21.4.4.11 gives -636.3333333333334 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2364114980001)) = (.frac ⟨true, 2798623596565845, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-2364114980001).getTimezoneOffset() is -636 in Node, §21.4.4.11 gives -636.3333333333334 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2364114980000)) = (.int 1895) -- new Date(-2364114980000).getFullYear() is 1895
 #guard JsDate.getMonth (JsDate.cellOfInt (-2364114980000)) = (.int 0) -- new Date(-2364114980000).getMonth() is 0
 #guard JsDate.getDate (JsDate.cellOfInt (-2364114980000)) = (.int 31) -- new Date(-2364114980000).getDate() is 31
@@ -2811,7 +2811,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 21) -- new Date(-3000000000000).getMinutes() is 21
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 16) -- new Date(-3000000000000).getSeconds() is 16
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -341 in Node, §21.4.4.11 gives -341.26666666666665 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨true, 750453336344712, 41⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -341 in Node, §21.4.4.11 gives -341.26666666666665 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 13) -- new Date(1300000000000).getDate() is 13
@@ -3018,7 +3018,7 @@ attribute [local instance] zoneAsiaKathmandu
 #guard JsDate.getMinutes (JsDate.cellOfInt (-1577943676001)) = (.int 59) -- new Date(-1577943676001).getMinutes() is 59
 #guard JsDate.getSeconds (JsDate.cellOfInt (-1577943676001)) = (.int 59) -- new Date(-1577943676001).getSeconds() is 59
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-1577943676001)) = (.int 999) -- new Date(-1577943676001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-1577943676001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-1577943676001).getTimezoneOffset() is -341 in Node, §21.4.4.11 gives -341.26666666666665 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-1577943676001)) = (.frac ⟨true, 750453336344712, 41⟩) -- V8 FINDING (realm.8 engine half): new Date(-1577943676001).getTimezoneOffset() is -341 in Node, §21.4.4.11 gives -341.26666666666665 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-1577943676000)) = (.int 1919) -- new Date(-1577943676000).getFullYear() is 1919
 #guard JsDate.getMonth (JsDate.cellOfInt (-1577943676000)) = (.int 11) -- new Date(-1577943676000).getMonth() is 11
 #guard JsDate.getDate (JsDate.cellOfInt (-1577943676000)) = (.int 31) -- new Date(-1577943676000).getDate() is 31
@@ -3128,7 +3128,7 @@ attribute [local instance] zonePacificApia
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 13) -- new Date(-3000000000000).getMinutes() is 13
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 4) -- new Date(-3000000000000).getSeconds() is 4
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -753 in Node, §21.4.4.11 gives -753.0666666666667 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨true, 3312022225962052, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -753 in Node, §21.4.4.11 gives -753.0666666666667 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 12) -- new Date(1300000000000).getDate() is 12
@@ -3335,7 +3335,7 @@ attribute [local instance] zonePacificApia
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2445424384001)) = (.int 59) -- new Date(-2445424384001).getMinutes() is 59
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2445424384001)) = (.int 59) -- new Date(-2445424384001).getSeconds() is 59
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2445424384001)) = (.int 999) -- new Date(-2445424384001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424384001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2445424384001).getTimezoneOffset() is -753 in Node, §21.4.4.11 gives -753.0666666666667 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424384001)) = (.frac ⟨true, 3312022225962052, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-2445424384001).getTimezoneOffset() is -753 in Node, §21.4.4.11 gives -753.0666666666667 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2445424384000)) = (.int 1892) -- new Date(-2445424384000).getFullYear() is 1892
 #guard JsDate.getMonth (JsDate.cellOfInt (-2445424384000)) = (.int 6) -- new Date(-2445424384000).getMonth() is 6
 #guard JsDate.getDate (JsDate.cellOfInt (-2445424384000)) = (.int 4) -- new Date(-2445424384000).getDate() is 4
@@ -3344,7 +3344,7 @@ attribute [local instance] zonePacificApia
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2445424384000)) = (.int 0) -- new Date(-2445424384000).getMinutes() is 0
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2445424384000)) = (.int 0) -- new Date(-2445424384000).getSeconds() is 0
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2445424384000)) = (.int 0) -- new Date(-2445424384000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424384000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2445424384000).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424384000)) = (.frac ⟨false, 3021164750027707, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-2445424384000).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2445424383999)) = (.int 1892) -- new Date(-2445424383999).getFullYear() is 1892
 #guard JsDate.getMonth (JsDate.cellOfInt (-2445424383999)) = (.int 6) -- new Date(-2445424383999).getMonth() is 6
 #guard JsDate.getDate (JsDate.cellOfInt (-2445424383999)) = (.int 4) -- new Date(-2445424383999).getDate() is 4
@@ -3353,7 +3353,7 @@ attribute [local instance] zonePacificApia
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2445424383999)) = (.int 0) -- new Date(-2445424383999).getMinutes() is 0
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2445424383999)) = (.int 0) -- new Date(-2445424383999).getSeconds() is 0
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2445424383999)) = (.int 1) -- new Date(-2445424383999).getMilliseconds() is 1
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424383999)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2445424383999).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445424383999)) = (.frac ⟨false, 3021164750027707, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-2445424383999).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2445381184000)) = (.int 1892) -- new Date(-2445381184000).getFullYear() is 1892
 #guard JsDate.getMonth (JsDate.cellOfInt (-2445381184000)) = (.int 6) -- new Date(-2445381184000).getMonth() is 6
 #guard JsDate.getDate (JsDate.cellOfInt (-2445381184000)) = (.int 4) -- new Date(-2445381184000).getDate() is 4
@@ -3362,7 +3362,7 @@ attribute [local instance] zonePacificApia
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2445381184000)) = (.int 0) -- new Date(-2445381184000).getMinutes() is 0
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2445381184000)) = (.int 0) -- new Date(-2445381184000).getSeconds() is 0
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2445381184000)) = (.int 0) -- new Date(-2445381184000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445381184000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2445381184000).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2445381184000)) = (.frac ⟨false, 3021164750027707, 42⟩) -- V8 FINDING (realm.8 engine half): new Date(-2445381184000).getTimezoneOffset() is 686 in Node, §21.4.4.11 gives 686.9333333333333 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.timeClip (JsDate.utcOfLocal (-2445465600001)) = (.int (-2445510784001)) -- new Date(1892, 6, 3, 23, 59, 59, 999).getTime() is -2445510784001
 #guard (JsDate.setHours (JsDate.cellOfInt (-2445553984000)) (.int 23) (some (.int 59)) (some (.int 59)) (some (.int 999)) : JsResult Unit JsNum).run = some (.ok (.int (-2445510784001))) -- new Date(-2445553984000).setHours(23, 59, 59, 999) is -2445510784001
 #guard (JsDate.setDate (JsDate.cellOfInt (-2445683584001)) (.int 3) : JsResult Unit JsNum).run = some (.ok (.int (-2445510784001))) -- new Date(-2445683584001).setDate(3) is -2445510784001
@@ -3598,7 +3598,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 33) -- new Date(-3000000000000).getMinutes() is 33
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 32) -- new Date(-3000000000000).getSeconds() is 32
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is 186 in Node, §21.4.4.11 gives 186.46666666666667 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨false, 3280356291082103, 44⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is 186 in Node, §21.4.4.11 gives 186.46666666666667 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 13) -- new Date(1300000000000).getDate() is 13
@@ -3805,7 +3805,7 @@ attribute [local instance] zoneAmericaSaoPaulo
 #guard JsDate.getMinutes (JsDate.cellOfInt (-1767214412001)) = (.int 59) -- new Date(-1767214412001).getMinutes() is 59
 #guard JsDate.getSeconds (JsDate.cellOfInt (-1767214412001)) = (.int 59) -- new Date(-1767214412001).getSeconds() is 59
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-1767214412001)) = (.int 999) -- new Date(-1767214412001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-1767214412001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-1767214412001).getTimezoneOffset() is 186 in Node, §21.4.4.11 gives 186.46666666666667 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-1767214412001)) = (.frac ⟨false, 3280356291082103, 44⟩) -- V8 FINDING (realm.8 engine half): new Date(-1767214412001).getTimezoneOffset() is 186 in Node, §21.4.4.11 gives 186.46666666666667 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-1767214412000)) = (.int 1914) -- new Date(-1767214412000).getFullYear() is 1914
 #guard JsDate.getMonth (JsDate.cellOfInt (-1767214412000)) = (.int 0) -- new Date(-1767214412000).getMonth() is 0
 #guard JsDate.getDate (JsDate.cellOfInt (-1767214412000)) = (.int 1) -- new Date(-1767214412000).getDate() is 1
@@ -4263,7 +4263,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard JsDate.getMinutes (JsDate.cellOfInt (-3000000000000)) = (.int 57) -- new Date(-3000000000000).getMinutes() is 57
 #guard JsDate.getSeconds (JsDate.cellOfInt (-3000000000000)) = (.int 30) -- new Date(-3000000000000).getSeconds() is 30
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-3000000000000)) = (.int 0) -- new Date(-3000000000000).getMilliseconds() is 0
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -17 in Node, §21.4.4.11 gives -17.5 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-3000000000000)) = (.frac ⟨true, 17, 0⟩) -- V8 FINDING (realm.8 engine half): new Date(-3000000000000).getTimezoneOffset() is -17 in Node, §21.4.4.11 gives -17.5 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt 1300000000000) = (.int 2011) -- new Date(1300000000000).getFullYear() is 2011
 #guard JsDate.getMonth (JsDate.cellOfInt 1300000000000) = (.int 2) -- new Date(1300000000000).getMonth() is 2
 #guard JsDate.getDate (JsDate.cellOfInt 1300000000000) = (.int 13) -- new Date(1300000000000).getDate() is 13
@@ -4470,7 +4470,7 @@ attribute [local instance] zoneEuropeAmsterdam
 #guard JsDate.getMinutes (JsDate.cellOfInt (-2450995200001)) = (.int 17) -- new Date(-2450995200001).getMinutes() is 17
 #guard JsDate.getSeconds (JsDate.cellOfInt (-2450995200001)) = (.int 29) -- new Date(-2450995200001).getSeconds() is 29
 #guard JsDate.getMilliseconds (JsDate.cellOfInt (-2450995200001)) = (.int 999) -- new Date(-2450995200001).getMilliseconds() is 999
-#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2450995200001)) = .frac -- V8 FINDING (realm.8 engine half): new Date(-2450995200001).getTimezoneOffset() is -17 in Node, §21.4.4.11 gives -17.5 (a seconds offset; V8 truncates to whole minutes)
+#guard JsDate.getTimezoneOffset (JsDate.cellOfInt (-2450995200001)) = (.frac ⟨true, 17, 0⟩) -- V8 FINDING (realm.8 engine half): new Date(-2450995200001).getTimezoneOffset() is -17 in Node, §21.4.4.11 gives -17.5 (a seconds offset; V8 truncates to whole minutes)
 #guard JsDate.getFullYear (JsDate.cellOfInt (-2450995200000)) = (.int 1892) -- new Date(-2450995200000).getFullYear() is 1892
 #guard JsDate.getMonth (JsDate.cellOfInt (-2450995200000)) = (.int 4) -- new Date(-2450995200000).getMonth() is 4
 #guard JsDate.getDate (JsDate.cellOfInt (-2450995200000)) = (.int 1) -- new Date(-2450995200000).getDate() is 1

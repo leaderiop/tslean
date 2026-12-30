@@ -34,6 +34,7 @@ export function typeError(n: number): number { if (n > 5) throw new TypeError("t
 export function spin(n: number): number { while (n > 0) { /* never */ } return 0 }
 export function negZero(n: number): number { return -0 }
 export function quarter(n: number): number { return n / 4 }
+export function offQuarter(n: number): number { return n / 4 }
 export function echo(s: string): string { return s }
 export function wrongType(n: number): number { return (n > 0 ? "pos" : 0) as unknown as number }
 export function throwsRecord(n: number): number { if (n > 0) throw { code: n }; return 0 }
@@ -83,7 +84,12 @@ const models = {
     if (Number.isNaN(n)) return { ok: "NaN" }
     if (!Number.isFinite(n)) return { ok: n > 0 ? "+Inf" : "-Inf" }
     if (!Number.isSafeInteger(n)) return { fail: "unsafeNumber" }
-    return { ok: n % 4 === 0 ? { int: String(n / 4) } : { frac: "" } }
+    return { ok: n % 4 === 0 ? { int: String(n / 4) } : { frac: String(n / 4) } }
+  },
+  // Planted: a fraction that is off by its last place, which a comparison of the kinds does not see.
+  offQuarter: ([v]) => {
+    const right = models.quarter([v])
+    return typeof right.ok === "object" && "frac" in right.ok ? { ok: { frac: String(Number(right.ok.frac) * (1 + 2 ** -52)) } } : right
   },
   echo: ([s]) => ({ ok: s }),
   wrongType: () => ({ ok: zero }),
@@ -287,6 +293,12 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(detail("typeError").replay).toContain("--seed ")
     expect(detail("typeError").replay).toContain("--cases 40")
   }, 300000)
+
+  it("a model that answers the next fraction is a divergence, and one that answers Node's is none (T-P6-680)", async () => {
+    const report = await run([fn("quarter", [NUM], NUM), fn("offQuarter", [NUM], NUM)])
+    expect(report.divergences.map((d) => [d.key, d.kind, d.status])).toEqual([["v:fx.ts#offQuarter", "ok/ok", "confirmed"]])
+    expect(report.functions.map((f) => f.outside["crash"])).toEqual([undefined, undefined])
+  }, 120000)
 
   describe("backward-mode declarations run and are compared on result and post-state (T-RUN-06)", () => {
     const rec: TsirType = { k: "ref", decl: P }

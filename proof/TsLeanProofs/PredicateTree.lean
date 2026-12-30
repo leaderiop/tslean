@@ -790,15 +790,15 @@ theorem failModel_ne_pure {ε α : Type} (e : ModelError) (b : α) :
 
 /-- A leaf that fails the model: `compare Eq` of an erased `frac` bound against
 an erased `frac` field (`frac === frac` cannot be decided). -/
-abbrev faulty : Record_PNode := node "compare" "Eq" .frac []
+abbrev faulty : Record_PNode := node "compare" "Eq" (.frac .oneHalf) []
 
 theorem faulty_faults {ε : Type} :
-    (evalTree faulty .frac : JsResult ε Bool) = failModel .nonIntegral :=
-  evalTree_compare_eq faulty .frac rfl rfl
+    (evalTree faulty (.frac .oneHalf) : JsResult ε Bool) = failModel .nonIntegral :=
+  evalTree_compare_eq faulty (.frac .oneHalf) rfl rfl
 
 theorem faultyDirect_faults {ε : Type} :
-    (evalTreeDirect faulty .frac : JsResult ε Bool) = failModel .nonIntegral :=
-  evalTreeDirect_compare_eq faulty .frac rfl rfl
+    (evalTreeDirect faulty (.frac .oneHalf) : JsResult ε Bool) = failModel .nonIntegral :=
+  evalTreeDirect_compare_eq faulty (.frac .oneHalf) rfl rfl
 
 abbrev tt : Record_PNode := node "true" "" (.int 0) []
 
@@ -806,11 +806,11 @@ abbrev tt : Record_PNode := node "true" "" (.int 0) []
 faulty child is still mapped.  So the legacy `eval_or_general` is false without
 the no-fault premise. -/
 theorem eval_or_eager_fault_witness {ε : Type} :
-    (evalTree (node "or" "" (.int 0) [tt, faulty]) .frac : JsResult ε Bool)
+    (evalTree (node "or" "" (.int 0) [tt, faulty]) (.frac .oneHalf) : JsResult ε Bool)
         = failModel .nonIntegral
-      ∧ ¬ ((evalTree (node "or" "" (.int 0) [tt, faulty]) .frac : JsResult ε Bool) = pure true
-        ↔ ∃ c ∈ [tt, faulty], (evalTree c .frac : JsResult ε Bool) = pure true) := by
-  have h : (evalTree (node "or" "" (.int 0) [tt, faulty]) .frac : JsResult ε Bool)
+      ∧ ¬ ((evalTree (node "or" "" (.int 0) [tt, faulty]) (.frac .oneHalf) : JsResult ε Bool) = pure true
+        ↔ ∃ c ∈ [tt, faulty], (evalTree c (.frac .oneHalf) : JsResult ε Bool) = pure true) := by
+  have h : (evalTree (node "or" "" (.int 0) [tt, faulty]) (.frac .oneHalf) : JsResult ε Bool)
       = failModel .nonIntegral := by
     rw [evalTree_or _ _ rfl]
     simp only [TsLean.Array.mapM, evalTree_true tt _ rfl, faulty_faults, pure_bind]
@@ -818,14 +818,14 @@ theorem eval_or_eager_fault_witness {ε : Type} :
   refine ⟨h, ?_⟩
   rw [h]
   intro hi
-  have : ∃ c ∈ [tt, faulty], (evalTree c .frac : JsResult ε Bool) = pure true :=
+  have : ∃ c ∈ [tt, faulty], (evalTree c (.frac .oneHalf) : JsResult ε Bool) = pure true :=
     ⟨tt, by simp, evalTree_true tt _ rfl⟩
   exact failModel_ne_pure _ _ (hi.2 this)
 
 /-- P2: the direct `or` SHORT-CIRCUITS: a granting first child hides a faulty
 second one (`pure true`), where the eager `evalTree` faults. -/
 theorem evalDirect_or_short_circuit_witness {ε : Type} :
-    (evalTreeDirect (node "or" "" (.int 0) [tt, faulty]) .frac : JsResult ε Bool) = pure true := by
+    (evalTreeDirect (node "or" "" (.int 0) [tt, faulty]) (.frac .oneHalf) : JsResult ε Bool) = pure true := by
   rw [evalTreeDirect_or _ _ rfl]
   simp only [TsLean.Array.someM, evalTreeDirect_true tt _ rfl, pure_bind]
   rfl
@@ -833,11 +833,11 @@ theorem evalDirect_or_short_circuit_witness {ε : Type} :
 /-- P2: a faulty child BEFORE the granting one faults the direct `or`, so its
 legacy `∃ c ∈ children` form is false without the totality premise. -/
 theorem evalDirect_or_fault_witness {ε : Type} :
-    (evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) .frac : JsResult ε Bool)
+    (evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) (.frac .oneHalf) : JsResult ε Bool)
         = failModel .nonIntegral
-      ∧ ¬ ((evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) .frac : JsResult ε Bool) = pure true
-        ↔ ∃ c ∈ [faulty, tt], (evalTreeDirect c .frac : JsResult ε Bool) = pure true) := by
-  have h : (evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) .frac : JsResult ε Bool)
+      ∧ ¬ ((evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) (.frac .oneHalf) : JsResult ε Bool) = pure true
+        ↔ ∃ c ∈ [faulty, tt], (evalTreeDirect c (.frac .oneHalf) : JsResult ε Bool) = pure true) := by
+  have h : (evalTreeDirect (node "or" "" (.int 0) [faulty, tt]) (.frac .oneHalf) : JsResult ε Bool)
       = failModel .nonIntegral := by
     rw [evalTreeDirect_or _ _ rfl]
     simp only [TsLean.Array.someM, faultyDirect_faults]
@@ -845,7 +845,7 @@ theorem evalDirect_or_fault_witness {ε : Type} :
   refine ⟨h, ?_⟩
   rw [h]
   intro hi
-  have : ∃ c ∈ [faulty, tt], (evalTreeDirect c .frac : JsResult ε Bool) = pure true :=
+  have : ∃ c ∈ [faulty, tt], (evalTreeDirect c (.frac .oneHalf) : JsResult ε Bool) = pure true :=
     ⟨tt, by simp, evalTreeDirect_true tt _ rfl⟩
   exact failModel_ne_pure _ _ (hi.2 this)
 

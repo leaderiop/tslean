@@ -114,11 +114,11 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
     for (const ps of [[], [[1, "a"], [Number.NaN, "b"], [0, "c"], [-0, "d"], [Number.NaN, "e"]], [[3, "a"], [3, "b"]]] as [number, string][][]) {
       expectOk(`entriesNumberKeys (ε := Empty) ${numKeyed(ps)}`, `${leanNum(js.entriesNumberKeys!(ps))}`)
     }
-    // One fractional key is exact; two erased `frac` keys cannot be told apart (T-P1-21): Node says 2, the model fails
+    // One fractional key is exact; the model does not compare two `frac` keys (T-P1-21): Node says 2, the model fails
     // nonIntegral, the documented fault (the same convention as the grids).
-    expectOk(`entriesNumberKeys (ε := Empty) [(.frac, s "a")]`, `${leanNum(js.entriesNumberKeys!([[1.5, "a"]]))}`)
-    expect(js.entriesNumberKeys!([[1.5, "a"], [2.5, "b"]])).toBe(2)
-    guards.push(`#guard (entriesNumberKeys (ε := Empty) [(.frac, s "a"), (.frac, s "b")]).run = some (.error (.model .nonIntegral))`)
+    expectOk(`entriesNumberKeys (ε := Empty) [(.frac .oneHalf, s "a")]`, `${leanNum(js.entriesNumberKeys!([[0.5, "a"]]))}`)
+    expect(js.entriesNumberKeys!([[0.5, "a"], [2.5, "b"]])).toBe(2)
+    guards.push(`#guard (entriesNumberKeys (ε := Empty) [(.frac .oneHalf, s "a"), (.frac .oneHalf, s "b")]).run = some (.error (.model .nonIntegral))`)
     // new Set(s): order and SameValueZero are the source's.
     for (const xs of [[], [1, 2, 2, 3], [Number.NaN, 1, Number.NaN, 0, -0]] as number[][]) {
       expectOk(`setCopySize (ε := Empty) ${setNums(xs)}`, `${leanNum(js.setCopySize!(new Set(xs)))}`)

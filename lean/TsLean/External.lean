@@ -6,12 +6,12 @@ import TsLean.Array
 What an opaque external may be applied to — EL-COMP-013 §3, ADR-EL-008.
 
 An external is one constant applied to modelled operands, so two calls with
-equal operands are equal. The model holds every fraction as `JsNum.frac` and
+equal operands are equal. The model holds
 both zeros as `int 0`, and a callback that leaves the model as a function that
 fails: operands JavaScript tells apart, and Lean does not. The translator
 therefore passes each operand whose value may have lost something the member
 reads through `kept`: the run leaves the model at such a value, as it does in
-every modelled operation, and the constant is never applied to it
+every modelled operation (at a fraction too, until T-P11-05), and the constant is never applied to it
 (`packages/translate/src/external-operands.ts`). What a run cannot see (the
 key order of a record, the identity of an object) the front end refuses.
 -/
@@ -27,18 +27,18 @@ def kept (operand : α) (check : α → JsResult ε Unit) : JsResult ε α := do
 /-- A value that lost nothing. -/
 def exact (_ : α) : JsResult ε Unit := pure ()
 
-/-- A number of which both zeros are one value to the member: a fraction has
-no value in the model (ADR-EL-008). -/
+/-- A number of which both zeros are one value to the member: the model
+does not compute with a fraction (EL-COMP-006 §1). -/
 def whole (a : JsNum) : JsResult ε Unit :=
   match a with
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .int _ | .nan | .posInf | .negInf => pure ()
 
 /-- A number whose sign the member reads also at zero (`toLocaleString`,
 `Math.atan2`): the model folds the two zeros. -/
 def signed (a : JsNum) : JsResult ε Unit :=
   match a with
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .int i => if i = 0 then failModel .signOfZero else pure ()
   | .nan | .posInf | .negInf => pure ()
 
@@ -119,12 +119,12 @@ def calledOnce (f : γ) (call : γ → JsResult ε β)
 
 /-- What an object read by index holds below its `length` (ECMA-262 §23.1.2.1
 steps 7 to 12): the value `given` has at the index, or `absent`. ToLength
-(§7.1.20) of a fraction has no value in the model; an array of more than
+(§7.1.20) of a fraction is not computed by the model; an array of more than
 2^32 - 1 elements is a RangeError (§10.4.2.2) before any of them is read. -/
 def indices (length : JsNum) (given : List (Nat × α)) (absent : α) :
     JsResult ε (List α) :=
   match length with
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .nan | .posInf | .negInf => pure []
   | .int n =>
       if n > 4294967295 then pure []
@@ -199,10 +199,10 @@ def given (f : Option γ) (run : γ → JsResult ε γ) : JsResult ε (Option γ
 
 @[simp] theorem kept_whole_int (i : Int) : kept (ε := ε) (.int i) whole = pure (.int i) := rfl
 
-@[simp] theorem kept_whole_frac : kept (ε := ε) .frac whole = failModel .nonIntegral := rfl
+@[simp] theorem kept_whole_frac (v : Fraction) : kept (ε := ε) (.frac v) whole = failModel .nonIntegral := rfl
 
 @[simp] theorem kept_signed_zero : kept (ε := ε) (.int 0) signed = failModel .signOfZero := rfl
 
-@[simp] theorem kept_signed_frac : kept (ε := ε) .frac signed = failModel .nonIntegral := rfl
+@[simp] theorem kept_signed_frac (v : Fraction) : kept (ε := ε) (.frac v) signed = failModel .nonIntegral := rfl
 
 end TsLean.External

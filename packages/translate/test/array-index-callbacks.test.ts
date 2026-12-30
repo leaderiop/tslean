@@ -22,7 +22,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * by row (index values, short-circuiting and the reached positions: a callback
  * that throws at position `j` throws in Node iff the walk reaches `j`). The one
  * kind of row where the model fails instead of answering is justified by the
- * JavaScript side: an erased `frac` element compared with an int index.
+ * JavaScript side: an `frac` element compared with an int index.
  *
  * Failing-first: before T-P2-30 every call below was an opaque external (the
  * guards cannot be evaluated) and `everyThrowAt`/`someThrowAt` were refused. */

@@ -394,12 +394,12 @@ describe("every numeric operation of the model, over a grid of operands, against
  * The library forms, statements, optionals, collections
  * ------------------------------------------------------------------ */
 
-/** The value Node holds, in the notation of `model-run.ts#show` (a non-integral number is `frac`), for the types the notation covers. */
+/** The value Node holds, in the notation of `model-run.ts#show` (a number as JavaScript writes it), for the types the notation covers. */
 function nodeShow(value: unknown): string | undefined {
   if (typeof value === "number") {
     if (Number.isNaN(value)) return "NaN"
     if (!Number.isFinite(value)) return value > 0 ? "Infinity" : "-Infinity"
-    return Number.isInteger(value) ? BigInt(value).toString() : "frac"
+    return Number.isInteger(value) ? BigInt(value).toString() : String(value)
   }
   if (typeof value === "string") return JSON.stringify(value)
   if (typeof value === "boolean") return String(value)

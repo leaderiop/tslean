@@ -56,7 +56,7 @@ describe("arithmetic rows", () => {
     ["mul", INF, FRAC, fails(`\`Infinity * ${NF}\``, "nonIntegral")],
     ["mul", FRAC, -INF, fails(`\`${NF} * -Infinity\``, "nonIntegral")],
     ["div", 6, 3, `2`],
-    ["div", 1, 2, `frac`],
+    ["div", 1, 2, `0.5`],
     ["div", 0, 0, `NaN`],
     ["div", 1, 0, fails("`1 / 0`", "signOfZero")],
     ["div", 2 ** 53, 1, fails("`9007199254740992 / 1`", "unsafeNumber")],
@@ -105,7 +105,7 @@ describe("arithmetic rows", () => {
 
   it.each([
     [3, `-3`],
-    [FRAC, `frac`],
+    [FRAC, `-0.5`],
     [NaN, `NaN`],
     [INF, `-Infinity`],
     [-INF, `Infinity`],
@@ -247,6 +247,6 @@ describe("show, the test spelling of a value", () => {
     expect(outcome(objectOf({}))).toBe("{}")
     expect(outcome(libCall("Map.new:entries", null, arrayOf(arrayOf(lit(1), lit("a")), arrayOf(lit(2), lit("b")))))).toBe(`Map[1 => "a", 2 => "b"]`)
     expect(outcome(field(objectOf({ a: lit(null) }), "a", NULLT))).toBe("null")
-    expect(outcome(lit(FRAC))).toBe("frac")
+    expect(outcome(lit(FRAC))).toBe("0.5")
   })
 })

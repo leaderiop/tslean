@@ -76,7 +76,7 @@ def ofValues (xs : List JsKey) : JsSet :=
 
 /-- `new Set(values)` with the `frac` fault (§3): seeds by `addM`, failing as
 soon as two `frac` keys are compared (JavaScript would tell `0.5` from `0.7`;
-the model erased both). This is the form the translator emits for a `Set` of
+the model does not compare them). This is the form the translator emits for a `Set` of
 numbers; `ofValues` is emitted for string and boolean elements only. -/
 def ofValuesM (xs : List JsKey) : JsResult ε JsSet :=
   Array.reduceM (fun acc k => acc.addM k) empty xs

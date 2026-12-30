@@ -312,7 +312,7 @@ theorem join_nan_level_not_dominates (a b : Record_SecurityLabel)
 level and an integral one the emitted `join` leaves the verified model
 (`failModel .nonIntegral`) instead of returning a label. -/
 theorem join_frac_level_fails (a b : Record_SecurityLabel) (j : Int)
-    (ha : a.level = .frac) (hb : b.level = .int j) :
+    (ha : a.level = (.frac .oneHalf)) (hb : b.level = .int j) :
     (join a b : JsResult ε Record_SecurityLabel)
       = TsLean.failModel .nonIntegral := by
   unfold join

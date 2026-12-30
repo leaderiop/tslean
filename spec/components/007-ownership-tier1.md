@@ -279,7 +279,7 @@ the fallible rebinding `out ← TsLean.Array.splice out start deleteCount items`
 is `+0`, a negative value counts from the end, the result saturates to `[0, len]`), `deleteCount`
 to `[0, len - start]` (ECMA-262 §23.1.3.31), and the items replace the deleted run. An omitted
 `deleteCount` deletes to the end (step 9); the emission passes `+∞`. A fractional `start` or
-`deleteCount`, which JavaScript truncates but the model's `JsNum` erased, is a model failure
+`deleteCount`, which JavaScript truncates and the model does not, is a model failure
 (`nonIntegral`), never a value. The call is admitted only when `start` is given and `start` and
 `deleteCount` are typed `number` or a numeric literal: a `deleteCount` that may be `undefined`
 (`+0` when passed, to-the-end when omitted, steps 8-10) keeps the call `TSL-E313`, as does any use

@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url"
 // The matrix and the offset-table derivation are the DRT's (T-P6-77): the grid, its snapshot and `ts-lean drt --zone`
 // read one definition.
 import { RANGE_END, RANGE_START, ZONES, offsetAt, offsetTable } from "../../packages/drt/src/zones.ts"
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 export { ZONES }
 
@@ -176,7 +177,7 @@ function lit(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) return ".frac"
+  if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
   return `(.int ${intN(v)})`
 }
 const show = (v) => (Object.is(v, -0) ? "-0" : String(v))
@@ -193,7 +194,7 @@ function setterCall(member, t, args) {
 function guard(row) {
   if (row.k === "get" && row.member === "getTimezoneOffset" && Number.isFinite(row.exact) && !Number.isInteger(row.exact)) {
     check(row.v === Math.trunc(row.exact), `V8's getTimezoneOffset at ${row.t} truncates ${row.exact}`)
-    return `#guard JsDate.getTimezoneOffset ${cell(row.t)} = .frac -- V8 FINDING (realm.8 engine half): new Date(${show(row.t)}).getTimezoneOffset() is ${show(row.v)} in Node, §21.4.4.11 gives ${row.exact} (a seconds offset; V8 truncates to whole minutes)`
+    return `#guard JsDate.getTimezoneOffset ${cell(row.t)} = ${lit(row.exact)} -- V8 FINDING (realm.8 engine half): new Date(${show(row.t)}).getTimezoneOffset() is ${show(row.v)} in Node, §21.4.4.11 gives ${row.exact} (a seconds offset; V8 truncates to whole minutes)`
   }
   if (row.k === "get") return `#guard JsDate.${row.member} ${cell(row.t)} = ${lit(row.v)} -- new Date(${show(row.t)}).${row.member}() is ${show(row.v)}`
   if (row.k === "utc") return `#guard JsDate.timeClip (JsDate.utcOfLocal ${intN(row.x)}) = ${lit(row.v)} -- new Date(${fieldsOf(row.x).join(", ")}).getTime() is ${show(row.v)}`

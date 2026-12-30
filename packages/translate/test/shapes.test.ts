@@ -108,7 +108,7 @@ function typeBlock(modules: readonly TsirModule[], path: string): string {
 
 const CHECKS = `
 open TsLeanCorpus.App.B in
-#guard (half (ε := Empty)).run = some (.ok .frac)
+#guard (half (ε := Empty)).run = some (.ok (.frac ⟨false, 1, 0⟩))
 open TsLeanCorpus.App.B in
 #guard (big (ε := Empty)).run = some (.ok (.int 1000000000000000000000))
 open TsLeanCorpus.App.B in
@@ -189,9 +189,9 @@ describe("numeric literals", () => {
     expect(text(1e21)).toBe("(TsLean.JsNum.int 1000000000000000000000)")
   })
 
-  it("emits a non-integral literal as the model's value-erased JsNum.frac, and the specials by name", () => {
-    expect(text(0.5)).toBe("TsLean.JsNum.frac")
-    expect(text(-2.25)).toBe("TsLean.JsNum.frac")
+  it("emits a non-integral literal as the JsNum.frac of its value, and the specials by name", () => {
+    expect(text(0.5)).toBe("(TsLean.JsNum.frac ⟨false, 0, 0⟩)")
+    expect(text(-2.25)).toBe("(TsLean.JsNum.frac ⟨true, 4, 1⟩)")
     expect(text(Number.NaN)).toBe("TsLean.JsNum.nan")
     expect(text(Infinity)).toBe("TsLean.JsNum.posInf")
     expect(text(-Infinity)).toBe("TsLean.JsNum.negInf")

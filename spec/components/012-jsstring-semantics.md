@@ -70,8 +70,8 @@ Every operation taking an index applies
 [ToIntegerOrInfinity](https://tc39.es/ecma262/#sec-tointegerorinfinity)
 (ECMA-262 §7.1.21) to a `JsNum`: `nan` folds to `+0`, integers are already
 integral, `±Infinity` participates in clamping. A **`frac` index has no
-normative row**: JavaScript would truncate a value the `JsNum` domain
-deliberately erases, so the operation fails `nonIntegral` — the same policy as
+normative row**: JavaScript would truncate it and the model
+does not, so the operation fails `nonIntegral` — the same policy as
 EL-COMP-006 §1. The grids assert each such failure and check that the argument
 really is non-integral, so the boundary is differential, not decorative.
 
@@ -332,7 +332,7 @@ this boundary.
   `try`/`catch`. The thrown value is a parameter of `repeatStr` because the
   built-in error model is owned by the front-end's throw lowering.
 - `n` = `NaN`: `+0` copies, i.e. `""`.
-- `n` = `frac`: fails `nonIntegral` (JS truncates an erased value).
+- `n` = `frac`: fails `nonIntegral` (JS truncates it, the model does not).
 
 A result longer than `2^29 − 24` units (V8's maximum string length,
 `MAX_STRING_LENGTH`) fails `unsupported` instead of succeeding. This is a

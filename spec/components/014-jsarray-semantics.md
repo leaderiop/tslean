@@ -52,7 +52,7 @@ composition is fixed by the translator (P2).
 
 | Failure | Meaning |
 | --- | --- |
-| `nonIntegral` | JavaScript would truncate, display, or sign a `frac` whose value the model erased. |
+| `nonIntegral` | JavaScript would truncate, display, or sign a `frac`, and the model does not. |
 | `unsafeNumber` | JavaScript would display an unsafe integer with rounded digits; the model refuses the lossy result. |
 | `unsupported` | The comparator is inconsistent (§7). |
 | `thrown .typeError` | A real built-in TypeError: `reduce`/`reduce`-shaped calls with no initial value on an empty array (§6). |
@@ -66,7 +66,7 @@ as absent, exactly like JavaScript's string-keyed property lookup missing.
 | --- | --- |
 | `a.length` | `int (List.length xs)` |
 | `a[i]` | the element at canonical index `i` (integer, `0 ≤ i < length`), else `none` (undefined); a `frac` or negative `i` is absent |
-| `a.at(i)` | `int i ≥ 0` reads `i`; negative `int i` reads `length + i`; `nan` truncates to `+0` and reads the first element; out of range → `none`; a `frac` index `fail nonIntegral` (JavaScript truncates it; the model erased its value); the infinities are `none` |
+| `a.at(i)` | `int i ≥ 0` reads `i`; negative `int i` reads `length + i`; `nan` truncates to `+0` and reads the first element; out of range → `none`; a `frac` index `fail nonIntegral` (JavaScript truncates it; the model does not); the infinities are `none` |
 
 **Unchecked index reads.** The `a[i]` row is the model's semantics whatever
 the project's `noUncheckedIndexedAccess`. When that flag is off, the checker
@@ -110,10 +110,8 @@ The number instantiations are `sameValueZeroNumM` and `strictNumM`; both fold
 the zero signs (EL-COMP-006 §2). The `fromIndex` arguments are refused in v0
 (§10).
 
-**Erased fractions.** `frac` stands for every finite non-integer with its value
-erased, so `0.5` and `0.7` are both `frac`; a pure Boolean `frac == frac` would
-answer from the erased payload (`[0.5].includes(0.7)` would be `true`,
-`[0.5].indexOf(0.7)` would be `0`). The number equalities are therefore
+**Fractions.** The model does not compare two fractions until T-P11-05, though a
+`frac` has its value since T-P6-680. The number equalities are therefore
 fallible, exactly like `JsNum.strictEq` (EL-COMP-006 §4): two `frac` operands
 fail `nonIntegral`; a `frac` against an integer, an infinity or NaN is decided
 (`false`); NaN, signed-zero, infinity and integer rows are unchanged. The
@@ -337,7 +335,7 @@ silently approximated:
 The model is validated against Node by the generated grid
 `lean/TsLean/Tests/GridArray.lean` (from `scripts/grids/array.mjs`): every
 row computes the real JavaScript result at generation time, and rows that
-assert a model failure are justified by the JS side of the row (an erased
+assert a model failure are justified by the JS side of the row (a
 `frac`, an unsafe integer, an inconsistent comparator). A mismatch between
 this document and Node is a specification defect and requires a new CCR; Node
 wins for the observable JavaScript result, while the deliberate model-failure

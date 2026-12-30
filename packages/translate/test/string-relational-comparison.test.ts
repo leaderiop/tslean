@@ -166,7 +166,7 @@ describe("relational comparison on strings and string | number operands agrees w
     expect([node["SEGMENT_ORDER"], node["SEGMENT_STRINGS"], node["NAN_NEVER_LE"], node["NUMBER_GE"], node["SAME_NOT_ABOVE"], node["SAME_STRING_LE"], node["SAME_STRING_NOT_LT"], node["SAME_STRING_GE"], node["SAME_STRING_NOT_GT"]]).toEqual([1, -1, false, false, false, true, false, true, false])
     const fraction = runConstant(mod.constants.find((c) => c.name === "FRACTION_SEGMENT")!, index)
     expect(fraction.verdict.k).toBe("fails")
-    expect(fraction.verdict.k === "fails" ? fraction.verdict.why : "").toBe("`<a non-integral number> > 1` leaves the verified model: a non-integral number, whose value the model erases (at 43:7)")
+    expect(fraction.verdict.k === "fails" ? fraction.verdict.why : "").toBe("`<a non-integral number> > 1` leaves the verified model: a non-integral number, with which the model does not compute (at 43:7)")
     const refused = outcome("FRACTION_SEGMENT")
     expect(refused.status === "refused" && refused.code === "TSL-E502" && /leaves the verified model/.test(refused.detail), JSON.stringify(refused)).toBe(true)
     const guards = emittedConstants.map((name) => (typeof node[name] === "boolean" ? `#guard (${name} == ${String(node[name])})` : `#guard decide (${name} = ${num(node[name] as number)})`))

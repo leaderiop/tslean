@@ -129,6 +129,21 @@ export function hasLoneSurrogate(s: string): boolean {
   return false
 }
 
+/** A finite `x` that is no integer, as `±(2 * half + 1) / 2 ^ (scale + 1)`: the one form `TsLean.Fraction` has for it (lean/TsLean/Num.lean). */
+export function fractionParts(x: number): { readonly negative: boolean; readonly half: bigint; readonly scale: number } {
+  if (!Number.isFinite(x) || Number.isInteger(x)) throw new Error(`ts-lean internal error: ${x} is no fraction`)
+  let whole = Math.abs(x)
+  let k = 0
+  for (; !Number.isInteger(whole); k += 1) whole *= 2 // Exact: a fraction is below 2^53, and a double takes a factor of two without a loss.
+  return { negative: x < 0, half: (BigInt(whole) - 1n) / 2n, scale: k - 1 }
+}
+
+/** The exact value of a fraction as a decimal, `36e-1`: `TsLean.TslValue.fractionText` writes the same text. */
+export function fractionText(x: number): string {
+  const { negative, half, scale } = fractionParts(x)
+  return `${negative ? "-" : ""}${(2n * half + 1n) * 5n ** BigInt(scale + 1)}e-${scale + 1}`
+}
+
 /** JS `number` → tagged number value (exact for every double: integral
  * values become BigInt digits, fractions keep their shortest decimal). */
 export function encodeNumber(x: number): TslValue {
@@ -209,6 +224,8 @@ function* decode(raw: unknown, path: string, scope: number | undefined, writer: 
       return { k: "negZero" }
     case "frac": {
       if (typeof payload !== "string") throw new TslValueError("{frac} payload must be a decimal string", at)
+      const x = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(payload) ? Number(payload) : NaN
+      if (!Number.isFinite(x) || Number.isInteger(x)) throw new TslValueError(`{frac} payload names no fraction: ${JSON.stringify(payload)}`, at)
       return { k: "frac", decimal: payload }
     }
     case "undef":
@@ -547,7 +564,7 @@ export interface ValueCodec {
   /** Exactly the Lean decoders' acceptance: `null` = inhabits, else the first mismatch (with its path). */
   inhabits(v: TslValue, ty: TsirType): string | null
   /** The second channel of the Lean decoders: `"outside: nonIntegral"` when decoding `v` at `ty` reaches
-   * `checkDistinct`'s `.outside` answer (two `frac` keys in one map/set, which the model cannot tell apart)
+   * `checkDistinct`'s `.outside` answer (two `frac` keys in one map/set, which the model does not compare)
    * before any malformed encoding; otherwise `null`. Such a `v` still has `inhabits(v, ty) === null`
    * (the oracle declines to answer; it is not an ill-typed sample). */
   outside(v: TslValue, ty: TsirType): string | null
@@ -580,13 +597,13 @@ const isNumberValue = (v: TslValue): boolean => NUMBER_KINDS.has(v.k)
 const isPrimitiveKey = (v: TslValue): boolean => isNumberValue(v) || v.k === "str" || v.k === "bool"
 
 /** `decLitNum`: `m` is the literal's model image. An integral literal is an exact `int`
- * (a `negZero` folds to `int 0`); a fractional one admits every `frac` (the model has one). */
+ * (a `negZero` folds to `int 0`); a fractional one is the `frac` of the same double. */
 function numberMatches(v: TslValue, m: number): boolean {
   if (Number.isNaN(m)) return v.k === "nan"
   if (m === Infinity) return v.k === "posInf"
   if (m === -Infinity) return v.k === "negInf"
   if (Number.isInteger(m)) return v.k === "int" ? v.digits === BigInt(m).toString() : v.k === "negZero" && m === 0
-  return v.k === "frac"
+  return v.k === "frac" && Number(v.decimal) === m
 }
 
 /** `keyAdmits` (Oracle.lean). */
@@ -603,7 +620,7 @@ function keyAdmits(kf: KeyForm, v: TslValue): boolean {
 }
 
 /** The SameValueZero identity of a key (ECMA-262 §7.2.11), or `undefined` for a `frac`
- * (two fractions cannot be told apart by the model: the oracle answers `outside`, so they
+ * (the model does not compare two fractions: the oracle answers `outside`, so they
  * count as distinct) and for a non-primitive. Integers compare exactly, not as doubles. */
 function keyIdentity(k: TslValue): string | undefined {
   switch (k.k) {

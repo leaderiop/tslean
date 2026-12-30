@@ -7,7 +7,7 @@
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "342450dbab4cdf1042df790bf2f979daa452783a84b5f597cf8e31e5e877d65e"
+      "tsirHash": "84058248e0dcaa5ffc4a008de26079af01f957391aea2726e20d44f54e143473"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -103,7 +103,7 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "9d6b3728b88c6b57df22798912eb80285568fb599121c0a567209b433ddd4f27"
+      "tsirHash": "dfec1a6f2a5f57391be5940b4bb19595cc22d13239451391111619479f873b73"
     },
     {
       "path": "apps/payment-service.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "131979952b43bccd25ddfeac505dccc53d36507bee23cebf315008fa8fa51b8a"
+      "tsirHash": "ca9bc8cba567bbb456e56659035ed69bfb0bdb8c726571d2f62851959be41e27"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "3219841d100fb2c2501b12415391b7a5bca865d0ca45aeaf43f6f77bf314f781"
+      "tsirHash": "bda99f486906627295870b22293dd57648b01d83952845523d552bc8c44ccfb8"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -7319,7 +7319,6 @@
   "blindSpots": [
     "record field order of an answer: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected; the arguments of a call are given in both orders, and the report counts those cases (key-order, §8.7)",
     "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
-    "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
     "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
     "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
     "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",

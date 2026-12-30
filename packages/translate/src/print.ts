@@ -1,4 +1,5 @@
 import type { LeanDoc } from "./leandoc.ts"
+import { fractionParts } from "@ts-lean/tsir"
 import { mangleIdent, projName } from "./names.ts"
 
 /** Render a LeanDoc AST to Lean source text. Pure and deterministic: the same
@@ -191,12 +192,15 @@ export function leanStringLiteral(s: string): string {
 
 /** The Lean `TsLean.JsNum` term of a TS number literal (EL-COMP-006): the one writer of a number literal, for
  * expressions and for the oracle's literal and key codecs alike. An integral value is exact (`JsNum.int`); any other
- * finite value is the model's single `frac`. */
+ * finite value is the `JsNum.frac` of the double that the literal rounds to, `±(2 * half + 1) / 2 ^ (scale + 1)`. */
 export function leanNumLiteral(value: number): string {
   if (Number.isNaN(value)) return "TsLean.JsNum.nan"
   if (value === Infinity) return "TsLean.JsNum.posInf"
   if (value === -Infinity) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(value)) return "TsLean.JsNum.frac"
+  if (!Number.isInteger(value)) {
+    const { negative, half, scale } = fractionParts(value)
+    return `(TsLean.JsNum.frac ⟨${negative}, ${half}, ${scale}⟩)`
+  }
   const digits = BigInt(value).toString()
   return `(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`
 }

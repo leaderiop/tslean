@@ -1,4 +1,4 @@
-import { STACK_LIMIT, reportedJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { STACK_LIMIT, fractionText, reportedJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 
 /* T-P6-610: what a function that a run hands in was called with. It answers by one number that stands for all its arguments, so a wrong
@@ -14,13 +14,13 @@ const textDigest = (h: number, text: string): number => {
   return out
 }
 
-/** The number of `v` after what gave `h`. It keeps apart what the model does: not two fractions, the zeros, or a field that is absent and one that
+/** The number of `v` after what gave `h`. It keeps apart what the model does: not the zeros, or a field that is absent and one that
  * holds `undefined`. */
 export function digest(h: number, v: TslValue): number {
   switch (v.k) {
     case "int": return textDigest(mix(h, 1), v.digits)
     case "negZero": return textDigest(mix(h, 1), "0")
-    case "frac": return mix(h, 2)
+    case "frac": return textDigest(mix(h, 2), fractionText(Number(v.decimal)))
     case "nan": return mix(h, 3)
     case "posInf": return mix(h, 4)
     case "negInf": return mix(h, 5)

@@ -43,7 +43,7 @@ function formsOf(mod: TsirModule, name: string): unknown[] {
   return found
 }
 
-/** A JavaScript number as the model's expected `run` (an unsafe integer or a fraction erased to `frac`). */
+/** A JavaScript number as the model's expected `run` (an unsafe integer fails). */
 const num = (v: number): string => (Number.isInteger(v) && !Number.isSafeInteger(v) ? "some (.error (.model .unsafeNumber))" : `some (.ok ${numberTerm(v)})`)
 
 describe("ES global functions and primitive conversions (T-P6-18)", () => {
@@ -110,7 +110,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       guards.push(`#guard (sameNumber (ε := Empty) ${numberTerm(n)}).run = ${num(call("sameNumber", n) as number)}`)
     }
     // A fraction is erased: `String(1.5)` and an unsafe integer fail the model, never a guessed string.
-    guards.push(`#guard (showNumber (ε := Empty) .frac).run = some (.error (.model .nonIntegral))`)
+    guards.push(`#guard (showNumber (ε := Empty) (TsLean.JsNum.frac .oneHalf)).run = some (.error (.model .nonIntegral))`)
     guards.push(`#guard (showNumber (ε := Empty) (.int 9007199254740992)).run = some (.error (.model .unsafeNumber))`)
     for (const b of [true, false]) {
       guards.push(`#guard (showFlag (ε := Empty) ${b}).run = some (.ok ${units(call("showFlag", b) as string)})`)
@@ -164,7 +164,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
     const node = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, unknown>
     // The run's own value is Node's (a dependent constant reads it), and a form with no row is never `completes`.
     const index = indexProgram([mod])
-    const nodeShow = (v: unknown): string => (typeof v === "number" ? (Number.isNaN(v) || !Number.isFinite(v) || Number.isInteger(v) ? String(v) : "frac") : typeof v === "string" ? JSON.stringify(v) : String(v))
+    const nodeShow = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : String(v))
     for (const c of mod.constants.filter((c) => emitted.includes(c.name))) expect(show(runConstant(c, index).value), c.name).toBe(nodeShow(node[c.name]))
     const someCall = mod.constants.find((c) => c.name === "notANumber")!
     const unknownForm = { ...someCall, id: `${someCall.id as string}_probe`, value: { ...someCall.value, form: "globalThis.noSuchForm" } } as unknown as typeof someCall

@@ -1154,7 +1154,6 @@ const sortedRecord = <T>(m: ReadonlyMap<string, T>): Record<string, T> => Object
 export const BLIND_SPOTS: readonly string[] = [
   "record field order of an answer: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected; the arguments of a call are given in both orders, and the report counts those cases (key-order, §8.7)",
   "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
-  "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
   "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
   "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",

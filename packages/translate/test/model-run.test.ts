@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { runConstant, numberOf, reference, show } from "../src/model-run.ts"
 import type { Evaluation } from "../src/model-run.ts"
+import { frac } from "../src/model-run/numbers.ts"
+import { arr, strictEquals } from "../src/model-run/values.ts"
 import { leanNumLiteral } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
@@ -56,13 +58,13 @@ describe("the numbers of the model", () => {
     const values = [0, -0, 1, -1, 0.5, -2.5, 1.5e-300, Number.EPSILON, 5e-324, NaN, Infinity, -Infinity, 2 ** 53, 2 ** 60, 1e21, 1e300, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER, 2 ** 53 + 2, -(2 ** 70)]
     for (const v of values) {
       const text = leanNumLiteral(v)
-      const expected = text === "TsLean.JsNum.nan" ? "NaN" : text === "TsLean.JsNum.posInf" ? "Infinity" : text === "TsLean.JsNum.negInf" ? "-Infinity" : text === "TsLean.JsNum.frac" ? "frac" : /^\(TsLean\.JsNum\.int \(?(-?\d+)\)?\)$/.exec(text)![1]!
+      const expected = text === "TsLean.JsNum.nan" ? "NaN" : text === "TsLean.JsNum.posInf" ? "Infinity" : text === "TsLean.JsNum.negInf" ? "-Infinity" : text.includes("JsNum.frac") ? String(v) : /^\(TsLean\.JsNum\.int \(?(-?\d+)\)?\)$/.exec(text)![1]!
       expect(show(numberOf(v)), `${v}`).toBe(expected)
     }
     expect(shown(lit(-0))).toBe("0")
     expect(shown(lit(null, NUM))).toBe("NaN")
     expect(shown(libConst("lib:es/Number#MAX_SAFE_INTEGER"))).toBe("9007199254740991")
-    expect(shown(libConst("lib:es/Math#PI"))).toBe("frac")
+    expect(shown(libConst("lib:es/Math#PI"))).toBe(String(Math.PI))
     expect(shown(libConst("lib:es/Infinity#value"))).toBe("Infinity")
   })
 
@@ -70,7 +72,7 @@ describe("the numbers of the model", () => {
   const MAX = Number.MAX_SAFE_INTEGER
   const OPERANDS = [0, 1, -1, 2, 7, -7, 1000, 3037000500, MAX, -MAX, MAX + 1, 2 ** 60, NaN, Infinity, -Infinity]
   const unsafe = (x: number): boolean => Number.isFinite(x) && Math.abs(x) > MAX
-  const modelNumber = (x: number): string => (Number.isNaN(x) ? "NaN" : x === Infinity ? "Infinity" : x === -Infinity ? "-Infinity" : Number.isInteger(x) ? BigInt(x).toString() : "frac")
+  const modelNumber = (x: number): string => (Number.isNaN(x) ? "NaN" : x === Infinity ? "Infinity" : x === -Infinity ? "-Infinity" : Number.isInteger(x) ? BigInt(x).toString() : String(x))
   /** Whether the model has no answer where JavaScript has one: an unsafe operand or result of two integers, or a
    * division by zero (whose result depends on the sign of the zero the model folds). An infinity or a NaN absorbs the
    * other operand before the safe range is looked at. */
@@ -109,7 +111,7 @@ describe("the numbers of the model", () => {
             continue
           }
           expect(result.verdict.k, label).toBe("completes")
-          const want = typeof r === "number" ? (Number.isInteger(r) || !Number.isFinite(r) ? modelNumber(Object.is(r, -0) ? 0 : r) : "frac") : String(r)
+          const want = typeof r === "number" ? (Number.isInteger(r) || !Number.isFinite(r) ? modelNumber(Object.is(r, -0) ? 0 : r) : String(r)) : String(r)
           expect(show(result.value), label).toBe(want)
           answered++
         }
@@ -121,8 +123,8 @@ describe("the numbers of the model", () => {
 
   it("an exact division is an integer and any other quotient is the erased non-integral number", () => {
     expect(shown(num("div", lit(6), lit(3)))).toBe("2")
-    expect(shown(num("div", lit(7), lit(2)))).toBe("frac")
-    expect(shown(num("div", lit(-7), lit(2)))).toBe("frac")
+    expect(shown(num("div", lit(7), lit(2)))).toBe("3.5")
+    expect(shown(num("div", lit(-7), lit(2)))).toBe("-3.5")
     expect(shown(num("div", lit(0), lit(0)))).toBe("NaN")
     expect(failureOf(num("div", lit(1), lit(0)))).toMatch(/division by zero/)
     expect(failureOf(num("div", lit(1), lit(0)))).toMatch(/at 3:7/)
@@ -144,7 +146,7 @@ describe("the numbers of the model", () => {
     expect(shown(num("neg", lit(5)))).toBe("-5")
     expect(shown(num("neg", lit(0)))).toBe("0")
     expect(shown(num("neg", lit(Infinity)))).toBe("-Infinity")
-    expect(shown(num("neg", lit(0.5)))).toBe("frac")
+    expect(shown(num("neg", lit(0.5)))).toBe("-0.5")
   })
 
   // The non-integral number: its value is erased, so an operation that needs the value fails and one that does not is decided.
@@ -180,7 +182,7 @@ describe("the numbers of the model", () => {
   it("the Math rows", () => {
     const m = (form: string, ...args: number[]): TsirExpr => libCall(`Math.${form}`, null, ...args.map((a) => lit(a)))
     for (const f of ["floor", "ceil", "trunc", "round", "sign"]) expect(run(m(f, F)).verdict.k, f).toBe("fails")
-    expect(shown(m("abs", F))).toBe("frac")
+    expect([shown(m("abs", F)), shown(m("abs", -F))]).toEqual(["0.5", "0.5"])
     for (const f of ["floor", "ceil", "trunc", "round"]) {
       expect(shown(m(f, 7)), f).toBe("7")
       expect(shown(m(f, NaN)), f).toBe("NaN")
@@ -262,7 +264,7 @@ describe("the library rows", () => {
     const setOf = (...xs: TsirExpr[]): TsirExpr => at({ k: "libCall", model: "lib:es/Set#new", form: "Set.new:array", receiver: null, args: [arrayOf(...xs)] }, { k: "set", elem: NUM })
     expect(shown(setOf(lit(1), lit(2), lit(2), lit(1)))).toBe("Set[1, 2]")
     expect(shown(setOf(lit(NaN), lit(NaN)))).toBe("Set[NaN]")
-    expect(shown(setOf(lit(0.5)))).toBe("Set[frac]")
+    expect(shown(setOf(lit(0.5)))).toBe("Set[0.5]")
     expect(run(setOf(lit(0.5), lit(0.7))).verdict.k).toBe("fails")
     expect(shown(libCall("Set.has", setOf(lit(1), lit(2)), lit(2)))).toBe("true")
     expect(shown(libCall("Set.has", setOf(lit(1), lit(2)), lit(0.5)))).toBe("false")
@@ -411,5 +413,11 @@ describe("constants", () => {
       reference.enabled = before
     }
     expect(run(num("add", lit(0.5), lit(1))).verdict.k).toBe("fails")
+  })
+})
+
+describe("two fractions inside a value (T-P6-680)", () => {
+  it.each([[0.1, 0.1, true], [0.1, 0.2, false], [0.5, -0.5, false], [0.1 + 0.2, 0.3, false]] as const)("[%s] and [%s] are one value for Lean's `==`: %s", (a, b, equal) => {
+    expect(strictEquals(arr([frac(a)]), arr([frac(b)]))).toBe(equal)
   })
 })

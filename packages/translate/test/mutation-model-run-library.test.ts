@@ -91,7 +91,7 @@ describe("array forms without callbacks", () => {
   const minus = by(num("sub", local("a"), local("b")))
   it.each([
     ["sort() of []", lib("Array.sort:default", nums()), "[]"],
-    ["sort() of one non-integral number, which is never written", lib("Array.sort:default", nums(0.5)), "[frac]"],
+    ["sort() of one non-integral number, which is never written", lib("Array.sort:default", nums(0.5)), "[0.5]"],
     ["sort() by the digits", lib("Array.sort:default", nums(10, 9, 1, -2, 100)), "[-2, 1, 10, 100, 9]"],
     ["sort() of NaN and the infinities", lib("Array.sort:default", nums(NaN, Infinity, 5, -Infinity)), "[-Infinity, 5, Infinity, NaN]"],
     ["sort() by code units", lib("Array.sort:default", arrayOf(lit("～"), lit("😀"), lit("b"), lit("a"), lit("ab"))), '["a", "ab", "b", "😀", "～"]'],
@@ -142,7 +142,7 @@ describe("searches", () => {
 describe("Math", () => {
   it.each([
     ["Math.floor", 5, "5"], ["Math.ceil", -5, "-5"], ["Math.trunc", NaN, "NaN"], ["Math.round", Infinity, "Infinity"],
-    ["Math.abs", -3, "3"], ["Math.abs", 3, "3"], ["Math.abs", 0.5, "frac"], ["Math.abs", NaN, "NaN"], ["Math.abs", -Infinity, "Infinity"], ["Math.abs", Infinity, "Infinity"],
+    ["Math.abs", -3, "3"], ["Math.abs", 3, "3"], ["Math.abs", 0.5, "0.5"], ["Math.abs", -0.5, "0.5"], ["Math.abs", NaN, "NaN"], ["Math.abs", -Infinity, "Infinity"], ["Math.abs", Infinity, "Infinity"],
     ["Math.sign", -5, "-1"], ["Math.sign", 0, "0"], ["Math.sign", 5, "1"], ["Math.sign", NaN, "NaN"], ["Math.sign", Infinity, "1"], ["Math.sign", -Infinity, "-1"],
   ] as const)("%s(%s)", (form, a, expected) => {
     expect(lib(form, null, lit(a))).toBe(expected)
@@ -341,10 +341,14 @@ describe("strings", () => {
 describe("the global forms over the grid of scripts/grids/globals.mjs", async () => {
   const grid = ((await import(new URL("../../../scripts/grids/globals.mjs", import.meta.url).href)) as { generate(): { guards: string[] } }).generate().guards
   const UNITS = String.raw`\(JsString\.ofUnits #\[([0-9, ]*)\]\)`
-  const NUM = String.raw`(\.nan|\.posInf|\.negInf|\.frac|\(\.int \(?-?[0-9]+\)?\))`
+  const NUM = String.raw`(\.nan|\.posInf|\.negInf|\(\.frac ⟨(?:true|false), \d+, \d+⟩\)|\(\.int \(?-?[0-9]+\)?\))`
   const decode = (body: string): string => (body.trim() === "" ? "" : String.fromCharCode(...body.split(",").map(Number)))
   /** A Lean `JsNum` literal of the grid as the run's `show` writes it. */
-  const leanNum = (t: string): string => ({ ".nan": "NaN", ".posInf": "Infinity", ".negInf": "-Infinity", ".frac": "frac" })[t] ?? /-?[0-9]+/.exec(t)![0]
+  const fraction = (t: string): string | undefined => {
+    const f = /^\(\.frac ⟨(true|false), (\d+), (\d+)⟩\)$/.exec(t)
+    return f === null ? undefined : String((f[1] === "true" ? -1 : 1) * (Number(2n * BigInt(f[2]!) + 1n) * 2 ** -Number(f[3]) / 2))
+  }
+  const leanNum = (t: string): string => fraction(t) ?? ({ ".nan": "NaN", ".posInf": "Infinity", ".negInf": "-Infinity" })[t] ?? /-?[0-9]+/.exec(t)![0]
   /** A grid expectation (`some (.ok x)` or `some (.error (.model .r))`) as `show(x)` or `fail:r`. */
   function expectation(t: string): string {
     const failure = /^some \(\.error \(\.model \.(\w+)\)\)$/.exec(t)
@@ -353,10 +357,10 @@ describe("the global forms over the grid of scripts/grids/globals.mjs", async ()
     const str = new RegExp(`^${UNITS}$`).exec(ok[1]!)
     return str ? JSON.stringify(decode(str[1]!)) : leanNum(ok[1]!)
   }
-  /** Node's value in the same vocabulary: a fraction is `frac`, an unsafe integer the model failure. */
+  /** Node's value in the same vocabulary: a fraction as JavaScript writes it, an unsafe integer the model failure. */
   const node = (v: number | string | boolean): string =>
     typeof v !== "number" ? (typeof v === "string" ? JSON.stringify(v) : String(v))
-      : Number.isNaN(v) ? "NaN" : v === Infinity ? "Infinity" : v === -Infinity ? "-Infinity" : !Number.isInteger(v) ? "frac"
+      : Number.isNaN(v) ? "NaN" : v === Infinity ? "Infinity" : v === -Infinity ? "-Infinity" : !Number.isInteger(v) ? String(v)
         : Number.isSafeInteger(v) ? String(v === 0 ? 0 : v) : "fail:unsafeNumber"
   /** The run's outcome in the same vocabulary (a model failure by its reason; anything else verbatim). */
   function run(e: TsirExpr): string {
@@ -449,9 +453,9 @@ describe("the global forms over the grid of scripts/grids/globals.mjs", async ()
     ["900719925474099.2", "fail:unsupported"],
     ["2000000000000000.3", "fail:unsupported"],
     ["2000000000000000.7", "fail:unsupported"],
-    ["900719925474099.4", "frac"],
-    ["1000000000000000.3", "frac"],
-    ["1000000000000000.7", "frac"],
+    ["900719925474099.4", String(900719925474099.4)],
+    ["1000000000000000.3", String(1000000000000000.3)],
+    ["1000000000000000.7", String(1000000000000000.7)],
     ["1e-332", "0"],
     ["1e-331", "0"],
     ["1e-330", "0"],

@@ -91,7 +91,7 @@ const ROWS: readonly Row[] = [
   ...["", "ab"].flatMap((a) => VALUES.map((b) => ({ fn: "bothStr", args: [a, b] }))),
 ]
 
-/** A fraction is one erased `frac`: arithmetic on it fails the model. Every other function gives Node's value of it. */
+/** A fraction is one `frac`: arithmetic on it fails the model. Every other function gives Node's value of it. */
 const fractional = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)
 
 function resultTerm(kind: Result, v: unknown): string {

@@ -285,8 +285,8 @@ theorem eval_gte_nan_value_denies {ε : Type} (bound : JsNum) :
 
 /-- An integer value against an erased-`frac` bound fails the model
 (`nonIntegral`), where JavaScript would compare the real fraction. -/
-theorem eval_gte_frac_faults {ε : Type} (v : Int) :
-    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .frac, inner := none } : Record_MExpr)) [.int v]
+theorem eval_gte_frac_faults {ε : Type} (v : Int) (f : Fraction) :
+    (evaluateMExpr (some ({ tag := JsString.ofUtf16 "gte", bound := .frac f, inner := none } : Record_MExpr)) [.int v]
       : JsResult ε Bool) = failModel .nonIntegral := by
   rw [eval_gte_singleton]; rfl
 

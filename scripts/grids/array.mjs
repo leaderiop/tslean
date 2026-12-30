@@ -3,7 +3,7 @@
 // For every row this module computes the real JavaScript result in Node and
 // encodes it into the JsNum/`List JsNum` vocabulary using the normative rows
 // of `spec/components/014-jsarray-semantics.md`. Where the model deliberately
-// fails (`nonIntegral` on an erased `frac`, `unsafeNumber` on an unsafe
+// fails (`nonIntegral` on a `frac`, `unsafeNumber` on an unsafe
 // integer, `unsupported` on an inconsistent comparator), the emitted guard
 // asserts the model's failure AND the module checks that the JavaScript side
 // of the row involves exactly the input the model refuses, so both sides of
@@ -15,6 +15,7 @@
 
 import { strict as assert } from "node:assert"
 import { below } from "../../tests/support/random.ts"
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 function check(condition, message) {
   if (!condition) throw new Error(`grid consistency: ${message}`)
@@ -37,10 +38,7 @@ function lit(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) {
-    check(v === 1.5 || v === 2.5, `frac literal only supports 1.5/2.5, got ${v}`)
-    return ".frac"
-  }
+  if (!Number.isInteger(v)) return fractionLiteral(v)
   return `.int (${BigInt(v).toString()})`
 }
 
@@ -85,7 +83,7 @@ function encGetIndex(xs, i) {
 function encAtIndex(xs, i) {
   const op = `atIndex ${listLit(xs)} (${lit(i)})`
   if (isFrac(i)) {
-    check(Number.isInteger(Math.trunc(i)), `frac index ${i} must erase a value`)
+    check(Number.isInteger(Math.trunc(i)), `frac index ${i} must be a fraction`)
     return `#guard (TsLean.Array.${op} : JsResult Unit (Option JsNum)).run = ${failModel("nonIntegral")}`
   }
   const js = xs.at(i)
@@ -127,9 +125,8 @@ function encJoin(sep, xs) {
 const sameValueZero = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
 const strictEq = (a, b) => a === b
 
-// The search operations are fallible (T-P1-21): two erased `frac` operands
-// cannot be compared (0.5 and 0.7 are both `frac`; the JS answer depends on the
-// value), so a frac-vs-frac comparison REACHED before a hit fails
+// The search operations are fallible (T-P1-21): two `frac` operands
+// are not compared by the model, so a frac-vs-frac comparison REACHED before a hit fails
 // `nonIntegral`. The walk is left-to-right for includes/indexOf and
 // right-to-left for lastIndexOf, stopping at the first hit, like the model.
 // A frac against anything else is decided, so the JS side of every
@@ -318,7 +315,7 @@ function encReduce1MAdd(xs) {
 // the `throwAt j` rows wrap a predicate in a callback that throws at index `j`,
 // so a row throws in Node iff the walk reaches position `j`, and the model must
 // reach exactly the same positions. A model failure (`nonIntegral`) is
-// asserted only when the JavaScript run passed an erased `frac` element to a
+// asserted only when the JavaScript run passed a `frac` element to a
 // comparison the model cannot decide (a `frac` against an int index), which
 // the JavaScript side of the row records.
 
@@ -326,7 +323,7 @@ const THROWN = Symbol("thrown")
 
 // A callback in both languages: `lean` has type `JsNum → JsNum → JsResult
 // Unit Bool`; `js(x, i)` returns the same Boolean, or marks `frac` when the
-// model cannot decide the comparison (the element's value is erased).
+// model cannot decide the comparison (it orders no fraction).
 const IDX_PREDS = {
   eqIdx: { lean: `(fun x i => JsNum.strictEq x i)`, js: (x, i) => ({ value: x === i, frac: false }) },
   idxLt2: { lean: `(fun _ i => JsNum.lt i (.int 2))`, js: (_x, i) => ({ value: i < 2, frac: false }) },
@@ -458,13 +455,13 @@ function encFlatMapMString(xs) {
 
 // A comparator row: the Lean comparator (`JsNum → JsNum → JsResult Unit
 // JsNum`) and the SAME function in JavaScript. `frac` marks a comparator whose
-// results may be finite non-integers (the model erased their value).
+// results may be finite non-integers (the model does not order them).
 const subCmp = `(fun a b => JsNum.sub a b)`
 const CMP = {
   sub: { lean: subCmp, js: (a, b) => a - b },
   nan: { lean: `(fun (_ _ : JsNum) => pure JsNum.nan)`, js: () => NaN },
   zero: { lean: `(fun (_ _ : JsNum) => pure (JsNum.int 0))`, js: () => 0 },
-  frac: { lean: `(fun (_ _ : JsNum) => pure JsNum.frac)`, js: () => 1.5 },
+  frac: { lean: `(fun (_ _ : JsNum) => pure (JsNum${fractionLiteral(1.5)}))`, js: () => 1.5 },
   // Inconsistent by construction: "greater" for both orders of every pair.
   incoherent: { lean: `(fun (_ _ : JsNum) => pure (.int 1))`, js: () => 1 },
   // Every call throws; JavaScript throws only if it calls the comparator.
@@ -542,7 +539,7 @@ function encToSorted(xs, cmpName, op = "toSorted") {
   const outcome = modelSortOutcome(xs, cmp.js)
   if (outcome.fault !== undefined) {
     // The JS side of a failure row: the comparator throws (whether Node throws
-    // depends on which pairs the engine compares), returns an erased frac, or
+    // depends on which pairs the engine compares), returns a frac, or
     // is inconsistent (the specification leaves the order implementation-
     // defined).
     check(xs.length >= 2, `sort failure row ${xs} needs two elements`)
@@ -926,7 +923,7 @@ function generate() {
       "asserted against the normative rows of EL-COMP-014; a guard here is a",
       "build-time differential test of `TsLean.Array` against JavaScript.",
       "Rows asserting a model failure are justified by the JS side of the",
-      "row (an erased frac, an unsafe integer, or a throwing, frac-valued",
+      "row (a frac, an unsafe integer, or a throwing, frac-valued",
       "or inconsistent comparator), the same convention as GridNum.",
     ],
     imports: ["import TsLean.Num", "import TsLean.Result", "import TsLean.String", "import TsLean.Array"],

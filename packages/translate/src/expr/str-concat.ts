@@ -43,7 +43,7 @@ function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): rea
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17
  * ToString): `pure` a pure `JsString` term, or `monadic` a `JsResult ε
  * String` term to bind first (a number: `JsNum.toJsString`, exact for an
- * integer and the named values, a model failure for the value-erased `frac`
+ * integer and the named values, a model failure for a `frac`
  * and an unsafe integer — never a guessed string). */
 export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, entered: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
   const str = jsStringTerm

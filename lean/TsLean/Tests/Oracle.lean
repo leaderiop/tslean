@@ -124,8 +124,8 @@ example : ¬ ∀ a b : JsVoid, a = b := fun h => nomatch congrArg JsVoid.token (
 #guard match decVoid .undef with | .ok _ => true | _ => false
 #guard match decVoid (.bool true) with | .ok _ => false | _ => true
 
--- Map/Set keys arrive distinct; two `frac` keys cannot be told apart by the model.
-#guard match (decSet .num) (.setV [.num .frac, .num .frac]) with
+-- Map/Set keys arrive distinct; two `frac` keys are not compared by the model.
+#guard match (decSet .num) (.setV [.num (.frac .oneHalf), .num (.frac .oneHalf)]) with
   | .error (.outside "nonIntegral") => true
   | _ => false
 #guard match (decSet .num) (.setV [.num (.int 0), .num (.int 0)]) with
@@ -134,9 +134,9 @@ example : ¬ ∀ a b : JsVoid, a = b := fun h => nomatch congrArg JsVoid.token (
 #guard match (decSet .str) (.setV [.num (.int 0)]) with
   | .error (.malformed _) => true
   | _ => false
-#guard ((decSet .any) (.setV [.num .frac, .num (.int 1)])).toOption.map (·.entries) ==
-  some [.num .frac, .num (.int 1)]
-#guard (runDecoded (do let _ ← (decSet .num) (.setV [.num .frac, .num .frac]); pure (.ok .undef))) matches .fail "input:nonIntegral"
+#guard ((decSet .any) (.setV [.num (.frac .oneHalf), .num (.int 1)])).toOption.map (·.entries) ==
+  some [.num (.frac .oneHalf), .num (.int 1)]
+#guard (runDecoded (do let _ ← (decSet .num) (.setV [.num (.frac .oneHalf), .num (.frac .oneHalf)]); pure (.ok .undef))) matches .fail "input:nonIntegral"
 
 -- Enum / literal key types admit their members only (T-P4-11): a non-member
 -- key is malformed, as the same value is in any other position.
@@ -163,7 +163,7 @@ example : ¬ ∀ a b : JsVoid, a = b := fun h => nomatch congrArg JsVoid.token (
 #guard match (decSet (.strIn ["a"])) (.setV [.str (JsString.ofString "a"), .str (JsString.ofString "a")]) with
   | .error (.malformed _) => true
   | _ => false
-#guard match (decSet (.numIn [.frac])) (.setV [.num .frac, .num .frac]) with
+#guard match (decSet (.numIn [(.frac .oneHalf)])) (.setV [.num (.frac .oneHalf), .num (.frac .oneHalf)]) with
   | .error (.outside "nonIntegral") => true
   | _ => false
 
@@ -205,7 +205,10 @@ def digests : List (String × UInt32) := [
   ("{\"int\":\"0\"}", 30176069),
   ("{\"negZero\":true}", 30176069),
   ("{\"int\":\"-9007199254740993\"}", 1250624214),
-  ("{\"frac\":\"0.5\"}", 118251589),
+  ("{\"frac\":\"0.5\"}", 1160407067),
+  ("{\"frac\":\"-0.5\"}", 2340935511),
+  ("{\"frac\":\"0.1\"}", 3395769230),
+  ("{\"frac\":\"5e-324\"}", 417452763),
   ("\"NaN\"", 101473970),
   ("\"+Inf\"", 17585875),
   ("\"-Inf\"", 808256),

@@ -11,7 +11,7 @@ import type { DeclId, SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem, reachedDeclarations } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, claimInvariants, namesOf, notPassed, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
+import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, MODEL_FAULT_BOUNDARY, NOT_COMPARED_BOUNDARY, PROOF_BUILD_ASSUMPTION, STOP_UNSEEN_BOUNDARY, ZEROS_BOUNDARY, claimInvariants, namesOf, notPassed, judgeAssumption, judgeFidelity, judgeInputDomain, comparedThrough, judgeTheorem, readDrt, testedDeclarations } from "../claims.ts"
 import type { InputDomainEvidence, Judgement, TheoremBoundary } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput, CallerState } from "../caller-inputs.ts"
@@ -718,7 +718,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       reads,
       hides: t.hides,
       full: t.full,
-      boundaries: [...(fault ? [MODEL_FAULT_BOUNDARY] : []), ...(fault && !t.inNode ? [STOP_UNSEEN_BOUNDARY] : []), ...(refuted(about).length > 0 ? [FIDELITY_REFUTED_BOUNDARY] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : [])],
+      boundaries: [...(fault ? [MODEL_FAULT_BOUNDARY] : []), ...(fault && !t.inNode ? [STOP_UNSEEN_BOUNDARY] : []), ...(refuted(about).length > 0 ? [FIDELITY_REFUTED_BOUNDARY] : []), ...(about.some((id) => notCompared.has(id)) ? [NOT_COMPARED_BOUNDARY] : []), ...(t.zeros === true ? [ZEROS_BOUNDARY] : [])],
       statement: t.statement,
     }
   })
@@ -736,6 +736,15 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       id: "b:not-compared",
       kind: "model-boundary",
       statement: `no case of these functions was compared with Node${ctx.drt === undefined || ctx.drt === null ? " (this project has no DRT report)" : `, by themselves or through a function that calls them (${ctx.drt.report})`}; a theorem about one holds of its Lean model, and nothing but the translator says that the model answers as the TypeScript does`,
+      scope: "theorem",
+      source: null,
+    }, null, [])
+  }
+  if (theorems.some((t) => t.boundaries.includes(ZEROS_BOUNDARY))) {
+    addRegister({
+      id: "b:zeros",
+      kind: "model-boundary",
+      statement: "the Lean model has one zero for 0 and -0 (EL-COMP-006 §2): a theorem that says that two values are equal, or are not, says it as `===` does where one of them is a zero. `Object.is` and `1 / x` tell the two zeros apart in Node",
       scope: "theorem",
       source: null,
     }, null, [])

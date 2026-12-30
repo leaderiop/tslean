@@ -17,8 +17,8 @@ import { comparedType } from "./declared-types.ts"
  * - otherwise each operand becomes a `TsLean.JsStrNum`, a string or a number: a string or a number by its constructor, a
  *   union of string and number members (T-P6-08) by a `match` on its constructors, so the match on the two kinds is
  *   `TsLean.JsStrNum.<op>`'s own definition (two strings by code units, otherwise ToNumeric of both, StringToNumber for
- *   a string, then the number order, NaN false). It can fail like `Number(s)` and the `num` comparisons (a value the
- *   number model erases), so it is one monadic binding.
+ *   a string, then the number order, NaN false). It can fail like `Number(s)` and the `num` comparisons (a fraction,
+ *   which the model does not order), so it is one monadic binding.
  *
  * The operands are emitted left to right; a `rel` holds no other operand (the front refuses it, TSL-E212), so any other
  * kind here is an internal refusal. */

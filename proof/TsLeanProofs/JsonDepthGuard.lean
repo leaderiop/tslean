@@ -65,15 +65,15 @@ theorem lt_of_le_lt {ε : Type} (a b c : JsNum)
     simp_all [TsLean.run, JsNum.le, JsNum.lt, failModel, pure, ExceptT.pure, ExceptT.mk, ExceptT.run] <;> omega
 
 /-- `<` off the erased `frac` always returns a boolean. -/
-theorem lt_ok {ε : Type} (a b : JsNum) (ha : a ≠ .frac) (hb : b ≠ .frac) :
+theorem lt_ok {ε : Type} (a b : JsNum) (ha : ∀ v, a ≠ .frac v) (hb : ∀ v, b ≠ .frac v) :
     ∃ x, (JsNum.lt a b : JsResult ε Bool) = pure x := by
-  cases a <;> cases b <;> first | exact absurd rfl ha | exact absurd rfl hb | exact ⟨_, rfl⟩
+  cases a <;> cases b <;> first | exact absurd rfl (ha _) | exact absurd rfl (hb _) | exact ⟨_, rfl⟩
 
 /-- `depth + 1` off `frac` never produces `frac`. -/
-theorem add_one_ne_frac {ε : Type} (d d' : JsNum) (hd : d ≠ .frac)
-    (h : (JsNum.add d (JsNum.int 1) : JsResult ε JsNum) = pure d') : d' ≠ .frac := by
+theorem add_one_ne_frac {ε : Type} (d d' : JsNum) (hd : ∀ v, d ≠ .frac v)
+    (h : (JsNum.add d (JsNum.int 1) : JsResult ε JsNum) = pure d') : (∀ v, d' ≠ .frac v) := by
   cases d with
-  | frac => exact absurd rfl hd
+  | frac v => exact absurd rfl (hd v)
   | int i =>
     simp only [JsNum.add] at h
     split at h
@@ -82,7 +82,7 @@ theorem add_one_ne_frac {ε : Type} (d d' : JsNum) (hd : d ≠ .frac)
   | _ => simp [JsNum.add] at h; subst h; simp
 
 /-- `frac <= m` holds only for `m = +∞`. -/
-theorem frac_le_true {ε : Type} (m : JsNum) (h : (JsNum.le .frac m : JsResult ε Bool) = pure true) :
+theorem frac_le_true {ε : Type} (f : Fraction) (m : JsNum) (h : (JsNum.le (.frac f) m : JsResult ε Bool) = pure true) :
     m = .posInf := by
   cases m <;> first | rfl | (simp [JsNum.le] at h; done) | exact absurd h (failModel_ne_pure _ _)
 
@@ -299,11 +299,11 @@ theorem rec_posInf_never_true {ε : Type} (v : Unknown) (d : JsNum) :
 
 /-- The invariant behind monotonicity: off `frac`, if the walk at the larger budget `m2` returns `b`, the walk at the
 smaller budget `m1` returns some `b'` with `b → b'` (it can only stop earlier with `true`). -/
-theorem rec_mono_core {ε : Type} (m1 m2 : JsNum) (hm1 : m1 ≠ .frac)
+theorem rec_mono_core {ε : Type} (m1 m2 : JsNum) (hm1 : ∀ v, m1 ≠ .frac v)
     (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true) (v : Unknown) :
-    ∀ d, d ≠ .frac → ∀ b, (exceedsJsonDepthRec v m2 d : JsResult ε Bool) = pure b →
+    ∀ d, (∀ v, d ≠ .frac v) → ∀ b, (exceedsJsonDepthRec v m2 d : JsResult ε Bool) = pure b →
       ∃ b', (exceedsJsonDepthRec v m1 d : JsResult ε Bool) = pure b' ∧ (b = true → b' = true) := by
-  refine unknown_size_ind (fun v => ∀ d, d ≠ .frac → ∀ b,
+  refine unknown_size_ind (fun v => ∀ d, (∀ v, d ≠ .frac v) → ∀ b,
       (exceedsJsonDepthRec v m2 d : JsResult ε Bool) = pure b →
       ∃ b', (exceedsJsonDepthRec v m1 d : JsResult ε Bool) = pure b' ∧ (b = true → b' = true)) ?_ v
   intro v ih d hd b h
@@ -369,15 +369,15 @@ theorem exceedsJsonDepthRec_mono {ε : Type} (v : Unknown) (m1 m2 d : JsNum)
     (hle : (JsNum.le m1 m2 : JsResult ε Bool) = pure true)
     (h2 : (exceedsJsonDepthRec v m2 d : JsResult ε Bool) = pure true) :
     (exceedsJsonDepthRec v m1 d : JsResult ε Bool) = pure true := by
-  by_cases hm1 : m1 = .frac
-  · subst hm1
-    exact absurd h2 (by rw [frac_le_true m2 hle]; exact rec_posInf_never_true v d)
-  by_cases hd : d = .frac
-  · subst hd
+  by_cases hm1 : ∃ f, m1 = .frac f
+  · obtain ⟨f, rfl⟩ := hm1
+    exact absurd h2 (by rw [frac_le_true f m2 hle]; exact rec_posInf_never_true v d)
+  by_cases hd : ∃ f, d = .frac f
+  · obtain ⟨f, rfl⟩ := hd
     -- `frac > m2`: a fault for an integer `m2`, `false` for `+∞`/NaN, `true` only for `-∞`
     cases m2 with
     | negInf => rw [le_negInf_true m1 hle]; exact h2
-    | posInf => exact absurd h2 (rec_posInf_never_true v .frac)
+    | posInf => exact absurd h2 (rec_posInf_never_true v (.frac f))
     | nan => cases m1 <;> simp [JsNum.le] at hle <;> cases hle
     | int k =>
       exfalso
@@ -387,7 +387,7 @@ theorem exceedsJsonDepthRec_mono {ε : Type} (v : Unknown) (m1 m2 d : JsNum)
       exfalso
       rw [exceedsJsonDepthRec.eq_def] at h2
       exact absurd h2 (by intro h; cases h)
-  obtain ⟨b', h1, himp⟩ := rec_mono_core m1 m2 hm1 hle v d hd true h2
+  obtain ⟨b', h1, himp⟩ := rec_mono_core m1 m2 (fun f h => hm1 ⟨f, h⟩) hle v d (fun f h => hd ⟨f, h⟩) true h2
   rw [h1, himp rfl]
 
 /-- Legacy `exceedsJsonDepth_mono`: the entry point (depth `0`). -/

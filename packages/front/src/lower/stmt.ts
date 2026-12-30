@@ -831,11 +831,9 @@ function caseLabel(ctx: LowerContext, node: Node): CaseLabel {
   const value = operand.value
   if (value === null || typeof value === "string" || typeof value === "boolean") return negated ? { refusal: NOT_A_LABEL } : { value }
   if (typeof value !== "number") return { refusal: NOT_A_LABEL }
-  // A fractional label would compare `frac` (the model's value-erased finite
-  // non-integer) with `frac` structurally: `x === 0.5` would hold for every
-  // fractional `x` (JsNum.strictEq fails `nonIntegral` there instead).
+  // The model does not compare two fractions: JsNum.strictEq fails `nonIntegral`.
   if (!Number.isInteger(value)) {
-    return { refusal: "a fractional number label cannot be compared exactly by the model (finite non-integers are value-erased) — compare with an integer or restructure the switch" }
+    return { refusal: "a fractional number label cannot be compared exactly by the model (it does not compute with fractions) — compare with an integer or restructure the switch" }
   }
   return { value: negated && value !== 0 ? -value : value }
 }

@@ -56,7 +56,7 @@ end overlap
 section lmt
 attribute [local instance] lmtZone
 -- §21.4.4.11: (t - LocalTime t) / msPerMinute is -19.5355, not an integer: the exact Number is non-integral
-#guard getTimezoneOffset (cellOfInt (-1)) == .frac
+#guard getTimezoneOffset (cellOfInt (-1)) == JsNum.ofRatio true 1172130 60000
 #guard getTimezoneOffset (cellOfInt 0) == .int (-20)
 #guard getSeconds (cellOfInt (-1)) == .int 32
 #guard getMilliseconds (cellOfInt (-1)) == .int 129

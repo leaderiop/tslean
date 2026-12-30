@@ -35,7 +35,7 @@ const OTHERS: readonly unknown[] = [() => 1, Symbol("s"), 5n, new Date(0), new M
 const KEYS = ["a", "b", "0", "10", "toString", "valueOf", "k"] as const
 /** The keys every object is probed with: own ones of the alphabet, `Object.prototype` members, and keys nothing has. */
 const PROBES = ["a", "0", "toString", "constructor", "hasOwnProperty", "__proto__", "zz"] as const
-// Two distinct fractions (0.5, 0.25): the carrier erases both to one `frac`, so only an undecided answer is sound there.
+// Two distinct fractions (0.5, 0.25): the model compares no two fractions, so its answer has to be undecided there.
 const NEEDLES: readonly unknown[] = [0, -0, 1, "a", "", null, undefined, true, Number.NaN, 0.5, 0.25]
 
 const leaf: fc.Arbitrary<unknown> = fc.oneof(
@@ -66,7 +66,7 @@ const run = (call: string): string => `TsLean.run (${call})`
 const ok = (call: string, expected: string): string => `#guard (match ${run(call)} with | some (.ok r) => r == ${expected} | _ => false)`
 const modelFailure = (call: string): string => `#guard (match ${run(call)} with | some (.error (.model .unsupported)) => true | _ => false)`
 
-/** Node's SameValueZero has no answer the carrier can give when both sides are fractions (their values are erased). */
+/** Node's SameValueZero has no answer the carrier can give when both sides are fractions (the model does not compare two). */
 const erasedPair = (a: unknown, b: unknown): boolean =>
   typeof a === "number" && typeof b === "number" && !Number.isInteger(a) && !Number.isInteger(b) && Number.isFinite(a) && Number.isFinite(b)
 

@@ -27,8 +27,8 @@ import { indexProgram } from "./program.ts"
  * `TsLean.Nilable`, whose values keep the two nils apart.
  *
  * The same holds of what the encoding of an operand drops and the call site
- * fixes (T-P6-293): `(0.25).toFixed(2)` and `(0.75).toFixed(2)` are applied to
- * the one `JsNum.frac`, and two object literals with another key order to one
+ * fixes (T-P6-293): `(0).toFixed(2)` and `(-0).toFixed(2)` are applied to
+ * the one `int 0`, and two object literals with another key order to one
  * record. And of what only a type says, inside a declaration or where the encoding
  * is shared: a list of the variant `X` and one of the variant `Y` are one list of
  * the shape they share, and `Array.from` moves either into a list of `X | Y`,

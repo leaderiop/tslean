@@ -95,9 +95,9 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     expect(() => term([{ a: 1, n: null }, { a: 1, n: undefined }], array(ref("R")))).toThrow("undefined at the value[1].n is not of its type number")
   })
 
-  it("what the model does not keep apart has one term: -0 and 0, two fractions, a missing key and one that holds undefined", () => {
+  it("what the model does not keep apart has one term: -0 and 0, a missing key and one that holds undefined", () => {
     expect(term(-0, NUM)).toBe(term(0, NUM))
-    expect(term(0.5, NUM)).toBe(term(0.7, NUM))
+    expect(term(0.5, NUM)).not.toBe(term(0.7, NUM))
     expect(term({ ...R, b: undefined }, ref("R"))).toBe(term(R, ref("R")))
   })
 
@@ -137,8 +137,8 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
   })
 
   /** Thrown values that the model keeps apart. An `Error` is a name and a message there. */
-  const THROWN = [undefined, 0, 0.5, NaN, Infinity, -Infinity, "", "0", "NaN", "null", "undefined", true, "true", [], [undefined], {}, { a: 1 }, { a: undefined }, new Error("a"), new Error(""), new RangeError("a"), "a"]
-  const wire = (v: unknown): string => JSON.stringify(toJson(valueCodec(typeTable([])).encodeUntyped(v instanceof Error ? { name: v.name, message: v.message } : v))).replace("0.5", "")
+  const THROWN = [undefined, 0, 0.5, -0.5, 0.1, 0.2, NaN, Infinity, -Infinity, "", "0", "NaN", "null", "undefined", true, "true", [], [undefined], {}, { a: 1 }, { a: undefined }, new Error("a"), new Error(""), new RangeError("a"), "a"]
+  const wire = (v: unknown): string => JSON.stringify(toJson(valueCodec(typeTable([])).encodeUntyped(v instanceof Error ? { name: v.name, message: v.message } : v)))
 
   it("Lean tells a thrown value from every other one", { timeout: 900000 }, async () => {
     const guards = THROWN.flatMap((a, i) => {

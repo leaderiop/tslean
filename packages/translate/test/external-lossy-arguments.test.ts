@@ -154,12 +154,18 @@ describe("an external over an operand whose encoding dropped what the member rea
       expect(first, name).toMatch(/^ext_es_/)
       expect(second, name).not.toBe(first)
     }
-    // Negative control: with the constant of the first call in the second, as before the task, each theorem is proved.
-    const merged = PROVABLE.reduce((text, name) => {
+    // Negative control: with the constant of the first call in the second, as before the task, each theorem is proved. Two different fractions
+    // are two operands besides (T-P6-680), so there the operand of the first call goes into the second too.
+    const mergedAt = (numbers: boolean): string => PROVABLE.reduce((text, name) => {
       const body = bodyOf(text, name)
       const [first, second] = constantsOf(text, name)
-      return text.replace(body, body.replace(second!, first!))
+      return text.replace(body, (numbers ? body.replaceAll(numberTerm(0.75), numberTerm(0.25)) : body).replace(second!, first!))
     }, e.text)
+    const merged = mergedAt(true)
+    const ofFractions = PROVABLE.filter((name) => bodyOf(e.text, name).includes(numberTerm(0.75)))
+    expect(ofFractions).toEqual(["sameFixed", "sameText", "sameJoin", "sameJson"])
+    const apart = await lean(probe(e, (sig) => sig.decl, [TWICE, ...ofFractions.map(claim(e))], mergedAt(false)), { name: "LossyExternalsFractions" })
+    expect(apart.output.match(/: error: .*mismatch/g)).toHaveLength(ofFractions.length)
     const before = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))], merged), { name: "LossyExternalsMerged" })
     expect(before.output).not.toContain("error")
     const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))]), { name: "LossyExternalsApart" })
@@ -179,11 +185,11 @@ describe("an external over an operand whose encoding dropped what the member rea
       // No match, no call.
       ...["replaced", "replacedAll", "replacedAt"].map((fn) => guard(e, fn, 0.25, "some (.ok _)", text("xyz"))),
       ...["sortedMaybe", "mappedMaybe"].flatMap((fn) => [guard(e, fn, 0.25, FAILS("nonIntegral"), " true"), guard(e, fn, 0.25, "some (.ok _)", " false"), guard(e, fn, 2, "some (.ok _)", " true")]),
-      guard(e, "subset", 2, FAILS("nonIntegral"), " (TsLean.JsSet.ofValues [.num .frac])"),
+      guard(e, "subset", 2, FAILS("nonIntegral"), " (TsLean.JsSet.ofValues [.num (.frac .oneHalf)])"),
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
       // The key of a lookup is read by its value, whatever keys the map has.
-      ...[0.5, 1].map(numberTerm).map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
+      ...[0.5, 1].map(numberTerm).map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.includes("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
       guard(e, "lookup", 0.25, FAILS("nonIntegral")),
       guard(e, "lookup", 2, "some (.ok _)"),
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),

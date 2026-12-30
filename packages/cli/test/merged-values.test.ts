@@ -28,9 +28,10 @@ interface Given {
 }
 const RECORD: Omit<Given, "node"> = { params: "x: One, ", binders: "(x : Record_One) ", lean: "x " }
 
-/** The program of a row calls `f` with `one` and with `two`; `f` answers with what `tells` says of its arguments. `param`: how the type of `f` writes its parameter. */
-const MERGED: Readonly<Record<MergedValue, Pair & { readonly tells: (...given: never[]) => boolean; readonly param?: string; readonly given?: Given }>> = {
-  fractions: { type: "number", one: "0.1", two: "0.2", tells: (v) => v === 0.1 },
+/** The program of a row calls `f` with `one` and with `two`; `f` answers with what `tells` says of its arguments. `param`: how the type of `f` writes its parameter. `same`: the proof that `two` is `one`,
+ * where Lean does not see it by itself. */
+type Row = Pair & { readonly tells: (...given: never[]) => boolean; readonly param?: string; readonly given?: Given; readonly same?: string; readonly entry?: MergedValue }
+const MERGED: Readonly<Record<MergedValue, Row>> = {
   zeros: { type: "number", one: "0", two: "-0", tells: (v) => Object.is(v, 0) },
   keyOrder: { type: "Two", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }", tells: (v) => Object.keys(v)[0] === "a" },
   undefinedKey: { type: "Opt", one: "{ a: undefined }", two: "{}", tells: (v) => "a" in (v as object) },
@@ -43,9 +44,33 @@ const MERGED: Readonly<Record<MergedValue, Pair & { readonly tells: (...given: n
   functionText: { type: "F", one: "inc", two: "same", tells: (v) => String(v).includes("n + 1") },
   functionName: { type: "F", one: "inc", two: "same", tells: (v) => (v as () => void).name === "inc" },
   functionLength: { type: "F", one: "always", two: "asked", tells: (v) => (v as () => void).length === 0 },
+  functionCalls: { type: "H", one: "once", two: "twice", tells: (v) => counted((count) => (v as (k: () => number) => unknown)(() => (count(), 1))) === 1, same: "A.twice (ε := Empty) = A.once := by\n  funext k\n  unfold A.twice A.once\n  rcases h : k (.int 1) with _ | (_ | v) <;> simp_all <;> rfl" },
+  functionReads: { type: "R", one: "read", two: "reread", tells: (v) => counted((count) => (v as (o: object) => unknown)({ get a() { return count(), 1 } })) === 1 },
   missingArgument: { type: "number | undefined", param: "v?: number", one: "", two: "undefined", tells: (...given) => given.length === 0 },
   hole: { type: "Holes", one: "xs", two: "[...xs]", tells: (v) => !(0 in (v as object)), given: { params: "xs: Holes, ", node: [new Array(1)], binders: "(xs : List (Option JsNum)) ", lean: "xs " } },
   unknownOther: { type: "unknown", one: "u", two: "v", tells: (v) => v === 1n, given: { params: "u: unknown, v: unknown, ", node: [1n, 2n], binders: "", lean: "(.other .bigint) (.other .bigint) " } },
+}
+
+/** Further rows, each of the `entry` that names it. */
+const FURTHER: Readonly<Record<string, Row & { readonly entry: MergedValue }>> = {
+  orderOfReads: {
+    entry: "functionReads",
+    type: "RR",
+    one: "ab",
+    two: "ba",
+    tells: (v) => {
+      const order: string[] = []
+      ;(v as (o: object) => unknown)({ get a() { return order.push("a"), 1 }, get b() { return order.push("b"), 2 } })
+      return order.join() === "a,b"
+    },
+  },
+}
+
+/** How often `run` calls what it gets. */
+function counted(run: (count: () => void) => unknown): number {
+  let n = 0
+  run(() => void n++)
+  return n
 }
 
 /** Is it the value of the first call? */
@@ -55,6 +80,7 @@ function first(): (x: unknown) => boolean {
 }
 
 const APART: Readonly<Record<string, Pair>> = {
+  fractions: { type: "number", one: "0.1", two: "0.2" },
   nil: { type: "number | null | undefined", one: "null", two: "undefined" },
   nil_field: { type: "Nil", one: "{ a: null }", two: "{ a: undefined }" },
   unknown_nil: { type: "unknown", one: "null", two: "undefined" },
@@ -65,7 +91,7 @@ const APART: Readonly<Record<string, Pair>> = {
   half_a_pair: { type: "string", one: '"\\uD800"', two: '"\\uD801"' },
 }
 
-const merged = Object.entries(MERGED)
+const merged: ReadonlyArray<readonly [string, Row]> = [...Object.entries(MERGED), ...Object.entries(FURTHER)]
 const apart = Object.entries(APART)
 const TS = `export interface One { readonly a: number }
 export interface Two { readonly a: number; readonly b: number }
@@ -73,6 +99,9 @@ export interface Opt { readonly a?: number | undefined }
 export interface Nil { readonly a: number | null | undefined }
 export type Tagged = { readonly kind: "a"; readonly n: number } | { readonly kind: "b"; readonly n: number }
 export type F = (n: number) => number
+export type H = (k: F) => number
+export type R = (o: One) => number
+export type RR = (o: Two) => number
 export type Holes = readonly (number | undefined)[]
 export class Made { readonly a: number; constructor(a: number) { this.a = a } }
 const wide = { a: 1, c: 3 }
@@ -81,6 +110,12 @@ const inc: F = (n) => n + 1
 const same: F = (m) => m + 1
 const always: F = () => 1
 const asked: F = (_n) => 1
+const once: H = (k) => k(1)
+const twice: H = (k) => { const _first = k(1); return k(1) }
+const read: R = (o) => o.a
+const reread: R = (o) => { const _first = o.a; return o.a }
+const ab: RR = (o) => { const a = o.a; const b = o.b; return a + b }
+const ba: RR = (o) => { const b = o.b; const a = o.a; return a + b }
 function made(): One { return new Made(1) }
 ${merged.map(([name, p]) => `export function ${name}(${p.given?.params ?? ""}f: (${p.param ?? `v: ${p.type}`}) => number): boolean { return f(${p.one}) === f(${p.two}) }`).join("\n")}
 ${apart.map(([name, p]) => `export const ${name}1 = (): ${p.type} => (${p.one})\nexport const ${name}2 = (): ${p.type} => (${p.two})`).join("\n")}
@@ -97,7 +132,7 @@ theorem twice {ε : Type} (x : JsResult ε JsNum) (hx : x.run ≠ some (.ok .nan
   · intro h; cases h
   · intro h; cases h
   · exact eq_self v fun e => hx (by rw [e]; rfl)
-${merged.map(([name, p]) => `theorem ${name} ${p.given?.binders ?? ""}(f) (h : ∀ v, (f v).run ≠ some (.ok .nan)) : (A.${name} (ε := Empty) ${p.given?.lean ?? ""}f).run ≠ some (.ok false) := twice (f _) (h _)`).join("\n")}
+${merged.map(([name, p]) => `${p.same === undefined ? "" : `theorem ${name}_same : ${p.same}\n`}theorem ${name} ${p.given?.binders ?? ""}(f) (h : ∀ v, (f v).run ≠ some (.ok .nan)) : (A.${name} (ε := Empty) ${p.given?.lean ?? ""}f).run ≠ some (.ok false) := ${p.same === undefined ? "" : `by\n  unfold A.${name}\n  rw [${name}_same]\n  exact `}twice (f _) (h _)`).join("\n")}
 ${apart.map(([name]) => `theorem ${name} : A.${name}1 (ε := Empty) ≠ A.${name}2 := by intro h; cases h`).join("\n")}
 end HidProofs
 `
@@ -128,11 +163,11 @@ describe("values that the model holds as one", () => {
     expect(assumed).toHaveLength(2)
     for (const a of assumed) {
       expect(theorem(name)!.assumptions).toContain(a.id)
-      expect(JSON.stringify(a)).toContain(MERGED_VALUES[name as MergedValue])
+      expect(JSON.stringify(a)).toContain(MERGED_VALUES[pair.entry ?? (name as MergedValue)])
     }
   })
   it("each has words of its own", () => {
-    expect(new Set(Object.values(MERGED_VALUES)).size).toBe(merged.length)
+    expect(new Set(Object.values(MERGED_VALUES)).size).toBe(Object.keys(MERGED).length)
   })
   it.each(apart)("%s: two values in Lean too", (name) => {
     expect(theorem(name)?.status, printed.slice(0, 3000)).toBe("PROVEN")

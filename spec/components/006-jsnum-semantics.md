@@ -19,9 +19,14 @@ it fails explicitly; it MUST NOT guess or silently narrow the input domain.
 ## 1. Value domain and input boundary
 
 ```lean
+structure Fraction where
+  negative : Bool
+  half : Nat
+  scale : Nat
+
 inductive JsNum where
   | int (value : Int)
-  | frac
+  | frac (value : Fraction)
   | nan
   | posInf
   | negInf
@@ -29,9 +34,33 @@ inductive JsNum where
 
 `int i` denotes an integral ECMAScript Number whose mathematical value is `i`.
 It is not restricted to safe integers: binary64 exactly represents some
-integers outside the safe range, including `2^60`. `frac` denotes an arbitrary
-finite non-integral Number and deliberately erases its magnitude and sign.
-The other constructors denote NaN and the two infinities.
+integers outside the safe range, including `2^60`. The other constructors but `frac` denote NaN and the two infinities.
+
+**A fraction carries its value (T-P6-680).** `frac ⟨negative, half, scale⟩` is the
+finite non-integral Number `±(2 · half + 1) / 2 ^ (scale + 1)`: an odd number over a
+power of two. Every binary64 fraction has exactly one such form, and no integer, no
+zero and no NaN has one, so `1.0` cannot be written as a fraction, and two
+fractions are Lean-equal exactly when they are one Number. This is by the type; no
+field holds a proof. `0.1` is `frac ⟨false, 1801439850948198, 54⟩`, and
+`Fraction.oneHalf` is `0.5`.
+
+- A literal is the double that it rounds to: `0.1` and `0.1000000000000000055` are
+  one value, and `9007199254740993` is `int 9007199254740992`.
+- Two different Numbers of any kind are never equal in Lean, except the two zeros (§2).
+- The type also holds values that are no Number: a fraction with more than 53
+  significant bits or with `scale > 1073`, as `int` holds integers that no double has.
+  No operation, literal or decoded input gives one. A theorem about all `JsNum` says
+  more because of them. A theorem that there **is** a `JsNum` could use one.
+- The model computes with no fraction: arithmetic, order and `===` on fractions fail
+  `nonIntegral` as the tables below say (until T-P11-05). Only `/`, unary `-`,
+  `Math.abs`, the decimal rule and `getTimezoneOffset` give one.
+
+`JsNum.ofRatio neg a b` is the binary64 value of `±a / b` for `a / b < 2^53`: rounded to
+nearest, a tie to even, with `2^-1074` as the last place (ECMA-262 §6.1.6.1).
+`JsNum.ofRatio_frac` proves that a quotient of naturals below `2^53` that is not exact is
+a fraction, never an integer. In a proof, `JsNum.isFraction` asks for the kind of a value
+without naming the fraction, and `JsNum.ne_frac` and `JsNum.div_int_frac` cover the usual
+cases.
 
 Every `number` entering verified code—parameter, input-record field, or result
 of an external call—MUST be decoded into this full domain. A boundary MUST NOT
@@ -52,7 +81,7 @@ completion MUST show the failure unreachable.
 | Failure | Meaning |
 | --- | --- |
 | `unsafeNumber` | A checked arithmetic operand or result is outside the safe-integer range. |
-| `nonIntegral` | The answer depends on the erased value or sign of `frac`. |
+| `nonIntegral` | The answer depends on the value or sign of a `frac`, with which the model does not compute. |
 | `signOfZero` | The answer depends on whether the source value was `+0` or `-0`. |
 | `unsupported` | The operation is outside the v0 numeric model. |
 
@@ -86,9 +115,9 @@ sign rule. NaN cases take precedence unless a row says otherwise.
 | | nonzero int with infinity | signed infinity |
 | | `frac` with zero int | `int 0` |
 | | `frac` with a nonzero int or another `frac` | `fail nonIntegral` |
-| | `frac` with infinity | `fail nonIntegral` because the fraction's sign is erased |
+| | `frac` with infinity | `fail nonIntegral` because the model does not read the fraction's sign |
 | `a / b` | `int i`, safe nonzero `int j`, `i` safe, and `j` divides `i` | `int (Int.tdiv i j)` |
-| | safe `int i`, safe nonzero `int j`, and `j` does not divide `i` | `frac` |
+| | safe `int i`, safe nonzero `int j`, and `j` does not divide `i` | the `frac` of `i / j` rounded to binary64 (`ofRatio`) |
 | | either integer operand unsafe | `fail unsafeNumber` |
 | | zero int divided by zero int | `nan` |
 | | nonzero int or infinity divided by zero int | `fail signOfZero` |
@@ -104,7 +133,7 @@ sign rule. NaN cases take precedence unless a row says otherwise.
 | | either operand `nan` | `nan` |
 | | remaining case containing `frac` | `fail nonIntegral` |
 | `-a` | `int i` | `int (-i)`; zero folds to `int 0` |
-| | `posInf`, `negInf`, `nan`, `frac` | `negInf`, `posInf`, `nan`, `frac`, respectively |
+| | `posInf`, `negInf`, `nan`, `frac` | `negInf`, `posInf`, `nan`, the `frac` of the other sign, respectively |
 | `a ** b`, `Math.pow(a,b)` (Number::exponentiate, in this order) | `b` is `nan` | `nan` |
 | | `b` is `int 0` | `int 1` (`NaN ** 0 = 1`) |
 | | `a` is `nan` | `nan` |
@@ -151,7 +180,7 @@ exact one (`Math.floor(8 / 2)`) has its value.
 | `Math.floor(a)`, `Math.ceil(a)`, `Math.trunc(a)`, `Math.round(a)` | `int i` | `int i` |
 | | `posInf`, `negInf`, or `nan` | the same constructor |
 | | `frac` | `fail nonIntegral` |
-| `Math.abs(a)` | `int i`, `frac`, either infinity, `nan` | `int |i|`, `frac`, `posInf`, `nan`, respectively |
+| `Math.abs(a)` | `int i`, `frac`, either infinity, `nan` | `int |i|`, the `frac` without its sign, `posInf`, `nan`, respectively |
 | `Math.min()`, `Math.max()` | no arguments | `posInf`, `negInf`, respectively |
 | `Math.min(a)` or `Math.max(a)` | one argument | `a`, with either zero sign folded |
 | `Math.min/max(a, …)` | any `nan` | `nan` |
@@ -209,7 +238,7 @@ value `TsLean.JsDate.utc` of `lean/TsLean/Lib/Date.lean` computes, the absent
 arguments taking their defaults (month 0, date 1, every time field 0). The
 result is an `int` (at most 8.64e15 in magnitude, TimeClip) or `nan`, never
 `frac`. A `nan` or infinite argument gives `nan`; a `frac` argument fails
-`nonIntegral` (ToIntegerOrInfinity truncates a value the domain erased); the
+`nonIntegral` (ToIntegerOrInfinity truncates it, and the model does not); the
 result of a `MakeTime`, `MakeDay` or `MakeDate` double operation outside the
 safe range fails `unsafeNumber` (§1: the double operation could round there);
 a year or month outside the engine's `MakeDay` range (V8: a year within
@@ -279,11 +308,11 @@ refused `TSL-E214`.
 | --- | --- |
 | `String(a)`, template interpolation, or numeric `a + ""` lowered as string concatenation | safe `int i` becomes its base-10 digits (`0` for either source zero); unsafe int fails `unsafeNumber`; `nan` becomes `"NaN"`; infinities become `"Infinity"`/`"-Infinity"`; `frac` fails `nonIntegral`. |
 | `JSON.stringify(a)` | safe int uses the same decimal digits; unsafe int fails `unsafeNumber`; NaN and infinities become `null`; `frac` fails `nonIntegral`; either zero sign becomes `0`. |
-| `parseInt(s, radix)` | `s` trimmed at the start (WhiteSpace ∪ LineTerminator, `JsString.trimStart`), an optional sign, then the radix `ToInt32(radix)`: absent or `0` reads 10 and a `0x`/`0X` prefix switches to 16; 16 also strips the prefix; any other radix outside 2–36 is `nan`. The longest prefix of digits of that radix is the value (`parseInt("  12abc")` = 12, `parseInt("1e3")` = 1, `parseInt("0x1f")` = 31); no digit is `nan`; `-0` is `int 0`. A safe value is `int`; a value of at least `2^1025` is an infinity (it is one under every approximation the clause admits); any other unsafe value fails `unsafeNumber`. A `frac` radix fails `nonIntegral` (ToInt32 would truncate its erased value). |
+| `parseInt(s, radix)` | `s` trimmed at the start (WhiteSpace ∪ LineTerminator, `JsString.trimStart`), an optional sign, then the radix `ToInt32(radix)`: absent or `0` reads 10 and a `0x`/`0X` prefix switches to 16; 16 also strips the prefix; any other radix outside 2–36 is `nan`. The longest prefix of digits of that radix is the value (`parseInt("  12abc")` = 12, `parseInt("1e3")` = 1, `parseInt("0x1f")` = 31); no digit is `nan`; `-0` is `int 0`. A safe value is `int`; a value of at least `2^1025` is an infinity (it is one under every approximation the clause admits); any other unsafe value fails `unsafeNumber`. A `frac` radix fails `nonIntegral` (ToInt32 would truncate it). |
 | `parseFloat(s)` | `s` trimmed at the start, then the longest `StrDecimalLiteral` prefix (a sign, `Infinity`, or digits with an optional fraction and exponent; no radix prefix, `parseFloat("0x1f")` = 0); none is `nan`. The exact decimal value converts by the decimal rule below. |
 | `Number(s)` on a string | `StringToNumber` (ECMA-262 §7.1.4.1.1): `s` trimmed at both ends; empty is `int 0`; a `0x`/`0o`/`0b` literal (no sign) or a signed `StrDecimalLiteral` (`Infinity` included) that is the whole string converts (the integer rule of `parseInt`, with the bound `2^1024`; the decimal rule below); anything else is `nan` (`Number("12abc")`, `Number("1_000")`, `Number("-0x1")`). |
 | `Number(v)` with `v: number \| undefined` or `v: string \| undefined` | The absent value is `nan` (ToNumber of `undefined`, ECMA-262 §7.1.4); a present one converts as above. It is lowered to `Number(v ?? NaN)`, or `Number(v ?? "NaN")` over a string. `Number` of a value that may be `null` (JavaScript's `0`) and of a boolean that may be absent is refused (`TSL-E214`). |
-| decimal rule | For the exact value `r` of a decimal: `0` and `abs(r) ≤ 2^-1076` are `int 0`; `abs(r) ≥ 2^1024` is the infinity of its sign; an integral `r` is `int r` when safe and fails `unsafeNumber` otherwise; a non-integral `r` with `abs(r) ≥ 2^-1074` (the least subnormal) whose distance to the nearest integer exceeds `abs(r) · 2^-52` is `frac`. Every other `r` fails: `unsafeNumber` beyond the safe range, `unsupported` otherwise (the rounding may land on an integer or on zero; `RoundMVResult` may truncate after the 20th significant digit, and every row above holds under both of its choices). |
+| decimal rule | For the exact value `r` of a decimal: `0` and `abs(r) ≤ 2^-1076` are `int 0`; `abs(r) ≥ 2^1024` is the infinity of its sign; an integral `r` is `int r` when safe and fails `unsafeNumber` otherwise; a non-integral `r` with `abs(r) ≥ 2^-1074` (the least subnormal) whose distance to the nearest integer exceeds `abs(r) · 2^-52` is the `frac` of its double (`ofRatio`). Every other `r` fails: `unsafeNumber` beyond the safe range, `unsupported` otherwise (the rounding may land on an integer or on zero; `RoundMVResult` may truncate after the 20th significant digit, and every row above holds under both of its choices). |
 | `Boolean(a)` on a number | `false` exactly for either zero and `nan`; `true` for any other `int`, `frac` and the infinities. |
 | `Number(b)`, `String(b)` on a boolean; `Boolean(s)` on a string | `int 1` / `int 0`; `"true"` / `"false"`; `false` exactly for the empty string. |
 
@@ -300,8 +329,8 @@ before formatting—`String(2 ** 60)` demonstrates why printing the mathematical
 
 For `|`, `&`, `^`, `~`, `<<`, `>>`, and `>>>`, int operands are converted with
 the ECMA-262 `ToInt32`/`ToUint32` wrap modulo `2^32`. NaN and either infinity
-convert to zero. A `frac` fails `nonIntegral` because its erased value is needed
-before truncation. Binary results and `~`, `<<`, `>>` are signed 32-bit ints;
+convert to zero. A `frac` fails `nonIntegral` because the model does not
+truncate it. Binary results and `~`, `<<`, `>>` are signed 32-bit ints;
 `>>>` is an unsigned 32-bit int. Shift counts use `ToUint32` and are reduced
 modulo 32, so `1 << 32 = 1`. The Lean implementation MUST use kernel-checked
 integer/modular reasoning and MUST NOT use `native_decide` or `bv_decide`.

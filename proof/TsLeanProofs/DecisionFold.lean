@@ -100,7 +100,7 @@ theorem le_trans_true {ε : Type} (a b c : JsNum)
     simp_all [TsLean.run, JsNum.le, failModel, pure, ExceptT.pure, ExceptT.mk, ExceptT.run] <;> try omega
 
 /-- JS `>=` is reflexive exactly off NaN and `frac`. -/
-theorem ge_refl_true {ε : Type} (a : JsNum) (h1 : a ≠ .nan) (h2 : a ≠ .frac) :
+theorem ge_refl_true {ε : Type} (a : JsNum) (h1 : a ≠ .nan) (h2 : ∀ v, a ≠ .frac v) :
     (JsNum.ge a a : JsResult ε Bool) = pure true := by
   cases a <;> simp_all [JsNum.ge, JsNum.le]
 
@@ -353,7 +353,7 @@ theorem level_leaf_denies_absent {ε : Type} (k : JsString) (b : JsNum)
 `level_leaf_boundary_grants`).  Premise: the bound is neither NaN nor the
 erased `frac` (D3); satisfiable, e.g. `b = .int 0`. -/
 theorem level_leaf_boundary_grants {ε : Type} (k : JsString) (b : JsNum)
-    (hn : b ≠ .nan) (hf : b ≠ .frac)
+    (hn : b ≠ .nan) (hf : ∀ v, b ≠ .frac v)
     (l r : Option Record_PNode) (p ro : List JsString) :
     (evalNode (some { bound := b, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some b) : JsResult ε Bool)
       = pure true := by
@@ -373,7 +373,7 @@ theorem level_leaf_nan_bound_denies {ε : Type} (k : JsString)
 the model (`nonIntegral`), where the legacy `Nat` model always answered. -/
 theorem level_leaf_frac_bound_faults {ε : Type} (k : JsString)
     (l r : Option Record_PNode) (p ro : List JsString) (i : Int) :
-    (evalNode (some { bound := .frac, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some (.int i)) : JsResult ε Bool)
+    (evalNode (some { bound := .frac .oneHalf, key := k, left := l, right := r, tag := JsString.ofUtf16 "levelGte" }) p ro (some (.int i)) : JsResult ε Bool)
       = failModel .nonIntegral := by
   rw [evalNode_levelGte_some _ _ _ _ rfl]
   simp [JsNum.ge, JsNum.le]
@@ -644,7 +644,7 @@ left child that faults (a `frac` level bound under an integral level) and an
 absent right child, `allOf l none` faults while `allOf none l` denies. -/
 theorem allOf_commutes_fails_without_ok_premise :
     let l : Option Record_PNode :=
-      some { bound := .frac, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
+      some { bound := .frac .oneHalf, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
     (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := l, right := none, tag := JsString.ofUtf16 "allOf" })
         [] [] (some (.int 0)) : JsResult TslValue Bool) = failModel .nonIntegral ∧
     (evalNode (some { bound := .int 0, key := JsString.ofUtf16 "", left := none, right := l, tag := JsString.ofUtf16 "allOf" })
@@ -706,7 +706,7 @@ theorem permission_monotone_fails_without_fault_freedom :
     let leafA : Option Record_PNode :=
       some { bound := .int 0, key := JsString.ofUtf16 "a", left := none, right := none, tag := JsString.ofUtf16 "permission" }
     let bad : Option Record_PNode :=
-      some { bound := .frac, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
+      some { bound := .frac .oneHalf, key := JsString.ofUtf16 "", left := none, right := none, tag := JsString.ofUtf16 "levelGte" }
     let leafB : Option Record_PNode :=
       some { bound := .int 0, key := JsString.ofUtf16 "b", left := none, right := none, tag := JsString.ofUtf16 "permission" }
     let allOfAB : Option Record_PNode :=

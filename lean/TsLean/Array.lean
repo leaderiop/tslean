@@ -50,7 +50,7 @@ def getIndex (xs : List α) (i : JsNum) : Option α :=
 /-- JS `a.at(i)` (ECMA-262 §23.1.3.1; §3): a negative `int` counts from the
 end. `nan` truncates to `+0` like every `ToIntegerOrInfinity` boundary, so
 `at(nan)` reads the first element. A `frac` index fails `nonIntegral` because
-JavaScript truncates it but the model erased its value; the infinities are
+JavaScript truncates it and the model does not; the infinities are
 always out of range. -/
 def atIndex (xs : List α) (i : JsNum) : JsResult ε (Option α) :=
   match i with
@@ -58,7 +58,7 @@ def atIndex (xs : List α) (i : JsNum) : JsResult ε (Option α) :=
       let j := if k < 0 then xs.length + k else k
       if 0 ≤ j ∧ j < xs.length then pure (xs[j.toNat]?) else pure none
   | .nan => pure (xs[0]?)
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .posInf | .negInf => pure none
 
 /-- Bracket indexing with a negative integer is `undefined` (`xs[-1]` is a property
@@ -71,9 +71,9 @@ theorem getIndex_neg (xs : List α) {k : Int} (h : k < 0) :
 /-- Bracket indexing with a non-integer (`NaN`, a fractional number, an infinity)
 is `undefined`; `atIndex` reads element 0 for `NaN`. -/
 theorem getIndex_nonInt (xs : List α) {i : JsNum}
-    (h : i = .nan ∨ i = .frac ∨ i = .posInf ∨ i = .negInf) :
+    (h : i = .nan ∨ (∃ v, i = .frac v) ∨ i = .posInf ∨ i = .negInf) :
     getIndex xs i = none := by
-  rcases h with rfl | rfl | rfl | rfl <;> simp [getIndex, canonicalIndex?]
+  rcases h with rfl | ⟨_, rfl⟩ | rfl | rfl <;> simp [getIndex, canonicalIndex?]
 
 /-- Bracket indexing at or past the length is `undefined`. -/
 theorem getIndex_ge (xs : List α) {k : Int} (h : (xs.length : Int) ≤ k) :
@@ -100,7 +100,7 @@ def clampedBound (len : Nat) (i : JsNum) : JsResult ε Int :=
   match i with
   | .int k => pure (if k < 0 then max (len + k) 0 else min k len)
   | .nan => pure 0
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .posInf => pure len
   | .negInf => pure 0
 
@@ -121,13 +121,13 @@ def concat (xs ys : List α) : List α := xs ++ ys
 `ToIntegerOrInfinity` first — `nan` is `+0`, the infinities clamp — then the
 count saturates to `[0, room]`, `room` being the elements after the start (a
 negative count is `0`: `Int.toNat` of a negative is `0`). A
-`frac` count fails `nonIntegral`: JavaScript truncates it, but the model erased
-its value. -/
+`frac` count fails `nonIntegral`: JavaScript truncates it, and the model does
+not. -/
 def clampedCount (room : Nat) (n : JsNum) : JsResult ε Nat :=
   match n with
   | .int k => pure (min k room).toNat
   | .nan => pure 0
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .posInf => pure room
   | .negInf => pure 0
 
@@ -190,8 +190,8 @@ private def sp (start dc : JsNum) (items : List Int := []) : Option (List Int) :
 -- a.splice(5, 0, 6) ⇒ [1,2,3,4,5,6]  (start at the length)
 #guard sp (.int 5) (.int 0) [6] = some [1, 2, 3, 4, 5, 6]
 -- a fractional start or count is a model failure (`nonIntegral`), never a value
-#guard sp .frac (.int 1) = none
-#guard sp (.int 1) .frac = none
+#guard sp (.frac ⟨false, 0, 0⟩) (.int 1) = none
+#guard sp (.int 1) (.frac ⟨false, 0, 0⟩) = none
 end SpliceGuards
 
 /-! ## Element comparisons and search -/
@@ -200,8 +200,8 @@ end SpliceGuards
 and either zero sign is equal. `Array.prototype.includes` uses this.
 
 Fallible exactly like `JsNum.strictEq`: two `frac` operands (finite
-non-integers whose value the model erased) fail `nonIntegral`, because `0.5`
-and `0.7` are both `frac` yet not equal. A `frac` against any other constructor
+non-integers) fail `nonIntegral`, for the model does not compare two fractions
+(EL-COMP-006 §4). A `frac` against any other constructor
 is decided (`false`). -/
 def sameValueZeroNumM (a b : JsNum) : JsResult ε Bool :=
   match a, b with
@@ -216,7 +216,7 @@ def strictNumM (a b : JsNum) : JsResult ε Bool := JsNum.strictEq a b
 
 /-- JS `a.includes(x)` (ECMA-262 §23.1.3.15; §5) with a PURE element equality
 `eq`. Do not use it for `number` elements: a pure `JsNum` equality must decide
-`frac == frac`, which the model cannot (the value is erased); use `includesM`
+`frac == frac`, which the model does not (EL-COMP-006 §4); use `includesM`
 with `sameValueZeroNumM`. -/
 def includes (eq : α → α → Bool) (xs : List α) (x : α) : Bool :=
   xs.any (eq x)
@@ -509,7 +509,7 @@ def cmpSign (r : JsNum) : JsResult ε Int :=
   match r with
   | .int i => pure (if i < 0 then -1 else if 0 < i then 1 else 0)
   | .nan => pure 0
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | .posInf => pure 1
   | .negInf => pure (-1)
 

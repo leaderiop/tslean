@@ -255,7 +255,7 @@ theorem sp_not_both (p q : List JsString) (h : sp p q = true) : sp q p = false :
 exactly when its `reach` is a comparable number (`F1`: NaN and `frac` are
 excluded, see `compareShapes_nan_reach_refl` / `compareShapes_frac_reach_refl`). -/
 theorem compareShapes_refl (a : Record_SpecShape)
-    (h1 : a.reach ≠ .nan) (h2 : a.reach ≠ .frac) :
+    (h1 : a.reach ≠ .nan) (h2 : ∀ v, a.reach ≠ .frac v) :
     compareShapes (ε := ε) a a = pure (JsString.ofUtf16 "Equal") := by
   rw [compareShapes_unfold]
   have : (JsNum.strictEq a.reach a.reach : JsResult ε Bool) = pure true := by
@@ -280,8 +280,8 @@ theorem compareShapes_nan_reach_refl (p : List JsString) :
 /-- `F1`: with an erased-`frac` reach the comparison fails the model
 (`frac === frac` cannot be decided). -/
 theorem compareShapes_frac_reach_refl (p : List JsString) :
-    compareShapes (ε := ε) ({ path := p, reach := JsNum.frac } : Record_SpecShape)
-      { path := p, reach := JsNum.frac } = failModel .nonIntegral := by
+    compareShapes (ε := ε) ({ path := p, reach := (JsNum.frac .oneHalf) } : Record_SpecShape)
+      { path := p, reach := (JsNum.frac .oneHalf) } = failModel .nonIntegral := by
   rw [compareShapes_unfold]
   simp [JsNum.strictEq]
   rfl

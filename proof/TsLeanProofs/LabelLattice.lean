@@ -521,8 +521,8 @@ theorem nan_level_not_dominates_self (cs : List JsString) :
   simp [hne]
 
 theorem frac_level_faults (cs : List JsString) :
-    run (labelDominates (ε := ε) ({ level := .frac, compartments := cs } : Record_SecLabel)
-      { level := .frac, compartments := cs }) = some (.error (.model .nonIntegral)) := by
+    run (labelDominates (ε := ε) ({ level := (.frac .oneHalf), compartments := cs } : Record_SecLabel)
+      { level := (.frac .oneHalf), compartments := cs }) = some (.error (.model .nonIntegral)) := by
   simp [labelDominates, compareLabels, JsNum.ge, JsNum.le]
 
 #print axioms covers_run

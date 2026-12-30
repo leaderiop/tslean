@@ -390,9 +390,9 @@ describe("inhabits (ported from drt encodingInhabits, T-P4-10/11)", () => {
     [":414", "a non-member key in a Set<enum>", { k: "set", values: [s("zz")] }, setOf(E), false],
     [":415", "a non-member key in a Map<enum, _>", { k: "map", entries: [[s("zz"), i(1)]] }, mapOf(E, num), false],
     [":416", "a member key in a Set<enum>", { k: "set", values: [s("a")] }, setOf(E), true],
-    // :418 was `false` (stricter than the oracle). `inhabits` is exactly the Lean decoders (T-VAL-03):
-    // `decLitNum` admits any `frac` at a fractional literal (the model has one `frac`).
-    [":418", "any fraction inhabits a fractional literal (decLitNum; was stricter in drt)", frac("0.25"), lit(0.5), true],
+    // `inhabits` is exactly the Lean decoders (T-VAL-03): `decLitNum` admits the literal's own value only.
+    [":418", "another fraction does not inhabit a fractional literal (decLitNum)", frac("0.25"), lit(0.5), false],
+    [":418", "the double of a fractional literal inhabits it, whatever decimal names it", frac("5e-1"), lit(0.5), true],
     // "terminates on an alias-only cycle: nothing inhabits it (T-P4-11)" (:423-432)
     ...(["t:m#X", "t:m#OptA"] as const).flatMap((id): Row[] => [
       [":425", `${id}: nothing inhabits the cycle`, i(1), ref(id), false],
@@ -511,11 +511,12 @@ describe("tuple length and fractional literals in inhabits", () => {
     expect(codec.inhabits(arrV(i(1)), tup())).not.toBeNull()
   })
 
-  it("a fractional literal admits fractions only", () => {
+  it("a fractional literal admits its own value only", () => {
     for (const v of [i(0), i(1), { k: "negZero" }, { k: "nan" }, { k: "posInf" }, { k: "negInf" }, s("0.5"), { k: "bool", value: true }] as TslValue[]) {
       expect(codec.inhabits(v, lit(0.5)), v.k).not.toBeNull()
     }
-    expect(codec.inhabits(frac("9.75"), lit(0.5))).toBeNull()
+    expect(codec.inhabits(frac("9.75"), lit(0.5))).not.toBeNull()
+    expect(codec.inhabits(frac("0.5"), lit(0.5))).toBeNull()
     expect(codec.inhabits(frac("0.5"), lit(1))).not.toBeNull() // an integral literal never admits a fraction
   })
 })

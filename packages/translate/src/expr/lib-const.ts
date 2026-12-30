@@ -14,7 +14,7 @@ export function emitLibConst(expr: Extract<TsirExpr, { readonly k: "libConst" }>
   if (constant?.value === "undefined") return pure(undefinedDoc(expr.type))
   // A numeric constant is the JsNum of its value, exactly as the literal
   // would be (EL-COMP-006 §1: NaN and the infinities are their own rows, a
-  // safe integer is `int`, a non-integer is the value-erased `frac`).
+  // safe integer is `int`, a non-integer is the `frac` of its value).
   if (constant === undefined) return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
   return pure(numLit(constant.value))
 }

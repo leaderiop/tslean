@@ -540,8 +540,8 @@ operation that a line has twice is there once. Each has
 - `line`: the line in the TypeScript source; `null` when the operation belongs to
   no expression of the source (the end of a body that TypeScript says is never
   reached);
-- `reasons`, sorted: `nonIntegral` (a fraction: the model has one value for all of
-  them), `signOfZero` (the sign of a zero), `unsafeNumber` (a whole number beyond
+- `reasons`, sorted: `nonIntegral` (a fraction, with which the model does not
+  compute), `signOfZero` (the sign of a zero), `unsafeNumber` (a whole number beyond
   2^53 − 1), `unsupported` (a case that the
   model does not cover: a value that is not of the type TypeScript says, an
   inconsistent comparator, a regular expression or a JSON text beyond the bound on
@@ -564,10 +564,9 @@ answers every input or does not end.
 **Numbers.** The `numberInput` entry of the register (`a:trust-<n>`) has the note
 of the TSIR, that a caller may give any JavaScript number, and after it what the
 model holds of them: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
--0 as 0, and every fraction as one value. An equality of two numbers does not stop
-the model, so the entry says how a proven one is to be read, for the arguments and
-for the answers: two different fractions are equal in it, and so are 0 and -0. A
-function that answers 0.5 for each fraction is proven to answer its argument.
+a fraction by its value, and -0 as 0; the model computes with no fraction. An
+equality of two numbers does not stop the model, so the entry says how a proven
+one is to be read, for the arguments and for the answers: 0 and -0 are equal in it.
 
 **The printed line.** The row of a declaration in the text summary has
 `may stop: line 4 / (a fraction, the sign of a zero, a number beyond 2^53)`, with
@@ -970,8 +969,8 @@ externals; a function the program is given is the paragraph after the next.
 
 **An external is applied to encodings (T-P6-293).** Two operands with equal
 encodings are one Lean term, so "equal operands" above must mean equal in all
-the external reads. The encoding of a value drops details of it: every
-fraction is `JsNum.frac` and both zeros are `int 0` (ADR-EL-008), an object
+the external reads. The encoding of a value drops details of it: both
+zeros are `int 0` (ADR-EL-008), an object
 has no identity, no frozen state and no key order, and an absent key is one
 that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
 has no tag, neither the key nor its value, a function has no text, and all functions
@@ -1040,13 +1039,7 @@ for a function that tells two of them apart breaks the claim: `f(ab()) === f(ba(
 is never `false` in Lean, and is `false` in Node for an `f` that reads the order of
 the keys. `MERGED_VALUES` (`packages/tsir/src/merged-values.ts`) is the one list
 (T-P6-694), and each entry is run in Node and in Lean. The list comes from a search
-and is no proof that the model merges nothing else. Two merged values are known and
-not yet in the list; T-P6-680 adds them: how often a function that the program hands
-over calls another one (`(k) => k(1)` and a function that calls `k(1)` twice and
-gives the second answer), and how often and in which order it reads what it is
-given, which a getter sees. A claim that two such functions are the same for an `f`
-from outside can be false in Node, and the text of the entry does not say so. The
-entries:
+and is no proof that the model merges nothing else. The entries:
 
 | The call | Entry |
 | --- | --- |
@@ -1176,9 +1169,22 @@ Behind `→`, `¬` and `≠` the sides change: an *assumption* that a call answe
 statement has the boundary, so also one that says the model stopped, one that two calls are equal, and one that Lean could not
 follow to its end. A theorem with the boundary may well hold in Node: it stays PROVEN and the verdict does not change.
 
+**One zero (T-P6-680).** The model holds 0 and -0 as one value (EL-COMP-006 §2). A statement that two values are equal, or are
+not, then says of a zero what `===` says, and `Object.is` and `1 / x` can tell the two apart in Node: `zero = minus` for
+functions that give 0 and -0 is PROVEN. `boundaries` holds `zeros` when a value that can hold a number stands in the statement, with its definitions unfolded,
+and what is done with it is not known to treat 0 and -0 alike. Known are: an equality with a side that shows its value, with no
+zero in it, `run (f x) = some (.ok (.int 3))`; a function of the program or of `TsLean`, for these compare as `===` does (not the codec, whose tagged
+form has two zeros; that a function may throw any value makes it no part of the codec); to build
+a value, or to ask which constructor built it; and a short list of functions of Lean that only pass a value on, such as
+`List.length` (`carries` in `packages/cli/src/lean/zeros.ts`, each proven in `TsLean.Tests.Carries`). All else has it: `==`, `∈`,
+`xs.contains x`, a predicate that the statement takes, a definition that takes the whole number out of a number, a type of the proof
+file with such an equality in a constructor, an opaque definition. So a theorem can
+have it without a need, as `AsInt (run three) = 3` does.
+The theorem stays PROVEN and the verdict does not change. T-P6-683 makes -0 a value and removes this boundary.
+
 **On the screen.** The row of a theorem says each of its boundaries in words, `model-fault` with the functions in which the
 model may stop, and beside the ids of its assumptions the words of their kind. With and without `--gate`, one line for each
-boundary counts the theorems that have it, and the one for `stop-unseen` names them; `ts-lean report` prints these lines too.
+boundary counts the theorems that have it, and the ones for `stop-unseen` and `zeros` name them; `ts-lean report` prints these lines too.
 `packages/cli/src/theorem-words.ts` holds the words, with a key for each kind that the report can hold.
 
 ## 4. The assumption register
@@ -1592,7 +1598,7 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
 **The trust lists are bound.** A theorem is copied into the row of every
 declaration it is about and must be IDENTICAL in each of them; its `about`
 (sorted, unique) names only declarations of the document and each such row
-lists it. Its `boundaries` are `model-fault`, `stop-unseen` (only beside `model-fault`), `fidelity-refuted` and `not-compared` only:
+lists it. Its `boundaries` are `model-fault`, `stop-unseen` (only beside `model-fault`), `fidelity-refuted`, `not-compared` and `zeros` only:
 `model-fault` is present iff a declaration it reaches (its `about` and their
 direct `deps`, verify's rule) has a `modelFault` other than `none` (every
 declaration row records verify's `modelFault` and `stops`, and the two agree: `possible` iff there is a place),

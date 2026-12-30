@@ -14,16 +14,15 @@
 // [-0, "o"]])` has size 1 on both sides) and NaN keys are found on both
 // sides (SameValueZero).
 
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
+
 const isSafe = (v) => Number.isSafeInteger(v)
 
 function litNum(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) {
-    check(Math.abs(v) === 1.5 || Math.abs(v) === 2.5, `frac literal only supports ±1.5/±2.5, got ${v}`)
-    return ".frac"
-  }
+  if (!Number.isInteger(v)) return fractionLiteral(v)
   return `.int (${BigInt(v).toString()})`
 }
 
@@ -170,8 +169,7 @@ function encSetCopy(ks) {
 
 // --- Number keys with the frac fault (T-P1-21) ---
 //
-// Two erased `frac` keys cannot be compared (0.5 and 0.7 are both `frac`, yet
-// JavaScript tells them apart), so the `…M` operations fail `nonIntegral` when
+// The model does not compare two `frac` keys, so the `…M` operations fail `nonIntegral` when
 // they compare two frac keys, and decide every other pair exactly. The pure
 // `has`/`add`/`ofValues` above stay exact for string, boolean, NaN, zero and
 // integer keys. Each non-failing row is checked against Node's own
@@ -293,8 +291,7 @@ function encMapOfEntriesM(pairs) {
 
 const MATH_VALUES = [7, -7, 2.5, -2.5, 0, NaN, Infinity, -Infinity]
 
-// `abs` is exact on frac (the magnitude of an erased value is still frac);
-// floor/ceil/trunc/round/sign need the erased value and fail nonIntegral.
+// `abs` is exact on frac; floor/ceil/trunc/round/sign of one fail nonIntegral.
 const MATH_FRAC_FAILS = new Set(["floor", "ceil", "trunc", "round", "sign"])
 
 function encMathUnop(name, jsFn) {
@@ -306,11 +303,11 @@ function encMathUnop(name, jsFn) {
       guards.push(`#guard (TsLean.Math.${name} (${litNum(a)}) : JsResult Unit JsNum).run = some (.ok (${litNum(js)}))`)
     } else if (!Number.isInteger(a) && !Number.isNaN(a) && Math.abs(a) !== Infinity) {
       if (MATH_FRAC_FAILS.has(name)) {
-        // The frac value is erased, so rounding/sign rows assert the model's
+        // The model does not round a frac, so rounding/sign rows assert its
         // deliberate failure; Node just succeeds (e.g. Math.floor(2.5) = 2).
         guards.push(`#guard (TsLean.Math.${name} (${litNum(a)}) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral))`)
       } else {
-        // abs is exact on frac: the magnitude of an erased value stays frac.
+        // abs is exact on frac.
         guards.push(`#guard (TsLean.Math.${name} (${litNum(a)}) : JsResult Unit JsNum).run = some (.ok (${litNum(js)}))`)
       }
     } else {
@@ -535,7 +532,7 @@ function generate() {
       "the JavaScript names, exact records); a guard here is a build-time",
       "differential test of the four modules against JavaScript. Rows",
       "asserting a model failure are justified by the JS side of the row (an",
-      "erased frac handed to Math), the same convention as GridNum.",
+      "frac handed to Math), the same convention as GridNum.",
     ],
     imports: [
       "import TsLean.Num",

@@ -358,7 +358,7 @@ quotient is `Int.tdiv`, anything else is `frac`. -/
     ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
       else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
       else if j ∣ i then Q.1 (.int (Int.tdiv i j))
-      else Q.1 .frac⦄ (div (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+      else Q.1 (ofRatio (decide (i < 0) != decide (j < 0)) i.natAbs j.natAbs)⦄ (div (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   simp only [div]
   repeat' (first
     | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl

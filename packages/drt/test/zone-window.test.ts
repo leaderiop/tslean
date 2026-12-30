@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { fractionText } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
@@ -96,7 +97,7 @@ function isTruncatedOffset(zone: DrtZone, d: DrtReport["divergences"][number]): 
   const exact = -Number(first) / 60000
   const [input] = d.minimal!.input as readonly { readonly int: string }[]
   return !Number.isInteger(exact) && Number(input!.int) < Number(transitions[0]!.split(":")[0]) &&
-    d.minimal!.node === `ok {"int":"${Math.trunc(exact)}"}` && d.minimal!.lean === `{"ok":{"frac":""}}`
+    d.minimal!.node === `ok {"int":"${Math.trunc(exact)}"}` && d.minimal!.lean === `{"ok":{"frac":"${fractionText(exact)}"}}`
 }
 
 describe("the zone of a DRT run after 2041 (T-P6-80)", () => {

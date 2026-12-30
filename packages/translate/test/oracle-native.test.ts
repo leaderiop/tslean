@@ -117,8 +117,8 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     expect(await compare("checkedDiv", [{ int: "4" }, { int: "0" }])).toEqual({ lean: { k: "throw", v: denied }, node: { k: "throw", v: denied }, verdict: "agree" })
     // `-0 === 0` in JS; the model folds `-0` to `int 0`: both throw.
     expect((await compare("checkedDiv", [{ int: "4" }, { negZero: true }])).verdict).toBe("agree")
-    // 3 / 2 = 1.5: a fraction on both sides (the Lean `frac` has no magnitude).
-    expect(await compare("checkedDiv", [{ int: "3" }, { int: "2" }])).toMatchObject({ lean: { k: "ok", v: { frac: "" } }, node: { k: "ok", v: { frac: "1.5" } }, verdict: "agree" })
+    // 3 / 2 = 1.5 on both sides; Lean writes the exact value of the double.
+    expect(await compare("checkedDiv", [{ int: "3" }, { int: "2" }])).toMatchObject({ lean: { k: "ok", v: { frac: "15e-1" } }, node: { k: "ok", v: { frac: "1.5" } }, verdict: "agree" })
   }, 60000)
 
   it("an unmodelled external's compiled default is `none`: reported, never a value, outside the model (T-P2-26 moved it here)", async () => {
@@ -223,7 +223,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
           continue
         }
         // Agreement, or a model failure where JavaScript computes with a
-        // fraction (the model has no magnitude for it): never a wrong value.
+        // fraction, and the model does not: never a wrong value.
         const ok = outcome.verdict === "agree" || outcome.verdict === "outside:fail:nonIntegral"
         expect(ok, `${name}(${JSON.stringify(arg)}): ${JSON.stringify(outcome)}`).toBe(true)
       }

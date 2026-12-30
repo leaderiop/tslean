@@ -82,8 +82,8 @@ describe("Array#splice on an owned local builder is a rebinding (T-P2-139)", () 
     }
     for (const xs of [[], [1], XS, [1, 2, 3, 4, 5, 6]]) guards.push(ok(`dropEveryOther (ε := Empty) ${nums(xs)}`, nums(js.dropEveryOther!(xs) as number[])))
     // A fractional bound, which Node truncates, is a model failure (`nonIntegral`), never a wrong value.
-    guards.push(`#guard (match (removeAt (ε := Empty) ${nums(XS)} TsLean.JsNum.frac).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
-    guards.push(`#guard (match (replaceRun (ε := Empty) ${nums(XS)} (TsLean.JsNum.int 1) TsLean.JsNum.frac (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
+    guards.push(`#guard (match (removeAt (ε := Empty) ${nums(XS)} (TsLean.JsNum.frac .oneHalf)).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
+    guards.push(`#guard (match (replaceRun (ε := Empty) ${nums(XS)} (TsLean.JsNum.int 1) (TsLean.JsNum.frac .oneHalf) (TsLean.JsNum.int 7) (TsLean.JsNum.int 8)).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
     // Node's values for the edges the guards pin.
     expect(js.removeAt!(XS, -1)).toEqual([10, 20, 30, 40])
     expect(js.removeAt!(XS, -9)).toEqual([20, 30, 40, 50])

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { leanNumLiteral } from "../src/print.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -182,7 +183,7 @@ describe("local time (realm.8) in the real Lean compiler against Node in every z
         const exact = row.fn === "offsetOf" ? fractional.get(row.args[0]!) : undefined
         if (exact !== undefined) {
           expect(answers[i], `${zone.zone} offsetOf(${row.args[0]})`).toBe(Math.trunc(exact))
-          blocks.push(`${head} — V8 FINDING: §21.4.4.11 gives ${exact}`, `#guard (match ${call}.run with | some (.ok v) => v == TsLean.JsNum.frac | _ => false)`)
+          blocks.push(`${head} — V8 FINDING: §21.4.4.11 gives ${exact}`, `#guard (match ${call}.run with | some (.ok v) => v == ${leanNumLiteral(exact)} | _ => false)`)
           findings += 1
         } else if (row.fails !== undefined) blocks.push(head, `#guard (match ${call}.run with | some (.error (.model .${row.fails})) => true | _ => false)`)
         else blocks.push(head, `#guard (match ${call}.run with | some (.ok v) => v == ${result(answers[i])} | _ => false)`)

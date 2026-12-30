@@ -26,8 +26,14 @@ open TsLean
 #guard (TslValue.fromJsonString "{\"negZero\":true}").map (fun v => (TslValue.toJson v).compress) = some "{\"negZero\":true}"
 #guard (TslValue.toJson TslValue.negZero).compress = "{\"negZero\":true}"
 -- frac
-#guard (TslValue.fromJsonString "{\"frac\":\"\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"frac\":\"\"}"
-#guard (TslValue.toJson TslValue.frac).compress = "{\"frac\":\"\"}"
+#guard (TslValue.fromJsonString "{\"frac\":\"0.5\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"frac\":\"5e-1\"}"
+#guard (TslValue.toJson (TslValue.frac .oneHalf)).compress = "{\"frac\":\"5e-1\"}"
+-- frac_negative
+#guard (TslValue.fromJsonString "{\"frac\":\"-3.5\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"frac\":\"-35e-1\"}"
+#guard (TslValue.toJson (TslValue.frac ⟨true, 3, 0⟩)).compress = "{\"frac\":\"-35e-1\"}"
+-- frac_rounded
+#guard (TslValue.fromJsonString "{\"frac\":\"36e-1\"}").map (fun v => (TslValue.toJson v).compress) = some "{\"frac\":\"3600000000000000088817841970012523233890533447265625e-51\"}"
+#guard (TslValue.toJson (TslValue.frac ⟨false, 4053239664633446, 50⟩)).compress = "{\"frac\":\"3600000000000000088817841970012523233890533447265625e-51\"}"
 -- nan
 #guard (TslValue.fromJsonString "\"NaN\"").map (fun v => (TslValue.toJson v).compress) = some "\"NaN\""
 #guard (TslValue.toJson TslValue.nan).compress = "\"NaN\""
@@ -133,6 +139,13 @@ open TsLean
 #guard (TslValue.fromJsonString "{\"date\":0}").isNone
 #guard (TslValue.fromJsonString "{\"date\":null}").isNone
 #guard (TslValue.fromJsonString "{\"frac\":1}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"1.0\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"0\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"1e999\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\" 0.5\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"0x1p-1\"}").isNone
+#guard (TslValue.fromJsonString "{\"frac\":\"NaN\"}").isNone
 #guard (TslValue.fromJsonString "{\"utf16\":[70000]}").isNone
 #guard (TslValue.fromJsonString "{\"utf16\":[-1]}").isNone
 #guard (TslValue.fromJsonString "{\"utf16\":[1.5]}").isNone

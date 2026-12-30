@@ -98,7 +98,7 @@ theorem describeSignature_format {ε : Type} (signerId meaning : JsString) (sign
 
 /-- D4 witness: an erased-`frac` `signedAt` leaves the model (JavaScript would print digits the model does not keep). -/
 theorem describeSignature_frac_faults {ε : Type} (signerId meaning : JsString) (signerRole : Option JsString) :
-    (describeSignature ({ signerId := signerId, meaning := meaning, signerRole := signerRole, signedAt := .frac } : Signature)
+    (describeSignature ({ signerId := signerId, meaning := meaning, signerRole := signerRole, signedAt := (.frac .oneHalf) } : Signature)
         : JsResult ε JsString) = failModel .nonIntegral := rfl
 
 end TsLeanProofs.SchemaStructWidening

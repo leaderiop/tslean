@@ -8,7 +8,7 @@
 // +0), the TimeClip edges (±8.64e15 and one past), the epoch, negative times and carried fields. Where the model
 // deliberately fails although Node has a value, the row names the failure AND a consistency assertion checks that the
 // JavaScript side justifies it (the pattern of `date.mjs`):
-//  - `nonIntegral`: a finite argument that is not an integer (ToIntegerOrInfinity truncates a value the model erased);
+//  - `nonIntegral`: a finite argument that is not an integer (ToIntegerOrInfinity truncates it, the model does not);
 //  - `unsafeNumber`: an intermediate of MakeTime / MakeDay / MakeDate, computed exactly with BigInt, past 2^53 - 1;
 //    Node answers NaN there (the result is beyond TimeClip anyway);
 //  - `unsupported`: a year or month outside the engine's MakeDay range; Node answers NaN there.
@@ -16,6 +16,8 @@
 // JavaScript side; the model never runs it as a copy, because the front end refuses a setter on a local receiver
 // (`TSL-E313`, spec 007 §4a; `packages/front/test/date-objects.test.ts`). What `JsDate.copy` models is `new Date(d)`,
 // whose result is a distinct object: the copy rows check that a write to it leaves `d` unchanged.
+
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 const check = (condition, message) => {
   if (!condition) throw new Error(`grid consistency: ${message}`)
@@ -30,7 +32,7 @@ function lit(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) return ".frac"
+  if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
   return `(.int ${int(BigInt(v))})`
 }
 
@@ -99,7 +101,7 @@ export function generate() {
   for (const t of [0.5, -1.5, 1e15 + 0.5]) {
     check(Number.isFinite(t) && !Number.isInteger(t), `${t} is finite and not an integer`)
     check(!Number.isNaN(new Date(t).getTime()), `Node truncates ${t}`)
-    guards.push(`#guard (JsDate.ofTime ${lit(t)} : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(${t}) is ${new Date(t).getTime()} in Node; the model erased the fraction`)
+    guards.push(`#guard (JsDate.ofTime ${lit(t)} : JsResult Unit JsDate.Cell).run.map (·.map (·.tv)) = some (.error (.model .nonIntegral)) -- new Date(${t}) is ${new Date(t).getTime()} in Node; the model does not truncate a fraction`)
   }
   guards.push("-- new Date(d) of a Date (§21.4.2.1 step 4.a): the slot read, a NEW object with the same time value; a write to the")
   guards.push("-- copy leaves d unchanged (Node), which is what a separate cell models; getTime / valueOf (§21.4.4.10, §21.4.4.44)")

@@ -11,7 +11,7 @@ import { docCommentText, isWellFormedUtf16, jsStringTerm, leanNumLiteral, leanSt
  * - `do` and `match` indent their lines by two spaces per level;
  * - a string literal escapes `\`, `"`, `\n`, `\t`, `\r`, other C0 controls and DEL as `\xNN`; a lone surrogate is an
  *   internal error in a Lean `String` literal and spelled out by its code units in a `JsString` term;
- * - a number literal is exact for an integer, `frac` otherwise, and the model's constants for NaN and the infinities;
+ * - a number literal is exact for an integer, the value of its double otherwise, and the model's constants for NaN and the infinities;
  * - comment text: a lone surrogate is `\u{XXXX}`, a pair is kept, `/-` and `-/` are split in a doc comment, a line
  *   break is `\n` / `\r` in a line comment. */
 
@@ -117,8 +117,8 @@ describe("number literals", () => {
     [-0, "(TsLean.JsNum.int 0)"],
     [2 ** 60, "(TsLean.JsNum.int 1152921504606846976)"],
     [1e21, "(TsLean.JsNum.int 1000000000000000000000)"],
-    [0.5, "TsLean.JsNum.frac"],
-    [-0.5, "TsLean.JsNum.frac"],
+    [0.5, "(TsLean.JsNum.frac ⟨false, 0, 0⟩)"],
+    [-0.5, "(TsLean.JsNum.frac ⟨true, 0, 0⟩)"],
     [NaN, "TsLean.JsNum.nan"],
     [Infinity, "TsLean.JsNum.posInf"],
     [-Infinity, "TsLean.JsNum.negInf"],

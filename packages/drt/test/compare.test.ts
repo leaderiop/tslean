@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import * as fc from "fast-check"
-import { fromJson, resolveShared, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { fractionText, fromJson, resolveShared, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { classify, compareValues, parseLeanLine, undeclaredFields, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, LeanAnswer, NodeCapture } from "../src/compare.ts"
@@ -39,19 +39,21 @@ describe("compareValues: the EL-COMP-009 equivalences (and only those)", () => {
     expect(eq({ negZero: true }, { int: "0" }, NUM)).toBeNull()
     expect(eq({ int: "0" }, { negZero: true }, NUM)).toBeNull()
     expect(eq({ negZero: true }, { int: "1" }, NUM)).not.toBeNull()
-    expect(eq({ negZero: true }, { frac: "" }, NUM)).not.toBeNull()
+    expect(eq({ negZero: true }, { frac: "5e-1" }, NUM)).not.toBeNull()
     expect(eq({ negZero: true }, "NaN", NUM)).not.toBeNull()
   })
 
-  it("a Lean {frac: \"\"} equals any TS fraction (§7.4), never an integer or a sentinel", () => {
-    expect(eq({ frac: "1.5" }, { frac: "" }, NUM)).toBeNull()
-    expect(eq({ frac: "-0.1" }, { frac: "" }, NUM)).toBeNull()
-    expect(eq({ int: "2" }, { frac: "" }, NUM)).not.toBeNull()
-    expect(eq("NaN", { frac: "" }, NUM)).not.toBeNull()
-    expect(eq("+Inf", { frac: "" }, NUM)).not.toBeNull()
-    // A Lean fraction WITH digits is exact.
-    expect(eq({ frac: "1.5" }, { frac: "1.5" }, NUM)).toBeNull()
+  it("two fractions are equal when they are the same double (§7.4), however they are written; never an integer or a sentinel", () => {
+    expect(eq({ frac: "1.5" }, { frac: "15e-1" }, NUM)).toBeNull()
+    expect(eq({ frac: "-0.1" }, { frac: fractionText(-0.1) }, NUM)).toBeNull()
+    expect(eq({ frac: "5e-324" }, { frac: fractionText(5e-324) }, NUM)).toBeNull()
+    expect(eq({ int: "2" }, { frac: "15e-1" }, NUM)).not.toBeNull()
+    expect(eq("NaN", { frac: "15e-1" }, NUM)).not.toBeNull()
+    expect(eq("+Inf", { frac: "15e-1" }, NUM)).not.toBeNull()
     expect(eq({ frac: "1.5" }, { frac: "1.25" }, NUM)).not.toBeNull()
+    expect(eq({ frac: "0.1" }, { frac: fractionText(-0.1) }, NUM)).not.toBeNull()
+    expect(eq({ frac: String(0.1 + 0.2) }, { frac: fractionText(0.3) }, NUM)).not.toBeNull()
+    expect(() => eq({ frac: "1.5" }, { frac: "" }, NUM)).toThrow("names no fraction")
   })
 
   it("NaN equals NaN (the same outcome), the infinities only themselves; integers are exact beyond 2^53", () => {
@@ -150,7 +152,7 @@ type Mutant = (x: unknown) => unknown | undefined
  * semantics from its input (or `undefined` when it does not apply). */
 const MUTANTS: Readonly<Record<string, Mutant>> = {
   "int+1": (x) => mapFirst(x, (n) => (isObj(n) && "int" in n ? { int: String(BigInt(n.int as string) + 1n) } : undefined)),
-  "int→frac": (x) => mapFirst(x, (n) => (isObj(n) && "int" in n ? { frac: "" } : undefined)),
+  "int→frac": (x) => mapFirst(x, (n) => (isObj(n) && "int" in n ? { frac: "5e-1" } : undefined)),
   "frac→int": (x) => mapFirst(x, (n) => (isObj(n) && "frac" in n ? { int: "0" } : undefined)),
   "NaN→0": (x) => mapFirst(x, (n) => (n === "NaN" ? { int: "0" } : undefined)),
   "Inf sign": (x) => mapFirst(x, (n) => (n === "-Inf" ? "+Inf" : n === "+Inf" ? "-Inf" : undefined)),
@@ -423,8 +425,9 @@ describe("the post-state channel: okPost / throwPost (T-RUN-06, ADR-EL-012, ADR-
   it("post-state equivalences are the value equivalences: -0 = 0, a Lean fraction without digits, absent = undefined optional", () => {
     expect(label(okN([{ negZero: true }]), okL([{ int: "0" }]), SIG1)).toBe("agree:ok")
     expect(label(throwN([{ int: "0" }]), throwL([{ negZero: true }]), SIG1)).toBe("agree:throw")
-    expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "" }]), SIG1)).toBe("agree:ok")
-    expect(label(okN([{ int: "2" }]), okL([{ frac: "" }]), SIG1)).toBe("divergence:post/ok")
+    expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "15e-1" }]), SIG1)).toBe("agree:ok")
+    expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "25e-1" }]), SIG1)).toBe("divergence:post/ok")
+    expect(label(okN([{ int: "2" }]), okL([{ frac: "15e-1" }]), SIG1)).toBe("divergence:post/ok")
     const sig = sigOf([0, R])
     const withOpt = { rec: [["a", { int: "1" }], ["opt", { undef: true }], ["u", { undef: true }]] }
     const without = { rec: [["a", { int: "1" }], ["u", { undef: true }]] }

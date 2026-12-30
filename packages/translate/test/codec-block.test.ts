@@ -175,11 +175,21 @@ describe("the <Module>.Codec block of a module file (T-VAL-05)", () => {
     expect(block).toContain('TsLean.Oracle.optEnc "b" TsLean.Oracle.encNum x.b')
   })
 
-  it("the one number-literal writer: exact integers (a negative one parenthesised), the model's single frac, the specials", () => {
+  it("the one number-literal writer: exact integers (a negative one parenthesised), a fraction by the value of its double, the specials", () => {
     expect(leanNumLiteral(3)).toBe("(TsLean.JsNum.int 3)")
     expect(leanNumLiteral(-5)).toBe("(TsLean.JsNum.int (-5))")
     expect(leanNumLiteral(-0)).toBe("(TsLean.JsNum.int 0)")
-    expect(leanNumLiteral(0.5)).toBe("TsLean.JsNum.frac")
+    expect(leanNumLiteral(0.5)).toBe("(TsLean.JsNum.frac ⟨false, 0, 0⟩)")
+    expect(leanNumLiteral(-2.25)).toBe("(TsLean.JsNum.frac ⟨true, 4, 1⟩)")
+    expect(leanNumLiteral(0.1)).toBe("(TsLean.JsNum.frac ⟨false, 1801439850948198, 54⟩)")
+    expect(leanNumLiteral(0.1 + 0.2)).not.toBe(leanNumLiteral(0.3))
+    expect(leanNumLiteral(Number("0.1000000000000000055"))).toBe(leanNumLiteral(0.1))
+    expect(leanNumLiteral(5e-324)).toBe("(TsLean.JsNum.frac ⟨false, 0, 1073⟩)")
+    expect(leanNumLiteral(-5e-324)).toBe("(TsLean.JsNum.frac ⟨true, 0, 1073⟩)")
+    expect(leanNumLiteral(2 ** 52 - 0.5)).toBe("(TsLean.JsNum.frac ⟨false, 4503599627370495, 0⟩)")
+    expect(leanNumLiteral(Number("9007199254740993"))).toBe("(TsLean.JsNum.int 9007199254740992)")
+    expect(leanNumLiteral(Number.MAX_VALUE)).toBe(`(TsLean.JsNum.int ${2n ** 1024n - 2n ** 971n})`)
+    expect(leanNumLiteral(1e999)).toBe("TsLean.JsNum.posInf")
     expect(leanNumLiteral(Number.NaN)).toBe("TsLean.JsNum.nan")
     expect(leanNumLiteral(Infinity)).toBe("TsLean.JsNum.posInf")
     expect(leanNumLiteral(-Infinity)).toBe("TsLean.JsNum.negInf")

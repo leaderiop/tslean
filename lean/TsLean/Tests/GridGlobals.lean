@@ -36,7 +36,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) none : JsResult Unit JsNum).run = some (.ok .nan) -- " ", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- " ", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- " ", 16
@@ -50,7 +50,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- " ", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- " ", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[32]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- " ", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[32]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- " ", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[32]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- " ", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", 16
@@ -64,7 +64,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", 16
@@ -78,7 +78,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", 16
@@ -92,7 +92,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "+0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[43, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "00012", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "00012", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "00012", 16
@@ -106,7 +106,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "00012", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "00012", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "00012", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "00012", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 48, 48, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "00012", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", 16
@@ -120,7 +120,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", 16
@@ -134,7 +134,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0.0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0.0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 46, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0.0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12", 16
@@ -148,7 +148,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (-12))) -- "-12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (-12))) -- "-12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (-18))) -- "-12", 16
@@ -162,7 +162,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (-18))) -- "-12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (-12))) -- "-12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (-12))) -- "-12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "+12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "+12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "+12", 16
@@ -176,7 +176,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "+12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "+12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "+12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[43, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", 16
@@ -190,7 +190,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "--12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "--12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 45, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "--12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", 16
@@ -204,7 +204,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "+-12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+-12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[43, 45, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+-12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "  12abc", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "  12abc", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (76476))) -- "  12abc", 16
@@ -218,7 +218,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (76476))) -- "  12abc", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "  12abc", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "  12abc", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "  12abc", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[32, 32, 49, 50, 97, 98, 99]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "  12abc", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12 ", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12 ", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12 ", 16
@@ -232,7 +232,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12 ", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12 ", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12 ", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12 ", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 32]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12 ", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u0009\u000a\u000b\u000c\u000d 12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u0009\u000a\u000b\u000c\u000d 12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u0009\u000a\u000b\u000c\u000d 12", 16
@@ -246,7 +246,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u0009\u000a\u000b\u000c\u000d 12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u0009\u000a\u000b\u000c\u000d 12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u0009\u000a\u000b\u000c\u000d 12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u0009\u000a\u000b\u000c\u000d 12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[9, 10, 11, 12, 13, 32, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u0009\u000a\u000b\u000c\u000d 12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u00a012", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u00a012", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u00a012", 16
@@ -260,7 +260,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u00a012", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u00a012", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u00a012", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u00a012", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[160, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u00a012", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u300012", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u300012", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u300012", 16
@@ -274,7 +274,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u300012", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u300012", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u300012", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u300012", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[12288, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u300012", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\ufeff12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\ufeff12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\ufeff12", 16
@@ -288,7 +288,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\ufeff12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\ufeff12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\ufeff12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ufeff12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[65279, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ufeff12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", 16
@@ -302,7 +302,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u200b12", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u200b12", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[8203, 49, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u200b12", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\u2028", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\u2028", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12\u2028", 16
@@ -316,7 +316,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12\u2028", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\u2028", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\u2028", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12\u2028", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 8232]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12\u2028", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u202912\u2029", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u202912\u2029", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u202912\u2029", 16
@@ -330,7 +330,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "\u202912\u2029", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u202912\u2029", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "\u202912\u2029", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u202912\u2029", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[8233, 49, 50, 8233]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u202912\u2029", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) none : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1f", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0x1f", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1f", 16
@@ -344,7 +344,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1f", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1f", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1f", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x1f", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x1f", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) none : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0X1F", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0X1F", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0X1F", 16
@@ -358,7 +358,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0X1F", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0X1F", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0X1F", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0X1F", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 88, 49, 70]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0X1F", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) none : JsResult Unit JsNum).run = some (.ok (.int (-31))) -- "-0x1f", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "-0x1f", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (-31))) -- "-0x1f", 16
@@ -372,7 +372,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (-31))) -- "-0x1f", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (-31))) -- "-0x1f", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (-31))) -- "-0x1f", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0x1f", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 48, 120, 49, 102]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-0x1f", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "0x", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0x", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "0x", 16
@@ -386,7 +386,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "0x", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "0x", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "0x", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 120]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "0xg", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0xg", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "0xg", 16
@@ -400,7 +400,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "0xg", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "0xg", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "0xg", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0xg", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 103]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0xg", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b101", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b101", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (45313))) -- "0b101", 16
@@ -414,7 +414,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (45313))) -- "0b101", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b101", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b101", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0b101", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0b101", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0B1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0B1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (177))) -- "0B1", 16
@@ -428,7 +428,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (177))) -- "0B1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0B1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0B1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0B1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 66, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0B1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", 16
@@ -442,7 +442,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0o17", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0o17", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 111, 49, 55]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0o17", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", 16
@@ -456,7 +456,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O17", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0O17", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 49, 55]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0O17", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", 16
@@ -470,7 +470,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0O8", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0O8", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 79, 56]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0O8", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e3", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e3", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (483))) -- "1e3", 16
@@ -484,7 +484,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (483))) -- "1e3", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e3", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e3", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e3", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e3", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1E3", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1E3", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (483))) -- "1E3", 16
@@ -498,7 +498,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (483))) -- "1E3", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1E3", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1E3", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1E3", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 69, 51]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1E3", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e", 16
@@ -512,7 +512,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e+", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e+", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e+", 16
@@ -526,7 +526,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e+", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e+", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e+", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e+", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 43]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e+", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-3", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-3", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-3", 16
@@ -540,7 +540,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-3", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-3", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-3", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-3", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-3", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-0", 16
@@ -554,7 +554,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12e1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12e1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (4833))) -- "12e1", 16
@@ -568,7 +568,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (4833))) -- "12e1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12e1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12e1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12e1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 101, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12e1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", 16
@@ -582,7 +582,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.25e1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.25e1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.25e1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", 16
@@ -596,7 +596,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.5e1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.5e1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 53, 101, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.5e1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) none : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", 16
@@ -610,7 +610,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- ".5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) none : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", 16
@@ -624,7 +624,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5.", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "5.", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[53, 46]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "5.", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) none : JsResult Unit JsNum).run = some (.ok .nan) -- ".", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".", 16
@@ -638,7 +638,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- ".", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[46]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- ".", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[46]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[46]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", 16
@@ -652,7 +652,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "-.5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-.5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-.5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", 16
@@ -666,7 +666,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".e1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[46, 101, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ".e1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", 16
@@ -680,7 +680,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) none : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", 16
@@ -694,7 +694,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1.5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-1.5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-1.5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", 16
@@ -708,7 +708,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.2.3", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.2.3", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 50, 46, 51]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.2.3", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) none : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", 16
@@ -722,7 +722,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (4))) -- "4.5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "4.5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[52, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "4.5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", 16
@@ -736,7 +736,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-7", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-7", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-7", 16
@@ -750,7 +750,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-7", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-7", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-7", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-7", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 55]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-7", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", 16
@@ -764,7 +764,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinity", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Infinity", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Infinity", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", 16
@@ -778,7 +778,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinity", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-Infinity", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-Infinity", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", 16
@@ -792,7 +792,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "+Infinity", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+Infinity", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "+Infinity", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", 16
@@ -806,7 +806,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "infinity", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "infinity", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[105, 110, 102, 105, 110, 105, 116, 121]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "infinity", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", 16
@@ -820,7 +820,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "Infinityx", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Infinityx", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Infinityx", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) none : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", 16
@@ -834,7 +834,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- " Infinity ", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- " Infinity ", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[32, 73, 110, 102, 105, 110, 105, 116, 121, 32]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- " Infinity ", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", 16
@@ -848,7 +848,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "-Infinityx", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-Infinityx", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121, 120]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-Infinityx", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", 16
@@ -862,7 +862,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1_000", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1_000", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 95, 48, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1_000", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", 16
@@ -876,7 +876,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "\u0661\u0662", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u0661\u0662", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[1633, 1634]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\u0661\u0662", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", 16
@@ -890,7 +890,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud83d\ude00", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ud83d\ude00", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[55357, 56832]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ud83d\ude00", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", 16
@@ -904,7 +904,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "\ud800", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ud800", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[55296]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "\ud800", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\ud83d\ude00", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\ud83d\ude00", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12\ud83d\ude00", 16
@@ -918,7 +918,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12\ud83d\ude00", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\ud83d\ude00", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12\ud83d\ude00", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12\ud83d\ude00", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 55357, 56832]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12\ud83d\ude00", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", 16
@@ -932,7 +932,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "zz", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "zz", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[122, 122]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "zz", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", 16
@@ -946,7 +946,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[90]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "Z", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[90]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Z", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[90]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "Z", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "abc", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "abc", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (2748))) -- "abc", 16
@@ -960,7 +960,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (2748))) -- "abc", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "abc", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "abc", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "abc", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[97, 98, 99]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "abc", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (10))) -- "10", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (10))) -- "10", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (16))) -- "10", 16
@@ -974,7 +974,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (16))) -- "10", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (10))) -- "10", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (10))) -- "10", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "10", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "10", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (11))) -- "11", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (11))) -- "11", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (17))) -- "11", 16
@@ -988,7 +988,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (17))) -- "11", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (11))) -- "11", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (11))) -- "11", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "11", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "11", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) none : JsResult Unit JsNum).run = some (.ok (.int (777))) -- "777", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (777))) -- "777", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1911))) -- "777", 16
@@ -1002,7 +1002,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1911))) -- "777", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (777))) -- "777", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (777))) -- "777", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "777", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[55, 55, 55]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "777", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "ff", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "ff", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (255))) -- "ff", 16
@@ -1016,7 +1016,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (255))) -- "ff", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "ff", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "ff", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "ff", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[102, 102]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "ff", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (101))) -- "101", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (101))) -- "101", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (257))) -- "101", 16
@@ -1030,7 +1030,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (257))) -- "101", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (101))) -- "101", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (101))) -- "101", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "101", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 48, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "101", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (9007199254740991))) -- "9007199254740991", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (9007199254740991))) -- "9007199254740991", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740991", 16
@@ -1044,7 +1044,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740991", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (9007199254740991))) -- "9007199254740991", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (9007199254740991))) -- "9007199254740991", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740991", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740991", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (-9007199254740991))) -- "-9007199254740991", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (-9007199254740991))) -- "-9007199254740991", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "-9007199254740991", 16
@@ -1058,7 +1058,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "-9007199254740991", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (-9007199254740991))) -- "-9007199254740991", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (-9007199254740991))) -- "-9007199254740991", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-9007199254740991", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-9007199254740991", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", 16
@@ -1072,7 +1072,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740992", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740992", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740992", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", 16
@@ -1086,7 +1086,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740993", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740993", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e21", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e21", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (7713))) -- "1e21", 16
@@ -1100,7 +1100,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (7713))) -- "1e21", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e21", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e21", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e21", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 50, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e21", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", 16
@@ -1114,7 +1114,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "123456789012345678901234567890", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "123456789012345678901234567890", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "123456789012345678901234567890", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e308", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e308", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (123656))) -- "1e308", 16
@@ -1128,7 +1128,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (123656))) -- "1e308", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e308", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e308", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e308", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 51, 48, 56]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e308", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", 16
@@ -1142,7 +1142,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.7976931348623158e308", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.7976931348623158e308", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 56, 101, 51, 48, 56]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.7976931348623158e308", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e400", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e400", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (123904))) -- "1e400", 16
@@ -1156,7 +1156,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (123904))) -- "1e400", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e400", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e400", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e400", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 52, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e400", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1e400", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1e400", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (-123904))) -- "-1e400", 16
@@ -1170,7 +1170,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (-123904))) -- "-1e400", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1e400", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (-1))) -- "-1e400", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-1e400", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[45, 49, 101, 52, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "-1e400", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e1000000000000", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e1000000000000", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "1e1000000000000", 16
@@ -1184,7 +1184,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "1e1000000000000", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e1000000000000", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e1000000000000", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e1000000000000", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e1000000000000", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) none : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", 16
@@ -1198,7 +1198,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .nan) : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .posInf) -- "999999999999...(310 units)", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "999999999999...(310 units)", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "999999999999...(310 units)", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "111111111111...(309 units)", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "111111111111...(309 units)", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "111111111111...(309 units)", 16
@@ -1212,7 +1212,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "111111111111...(309 units)", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "111111111111...(309 units)", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "111111111111...(309 units)", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "111111111111...(309 units)", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "111111111111...(309 units)", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-400", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-400", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-400", 16
@@ -1226,7 +1226,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-400", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-400", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-400", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-400", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-400", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-324", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-324", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-324", 16
@@ -1240,7 +1240,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-324", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-324", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-324", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-324", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-324", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-1000000000000", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-1000000000000", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-1000000000000", 16
@@ -1254,7 +1254,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (30))) -- "1e-1000000000000", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-1000000000000", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-1000000000000", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-1000000000000", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1e-1000000000000", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", 16
@@ -1268,7 +1268,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.30000000000000004", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.30000000000000004", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.30000000000000004", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", 16
@@ -1282,7 +1282,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0.99999999999999999999", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.99999999999999999999", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0.99999999999999999999", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", 16
@@ -1296,7 +1296,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1.0000000000000001", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.0000000000000001", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "1.0000000000000001", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) none : JsResult Unit JsNum).run = some (.ok (.int (2))) -- "2e-324", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (2))) -- "2e-324", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (46))) -- "2e-324", 16
@@ -1310,7 +1310,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (46))) -- "2e-324", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (2))) -- "2e-324", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (2))) -- "2e-324", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "2e-324", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "2e-324", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) none : JsResult Unit JsNum).run = some (.ok (.int (3))) -- "3e-324", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (3))) -- "3e-324", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (62))) -- "3e-324", 16
@@ -1324,7 +1324,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (62))) -- "3e-324", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (3))) -- "3e-324", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (3))) -- "3e-324", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "3e-324", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[51, 101, 45, 51, 50, 52]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "3e-324", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.0", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.0", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12.0", 16
@@ -1338,7 +1338,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12.0", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.0", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.0", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12.0", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12.0", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) none : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.50e1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.50e1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12.50e1", 16
@@ -1352,7 +1352,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (18))) -- "12.50e1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.50e1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (12))) -- "12.50e1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12.50e1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[49, 50, 46, 53, 48, 101, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "12.50e1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) none : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1fz", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0x1fz", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1fz", 16
@@ -1366,7 +1366,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1fz", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1fz", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (31))) -- "0x1fz", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x1fz", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 120, 49, 102, 122]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0x1fz", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b102", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b102", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (45314))) -- "0b102", 16
@@ -1380,7 +1380,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (45314))) -- "0b102", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b102", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0b102", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0b102", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 98, 49, 48, 50]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "0b102", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(309 units)", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(309 units)", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "200000000000...(309 units)", 16
@@ -1394,7 +1394,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "200000000000...(309 units)", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(309 units)", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(309 units)", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "200000000000...(309 units)", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "200000000000...(309 units)", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(311 units)", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(311 units)", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "200000000000...(311 units)", 16
@@ -1408,7 +1408,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .posInf) -- "200000000000...(311 units)", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(311 units)", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "200000000000...(311 units)", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "200000000000...(311 units)", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "200000000000...(311 units)", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) none : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some (.int 10)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some (.int 16)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", 16
@@ -1422,7 +1422,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some .nan) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some .posInf) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740993.5", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740993.5", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 46, 53]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "9007199254740993.5", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) none : JsResult Unit JsNum).run = some (.ok (.int (9))) -- "09azAZ", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok (.int (9))) -- "09azAZ", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok (.int (154))) -- "09azAZ", 16
@@ -1436,7 +1436,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok (.int (154))) -- "09azAZ", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some .nan) : JsResult Unit JsNum).run = some (.ok (.int (9))) -- "09azAZ", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some .posInf) : JsResult Unit JsNum).run = some (.ok (.int (9))) -- "09azAZ", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "09azAZ", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[48, 57, 97, 122, 65, 90]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "09azAZ", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", 16
@@ -1450,7 +1450,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "/1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "/1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[47, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "/1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", 16
@@ -1464,7 +1464,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- ":1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ":1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[58, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- ":1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", 16
@@ -1478,7 +1478,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "`1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "`1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[96, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "`1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", 16
@@ -1492,7 +1492,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "{1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "{1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[123, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "{1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", 16
@@ -1506,7 +1506,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "@1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[64, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "@1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) none : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some (.int 10)) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", 10
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some (.int 16)) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", 16
@@ -1520,7 +1520,7 @@ open TsLean
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some (.int 4294967312)) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", 4294967312
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some .nan) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", NaN
 #guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some .posInf) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1", Infinity
-#guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some .frac) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "[1", 16.5
+#guard (JsNum.parseInt (JsString.ofUnits #[91, 49]) (some (.frac ⟨false, 16, 0⟩)) : JsResult Unit JsNum).run = some (.error (.model .nonIntegral)) -- "[1", 16.5
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 50]) none : JsResult Unit JsNum).run = some (.ok (.int (900719925474099))) -- "900719925474099.2", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 52]) none : JsResult Unit JsNum).run = some (.ok (.int (900719925474099))) -- "900719925474099.4", undefined
 #guard (JsNum.parseInt (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) none : JsResult Unit JsNum).run = some (.ok (.int (2000000000000000))) -- "2000000000000000.3", undefined
@@ -1583,22 +1583,22 @@ open TsLean
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 69, 51]) : JsResult Unit JsNum).run = some (.ok (.int (1000))) -- "1E3"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101]) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 43]) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e+"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1e-3"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 576460752303423, 59⟩)) -- "1e-3"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 48]) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 50, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.int (120))) -- "12e1"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1.25e1"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 12, 0⟩)) -- "1.25e1"
 #guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "0.5e1"
-#guard (JsNum.parseFloat (JsString.ofUnits #[46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- ".5"
+#guard (JsNum.parseFloat (JsString.ofUnits #[46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 0, 0⟩)) -- ".5"
 #guard (JsNum.parseFloat (JsString.ofUnits #[53, 46]) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5."
 #guard (JsNum.parseFloat (JsString.ofUnits #[46]) : JsResult Unit JsNum).run = some (.ok .nan) -- "."
-#guard (JsNum.parseFloat (JsString.ofUnits #[45, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "-.5"
+#guard (JsNum.parseFloat (JsString.ofUnits #[45, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨true, 0, 0⟩)) -- "-.5"
 #guard (JsNum.parseFloat (JsString.ofUnits #[46, 101, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1.5"
-#guard (JsNum.parseFloat (JsString.ofUnits #[45, 49, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "-1.5"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 50, 46, 51]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1.2.3"
-#guard (JsNum.parseFloat (JsString.ofUnits #[52, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "4.5"
-#guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 49]) : JsResult Unit JsNum).run = some (.ok .frac) -- "0.1"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 55]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1e-7"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 1, 0⟩)) -- "1.5"
+#guard (JsNum.parseFloat (JsString.ofUnits #[45, 49, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨true, 1, 0⟩)) -- "-1.5"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 50, 46, 51]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 2702159776422297, 51⟩)) -- "1.2.3"
+#guard (JsNum.parseFloat (JsString.ofUnits #[52, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 4, 0⟩)) -- "4.5"
+#guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 49]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 1801439850948198, 54⟩)) -- "0.1"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 55]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 472236648286964, 72⟩)) -- "1e-7"
 #guard (JsNum.parseFloat (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .posInf) -- "Infinity"
 #guard (JsNum.parseFloat (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .negInf) -- "-Infinity"
 #guard (JsNum.parseFloat (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .posInf) -- "+Infinity"
@@ -1635,7 +1635,7 @@ open TsLean
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-400"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-324"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-1000000000000"
-#guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "0.30000000000000004"
+#guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 675539944105574, 51⟩)) -- "0.30000000000000004"
 #guard (JsNum.parseFloat (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "0.99999999999999999999"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "1.0000000000000001"
 #guard (JsNum.parseFloat (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2e-324"
@@ -1655,11 +1655,11 @@ open TsLean
 #guard (JsNum.parseFloat (JsString.ofUnits #[64, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1"
 #guard (JsNum.parseFloat (JsString.ofUnits #[91, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1"
 #guard (JsNum.parseFloat (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 50]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "900719925474099.2"
-#guard (JsNum.parseFloat (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "900719925474099.4"
+#guard (JsNum.parseFloat (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 3602879701896397, 2⟩)) -- "900719925474099.4"
 #guard (JsNum.parseFloat (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2000000000000000.3"
 #guard (JsNum.parseFloat (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2000000000000000.7"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1000000000000000.3"
-#guard (JsNum.parseFloat (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1000000000000000.7"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 2000000000000000, 1⟩)) -- "1000000000000000.3"
+#guard (JsNum.parseFloat (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 2000000000000001, 1⟩)) -- "1000000000000000.7"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51, 51, 50]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-332"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51, 51, 49]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-331"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 101, 45, 51, 51, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-330"
@@ -1676,7 +1676,7 @@ open TsLean
 #guard (JsNum.parseFloat (JsString.ofUnits #[48, 120, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0x1000000000...(259 units)"
 #guard (JsNum.parseFloat (JsString.ofUnits #[48, 120, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "0xffffffffff...(258 units)"
 #guard (JsNum.parseFloat (JsString.ofUnits #[49, 50, 51, 53, 49, 54, 52, 49, 49, 52, 54, 48, 51, 49, 49, 54, 51, 54, 48, 52, 52, 49, 52, 50, 49, 57, 56, 50, 49, 55, 48, 53, 53, 51, 52, 51, 48, 57, 49, 50, 54, 52, 57, 53, 48, 54, 53, 51, 53, 56, 49, 49, 57, 49, 49, 48, 54, 51, 57, 54, 52, 50, 48, 54, 50, 53, 49, 54, 56, 56, 55, 54, 56, 49, 55, 53, 53, 50, 49, 56, 55, 57, 54, 54, 51, 50, 52, 57, 53, 57, 48, 57, 48, 52, 48, 56, 57, 57, 56, 48, 57, 52, 57, 52, 57, 49, 52, 49, 49, 55, 51, 56, 54, 49, 52, 50, 57, 52, 51, 50, 55, 51, 49, 54, 54, 52, 49, 55, 55, 53, 56, 56, 57, 56, 52, 57, 52, 57, 48, 57, 57, 54, 57, 51, 54, 57, 57, 48, 48, 50, 54, 57, 53, 52, 54, 57, 53, 51, 49, 53, 55, 53, 49, 55, 56, 50, 57, 55, 53, 55, 55, 56, 53, 49, 49, 51, 49, 57, 54, 49, 52, 53, 52, 50, 57, 49, 57, 54, 50, 50, 52, 53, 53, 50, 53, 57, 50, 50, 49, 55, 57, 54, 53, 57, 48, 49, 52, 50, 52, 57, 54, 56, 50, 54, 56, 48, 55, 54, 50, 53, 48, 49, 53, 57, 54, 56, 53, 50, 50, 56, 56, 51, 57, 49, 50, 52, 54, 48, 57, 54, 56, 50, 56, 49, 49, 56, 51, 52, 57, 51, 49, 56, 50, 57, 50, 52, 48, 51, 55, 56, 53, 48, 48, 55, 57, 50, 56, 56, 52, 54, 51, 52, 57, 53, 49, 56, 53, 51, 49, 53, 53, 57, 54, 52, 49, 51, 57, 55, 55, 57, 50, 55, 53, 54, 54, 54, 52, 54, 51, 57, 49, 55, 49, 54, 57, 50, 48, 52, 54, 55, 53, 57, 56, 57, 48, 48, 55, 55, 54, 53, 54, 50, 51, 50, 57, 56, 54, 51, 49, 55, 56, 57, 55, 56, 55, 51, 49, 49, 51, 56, 51, 50, 51, 50, 54, 51, 54, 52, 49, 51, 54, 49, 48, 48, 50, 56, 49, 56, 55, 48, 48, 51, 50, 52, 50, 55, 52, 57, 57, 56, 56, 53, 52, 56, 50, 57, 57, 55, 51, 53, 50, 50, 55, 48, 49, 48, 52, 49, 52, 48, 56, 51, 49, 49, 51, 49, 49, 56, 57, 50, 56, 54, 57, 54, 55, 50, 53, 51, 54, 56, 49, 54, 57, 53, 48, 51, 57, 56, 51, 56, 56, 48, 57, 54, 53, 50, 56, 56, 55, 53, 51, 51, 55, 48, 48, 56, 56, 49, 54, 50, 51, 51, 54, 56, 48, 48, 52, 56, 52, 52, 55, 53, 54, 55, 48, 50, 54, 55, 55, 54, 56, 55, 50, 57, 50, 53, 56, 51, 51, 48, 53, 54, 55, 49, 49, 49, 56, 56, 51, 51, 51, 57, 51, 48, 50, 48, 56, 49, 48, 55, 57, 56, 52, 48, 50, 51, 48, 57, 53, 55, 50, 51, 51, 54, 52, 53, 57, 50, 48, 49, 53, 48, 50, 54, 53, 48, 50, 56, 55, 54, 53, 52, 50, 52, 53, 50, 52, 51, 56, 50, 54, 57, 53, 56, 53, 53, 54, 57, 51, 50, 57, 53, 56, 50, 51, 49, 49, 57, 55, 54, 50, 52, 53, 54, 51, 49, 49, 56, 50, 54, 57, 52, 48, 57, 51, 57, 56, 49, 56, 49, 49, 57, 54, 56, 54, 54, 52, 48, 50, 49, 49, 57, 52, 53, 53, 48, 57, 51, 51, 54, 49, 55, 52, 50, 52, 56, 56, 51, 52, 49, 49, 55, 53, 52, 52, 57, 51, 49, 54, 57, 52, 50, 57, 51, 57, 54, 50, 56, 49, 52, 49, 53, 49, 51, 55, 55, 57, 57, 55, 56, 50, 56, 55, 54, 50, 50, 50, 55, 55, 53, 51, 54, 50, 55, 53, 57, 52, 54, 53, 54, 56, 52, 53, 52, 49, 56, 49, 50, 55, 51, 56, 57, 53, 57, 51, 52, 55, 52, 51, 51, 51, 57, 57, 55, 52, 56, 52, 49, 54, 50, 48, 50, 52, 56, 53, 50, 57, 49, 48, 53, 49, 52, 50, 53, 54, 53, 57, 50, 55, 50, 53, 54, 57, 56, 49, 48, 54, 57, 49, 56, 56, 54, 49, 52, 49, 51, 48, 55, 50, 55, 49, 56, 56, 52, 54, 55, 48, 54, 50, 54, 54, 48, 52, 57, 50, 57, 53, 54, 54, 51, 56, 51, 51, 54, 49, 56, 49, 54, 52, 48, 54, 50, 53, 101, 45, 49, 48, 55, 54]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "123516411460...(759 units)"
-#guard (JsNum.parseFloat (JsString.ofUnits #[52, 57, 52, 48, 54, 53, 54, 52, 53, 56, 52, 49, 50, 52, 54, 53, 52, 52, 49, 55, 54, 53, 54, 56, 55, 57, 50, 56, 54, 56, 50, 50, 49, 51, 55, 50, 51, 54, 53, 48, 53, 57, 56, 48, 50, 54, 49, 52, 51, 50, 52, 55, 54, 52, 52, 50, 53, 53, 56, 53, 54, 56, 50, 53, 48, 48, 54, 55, 53, 53, 48, 55, 50, 55, 48, 50, 48, 56, 55, 53, 49, 56, 54, 53, 50, 57, 57, 56, 51, 54, 51, 54, 49, 54, 51, 53, 57, 57, 50, 51, 55, 57, 55, 57, 54, 53, 54, 52, 54, 57, 53, 52, 52, 53, 55, 49, 55, 55, 51, 48, 57, 50, 54, 54, 53, 54, 55, 49, 48, 51, 53, 53, 57, 51, 57, 55, 57, 54, 51, 57, 56, 55, 55, 52, 55, 57, 54, 48, 49, 48, 55, 56, 49, 56, 55, 56, 49, 50, 54, 51, 48, 48, 55, 49, 51, 49, 57, 48, 51, 49, 49, 52, 48, 52, 53, 50, 55, 56, 52, 53, 56, 49, 55, 49, 54, 55, 56, 52, 56, 57, 56, 50, 49, 48, 51, 54, 56, 56, 55, 49, 56, 54, 51, 54, 48, 53, 54, 57, 57, 56, 55, 51, 48, 55, 50, 51, 48, 53, 48, 48, 48, 54, 51, 56, 55, 52, 48, 57, 49, 53, 51, 53, 54, 52, 57, 56, 52, 51, 56, 55, 51, 49, 50, 52, 55, 51, 51, 57, 55, 50, 55, 51, 49, 54, 57, 54, 49, 53, 49, 52, 48, 48, 51, 49, 55, 49, 53, 51, 56, 53, 51, 57, 56, 48, 55, 52, 49, 50, 54, 50, 51, 56, 53, 54, 53, 53, 57, 49, 49, 55, 49, 48, 50, 54, 54, 53, 56, 53, 53, 54, 54, 56, 54, 55, 54, 56, 49, 56, 55, 48, 51, 57, 53, 54, 48, 51, 49, 48, 54, 50, 52, 57, 51, 49, 57, 52, 53, 50, 55, 49, 53, 57, 49, 52, 57, 50, 52, 53, 53, 51, 50, 57, 51, 48, 53, 52, 53, 54, 53, 52, 52, 52, 48, 49, 49, 50, 55, 52, 56, 48, 49, 50, 57, 55, 48, 57, 57, 57, 57, 53, 52, 49, 57, 51, 49, 57, 56, 57, 52, 48, 57, 48, 56, 48, 52, 49, 54, 53, 54, 51, 51, 50, 52, 53, 50, 52, 55, 53, 55, 49, 52, 55, 56, 54, 57, 48, 49, 52, 55, 50, 54, 55, 56, 48, 49, 53, 57, 51, 53, 53, 50, 51, 56, 54, 49, 49, 53, 53, 48, 49, 51, 52, 56, 48, 51, 53, 50, 54, 52, 57, 51, 52, 55, 50, 48, 49, 57, 51, 55, 57, 48, 50, 54, 56, 49, 48, 55, 49, 48, 55, 52, 57, 49, 55, 48, 51, 51, 51, 50, 50, 50, 54, 56, 52, 52, 55, 53, 51, 51, 51, 53, 55, 50, 48, 56, 51, 50, 52, 51, 49, 57, 51, 54, 48, 57, 50, 51, 56, 50, 56, 57, 51, 52, 53, 56, 51, 54, 56, 48, 54, 48, 49, 48, 54, 48, 49, 49, 53, 48, 54, 49, 54, 57, 56, 48, 57, 55, 53, 51, 48, 55, 56, 51, 52, 50, 50, 55, 55, 51, 49, 56, 51, 50, 57, 50, 52, 55, 57, 48, 52, 57, 56, 50, 53, 50, 52, 55, 51, 48, 55, 55, 54, 51, 55, 53, 57, 50, 55, 50, 52, 55, 56, 55, 52, 54, 53, 54, 48, 56, 52, 55, 55, 56, 50, 48, 51, 55, 51, 52, 52, 54, 57, 54, 57, 57, 53, 51, 51, 54, 52, 55, 48, 49, 55, 57, 55, 50, 54, 55, 55, 55, 49, 55, 53, 56, 53, 49, 50, 53, 54, 54, 48, 53, 53, 49, 49, 57, 57, 49, 51, 49, 53, 48, 52, 56, 57, 49, 49, 48, 49, 52, 53, 49, 48, 51, 55, 56, 54, 50, 55, 51, 56, 49, 54, 55, 50, 53, 48, 57, 53, 53, 56, 51, 55, 51, 56, 57, 55, 51, 51, 53, 57, 56, 57, 57, 51, 54, 54, 52, 56, 48, 57, 57, 52, 49, 49, 54, 52, 50, 48, 53, 55, 48, 50, 54, 51, 55, 48, 57, 48, 50, 55, 57, 50, 52, 50, 55, 54, 55, 53, 52, 52, 53, 54, 53, 50, 50, 57, 48, 56, 55, 53, 51, 56, 54, 56, 50, 53, 48, 54, 52, 49, 57, 55, 49, 56, 50, 54, 53, 53, 51, 51, 52, 52, 55, 50, 54, 53, 54, 50, 53, 101, 45, 49, 48, 55, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "494065645841...(757 units)"
+#guard (JsNum.parseFloat (JsString.ofUnits #[52, 57, 52, 48, 54, 53, 54, 52, 53, 56, 52, 49, 50, 52, 54, 53, 52, 52, 49, 55, 54, 53, 54, 56, 55, 57, 50, 56, 54, 56, 50, 50, 49, 51, 55, 50, 51, 54, 53, 48, 53, 57, 56, 48, 50, 54, 49, 52, 51, 50, 52, 55, 54, 52, 52, 50, 53, 53, 56, 53, 54, 56, 50, 53, 48, 48, 54, 55, 53, 53, 48, 55, 50, 55, 48, 50, 48, 56, 55, 53, 49, 56, 54, 53, 50, 57, 57, 56, 51, 54, 51, 54, 49, 54, 51, 53, 57, 57, 50, 51, 55, 57, 55, 57, 54, 53, 54, 52, 54, 57, 53, 52, 52, 53, 55, 49, 55, 55, 51, 48, 57, 50, 54, 54, 53, 54, 55, 49, 48, 51, 53, 53, 57, 51, 57, 55, 57, 54, 51, 57, 56, 55, 55, 52, 55, 57, 54, 48, 49, 48, 55, 56, 49, 56, 55, 56, 49, 50, 54, 51, 48, 48, 55, 49, 51, 49, 57, 48, 51, 49, 49, 52, 48, 52, 53, 50, 55, 56, 52, 53, 56, 49, 55, 49, 54, 55, 56, 52, 56, 57, 56, 50, 49, 48, 51, 54, 56, 56, 55, 49, 56, 54, 51, 54, 48, 53, 54, 57, 57, 56, 55, 51, 48, 55, 50, 51, 48, 53, 48, 48, 48, 54, 51, 56, 55, 52, 48, 57, 49, 53, 51, 53, 54, 52, 57, 56, 52, 51, 56, 55, 51, 49, 50, 52, 55, 51, 51, 57, 55, 50, 55, 51, 49, 54, 57, 54, 49, 53, 49, 52, 48, 48, 51, 49, 55, 49, 53, 51, 56, 53, 51, 57, 56, 48, 55, 52, 49, 50, 54, 50, 51, 56, 53, 54, 53, 53, 57, 49, 49, 55, 49, 48, 50, 54, 54, 53, 56, 53, 53, 54, 54, 56, 54, 55, 54, 56, 49, 56, 55, 48, 51, 57, 53, 54, 48, 51, 49, 48, 54, 50, 52, 57, 51, 49, 57, 52, 53, 50, 55, 49, 53, 57, 49, 52, 57, 50, 52, 53, 53, 51, 50, 57, 51, 48, 53, 52, 53, 54, 53, 52, 52, 52, 48, 49, 49, 50, 55, 52, 56, 48, 49, 50, 57, 55, 48, 57, 57, 57, 57, 53, 52, 49, 57, 51, 49, 57, 56, 57, 52, 48, 57, 48, 56, 48, 52, 49, 54, 53, 54, 51, 51, 50, 52, 53, 50, 52, 55, 53, 55, 49, 52, 55, 56, 54, 57, 48, 49, 52, 55, 50, 54, 55, 56, 48, 49, 53, 57, 51, 53, 53, 50, 51, 56, 54, 49, 49, 53, 53, 48, 49, 51, 52, 56, 48, 51, 53, 50, 54, 52, 57, 51, 52, 55, 50, 48, 49, 57, 51, 55, 57, 48, 50, 54, 56, 49, 48, 55, 49, 48, 55, 52, 57, 49, 55, 48, 51, 51, 51, 50, 50, 50, 54, 56, 52, 52, 55, 53, 51, 51, 51, 53, 55, 50, 48, 56, 51, 50, 52, 51, 49, 57, 51, 54, 48, 57, 50, 51, 56, 50, 56, 57, 51, 52, 53, 56, 51, 54, 56, 48, 54, 48, 49, 48, 54, 48, 49, 49, 53, 48, 54, 49, 54, 57, 56, 48, 57, 55, 53, 51, 48, 55, 56, 51, 52, 50, 50, 55, 55, 51, 49, 56, 51, 50, 57, 50, 52, 55, 57, 48, 52, 57, 56, 50, 53, 50, 52, 55, 51, 48, 55, 55, 54, 51, 55, 53, 57, 50, 55, 50, 52, 55, 56, 55, 52, 54, 53, 54, 48, 56, 52, 55, 55, 56, 50, 48, 51, 55, 51, 52, 52, 54, 57, 54, 57, 57, 53, 51, 51, 54, 52, 55, 48, 49, 55, 57, 55, 50, 54, 55, 55, 55, 49, 55, 53, 56, 53, 49, 50, 53, 54, 54, 48, 53, 53, 49, 49, 57, 57, 49, 51, 49, 53, 48, 52, 56, 57, 49, 49, 48, 49, 52, 53, 49, 48, 51, 55, 56, 54, 50, 55, 51, 56, 49, 54, 55, 50, 53, 48, 57, 53, 53, 56, 51, 55, 51, 56, 57, 55, 51, 51, 53, 57, 56, 57, 57, 51, 54, 54, 52, 56, 48, 57, 57, 52, 49, 49, 54, 52, 50, 48, 53, 55, 48, 50, 54, 51, 55, 48, 57, 48, 50, 55, 57, 50, 52, 50, 55, 54, 55, 53, 52, 52, 53, 54, 53, 50, 50, 57, 48, 56, 55, 53, 51, 56, 54, 56, 50, 53, 48, 54, 52, 49, 57, 55, 49, 56, 50, 54, 53, 53, 51, 51, 52, 52, 55, 50, 54, 53, 54, 50, 53, 101, 45, 49, 48, 55, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 0, 1073⟩)) -- "494065645841...(757 units)"
 #guard (JsNum.parseFloat (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49, 46, 53]) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740991.5"
 #guard (JsNum.parseFloat (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 48, 46, 53]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "9007199254740990.5"
 -- Number(s), StringToNumber — ECMA-262 §7.1.4.1.1
@@ -1716,22 +1716,22 @@ open TsLean
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 69, 51]) : JsResult Unit JsNum).run = some (.ok (.int (1000))) -- "1E3"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101]) : JsResult Unit JsNum).run = some (.ok .nan) -- "1e"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 43]) : JsResult Unit JsNum).run = some (.ok .nan) -- "1e+"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1e-3"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 576460752303423, 59⟩)) -- "1e-3"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 48]) : JsResult Unit JsNum).run = some (.ok (.int (1))) -- "1e-0"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 50, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.int (120))) -- "12e1"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1.25e1"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 50, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 12, 0⟩)) -- "1.25e1"
 #guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 53, 101, 49]) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "0.5e1"
-#guard (JsNum.ofJsString (JsString.ofUnits #[46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- ".5"
+#guard (JsNum.ofJsString (JsString.ofUnits #[46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 0, 0⟩)) -- ".5"
 #guard (JsNum.ofJsString (JsString.ofUnits #[53, 46]) : JsResult Unit JsNum).run = some (.ok (.int (5))) -- "5."
 #guard (JsNum.ofJsString (JsString.ofUnits #[46]) : JsResult Unit JsNum).run = some (.ok .nan) -- "."
-#guard (JsNum.ofJsString (JsString.ofUnits #[45, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "-.5"
+#guard (JsNum.ofJsString (JsString.ofUnits #[45, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨true, 0, 0⟩)) -- "-.5"
 #guard (JsNum.ofJsString (JsString.ofUnits #[46, 101, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- ".e1"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1.5"
-#guard (JsNum.ofJsString (JsString.ofUnits #[45, 49, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "-1.5"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 1, 0⟩)) -- "1.5"
+#guard (JsNum.ofJsString (JsString.ofUnits #[45, 49, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨true, 1, 0⟩)) -- "-1.5"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 50, 46, 51]) : JsResult Unit JsNum).run = some (.ok .nan) -- "1.2.3"
-#guard (JsNum.ofJsString (JsString.ofUnits #[52, 46, 53]) : JsResult Unit JsNum).run = some (.ok .frac) -- "4.5"
-#guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 49]) : JsResult Unit JsNum).run = some (.ok .frac) -- "0.1"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 55]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1e-7"
+#guard (JsNum.ofJsString (JsString.ofUnits #[52, 46, 53]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 4, 0⟩)) -- "4.5"
+#guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 49]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 1801439850948198, 54⟩)) -- "0.1"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 55]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 472236648286964, 72⟩)) -- "1e-7"
 #guard (JsNum.ofJsString (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .posInf) -- "Infinity"
 #guard (JsNum.ofJsString (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .negInf) -- "-Infinity"
 #guard (JsNum.ofJsString (JsString.ofUnits #[43, 73, 110, 102, 105, 110, 105, 116, 121]) : JsResult Unit JsNum).run = some (.ok .posInf) -- "+Infinity"
@@ -1768,7 +1768,7 @@ open TsLean
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 52, 48, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-400"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51, 50, 52]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-324"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-1000000000000"
-#guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "0.30000000000000004"
+#guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 51, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 675539944105574, 51⟩)) -- "0.30000000000000004"
 #guard (JsNum.ofJsString (JsString.ofUnits #[48, 46, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "0.99999999999999999999"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 46, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 49]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "1.0000000000000001"
 #guard (JsNum.ofJsString (JsString.ofUnits #[50, 101, 45, 51, 50, 52]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2e-324"
@@ -1788,11 +1788,11 @@ open TsLean
 #guard (JsNum.ofJsString (JsString.ofUnits #[64, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- "@1"
 #guard (JsNum.ofJsString (JsString.ofUnits #[91, 49]) : JsResult Unit JsNum).run = some (.ok .nan) -- "[1"
 #guard (JsNum.ofJsString (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 50]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "900719925474099.2"
-#guard (JsNum.ofJsString (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "900719925474099.4"
+#guard (JsNum.ofJsString (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 46, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 3602879701896397, 2⟩)) -- "900719925474099.4"
 #guard (JsNum.ofJsString (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2000000000000000.3"
 #guard (JsNum.ofJsString (JsString.ofUnits #[50, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "2000000000000000.7"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1000000000000000.3"
-#guard (JsNum.ofJsString (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.ok .frac) -- "1000000000000000.7"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 51]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 2000000000000000, 1⟩)) -- "1000000000000000.3"
+#guard (JsNum.ofJsString (JsString.ofUnits #[49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 55]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 2000000000000001, 1⟩)) -- "1000000000000000.7"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51, 51, 50]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-332"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51, 51, 49]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-331"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 101, 45, 51, 51, 48]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "1e-330"
@@ -1809,7 +1809,7 @@ open TsLean
 #guard (JsNum.ofJsString (JsString.ofUnits #[48, 120, 49, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48]) : JsResult Unit JsNum).run = some (.ok .posInf) -- "0x1000000000...(259 units)"
 #guard (JsNum.ofJsString (JsString.ofUnits #[48, 120, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102, 102]) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "0xffffffffff...(258 units)"
 #guard (JsNum.ofJsString (JsString.ofUnits #[49, 50, 51, 53, 49, 54, 52, 49, 49, 52, 54, 48, 51, 49, 49, 54, 51, 54, 48, 52, 52, 49, 52, 50, 49, 57, 56, 50, 49, 55, 48, 53, 53, 51, 52, 51, 48, 57, 49, 50, 54, 52, 57, 53, 48, 54, 53, 51, 53, 56, 49, 49, 57, 49, 49, 48, 54, 51, 57, 54, 52, 50, 48, 54, 50, 53, 49, 54, 56, 56, 55, 54, 56, 49, 55, 53, 53, 50, 49, 56, 55, 57, 54, 54, 51, 50, 52, 57, 53, 57, 48, 57, 48, 52, 48, 56, 57, 57, 56, 48, 57, 52, 57, 52, 57, 49, 52, 49, 49, 55, 51, 56, 54, 49, 52, 50, 57, 52, 51, 50, 55, 51, 49, 54, 54, 52, 49, 55, 55, 53, 56, 56, 57, 56, 52, 57, 52, 57, 48, 57, 57, 54, 57, 51, 54, 57, 57, 48, 48, 50, 54, 57, 53, 52, 54, 57, 53, 51, 49, 53, 55, 53, 49, 55, 56, 50, 57, 55, 53, 55, 55, 56, 53, 49, 49, 51, 49, 57, 54, 49, 52, 53, 52, 50, 57, 49, 57, 54, 50, 50, 52, 53, 53, 50, 53, 57, 50, 50, 49, 55, 57, 54, 53, 57, 48, 49, 52, 50, 52, 57, 54, 56, 50, 54, 56, 48, 55, 54, 50, 53, 48, 49, 53, 57, 54, 56, 53, 50, 50, 56, 56, 51, 57, 49, 50, 52, 54, 48, 57, 54, 56, 50, 56, 49, 49, 56, 51, 52, 57, 51, 49, 56, 50, 57, 50, 52, 48, 51, 55, 56, 53, 48, 48, 55, 57, 50, 56, 56, 52, 54, 51, 52, 57, 53, 49, 56, 53, 51, 49, 53, 53, 57, 54, 52, 49, 51, 57, 55, 55, 57, 50, 55, 53, 54, 54, 54, 52, 54, 51, 57, 49, 55, 49, 54, 57, 50, 48, 52, 54, 55, 53, 57, 56, 57, 48, 48, 55, 55, 54, 53, 54, 50, 51, 50, 57, 56, 54, 51, 49, 55, 56, 57, 55, 56, 55, 51, 49, 49, 51, 56, 51, 50, 51, 50, 54, 51, 54, 52, 49, 51, 54, 49, 48, 48, 50, 56, 49, 56, 55, 48, 48, 51, 50, 52, 50, 55, 52, 57, 57, 56, 56, 53, 52, 56, 50, 57, 57, 55, 51, 53, 50, 50, 55, 48, 49, 48, 52, 49, 52, 48, 56, 51, 49, 49, 51, 49, 49, 56, 57, 50, 56, 54, 57, 54, 55, 50, 53, 51, 54, 56, 49, 54, 57, 53, 48, 51, 57, 56, 51, 56, 56, 48, 57, 54, 53, 50, 56, 56, 55, 53, 51, 51, 55, 48, 48, 56, 56, 49, 54, 50, 51, 51, 54, 56, 48, 48, 52, 56, 52, 52, 55, 53, 54, 55, 48, 50, 54, 55, 55, 54, 56, 55, 50, 57, 50, 53, 56, 51, 51, 48, 53, 54, 55, 49, 49, 49, 56, 56, 51, 51, 51, 57, 51, 48, 50, 48, 56, 49, 48, 55, 57, 56, 52, 48, 50, 51, 48, 57, 53, 55, 50, 51, 51, 54, 52, 53, 57, 50, 48, 49, 53, 48, 50, 54, 53, 48, 50, 56, 55, 54, 53, 52, 50, 52, 53, 50, 52, 51, 56, 50, 54, 57, 53, 56, 53, 53, 54, 57, 51, 50, 57, 53, 56, 50, 51, 49, 49, 57, 55, 54, 50, 52, 53, 54, 51, 49, 49, 56, 50, 54, 57, 52, 48, 57, 51, 57, 56, 49, 56, 49, 49, 57, 54, 56, 54, 54, 52, 48, 50, 49, 49, 57, 52, 53, 53, 48, 57, 51, 51, 54, 49, 55, 52, 50, 52, 56, 56, 51, 52, 49, 49, 55, 53, 52, 52, 57, 51, 49, 54, 57, 52, 50, 57, 51, 57, 54, 50, 56, 49, 52, 49, 53, 49, 51, 55, 55, 57, 57, 55, 56, 50, 56, 55, 54, 50, 50, 50, 55, 55, 53, 51, 54, 50, 55, 53, 57, 52, 54, 53, 54, 56, 52, 53, 52, 49, 56, 49, 50, 55, 51, 56, 57, 53, 57, 51, 52, 55, 52, 51, 51, 51, 57, 57, 55, 52, 56, 52, 49, 54, 50, 48, 50, 52, 56, 53, 50, 57, 49, 48, 53, 49, 52, 50, 53, 54, 53, 57, 50, 55, 50, 53, 54, 57, 56, 49, 48, 54, 57, 49, 56, 56, 54, 49, 52, 49, 51, 48, 55, 50, 55, 49, 56, 56, 52, 54, 55, 48, 54, 50, 54, 54, 48, 52, 57, 50, 57, 53, 54, 54, 51, 56, 51, 51, 54, 49, 56, 49, 54, 52, 48, 54, 50, 53, 101, 45, 49, 48, 55, 54]) : JsResult Unit JsNum).run = some (.ok (.int (0))) -- "123516411460...(759 units)"
-#guard (JsNum.ofJsString (JsString.ofUnits #[52, 57, 52, 48, 54, 53, 54, 52, 53, 56, 52, 49, 50, 52, 54, 53, 52, 52, 49, 55, 54, 53, 54, 56, 55, 57, 50, 56, 54, 56, 50, 50, 49, 51, 55, 50, 51, 54, 53, 48, 53, 57, 56, 48, 50, 54, 49, 52, 51, 50, 52, 55, 54, 52, 52, 50, 53, 53, 56, 53, 54, 56, 50, 53, 48, 48, 54, 55, 53, 53, 48, 55, 50, 55, 48, 50, 48, 56, 55, 53, 49, 56, 54, 53, 50, 57, 57, 56, 51, 54, 51, 54, 49, 54, 51, 53, 57, 57, 50, 51, 55, 57, 55, 57, 54, 53, 54, 52, 54, 57, 53, 52, 52, 53, 55, 49, 55, 55, 51, 48, 57, 50, 54, 54, 53, 54, 55, 49, 48, 51, 53, 53, 57, 51, 57, 55, 57, 54, 51, 57, 56, 55, 55, 52, 55, 57, 54, 48, 49, 48, 55, 56, 49, 56, 55, 56, 49, 50, 54, 51, 48, 48, 55, 49, 51, 49, 57, 48, 51, 49, 49, 52, 48, 52, 53, 50, 55, 56, 52, 53, 56, 49, 55, 49, 54, 55, 56, 52, 56, 57, 56, 50, 49, 48, 51, 54, 56, 56, 55, 49, 56, 54, 51, 54, 48, 53, 54, 57, 57, 56, 55, 51, 48, 55, 50, 51, 48, 53, 48, 48, 48, 54, 51, 56, 55, 52, 48, 57, 49, 53, 51, 53, 54, 52, 57, 56, 52, 51, 56, 55, 51, 49, 50, 52, 55, 51, 51, 57, 55, 50, 55, 51, 49, 54, 57, 54, 49, 53, 49, 52, 48, 48, 51, 49, 55, 49, 53, 51, 56, 53, 51, 57, 56, 48, 55, 52, 49, 50, 54, 50, 51, 56, 53, 54, 53, 53, 57, 49, 49, 55, 49, 48, 50, 54, 54, 53, 56, 53, 53, 54, 54, 56, 54, 55, 54, 56, 49, 56, 55, 48, 51, 57, 53, 54, 48, 51, 49, 48, 54, 50, 52, 57, 51, 49, 57, 52, 53, 50, 55, 49, 53, 57, 49, 52, 57, 50, 52, 53, 53, 51, 50, 57, 51, 48, 53, 52, 53, 54, 53, 52, 52, 52, 48, 49, 49, 50, 55, 52, 56, 48, 49, 50, 57, 55, 48, 57, 57, 57, 57, 53, 52, 49, 57, 51, 49, 57, 56, 57, 52, 48, 57, 48, 56, 48, 52, 49, 54, 53, 54, 51, 51, 50, 52, 53, 50, 52, 55, 53, 55, 49, 52, 55, 56, 54, 57, 48, 49, 52, 55, 50, 54, 55, 56, 48, 49, 53, 57, 51, 53, 53, 50, 51, 56, 54, 49, 49, 53, 53, 48, 49, 51, 52, 56, 48, 51, 53, 50, 54, 52, 57, 51, 52, 55, 50, 48, 49, 57, 51, 55, 57, 48, 50, 54, 56, 49, 48, 55, 49, 48, 55, 52, 57, 49, 55, 48, 51, 51, 51, 50, 50, 50, 54, 56, 52, 52, 55, 53, 51, 51, 51, 53, 55, 50, 48, 56, 51, 50, 52, 51, 49, 57, 51, 54, 48, 57, 50, 51, 56, 50, 56, 57, 51, 52, 53, 56, 51, 54, 56, 48, 54, 48, 49, 48, 54, 48, 49, 49, 53, 48, 54, 49, 54, 57, 56, 48, 57, 55, 53, 51, 48, 55, 56, 51, 52, 50, 50, 55, 55, 51, 49, 56, 51, 50, 57, 50, 52, 55, 57, 48, 52, 57, 56, 50, 53, 50, 52, 55, 51, 48, 55, 55, 54, 51, 55, 53, 57, 50, 55, 50, 52, 55, 56, 55, 52, 54, 53, 54, 48, 56, 52, 55, 55, 56, 50, 48, 51, 55, 51, 52, 52, 54, 57, 54, 57, 57, 53, 51, 51, 54, 52, 55, 48, 49, 55, 57, 55, 50, 54, 55, 55, 55, 49, 55, 53, 56, 53, 49, 50, 53, 54, 54, 48, 53, 53, 49, 49, 57, 57, 49, 51, 49, 53, 48, 52, 56, 57, 49, 49, 48, 49, 52, 53, 49, 48, 51, 55, 56, 54, 50, 55, 51, 56, 49, 54, 55, 50, 53, 48, 57, 53, 53, 56, 51, 55, 51, 56, 57, 55, 51, 51, 53, 57, 56, 57, 57, 51, 54, 54, 52, 56, 48, 57, 57, 52, 49, 49, 54, 52, 50, 48, 53, 55, 48, 50, 54, 51, 55, 48, 57, 48, 50, 55, 57, 50, 52, 50, 55, 54, 55, 53, 52, 52, 53, 54, 53, 50, 50, 57, 48, 56, 55, 53, 51, 56, 54, 56, 50, 53, 48, 54, 52, 49, 57, 55, 49, 56, 50, 54, 53, 53, 51, 51, 52, 52, 55, 50, 54, 53, 54, 50, 53, 101, 45, 49, 48, 55, 52]) : JsResult Unit JsNum).run = some (.ok .frac) -- "494065645841...(757 units)"
+#guard (JsNum.ofJsString (JsString.ofUnits #[52, 57, 52, 48, 54, 53, 54, 52, 53, 56, 52, 49, 50, 52, 54, 53, 52, 52, 49, 55, 54, 53, 54, 56, 55, 57, 50, 56, 54, 56, 50, 50, 49, 51, 55, 50, 51, 54, 53, 48, 53, 57, 56, 48, 50, 54, 49, 52, 51, 50, 52, 55, 54, 52, 52, 50, 53, 53, 56, 53, 54, 56, 50, 53, 48, 48, 54, 55, 53, 53, 48, 55, 50, 55, 48, 50, 48, 56, 55, 53, 49, 56, 54, 53, 50, 57, 57, 56, 51, 54, 51, 54, 49, 54, 51, 53, 57, 57, 50, 51, 55, 57, 55, 57, 54, 53, 54, 52, 54, 57, 53, 52, 52, 53, 55, 49, 55, 55, 51, 48, 57, 50, 54, 54, 53, 54, 55, 49, 48, 51, 53, 53, 57, 51, 57, 55, 57, 54, 51, 57, 56, 55, 55, 52, 55, 57, 54, 48, 49, 48, 55, 56, 49, 56, 55, 56, 49, 50, 54, 51, 48, 48, 55, 49, 51, 49, 57, 48, 51, 49, 49, 52, 48, 52, 53, 50, 55, 56, 52, 53, 56, 49, 55, 49, 54, 55, 56, 52, 56, 57, 56, 50, 49, 48, 51, 54, 56, 56, 55, 49, 56, 54, 51, 54, 48, 53, 54, 57, 57, 56, 55, 51, 48, 55, 50, 51, 48, 53, 48, 48, 48, 54, 51, 56, 55, 52, 48, 57, 49, 53, 51, 53, 54, 52, 57, 56, 52, 51, 56, 55, 51, 49, 50, 52, 55, 51, 51, 57, 55, 50, 55, 51, 49, 54, 57, 54, 49, 53, 49, 52, 48, 48, 51, 49, 55, 49, 53, 51, 56, 53, 51, 57, 56, 48, 55, 52, 49, 50, 54, 50, 51, 56, 53, 54, 53, 53, 57, 49, 49, 55, 49, 48, 50, 54, 54, 53, 56, 53, 53, 54, 54, 56, 54, 55, 54, 56, 49, 56, 55, 48, 51, 57, 53, 54, 48, 51, 49, 48, 54, 50, 52, 57, 51, 49, 57, 52, 53, 50, 55, 49, 53, 57, 49, 52, 57, 50, 52, 53, 53, 51, 50, 57, 51, 48, 53, 52, 53, 54, 53, 52, 52, 52, 48, 49, 49, 50, 55, 52, 56, 48, 49, 50, 57, 55, 48, 57, 57, 57, 57, 53, 52, 49, 57, 51, 49, 57, 56, 57, 52, 48, 57, 48, 56, 48, 52, 49, 54, 53, 54, 51, 51, 50, 52, 53, 50, 52, 55, 53, 55, 49, 52, 55, 56, 54, 57, 48, 49, 52, 55, 50, 54, 55, 56, 48, 49, 53, 57, 51, 53, 53, 50, 51, 56, 54, 49, 49, 53, 53, 48, 49, 51, 52, 56, 48, 51, 53, 50, 54, 52, 57, 51, 52, 55, 50, 48, 49, 57, 51, 55, 57, 48, 50, 54, 56, 49, 48, 55, 49, 48, 55, 52, 57, 49, 55, 48, 51, 51, 51, 50, 50, 50, 54, 56, 52, 52, 55, 53, 51, 51, 51, 53, 55, 50, 48, 56, 51, 50, 52, 51, 49, 57, 51, 54, 48, 57, 50, 51, 56, 50, 56, 57, 51, 52, 53, 56, 51, 54, 56, 48, 54, 48, 49, 48, 54, 48, 49, 49, 53, 48, 54, 49, 54, 57, 56, 48, 57, 55, 53, 51, 48, 55, 56, 51, 52, 50, 50, 55, 55, 51, 49, 56, 51, 50, 57, 50, 52, 55, 57, 48, 52, 57, 56, 50, 53, 50, 52, 55, 51, 48, 55, 55, 54, 51, 55, 53, 57, 50, 55, 50, 52, 55, 56, 55, 52, 54, 53, 54, 48, 56, 52, 55, 55, 56, 50, 48, 51, 55, 51, 52, 52, 54, 57, 54, 57, 57, 53, 51, 51, 54, 52, 55, 48, 49, 55, 57, 55, 50, 54, 55, 55, 55, 49, 55, 53, 56, 53, 49, 50, 53, 54, 54, 48, 53, 53, 49, 49, 57, 57, 49, 51, 49, 53, 48, 52, 56, 57, 49, 49, 48, 49, 52, 53, 49, 48, 51, 55, 56, 54, 50, 55, 51, 56, 49, 54, 55, 50, 53, 48, 57, 53, 53, 56, 51, 55, 51, 56, 57, 55, 51, 51, 53, 57, 56, 57, 57, 51, 54, 54, 52, 56, 48, 57, 57, 52, 49, 49, 54, 52, 50, 48, 53, 55, 48, 50, 54, 51, 55, 48, 57, 48, 50, 55, 57, 50, 52, 50, 55, 54, 55, 53, 52, 52, 53, 54, 53, 50, 50, 57, 48, 56, 55, 53, 51, 56, 54, 56, 50, 53, 48, 54, 52, 49, 57, 55, 49, 56, 50, 54, 53, 53, 51, 51, 52, 52, 55, 50, 54, 53, 54, 50, 53, 101, 45, 49, 48, 55, 52]) : JsResult Unit JsNum).run = some (.ok (.frac ⟨false, 0, 1073⟩)) -- "494065645841...(757 units)"
 #guard (JsNum.ofJsString (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49, 46, 53]) : JsResult Unit JsNum).run = some (.error (.model .unsafeNumber)) -- "9007199254740991.5"
 #guard (JsNum.ofJsString (JsString.ofUnits #[57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 48, 46, 53]) : JsResult Unit JsNum).run = some (.error (.model .unsupported)) -- "9007199254740990.5"
 -- Boolean(s), ToBoolean of a string — ECMA-262 §7.1.2
@@ -1930,8 +1930,8 @@ open TsLean
 #guard (JsString.ofNum (.int (-9007199254740991)) : JsResult Unit JsString).run = some (.ok (JsString.ofUnits #[45, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 49])) -- -9007199254740991
 #guard (JsString.ofNum (.int (9007199254740992)) : JsResult Unit JsString).run = some (.error (.model .unsafeNumber)) -- 9007199254740992
 #guard (JsString.ofNum (.int (1000000000000000000000)) : JsResult Unit JsString).run = some (.error (.model .unsafeNumber)) -- 1e+21
-#guard (JsString.ofNum .frac : JsResult Unit JsString).run = some (.error (.model .nonIntegral)) -- 1.5
-#guard (JsString.ofNum .frac : JsResult Unit JsString).run = some (.error (.model .nonIntegral)) -- -0.25
+#guard (JsString.ofNum (.frac ⟨false, 1, 0⟩) : JsResult Unit JsString).run = some (.error (.model .nonIntegral)) -- 1.5
+#guard (JsString.ofNum (.frac ⟨true, 0, 1⟩) : JsResult Unit JsString).run = some (.error (.model .nonIntegral)) -- -0.25
 #guard (JsString.ofNum .nan : JsResult Unit JsString).run = some (.ok (JsString.ofUnits #[78, 97, 78])) -- NaN
 #guard (JsString.ofNum .posInf : JsResult Unit JsString).run = some (.ok (JsString.ofUnits #[73, 110, 102, 105, 110, 105, 116, 121])) -- Infinity
 #guard (JsString.ofNum .negInf : JsResult Unit JsString).run = some (.ok (JsString.ofUnits #[45, 73, 110, 102, 105, 110, 105, 116, 121])) -- -Infinity
@@ -1963,12 +1963,12 @@ open TsLean
 #guard JsNum.toBool (.int (1000000000000000000000)) = true -- 1e+21
 #guard JsNum.isNaN (.int (1000000000000000000000)) = false -- 1e+21
 #guard JsNum.isFinite (.int (1000000000000000000000)) = true -- 1e+21
-#guard JsNum.toBool .frac = true -- 1.5
-#guard JsNum.isNaN .frac = false -- 1.5
-#guard JsNum.isFinite .frac = true -- 1.5
-#guard JsNum.toBool .frac = true -- -0.25
-#guard JsNum.isNaN .frac = false -- -0.25
-#guard JsNum.isFinite .frac = true -- -0.25
+#guard JsNum.toBool (.frac ⟨false, 1, 0⟩) = true -- 1.5
+#guard JsNum.isNaN (.frac ⟨false, 1, 0⟩) = false -- 1.5
+#guard JsNum.isFinite (.frac ⟨false, 1, 0⟩) = true -- 1.5
+#guard JsNum.toBool (.frac ⟨true, 0, 1⟩) = true -- -0.25
+#guard JsNum.isNaN (.frac ⟨true, 0, 1⟩) = false -- -0.25
+#guard JsNum.isFinite (.frac ⟨true, 0, 1⟩) = true -- -0.25
 #guard JsNum.toBool .nan = false -- NaN
 #guard JsNum.isNaN .nan = true -- NaN
 #guard JsNum.isFinite .nan = false -- NaN

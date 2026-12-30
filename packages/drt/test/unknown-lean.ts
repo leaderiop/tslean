@@ -2,10 +2,11 @@
  * translator's fixture probe (`packages/translate/test/unknown-inspection.test.ts`).
  *
  * The carrier's constructors are chosen exactly as `lean/TsLean/Value.lean` documents them: `null` and `undefined` apart,
- * a number by its `JsNum` class (an integer, `-0` as `int 0`, a fraction erased to `frac`, NaN, the infinities), a string
+ * a number by its `JsNum` class (an integer, `-0` as `int 0`, a fraction by its value, NaN, the infinities), a string
  * by its UTF-16 code units (a lone surrogate is exact), an Array exotic object as `arr`, an object whose prototype is
  * `Object.prototype` as `obj` with its own enumerable string keys in Node's [[OwnPropertyKeys]] order, and every other
  * value as `other` of its `typeof` tag (a `Date`, a `Map`, a class instance: `object`). */
+import { fractionParts } from "@ts-lean/tsir"
 
 export function leanNum(v: number): string {
   // Else `null` and `undefined` were a fraction.
@@ -13,7 +14,10 @@ export function leanNum(v: number): string {
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
   if (v === Number.POSITIVE_INFINITY) return "TsLean.JsNum.posInf"
   if (v === Number.NEGATIVE_INFINITY) return "TsLean.JsNum.negInf"
-  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
+  if (!Number.isInteger(v)) {
+    const { negative, half, scale } = fractionParts(v)
+    return `(TsLean.JsNum.frac ⟨${negative}, ${half}, ${scale}⟩)`
+  }
   const digits = BigInt(v).toString()
   return `(TsLean.JsNum.int ${digits.startsWith("-") ? `(${digits})` : digits})`
 }

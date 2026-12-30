@@ -97,11 +97,8 @@ const NAME_PART = /[\p{L}\p{N}_.'!?]/u
 /** A numeric literal as a `JsNum` term (lean/TsLean/Num.lean): an integral
  * value is `JsNum.int n` (decimal digits, so `1e21` is not printed as
  * `1e+21`); `NaN` / `±Infinity` are the constants `nan` / `posInf` / `negInf`;
- * any other (finite, non-integral) value is `JsNum.frac`, the model's
- * deliberately value-erased finite non-integer (operations that would need its
- * digits fail `nonIntegral` instead of computing a wrong number). `frac` is a
- * nullary constructor, so it is a complete term; it is parenthesised like the
- * other constructors so it is a valid application argument. */
+ * any other (finite, non-integral) value is `JsNum.frac` with the value of its
+ * double (arithmetic and order on it still fail `nonIntegral`). */
 export const numLit = (value: number): LeanDoc => raw(leanNumLiteral(value))
 
 /** Indent every line of a (possibly multi-line) string block by `n` spaces. */

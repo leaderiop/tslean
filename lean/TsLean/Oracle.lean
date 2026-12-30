@@ -67,22 +67,21 @@ def malformed {α : Type} (expected : String) (v : TslValue) : Except DecodeErro
 
 /-! ## Scalar carriers -/
 
-/-- `JsNum` → captured number (EL-COMP-009 §2). A Lean `frac` has no
-magnitude; it encodes as `{"frac":""}`. -/
+/-- `JsNum` → captured number (EL-COMP-009 §2). A `frac` keeps
+its value. -/
 def encNum : JsNum → TslValue
   | .int i => .int i
-  | .frac => .frac
+  | .frac v => .frac v
   | .nan => .nan
   | .posInf => .posInf
   | .negInf => .negInf
 
 /-- Captured number → `JsNum`. `-0` folds to `int 0` (EL-COMP-006 §2); a
-fraction keeps no magnitude (EL-COMP-006 §1) — the model only ever answers
-from `frac` what holds for every finite non-integer. -/
+fraction keeps its value (EL-COMP-006 §1). -/
 def decNum : Dec JsNum
   | .int i => .ok (.int i)
   | .negZero => .ok (.int 0)
-  | .frac => .ok .frac
+  | .frac v => .ok (.frac v)
   | .nan => .ok .nan
   | .posInf => .ok .posInf
   | .negInf => .ok .negInf
@@ -201,7 +200,7 @@ inductive KeyKind where
   /-- An enum (`Enum_*`) or string literal key type: its members. -/
   | strIn (members : List String)
   /-- A number literal key type: the literal's model image. A fractional
-  literal admits every `frac` (the model has one `frac`), as `decLitNum`. -/
+  literal admits its own value, as `decLitNum`. -/
   | numIn (members : List JsNum)
   /-- A boolean literal key type. -/
   | boolIn (members : List Bool)
@@ -230,7 +229,7 @@ def checkDistinct (kind : KeyKind) (keys : List JsKey) : Except DecodeError Unit
         if !keyAdmits kind k then .error (.malformed s!"a key of kind {repr kind}, got {repr k}")
         for other in rest do
           match k, other with
-          | .num .frac, .num .frac => .error (.outside "nonIntegral")
+          | .num (.frac _), .num (.frac _) => .error (.outside "nonIntegral")
           | _, _ =>
             if k.sameValueZero other then .error (.malformed s!"distinct keys, got {repr k} twice")
         go rest
@@ -490,11 +489,11 @@ def textDigest (h : UInt32) (text : JsString) : UInt32 :=
   text.units.foldl (fun h unit => mix h unit.toUInt32) (mix h text.units.size.toUInt32)
 
 /-- The number of `v` after what gave `h` (T-P6-610): the same arithmetic as `digest` of `packages/drt/src/handed.ts`. It keeps apart
-what the model does: not two fractions, the zeros, or a field that is absent and one that holds `undefined`. -/
+what the model does: not the zeros, or a field that is absent and one that holds `undefined`. -/
 partial def digest (h : UInt32) : TslValue → UInt32
   | .int digits => textDigest (mix h 1) (JsString.ofString (toString digits))
   | .negZero => textDigest (mix h 1) (JsString.ofString "0")
-  | .frac => mix h 2
+  | .frac f => textDigest (mix h 2) (JsString.ofString (TslValue.fractionText f))
   | .nan => mix h 3
   | .posInf => mix h 4
   | .negInf => mix h 5

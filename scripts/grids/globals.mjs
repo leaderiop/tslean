@@ -11,6 +11,8 @@
 // Strings are encoded through their UTF-16 code units (`charCodeAt`), so lone surrogates, non-BMP characters and
 // every white-space code unit are first-class grid values.
 
+import { fractionLiteral } from "../lib/fraction-literal.mjs"
+
 const check = (condition, message) => {
   if (!condition) throw new Error(`grid consistency: ${message}`)
 }
@@ -143,7 +145,7 @@ const RADIXES = [
   { js: 4294967312, lean: "(some (.int 4294967312))" },
   { js: NaN, lean: "(some .nan)" },
   { js: Infinity, lean: "(some .posInf)" },
-  { js: 16.5, lean: "(some .frac)" },
+  { js: 16.5, lean: `(some (${fractionLiteral(16.5)}))` },
 ]
 
 const NUMBERS = [0, -0, 1, -7, 255, 2 ** 53 - 1, -(2 ** 53 - 1), 2 ** 53, 1e21, 1.5, -0.25, NaN, Infinity, -Infinity]
@@ -161,7 +163,7 @@ function lit(v) {
     case "nan": return ".nan"
     case "posInf": return ".posInf"
     case "negInf": return ".negInf"
-    case "frac": return ".frac"
+    case "frac": return `(${fractionLiteral(v)})`
     case "int": return `(.int (${BigInt(v)}))`
   }
 }
@@ -207,7 +209,7 @@ export function generate() {
       const v = radix.js === undefined ? parseInt(s) : parseInt(s, radix.js)
       let expected
       if (radix.js !== undefined && Number.isFinite(radix.js) && !Number.isInteger(radix.js)) {
-        // ToInt32 truncates a fractional radix; the model erases its value and fails.
+        // ToInt32 truncates a fractional radix; the model does not and fails.
         check(Number.isFinite(radix.js) && !Number.isInteger(radix.js), `radix ${radix.js} should be fractional`)
         expected = fail("nonIntegral")
       } else if (PARSE_INT_UNSAFE.has(s) && decimalRadix(radix.js)) {

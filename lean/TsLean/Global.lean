@@ -86,7 +86,7 @@ def ofDecimal (neg : Bool) (mant : Nat) (exp : Int) : JsResult ε JsNum :=
     else if overflowBound * d ≤ mant then pure inf
     else if mant * pow2_1076 ≤ d then pure (.int 0)
     else if mant * pow2_1074 < d then failModel .unsupported
-    else if mant < Nat.min rem (d - rem) * 2 ^ 52 then pure .frac
+    else if mant < Nat.min rem (d - rem) * 2 ^ 52 then pure (ofRatio neg mant d)
     else if (MAX_SAFE.toNat) * d < mant then failModel .unsafeNumber
     else failModel .unsupported
 

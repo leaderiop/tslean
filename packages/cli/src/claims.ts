@@ -466,8 +466,11 @@ export const MODEL_FAULT_BOUNDARY = "model-fault"
 /** T-P6-593: with `model-fault`, a statement that can be true of the model because it stopped, and false of Node (`run (f x) ≠ some (.ok 1)`). */
 export const STOP_UNSEEN_BOUNDARY = "stop-unseen"
 
+/** T-P6-680: the statement compares values that can hold a zero, and the model has one zero for 0 and -0. It does not fail a verdict. */
+export const ZEROS_BOUNDARY = "zeros"
+
 /** Each has its words on the screen (theorem-words.ts). */
-export type TheoremBoundary = typeof MODEL_FAULT_BOUNDARY | typeof STOP_UNSEEN_BOUNDARY | typeof FIDELITY_REFUTED_BOUNDARY | typeof NOT_COMPARED_BOUNDARY
+export type TheoremBoundary = typeof MODEL_FAULT_BOUNDARY | typeof STOP_UNSEEN_BOUNDARY | typeof FIDELITY_REFUTED_BOUNDARY | typeof NOT_COMPARED_BOUNDARY | typeof ZEROS_BOUNDARY
 
 /** The declarations of `functions` that no comparison with Node reached: not compared themselves, and called by no compared one.
  * `deps`: what each declaration calls. A comparison that ran a declaration of a module that changed since (`isStale`), itself or
@@ -1717,7 +1720,7 @@ const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(Object.keys(BOUNDARY_WORDS
 
 /** F3: a theorem's trust lists are bound to what the document records. `about` names declarations of the document,
  * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
- * `model-fault` / `fidelity-refuted` / `not-compared` / `stop-unseen` only (`model-fault` iff a declaration the theorem reaches has a
+ * `model-fault` / `fidelity-refuted` / `not-compared` / `stop-unseen` / `zeros` only (`model-fault` iff a declaration the theorem reaches has a
  * modelFault; `stop-unseen` only with it, and what verify read of the statement is not in the document),
  * `assumed` is the union of the assumptions of the declarations it reaches, `c:callers` where one of them is a constant
  * that a wrong value could change, plus theorem-scoped

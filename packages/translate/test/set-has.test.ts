@@ -10,7 +10,7 @@ const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-22: `Set.prototype.has` (also on `ReadonlySet`) is a `libCall` onto
- * `TsLean.JsSet.has` (`hasM` over numbers: two erased `frac` keys cannot be told
+ * `TsLean.JsSet.has` (`hasM` over numbers: two `frac` keys cannot be told
  * apart), the argument wrapped in the key the element type names. An element
  * type without a key row (an object) keeps the opaque external. The expected
  * values are what Node prints for the same fixture. */
@@ -35,7 +35,7 @@ const GUARDS = `
 #guard (hasNum (ε := Empty) (nums [n 1]) .nan).run = some (.ok false)
 #guard (hasNum (ε := Empty) (nums [.posInf]) .posInf).run = some (.ok true)
 -- Two fractional keys cannot be told apart in the model: the call fails instead of answering.
-#guard (hasNum (ε := Empty) (nums [.frac]) .frac).run = some (.error (.model .nonIntegral))
+#guard (hasNum (ε := Empty) (nums [(.frac .oneHalf)]) (.frac .oneHalf)).run = some (.error (.model .nonIntegral))
 #guard (hasBool (ε := Empty) (bools [true]) true).run = some (.ok true)
 #guard (hasBool (ε := Empty) (bools [true]) false).run = some (.ok false)
 #guard (hasBool (ε := Empty) (bools []) false).run = some (.ok false)

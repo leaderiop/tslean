@@ -13,7 +13,7 @@ const recorded = recordings(import.meta.url)
 
 /** T-P2-41: `&&`/`||`/`!` and the tests of `if`, `? :` and `while` on
  * numbers, strings and optional numbers use JavaScript `ToBoolean` (a number
- * is falsy exactly at `0`, `-0` and `NaN`; the value-erased `frac` is a finite
+ * is falsy exactly at `0`, `-0` and `NaN`; the `frac` is a finite
  * non-integer, so truthy), keep `a || b` / `a && b` value-returning, and
  * evaluate the right operand only on the path that reaches it; a string
  * concatenation converts a number (literal or not), a boolean and `undefined`
@@ -47,7 +47,7 @@ const grid = (fn: string, slots: "bp" | "pb" | "pp"): readonly Row[] =>
 const OPTION_BOOL_ROWS: readonly Row[] = [
   ...grid("orIf", "bp"), ...grid("orVal", "bp"), ...grid("orCoal", "bp"),
   ...grid("optOrBool", "pb"), ...grid("optOrOpt", "pp"), ...grid("optAndBool", "pb"), ...grid("optAndOpt", "pp"),
-  // Evaluation order: the right operand faults the model (`x + 0.5` is the value-erased `frac`) only where it runs.
+  // Evaluation order: the right operand faults the model (`x + 0.5` is the `frac`) only where it runs.
   { fn: "shortOr", args: [true, 1] }, { fn: "shortOr", args: [false, 1], leanError: true },
   // T-FLOW-32: `c && p`, the falsy `c` converted to the optional result at its flow site; `p` runs only when `c`.
   ...grid("andIf", "bp"), ...grid("andVal", "bp"), ...grid("andCoal", "bp"),

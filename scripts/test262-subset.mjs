@@ -55,7 +55,7 @@ const PAIRS_FILE = path.join("fixtures", "test262", "pairs.json")
 //
 // A parameter is `num` (a JsNum) or `str` (a JsString); `optional` parameters are `Option` in the model (an absent or
 // `undefined` argument is `none`; these methods test `is undefined`, not the argument count). `frac: true` admits a
-// non-integral number (encoded as the abstract `.frac`): only the Number predicates, whose result does not depend on
+// non-integral number (every one is encoded as 0.5): only the Number predicates, whose result does not depend on
 // the fraction's value.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -99,7 +99,7 @@ export const FILTERS = {
     "the receiver is not a string (or an unmodified String wrapper) / a dense, plain array: `this`-coercion tests (TypeError on null/undefined `this`, array-likes, generic objects) are irrelevant to typed TS",
   coercion:
     "an argument outside the parameter's type (booleans, null, objects, symbols, a string where a number is expected, `undefined` for a required parameter, a RegExp separator): implicit coercion, irrelevant to typed TS",
-  fraction: "a non-integral number argument or element: JsNum abstracts fractions (`frac` carries no value), so the model cannot be asked",
+  fraction: "a non-integral number argument or element: JsNum does no arithmetic on fractions, so the model cannot be asked",
   "not-modeled": "an argument the model's signature does not take (Array includes/indexOf `fromIndex`, concat of several or non-array values, a sort comparator, extra arguments)",
   "element-type": "an array element type with no model form (join/includes/indexOf over non-numbers, mixed or nested arrays)",
   "signed-zero": "the expected value contains -0: JsNum.int 0 carries no sign",
@@ -586,7 +586,7 @@ namespace T262
 def rStr (s : JsString) : String := "s:" ++ ",".intercalate (s.units.toList.map (fun u => toString u.toNat))
 def rNum : JsNum → String
   | .int i => s!"n:{i}"
-  | .frac => "n:frac"
+  | .frac _ => "n:frac"
   | .nan => "n:NaN"
   | .posInf => "n:Infinity"
   | .negInf => "n:-Infinity"
@@ -620,7 +620,7 @@ partial def parseV (t : String) : Option V :=
     | "NaN" => some (.n .nan)
     | "Infinity" => some (.n .posInf)
     | "-Infinity" => some (.n .negInf)
-    | "frac" => some (.n .frac)
+    | "frac" => some (.n (.frac .oneHalf))
     | _ => body.toInt?.map (fun i => .n (.int i))
   else if t.startsWith "a" then
     if body.isEmpty then some (.a []) else ((body.splitOn ";").mapM parseV).map .a

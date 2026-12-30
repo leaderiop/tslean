@@ -14,7 +14,7 @@ import { numberTerm as N } from "./support/value-printer.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P2-138: `Map#get` / `ReadonlyMap#get` is the library form `Map.get`: `TsLean.JsMap.get` over string and boolean keys,
- * the fallible `getM` over number keys (two erased `frac` keys cannot be told apart, T-P1-21), the key wrapped in the
+ * the fallible `getM` over number keys (two `frac` keys are not compared, T-P1-21), the key wrapped in the
  * `JsKey` the map's key type names. A stored `undefined` and an absent key are one JavaScript value: joined. Values that
  * may be `null` keep the opaque external. The expected values are what Node computes, by running the fixture. */
 
@@ -105,8 +105,8 @@ describe("Map#get is a library row (T-P2-138)", () => {
     expect([...tally]).toEqual([["b", 3], ["a", 1]])
     guards.push(ok(`tally [${words.map(S).join(", ")}]`, M(strKey, N)(tally)).replace("JsResult Empty", "JsResult TslValue"))
     // Two fractional keys cannot be told apart in the model: the call fails instead of answering; a hit before one does not.
-    guards.push(`#guard (match (getNum ⟨[(.num .frac, ${S("half")})]⟩ .frac : JsResult Empty _).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
-    guards.push(ok(`getNum ⟨[(.num .frac, ${S("half")})]⟩ ${N(1)}`, "none"))
+    guards.push(`#guard (match (getNum ⟨[(.num (.frac .oneHalf), ${S("half")})]⟩ (.frac .oneHalf) : JsResult Empty _).run with | some (.error (.model .nonIntegral)) => true | _ => false)`)
+    guards.push(ok(`getNum ⟨[(.num (.frac .oneHalf), ${S("half")})]⟩ ${N(1)}`, "none"))
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

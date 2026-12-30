@@ -51,14 +51,14 @@ private def record : Unknown := .obj [(s "0", .num (.int 3)), (s "10", .num (.in
 #guard Unknown.sameValueZero (.other .object) (.other .object) == none
 #guard (Unknown.includes (ε := Unit) [.other .function] (.other .function)).run = some (.error (.model .unsupported))
 #guard Unknown.sameValueZero (.other .object) (.other .bigint) == some false
--- two fractions are one `frac` on the carrier: [0.5].includes(0.25) === false and [0.5].includes(0.5) === true in Node,
--- so SameValueZero of two fractions is undecided and `includes` fails the model, never `true` for 0.25
-#guard Unknown.sameValueZero (.num .frac) (.num .frac) == none
-#guard (Unknown.includes (ε := Unit) [.num .frac] (.num .frac)).run = some (.error (.model .unsupported))
+-- [0.5].includes(0.25) === false and [0.5].includes(0.5) === true in Node,
+-- SameValueZero of two fractions is not decided by the model and `includes` fails the model, never `true` for 0.25
+#guard Unknown.sameValueZero (.num (.frac .oneHalf)) (.num (.frac .oneHalf)) == none
+#guard (Unknown.includes (ε := Unit) [.num (.frac .oneHalf)] (.num (.frac .oneHalf))).run = some (.error (.model .unsupported))
 -- an integer never equals a fraction: [0.5].includes(1) === false, [1].includes(0.5) === false
-#guard Unknown.sameValueZero (.num (.int 1)) (.num .frac) == some false
-#guard (Unknown.includes (ε := Unit) [.num .frac] (.num (.int 1))).run = some (.ok false)
-#guard (Unknown.includes (ε := Unit) [.num (.int 1)] (.num .frac)).run = some (.ok false)
+#guard Unknown.sameValueZero (.num (.int 1)) (.num (.frac .oneHalf)) == some false
+#guard (Unknown.includes (ε := Unit) [.num (.frac .oneHalf)] (.num (.int 1))).run = some (.ok false)
+#guard (Unknown.includes (ε := Unit) [.num (.int 1)] (.num (.frac .oneHalf))).run = some (.ok false)
 -- the narrowed reads: `v === null` / `v === undefined` hold exactly when their extractor succeeds
 #guard Unknown.asNull .null == some () && Unknown.asNull .undef == none && Unknown.asNull (.obj []) == none
 #guard Unknown.asUndef .undef == some () && Unknown.asUndef .null == none && Unknown.asUndef (.bool false) == none

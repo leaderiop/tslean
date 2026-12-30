@@ -2,16 +2,16 @@ import { Fail, fail } from "./stops.ts"
 
 /** The numeric model (lean/TsLean/Num.lean, EL-COMP-006). */
 
-/** A modelled `number`: `int` is an integral value (not restricted to safe integers), `frac` any finite non-integral value
- * with its value erased, `nan`, `pinf`, `ninf`. Both zeros are `int 0`. */
+/** A modelled `number`: `int` is an integral value (not restricted to safe integers), `frac` any finite non-integral value,
+ * which arithmetic and order refuse, `nan`, `pinf`, `ninf`. Both zeros are `int 0`. */
 export type Num =
   | { readonly k: "int"; readonly v: bigint }
-  | { readonly k: "frac" }
+  | { readonly k: "frac"; readonly v: number }
   | { readonly k: "nan" }
   | { readonly k: "pinf" }
   | { readonly k: "ninf" }
 
-export const FRAC: Num = { k: "frac" }
+export const frac = (v: number): Num => ({ k: "frac", v })
 export const NAN: Num = { k: "nan" }
 export const PINF: Num = { k: "pinf" }
 export const NINF: Num = { k: "ninf" }
@@ -24,7 +24,7 @@ export function numberOf(value: number): Num {
   if (Number.isNaN(value)) return NAN
   if (value === Infinity) return PINF
   if (value === -Infinity) return NINF
-  if (!Number.isInteger(value)) return FRAC
+  if (!Number.isInteger(value)) return frac(value)
   return int(BigInt(value))
 }
 
@@ -38,7 +38,7 @@ export const showNum = (n: Num): string => {
   }
 }
 
-export const flip = (a: Num): Num => (a.k === "int" ? int(-a.v) : a.k === "frac" ? FRAC : a.k === "nan" ? NAN : a.k === "pinf" ? NINF : PINF)
+export const flip = (a: Num): Num => (a.k === "int" ? int(-a.v) : a.k === "frac" ? frac(-a.v) : a.k === "nan" ? NAN : a.k === "pinf" ? NINF : PINF)
 
 export function add(a: Num, b: Num): Num {
   if (a.k === "nan" || b.k === "nan") return NAN
@@ -97,7 +97,7 @@ export function div(a: Num, b: Num): Num {
   const j = (b as { v: bigint }).v
   if (!safeInt(i) || !safeInt(j)) return fail("unsafeNumber", what)
   if (j === 0n) return i === 0n ? NAN : fail("signOfZero", what)
-  return i % j === 0n ? int(i / j) : FRAC
+  return i % j === 0n ? int(i / j) : frac(Number(i) / Number(j))
 }
 
 export function floorDiv(a: Num, b: Num): Num {
@@ -132,7 +132,7 @@ export function mod(a: Num, b: Num): Num {
 }
 
 /** `a ** b`: `JsNum.pow` (Num.lean, T-P0-62), the exact special-value steps of Number::exponentiate and the exact safe
- * powers; a fraction or an erased value fails `nonIntegral`, a folded zero's sign `signOfZero`, an unsafe power `unsupported`. */
+ * powers; a fraction fails `nonIntegral`, a folded zero's sign `signOfZero`, an unsafe power `unsupported`. */
 export function pow(a: Num, b: Num): Num {
   const what = `\`${showNum(a)} ** ${showNum(b)}\``
   if (b.k === "nan") return NAN
@@ -225,7 +225,7 @@ export function sign(a: Num): Num {
 export function abs(a: Num): Num {
   switch (a.k) {
     case "int": return a.v >= 0n ? a : int(-a.v)
-    case "frac": return FRAC
+    case "frac": return frac(Math.abs(a.v))
     case "nan": return NAN
     default: return PINF
   }

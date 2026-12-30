@@ -253,6 +253,23 @@ never by position, `⟨n, []⟩`. The order of the fields in the generated code 
 Where two fields have the same type, a record built by position would still check, and
 the theorem would be about another record.
 
+Until December 2026 every fraction was one value, `JsNum.frac`. Now it
+carries the number: `JsNum.frac f`, and 0.1 and 0.2 are two values. That
+changes a proof that names it:
+
+| Before | Now |
+|---|---|
+| `x = .frac` for "x is a fraction" | `x.isFraction = true` |
+| `x = .frac` for one fraction, such as 0.5 | `x = .frac .oneHalf`, or the literal as the generated Lean writes it |
+| the case `\| frac =>` | `\| frac _ =>` |
+| `x ≠ .frac` for a number that is an integer | `JsNum.ne_frac` |
+| `(.int a).div (.int b) = … .frac` | `JsNum.div_int_frac` |
+
+A theorem that no longer holds was false in Node, as `0.1 = 0.2` was. The
+library still does no arithmetic on fractions. It has one zero for 0 and -0:
+`verify` names each theorem whose statement compares values that can hold a
+zero.
+
 ## 5. When code is outside the subset
 
 A declaration that ts-lean does not support is refused with a `TSL-E` code

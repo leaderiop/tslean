@@ -39,7 +39,7 @@ exact, and an operation is correctly rounded, so a result inside that range
 is the exact one: the two agree. A NaN or infinite argument makes the result NaN
 (every `Make*` operation checks finiteness first, and `ToNumber` of a Number
 runs no code); a finite non-integral argument fails `nonIntegral`, because
-`ToIntegerOrInfinity` truncates a value the JsNum domain has erased.
+`ToIntegerOrInfinity` truncates it, which the model does not do.
 
 **`MakeDay` range.** `MakeDay` returns NaN when the day "is not possible
 because some argument is out of range" (§21.4.1.28 step 7): the bound is the
@@ -277,11 +277,11 @@ def cellOfInt (t : Int) : Cell := ⟨timeClip t, timeClip_valid t⟩
 
 /-- `TimeClip(ToNumber(t))` of a Number (§21.4.1.31): NaN when not finite;
 a finite non-integral Number fails `nonIntegral` (ToIntegerOrInfinity
-truncates a value the JsNum domain has erased, and so does the magnitude test). -/
+truncates it, which the model does not do, and so does the magnitude test). -/
 def clipNum (t : JsNum) : JsResult ε Cell :=
   match t with
   | .int i => pure (cellOfInt i)
-  | .frac => failModel .nonIntegral
+  | .frac _ => failModel .nonIntegral
   | _ => pure nanCell
 
 /-- `new Date(t)` of a Number (§21.4.2.1 step 4.b-c). -/

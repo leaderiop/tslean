@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { typeTable } from "../src/decls.ts"
 import type { TsirType, TsirTypeDecl } from "../src/schema.ts"
-import { fromJson, isCanonical, toJson, TslValueError, valueCodec } from "../src/value.ts"
+import { fractionParts, fractionText, fromJson, isCanonical, toJson, TslValueError, valueCodec } from "../src/value.ts"
 import type { TslValue } from "../src/value.ts"
 import { REJECTS } from "./value-cases.ts"
 
@@ -22,12 +22,18 @@ const STRINGS: fc.Arbitrary<string> = fc.oneof(
 
 const INTS: fc.Arbitrary<string> = fc.bigInt({ min: -(2n ** 80n), max: 2n ** 80n }).map((n) => n.toString())
 
+/** Every double but an integer, NaN and the infinities: 64 random bits, and numbers near 1. */
+const FRACTIONS: fc.Arbitrary<number> = fc.oneof(
+  fc.bigInt({ min: 0n, max: 2n ** 64n - 1n }).map((bits) => new Float64Array(new BigUint64Array([bits]).buffer)[0]!),
+  fc.double({ min: -1e6, max: 1e6, noNaN: true }),
+).filter((x) => Number.isFinite(x) && !Number.isInteger(x))
+
 /** A value with no `ref`/`shared`; `maxRef > 0` also allows `{ref: i}`, i < maxRef. */
 const valueArb = (maxRef: number): fc.Arbitrary<TslValue> => {
   const leaf: fc.Arbitrary<TslValue>[] = [
     INTS.map((digits): TslValue => ({ k: "int", digits })),
     fc.constant<TslValue>({ k: "negZero" }),
-    fc.string({ maxLength: 8 }).map((decimal): TslValue => ({ k: "frac", decimal })),
+    FRACTIONS.map((x): TslValue => ({ k: "frac", decimal: String(x) })),
     fc.constant<TslValue>({ k: "nan" }),
     fc.constant<TslValue>({ k: "posInf" }),
     fc.constant<TslValue>({ k: "negInf" }),
@@ -352,5 +358,32 @@ describe("P3: the typed codec round-trips every inhabitant", () => {
       { numRuns: P3_RUNS },
     )
     expect(seen).toEqual({ alias: true, optUnion: true, recursive: true, mapKey: true, setKey: true, tupleRecord: true, absent: true })
+  })
+})
+
+/** The value of a double by its bits (IEEE 754-2019 §3.4), as `[numerator, power]` for `numerator / 2 ^ power`. */
+const byBits = (x: number): readonly [bigint, bigint] => {
+  const bits = new BigUint64Array(new Float64Array([x]).buffer)[0]!
+  const [exponent, mantissa] = [(bits >> 52n) & 2047n, bits & (2n ** 52n - 1n)]
+  return exponent === 0n ? [mantissa, 1074n] : [mantissa + 2n ** 52n, 1075n - exponent]
+}
+
+describe("the value of a fraction (EL-COMP-006 §1, T-P6-680)", () => {
+  it("is an odd number over a power of two, and exactly what the bits of the double say", () => {
+    fc.assert(fc.property(FRACTIONS, (x) => {
+      const { negative, half, scale } = fractionParts(x)
+      const [numerator, power] = byBits(x)
+      expect(negative).toBe(x < 0)
+      expect((2n * half + 1n) * 2n ** power).toBe(numerator * 2n ** BigInt(scale + 1))
+    }), { numRuns: RUNS })
+  })
+  it("two doubles have one form exactly when they are one, and the text of the form is read as the same double", () => {
+    fc.assert(fc.property(FRACTIONS, FRACTIONS, (x, y) => {
+      expect(fractionText(x) === fractionText(y)).toBe(x === y)
+      expect(Number(fractionText(x))).toBe(x)
+    }), { numRuns: RUNS })
+  })
+  it.each([0, -0, 1, 2 ** 52, NaN, Infinity, -Infinity])("%s has no such form", (x) => {
+    expect(() => fractionParts(x)).toThrow("is no fraction")
   })
 })

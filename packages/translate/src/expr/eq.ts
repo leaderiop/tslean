@@ -106,8 +106,7 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
     return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
   }
   // Strict equality with a NUMBER payload on an `option` side. Lean `==` on
-  // `Option JsNum` is structural: `some NaN == some NaN` is `true` (and two
-  // different erased `frac` payloads are equal), while JS `NaN === NaN` is
+  // `Option JsNum` is structural: `some NaN == some NaN` is `true` while JS `NaN === NaN` is
   // `false` (ECMA-262 §7.2.14). Present/present therefore goes through
   // `JsNum.strictEq` (the `num` relation, fallible on `frac`), absent/absent is
   // equal, mixed is unequal; a plain-number side is a present value (T-P0-35).

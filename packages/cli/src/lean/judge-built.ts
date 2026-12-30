@@ -2,6 +2,6 @@
  * its bytes, so another name is another hash. Written by `node scripts/gen-judge.mjs`. */
 export const JUDGE_BUILT = {
   lean: "leanprover/lean4:4.34.0",
-  text: "8c0938c42e1c764fa77db222bf6609e23cba6f94e89fc3cebb499c3087ff0ca1",
-  olean: "e0758d2718a582169de323492d375747f17b063849334419a4ba79d60bde45de",
+  text: "536f21674208253f1fc9bfbd601078825adb8776d02eec022ddaf8bab8c8476d",
+  olean: "33b603ba7d958c1b786f30cfbdf47a0083fea929dc22af993a2aca6510ad6b09",
 }

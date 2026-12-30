@@ -39,7 +39,7 @@ export interface RebindingCall {
 export type RebindingRow = (call: RebindingCall) => FacadeEmission
 
 /** A map's or a set's keyed update: the key wrapped in the `JsKey` its key type names, the fallible `…M` variant over
- * number keys (two erased `frac` keys cannot be told apart, T-P1-21), as `Set.has` and `Map.new:entries` do. */
+ * number keys (the model does not compare two `frac` keys, T-P1-21), as `Set.has` and `Map.new:entries` do. */
 const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow => (call) => {
   const key = call.type.k === "map" ? setKey(call.type.key) : call.type.k === "set" ? setKey(call.type.elem) : "TsLean.JsKey.str"
   const numeric = key === "TsLean.JsKey.num"
@@ -78,7 +78,7 @@ type TakenRows = { readonly [O in keyof BuilderMembers as Taking<BuilderMembers[
  * - `pop()` removes the last element (§23.1.3.22), `shift()` the first (§23.1.3.27), and an empty array stays empty;
  * - `splice(start, deleteCount, …items)` replaces the clamped run by the items (§23.1.3.31, T-P2-139):
  *   `TsLean.Array.splice` (`lean/TsLean/Array.lean`) clamps `start` and `deleteCount` like Node, and fails `nonIntegral`
- *   on a fractional one the model erased, so the update is fallible; an omitted `deleteCount` deletes to the end
+ *   on a fractional one, so the update is fallible; an omitted `deleteCount` deletes to the end
  *   (`posInf`, step 9). The front end admits only a `number` `start` and `deleteCount` (`rebindableArgs`);
  * - `Map#set(k, v)` / `delete(k)` / `clear()` (§24.1.3) and `Set#add(v)` / `delete(v)` / `clear()` (§24.2.4) are the
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new

@@ -170,7 +170,7 @@ theorem explainCompare_eq {ε : Type} (c : Record_Compare) (s : String)
 
 /-- E1 witness: the erased-`frac` bound leaves the model. -/
 theorem explainCompare_frac_faults {ε : Type} (op : JsString) :
-    (explainCompare { bound := .frac, op := op } : JsResult ε (List JsString)) = failModel .nonIntegral := rfl
+    (explainCompare { bound := .frac .oneHalf, op := op } : JsResult ε (List JsString)) = failModel .nonIntegral := rfl
 
 /-- E1 witness: an unsafe integer bound (`2^53`) leaves the model (JS would print
 the rounded double). -/

@@ -105,7 +105,7 @@ theorem add_unsafe_exact :
 comparison to its model failure `nonIntegral` (`JsNum.failModel_spec`), never
 to a value. -/
 theorem lt_frac_fails :
-    ⦃⌜True⌝⦄ (JsNum.lt .frac (.int 0) : JsResult Empty Bool)
+    ⦃⌜True⌝⦄ (JsNum.lt (.frac .oneHalf) (.int 0) : JsResult Empty Bool)
     ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .nonIntegral⌝, fun _ => ⌜False⌝⟩⦄ := by
   tsl_vcgen
 
@@ -118,7 +118,7 @@ theorem finish_sees_lets (k : Int) :
 
 /-- The division leaf specs state every `int` row with no premise: an exact
 quotient (`div`, `floorDiv` rounding down, `truncDiv` toward zero), a `frac`
-quotient, and `0 / 0 = NaN`. `7 / 2` is `frac`; `Math.floor(-7 / 2) = -4`;
+quotient, and `0 / 0 = NaN`. `7 / 2` is the fraction 3.5; `Math.floor(-7 / 2) = -4`;
 `Math.trunc(-7 / 2) = -3`. -/
 theorem div_int_specs :
     ⦃⌜True⌝⦄ (do
@@ -128,7 +128,7 @@ theorem div_int_specs :
       let d ← JsNum.truncDiv (.int (-7)) (.int 2)
       let e ← JsNum.div (.int 0) (.int 0)
       pure (a, b, c, d, e) : JsResult Empty (JsNum × JsNum × JsNum × JsNum × JsNum))
-    ⦃⇓ r => ⌜r = (.int (-2), .frac, .int (-4), .int (-3), .nan)⌝⦄ := by
+    ⦃⇓ r => ⌜r = (.int (-2), .frac ⟨false, 3, 0⟩, .int (-4), .int (-3), .nan)⌝⦄ := by
   tsl_vcgen
   tsl_finish
 
@@ -229,8 +229,8 @@ theorem pow_neg_exp_fails :
 #guard (JsString.includes (JsString.ofUnits #[0xD83D, 0xDE00, 0xD83D, 0xDE00]) (JsString.ofUnits #[0xD83D]) (some (.int 1)) : JsResult Unit Bool).run = some (.ok true)
 -- Node: "ab".includes("b", NaN) === true
 #guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some .nan) : JsResult Unit Bool).run = some (.ok true)
--- Node truncates a fractional position ("ab".includes("b", 1.5) === true); the model erased it and fails nonIntegral.
-#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some .frac) : JsResult Unit Bool).run = some (.error (.model .nonIntegral))
+-- Node truncates a fractional position ("ab".includes("b", 1.5) === true); the model does not and fails nonIntegral.
+#guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some (.frac .oneHalf)) : JsResult Unit Bool).run = some (.error (.model .nonIntegral))
 
 -- JsString.trim, trimStart, trimEnd, the call forms of the same names (T-P6-99, ECMA-262 §22.1.3.32 to .34): total
 -- functions that take the WhiteSpace and LineTerminator units off the ends. Each expected value is Node's, shown in the

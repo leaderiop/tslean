@@ -352,7 +352,7 @@ def getTimezoneOffset (d : Cell) : JsNum :=
   match d.tv with
   | .int t =>
     let diff := t - localTime t
-    if diff % msPerMinute = 0 then .int (diff / msPerMinute) else .frac
+    if diff % msPerMinute = 0 then .int (diff / msPerMinute) else JsNum.ofRatio (decide (diff < 0)) diff.natAbs msPerMinute.natAbs
   | _ => .nan
 
 /-- `TimeClip(UTC(date))` of a local `MakeDate` result. -/

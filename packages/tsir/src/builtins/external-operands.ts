@@ -1,7 +1,7 @@
 /** What an external is applied to (T-P6-293; EL-COMP-013 §3).
  *
  * An `extCall` is one opaque Lean constant applied to its ENCODED operands, so two calls with equal encodings are equal. The
- * encoding drops details of a JavaScript value: every fraction is the one `JsNum.frac`, both zeros are `int 0` (ADR-EL-008),
+ * encoding drops details of a JavaScript value: both zeros are `int 0` (ADR-EL-008),
  * a record has no key order, no undeclared key and no difference between an absent key and one that holds `undefined`, the
  * record of a variant has no tag (`{ k: "x", v: 1 }` and `{ k: "y", v: 1 }` are one structure), an
  * object has no identity and no frozen state (ADR-EL-012), a function has no text and one failure for all it cannot compute.

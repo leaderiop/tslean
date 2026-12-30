@@ -27,7 +27,7 @@ A canonical encoding is exactly one of:
 | --- | --- |
 | `{ "int": "<digits>" }` | an integral number, exact base-10 digits `-?(0\|[1-9][0-9]*)` (§6); never `-0` |
 | `{ "negZero": true }` | negative zero (the payload is exactly `true`) |
-| `{ "frac": "<decimal>" }` | a finite non-integral number, shortest decimal |
+| `{ "frac": "<decimal>" }` | a finite non-integral number: from TS its shortest decimal, from Lean its exact one |
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
 | `{ "undef": true }` | `undefined` (the payload is exactly `true`) |
@@ -68,10 +68,12 @@ value is `-0`, and **the comparator treats `negZero` as equal to `int 0`**:
 sign-observing operations (`Object.is`, division by a zero divisor,
 `Math.atan2`, `Math.sign` feeding a sign observation) are outside the verified
 model per EL-COMP-006 §2 and are refused before they can produce a value whose
-comparison would need a zero's sign. A `frac` is a value whose magnitude is
-deliberately erased on the Lean side; the TS side keeps the decimal so its own
-decoding is exact, and a golden `frac` case uses the empty decimal so the
-canonical forms agree on both sides.
+comparison would need a zero's sign. A `frac` holds the value of its
+double on both sides (EL-COMP-006 §1). Lean reads the decimal by the rule of JavaScript,
+rounded to nearest and a tie to even, and refuses a text that names no fraction (`""`,
+`"1.0"`). It writes the exact decimal `<digits>e-<k>` (`0.5` is `5e-1`), which `Number`
+reads as the same double. **Two fractions are equal when they are one double**, however
+they are written.
 
 ## 3. Strings
 
@@ -210,8 +212,7 @@ rules are:
   `-`, no empty body — and are never `-0`: negative zero is `{"negZero": true}`
   only (§2);
 - the `{negZero}` and `{undef}` payloads are exactly `true`;
-- the `{frac}` payload is a string (`""` from Lean, the shortest decimal from
-  TS);
+- the `{frac}` payload is a string: a decimal of the fraction (§2);
 - `{utf16}` is an array of integers in `[0, 0xFFFF]`;
 - a tagged object holds exactly one key; a `{rec}` key is a string, or the `{utf16}`
   form of one (rev 1.44); a
@@ -417,8 +418,7 @@ The comparator applies these equivalences, and only these, when it compares an
 `ok`/`throw` answer with the TypeScript capture:
 
 - `{"negZero": true}` equals `{"int": "0"}` (§2).
-- A Lean `frac` answers `{"frac": ""}`: a fraction on the TS side agrees with
-  it whatever its decimal (the model erased the magnitude; EL-COMP-006 §1).
+- Two `{"frac": …}` are equal when `Number` reads both decimals as one double (§2).
 - An optional record field (`name?: T`) is one `Option` in Lean: an absent
   field and a present `undefined` both decode to `none`, and `none` encodes as
   an absent field. The comparator treats an optional field that is absent as
@@ -437,7 +437,7 @@ The comparator applies these equivalences, and only these, when it compares an
   `undefined` in Node. For a dictionary neither is the same model value. The
   exact JSON guards of `packages/translate/test/thrown-dictionary.test.ts` hold
   both instead.
-- Two map keys or set members that are both fractions cannot be told apart in
+- Two map keys or set members that are both fractions are not compared by
   the model; such an argument answers `{"fail": "input:nonIntegral"}`.
 - An engine limit on the TS side (a `RangeError` for an exhausted call stack)
   is not ECMAScript semantics and is classified outside the model, like `div?`.
@@ -791,8 +791,8 @@ outside gave no answer to disagree with, and the case is `outside` (`div?` or
 
 Values are compared at the declared type (result, declared thrown record, or
 none for an opaque thrown value). The only equivalences are those of §2 and
-§7.4: `negZero` equals `int 0`; a Lean `{"frac": ""}` equals any TS
-fraction (a Lean fraction with digits equals only the same double); an
+§7.4: `negZero` equals `int 0`; two fractions are equal
+when they are one double; an
 absent optional field equals one holding `{"undef": true}`. Everything else
 is strict: NaN equals only NaN and each infinity only itself; integers are
 exact; strings are compared by UTF-16 code unit (the plain and `{utf16}`
@@ -813,7 +813,7 @@ unequal value is `ok/ok` or `throw/throw` first). A difference is a
 `divergence` of kind `post/ok` (both returned) or `post/throw` (both threw),
 whose detail names the argument and the path below it (`post-state $arg1.n:
 number …`). The comparison is the §8.2 one and nothing else: `-0` equals `0`,
-a Lean fraction without digits equals any fraction, an absent optional field
+two fractions are equal when they are one double, an absent optional field
 equals one holding `undefined`. Three protocol defects are `harness` failures,
 never agreement: the oracle answered **no** post-state for a declaration with
 declared-mutated parameters ("the oracle answered no post-state for a
@@ -1463,7 +1463,7 @@ failure, §8.1):
   order or another field gets another answer in some cases, in about two of three for most arguments, where the answers differ. The
   text is there for this: only the rest of the number by three picks the answer, so without a part that is drawn for each case
   two arguments with one rest (`"asc"` and `"desc"`) would share their answer in every case. What the model holds as one
-  has one number: two fractions, the two zeros, and a field that is absent and one that holds
+  has one number: the two zeros, and a field that is absent and one that holds
   `undefined`. The order of the keys of a record and what it holds beyond its type have no part in it.
   An argument with no form, such as a `bigint`, is left out; a function with no other argument has one
   answer. An argument that Node gives and that is not of its type is a `shape` divergence. The answers are drawn, shrunk and

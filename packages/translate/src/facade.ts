@@ -153,7 +153,7 @@ const noEmission = (form: FormId, why: string): FacadeRow => ({
 })
 
 /** `includes` (SameValueZero, ECMA-262 §7.2.11) and `indexOf` (strict equality, §7.2.14) over number elements: the
- * equality function leads. Both are FALLIBLE: two erased `frac` operands cannot be compared, so the equality fails
+ * equality function leads. Both are FALLIBLE: the model does not compare two `frac` operands, so the equality fails
  * `nonIntegral` there exactly like `JsNum.strictEq` (T-P1-21). */
 const withEquality = (fn: string, eq: string): FacadeRow => ({
   names: [fn, eq],
@@ -230,7 +230,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.concat": { ...pureFirst("TsLean.Array.concat"), tupleArgument: "refused" },
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
   // `xs.includes(v)` over `unknown` elements (T-P0-45): SameValueZero over the carrier, decided where the carrier can
-  // decide it; a pair of objects (identity, R-Identity) or of erased fracs fails the model unless a decided match exists.
+  // decide it; a pair of objects (identity, R-Identity) or of fractions fails the model unless a decided match exists.
   "Array.includes:unknown": receiverFirst("TsLean.Unknown.includes"),
   "Array.indexOf:num": withEquality("TsLean.Array.indexOfM", "TsLean.Array.strictNumM"),
   // `xs.sort()` (ECMA-262 §23.1.3.30.2: the keys are `ToString` of the elements, compared by code units). Strings
@@ -325,7 +325,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Number.isFinite": pureFirst("TsLean.JsNum.isFinite"),
   "Number.isNaN": pureFirst("TsLean.JsNum.isNaN"),
   // `s.has(v)`: the set holds `JsKey`s, so the argument is wrapped in the key the element type names. A set of
-  // numbers uses the fallible `hasM` (two erased `frac` keys cannot be told apart, T-P1-21); strings and booleans
+  // numbers uses the fallible `hasM` (the model does not compare two `frac` keys, T-P1-21); strings and booleans
   // keep the pure `has` (SameValueZero, ECMA-262 §24.2.3.7).
   "Set.has": {
     names: ["TsLean.JsSet.has", "TsLean.JsSet.hasM", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
@@ -336,7 +336,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   },
   // `m.get(k)` (ECMA-262 §24.1.3.6, T-P2-138): the value at the first entry whose key is SameValueZero to `k`, `none`
   // (`undefined`) when there is none. The argument is wrapped in the key the map's key type names; a map keyed by numbers
-  // uses the fallible `getM` (two erased `frac` keys cannot be told apart, T-P1-21). The option is the map's VALUE or
+  // uses the fallible `getM` (the model does not compare two `frac` keys, T-P1-21). The option is the map's VALUE or
   // absent, so a value `V | undefined` is joined (`elementResult`).
   "Map.get": {
     names: ["TsLean.JsMap.get", "TsLean.JsMap.getM", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],

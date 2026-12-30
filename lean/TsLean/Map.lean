@@ -32,9 +32,8 @@ inductive JsKey where
 /-- SameValueZero key equality (ECMA-262 §7.2.11): NaN equals NaN, either
 zero sign matches, and only same-typed keys can ever be equal.
 
-PURE, so it is only meaningful for keys that are not `.num .frac`: `.frac`
-erases the value of a finite non-integer, and this predicate answers `frac ==
-frac` as `true` (`0.5` vs `0.7` would be "equal"). Use `JsKey.sameValueZeroM`
+PURE: two fractions are compared by their value here, which the model does
+not do for a program until T-P11-05 (EL-COMP-006 §4). Use `JsKey.sameValueZeroM`
 (and the `…M` operations of `JsMap`/`JsSet`) for `number` keys; the translator
 does. String and boolean keys are exact here. -/
 def JsKey.sameValueZero (a b : JsKey) : Bool :=
