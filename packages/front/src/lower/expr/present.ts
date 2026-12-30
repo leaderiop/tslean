@@ -53,9 +53,9 @@ export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boo
       case SyntaxKind.Block:
       case SyntaxKind.CaseClause:
       case SyntaxKind.DefaultClause:
-        for (const { pos, test, truth } of leavingTests(parent, at.statements).get(textOf(node)) ?? []) {
-          if (pos >= child.pos) break
-          if (proves(test, truth)) return true
+        for (const earlier of leavingTests(parent, at.statements).get(textOf(node)) ?? []) {
+          if (earlier.pos >= child.pos) break
+          if (proves(earlier.test, earlier.truth)) return true
         }
         break
       default:
