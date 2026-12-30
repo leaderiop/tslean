@@ -259,6 +259,17 @@ theorem smallResult_def {ε : Type} (e : ${signatureOf(text, "smallResult").matc
     expect(status).toBe(0)
   })
 
+  it("a type of a library without a model of its own is `TsLean.TslValue` at any size, and has no name (T-P6-672)", () => {
+    // Four levels: the whole has 31 nodes and holds none that has a name. One further in would not be mentioned.
+    const repeated = (model: string): TsirType => Array.from({ length: 4 }).reduce<TsirType>((t) => ({ k: "lib", model, args: [t, t] }) as TsirType, { k: "num" })
+    const holding = (model: string): string =>
+      shapesOf({ ...edges(), types: [{ k: "record", id: "t:edges.ts#Holds", name: "Holds", exact: true, fields: [{ name: "e", type: repeated(model), optional: false }] }] })
+    expect(holding("pkg:effect/Result#Result")).toMatch(/^abbrev Library_2_\w{8} := /m)
+    const other = holding("pkg:other/Pair#Pair")
+    expect(other).toContain("TsLean.TslValue")
+    expect(other).not.toMatch(/\bLibrary_/)
+  })
+
   it("the name is a function of the type: the declarations beside it do not change it", async () => {
     const mod = await fixture()
     const alone = { ...mod, functions: mod.functions.filter((f) => f.name === "swapSixteen") }

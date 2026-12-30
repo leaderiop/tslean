@@ -62,6 +62,8 @@ describe("which types are written once", () => {
     expect(sharedTypeName(pairs(4, NUM, (t) => lib(t, t)))).toMatch(/^Library-[0-9a-f]{12}$/)
     expect(sharedTypeName(pairs(3, NUM, (t) => lib(t, STR, t)))).toMatch(/^Library-/)
     expect(sharedTypeName(lib(tuple(pairs(3), pairs(3))))).toBeUndefined()
+    // 16 nodes that repeat a part, below one argument.
+    expect(sharedTypeName(lib(pairs(3)))).toBeUndefined()
     // Another library is another type.
     expect(typeKey(pairs(4, NUM, (t) => lib(t, t)))).not.toBe(typeKey(pairs(4, NUM, (t) => ({ k: "lib", model: "pkg:effect/Effect#Effect", args: [t, t] }))))
     // Written once, and read back as it was; a chain of 30 levels too.
