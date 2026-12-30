@@ -189,3 +189,69 @@ describe("a class of Effect whose name the program writes", () => {
     expect(outcomes.filter(({ decl }) => !decl.includes("top-level")).map(({ decl, codes }) => `${decl} ${codes.join()}`)).toEqual(expected)
   })
 })
+
+/** T-P6-721: `eval` of a text that only reads writes no name, but it hands out what it reads, and the code around it can write that. */
+describe("what `eval` of a name hands out", () => {
+  const DECLARED = "export function g(): number { return 1 }\nexport class K { static m(): number { return 1 } }\nexport const o: { readonly n: number } = { n: 1 }\nexport const l: readonly number[] = [1]\nexport const k: number = 1\n"
+  const USES: Readonly<Record<string, string>> = { g: "g()", K: "K.m()", o: "o.n", l: "l.length", k: "k", at: "[2].at(0) === 2 ? 1 : 0", abs: "Math.abs(-1)" }
+  /** The text, what the code does with its value, and whose readers get another value in an ES module and in a CommonJS file. */
+  const HANDED: Readonly<Record<string, readonly [string, string, string, string]>> = {
+    globalThis: ["globalThis", "m.g = () => 2\nm.k = 2", "", ""],
+    "a function": ["g", "m.x = 2\nm.prototype = {}", "", ""],
+    "a class": ["K", "m.m = () => 2", "K", "K"],
+    "a getter that gives the class": ["zz", "m.m = () => 2", "K", "K"],
+    "a built-in": ["Math", "m.abs = () => 2", "abs", "abs"],
+    "the prototype of a built-in": ["Array.prototype", "m.at = () => 3", "at", "at"],
+  }
+  /** An ES module has none of these names, and Node does not load it. */
+  const COMMONJS_ALONE: typeof HANDED = {
+    module: ["module", "m.exports.g = () => 2\nm.exports.k = 2", "", "g k"],
+    exports: ["exports", "m.g = () => 2\nm.k = 2", "", "g k"],
+    require: ["require", 'm("./c.js").g = () => 2\nm("./c.js").k = 2', "", "g k"],
+    "the cache of require": ["require.cache", "for (const e of Object.values(m) as any[]) if (e.exports.K !== undefined) e.exports.g = () => 2", "", "g"],
+  }
+  /** Those whose text names a `const`, which a CommonJS file has as a member of `exports` alone. */
+  const ES_ALONE: typeof HANDED = { "an object": ["o", "m.n = 2", "o", ""], "a list": ["l", "m.push(3)", "l", ""] }
+  const ARGUMENTS = 'export function w(a: () => number): any { const m: any = eval("arguments")\nm[0] = () => 2\nreturn a() }\nw(g)'
+  const root = mkdtempSync(join(tmpdir(), "tsl-handed-"))
+  directories.push(root)
+  const rows = (["module", "commonjs"] as const).flatMap((type) => [
+    ...Object.entries(type === "module" ? { ...HANDED, ...ES_ALONE } : { ...HANDED, ...COMMONJS_ALONE }).map(([name, [text, write, es, commonjs]]) => ({ name, type, code: `const m: any = eval(${JSON.stringify(text)})\ntry { ${write} } catch {}`, changed: type === "module" ? es : commonjs })),
+    { name: "arguments", type, code: ARGUMENTS, changed: "" },
+  ])
+  const at = (i: number): string => join(root, `r${i}`)
+  let node: Readonly<Record<string, number>>[]
+  beforeAll(() => {
+    const compilerOptions = { target: "es2024", module: "nodenext", moduleResolution: "nodenext", lib: ["es2024"], types: [], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true }
+    const getter = 'Object.defineProperty(globalThis, "zz", { get() { return K }, configurable: true })\n'
+    for (const [i, { type, code }] of rows.entries()) {
+      mkdirSync(at(i))
+      writeFileSync(join(at(i), "package.json"), JSON.stringify({ type }))
+      writeFileSync(join(at(i), "tsconfig.json"), programConfig({ compilerOptions: { ...compilerOptions, noEmit: true }, include: ["*.ts"] }))
+      writeFileSync(join(at(i), "c.ts"), DECLARED + ((code.includes('"zz"') ? getter : "") + code).split("\n").map((line) => `// @ts-ignore\n${line}`).join("\n"))
+      writeFileSync(join(at(i), "a.ts"), `import { g, K, o, l, k } from "./c.js"\n${Object.entries(USES).map(([name, use]) => `export const f_${name} = (): number => ${use}\n`).join("")}`)
+    }
+    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...compilerOptions, outDir: "out", rootDir: "." }, include: ["r*/*.ts"] }))
+    const tsc = runCommand(process.execPath, [join(import.meta.dirname, "../../../node_modules/typescript/bin/tsc"), "-p", root])
+    expect(tsc.code, tsc.stdout).toBe(0)
+    // Each in a process of its own: a changed built-in stays changed.
+    node = rows.map(({ type }, i) => {
+      writeFileSync(join(root, "out", `r${i}`, "package.json"), JSON.stringify({ type }))
+      const url = pathToFileURL(join(root, "out", `r${i}`, "a.js")).href
+      const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "-e", `const a = await import(${JSON.stringify(url)}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(Object.keys(USES))}.map((n) => [n, (a.default ?? a)["f_" + n]()]))))`])
+      expect(code, stderr).toBe(0)
+      return JSON.parse(stdout) as Record<string, number>
+    })
+  }, 120_000)
+  it.each(rows.map(({ name, type }, i) => [name, type, i] as const))("%s, in a file that is %s", async (_name, type, i) => {
+    const changed = Object.keys(USES).filter((name) => node[i]![name] !== 1)
+    expect(changed.join(" ")).toBe(rows[i]!.changed)
+    const { outcomes, program } = await extractTypeValid(join(at(i), "tsconfig.json"), { repoRoot: at(i) })
+    const accepted = Object.keys(USES).filter((name) => outcomes.some(({ decl, status }) => decl === `v:a.ts#f_${name}` && status === "extracted"))
+    // Whoever gets another value is refused, or an entry says what is assumed for that function.
+    const entries = program.modules.flatMap(({ assumptions }) => assumptions.map(({ id }) => id as string))
+    expect(accepted.filter((name) => changed.includes(name) && !entries.includes(`a:realm.1.f_${name}.unshown`))).toEqual([])
+    // No text here writes `g`. In a CommonJS file the state of the module is judged, and its readers are refused.
+    expect(accepted.includes("g")).toBe(type === "module")
+  })
+})
