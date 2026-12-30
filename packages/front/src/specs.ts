@@ -9,10 +9,11 @@ import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
-import type { Node, SourceFile, VariableStatement } from "./tsapi.ts"
+import type { Node, SourceFile } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
-import { lowerExpr } from "./lower/expr.ts"
-import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
+import { placeBehind, placeBelow, type AnnotationPlace } from "./annotation-places.ts"
+import { SELF_ID, lowerExpr } from "./lower/expr.ts"
+import { bindLocal, bug, makeLowerContext, reserveLocalId, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { MAX_SYNTAX_DEPTH } from "./nesting.ts"
 import { ProjectRefusal, withProject } from "./project.ts"
 import type { ProjectError } from "./project.ts"
@@ -215,7 +216,8 @@ export type SpecExpressions = readonly TsirExpr[]
 //    the tag of another tool (`//@ts-ignore`) is a plain comment
 //    (`isSpecLine`). A malformed line
 //    (unknown keyword, empty expression) is TSL-E260; a block that does not
-//    sit directly above an extracted function is TSL-E261; an annotated
+//    stand above an extracted function or member of a class
+//    (`annotation-places.ts`), or has not the form of one, is TSL-E261; an annotated
 //    function with a parameter named `__result` is TSL-E263. Each is a
 //    located diagnostic — an annotation is never silently ignored.
 // 2. One synthetic file holds a Boolean wrapper per annotation whose
@@ -260,33 +262,20 @@ export interface ExactAnnotationLine {
   readonly span: SourceSpan
 }
 
-/** A function or the first variable of a statement, as the syntax tree has it. */
-interface Declared {
-  readonly name: string
-  /** A block can annotate it: it is a statement of the module, and a function has its body. No two of them have one name. */
-  readonly annotates: boolean
-}
-
-interface PlacedDeclaration extends Declared {
-  /** The end of what stands before it: blanks and comments are between the two. */
-  readonly after: number
-  readonly start: number
-}
-
 interface AnnotationBlock {
   readonly lines: readonly SpecAnnotationLine[]
   readonly exact: readonly ExactAnnotationLine[]
   readonly malformed: readonly Diagnostic[]
-  /** The declaration that begins on the line after the block, if one does. */
-  readonly declared: Declared | undefined
-  /** That line, from 1. */
-  readonly declLine: number
+  /** The line after the block, from 1; 0 for one that is not on lines of its own. */
+  readonly nextLine: number
   readonly span: SourceSpan
 }
 
-/** A block of a file, with the place of what the syntax tree has below it: a statement, or a member of a class. */
+/** A block with what it stands at. */
 interface PlacedBlock extends AnnotationBlock {
-  readonly below: { readonly start: number; readonly end: number } | undefined
+  readonly place: AnnotationPlace
+  /** Why it is not read, when it has not the form of an annotation, and whether it can have a precondition (T-P6-681). */
+  readonly stray?: { readonly why: string; readonly mayRequire: boolean }
 }
 
 const RESULT_NAME = idName(RESULT_LOCAL)
@@ -325,13 +314,29 @@ function editDistance(a: string, b: string): number {
  * a plain comment, as `// @ts-ignore` is. */
 function isSpecLine(trimmed: string): boolean {
   if (!trimmed.startsWith("//@")) return false
-  const name = /^[\p{L}\p{N}_$-]+/u.exec(trimmed.slice(3))?.[0].toLowerCase()
-  return name === undefined || SPEC_TAGS.some((tag) => name.startsWith(tag) || editDistance(name, tag) <= Math.floor(tag.length / 3))
+  const name = NAME.exec(trimmed.slice(3))?.[0]
+  return name === undefined || isTag(name)
+}
+
+const NAME = /^[\p{L}\p{N}_$-]+/u
+
+/** Whether the word begins with a specification tag, or is one misspelled. */
+function isTag(word: string): boolean {
+  const name = word.toLowerCase()
+  return SPEC_TAGS.some((tag) => name.startsWith(tag) || editDistance(name, tag) <= Math.floor(tag.length / 3))
+}
+
+/** What a contract that has not the form of an annotation says, when the comment `text` is one: `//@ requires` behind code, and `/*@ requires`. The word
+ * must be there: any other text behind code is a remark. */
+function strayContract(text: string): { readonly mayRequire: boolean } | undefined {
+  const rest = text.slice(3).trimStart()
+  const tag = NAME.exec(rest)?.[0]
+  return tag === undefined || !isTag(tag) ? undefined : { mayRequire: !/^(?:ensures|exact)/i.test(tag) || rest.includes("requires") }
 }
 
 /** Scan one module's source text for annotation blocks (exported for tests). `isComment` says whether a `//` comment begins at a place: a
- * line of a text can look like one (T-P6-357). `declaration` gives what is declared from a place on that is in a line. */
-export function scanSpecAnnotations(file: string, text: string, isComment: (at: number) => boolean, declaration: (from: number, to: number) => Declared | undefined = () => undefined): readonly AnnotationBlock[] {
+ * line of a text can look like one (T-P6-357). */
+export function scanSpecAnnotations(file: string, text: string, isComment: (at: number) => boolean): readonly AnnotationBlock[] {
   const blocks: AnnotationBlock[] = []
   const lines: { text: string; start: number }[] = []
   // The line ends of TypeScript, which begins a comment after each of them.
@@ -397,13 +402,11 @@ export function scanSpecAnnotations(file: string, text: string, isComment: (at: 
       const exprStart = start + lineText.indexOf(expression, lineText.indexOf(keyword, lineText.indexOf("//@")) + keyword.length)
       parsed.push({ kind: keyword, expression, line: lineNo, lineStart: start, exprStart, exprEnd: exprStart + expression.length })
     }
-    const next = lines[cursor]
     blocks.push({
       lines: parsed,
       exact,
       malformed,
-      declared: next === undefined ? undefined : declaration(next.start, next.start + next.text.length),
-      declLine: cursor + 1,
+      nextLine: cursor + 1,
       span: lineSpan(file, index + 1, first.start, blockStart, blockEnd),
     })
     index = cursor
@@ -411,24 +414,41 @@ export function scanSpecAnnotations(file: string, text: string, isComment: (at: 
   return blocks
 }
 
-/** The function a `//@` block annotates: the declaration on the line after
- * the block, not merely a function of the same name (a `//@` block above a
- * nested `const g = …` inside another body attached to a top-level `g`,
- * reviewer finding on T-PS-12). */
-function annotatedFunction(module: TsirModule, block: AnnotationBlock): TsirFunction | undefined {
-  const { declared } = block
-  return declared?.annotates === true ? module.functions.find((f) => f.name === declared.name) : undefined
+/** The function a `//@` block annotates: the declaration below it, not merely a function of the same name (a `//@` block above a nested
+ * `const g = …` inside another body attached to a top-level `g`, reviewer finding on T-PS-12). */
+function annotatedFunction(module: TsirModule, { place, stray }: PlacedBlock): TsirFunction | undefined {
+  return place.name === undefined || stray !== undefined ? undefined : module.functions.find((f) => f.name === place.name && isIn(f, place.range))
 }
 
-const holds = ({ start, end }: { readonly start: number; readonly end: number }, at: number): boolean => start <= at && at < end
+const isIn = ({ span }: TsirFunction, range: AnnotationPlace["range"]): boolean => range !== undefined && range.start <= span.start && span.start < range.end
 
-/** The functions that the block can be meant for: each that begins in what stands below it, a member of a class too, to which no annotation is attached,
- * and each that begins on the line after it. A generic one has an instance per use. */
-const functionsBelow = (module: TsirModule, { below, declLine }: PlacedBlock): readonly TsirFunction[] =>
-  module.functions.filter(({ span }) => span.line === declLine || (below !== undefined && holds(below, span.start)))
+/** The functions that the block can be meant for, also where it is attached to none: those of what stands there, and one that begins on the next line
+ * after something else (`class C {}; export function f…`). A generic one has an instance per use. Of the functions around a block in a body it is the
+ * innermost: a constructor that the source does not write has the class for its span. */
+function functionsAt(module: TsirModule, { place, span, nextLine }: PlacedBlock): readonly TsirFunction[] {
+  const beside = (f: TsirFunction): boolean => f.span.line === nextLine
+  if (place.range !== undefined) return module.functions.filter((f) => isIn(f, place.range) || beside(f))
+  const around = module.functions.filter((f) => f.span.start <= span.start && span.start < f.span.end)
+  const start = around.reduce((most, f) => Math.max(most, f.span.start), 0)
+  return module.functions.filter((f) => (around.includes(f) && f.span.start === start) || beside(f))
+}
+
+/** Why no function has the annotations of the block. */
+function notAttached(module: TsirModule, block: PlacedBlock): string {
+  const { name, line, what } = block.place
+  const no = "Spec annotation is not attached to a function: "
+  if (block.stray !== undefined) return no + block.stray.why
+  if (what === undefined) return `${no}no declaration follows the \`//@\` block`
+  if (name === undefined) return `${no}it stands above ${what} on line ${String(line)}`
+  if (functionsAt(module, block).some((f) => f.name.startsWith(`${name}__`))) return `${no}\`${name}\` on line ${String(line)} has type parameters, and no annotation of such a function is read`
+  return `Spec annotation is not attached to an extracted function: \`${name}\` on line ${String(line)} is not a function the front-end extracted (refused, nested in another body, or not a function)`
+}
 
 /** Whether the block has a line that is more than a promise of the function: a precondition, or one of which nobody knows whether it is one. */
-const mayRequire = (block: AnnotationBlock): boolean => block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
+const mayRequire = (block: PlacedBlock): boolean => block.stray?.mayRequire === true || block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
+
+/** The parameters that the function has in the source: a method and an accessor have their object besides. */
+const ownParams = (fn: TsirFunction, { ofObject }: AnnotationPlace): TsirFunction["params"] => (ofObject ? fn.params.slice(1) : fn.params)
 
 /** The declared exact boundaries of a program (T-P3-11, spec 007 §6). */
 export interface ExactBoundaries {
@@ -446,6 +466,9 @@ export interface ExactBoundaries {
  * recording of the translator's tests would hold them, and nothing reads them there. */
 export type Annotations = ReadonlyMap<string, readonly PlacedBlock[]>
 
+/** The end of the line on which `at` is, without the characters that end it. */
+const lineEnd = (text: string, at: number): number => at + text.slice(at).search(/[\n\r\u2028\u2029]|$/)
+
 /** The annotation blocks of a program. They are read from the text that the checker has, while the project is open: another reading of the file
  * can give another text (bytes that are no UTF-8, two byte order marks, UTF-16), in which a comment stands at another place. `file`: the
  * source of a module. */
@@ -453,55 +476,30 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
   const annotations = new Map<string, readonly PlacedBlock[]>()
   for (const { path } of program.modules) {
     const source = file(path) ?? bug(`no source of ${path}`)
-    if (!source.text.includes("//@")) continue
     const blocks = annotationBlocks(path, source)
     if (blocks.length > 0) annotations.set(path, blocks)
   }
   return annotations
 }
 
-/** The annotation blocks of one file, each with the declaration below it (exported for tests). */
+/** The annotation blocks of one file, each with what it stands at (exported for tests). */
 export function annotationBlocks(path: string, source: SourceFile): readonly PlacedBlock[] {
-  const { lines } = commentsOf(source)
-  let declarations: readonly PlacedDeclaration[] | undefined
-  return scanSpecAnnotations(path, source.text, (at) => lines.has(at), (from, to) => {
-    declarations ??= declarationsOf(source)
-    // Only blanks and comments stand in the line before it: the block is not that of what follows another statement or a `}`.
-    return declarations.find(({ after, start }) => after < from && from <= start && start <= to)
-  }).map((block) => ({ ...block, below: placeBelow(source, block.span.end) }))
-}
-
-/** What stands below `end`, comments apart. A signature without a body reaches to the body of its function: the other signatures follow it. */
-function placeBelow(source: SourceFile, end: number): PlacedBlock["below"] {
-  let children: readonly Node[] = []
-  for (let holder: Node | undefined = source as unknown as Node; holder !== undefined; holder = children.find((child) => holds({ start: child.getStart(source), end: child.end }, end))) {
-    const inside: Node[] = []
-    holder.forEachChild((child) => { inside.push(child) })
-    children = inside
+  const { text } = source
+  if (!text.includes("//@") && !text.includes("/*@")) return []
+  const { lines, blocks: ends } = commentsOf(source)
+  const blocks: PlacedBlock[] = scanSpecAnnotations(path, text, (at) => lines.has(at)).map((block) => ({ ...block, place: placeBelow(source, block.span.end) }))
+  for (const at of [...lines, ...ends.keys()]) {
+    const position = source.getLineAndCharacterOfPosition(at)
+    const lineStart = at - position.character
+    const end = ends.get(at) ?? lineEnd(text, at)
+    const isBehind = text.slice(lineStart, at).trim() !== ""
+    const isBlock = ends.has(at)
+    const contract = text[at + 2] === "@" && (isBehind || isBlock) ? strayContract(text.slice(at, end)) : undefined
+    if (contract === undefined) continue
+    const why = isBlock ? "a contract stands in lines that begin with `//@`, and a comment that begins with `/*@` is not read" : "a contract stands on lines of its own, and this one is behind code"
+    blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span: lineSpan(path, position.line + 1, lineStart, at, end), place: isBehind ? placeBehind(source, at) : placeBelow(source, end), stray: { why, ...contract } })
   }
-  const first = children.findIndex((child) => child.getStart(source) >= end)
-  if (first < 0) return undefined
-  const node = children[first]!
-  const others = children.slice(first).findIndex((child) => child.kind !== node.kind || bodyOf(child) !== undefined)
-  const last = SIGNATURES.has(node.kind) && others > 0 && children[first + others]!.kind === node.kind ? children[first + others]! : node
-  return { start: node.getStart(source), end: last.end }
-}
-
-const SIGNATURES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration, SyntaxKind.Constructor])
-const bodyOf = (node: Node): Node | undefined => (node as Node & { readonly body?: Node }).body
-
-/** The functions and the variable statements of a file, at any depth, with the place of their first word: `export`, `async` or `const`. The name
- * is the one that the program has, whatever its letters and however they are written (`\u0061`, T-P6-654). */
-function declarationsOf(source: SourceFile): readonly PlacedDeclaration[] {
-  const found: PlacedDeclaration[] = []
-  const visit = (node: Node, top: boolean): void => {
-    const fn = node.kind === SyntaxKind.FunctionDeclaration ? (node as Node & { readonly name?: VariableStatement["declarationList"]["declarations"][number]["name"]; readonly body?: Node }) : undefined
-    const named = node.kind === SyntaxKind.VariableStatement ? (node as VariableStatement).declarationList.declarations[0]?.name : fn?.name
-    if (named?.kind === SyntaxKind.Identifier) found.push({ name: named.text, annotates: top && (fn === undefined || fn.body !== undefined), after: node.pos, start: node.getStart(source) })
-    node.forEachChild((child) => visit(child, false))
-  }
-  source.forEachChild((statement) => visit(statement, true))
-  return found
+  return blocks.sort((a, b) => a.span.start - b.span.start)
 }
 
 /** Scan every module for `//@ exact <param>` lines (before the ownership
@@ -518,12 +516,13 @@ export function collectExactBoundaries(program: TsirProgram, annotations: Annota
       const fn = annotatedFunction(module, block)
       if (fn === undefined) continue
       for (const line of block.exact) {
-        if (!fn.params.some((p) => p.name === line.param)) {
+        const params = ownParams(fn, block.place)
+        if (!params.some((p) => p.name === line.param)) {
           diagnostics.push(specDiagnostic(
             "TSL-E262",
             `\`//@ exact ${line.param}\` on \`${fn.name}\` names no parameter of the function`,
             line.span,
-            `Name one of ${fn.params.length === 0 ? "its parameters (it has none)" : fn.params.map((p) => `\`${p.name}\``).join(", ")}.`,
+            `Name one of ${params.length === 0 ? "its parameters (it has none)" : params.map((p) => `\`${p.name}\``).join(", ")}.`,
           ))
           continue
         }
@@ -646,6 +645,9 @@ function renderNested(type: TsirType, types: TypeTable, depth: number, budget: W
 interface Wrapper {
   readonly module: TsirModule
   readonly fn: TsirFunction
+  /** Those of the source, and whether the function has an object besides (`l:self`). */
+  readonly params: TsirFunction["params"]
+  readonly ofObject: boolean
   readonly annotation: SpecAnnotationLine
   readonly name: string
   /** Offsets of the wrapper and of its expression in the synthetic file. */
@@ -709,7 +711,7 @@ export async function attachSpecAnnotations(
 ): Promise<ExtractResult> {
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
-  const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
+  const annotated: { module: TsirModule; fn: TsirFunction; params: TsirFunction["params"]; ofObject: boolean; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
   for (const module of result.program.modules) {
     for (const block of annotations.get(module.path) ?? []) {
       pushAll(diagnostics, block.malformed)
@@ -717,9 +719,7 @@ export async function attachSpecAnnotations(
       if (fn === undefined) {
         diagnostics.push(specDiagnostic(
           "TSL-E261",
-          block.declared === undefined
-            ? "Spec annotation is not attached to a function: no declaration follows the `//@` block"
-            : `Spec annotation is not attached to an extracted function: \`${block.declared.name}\` on line ${String(block.declLine)} is not a function the front-end extracted (refused, nested in another body, or not a function)`,
+          notAttached(module, block),
           block.span,
           "Put the `//@` lines directly above the function they specify, and make sure that function extracts.",
         ))
@@ -736,7 +736,8 @@ export async function attachSpecAnnotations(
         continue
       }
       // The front end gives such a parameter an id of its own (`l:by'`, T-P6-19, T-P6-45); the body binds the names of the source from it.
-      const rebound = fn.params.findIndex((p) => p.id.includes("'"))
+      const params = ownParams(fn, block.place)
+      const rebound = params.findIndex((p) => p.id.includes("'"))
       if (rebound !== -1) {
         diagnostics.push(specDiagnostic(
           "TSL-E262",
@@ -746,7 +747,7 @@ export async function attachSpecAnnotations(
         ))
         continue
       }
-      annotated.push({ module, fn, lines: block.lines, span: block.span })
+      annotated.push({ module, fn, params, ofObject: block.place.ofObject, lines: block.lines, span: block.span })
     }
   }
   if (annotated.length === 0 && diagnostics.length === 0) return result
@@ -763,14 +764,14 @@ export async function attachSpecAnnotations(
       let types = tables.get(entry.module)
       if (types === undefined) tables.set(entry.module, (types = wrapperDeclarations(entry.module)))
       const resultType = renderWrapperType(entry.fn.result, entry.module, types) ?? "unknown"
-      const params = [`${RESULT_NAME}: ${resultType}`, ...entry.fn.params.map((p) => `${p.name}: ${renderWrapperType(p.type, entry.module, types) ?? "unknown"}`)]
+      const params = [`${RESULT_NAME}: ${resultType}`, ...entry.params.map((p) => `${p.name}: ${renderWrapperType(p.type, entry.module, types) ?? "unknown"}`)]
       for (const annotation of entry.lines) {
         const name = `__tsl_spec_${wrappers.length}`
         const start = content.length
         const head = `export function ${name}(${params.join(", ")}): boolean {\n  return (\n`
         const exprStart = start + head.length
         content += `${head}${annotation.expression}\n  )\n}\n`
-        wrappers.push({ module: entry.module, fn: entry.fn, annotation, name, start, end: content.length, exprStart })
+        wrappers.push({ module: entry.module, fn: entry.fn, params: entry.params, ofObject: entry.ofObject, annotation, name, start, end: content.length, exprStart })
       }
     }
     const userConfig = resolve(root, tsconfigPath)
@@ -876,13 +877,15 @@ export async function attachSpecAnnotations(
               registry,
               types,
             })
+            const { params } = w
             // The wrapper's parameters are the spec's bindings, bound by the
             // checker's symbol like any local (T-P0-54): `__result`, then the
             // function's parameters, under the ids the function body uses.
-            if (parameterNames.length !== w.fn.params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${w.fn.params.length + 1}`)
+            if (parameterNames.length !== params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${params.length + 1}`)
             const lowered = checkerPanicRefused(types, () => withLocalScope(ctx, () => {
+              if (w.ofObject) reserveLocalId(ctx, SELF_ID)
               parameterNames.forEach((nameNode, i) => {
-                const param = i === 0 ? undefined : w.fn.params[i - 1]!
+                const param = i === 0 ? undefined : params[i - 1]!
                 const expected = param === undefined ? RESULT_LOCAL : param.id
                 const id = bindLocal(ctx, nameNode, param === undefined ? RESULT_NAME : param.name)
                 if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
@@ -943,7 +946,10 @@ export async function attachSpecAnnotations(
   const { contentHash: _previous, ...rest } = result.program
   for (const module of modules) {
     for (const block of annotations.get(module.path) ?? []) {
-      if (mayRequire(block)) for (const fn of functionsBelow(module, block)) if (fn.specs === null) unreadRequires.add(fn.id)
+      if (!mayRequire(block)) continue
+      const reader = annotatedFunction(module, block)
+      // Another block of the function can be read where this one is not.
+      for (const fn of reader === undefined ? functionsAt(module, block) : [reader]) if (reader === undefined || fn.specs === null) unreadRequires.add(fn.id)
     }
   }
   return {

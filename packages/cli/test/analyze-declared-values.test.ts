@@ -77,9 +77,24 @@ describe("the values of a counterexample (T-P6-678)", { timeout: 300_000 }, () =
       expect(row("unread", fn, query), fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${member}\` was not called, since ts-lean did not read its \`//@ requires\``) })
     }
     expect(row("unread", "next", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`next` has a `//@ requires` that ts-lean did not read") })
+    for (const [fn, member] of [["whole", "Whole.constructor"], ["behind", "Behind.constructor"]] as const) expect(row("unread", fn, "spec"), fn).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${member}\` was not called, since`) })
+    for (const fn of ["after", "block", "signed"]) for (const query of ["spec", "no-fail"]) expect(row("unread", fn, query), `${fn} ${query}`).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining(`\`${fn}\` has a \`//@ requires\` that ts-lean did not read`) })
     // An `ensures` alone allows every input.
     expect(row("unread", "promised", "spec")).toMatchObject({ verdict: "REFUTED", made: [{ call: "new Promised(NaN)" }] })
     expect(analyzed().stdout).toContain("To compare them, repair the annotation that is named below")
+  })
+
+  it("an object is made only by a call that the contract of the constructor or the static method allows (T-P6-681)", () => {
+    for (const fn of ["low", "of", "pair"]) expect(row("contracts", fn, "spec"), fn).toMatchObject({ verdict: "unconfirmed" })
+    expect(row("contracts", "never", "spec")).toMatchObject({ verdict: "unconfirmed", reason: expect.stringContaining("`Never.constructor` was not called, since its `//@ requires` allows none of the arguments that ts-lean tried") })
+    for (const [fn, call] of [["lowWrong", /^new Low\((.*)\)$/], ["ofWrong", /^Of\.of\((.*)\)$/]] as const) {
+      const { verdict, made } = row("contracts", fn, "spec")
+      expect(verdict, fn).toBe("REFUTED")
+      expect(Number(call.exec(made![0]!.call!)?.[1]), fn).toBeGreaterThan(5)
+    }
+    // The bound itself is tried, where the value of the model is no allowed one.
+    expect(row("contracts", "farWrong", "spec")).toMatchObject({ verdict: "REFUTED", made: [{ call: "new Far(100)" }] })
+    expect(row("contracts", "Of.twice", "spec")).toMatchObject({ verdict: "REFUTED", input: { self: int(0) } })
   })
 
   it("the comparison with Node draws them too, for a function and for a member with the arguments of the constructor", async () => {

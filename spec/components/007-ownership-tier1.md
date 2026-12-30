@@ -898,7 +898,7 @@ caller outside verified code that passes an object whose excess own key holds a 
 parameter's type, as it does for the plain-object read `o[k]` (T-P2-158). `Object.keys` and `Object.values` of such an
 object, which stay opaque externals, and every other reflective read keep the rule.
 
-*Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
+*Declared exact boundary.* `//@ exact <param>` above an extracted function or member of a class (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
 own-key set is exactly its declared type's, a key `n?: T` there only with a value of `T`, in the argument and in every value in it, and that
 no such value has a `toJSON`, own or inherited (`Object.create({ toJSON() { … } }, …)` has the keys of the type and is an instance of no class): a reflective read of that parameter itself is

@@ -496,15 +496,23 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   row is `unconfirmed` with the place, the value and the reason, and further
   models are asked for. A parameter that the model leaves open gets a value of
   its type. Limits, where a real fault stays unconfirmed: the types of the second point.
-- **No input breaks a `requires` that was not read (T-P6-678).** `//@` lines are
-  attached to functions only: above a constructor or a method they are
-  `TSL-E261`. Such a member is never called to make an object, not for the
-  argument of another call and not for the nearest object either, and the row
-  names it. This holds for a block directly above the function or the member. One
-  with a `/** … */` comment between them, one above the first signature of an
-  overload set or above the class, and a contract behind code or in `/*@ … */` are
-  not seen here (T-P6-681). A function whose own `requires` was refused (`TSL-E260`, `TSL-E262`) is not
-  replayed, with that reason. An `ensures` alone allows every input.
+- **No input breaks a `requires` (T-P6-678, T-P6-681).** The contract of a
+  constructor, a method, a static method and an accessor is read as that of a
+  function is: over the parameters that the source has, and `__result`. It cannot
+  name the object (`this`), and of a result that is a record nothing, as in a
+  function; both are `TSL-E262`. A call makes an object only when the
+  `requires` of its constructor or static method allows the arguments; one that
+  cannot be evaluated does not count as kept. The numbers in the `requires` are
+  tried as arguments. When none is allowed, the row names the member.
+
+  A `requires` that was not read (`TSL-E260` to `TSL-E263`) says that the inputs
+  are not known: the function is not replayed, the member is never called to
+  make an object, not for the argument of another call and not for the
+  nearest object either, and the row names it. So it is for each function that the
+  contract can be meant for: those of the class below it, the implementation
+  below a signature, the instances of a generic function, and the function that
+  holds a contract behind code or above a statement of its body. An `ensures`
+  alone allows every input.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

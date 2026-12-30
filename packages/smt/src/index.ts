@@ -11,6 +11,7 @@ export {
   evalEnsures,
   evalExpr,
   parseModel,
+  refusedBy,
   reifyArgs,
   reifyInputs,
   replayCounterexample,

@@ -156,8 +156,12 @@ function, it stands above a declaration that was refused) says nothing about you
 program. `verify` names each one in its output and in the report, fails its extraction step
 and exits **1**, also when every theorem is PROVEN; the steps after it still run. A
 function with one such line is taken without any of its annotations. A comment that does
-not begin its line (`f() //@ ensures …`) is no annotation, and nothing is said about it; nor
-about one in a declaration file (`.d.ts`), of which nothing is extracted.
+not begin its line (`f() //@ ensures …`) and one in `/*@ ensures … */` are not read either, and
+are named in the same way (`TSL-E261`). So is a contract above a class, a field, a member of
+an object literal or of a type, a function with type parameters, and a signature of an
+overloaded function: write it above the implementation. Nothing is said about a contract in
+a declaration file (`.d.ts`), of which nothing is extracted, nor about `// @requires` in
+prose: a contract begins with `//@`.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, or runs out of
@@ -183,8 +187,13 @@ A row is REFUTED only with values that a caller can pass: `1` or `2` for a param
 of the type `1 | 2`, a text that begins with `x` for `` `x${string}` ``, also in a record, a
 list or an argument of a constructor. Where `ts-lean` cannot tell which values a type has (a
 branded text), the row is unconfirmed and names the value and the reason. The same
-holds where a `//@ requires` was not read: `//@` lines above a constructor or a method are
-not read yet, so such a member is not called to make an object, and the row names it.
+holds where a `//@ requires` was not read: such a function is not run, such a constructor
+or static method is not called to make an object, and the row names it.
+
+`//@` lines are read above a function, a constructor, a method, a static method and an
+accessor (comments can stand between). They name the parameters and `__result`; the object
+of a method (`this`) and the fields of a result cannot be named. An object is made only by a
+call that the `//@ requires` of the constructor or the static method allows.
 
 - `--oracle <exe>` is the oracle every replay asks, in every mode: an
   executable, or a `.mjs`/`.js` script run under node (the test seam for a

@@ -1019,7 +1019,7 @@ async function attemptOn(
 }
 
 /** Why the inputs are none that the requires of `fn` admit, under real JavaScript; undefined when they are. */
-function refusedBy(fn: TsirFunction, args: readonly unknown[]): string | undefined {
+export function refusedBy(fn: TsirFunction, args: readonly unknown[]): string | undefined {
   const bindings = bindInputs(fn, args)
   try {
     return (fn.specs?.requires ?? []).every((requires) => evalEnsures(requires, bindings)) ? undefined : "the decoded inputs violate the requires under real JavaScript"

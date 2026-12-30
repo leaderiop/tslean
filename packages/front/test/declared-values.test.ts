@@ -142,12 +142,12 @@ ${taking(["1 | 2", "Size", "1 | 2 | null", "readonly (1 | 2)[]", "readonly [numb
   it("the functions with a `requires` that the TSIR does not have are named", async () => {
     const { unreadRequires } = await read(`
 export class Low { readonly n: number;
-  //@ requires n >= 1
+  //@ requires unknownName >= 1
   constructor(n: number) { this.n = n }
   //@ ensures __result >= 1
   size(): number { return 1 }
   //@ requires n >= 1
-  //@ ensures __result.n === n
+  //@ ensures unknownName === n
   static of(n: number): Low { return new Low(n) } }
 //@ requires unknownName >= 1
 export function wrong(n: number): number { return n }
@@ -178,7 +178,7 @@ export function promised(n: number): number { return n }
       [`${refused}export declare function d(n: number): number\nexport interface I { readonly a: number }\nexport function h${f}`, []],
       // Something else stands before the function in its line, so the block is of no function: it can still be meant for this one.
       [`${refused}class C {}; export function g${f}\nexport function h${f}`, ["C.constructor", "g"]],
-      [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["h"]],
+      [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["g", "h"]],
       [`export function g${f}\n${refused}`, []],
     ]
     for (const [source, unread] of rows) expect([...(await read(`${source}\n`)).unreadRequires].map((id) => id.replace("v:a.ts#", "")).sort(), source).toEqual(unread)

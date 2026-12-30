@@ -6,6 +6,8 @@ import { createScanner, skipTrivia, SyntaxKind } from "./tsapi.ts"
 export interface Comments {
   /** Where a `//` comment begins. */
   readonly lines: ReadonlySet<number>
+  /** Where a block comment begins, with its end. */
+  readonly blocks: ReadonlyMap<number, number>
   /** The end of each comment that suppresses an error (`@ts-ignore`, `@ts-expect-error`). */
   readonly suppressions: readonly number[]
 }
@@ -25,14 +27,16 @@ const BLOCK_SUPPRESSES = /^[ \t]*[/*]*[ \t]*@ts-(?:ignore|expect-error)/
 export function commentsOf(file: SourceFile): Comments {
   const { text } = file
   const lines = new Set<number>()
+  const blocks = new Map<number, number>()
   const suppressions: number[] = []
-  if (!/\/\/@|@ts-/.test(text)) return { lines, suppressions }
+  if (!/\/[/*]@|@ts-/.test(text)) return { lines, blocks, suppressions }
   const read = (from: number, to: number): void => {
     const scanner = createScanner(false, file.languageVariant, text, from, to - from)
     for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
       const isLine = token === SyntaxKind.SingleLineCommentTrivia
       if (!isLine && token !== SyntaxKind.MultiLineCommentTrivia) continue
       if (isLine) lines.add(scanner.getTokenStart())
+      else blocks.set(scanner.getTokenStart(), scanner.getTokenEnd())
       const last = scanner.getTokenText().split(/[\n\r\u2028\u2029]/).at(-1)!
       if ((isLine ? LINE_SUPPRESSES : BLOCK_SUPPRESSES).test(last)) suppressions.push(scanner.getTokenEnd())
     }
@@ -45,5 +49,5 @@ export function commentsOf(file: SourceFile): Comments {
     at = node.end
   })
   read(at, text.length)
-  return { lines, suppressions }
+  return { lines, blocks, suppressions }
 }

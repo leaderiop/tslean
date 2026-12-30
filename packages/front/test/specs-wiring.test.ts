@@ -170,7 +170,7 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     const dir = project(source)
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(program.modules[0]!.functions.filter((f) => f.name !== "C.constructor").map((f) => [f.name, f.specs?.ensures.length])).toEqual([["afterBody", undefined], ["afterClass", undefined], ["afterComment", 1], ["afterInterface", undefined], ["afterObject", undefined], ["outer", undefined]])
-    expect(program.diagnostics.map((d) => [d.code, d.span?.line, d.message.includes("no declaration follows")])).toEqual([1, 3, 7, 11].map((line) => ["TSL-E261", line, true]))
+    expect(program.diagnostics.map((d) => [d.code, d.span?.line, /(?:above (?:a |the )?|no )(.*?)(?: on line| follows)/.exec(d.message)?.[1]])).toEqual([["TSL-E261", 1, "class `C`"], ["TSL-E261", 3, "interface `I`"], ["TSL-E261", 7, "declaration"], ["TSL-E261", 11, "declaration"]])
   }, 60_000)
 
   it("is deterministic: two extractions attach byte-identical specs", async () => {

@@ -1,8 +1,8 @@
 import { pathToFileURL } from "node:url"
 import type { FoundCall, ObjectAt, ObjectCall } from "@ts-lean/drt"
-import type { MadeInput } from "@ts-lean/smt"
-import { fitted, misfitOf, valuePlaceKey } from "@ts-lean/tsir"
-import type { DeclaredValues, TsirFunction, TsirModule, TsirType, TypeTable, ValuePlace } from "@ts-lean/tsir"
+import { refusedBy, type MadeInput } from "@ts-lean/smt"
+import { fitted, misfitOf, valuePlaceKey, walkExpr } from "@ts-lean/tsir"
+import type { DeclaredValues, TsirExpr, TsirFunction, TsirModule, TsirType, TypeTable, ValuePlace } from "@ts-lean/tsir"
 import { objectsIn, type HeldObject, type Path } from "./plain-objects.ts"
 
 /* T-P6-648: a counterexample gives an object of a class by its fields. The program has such an object only if a call gives it, so a call is looked for,
@@ -29,10 +29,12 @@ export interface ClassProgram {
   readonly known: Map<string, Promise<Made | Search>>
 }
 
-/** What was looked for: how many calls were tried, and the makers of which none was, since their `requires` was not read. */
+/** What was looked for: how many calls were tried, and the makers of which none was, since their `requires` was not read, or since it allows none of the
+ * arguments that there were. */
 export interface Search {
   readonly tried: number
   readonly unread: readonly string[]
+  readonly barred: readonly string[]
 }
 
 export interface InputOfCalls {
@@ -92,9 +94,19 @@ function heldType(type: TsirType, types: TypeTable): { readonly held: TsirType; 
   return { held, nones: [undefined, null].filter((none) => target.none === "both" || target.none === (none === null ? "null" : "undef") || nones.includes(none)) }
 }
 
+/** The numbers in the `requires` of `fn`: where it bounds a parameter by one, that one is mostly the first that it allows. */
+function boundsOf(fn: TsirFunction): readonly number[] {
+  const bounds: number[] = []
+  const expr = (e: TsirExpr): void => {
+    if (e.k === "lit" && typeof e.value === "number") bounds.push(e.value)
+  }
+  for (const requires of fn.specs?.requires ?? []) walkExpr(requires, { expr })
+  return bounds
+}
+
 /** The values to try for a parameter: the field of its name, the other fields of its type, and the usual ones. A constructor mostly stores what it is
- * given. TypeScript takes each of them for the parameter at `place`. */
-function valuesFor(name: string, type: TsirType, place: ValuePlace, want: Readonly<Record<string, unknown>>, fields: readonly { readonly name: string; readonly type: TsirType }[], { types, declared }: Pick<ClassProgram, "types" | "declared">): readonly unknown[] {
+ * given. `bounds`: numbers of its contract. TypeScript takes each of them for the parameter at `place`. */
+function valuesFor(name: string, type: TsirType, place: ValuePlace, want: Readonly<Record<string, unknown>>, fields: readonly { readonly name: string; readonly type: TsirType }[], { types, declared }: Pick<ClassProgram, "types" | "declared">, bounds: readonly number[] = []): readonly unknown[] {
   const { held, nones } = heldType(type, types)
   const same = JSON.stringify(held)
   const ofFields = fields.filter((field) => JSON.stringify(heldType(field.type, types).held) === same)
@@ -102,7 +114,7 @@ function valuesFor(name: string, type: TsirType, place: ValuePlace, want: Readon
     // The field can hold `undefined` or `null` where the parameter does not.
     .filter((value) => (value !== undefined && value !== null) || nones.includes(value))
   for (const none of nones) values.push(none)
-  if (held.k === "num") values.push(0, 1)
+  if (held.k === "num") for (const value of [...bounds, 0, 1]) values.push(value)
   if (held.k === "bool") values.push(false, true)
   if (held.k === "str") values.push("")
   if (held.k === "array") values.push([])
@@ -138,20 +150,23 @@ function makersOf(program: ClassProgram, id: string): readonly { readonly module
 }
 
 function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
-  if (depth > MOST_DEPTH) return Promise.resolve({ tried: 0, unread: [] })
+  if (depth > MOST_DEPTH) return Promise.resolve(NOTHING)
   const key = `${depth} ${object.decl} ${sourceOf(object.value)}`
   const found = program.known.get(key) ?? lookFor(program, object, depth)
   program.known.set(key, found)
   return found
 }
 
+const NOTHING: Search = { tried: 0, unread: [], barred: [] }
+
 /** The call that makes `object`, or what was looked for. */
 async function lookFor(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
   const decl = program.types.decl(object.decl)
-  if (decl?.k !== "record") return { tried: 0, unread: [] }
+  if (decl?.k !== "record") return NOTHING
   const want = object.value as Readonly<Record<string, unknown>>
   let tried = 0
   const unread = new Set<string>()
+  const barred = new Set<string>()
   let near: { readonly tried: Tried; readonly found: FoundCall; readonly same: number } | undefined
   for (const { module, fn, exportName } of makersOf(program, object.decl)) {
     if (program.unreadRequires.has(fn.id)) {
@@ -159,10 +174,19 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
       continue
     }
     const calls: Tried[] = []
-    for (const args of choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program)))) {
+    let isBarred = false
+    const bounds = boundsOf(fn)
+    for (const args of choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program, bounds)))) {
       const found = await inputOf(program, fn.params.map(({ type }) => type), args, depth + 1)
-      for (const name of "unknown" in found ? found.unread : (found.near?.unread ?? [])) unread.add(name)
+      const search = "unknown" in found ? found : found.near
+      for (const name of search?.unread ?? []) unread.add(name)
+      for (const name of search?.barred ?? []) barred.add(name)
       if ("unknown" in found) continue
+      // A call that the author forbids makes no object that a caller has. One whose `requires` cannot be evaluated is not known to be allowed.
+      if (refusedBy(fn, found.args) !== undefined) {
+        isBarred = true
+        continue
+      }
       const rest = fn.params.at(-1)?.rest === true
       const texts = found.args.map((arg, i) => sourceOf(arg, new Map(found.made.filter(({ path }) => path[0] === i).map(({ path, text }) => [JSON.stringify(path.slice(1)), text]))))
       if (rest) texts.push(texts.pop()!.slice(1, -1))
@@ -178,12 +202,13 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
       })
     }
     tried += calls.length
+    if (isBarred && calls.length === 0) barred.add(fn.name)
     const found = calls.length === 0 ? undefined : await program.find(calls.map(({ call }) => call), want)
     if (found?.exact === true) return { ...calls[found.at]!, value: found.value }
     const same = found === undefined ? 0 : decl.fields.filter(({ name }) => sourceOf((found.value as Readonly<Record<string, unknown>>)[name]) === sourceOf(want[name])).length
     if (found !== undefined && (near === undefined || same > near.same)) near = { tried: calls[found.at]!, found, same }
   }
-  const search = { tried, unread: [...unread] }
+  const search = { tried, unread: [...unread], barred: [...barred] }
   return near === undefined ? search : { ...near.tried, value: near.found.value, nearOf: search }
 }
 
@@ -212,7 +237,7 @@ async function inputOf(program: ClassProgram, paramTypes: readonly TsirType[], a
   const literals: { path: Path; type: string }[] = []
   const left = args.map((arg, i) => objectsIn(arg, paramTypes[i]!, program.types, program.plain, [i], program.open))
   for (let next = left.shift(); next !== undefined; next = left.shift()) {
-    if (next.unknown !== undefined) return { unknown: next.unknown, tried: 0, unread: [] }
+    if (next.unknown !== undefined) return { unknown: next.unknown, ...NOTHING }
     for (const object of next.objects) {
       const type = program.types.decl(object.decl)?.name ?? object.decl
       const call = await madeBy(program, object, depth)
