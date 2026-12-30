@@ -81,3 +81,16 @@ export function mapByText(e: string | undefined): number {
   // @ts-ignore
   return NS.map(e).length
 }
+/** Node throws, and a dictionary has the entries of a `Map` in Lean: the loop ran over them. */
+export function loopOverDictionary(n: number): number {
+  const e: Readonly<Record<string, number>> = { a: n }
+  let c = 0
+  // @ts-ignore
+  for (const x of e) c++
+  return c
+}
+export function spreadOfDictionary(n: number): number {
+  const e: Readonly<Record<string, number>> = { a: n }
+  // @ts-ignore
+  return [...e].length
+}

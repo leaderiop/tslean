@@ -13,6 +13,7 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 
 const DIR = "packages/translate/test/fixtures/silenced-type-errors"
 const TWO_TYPES = /"code":"TSL-E500".*no value is of both types/
+const NO_ITERATION = /"code":"TSL-E500".*the iteration of a dictionary has no emission/
 const MAY_BE_ABSENT = /"code":"TSL-E500".*of a value that may be `null` or `undefined` has no emission/
 /** The declarations that the translator refuses, with the reason and what Node gives for 0 and for 2. */
 const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly unknown[]]>> = {
@@ -27,6 +28,7 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
   lengthOfAbsent: [MAY_BE_ABSENT, "TypeError", 1],
   fieldOfAbsent: [MAY_BE_ABSENT, "TypeError", 2],
   fieldOfElement: [MAY_BE_ABSENT, "TypeError", 2],
+  loopOverDictionary: [NO_ITERATION, "TypeError", "TypeError"],
 }
 /** A library call that no modelled form takes: the front end refuses it, or it is an external, of which nothing is known. */
 const NO_FORM: Readonly<Record<string, readonly [status: "external" | "refused", ...node: readonly unknown[]]>> = {
@@ -35,6 +37,7 @@ const NO_FORM: Readonly<Record<string, readonly [status: "external" | "refused",
   mapByText: ["external", "TypeError", "TypeError"],
   sortByTruth: ["refused", 3, 2],
   sortInPlaceByTruth: ["refused", 3, 2],
+  spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
 const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy"]
 

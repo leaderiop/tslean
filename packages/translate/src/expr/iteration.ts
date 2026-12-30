@@ -25,6 +25,8 @@ export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly 
 
 /** What an iteration of the iterable `value` of `type` gives, as a list: see {@link iterableList}. */
 export function iteratedList(value: string, type: TsirType): string {
+  // It has the entries of a `Map`, and JavaScript throws where it is iterated.
+  if (type.k === "map" && type.plain === true) return refuse("TSL-E500", "the iteration of a dictionary has no emission: JavaScript throws there")
   return type.k === "set" ? setValues(value, type.elem) : type.k === "str" ? codePoints(value) : type.k === "map" ? mapEntries(value, type.key) : value
 }
 
