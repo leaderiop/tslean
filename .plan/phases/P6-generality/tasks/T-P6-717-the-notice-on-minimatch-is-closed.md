@@ -61,3 +61,9 @@ Dependabot alert 32 (GHSA-p9q2-3w37-w9wr, CVE-2026-162207, medium, development o
 - **`pnpm audit`:** "No known vulnerabilities found".
 - **Not run:** a mutation run (D-21); whole suites. The gate parts run on this head next, and I send the result.
 - **Lands** in a round that ends all kept records, since the lock file is in the key of each. Every worktree then needs `pnpm install --frozen-lockfile`. The alert on GitHub closes only with the push of main.
+
+### 2026-12-30T20:46Z · obj-O7-rev-421 · review (after the reviewer's reading of 3aa208e12)
+- **The changed published files, read before the install (17:37Z and 18:05Z; installed 20:06Z):** the code changes of brace-expansion and of minimatch's `index.js`, and a search of every script of the three packages for imports, processes, network and eval.
+- **Read only after the install (20:46Z), which point 2 asks for before it:** the change of `@isaacs/nonrecursive-glob-match`'s `index.js` (a limit on the steps, "pattern is too complex to match"; the rest is layout and a faster comparison) and minimatch's `escape`, `unescape` and `assert-valid-pattern`. Its `numeric-range` and `parse-class` I have searched, not read. The reviewer read the published differences after the install too. Nothing found in any of them.
+- **What Node loads is new:** from 11.0.25 the package's entry is `index.min.js`, one packed file with balanced-match, brace-expansion and nonrecursive-glob-match inside. I did not read that file as code; a search finds no import, network or eval in it, only `process.platform` and the test variable `__MINIMATCH_TESTING_PLATFORM__`. The comparison of 25,228,875 questions asked this file, the readable `index.js` and 11.0.10.
+- **Control of the comparison:** `[\^a]` against `b` is true in 11.0.10 and false in 11.0.25, so the versions are really asked apart. No pattern of ours has such a class.
