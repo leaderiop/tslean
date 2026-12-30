@@ -109,3 +109,11 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 - **Limits:** those of §7; literal and template types are T-P6-678. One that §7 does not name: a `requires` of the constructor or of the static method is not looked at, so `new C(NaN)` can stand in a REFUTED row though the constructor says `requires n >= 1`. The contract of the judged function does not say it either. It is repaired with T-P6-678 (coordinator's order).
 - **Recordings, regenerated artifacts, flakes, baseline-only:** one recording made again by the author; no flakes, nothing baseline-only.
 - **Valid for:** 4efe86adc, and a move of it whose range-diff shows only "=".
+
+### 2026-12-30T02:29Z · obj-O1-rev-430 · done, two additions read (head 46931e064)
+- **Did:** read the line that came after my approval, and the join with T-P6-626. Yes to both.
+- **The line** (1e85618fe, here 46931e064): `typesByLiteral` in `plain-types.ts` asks `isAssignable` through `certain`. No result changes: a failure of the checker is an error now, and the `catch` around it answers `false`, the answer that promises less. `lower-panic.test.ts` asks for this of every read. My review had not run that test, so I missed it.
+- **The join** (c25a3b8a0, in `packages/front/src/extract.ts` and `packages/cli/src/pipeline/extract.ts`): both sides are there, the fields of T-P6-626 (`notEs`) and of T-P6-648 (`callableMembers`, `openTypes`, `classTypes`). The line written anew takes `pathOf` for the same call. The other commits are equal by `git range-diff`, but for the task file in one.
+- **Commands:** on 1e85618fe `lower-panic.test.ts`, `plain-types.test.ts` and `same-node-guard.test.ts`: 3 files, 168 passed; `tsc -p packages/tsconfig.json --noEmit` exits 0.
+- **Not run by me:** any test on 46931e064, the joined head. Landing place 2 runs `lower-panic.test.ts` and the changed test files there before its gate.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=".
