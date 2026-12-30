@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 193 |
-| `claimed` | 49 |
+| `todo` | 192 |
+| `claimed` | 50 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1145,7 +1145,7 @@ Sizes: S = 562, M = 484, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `claimed` | obj-O7 |
 | [T-P6-673](phases/P6-generality/tasks/T-P6-673-a-javascript-file-that-loads-the-project.md) | A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there | front | M |  | T-P6-521 |  | `todo` | — |
-| [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `todo` | — |
+| [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `claimed` | obj-O6 |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `claimed` | obj-O6 |
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `claimed` | obj-O7 |
 | [T-P6-677](phases/P6-generality/tasks/T-P6-677-an-enum-with-a-number-that-the-checker-cannot-write.md) | An enum of several members, one of them `1e999`, still counts as a change of some built-in object | front | S |  | T-P6-653 |  | `todo` | — |

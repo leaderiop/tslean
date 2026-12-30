@@ -3,9 +3,9 @@ id: T-P6-674
 title: "Our own packages open as projects of their own, so that a count of programs has our own code in it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2026-12-30T01:51Z
 size: S
 priority: normal
 depends_on: []
@@ -17,6 +17,8 @@ touches:
   - "packages/smt/tsconfig.json"
   - "packages/translate/tsconfig.json"
   - "packages/tsir/tsconfig.json"
+  - "scripts/lib/declared-inputs.mjs"
+  - "tests/package-configs.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
