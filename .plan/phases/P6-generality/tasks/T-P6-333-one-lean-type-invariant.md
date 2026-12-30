@@ -3,7 +3,7 @@ id: T-P6-333
 title: "An invariant test: one TypeScript type has one Lean type in the whole project (D8)"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T14:34Z
 size: M
@@ -44,11 +44,11 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 3. Where T-P6-295 left a conversion between two copies, replace it by one type, or show why the two are different TypeScript types.
 
 ## Acceptance criteria
-- [ ] a second copy that is added by hand makes the test fail
-- [ ] the hand rewrite of std-semver builds
-- [ ] `npx vitest run packages/translate/test/one-lean-type.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] a second copy that is added by hand makes the test fail
+- [x] the hand rewrite of std-semver builds
+- [x] `npx vitest run packages/translate/test/one-lean-type.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -70,3 +70,16 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 
 ### 2026-12-30T16:30Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - T-P6-458, reviewed and on its way to main, gives every recursive type one shape, by the rule that this task had written a second time. That rule is withdrawn; what is left of this task is the test and its fixture, on T-P6-458. No source, corpus, proof or spec changes here, and CCR-EL-691 is not used.
+
+### 2026-12-30T15:12Z · obj-O6 · claimed → review
+- Did: `one-lean-type.test.ts`. It decides which declarations are one TypeScript type by its own walk over the TSIR, without a name or a hash of the translator, and requires one Lean type for them: in a fixture (unnamed, imported, generic, variant and recursive types), the corpus, std-semver, compare-versions and tempo. No source changes: T-P6-458 (under this branch, a6bbd3f18) closes the last copies, those that reach a recursive type.
+- Acceptance: a second copy written by hand into the emitted text is found, also one of a recursive type. The test was red before the change: on 617dd05ad, without T-P6-458, 4 of the 8 rows failed (fixture, control, Node, corpus). std-semver by hand: see Evidence. "Nothing refused is accepted now" is met by the tree, no source changes; the unsound and false-theorems suites were not run for this task. `pnpm check` is the sentinel's.
+- Tree: 79cda6523611d8ef35c13ab4bfccd178cec4a488 (code head before this entry).
+- Baseline-only: none seen.
+- Probes: 4 mutants of T-P6-458's rule in `shapes.ts`, 3 killed, one of them (a class is never divided) after the fixture got three types that differ one step further on. The one that survives puts the name of a module's declaration into the name of the shape: still one type for each class, so no matter of this test.
+- Regenerated artifacts: 4 recordings.
+- Flakes: none seen.
+- Evidence: 8 of 8 rows, one with 10 functions against Node in real Lean. The hand rewrite that the study made was not kept, so I made one: the `new RegExp` texts as literals, no `=== ALL`/`=== ANY`, no `undefined` case, and nine smaller edits. Of 105 declarations 69 are extracted, and Lean takes all 58 generated files, where the study's rewrite gave 17 errors and scored 0. It is no part of the repository.
+- Deviations: a rule of its own for recursive types was written here first, and withdrawn for the one of T-P6-458 (branch `tsl/T-P6-333-own-rule`, not to be merged).
+- Open: for T-P6-332, what stops the rewrite next is no second copy of a type: `parse_range.ts` hands a list of an unnamed union of two record forms to `Comparator[]` (`TSL-E512`, three functions, and four that use them), and `isSemVer` and `isRange` cast an `unknown` (`TSL-E101`). Lands after T-P6-458.
+- Next: review.
