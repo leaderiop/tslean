@@ -21,6 +21,8 @@ export function absent(f: Take | undefined): number { return f === undefined ? 0
 export function curried(f: (n: number) => Take): number { const g = f(1); return g(7) }
 /** What the function gets of a function is not compared, the rest of the call is. */
 export function onward(f: (g: () => number, n: number) => number): number { return f(() => 1, 7) }
+/** Lean cannot be asked, and what `f` throws is no throw of its own. */
+export function toLibrary(f: Take): number { return Math.atan2(f(7), 1) }
 export class Kept {
   readonly f: Take
   constructor(f: Take) { this.f = f }

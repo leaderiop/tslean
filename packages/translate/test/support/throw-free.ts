@@ -54,7 +54,7 @@ export interface Compared {
   readonly stopped: number
   /** Calls that throw nothing in Node and nothing in Lean, whose values are not compared. */
   readonly quiet: number
-  /** Calls that throw nothing in Node, where Lean is not asked. */
+  /** Calls that throw nothing in Node, or what a function that they are given throws, where Lean is not asked. */
   readonly ran: number
   /** Calls that end at the greatest size of a text in Node: every result assumes that none does (`a:realm`), and Lean goes on. */
   readonly tooLarge: number
@@ -456,7 +456,8 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const text = `${fn.id}(${args.map(short).join(", ")})`
         const alone = (why: string): void => {
           row.alone = why
-          if (o.k === "threw") row.unasked.push(`${text}: ${UNASKED}`)
+          // What a function that it is given throws is no throw of its own: it says nothing about that one.
+          if (o.k === "threw" && o.recorded?.threw === undefined) row.unasked.push(`${text}: ${UNASKED}`)
           else row.ran++
         }
         if (fn.effects.async) return alone("it is async")

@@ -238,12 +238,17 @@ describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () =>
     expect([...rows.values()].flatMap((row) => row.faults)).toEqual([])
     for (const [name, row] of rows) {
       if (name === "Kept.constructor") continue // Its result holds the function.
+      if (name === "toLibrary") {
+        expect(row).toMatchObject({ how: { k: "throw alone" }, unasked: [] })
+        expect(row.ran).toBeGreaterThan(0)
+        continue
+      }
       expect(row.calls, name).toBeGreaterThan(0)
       if (name === "toldAlone") continue // It has no value.
       expect(row.how.k, name).toBe("value")
       expect(row.same, name).toBeGreaterThan(0)
     }
-    expect(rows.size).toBe(20)
+    expect(rows.size).toBe(21)
     // Its calls are compared after a call that returns too, not only after one that throws: two each time.
     const alone = rows.get("toldAlone")!
     expect(alone.quiet).toBeGreaterThan(0)
