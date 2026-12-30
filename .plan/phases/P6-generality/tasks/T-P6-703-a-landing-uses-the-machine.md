@@ -32,6 +32,7 @@ touches:
   - "tests/memory-scope.test.ts"
   - "tests/test-reuse-during.test.ts"
   - "tests/support/gate-world.ts"
+  - "packages/front/test/keyed-reads-of-the-project.test.ts"
 kpis: []
 adrs: []
 evidence: []
