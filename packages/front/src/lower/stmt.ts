@@ -10,7 +10,7 @@ import { forAwaitRefusal } from "../adapters/async.ts"
 import { completesNormally } from "../tsir-completion.ts"
 import type { LoweredStatements } from "./lowered-statements.ts"
 import { identifierText, isDiagnostic, refuseStmt, span, typeAt } from "./lowered-statements.ts"
-import { bindName, destructure, isAnyRefusal, isBindingPattern, refusePatternForms, refusePatternTypedValue } from "./patterns.ts"
+import { bindName, destructure, isAnyRefusal, isBindingPattern, refusePatternForms, refusePatternTypedValue, refuseWrittenLocal } from "./patterns.ts"
 
 function firstChild(node: Node): Node {
   let hit: Node | undefined
@@ -874,6 +874,8 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   if (nameNode.kind !== SyntaxKind.Identifier) {
     return refuseStmt(ctx, "TSL-E230", node, "destructuring for…of bindings are outside the verified subset — bind the element, then pick fields")
   }
+  const written = refuseWrittenLocal(ctx, nameNode)
+  if (written !== undefined) return written
   // The iterable is evaluated outside the binding's scope; the binding
   // scopes over the body only.
   const iterable = lowerExpr(ctx, view.expression)

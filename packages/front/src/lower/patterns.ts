@@ -16,8 +16,15 @@ import { refuseAddedElement } from "./expr/member-sources.ts"
 import { withOwnParameters } from "./expr/own-parameters.ts"
 import { identifierText, isDiagnostic, refuseStmt, span, typeAt } from "./lowered-statements.ts"
 import type { LoweredStatements } from "./lowered-statements.ts"
+import { writtenAt } from "./written-names.ts"
 
 /* A binding by name or by pattern: of a declaration, of a parameter, and of a default in either. */
+
+/** The refusal of a local `const` that the program writes (T-P6-682): JavaScript throws there, and the model has no such step. */
+export function refuseWrittenLocal(ctx: LowerContext, name: Node): Diagnostic | undefined {
+  const write = writtenAt(ctx, name.parent!)
+  return write === undefined ? undefined : refuseStmt(ctx, "TSL-E253", name, `the \`const\` is written at ${write}, and JavaScript throws there`)
+}
 
 /** The `let` that binds the name at `node`, which the checker types `type`, to `init`. A name whose value may be absent
  * where the checker types it as the element (`held`, T-P6-90) is declared at what it holds, `T | undefined`, as with
@@ -28,6 +35,8 @@ import type { LoweredStatements } from "./lowered-statements.ts"
  * it as `unknown` whatever is assigned to it: it is declared at its own type (T-P6-217). */
 export function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: ElementOption | undefined, mutable: boolean, init: TsirExpr | null): Extract<TsirStmt, { k: "let" }> | Diagnostic {
   const name = identifierText(node) ?? bug("a bound name without text")
+  const written = mutable ? undefined : refuseWrittenLocal(ctx, node)
+  if (written !== undefined) return written
   const id = bindLocal(ctx, node, name)
   const held = isUnknownType(type) ? undefined : absent
   if (held !== undefined) {

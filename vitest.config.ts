@@ -198,6 +198,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/node-file.test.ts",
   "packages/front/test/script-files.test.ts",
   "packages/front/test/declared-twice.test.ts",
+  "packages/front/test/written-name.test.ts",
   "packages/front/test/files-of-the-program.test.ts",
   "packages/translate/test/absence-routes.test.ts",
   "packages/translate/test/alias-groups.test.ts",

@@ -1,0 +1,89 @@
+import type { CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
+import { bindingKind, certain, SyntaxKind } from "../tsapi.ts"
+import { spanOf } from "../span.ts"
+import type { LowerContext } from "./context.ts"
+import { children, isAssignmentTarget, outermost, placeOf, strip } from "./syntax-shape.ts"
+
+/**
+ * The names that a program writes although it declares them as constant (T-P6-682, EL-COMP-008 `TSL-E253`).
+ *
+ * TypeScript reports a write to a `const`, a function, a class or an import, and a comment can silence it. The name of a function or a class is a
+ * variable in JavaScript, and so is each export of a file that is compiled to CommonJS. So a name is constant for its readers only where no write to
+ * it stands anywhere in the program: in code that is refused, that nobody runs or that is not extracted too. The writes are read, not the errors.
+ * A write through the object of a module (`import * as m`, `m.v = 2`) is not one to the name: an ES module throws at it, and what writes the exports of
+ * a CommonJS file is judged with its module state (T-P6-609).
+ */
+
+interface View {
+  readonly name?: Node
+  readonly text?: string
+  readonly expression?: Node
+  readonly operator?: SyntaxKind
+}
+const viewOf = (node: Node): View => node as unknown as View
+
+interface Writes {
+  /** The first write to each declaration that has one, by the place of the declaration. */
+  readonly names: ReadonlyMap<string, Node>
+  /** The first call of `eval` in a file. Its text can write each name that the call sees, and no error of TypeScript says it. */
+  readonly evals: ReadonlyMap<string, Node>
+}
+const tables = new WeakMap<CheckerAdapter, Writes>()
+
+function writesOf(adapter: CheckerAdapter, files: readonly SourceFile[]): Writes {
+  const known = tables.get(adapter)
+  if (known !== undefined) return known
+  const names = new Map<string, Node>()
+  const evals = new Map<string, Node>()
+  const add = (name: Node): void => {
+    // `({ name } = …)` names a key and a variable.
+    const isShort = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment
+    const symbol = certain(() => (isShort ? adapter.shorthandValueSymbol(name.parent!) : adapter.symbolAt(name)))
+    for (const declaration of symbol === undefined ? [] : certain(() => adapter.declarationsOf(adapter.canonicalSymbol(symbol)))) {
+      const place = placeOf(declaration)
+      if (!names.has(place)) names.set(place, name)
+    }
+  }
+  const visit = (node: Node, file: SourceFile): void => {
+    if (node.kind === SyntaxKind.Identifier && isWritten(node)) add(node)
+    if (isEval(node) && !evals.has(file.fileName)) evals.set(file.fileName, node)
+    for (const child of children(node)) visit(child, file)
+  }
+  for (const file of files) if (!file.isDeclarationFile) visit(file, file)
+  const writes = { names, evals }
+  tables.set(adapter, writes)
+  return writes
+}
+
+/** `node = …`, `node += …`, `node++`, `[node] = …`, `({ node } = …)`, `for (node of …)`, `delete node`; through parentheses and casts. */
+function isWritten(node: Node): boolean {
+  const at = outermost(node)
+  const { parent } = at
+  if (parent === undefined) return false
+  // `({ node } = …)`, and not `({ key: … } = …)`.
+  if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return viewOf(parent).name === node && isAssignmentTarget(parent)
+  const { operator } = viewOf(parent)
+  return operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken || parent.kind === SyntaxKind.DeleteExpression || isAssignmentTarget(at)
+}
+
+/** `eval(…)`, also in parentheses or with a cast: the code runs where the call stands. By another name (`(0, eval)(…)`) it sees no name of the file. The
+ * word itself decides (ECMA-262 §13.3.6.1), and strict code can give it to nothing else. */
+function isEval(node: Node): boolean {
+  if (node.kind !== SyntaxKind.CallExpression) return false
+  const callee = strip(viewOf(node).expression!)
+  const { text } = viewOf(callee)
+  return callee.kind === SyntaxKind.Identifier && text === "eval"
+}
+
+/** Where the program writes the name of `declaration`, which the source declares as constant; in words. */
+export function writtenAt(ctx: LowerContext, declaration: Node): string | undefined {
+  let list: Node | undefined = declaration
+  while (list?.kind === SyntaxKind.VariableDeclaration || list?.kind === SyntaxKind.BindingElement || list?.kind === SyntaxKind.ObjectBindingPattern || list?.kind === SyntaxKind.ArrayBindingPattern) list = list.parent
+  if (list === undefined || list.kind === SyntaxKind.Parameter || (list.kind === SyntaxKind.VariableDeclarationList && ["let", "var"].includes(bindingKind(list)))) return undefined
+  const { names, evals } = writesOf(ctx.adapter, ctx.sourceFiles)
+  // JavaScript has an error for each write to a `const`, whatever `eval` runs.
+  const write = names.get(placeOf(declaration)) ?? (list === declaration ? evals.get(declaration.getSourceFile().fileName) : undefined)
+  if (write === undefined) return undefined
+  const { file, line, column } = spanOf(write, write.getSourceFile() as SourceFile, ctx.repoRoot)
+  return `${file}:${line}:${column}`
+}

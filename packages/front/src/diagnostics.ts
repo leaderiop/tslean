@@ -286,6 +286,11 @@ export const CODES = {
     title: "Bare yield is outside v0 generator blocks",
     hint: "Use `yield*` on an owned Effect value.",
   },
+  "TSL-E253": {
+    block: "stmt",
+    title: "The program writes the name of a function, a class or a constant",
+    hint: "Declare a `let` for what changes. A comment that silences the error of TypeScript does not stop the write.",
+  },
   // The one ownership-block code the lowering itself produces (T-P0-30,
   // R-Capture): the rest of the block is produced by the ownership analyses,
   // which build their diagnostics from spec 008 directly (T-P3-08 wires them).

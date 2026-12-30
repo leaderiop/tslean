@@ -1,0 +1,134 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { afterAll, describe, expect, it } from "vitest"
+
+import { runCommand } from "../../../tests/support/run-command.mjs"
+import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+
+/** T-P6-682: a name that the program writes somewhere is no constant for its readers, whatever it is declared as and however the error is silenced. */
+
+const directories: string[] = []
+afterAll(() => {
+  for (const directory of directories) rmSync(directory, { recursive: true, force: true })
+})
+
+type Files = Readonly<Record<string, string>>
+interface Row {
+  readonly files: Files
+  /** What `f` of `a.ts` gives in Node, or the name of the error. */
+  readonly node: string
+}
+/** One project with a directory for each row. Each line has the comment that hides the error of TypeScript, so that nothing but the rule can refuse. */
+async function judged(rows: Readonly<Record<string, Row>>): Promise<{ readonly outcome: (row: number) => string; readonly reason: (row: number) => string; readonly node: readonly string[] }> {
+  const root = mkdtempSync(join(tmpdir(), "tsl-written-"))
+  directories.push(root)
+  const put = (name: string, text: string): void => {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), text)
+  }
+  const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", lib: ["es2024"], strict: true, noEmit: true, types: [], allowImportingTsExtensions: true, moduleDetection: "force" }
+  put("package.json", '{"type":"module"}')
+  put("tsconfig.json", programConfig({ compilerOptions, include: ["**/*.ts"] }))
+  const all = Object.values(rows)
+  for (const [i, { files }] of all.entries()) for (const [name, text] of Object.entries(files)) put(`r${i}/${name}`, text.split("\n").map((line) => `// @ts-ignore\n${line}`).join("\n"))
+  const urls = all.map(({ files }, i) => Object.keys(files).sort((a, b) => Number(a === "a.ts") - Number(b === "a.ts")).map((name) => pathToFileURL(join(root, `r${i}`, name)).href))
+  const script = `const all = []
+for (const urls of ${JSON.stringify(urls)}) {
+  let result
+  for (const url of urls) try { const m = await import(url); try { m.w?.() } catch {} result = m.f === undefined ? result : String(m.f()) } catch (error) { result = error.name }
+  all.push(result)
+}
+console.log(JSON.stringify(all))`
+  const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script])
+  expect(code, stderr).toBe(0)
+  const { outcomes, program } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
+  return {
+    node: JSON.parse(stdout) as string[],
+    outcome: (row) => {
+      const own = outcomes.find(({ decl }) => decl === `v:r${row}/a.ts#f`)
+      return own === undefined ? "none" : own.status === "extracted" ? "extracted" : own.codes.join(" ")
+    },
+    reason: (row) => program.diagnostics.filter(({ code: own, span }) => own === "TSL-E253" && span.file.startsWith(`r${row}/`)).map(({ message }) => message).join("\n"),
+  }
+}
+
+const F = "\nexport const f = (): unknown => "
+const row = (node: string, text: string, more: Files = {}): Row => ({ node, files: { "a.ts": text, ...more } })
+
+/** What can be written, a use of it, and a value that shows the write. */
+const KINDS = {
+  function: ["function g(): number { return 1 }", "g()", "((): number => 2)"],
+  class: ["class g { static m(): number { return 1 } }", "g.m()", "(class { static m(): number { return 2 } })"],
+  constant: ["const g: number = 1", "g", "2"],
+  "constant with a function": ["const g = (): number => 1", "g()", "((): number => 2)"],
+} as const
+/** Each form of a write to `g`, and what Node gives for a function or a class. A write to a `const` throws. */
+const WRITES: Readonly<Record<string, readonly [string, string]>> = {
+  "g = v": ["2", "g = V"], "(g) = v": ["2", ";(g) = V"], "(g as T) = v": ["2", ";(g as any) = V"], "g! = v": ["2", "g! = V"], "g &&= v": ["2", "g &&= V"], "g ??= v": ["1", "g ??= V"],
+  "g += v": ["TypeError", "g += V"], "g++": ["TypeError", "g++"], "--g": ["TypeError", "--g"], "a chain": ["2", "let z: any = 0\nz = g = V"], "in an expression": ["2", "void (g = V)"],
+  "[g] = v": ["2", ";[g] = [V]"], "[...g] = v": ["TypeError", ";[...g] = [V]"], "[g = v] = v": ["2", ";[g = V] = []"], "({ g } = v)": ["2", ";({ g } = { g: V })"], "({ k: g } = v)": ["2", ";({ k: g } = { k: V })"],
+  "({ g = v } = v)": ["2", ";({ g = V } = {})"], "({ ...g } = v)": ["TypeError", ";({ ...g } = { a: 1 })"], "[{ k: [g] }] = v": ["2", ";[{ k: [g] }] = [{ k: [V] }]"],
+  "for (g of v)": ["2", "for (g of [V]) {}"], "for (g in v)": ["TypeError", "for (g in { a: 1 }) {}"], "for ([g] of v)": ["2", "for ([g] of [[V]]) {}"], "delete g": ["SyntaxError", "delete g"],
+}
+const LIB = { "lib.ts": "export const v: number = 1\nexport function g(): number { return 1 }" }
+const G = "function g(): number { return 1 }\n", W = "g = (): number => 2"
+const REFUSED: Readonly<Record<string, Row>> = {
+  ...Object.fromEntries(Object.entries(KINDS).flatMap(([kind, [declaration, use, value]]) => Object.entries(WRITES).map(([form, [node, text]]) => {
+    const isConstant = kind.startsWith("constant")
+    return [`${kind}: ${form}`, row(isConstant && form !== "g ??= v" && node !== "SyntaxError" ? "TypeError" : node, `${declaration}\n${text.replaceAll("V", value)}${F}${use}`)]
+  }))),
+  "in a function that is refused": row("2", `${G}export const w = (): void => { ${W} }${F}g()`),
+  "in a function that nobody calls": row("1", `${G}const w = (): void => { ${W} }${F}g()`),
+  "in a method": row("1", `${G}export class W { m(): void { ${W} } }${F}g()`),
+  "in a function of an object": row("1", `${G}export const o = { m(): void { ${W} } }${F}g()`),
+  "in a function of a function": row("1", `${G}export const o = () => (): void => { ${W} }${F}g()`),
+  "in the function itself": row("1", `function g(): number { ${W}\nreturn 1 }${F}g()`),
+  "in another file": row("1", `import { g } from "./lib.ts"${F}g()`, { ...LIB, "b.ts": `import { g } from "./lib.ts"\n${W}` }),
+  "in another file, by another name": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import { v as q } from "./lib.ts"\nq = 2' }),
+  "in another file, through a re-export": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "c.ts": 'export { v as r } from "./lib.ts"', "b.ts": 'import { r } from "./c.ts"\nr = 2' }),
+  "of a function with overloads": row("2", `function g(x: number): number\nfunction g(x: string): number\nfunction g(x: unknown): number { return 1 }\n${W}${F}g(1)`),
+  "of a generic function": row("2", `function g<T>(x: T): T { return x }\n${W}${F}g(1)`),
+  "of a function that is the default export": row("2", `export default ${G}${W}${F}g()`),
+  "by the text of `eval`": row("2", `${G}eval("g = () => 2")${F}g()`),
+  "of a class, by the text of `eval`": row("2", `class K { static m(): number { return 1 } }\n;(eval as any)("K = class { static m() { return 2 } }")${F}K.m()`),
+  "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),
+}
+/** A name that the function itself declares: the refusal is at its declaration. */
+const LOCAL: Readonly<Record<string, Row>> = Object.fromEntries(Object.entries({
+  "a = 2": ["TypeError", "const a: number = 1\na = 2\nreturn a"], "a++": ["TypeError", "const a: number = 1\na++\nreturn a"], "a += 2": ["TypeError", "const a: number = 1\na += 2\nreturn a"],
+  "in a function of it": ["1", "const a: number = 1\nconst c = (): void => { a = 2 }\nreturn a"], "of a `for`": ["TypeError", "let t = 0\nfor (const x of [1, 2]) { x = 5\nt += x }\nreturn t"],
+  "of a pattern": ["TypeError", "const { a } = { a: 1 }\na = 2\nreturn a"],
+}).map(([name, [node, body]]) => [name, row(node!, `${F}{\n${body}\n}`)]))
+const EXTRACTED: Readonly<Record<string, Row>> = {
+  "no write": row("1", `${G}${F}g()`),
+  "a key of that name": row("1", `${G}let z = 0\n;({ g: z } = { g: 2 })${F}g()`),
+  "a local of that name": row("1", `${G}export const h = (): number => { let g = 1\ng = 2\nreturn g }${F}g()`),
+  "a `const` beside `eval`": row("1", `const g: number = 1\nexport const w = (): void => { eval("g = 2") }${F}g`),
+  "a method with the name `eval`": row("1", `${G}export const w = (h: { eval(s: string): void }): void => { h.eval("g = 2") }${F}g()`),
+  "`eval` by another name": row("1", `${G}export const w = (): void => { (0, eval)("1") }${F}g()`),
+  // An ES module throws at a write through its object.
+  "a write through the object of the module": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import * as L from "./lib.ts"\nL.v = 2' }),
+  "a local `let`": row("2", `${F}{\nlet a = 1\na = 2\nreturn a }`),
+  "a local `let` of a pattern": row("2", `${F}{\nlet { a } = { a: 1 }\na = 2\nreturn a }`),
+  "a parameter": row("2", `const h = (a: number): number => { a = a + 1\nreturn a }${F}h(1)`),
+  "a parameter of a pattern": row("2", `const h = ({ a }: { a: number }): number => { a = a + 1\nreturn a }${F}h({ a: 1 })`),
+}
+
+describe("a name that the program writes", async () => {
+  const rows = { ...REFUSED, ...LOCAL, ...EXTRACTED }
+  const { outcome, reason, node } = await judged(rows)
+  const names = Object.keys(rows)
+  it.each(names.map((name, i) => [name, i] as const))("%s", (name, i) => {
+    expect(node[i]).toBe(rows[name]!.node)
+    if (name in EXTRACTED) return expect(outcome(i)).toBe("extracted")
+    expect(outcome(i)).toBe(name in LOCAL ? "TSL-E253" : "TSL-E217")
+    expect(reason(i)).toMatch(name in LOCAL ? /: the `const` is written at r\d+\/a\.ts:\d+:\d+, and JavaScript throws there$/ : /: the (?:function|class|constant) `\w+` is written at r\d+\/\w+\.ts:\d+:\d+, and a reader gets what is there then$/m)
+  })
+  it("says where the write is", () => {
+    const i = names.indexOf("in another file, by another name")
+    expect(reason(i)).toContain(`: the constant \`v\` is written at r${i}/b.ts:4:1, and a reader gets what is there then`)
+  })
+})
