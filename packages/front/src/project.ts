@@ -455,9 +455,7 @@ function isErased(node: Node): boolean {
   if ((isTypeNode(node) && node.kind !== SyntaxKind.ExpressionWithTypeArguments) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) return true
   if (isFunctionLike(node)) return (node as Node & { readonly body?: Node }).body === undefined
   // Asked of these alone: the API reads another flag of an object or a `new.target` under the same name.
-  if (!IMPORT_OR_EXPORT.has(node.kind)) return false
-  const { isTypeOnly, phaseModifier } = node as Node & { readonly isTypeOnly?: boolean; readonly phaseModifier?: SyntaxKind }
-  return isTypeOnly === true || phaseModifier === SyntaxKind.TypeKeyword
+  return IMPORT_OR_EXPORT.has(node.kind) && (node as Node & { readonly isTypeOnly?: boolean }).isTypeOnly === true
 }
 
 /** What a program runs into where a comment silences this error, if it is one that ends the program or takes a value away. */
@@ -465,12 +463,12 @@ function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string
   const around: Node[] = []
   for (let at: Node | undefined = file; at !== undefined; at = at.forEachChild((child) => (child.pos <= pos && pos < child.end ? child : undefined))) around.push(at)
   if (around.some(isErased)) return undefined
-  const isIn = (...kinds: readonly SyntaxKind[]): boolean => around.some(({ kind }) => kinds.includes(kind))
+  const isIn = (wanted: SyntaxKind): boolean => around.some(({ kind }) => kind === wanted)
   // `"v" cannot be used as a value because it was imported (1361) or exported (1362) using a type-only form`.
   if (code === 1361 || code === 1362) return "The program runs without the value, and the checker reads the name as if it were there."
   // A constant that a namespace exports is a property of an object, and needs no value. A private name that its class does not have is a 2339 as any other.
   if ((NOT_READ.has(code) && !(code === 1155 && isIn(SyntaxKind.ModuleDeclaration))) || (code === 2339 && file.text[pos] === "#")) return "Node does not load a file with it."
-  const names = NOT_THERE.has(code) ? isIn(SyntaxKind.ImportDeclaration, SyntaxKind.ExportDeclaration) : NOT_HERE.has(code) && isIn(SyntaxKind.ExportSpecifier)
+  const names = NOT_THERE.has(code) || (NOT_HERE.has(code) && isIn(SyntaxKind.ExportSpecifier))
   return names ? "Node does not load a file that imports or exports a name that is not there." : undefined
 }
 
@@ -488,7 +486,7 @@ function silencedErrors(program: Program, sourceFiles: ReadonlyArray<SourceFile>
   return withApi(repoRoot, (session) => {
     const open = session.openProject(inMemory === undefined ? tsconfig : inMemory[0])!.program
     return silencing.flatMap(({ file }) => open.getSemanticDiagnostics(file.fileName).flatMap((diagnostic): ProjectError[] => {
-      const why = diagnostic.category === DiagnosticCategory.Error ? runsInto(diagnostic, file) : undefined
+      const why = runsInto(diagnostic, file)
       return why === undefined ? [] : [{
         code: "TSL-E013",
         category: "error",

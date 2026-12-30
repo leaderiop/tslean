@@ -187,7 +187,9 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [1155, "for (const a;;) {}"],
   [2339, "class K { m(o: any) { return this.#z } }"],
   [2339, "class K { m(o: any) { return this.#z } }"],
+  [1108, "type T = 1;return 1"],
   // A name that is not there.
+  [2304, "export {gone}"],
   [1192, "import d from \"./lib.ts\"; d"],
   [1192, "import d, { v } from \"./lib.ts\"; v; d"],
   [2305, "import { gone } from \"./lib.ts\"; gone"],
@@ -199,6 +201,9 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [2552, "const agent = 1; export { agemt }"],]
 /** Node reads the file: what the error is about is dropped with the types, or JavaScript allows it. */
 const LOADED: typeof NOT_LOADED = [
+  [1014, "let g: (...a: number[], b: number) => void"],
+  [2339, "const a = f.length, b = {}.gone"],
+  [2304, "const a = typeof gone"],
   [1014, "type T = (...a: number[], b: number) => void"],
   [1014, "declare function h(...a: number[], b: number): void"],
   [1048, "type T = (...a: number[] = []) => void"],
@@ -280,6 +285,15 @@ describe("where the errors are asked for", () => {
       "own/lib.ts": LIB["lib.ts"], "own/a.ts": TYPE_AS_VALUE, "own/tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"], references: [{ path: "../other" }] }),
     })
     expect(read(root, "own/tsconfig.json").map(({ code, file, line }) => [code, file, line])).toEqual([["TSL-E013", "own/a.ts", 4]])
+  })
+  it("finds them in the files of a project that it references", () => {
+    const composite = { ...OPTIONS, noEmit: false, emitDeclarationOnly: true, composite: true, outDir: "out", rootDir: "." }
+    const root = projectOf({
+      "other/lib.ts": LIB["lib.ts"], "other/o.ts": TYPE_AS_VALUE, "other/tsconfig.json": programConfig({ compilerOptions: composite, include: ["*.ts"] }),
+      "own/a.ts": 'import { f } from "../other/o.ts"\nexport const g = (): string => f()\n', "own/tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"], references: [{ path: "../other" }] }),
+    })
+    runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", join(root, "other")])
+    expect(read(root, "own/tsconfig.json").map(({ code, file, line }) => [code, file, line])).toEqual([["TSL-E013", "other/o.ts", 4]])
   })
   it("leaves the words to TypeScript where no comment silences it", () => {
     const root = projectOf({ ...LIB, "a.ts": TYPE_AS_VALUE.replace("// @ts-ignore\n", ""), "b.ts": TYPE_AS_VALUE, "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }) })
