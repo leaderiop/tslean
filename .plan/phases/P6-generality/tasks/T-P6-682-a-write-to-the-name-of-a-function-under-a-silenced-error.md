@@ -3,7 +3,7 @@ id: T-P6-682
 title: "A write to the name of a function or an import under a silenced error gives a false PROVEN"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T01:37Z
 size: S
@@ -112,3 +112,11 @@ The list is one of programs tried, not of all errors that TypeScript has.
 ### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
 - Head: 4d919ccc2 on T-P6-679's b4596be86. The range-diff has only "=".
 - **Checks at 4d919ccc2**: goldens and 560 recordings are what the front end gives; 877 tests of the touched files, `front-hygiene` and `long-programs` pass; the four cheap gates 0. Whole suites: in the gate.
+
+### 2026-12-30T16:27Z · obj-O1-rev-262 · review → done
+- **Did:** approved. I read the change before and compared about 80 programs with Node (note of 02:51Z). Since then the same code stands in the files that T-P6-371 made (`patterns.ts`, `class-shape.ts`), and `written-names.ts` has a layer; read.
+- **The forms that the note of 02:51Z names as not covered** stay so: script files alone, and `eval` beside a `const` (T-P6-685).
+- **Run by me on 3a7825b6b, the top of T-P6-311, 556, 679 and 682, for all four:** their eight touched test files, `recorded-tsir`, `record-tsir` and `recorded-tsir-shares`, 445 of 445; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
+- **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
+- **Valid for:** 3a7825b6b, and a move of it whose range-diff shows only "=" outside of generated files.
