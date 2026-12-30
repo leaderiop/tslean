@@ -116,7 +116,8 @@ export function toolVersions(root, env) {
 
 /**
  * The machine: its name, its kernel, its processor cores (all, and those this process may use, which what it starts inherits), its
- * time zone.
+ * time zone. Node counts a CPU quota of the control group in `availableParallelism()`: a run in a slice with a cap has other keys, and
+ * finds no record of a run without one (seen with T-P6-709).
  */
 export const machine = () => [os.hostname(), os.release(), os.arch(), os.cpus().length, os.availableParallelism(), Intl.DateTimeFormat().resolvedOptions().timeZone]
 
