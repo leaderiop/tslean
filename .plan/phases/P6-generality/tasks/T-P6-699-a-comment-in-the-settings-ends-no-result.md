@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
   - "tests/test-record.test.ts"
+  - "tests/test-reuse.test.ts"
   - "tests/support/settings-left-out.ts"
 kpis: []
 adrs: []

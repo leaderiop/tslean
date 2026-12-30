@@ -12,10 +12,12 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/test-record.mjs"
+  - "scripts/test-record.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/lib/declared-inputs.mjs"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
+  - "tests/declared-inputs.test.ts"
 kpis: []
 adrs: []
 evidence: []
