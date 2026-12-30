@@ -3,7 +3,7 @@ id: T-P6-733
 title: "The suites of a gate begin beside its quick checks, and a red quick check ends them"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T21:12Z
 size: S
@@ -46,6 +46,22 @@ Today each stage waits for the whole one before: quick checks, build of Lean, su
 4. Memory: a suite still begins only when `heavy.mjs` finds enough of it free. The quick checks have no place in that queue and need about 2 GiB.
 
 ## Acceptance
-- [ ] Rows: a suite begins while a quick check runs; none begins before the build is green; a red quick check ends a suite and what it started, no record stays, and the next gate runs it; a suite that was green before keeps its record; what judges the records waits for the quick checks
-- [ ] The clock of a gate before and after, measured on one tree, beside the calculated gain. It lands only with at least half of that
+- [x] Rows: a suite begins while a quick check runs; none begins before the build is green; a red quick check ends a suite and what it started, no record stays, and the next gate runs it; a suite that was green before keeps its record; what judges the records waits for the quick checks
+- [x] The clock of a gate before and after, measured on one tree, beside the calculated gain. It lands only with at least half of that
 - [ ] `pnpm check` exits 0
+
+## Handoff log
+- 2026-12-30 (a091-successor-2, obj-O3): to review, code in the two commits before this one, on top of T-P6-730.
+  - `runAll` in `scripts/gate.mjs` runs the quick checks beside the build and the suites. A quick check that is not green ends those that run, through the class `Together`, and the gate waits in `groupGone` until their process groups are gone. An ended check leaves no record.
+  - **The clock**, old against new on one tree, in turns, all quick checks and one suite (`legacy-determinism`), no records kept between the runs:
+
+    | pair | old | new | gained | calculated: the shorter of quick checks and suite |
+    |---|---|---|---|---|
+    | 1 | 194 s | 79 s | 115 s | 70 s |
+    | 2 | 130 s | 67 s | 63 s | 52 s |
+    | 3 | 87 s | 58 s | 29 s | 35 s |
+
+    The load of the machine fell from 92 to 53 during these runs, which helps the later ones, so the first pair says more than is true. The third pair is the least, with 83 % of what was calculated.
+  - Two rows of `tests/gate.test.ts` said the old order and say the new one now.
+  - Run by me: static-steps, source-readers, the eight gate test files and vitest-projects (211 passed), `check-gate-readers.mjs --any --since 0`: green.
+  - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate with all its suites, a full check. So the gain in a whole gate is not measured.
