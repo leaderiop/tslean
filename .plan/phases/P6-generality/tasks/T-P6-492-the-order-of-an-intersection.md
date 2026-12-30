@@ -96,3 +96,12 @@ A value of an intersection is a value of every member. So the narrowest type and
 - **Specification:** EL-COMP-016, the row of `IntersectionType`.
 - **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
 - **Checks** on 435b17315: record-tsir --all writes nothing; the four Lean-backed and one other translate file, three front files and the lower-panic files, 12 files, 721 of 721.
+
+### 2026-12-30T03:50Z · obj-O5 · after the first review of e9ba2753d
+- **The field and its read had two types** (found by the reviewer): under `exactOptionalPropertyTypes` the checker reads `{ f?: true } & { f?: boolean | undefined } & { f: boolean }` as `true | undefined`, the record had `true`, and Lean rejected the whole module. The field now holds `undefined` where the checker's type of the property of the whole intersection does (`read` in `fieldOfAll`).
+- **So the field is not the same in every order there, and the first entry is wrong to call it a quirk without effect.** The checker itself depends on the order: with the wide member before the required one it reads `undefined`, with the required one first it does not. Each order is accepted, and its field is as it is read. The rows `AS_READ` hold that. The acceptance criterion "the same fields" is met except for these.
+- **Compared with TypeScript again,** now each order and not only the first: 1892 with the option and 1916 without, all equal.
+- **A type parameter whose argument holds `undefined`** (`{ f: T | undefined } & { f: T }`) was newly refused; it is accepted again, in both orders, with the field of `T`.
+- **Over Lean:** the program `intersection-in-every-order/exact`, six functions, agrees with Node; a wrong answer is rejected.
+- **A loss that stays:** such a record where a member of it with a text enum is wanted (`const plain: { f: "a" | "b" } = v`) is TSL-E512, for `"a" | undefined` has no conversion to the enum. All of it was refused before the task.
+- **Mutants:** one for each new condition; two conditions went out because nothing reaches them.

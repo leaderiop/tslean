@@ -7,12 +7,15 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/intersection-in-every-order"
-const RUN = { input: ["records", "two", "texts", "there", "held", "absentOrNull", "optionalRecord", "list", "called", "four"] }
+const RUNS = [
+  ["", ["records", "two", "texts", "there", "held", "absentOrNull", "optionalRecord", "list", "called", "four"]],
+  ["/exact", ["compared", "defaulted", "orders", "text", "number", "argument"]],
+] as const
 
-it("every function agrees with Node in the real Lean compiler, and a wrong answer is rejected (T-P6-492)", { timeout: 600000 }, async () => {
-  const { program } = await recorded(`${DIR}/tsconfig.json`)
-  const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, ["input"], RUN)
-  expect(ran).toHaveLength(10)
+it.each(RUNS)("every function%s agrees with Node in the real Lean compiler, and a wrong answer is rejected (T-P6-492)", { timeout: 600000 }, async (of, functions) => {
+  const { program } = await recorded(`${DIR}${of}/tsconfig.json`)
+  const { ran, agrees, wrong } = await runsAsNode(program.modules, `${DIR}${of}`, ["input"], { input: functions })
+  expect(ran).toHaveLength(functions.length)
   expect(agrees.output).not.toContain("error")
   expect(agrees.status).toBe(0)
   expect(wrong.output.match(/error/g)).toHaveLength(1)

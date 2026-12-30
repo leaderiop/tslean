@@ -1,3 +1,4 @@
 [
+  {"tsconfig":"packages/translate/test/fixtures/intersection-in-every-order/exact/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/intersection-in-every-order/tsconfig.json"}
 ]

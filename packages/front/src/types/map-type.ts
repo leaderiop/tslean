@@ -202,7 +202,7 @@ function mapParts(ctx: TypeMapContext, type: CheckerType, at: Node, depth: numbe
     return mapUnion(ctx, parts, at, depth)
   }
   if (facts.has("intersection")) {
-    return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
+    return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth, type)
   }
 
   // Mapped instantiations are transparent wrappers around their first type
@@ -1311,12 +1311,15 @@ interface MergedField {
   readonly type: CheckerType
 }
 
-/** Whether the field may be there and hold `undefined`. */
-const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): boolean => isUnknownType(field.type) || field.type.k === "void" || certain(() => adapter.admitsUndefined(type))
+/** Whether the field may be there and hold `undefined`. (Not asked of the argument of a type parameter: no type but its own is within it, and the
+ * field of the parameter then holds as it is.) */
+const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): boolean =>
+  isUnknownType(field.type) || field.type.k === "void" || certain(() => adapter.admitsUndefined(type))
 
-/** The type of a field without its `undefined`. An optional field has it on its flags, except around a reference (`mapPropertyField`). */
+/** The type of a field without its `undefined`, which `T | undefined` names twice where the argument of `T` does. An optional field has it on its
+ * flags, except around a reference (`mapPropertyField`). */
 const definedType = (type: TsirType): TsirType =>
-  type.k !== "option" || type.none === "null" ? type : type.none === "undef" ? type.some : { ...type, none: "null" }
+  type.k !== "option" || type.none === "null" ? type : type.none === "undef" ? definedType(type.some) : { ...type, none: "null" }
 
 /** (A field that may be absent and may be `null` is refused before, so no `null` comes here.) */
 const withUndefined = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
@@ -1329,16 +1332,24 @@ function isWithin(adapter: CheckerAdapter, a: CheckerType, b: CheckerType): bool
   return defined.length > 0 && defined.every((part) => certain(() => adapter.isAssignable(part, b)) === true)
 }
 
+const typeOfProperty = (adapter: CheckerAdapter, of: CheckerType, name: string): CheckerType | undefined => {
+  const property = certain(() => adapter.propertyNamed(of, name))
+  return property === undefined ? undefined : certain(() => adapter.typeOfSymbol(property))
+}
+
 /** The field that the members of an intersection give together (T-P6-438, T-P6-492). A value of the intersection is one of every member, so the
  * field may be absent, or hold `undefined`, only where every member allows it, and its type is the one whose every value is a value of the
  * others: `true` of `boolean` and `true`. The two are asked of all members at once and apart, as the narrowest type and the strictest
- * presence can be of two members. `undefined` when no member has the narrowest type (`string & number`, `"a" | "b"` and `"b" | "c"`). */
-function fieldOfAll(adapter: CheckerAdapter, all: readonly MergedField[]): TsirField | undefined {
+ * presence can be of two members. `read` is the checker's type of the property of the whole: what reads the field has that type, so the field
+ * holds `undefined` where it does, even where no value can. Under `exactOptionalPropertyTypes` that is so for
+ * `{ f?: true } & { f?: boolean | undefined } & { f: boolean }`, and not when the last one stands first. `undefined` when no member has the
+ * narrowest type (`string & number`, `"a" | "b"` and `"b" | "c"`). */
+function fieldOfAll(adapter: CheckerAdapter, all: readonly MergedField[], read: CheckerType | undefined): TsirField | undefined {
   if (all.length === 1) return all[0]!.field
   const optional = all.every(({ field }) => field.optional)
-  // Under `exactOptionalPropertyTypes` an optional field that does not name `undefined` allows none; beside a required one that does, the checker
-  // reads the field as one that can hold it, and so do we.
-  const isUndefinedToo = all.every((one) => holdsUndefined(one, adapter) || (!optional && one.field.optional))
+  // (Also the `undefined` of an absent key, another type under that option: the read shows it all the same.)
+  const isRead = !optional && read !== undefined && certain(() => adapter.unionParts(read)).some((part) => adapter.typeFacts(part).has("undefined"))
+  const isUndefinedToo = isRead || all.every((one) => holdsUndefined(one, adapter))
   const asItIs = (one: MergedField): boolean => one.field.optional === optional && holdsUndefined(one, adapter) === isUndefinedToo
   const key = ({ field }: MergedField): string => typeKey(definedType(field.type))
   const narrowest = all.filter((one) => all.every((other) => key(one) === key(other) || (isWithin(adapter, one.type, other.type) && !isWithin(adapter, other.type, one.type))))
@@ -1357,6 +1368,7 @@ export function mapIntersection(
   members: readonly CheckerType[],
   at: Node,
   depth: number,
+  whole: CheckerType | undefined,
 ): TsirType | Diagnostic {
   if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
     // A nominal brand on a string is its base string (T-P6-71, `./brand.ts`); every other non-object member refuses.
@@ -1395,7 +1407,7 @@ export function mapIntersection(
   }
   const fields: TsirField[] = []
   for (const [name, all] of merged) {
-    const field = fieldOfAll(ctx.adapter, all)
+    const field = fieldOfAll(ctx.adapter, all, whole === undefined ? undefined : typeOfProperty(ctx.adapter, whole, name))
     if (field === undefined) return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${name}`)
     fields.push(field)
   }

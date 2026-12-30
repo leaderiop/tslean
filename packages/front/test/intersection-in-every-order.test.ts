@@ -7,6 +7,7 @@ import { extractProgram } from "../src/extract.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-492: `A & B` and `B & A` are one type, so each order of the members has the same outcome and the same field.
+ * (Where the checker itself reads the field otherwise in another order, the field follows it: `AS_READ`.)
  * `packages/translate/test/intersection-in-every-order.test.ts` runs functions that read such a field. */
 
 const scratch: string[] = []
@@ -26,13 +27,16 @@ const E116 = "TSL-E116"
 /** The members, and the field with and without `exactOptionalPropertyTypes`: a field, the one of an interface with this member alone, or the code of a
  * refusal. */
 type Row = readonly [members: readonly string[], exact: object | string, loose?: object | string]
+/** With the option the checker reads the field as `| undefined` in some orders of the members, though one of them allows none: the field has the type
+ * of its read in each order. */
+const AS_READ = "as read"
 const ROWS: readonly Row[] = [
   // The narrowest type and the strictest presence are of two members.
   [[`f: "a"`, `f: string`, `f?: "a"`], required(LIT)],
   [[`f: string`, `f?: "a"`], required(LIT)],
   [[`f?: 1`, `f?: number`, `f: number | string`], required(ONE)],
   [[`f?: 1`, `f: number | undefined`], required(undef(ONE))],
-  [[`f?: 1`, `f: number | undefined`, `f: 1 | 2`], required(ONE)],
+  [[`f?: 1`, `f: number | undefined`, `f: 1 | 2`], AS_READ, required(ONE)],
   [[`f?: 1 | undefined`, `f: number | undefined`, `f?: 1 | 2`], required(undef(ONE))],
   [[`f?: number`, `f: number | null`], required(NUM)],
   [[`f: number | undefined`, `f: number | null`], required(NUM)],
@@ -72,6 +76,9 @@ const ROWS: readonly Row[] = [
   [[`f: "a" | "b"`, `f: "b" | "c"`], E108],
   [[`f: string`, `f: number`, `f?: string | number`], E108],
   [[`f: { readonly a: number }`, `f: { readonly b: number }`], E108],
+  [[`f?: true`, `f: boolean`, `f?: boolean | undefined`], AS_READ, required({ k: "lit", value: true })],
+  [[`f?: "a"`, `f: "a" | "b"`, `f?: "a" | "b" | undefined`], AS_READ, required(LIT)],
+  [[`f?: 1`, `f: number`, `f?: number | undefined`], required(ONE)],
   // Four members.
   [[`f?: number | undefined`, `f: string | number`, `f?: 1`, `f: number`], required(ONE)],
 ]
@@ -81,15 +88,20 @@ interface Outcomes {
   /** The field of the parameter of each order, or the codes of its refusal. */
   readonly given: readonly unknown[]
   readonly wanted: unknown
+  /** The field as each order reads it. */
+  readonly read: readonly object[]
 }
 async function outcomes(exact: boolean): Promise<(row: number) => Outcomes> {
   const dir = mkdtempSync(join(tmpdir(), "intersection-order-"))
   scratch.push(dir)
   const wanted = ROWS.map(([, whenExact, whenLoose = whenExact]) => (exact ? whenExact : whenLoose))
-  const isMember = (want: object | string): boolean => typeof want === "string" && !want.startsWith("TSL-")
+  const isMember = (want: object | string): boolean => typeof want === "string" && !want.startsWith("TSL-") && want !== AS_READ
   const text = ROWS.map(([members], i) => [
     ...members.map((member, j) => `interface M${i}_${j} { readonly ${member} }`),
-    ...orders(members.map((_, j) => `M${i}_${j}`)).map((order, k) => `export const g${i}_${k} = (x: ${order.join(" & ")}): number => 1`),
+    ...orders(members.map((_, j) => `M${i}_${j}`)).flatMap((order, k) => [
+      `export const g${i}_${k} = (x: ${order.join(" & ")}): number => 1`,
+      ...(wanted[i] === AS_READ ? [`export const r${i}_${k} = (x: ${order.join(" & ")}) => x.f`] : []),
+    ]),
     ...(isMember(wanted[i]!) ? [`interface W${i} { readonly ${wanted[i] as string} }`, `export const w${i} = (x: W${i}): number => 1`] : []),
   ].join("\n"))
   writeFileSync(join(dir, "input.ts"), ["interface One { readonly a: 1 }", "interface Same { readonly a: 1 }", "interface Some { readonly a: number }", ...text].join("\n"))
@@ -102,13 +114,39 @@ async function outcomes(exact: boolean): Promise<(row: number) => Outcomes> {
     const record = module!.types.find((t) => type.k === "ref" && t.id === type.decl)
     return (record as unknown as { readonly fields: readonly TsirField[] }).fields[0]
   }
-  return (row) => ({ given: orders(ROWS[row]![0]).map((_, k) => fieldOf(`g${row}_${k}`)), wanted: isMember(wanted[row]!) ? fieldOf(`w${row}`) : wanted[row] })
+  return (row) => ({ given: orders(ROWS[row]![0]).map((_, k) => fieldOf(`g${row}_${k}`)), wanted: isMember(wanted[row]!) ? fieldOf(`w${row}`) : wanted[row], read: orders(ROWS[row]![0]).flatMap((_, k) => module!.functions.find((f) => f.name === `r${row}_${k}`)?.result ?? []).map(required) })
 }
+
+/** An argument that holds `undefined` makes `T` and `T | undefined` one type; so does the field, in both orders. */
+it.each([["f: T | undefined", "f: T"], ["f: T", "f: T | undefined"]])("the argument of a type parameter holds `undefined`: %s & %s", async (a, b) => {
+  const dir = mkdtempSync(join(tmpdir(), "intersection-order-"))
+  scratch.push(dir)
+  writeFileSync(join(dir, "input.ts"), `const g = <T,>(v: { readonly ${a} } & { readonly ${b} }): number => (v.f === undefined ? 1 : 2)\nexport const u = (f: string | undefined): number => g<string | undefined>({ f })\n`)
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ files: ["input.ts"], compilerOptions: { strict: true, module: "nodenext", target: "es2022", types: [] } }))
+  const { program: { modules: [module], diagnostics } } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  expect(diagnostics).toEqual([])
+  expect(module!.types.map((t) => (t as unknown as { readonly fields: readonly TsirField[] }).fields)).toEqual(module!.types.map(() => [required(undef({ k: "str" }))]))
+})
+
+it("an alias and what is of its type have one record, with the field as it is read", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "intersection-order-"))
+  scratch.push(dir)
+  writeFileSync(join(dir, "input.ts"), "export type A = { readonly f?: true } & { readonly f?: boolean | undefined } & { readonly f: boolean }\nexport const g = (x: A) => x.f\n")
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ files: ["input.ts"], compilerOptions: { strict: true, module: "nodenext", target: "es2022", types: [], exactOptionalPropertyTypes: true } }))
+  const { program: { modules: [module] } } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  expect(module!.functions.map((f) => f.result)).toEqual([undef({ k: "lit", value: true })])
+  expect(module!.types.filter((t) => t.name.startsWith("Merged")).map((t) => (t as unknown as { readonly fields: readonly TsirField[] }).fields)).toEqual([[required(undef({ k: "lit", value: true }))]])
+})
 
 describe.each([["with", true], ["without", false]] as const)("an intersection has one outcome in every order of its members (T-P6-492), %s exactOptionalPropertyTypes", (_, exact) => {
   const extracted = outcomes(exact)
   it.each(ROWS.map(([members], i) => [members.join(" & "), i] as const))("%s", async (_, i) => {
-    const { given, wanted } = (await extracted)(i)
-    expect(given).toEqual(orders(ROWS[i]![0]).map(() => wanted))
+    const { given, wanted, read } = (await extracted)(i)
+    if (wanted === AS_READ) {
+      expect(read).toHaveLength(given.length)
+      expect(given).toEqual(read)
+      // (Both are there: a row of one type belongs to the others.)
+      expect(new Set(given.map((field) => JSON.stringify(field))).size).toBe(2)
+    } else expect(given).toEqual(orders(ROWS[i]![0]).map(() => wanted))
   })
 })

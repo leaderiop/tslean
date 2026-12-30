@@ -758,7 +758,7 @@ export function mapAliasTargetNode(
     }
     return targetNode.kind === SyntaxKind.UnionType
       ? mapUnion(ctx, members, at, depth, union, unionNode.types)
-      : mapIntersection(ctx, members, at, depth)
+      : mapIntersection(ctx, members, at, depth, whole)
   }
   if (targetNode.kind === SyntaxKind.TupleType) {
     const elements = (targetNode as TupleTypeNode).elements

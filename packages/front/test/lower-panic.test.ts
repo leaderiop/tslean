@@ -178,7 +178,7 @@ const SURVIVORS: readonly Survivor[] = [
     text: "the parts of a named union: a miss returns the part list `[type]`, the union ITSELF as its only part. Until T-P6-139 that was refused either way (TSL-E103). The parts now also tell the nils of the alias, so a miss types `LinkNil` (`panic-survivors`, `linkGone`) as the bare union: the nil is lost, another accepted fragment. Killed by name in `NAMED_KILLS`; with `certain` the panic throws and the declaration is refused",
   },
   {
-    key: "types.ts:1004", how: "proof", sites: ["src/types/map-type.ts|return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)"],
+    key: "types.ts:1004", how: "proof", sites: ["src/types/map-type.ts|return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth, type)"],
     text: "a miss returns `[type]`, the intersection ITSELF; `mapIntersection` starts by refusing TSL-E108 when a member has no `object` fact, and an intersection type carries the `intersection` flag and never the `object` flag, so the single member fails that test before any property is read. Attempts (`panic-survivors`: `Inter2`, `InterOpt`, `InterNarrow`, `InterSame`, `InterConflict`, `InterEmpty`), every read: refused TSL-E108 or identical",
   },
   { key: "types.ts:1158", how: "fixture", sites: ["src/types/member-order.ts|const given = certain(() => adapter.properties(type))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: MEMBER_FIELDS },
