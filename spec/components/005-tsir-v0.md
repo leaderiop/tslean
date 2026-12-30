@@ -539,14 +539,22 @@ a type that nobody knows may be `process`, which the condition on keyed reads na
 
 *Code that nobody read* (T-P6-521). A package that runs a text needs no name of what it writes: the text loads a module of the project and calls `L.push(3)` on an exported
 `readonly` list, or writes a `readonly` field, a tuple, a Map behind `ReadonlyMap`, an `as const`, and no type stops it. What the program hands to the package does
-not matter, nor where the text comes from. So the question is whether the program reaches such code at all (`packages/front/src/lower/unread-code.ts`):
+not matter, nor where the text comes from. So the question is whether the program reaches such code at all. `packages/front/src/lower/unread-code.ts` asks what is
+harmless, and everything else is such code:
 
-- a package, by an import or a re-export of a value, an import for no name, `import()` or `require`; a package with TypeScript source too, and one that only another file uses;
-- code for which the project has only a declaration: `x.d.ts` beside `x.js`, `declare module "m"`, a global under `declare` that is neither of the language nor of Node;
-- another process or thread: `node:child_process`, `node:cluster`, `node:worker_threads`, a global `Worker`;
-- a text that is run as code, a file that is loaded by a name that is not shown, and a timer that is given what is not shown to be a function.
+- *An import, a re-export, `import()` and `require` of a text* are harmless where they load a file that was read, or a module of Node that starts no process or thread. What counts is what
+  Node keeps: `import {} from "p"`, `import { type T } from "p"` and `export { type T } from "p"` run the package, and only `import type` and `export type` of the whole clause do not. So a
+  package counts, one with TypeScript source too, `x.d.ts` beside `x.js`, `declare module "m"`, `node:child_process`, `node:cluster` and `node:worker_threads`. The compiler writes
+  imports too: the option `importHelpers` counts, and so does each JSX element.
+- *A name* is harmless where a file that was read declares it with its value, or it is one of the language or of Node (`node-globals.ts`). A type or a namespace of the same name says
+  nothing of the value. `lib.dom.d.ts` speaks of a host, so `document` and `WebAssembly` count, and so does a global `Worker`. A name in `{ ext }` and in `export { ext }` is asked as well.
+- *A member* of an object that the language or Node gives is harmless where the library or a package declares it, or Node 26.13.0 has it (`node-global-members.ts`): `Math.max`,
+  `process.stdout.write`. One that only the project declares was put there by a file that nobody read: `globalThis.ext`, also through a cast, `Math.ext()` and `[1].ext()` after
+  `declare global { interface Array<T> { ext(): unknown } }`, `import.meta.ext()`, `const { ext } = Math`. Such an object that is held under another type, or under `any`, counts where that is written.
+- *A text that is run as code*, a file that is loaded while the program runs, a part of Node that can do it, and a timer that is given what is not shown to be a function count.
 
-An import of types alone is none. In doubt a place is one. Such a program has two `external` assumptions, and each names every such code with its places:
+In doubt a place counts. (A member that a host adds to a built-in, and that is read off another library object under a type that was made up, is a changed built-in: `a:realm.1`.) Such a
+program has two `external` assumptions, and each names every such code with its places:
 
 - `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project. It stands on each declaration that holds or reads
   module state, those that fall where the program loads code by a name that is not shown (`refusedForState`), with a short entry of the declaration's own,
