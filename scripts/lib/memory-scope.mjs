@@ -377,8 +377,14 @@ function moveInto(unit, properties) {
 /** Does a gate wait for this process? Then one of those that started it is scripts/gate.mjs or scripts/gate-together.mjs. `read` gives the text of a file, or null. */
 export const belowGate = (pid = process.pid, read = text) => isBelow(/\0?[^\0]*scripts\/gate(?:-together)?\.mjs\0/, pid, read)
 
-/** Does a landing or the check of main wait for this process? Only then may it go before all others (`--train` of scripts/heavy.mjs): below a gate, or below the watcher of main. */
-export const mayGoFirst = (pid = process.pid, read = text) => belowGate(pid, read) || isBelow(/\/tslean-sentinel\/sentinel\.sh\0/, pid, read)
+/**
+ * Does a landing wait for this process? Below a gate that judges a whole change, or anywhere below scripts/gate-together.mjs. A `gate.mjs --only` that somebody starts by hand
+ * lands nothing: what it runs stands back like any run of a task (T-P6-703).
+ */
+export const belowLanding = (pid = process.pid, read = text) => isBelow(/(?:^|\0)[^\0]*scripts\/(?:gate-together\.mjs\0|gate\.mjs\0(?!(?:[^\0]*\0)*?--only[\0=]))/, pid, read)
+
+/** Does a landing or the check of main wait for this process? Only then may it go before all others (`--train` of scripts/heavy.mjs). */
+export const mayGoFirst = (pid = process.pid, read = text) => belowLanding(pid, read) || isBelow(/\/tslean-sentinel\/sentinel\.sh\0/, pid, read)
 
 /** Is `words` in the command line of this process or of one of those that started it? */
 function isBelow(words, pid, read) {
@@ -389,12 +395,12 @@ function isBelow(words, pid, read) {
   return false
 }
 
-/** May this process leave its scope for one with a low weight? Not when a run of ours or somebody else has given it one with a weight or a limit on its memory, and not below a gate. */
+/** May this process leave its scope for one with a low weight? Not when a run of ours or somebody else has given it one with a weight or a limit on its memory, and not when a landing waits for it. */
 export function mayStepAside(read = text) {
   const group = /^0::(.*)$/m.exec(read("/proc/self/cgroup") ?? "")?.[1]
   if (group === undefined || /^tsl-/.test(path.basename(group))) return false
   const own = (name) => read(path.join("/sys/fs/cgroup", group, name))?.trim()
-  return Number(own("cpu.weight") ?? 100) >= 100 && (own("memory.max") ?? "max") === "max" && !belowGate(process.pid, read)
+  return Number(own("cpu.weight") ?? 100) >= 100 && (own("memory.max") ?? "max") === "max" && !belowLanding(process.pid, read)
 }
 
 /** For a run outside the queue: lets this process and its children stand back, where it may. */

@@ -85,7 +85,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { belowGate, describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
+import { belowGate, belowLanding, describeDeath, describeUse, enterScope, harmSince, LIVE_DIR, liveFiles, MEMORY_LIMITS } from "./lib/memory-scope.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -577,7 +577,7 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
     finish(4)
   }
   let slot
-  const standsBack = kind === null && !belowGate() // a single step by hand: nobody waits for it
+  const standsBack = kind === null && !belowLanding() // a single step by hand: nobody waits for it
   await mustPass("slot-wait", async () => {
     try {
       slot = await acquireSlot({

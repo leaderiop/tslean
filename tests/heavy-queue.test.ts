@@ -126,6 +126,9 @@ describe("heavy.mjs: limits and order", () => {
       return { status: result.code, stdout: result.stdout, stderr: result.stderr }
     }
     expect(below("node", "scripts/gate.mjs", "--task", "T-P6-447")).toMatchObject({ status: 0, stdout: "it ran\n" })
+    const byHand = below("node", "scripts/gate.mjs", "--only", "drt-suite")
+    expect(byHand, "one check by hand runs, and stands back (T-P6-703)").toMatchObject({ status: 0, stdout: "it ran\n" })
+    expect(byHand.stderr).toContain("this run stands back")
     const refused = below("node", "scripts/hand-mutants.mjs", "list.json")
     expect(refused).toMatchObject({ status: 2, stdout: "" })
     expect(refused.stderr).toContain("--train is refused")

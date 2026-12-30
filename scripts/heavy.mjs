@@ -48,7 +48,7 @@ import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { isGenerator } from "./lib/generators.mjs"
-import { describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
@@ -208,10 +208,10 @@ function whichParts(base) {
 }
 if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))
 
-const { kind, train, fresh, wide, command, stress } = parse(argv)
+const { kind, train: asksFirst, fresh, wide, command, stress } = parse(argv)
 
-/** Has a gate or the watcher of main started this run? A private queue holds nobody up, so there it is asked only with a made-up /proc, and is null without. */
-function askedByLanding() {
+/** Does `who` (memory-scope.mjs) say so of this run? A private queue holds nobody up, so there it is asked only with a made-up /proc, and is null without. */
+function startedBy(who) {
   const proc = process.env.TSL_SLOT_DIR ? process.env.TSL_HEAVY_PROC : "/proc"
   if (!proc) return null
   const read = (file) => {
@@ -221,11 +221,13 @@ function askedByLanding() {
       return null
     }
   }
-  return mayGoFirst(process.pid, read)
+  return who(process.pid, read)
 }
-const belowLanding = () => askedByLanding() === true
+/** The commands of a gate have `--train`. Under a `gate.mjs --only` that somebody started by hand no landing waits for them, and they stand back (T-P6-703). */
+const train = asksFirst && !(startedBy(mayGoFirst) === false && startedBy(belowGate))
+if (asksFirst && !train) console.error("heavy: no landing waits for this gate, it runs one check with --only: this run stands back")
 function requireLanding() {
-  if (askedByLanding() === false) fail(2, "--train is refused: it puts this run before every other one, and only what a landing waits for may do that. scripts/gate.mjs and scripts/gate-together.mjs give it by themselves. Give the same command without --train.")
+  if (startedBy(mayGoFirst) === false) fail(2, "--train is refused: it puts this run before every other one, and only what a landing waits for may do that. scripts/gate.mjs and scripts/gate-together.mjs give it by themselves. Give the same command without --train.")
 }
 if (train) requireLanding()
 const outer = heldAdmission()
@@ -327,8 +329,8 @@ process.on("exit", () => rmSync(live, { recursive: true, force: true }))
 
 /** The generators, which a landing place runs before its gate, beside the gate of the other place (PROTOCOL §9.2): a suite of a task gives way to them too. */
 const generates = isGenerator(command)
-/** A suite of a task gives way (T-P6-662). One that a gate or the watcher of main has started does not, whatever its flags are. */
-const givesWay = !waits(kind, train) && !generates && !belowLanding()
+/** A suite of a task gives way (T-P6-662). One that a landing or the watcher of main has started does not, whatever its flags are. */
+const givesWay = !waits(kind, train) && !generates && startedBy(mayGoFirst) !== true
 const YIELD_LOOK_MS = 5000
 const YIELD_END_MS = 10_000
 
@@ -384,7 +386,7 @@ async function queueAndRun(again) {
   const plain = commandOfSuite()
   // The script sets the variables itself, after it has made the keys of the records.
   const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }
-  const workers = capTestWorkers(env, kind, undefined, wide)
+  const workers = capTestWorkers(env, kind, undefined, wide && train)
   console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
   const limit = Math.min(knob("TSL_HEAVY_MEMORY_LIMIT", MEMORY_LIMITS[kind]), machineMemory())

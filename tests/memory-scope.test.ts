@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, describeDeath, enterScope, killOrder, killTree, liveFiles, mayGoFirst, mayStepAside, memoryOfTree, noteLive, reportsLive, scoped, STAND_BACK_WEIGHT, stepAside, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, liveFiles, mayGoFirst, mayStepAside, memoryOfTree, noteLive, reportsLive, scoped, STAND_BACK_WEIGHT, stepAside, watchTree } from "../scripts/lib/memory-scope.mjs"
 import setupStandBack from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
@@ -532,7 +532,8 @@ describe("the weight of a run", () => {
     expect(mayStepAside(machine({ weight: "99" })), "it has a low weight").toBe(false)
     expect(mayStepAside(machine({ memory: "4294967296" })), "it has a limit").toBe(false)
     for (const kind of ["low", "run", "check"]) expect(mayStepAside(machine({ group: `/user.slice/tsl-${kind}-1-a.scope` })), kind).toBe(false)
-    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })), "a gate waits for it").toBe(false)
+    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })), "a landing waits for it").toBe(false)
+    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs", "--only", "guards"] } })), "no landing waits for one check (T-P6-703)").toBe(true)
     expect(mayStepAside(machine({ group: null })), "nobody can say").toBe(false)
   })
   it("which run a gate waits for: one that it started, over any number of others", () => {
@@ -546,10 +547,22 @@ describe("the weight of a run", () => {
     expect(belowGate(30, machine({ started: { 30: [20, "node"] } })), "its parent has ended").toBe(false)
     expect(belowGate(30, machine({ started: { 30: [20, "node"], 20: [30, "node"] } })), "a number that was given again").toBe(false)
   })
+  it("which run a landing waits for: that of a gate over a whole change, and that of one check only below the shared gate (T-P6-703)", () => {
+    const below = (...gates: string[][]) => belowLanding(30, machine({ started: Object.fromEntries([["node", "scripts/heavy.mjs"], ...gates].map((words, at) => [30 - at, [29 - at, ...words] as const])) }))
+    const only = ["node", "scripts/gate.mjs", "--task", "T-P6-1", "--only", "cli-suite", "--asked-by", "HEAD"]
+    expect(below(["node", "scripts/gate.mjs", "--task", "T-P6-1"], ["bash", "land.sh"])).toBe(true)
+    expect(below(["node", "scripts/gate.mjs", "--merge"])).toBe(true)
+    expect(below(["node", "scripts/gate.mjs", "--stress"])).toBe(true)
+    expect(below(only, ["bash", "check.sh"])).toBe(false)
+    expect(below(["node", "scripts/gate.mjs", "--only=cli-suite"])).toBe(false)
+    expect(below(only, ["node", "scripts/gate-together.mjs", "--merge", "tsl/a"])).toBe(true)
+    expect(below(["node", "scripts/other.mjs"])).toBe(false)
+  })
   it("which run may go before all others: that of a gate or of the watcher of main, and no run of a task", () => {
     const first = (...by: string[]) => mayGoFirst(30, machine({ started: { 30: [20, "node", "scripts/heavy.mjs"], 20: [10, "sh", "-c", "x"], 10: [1, ...by] } }))
     expect(first("node", "scripts/gate.mjs", "--task", "T-P6-447")).toBe(true)
     expect(first("node", "/home/x/scripts/gate-together.mjs")).toBe(true)
+    expect(first("node", "scripts/gate.mjs", "--only", "drt-suite"), "one check by hand (T-P6-703)").toBe(false)
     expect(first("bash", "/home/x/.local/state/tslean-sentinel/sentinel.sh")).toBe(true)
     expect(first("node", "scripts/hand-mutants.mjs", "list.json")).toBe(false)
     expect(first("node", "scripts/compare-outputs.mjs")).toBe(false)
