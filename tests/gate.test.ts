@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { timeOfFiles } from "../scripts/lib/file-time.mjs"
 import { DONE, git, started, until, world } from "./support/gate-world.ts"
 
 /** The runner of the gate before a merge, on fake checks in repositories of their own (T-P6-385). Not this repository: so these files have a record (T-P6-493). */
@@ -114,8 +115,12 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     after("queued-4", "end early")
     after("free", "end early-later")
     commit(work, { "q/x": "4", "a/x": "3", "last/x": "3" })
+    // The gate takes the time from the files, whose clock a run for a record leaves as it is (T-P6-675).
+    const from = timeOfFiles(dir)
     expect(gate().status).toBe(0)
-    expect(Number(last(logs[0] ?? ""))).toBeGreaterThan(Date.now() - 600_000)
+    const since = Number(last(logs[0] ?? ""))
+    expect(since).toBeGreaterThanOrEqual(from ?? Infinity)
+    expect(since).toBeLessThanOrEqual(timeOfFiles(dir) ?? 0)
     expect(started(ran()).filter((name) => name.startsWith("early")).slice(0, 2)).toEqual(["early", "early-later"])
     // One suite alone is the last one.
     commit(work, { "a/x": "2", "last/x": "2" })
