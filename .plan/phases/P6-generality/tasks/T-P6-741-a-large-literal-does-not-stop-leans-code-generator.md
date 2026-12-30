@@ -32,6 +32,12 @@ A program with a large table builds, whatever the number of its constants, withi
 ## Why
 Lean's code generator stops with "maximum recursion depth has been reached" when one definition holds many different constants: about 1,550 different integers on main, about 1,250 different fractions after T-P6-680 (a flat list; found to within 50 by a4acaf9379d5cf3d7). A table in a module of a user can reach that. Then the whole project does not build, although we accepted the program. It is never a wrong value.
 
+What a4acaf9379d5cf3d7 measured (Lean 4.34, a flat list in one definition): about 1,250 different fractions, 1,550 different integers or 2,550 different texts pass; 6,400 equal ones pass too. With a larger `maxRecDepth` a nested value fails with "maximum recursion depth reached in the code generator". For integers and texts it is older than T-P6-680.
+
+The translator writes a long list in pieces of 256 (`TsLean.List.ofPieces`, T-P6-256), so the open case is probably a large nested record or tuple, or an argument of a call. Read, not tried. A generated value of 214 kB, a record with nested tuples and lists, failed even as a constant of its own.
+
+Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list.mjs` (about 90 s). For the tests the value is divided by `@[noinline] def later {α : Type} (held : Unit → α) : α := held ()` after 256 constants (`value-printer.ts` on `tsl/O1-680-depth`, 37ea25a71); a proof about such a constant has to unfold it, which nobody has looked at.
+
 ## Instructions
 1. Measure first, with the real translator: a list, a record, nested ones; texts, integers, fractions; in a constant of a module and inside a function. Give the size at which Lean stops for each. a4acaf9379d5cf3d7 has a script, and the same idea in a test on `tsl/O1-680-depth`.
 2. Say how near the recorded programs and the fixture projects are to it (`scripts/lean-of-recordings.mjs` of T-P6-722 compiles them all).
