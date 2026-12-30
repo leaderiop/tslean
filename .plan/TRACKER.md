@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 191 |
-| `claimed` | 31 |
+| `todo` | 190 |
+| `claimed` | 32 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1127,7 +1127,7 @@ Sizes: S = 572, M = 490, L = 160 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-653](phases/P6-generality/tasks/T-P6-653-unknown-key-through-a-changed-base.md) | A read under an unknown key, from an object that inherits from a changed built-in object, is proved as if nothing had changed | front | M | ★ | T-P6-574, T-P6-646, T-P6-652 |  | `done` | obj-O5 |
 | [T-P6-654](phases/P6-generality/tasks/T-P6-654-the-name-of-an-annotated-function-has-letters-of-any-script.md) | An annotation above a function whose name has a letter outside ASCII is refused, naming a part of the name | front | S |  | T-P6-357 |  | `done` | obj-O6 |
 | [T-P6-655](phases/P6-generality/tasks/T-P6-655-the-killed-run-waits-for-its-trap.md) | The test of the killed run waits until its command ignores TERM, and says its first error | process | S | ★ | — |  | `done` | obj-O3 |
-| [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `todo` | — |
+| [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `claimed` | obj-O3 |
 | [T-P6-657](phases/P6-generality/tasks/T-P6-657-members-of-a-derived-class-without-a-constructor-are-compared.md) | No comparison runs a member of a class that writes no constructor | drt | M |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `done` | obj-O7 |
 | [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657, T-P6-456, T-P6-680, T-P6-694 |  | `todo` | — |

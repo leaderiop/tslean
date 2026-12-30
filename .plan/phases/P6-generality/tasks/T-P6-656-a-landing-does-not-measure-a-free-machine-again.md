@@ -3,9 +3,9 @@ id: T-P6-656
 title: "The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-30T13:07Z
 size: S
 priority: normal
 depends_on: [T-P6-447, T-P6-452]
@@ -45,3 +45,6 @@ The queue measures the processor for 20 s before it starts a run, also on a free
 - [ ] The waits of one gate, before and after, are in the handoff
 
 ## Handoff log
+
+### 2026-12-30T13:07Z · obj-O3 (a091-successor-2) · todo → claimed
+- Written before on the O3 stack; that is on main since 68ecc86b5. Branch `tsl/T-P6-656-on-main`.
