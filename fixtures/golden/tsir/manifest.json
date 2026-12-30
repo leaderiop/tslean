@@ -1675,5 +1675,22 @@
       }
     }
   ],
-  "receivers": []
+  "receivers": [],
+  "declaredTypes": [
+    {
+      "package": "effect@4.0.0-rc.117",
+      "files": [
+        "dist/Brand.d.ts",
+        "dist/Context.d.ts",
+        "dist/Data.d.ts",
+        "dist/Effect.d.ts",
+        "dist/ErrorReporter.d.ts",
+        "dist/Option.d.ts",
+        "dist/Pipeable.d.ts",
+        "dist/Result.d.ts",
+        "dist/Runtime.d.ts",
+        "dist/Schema.d.ts"
+      ]
+    }
+  ]
 }

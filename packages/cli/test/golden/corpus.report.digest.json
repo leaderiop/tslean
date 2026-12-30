@@ -9,6 +9,7 @@
     "a:cast.3@apps/json-parse.ts": "cast",
     "a:cast.3@apps/workflow-effect-rows.ts": "cast",
     "a:cast.4": "cast",
+    "a:declared-types.1": "external",
     "a:effect.sequential.Directory.findUser": "realm",
     "a:effect.sequential.SignatureHistory.signaturesFor": "realm",
     "a:effect.sequential.activate": "realm",
@@ -183,9 +184,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2253293,
+    "bytes": 2293692,
     "format": "tsl-report/1",
-    "sha256": "ba3ec8041b2e97a8cd782eaa2dd890a7bcfb854b5a06140823e23f6b8e9ffd60"
+    "sha256": "5a3fe2ed26cdda13bf0317514d760e500652cf852dbf3191d78051ac5d6128d4"
   },
   "steps": {
     "audit": "pass",

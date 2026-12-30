@@ -289,6 +289,18 @@
       }
     },
     {
+      "id": "a:declared-types.1",
+      "k": "external",
+      "note": "a value of a type that a declaration file states is one of those it states (EL-COMP-007 §9, ASSUMED): no source shows that the code beside the file keeps to it. The program uses types of effect@4.0.0-rc.117 (dist/Brand.d.ts, dist/Context.d.ts, dist/Data.d.ts, dist/Effect.d.ts, dist/ErrorReporter.d.ts and 5 more), and with them the types that these name in turn. Of a package that is installed twice with one version, the checker reads one copy for both",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:effect.sequential.allRow",
       "k": "realm",
       "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",
