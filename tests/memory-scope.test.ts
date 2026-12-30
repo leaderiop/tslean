@@ -519,10 +519,10 @@ describe("the weight of a run", () => {
   })
   it.skipIf(!HAS_SYSTEMD)("two runs that stand back are in one slice with that weight, which the queue takes for one that gives way; one that a landing waits for is beside it (T-P6-709)", async () => {
     const group = 'cut -d: -f3 /proc/self/cgroup'
-    const at = `${group} > "$0"; while [ ! -e "${dir}/go" ]; do sleep 0.05; done`
+    const waits = `${group} > "$0"; while [ ! -e "${dir}/go" ]; do sleep 0.05; done`
     const said = (file: string) => (existsSync(path.join(dir, file)) ? readFileSync(path.join(dir, file), "utf8").trim() : "")
     const start = (file: string, words: string[]) => {
-      const child = spawn(words[0]!, [...words.slice(1), "sh", "-c", at, path.join(dir, file)], { env: environment({}), stdio: "ignore" })
+      const child = spawn(words[0]!, [...words.slice(1), "sh", "-c", waits, path.join(dir, file)], { env: environment({}), stdio: "ignore" })
       children.push(child)
       return ended(child)
     }
@@ -786,12 +786,12 @@ describe("a run outside the queue has a limit on its memory", () => {
     expect([other.code, other.stderr]).toEqual([137, ""])
   }, 60_000)
   it.skipIf(!HAS_SYSTEMD)("scripts/test-record.mjs by hand has a limit too: it runs test files without the setup of vitest that gives one (T-P6-709)", () => {
-    const at = path.resolve("scripts/test-record.mjs")
+    const script = path.resolve("scripts/test-record.mjs")
     const program = `import { readFileSync } from "node:fs"
       process.on("exit", () => console.log(readFileSync("/sys/fs/cgroup" + readFileSync("/proc/self/cgroup", "utf8").trim().slice(3) + "/memory.max", "utf8").trim()))
-      process.argv[1] = ${JSON.stringify(at)}
+      process.argv[1] = ${JSON.stringify(script)}
       process.argv[2] = "no-such-command"
-      await import(${JSON.stringify(at)})`
+      await import(${JSON.stringify(script)})`
     expect(bare("env", "-u", "GITHUB_ACTIONS", process.execPath, "--input-type=module", "-e", program).stdout).toBe(`${MEMORY_LIMITS.suite * 2 ** 30}\n`)
   })
   it("scripts/low.mjs refuses what it does not understand", () => {
