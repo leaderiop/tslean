@@ -5,6 +5,7 @@ import { claimInvariants } from "../src/claims.ts"
 import { evidenceContext, assembleReport, validateReport } from "../src/commands/verify.ts"
 import { LeanToolchainError, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import { notCopied } from "../src/lean/package-copy.ts"
 import { failedTargets, indexMaps, lakeFailures } from "../src/pipeline/locate.ts"
 import { generatedGraph, moduleBuilds, moduleBuildsDetail } from "../src/pipeline/module-builds.ts"
 import { step } from "../src/pipeline/steps.ts"
@@ -315,6 +316,15 @@ describe("lakeFailures: a failed target without a located error is named (T-P6-3
 
   it("a proof module whose path ends in that of a generated one does not hide its crash", () => {
     expect(failures(run(1, ["../proofs/P/R/C.lean"], [...crash, "- P.R.C"].filter((l) => l !== "error: build failed")))).toEqual(["no", "R.A was not built: other", "R.C was not built: Lean exited with code 134"])
+  })
+
+  // As Lake said it when two builds wrote into one library at once (T-P6-701).
+  it("a compiled file that somebody else took away is no word about the project, and a file of the sources is", () => {
+    const gone = (file: string): readonly string[] => failures(run(1, [], ["✖ [3/9] Building R.A", "error: no such file or directory (error code: 2)", `  file: ${file}`, ...listed("R.A")]))
+    const said = gone("/r/.lake/build/lib/lean/R/A.olean")
+    expect(said).toEqual(["R.A was not built: a compiled file was gone while Lake worked with it (error code: 2): /r/.lake/build/lib/lean/R/A.olean. Another program, most likely another build, wrote into that folder at the same time. This says nothing about the project: run it again when the other one has ended"])
+    expect(notCopied(said)).toBeNull()
+    expect(gone("/r/R/A.lean")).toEqual(["R.A was not built: no such file or directory (error code: 2)"])
   })
 
   it("with no reason, and with no list at all (the output's tail)", () => {

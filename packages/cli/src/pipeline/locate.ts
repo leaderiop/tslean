@@ -257,6 +257,9 @@ export function outOfMemory(line: string): string | null {
   return killed === null ? null : `${killed[1]!}: it was killed, as the system does when the memory of the machine or of the run is used up`
 }
 
+/** What to say when a file that Lake had just made is gone (T-P6-701). Builds of `ts-lean` wait for each other where the system has `flock`. */
+const WRITTEN_BY_ANOTHER = "Another program, most likely another build, wrote into that folder at the same time. This says nothing about the project: run it again when the other one has ended"
+
 /** The targets a failed `lake build` lists as failed (after `Some required targets logged failures:`), in its order,
  * each with the errors `lake` printed for it without a source position (Lean crashed, was killed, or a file is
  * missing), and whether it ended for lack of memory. A module that was only not built because of an import is not in the list. */
@@ -276,6 +279,10 @@ export function failedTargets(run: LeanRun): { readonly target: string; readonly
       job.push(memory)
       starved.add(job)
     } else if (line.startsWith("error: ")) job?.push(line.slice("error: ".length))
+    else if (job?.at(-1)?.startsWith("no such file or directory") === true) {
+      const file = /^ {2}file: (.*\/\.lake\/build\/.*)$/.exec(line)?.[1]
+      if (file !== undefined) job.push(`${job.pop()!.replace("no such file or directory", "a compiled file was gone while Lake worked with it")}: ${file}. ${WRITTEN_BY_ANOTHER}`)
+    }
   }
   const out: { target: string; unlocated: readonly string[]; outOfMemory: boolean }[] = []
   for (const line of run.lines.slice(at + 1)) {

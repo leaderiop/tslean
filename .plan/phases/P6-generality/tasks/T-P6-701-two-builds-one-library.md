@@ -13,23 +13,11 @@ human_gate: null
 touches:
   - "packages/cli/test/analyze-lean-replay.test.ts"
   - "packages/cli/src/lean/adapter.ts"
-  - "packages/cli/src/lean/toolchain.ts"
-  - "packages/cli/src/lean/walled-build.ts"
-  - "packages/cli/src/lean/lakefile.ts"
-  - "packages/cli/src/lean/recording.ts"
-  - "packages/cli/src/pipeline/verify.ts"
-  - "packages/cli/test/lean-toolchain.test.ts"
-  - "packages/cli/test/verify-project.test.ts"
-  - "scripts/lean-scenarios.mjs"
-  - "packages/cli/test/lean-scenarios.test.ts"
-  - "docs/cli.md"
-  - "spec/components/013-tsl-report.md"
   - "packages/cli/src/lean/build-lock.ts"
-  - "packages/cli/src/lean/recorded.ts"
   - "packages/cli/src/pipeline/locate.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/cli/test/module-isolation.test.ts"
-  - "packages/translate/test/lean-probe-cache.test.ts"
-  - "scripts/check-lean-seam.mjs"
+  - "docs/cli.md"
 kpis: []
 adrs: []
 evidence: []

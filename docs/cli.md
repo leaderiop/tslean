@@ -100,6 +100,11 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   keeps a build from staying, `verify` says so with the reason in one line on standard error. Library code
   that asks for the time, a random number or something of the system while it is built
   is not asked again then.
+- Two runs at the same time. Lake has no lock, so on Linux the builds of `ts-lean` wait for each other, by `flock`, while
+  they write into the same folder: a workspace, or a library that two projects use and that is not built
+  yet. When it is built, both runs go on beside each other. One that waits longer than 10 s says for whom on
+  standard error. A plain `lake build` of yours does not take this lock, and where there is no `flock` nobody does:
+  then a build can fail because a compiled file was gone, and `verify` says that this is no word about the project.
 - Lean's compiled files. `lake` builds a module again when its source changes, and never
   looks at a compiled file that lies there already. So `verify` compares each one that
   Lean loaded, outside the Lean toolchain, with the hash that its build wrote beside it. A damaged file, or one that

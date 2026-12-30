@@ -3,6 +3,7 @@ import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync, wri
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
+import { HELD, WAITING, lockedBy } from "./build-lock.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { NoWall, Place, Wall } from "./wall.ts"
 
@@ -154,61 +155,6 @@ const spawnSyncWith = spawnSync as unknown as (
 /** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
 const KILL_GRACE_MS = 2000
 
-/** What the trial of the lock ends with when somebody holds it: no exit code of `flock` itself. */
-const HELD = 75
-
-/** A build that found the lock held (T-P6-499): `$1` is `flock`, `$2` the inode of the folder, then lake and the targets. When all of it is
- * built, lake says so without the lock, and that is the answer. Otherwise it waits, and after 10 s says for whom, on descriptor 4: the
- * error output of the caller, now, since a caller with a time limit may never read what this call prints. What watches the time ends within a
- * second of the wait. `/proc/locks` names who took the lock; it counts only if it works in this folder, since two file systems can have one
- * number for two folders.
- *
- * Lake takes the outputs of a module away before it makes them again, and writes the trace last: until then the old trace can stand beside
- * new outputs, and Lake would call them built if the source is again what it was. So nothing is believed while an output of the last minute is
- * newer than its trace (`rebuilt`), and Lake is asked again after that: if the trace came in between, it is the new one.
- * That output may be of a module this build does not need, so it looks for up to 10 s. One without a trace is never built for Lake. An older output may be
- * newer than its trace in a copied folder. The text is for any POSIX shell: `/bin/sh` is dash on Debian and Ubuntu. */
-const WAITING = `flock=$1 inode=$2 lake=$3
-shift 3
-built() { "$lake" build --no-build "$@" 2>&1 3>&- 4>&-; }
-rebuilt() {
-  find .lake -type f -mmin -1 -path '*/build/*' | while read -r file; do
-    of=\${file%.*}
-    case "$file" in
-      *.trace | *.nobuild | *.hash | *.rsp | *.json) continue ;;
-      */build/ir/*.c) trace=\${of%%/build/ir/*}/build/lib/lean/\${of#*/build/ir/}.trace ;;
-      */build/lib/lean/*) trace=$of.trace ;;
-      *) trace=$file.trace ;;
-    esac
-    [ ! -e "$trace" ] || [ "$trace" -nt "$file" ] || echo "$file"
-  done 2>&1
-}
-second=0
-while [ $second -lt 10 ]; do
-  built "$@" > /dev/null && [ -d .lake/build ] || break
-  if [ -z "$(rebuilt)" ] && said=$(built "$@"); then
-    [ -z "$said" ] || printf '%s\\n' "$said"
-    exit 0
-  fi
-  sleep 1
-  second=$((second + 1))
-done
-(
-  while sleep 1; do
-    read -r name < /proc/$$/comm && [ "$name" = flock ] || exit
-    second=$((second + 1))
-    [ $second -lt 10 ] || break
-  done
-  holder='a process that /proc/locks does not name'
-  while read -r _ kind _ _ pid place _; do
-    case "$kind $place" in
-      "FLOCK "*":$inode") [ "$(readlink "/proc/$pid/cwd")" = "$(pwd -P)" ] && holder="process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
-    esac
-  done < /proc/locks
-  echo "ts-lean: lake build $* has waited 10 s for another build in $PWD: $holder. A time limit of this build runs on meanwhile." >&4
-) < /dev/null > /dev/null 2>&1 3>&- &
-exec "$flock" --no-fork . "$lake" build "$@" 3>&- 4>&-`
-
 const DEFAULT_MAX_BUFFER = 256 * 1024 * 1024
 
 /** The longest bound a `lake` call can have: 2^31 - 1 ms (about 24.8 days), the largest delay `setTimeout` honours.
@@ -311,18 +257,23 @@ export function callsOver(
 ): { readonly starter: LeanStarter; runAsync(args: readonly string[], cwd: string, signal: AbortSignal | undefined, lean?: OtherProgram): Promise<{ readonly exit: number; readonly output: string }>; run(args: readonly string[], cwd: string, lean?: OtherProgram): { readonly exit: number; readonly output: string; readonly stdout: string } } {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
   const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
-  /** What stands in front of a build. Lake has no lock, and two builds of one workspace overwrite each other's files: one fails, or
-   * removes the oracle that the other has just built (T-P6-422). So a build holds a lock on the folder of the workspace, where it
-   * runs, and the next one waits; that time counts for its limit. The lock ends with the last process of the build, however it
-   * ends. A build of what is built does not wait, and one that waits says for whom ({@link WAITING}). It binds only builds that come through here. Where `flock` is missing or cannot take the lock (some network file systems
-   * refuse it, an older `flock` lacks an option), lake starts without one, as before. `--no-build` builds nothing and does not wait. */
+  /** What stands in front of a build: a lock on each folder that it writes to ({@link lockedBy}, {@link WAITING}). The next build of the
+   * same folder waits, and that time counts for its limit. A lock ends with the last process of the build, however it ends. A build of
+   * what is built does not wait, and one that waits says for whom. It binds only builds that come through here. Where `flock` is missing or cannot
+   * take a lock (some network file systems refuse it, an older `flock` lacks an option), lake starts without one, as before. `--no-build`
+   * builds nothing and does not wait. */
   const oneAtATime = (args: readonly string[], cwd: string, program: string): { readonly command: readonly [string, ...string[]]; readonly waits: boolean } => {
     const plain = { command: [program, ...args], waits: false } as const
     const flock = host.platform === "linux" && args[0] === "build" && !args.includes("--no-build") ? findProgram("flock") : null
     if (flock === null) return plain
-    const { status } = spawnSyncWith(flock, ["--nonblock", "--conflict-exit-code", String(HELD), "--no-fork", ".", "true"], { cwd, encoding: "utf8" })
-    if (status === HELD) return { command: ["/bin/sh", "-c", WAITING, "tsl-lean-waits", flock, String((statSync(cwd) as unknown as { readonly ino: number }).ino), program, ...args.slice(1)], waits: true }
-    return status === 0 ? { command: [flock, "--no-fork", ".", ...plain.command], waits: false } : plain
+    const trial = (folder: string): number | null => spawnSyncWith(flock, ["--nonblock", "--conflict-exit-code", String(HELD), "--no-fork", folder, "true"], { cwd, encoding: "utf8" }).status
+    const own = trial(".")
+    if (own !== 0 && own !== HELD) return plain
+    const { folders, sources } = lockedBy(cwd)
+    const shared = sources.length > 0 && folders.every((folder) => [0, HELD].includes(trial(folder) ?? -1))
+    if (!shared && own === 0) return { command: [flock, "--no-fork", ".", ...plain.command], waits: false }
+    const held = shared ? folders : [realOrSelf(cwd)]
+    return { command: ["/bin/sh", "-c", WAITING, "tsl-lean-waits", WAITING, shared ? "all" : "one", flock, program, held.join("\n"), sources.join("\n"), "0", ...args.slice(1)], waits: true }
   }
   /** How a call is started: under the guard before lake's first instruction (T-P6-391). */
   const starting = (args: readonly string[], cwd: string, program = lake.path): { readonly command: string; readonly args: readonly string[]; readonly fds: readonly (number | "ignore")[] } => {

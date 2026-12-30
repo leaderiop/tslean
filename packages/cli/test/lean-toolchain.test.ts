@@ -854,3 +854,97 @@ describe.runIf(PROC.platform === "linux")("two builds of one workspace", () => {
     expect(() => processToolchain({ path: "/nonexistent/lake", source: "PATH" }).build(temp(), ["x"])).toThrow(/could not run lake.*ENOENT/)
   })
 })
+
+// T-P6-701: two projects that use one library, which each build made at once in the folder of the library, and one project was refused.
+describe.runIf(PROC.platform === "linux")("builds of two workspaces that require one package, in the real Lake", { timeout: 120_000 }, () => {
+  /** Packages side by side in a new folder: each with one module of its name in capitals, and the paths of what it requires. */
+  const setting = (packages: Readonly<Record<string, { readonly requires?: readonly string[]; readonly text: (at: string) => string }>>): string => {
+    const at = temp()
+    for (const [name, { requires = [], text }] of Object.entries(packages)) {
+      mkdirSync(join(at, name))
+      writeFileSync(join(at, name, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+      const tables = requires.map((path) => `[[require]]\nname = "${path.split("/").at(-1)!.slice(0, 1)}"\npath = "${path}"\n`)
+      writeFileSync(join(at, name, "lakefile.toml"), `name = "${name}"\n${tables.join("")}[[lean_lib]]\nname = "${name.toUpperCase()}"\n`)
+      writeFileSync(join(at, name, `${name.toUpperCase()}.lean`), text(at))
+    }
+    return at
+  }
+  /** What a module does while it is built, `once` at a time: a second one at the same moment is an error. Each time leaves a line. */
+  const alone = (at: string, name: string, ms = 700): string =>
+    `#eval (do IO.FS.createDir "${at}/${name}-busy"; IO.FS.withFile "${at}/${name}-made" .append (·.putStrLn "x"); IO.sleep ${ms}; IO.FS.removeDir "${at}/${name}-busy" : IO Unit)\n`
+  /** Leaves the sign `mine` and waits for `other`, 40 s at most. */
+  const meets = (at: string, mine: string, other: string): string =>
+    `#eval (do IO.FS.writeFile "${at}/${mine}" ""; (for _ in [0:800] do (unless (← System.FilePath.pathExists "${at}/${other}") do IO.sleep 50)); (unless (← System.FilePath.pathExists "${at}/${other}") do throw (IO.userError "nobody came")) : IO Unit)\n`
+  const made = (at: string, name: string): number => (existsSync(join(at, `${name}-made`)) ? readFileSync(join(at, `${name}-made`), "utf8").length / 2 : 0)
+  const tools = (): LeanToolchain => processToolchain(resolveLake())
+  const until = async (holds: () => boolean): Promise<void> => {
+    for (let i = 0; !holds(); i++) {
+      if (i > 800) throw new Error("not in 40 s")
+      await new Promise((done) => setTimeout(done, 50))
+    }
+  }
+
+  it.each([["by its path", "../l"], ["one of them through a link", "../links/l"]])("make its modules once, one after the other: %s", async (_, path) => {
+    const at = setting({ l: { text: (dir) => alone(dir, "l") }, a: { requires: ["../l"], text: () => "import L\n" }, b: { requires: [path], text: () => "import L\n" } })
+    mkdirSync(join(at, "links"))
+    symlinkSync("../l", join(at, "links/l"))
+    const runs = await Promise.all(["a", "b"].map((name) => tools().buildAsync!(join(at, name), [name.toUpperCase()])))
+    expect(runs.map((run) => run.exit), JSON.stringify(runs)).toEqual([0, 0])
+    expect(made(at, "l")).toBe(1)
+    // What the question beforehand made is not there for the build, which says so itself.
+    expect(runs.map((run) => run.lines.some((line) => line.includes("no previous manifest")))).toEqual([true, true])
+  })
+
+  it("take the locks of two packages in one order, whatever the order of their lakefiles", async () => {
+    const both = { x: { text: (dir: string) => alone(dir, "x") }, y: { text: (dir: string) => alone(dir, "y") } }
+    const at = setting({ ...both, a: { requires: ["../x", "../y"], text: () => "import X\nimport Y\n" }, z: { requires: ["../y", "../x"], text: () => "import Y\nimport X\n" } })
+    const runs = await Promise.all(["a", "z"].map((name) => tools().buildAsync!(join(at, name), [name.toUpperCase()])))
+    expect(runs.map((run) => run.exit), JSON.stringify(runs)).toEqual([0, 0])
+    expect([made(at, "x"), made(at, "y")]).toEqual([1, 1])
+  })
+
+  it("run beside each other when they share nothing, and when what they share is built", async () => {
+    const own = (path: string | null) => ({
+      l: { text: () => "def l := 1\n" },
+      a: { requires: path === null ? [] : [path], text: (dir: string) => `${path === null ? "" : "import L\n"}${meets(dir, "a-here", "b-here")}` },
+      b: { requires: path === null ? [] : [path], text: (dir: string) => `${path === null ? "" : "import L\n"}${meets(dir, "b-here", "a-here")}` },
+    })
+    for (const path of [null, "../l"]) {
+      const at = setting(own(path))
+      expect(tools().build(join(at, "l"), ["L"]).exit).toBe(0)
+      const runs = await Promise.all(["a", "b"].map((name) => tools().buildAsync!(join(at, name), [name.toUpperCase()])))
+      expect(runs.map((run) => run.exit), `${path} ${JSON.stringify(runs)}`).toEqual([0, 0])
+    }
+  })
+
+  it("wait for no lock of the package when nothing of it is to be made, and begin when the one that made it is killed", async () => {
+    const at = setting({
+      l: { text: () => "def l := 1\n" },
+      m: { text: (dir) => `${alone(dir, "m", 0)}#eval (do while !(← System.FilePath.pathExists "${dir}/go") do IO.sleep 50 : IO Unit)\n` },
+      a: { requires: ["../l", "../m"], text: () => "import M\n" },
+      b: { requires: ["../l", "../m"], text: () => "import L\n" },
+      c: { requires: ["../m"], text: () => "import M\n" },
+    })
+    const stop = new AbortController()
+    const first = tools().buildAsync!(join(at, "a"), ["A"], { signal: stop.signal }).catch((error: unknown) => error)
+    try {
+      await until(() => made(at, "m") === 1)
+      // `A` holds the locks of both packages. The first build of `B` has to make `L`; so it is made here, as another program would.
+      execFileSync(resolveLake().path, ["build", "L"], { cwd: join(at, "l"), encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" } as never)
+      for (const round of ["it makes its own module", "all is built"]) expect((await tools().buildAsync!(join(at, "b"), ["B"])).exit, round).toBe(0)
+      let ended = false
+      const last = tools().buildAsync!(join(at, "c"), ["C"]).then((run) => ((ended = true), run))
+      await new Promise((done) => setTimeout(done, 2000))
+      expect([ended, made(at, "m")], "it waits").toEqual([false, 1])
+      stop.abort()
+      expect(await first).toBeInstanceOf(LeanToolchainError)
+      writeFileSync(join(at, "go"), "")
+      rmSync(join(at, "m-busy"), { recursive: true, force: true })
+      expect((await last).exit).toBe(0)
+      expect(made(at, "m")).toBe(2)
+    } finally {
+      stop.abort()
+      await first
+    }
+  })
+})
