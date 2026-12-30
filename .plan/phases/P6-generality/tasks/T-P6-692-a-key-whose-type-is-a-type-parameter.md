@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/test/changed-built-in.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
+  - "packages/front/test/support/changed-built-in-programs.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
