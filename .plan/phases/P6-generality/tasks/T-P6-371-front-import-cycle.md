@@ -3,7 +3,7 @@ id: T-P6-371
 title: "Break the import cycle of 19 files in the front end, and keep it broken"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-27T10:12Z
 size: M
@@ -159,9 +159,9 @@ types ← ownership and adapters' facts ← lower ← module: one direction only
 4. A test of the import graph fails on any cycle and on any import against the layers. No list of exceptions.
 
 ## Acceptance criteria
-- [ ] The graph has no cycle of value imports
-- [ ] A planted wrong-way import fails
-- [ ] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
+- [x] The graph has no cycle of value imports
+- [x] A planted wrong-way import fails
+- [x] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -202,3 +202,16 @@ types ← ownership and adapters' facts ← lower ← module: one direction only
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
 - **Limits:** a call of `mapType` or `lowerExpr` is one stack frame deeper than before.
 - **Next:** review of the port. Lands behind that round.
+
+### 2026-12-30T14:15Z · obj-O1-rev-430 · review → done (head b43e5a125)
+- **Did:** review of da1f31719, 980c0fc5a, 734e0cd01, 1adcb2f19, 00e5c4eaa and 725201a3f on d10f77443, approved.
+- **Only places changed in da1f31719:** a comparison of my own of every top-level statement of `packages/front/src`, on this base: 3145 before and after, each text the same but for `export` before 38; 195 stand in another file. After it I read what the contexts change (`lowerers`, `mapper`).
+- **Acceptance:** the first three criteria hold. The output of all programs is the author's: 1 of 765 changed, `call-flows`, to which T-P6-663 adds declarations. Whole suites: in the gate.
+- **Tree:** b43e5a125, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes:** none of my own beside the comparison; the planted imports and cycles stand in the test.
+- **Commands,** on 831d2b356, whose commits are the same but for the places the author names: `import-layers`, `import-layers-translate`, `mutation-scope`, `t-p5-08-adapter-boundary`, eight guards, `call-flows`, `deep-flow-relations`, the four `lower-panic` files, `verify`, the type files: 1757 of 1758, and the static steps. The red row (`vitest-projects`, merged-values) came from the base and is repaired in a18138b78. On 3d64516ff: 10 files on types, shapes and layers, 218 passed.
+- **By the author, not repeated by me:** static steps on b43e5a125; recordings, goldens, all programs and 43 test files on 725201a3f.
+- **Not run by me:** `pnpm check`, whole suites.
+- **Limits:** none beside the author's.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** b43e5a125, and a move of it whose `git range-diff` shows only equal patches.
