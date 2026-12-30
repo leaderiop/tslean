@@ -123,3 +123,17 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 - Deviations: none.
 - Open: other words of a contract (`@pre`, `@invariant`) are not looked for, as spec 008 says. A `/** @requires */` behind a `=` still counts for each function that the statement makes.
 - Next: review.
+
+### 2026-12-30T17:36Z · obj-O6 · after the second review of a868d9042a7000864: the whole text has a known form
+- Did: an exemption holds only if the whole text of the comment entry, all its lines, has a known form. Module: exactly one name or path (also in backquotes or as a link), and an imported name only when no parameter and no field of one has it. Version: exactly `<known tool or imported package> <comparison> <version>`, in a comment about the file; the name is compared with those of parameters without regard to capitals. Prose that a read `//@` settles: without a number, a comparison or mathematical sign, and without the name of a parameter, a field of its type however deep (also of another module), or `result`. In every other case the counterexample is held back and the line is named.
+- Rows: one for each finding, and one for each exemption with one word too many, in `unread-contracts.test.ts`.
+- Held back in the 764 programs and the corpus, again: no counterexample before, none after. No program but this task's own fixture (`said.ts`) has a contract word in a comment, so this shows that nothing is lost there and says nothing about real contracts. `compare-outputs` a6bbd3f18 → 42c4f8161, front: 1 of 764 programs changed, that fixture.
+- Acceptance: on 42c4f8161: `static-steps`, `source-readers`, `guards`, `source-rows` → 0 (`source-rows` on the second run, see Flakes); `record-tsir --check` → 520 recordings are what the front end gives; `unread-contracts`, `unread-annotations`, `analyze-declared-values` → 34 passed. On 12d7c6e1f, before the last commit: 30 test files of the subject, 1,216 passed.
+- Tree: a5f87d97f46b2fa648712627c63bf6677490ccc8 (code head before this entry).
+- Baseline-only: none.
+- Probes: 17 mutants by hand on 1708d84ea: 13 killed, 4 survived. Two of them have rows now and are killed (names that only the source has; the names of another module in the diagnostic); the other two were lines that did nothing, and they are gone (the parameters of the TSIR, which are in the source; the tag of a union, which its records name). Two more for the capitals, both killed.
+- Regenerated artifacts: one recording (`analyze-declared-values`).
+- Flakes: `source-rows` was red once on 42c4f8161: "check-assumptions.d.mts names what its script exports" passed its limit of 30 s at a load of about 100. This task does not touch that script or its test. Green on the next run.
+- Deviations: 4cd96b3be, by the coordinator's word: `reliance-id-collision.test.ts` gives its project a `package.json`. It had 11 red rows on main too when `TMPDIR` is outside the repository; green now in both places.
+- Open: `n positive` beside `//@ requires n > 0` counts as unread now, the price of the rule. Other words of a contract (`@pre`, `@invariant`) are not looked for, as spec 008 says.
+- Next: review.
