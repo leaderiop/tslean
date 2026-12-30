@@ -3,7 +3,7 @@ id: T-P6-738
 title: "A branch that changes the packages may stand in a shared gate, which installs them itself"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T21:43Z
 size: S
@@ -61,3 +61,15 @@ Alone it needs a gate that runs everything, and the round after it another one: 
   - **The real pnpm:** the whole command with `--merge` on fake checks, with the lock files of main and of T-P6-717 and the real `same-installation.mjs`. Each check noted minimatch 11.0.25 or 11.0.10, always that of its tree's lock file. The search named the right branch; three installations of 1.4 to 3.1 s. An installation without scripts has the same key as the sentinel's and those of both landing places.
   - Run by me: static-steps, source-readers, the seven gate test files with same-installation (205 passed), `check-gate-readers.mjs --any --since 0`: green.
   - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate with the real checks, a full check.
+
+### 2026-12-30T22:05Z · obj-O1-rev-430 · review → done (head e807123fb37fb0f8e4ed4bd03185b106e1b5cd71)
+  - **Did:** read the whole of `scripts/gate-together.mjs` and the change of `scripts/same-installation.mjs`, the tests and the text of PROTOCOL §9.2. Every place that runs something on a tree asks `requirePackages` first: the makers, each single check of the search, the gate itself, and the way back at the end. The one that does not, `takeLeft`, works on the tree that was just judged. The primary checkout is refused before anything is removed. An installation that was broken off leaves a note without a value, so the next command installs again.
+  - **Acceptance:** both rows met. Whole suites: in the gate.
+  - **Tree:** e807123fb, clean, packages installed offline.
+  - **Probes:** the author's trial with the real pnpm, the real `same-installation.mjs` and the lock files of main and of T-P6-717, run again by me. The package branch was put first, the guilty branch went out by name, the two others landed. In each of the checks that ran, the installed `minimatch` was that of the lock file of its tree: 11.0.25 with the package branch, 11.0.10 on the one tree without it. A path below a plain file (`packages/tsconfig.json/node_modules`) is removed without an error.
+  - **Commands:** gate-together, gate-together-made, same-installation: 86 passed. The static steps of the gate: passed. `check-gate-readers.mjs --any --since 0`: ok, 1,224 of 1,224 test files have a record.
+  - **By the author, not repeated by me:** source-readers, the other four gate test files.
+  - **Not run by me:** a whole gate with the real checks and two lock files; no planted mistakes.
+  - **Limits:** a branch that changes the packages and stands on another branch of the same command goes out, and lands in a later one. An installation that takes more than 5 minutes stops the command, also when it is right.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** e807123fb and a move of it that changes no line of these files. T-P6-718 meets it in one line of `make`: `await requirePackages()` stays, and behind it the line of T-P6-718.
