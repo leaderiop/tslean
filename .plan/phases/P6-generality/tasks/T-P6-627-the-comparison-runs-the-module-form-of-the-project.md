@@ -3,9 +3,9 @@ id: T-P6-627
 title: "The comparison runs a file in the module form that the project states"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-30T22:57Z
 size: M
 priority: normal
 depends_on: [T-P6-626]
