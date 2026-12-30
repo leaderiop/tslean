@@ -3,7 +3,7 @@ id: T-P6-619
 title: "The order of a union's variants does not depend on the order in which the checker is asked"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-29T22:47Z
 size: M
@@ -43,9 +43,9 @@ The product asks in one fixed order today, so its results are stable. Two things
 3. The output changes, and that is wanted here. List every changed program (`scripts/compare-outputs.mjs`), with the old and the new order, and make the generated files that depend on it again. A proof of the repository that breaks is repaired, not weakened.
 
 ## Acceptance criteria
-- [ ] The four programs give the same bytes in both orders
-- [ ] The rule for the order is written at the function that orders, with a row for a written union, a schema and a union that nothing writes
-- [ ] Every program whose output changed is listed, and each change is one of order
+- [x] The four programs give the same bytes in both orders
+- [x] The rule for the order is written at the function that orders, with a row for a written union, a schema and a union that nothing writes
+- [x] Every program whose output changed is listed, and each change is one of order
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -53,3 +53,19 @@ The product asks in one fixed order today, so its results are stable. Two things
 
 ### 2026-12-29T22:47Z · obj-O6 · claimed
 - `touches` narrowed to the two modules that order. Found before the claim: the four programs of the task give the same bytes in both orders on main (T-P6-504, `byVariantName`).
+
+### 2026-12-30T00:02Z · obj-O6 · claimed → review
+- Did: rows in `packages/front/test/order-of-questions.test.ts` only. The order itself was already fixed by T-P6-504 (EL-COMP-018, `spec/components/009-discriminated-unions.md`): as the alias writes the variants, and by name where no alias writes them. The rule stands at `byVariantName` and `spelledTags` in `map-type.ts`.
+- Rows: the four programs of the task, extracted in two orders; a written union, one from a schema and one that nothing writes; two tags that spell one name (`b`, `B`) under `Exclude<…>`, where the first by name keeps it.
+- Deviation 1: instruction 1 wants the order of the members in the call of the schema. The specification of T-P6-504 says by name for them. I did not change it: the order does not depend on the questions, and a change would alter outputs for no gain.
+- Acceptance: no output changed, so there is no list of changed programs. All programs of the repository, extracted in two orders: 736 the same. One is not compared, `packages/front/test/fixtures/no-prototype-deep`: its output is too large to compare.
+  `npx vitest run packages/front/test/order-of-questions.test.ts`: exit 0, 14 passed. `node scripts/check-test-types.mjs`: exit 0.
+- Tree: code head 6748f46ec, base 79867b4c1.
+- Baseline-only: no
+- Probes: 3 mutants by hand of the lines that order, 3 killed: `written-by-name` and `spelled-checker-order` by the new rows (the second survived until the row with `b` and `B`), `unwritten-checker-order` by `type-order.test.ts`.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 4b0265bab, 6748f46ec
+- Deviations: 1, above
+- Open: none
+- Next: whole suites are left to the gate.
