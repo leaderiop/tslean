@@ -94,14 +94,15 @@ export function justInstalled(root, directory) {
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const root = realpathSync(process.cwd())
   const directory = recordDirectoryOf("installations")
-  const doubt = process.argv.includes("--just-installed") ? justInstalled(root, directory) : null
-  if (doubt !== null) {
-    console.log(`same-installation: ${doubt}`)
-    process.exit(3)
+  if (process.argv.includes("--just-installed")) {
+    const doubt = justInstalled(root, directory)
+    if (doubt !== null) console.log(`same-installation: ${doubt}`)
+    process.exitCode = doubt === null ? 0 : 3
+  } else {
+    const found = directory === null || !hasPackages(root) ? null : judge(root, directory)
+    const { code, out, err } = ending(found, found !== null && mayGoFirst())
+    process.stdout.write(out)
+    process.stderr.write(err)
+    process.exitCode = code
   }
-  const found = directory === null || !hasPackages(root) ? null : judge(root, directory)
-  const { code, out, err } = ending(found, found !== null && mayGoFirst())
-  process.stdout.write(out)
-  process.stderr.write(err)
-  process.exitCode = code
 }
