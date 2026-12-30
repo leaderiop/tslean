@@ -3,7 +3,7 @@ id: T-P6-656
 title: "The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good"
 phase: P6
 lane: process
-status: claimed
+status: dropped
 owner: obj-O3
 claimed_at: 2026-12-30T13:07Z
 size: S
@@ -48,3 +48,7 @@ The queue measures the processor for 20 s before it starts a run, also on a free
 
 ### 2026-12-30T13:07Z · obj-O3 (a091-successor-2) · todo → claimed
 - Written before on the O3 stack; that is on main since 68ecc86b5. Branch `tsl/T-P6-656-on-main`.
+
+### 2026-12-30T14:09Z · obj-O7-rev-421 · claimed → dropped
+- Overtaken by T-P6-703, decided by the coordinator: a landing no longer looks at the processor, so it has nothing to measure.
+- The work was finished and reviewed (`tsl/T-P6-656-reviewed`, 81afd12d2), and it does not land by itself. T-P6-703 takes its code and its rows over: the kept readings now spare every other run the 20 s, and a landing sees the free memory of the last 20 s at its first look.

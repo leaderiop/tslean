@@ -19,6 +19,7 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/memory-scope.mjs"
+  - "scripts/lib/test-reuse.mjs"
   - "scripts/check-steps/README.md"
   - ".plan/PROTOCOL.md"
   - "tests/gate.test.ts"
@@ -26,6 +27,7 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/memory-scope.test.ts"
+  - "tests/test-reuse-during.test.ts"
   - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
@@ -65,14 +67,21 @@ Computed from the recorded times of the test files, three places, at most 12 GiB
 Each part is a commit of its own.
 1. Order: two places take the longest suite that waits, the third the shortest. What goes red most often and is short stays in front of all.
 2. `front`, `translate` and `drt` have 8 files at a time in a landing, and in no other run.
-3. A landing is a gate with `--merge`. Only its runs have the full weight and go before others. What `--only` or a gate without `--merge` starts stands back like any run of a task.
+3. Only the runs of a landing have the full weight and go before others: those of a gate that judges a whole change, and everything below `gate-together.mjs`. What a `gate.mjs --only` by hand starts stands back like any run of a task.
 4. A landing does not wait for an idle processor, nor 40 s after another start. It waits for memory, which counts what a suite with 8 files needs.
+   A full check that has waited 15 minutes goes before the landings, so it does not wait for the processor either. It gets the next place, and none of the memory that a running landing may still take.
+   The kept readings of T-P6-656 (dropped) come along: every run but a landing takes the processor of the last 20 s from them, and all take the memory.
 5. `cli` gets 8 files at a time after T-P6-587, which keeps its large files apart.
+
+6. The folders `tsl-measure-<pid>-…` that killed runs left under the name from before T-P6-699 are removed too, when that process is gone.
 
 No file whose text is in the key of a test record changes.
 
 ## The full check of main
-It has the same two questions. To be computed here from its logs: what the order and the number of files would win.
+- Order: nothing to win. It is one run of all test files, and that takes the longest file first already.
+- Number of files: it has 8. With every file run on a quiet machine (3ef05d720, 2026-12-30 05:54) the test files took 1,478 s of 26 minutes, 10,407 s if added up. Computed, and 1,301 s for the 8 of now by the same way: 867 s with 12 files, 661 s with 16, both within 30 GiB for the files. So 12 files win about 7 minutes.
+- It needs T-P6-587 first: 12 of the largest files would reach 33 GiB of the limit of 40. And it runs beside two landings, so the win is there only on a machine with free processors. A measurement of 2026-12-23 found 12 files 8 % faster than 8, and two failures with 16.
+- So no change here. After T-P6-587 one full check with 12 files says whether it is worth a task.
 
 ## Acceptance criteria
 - [ ] Rows for the order, the number of files, the weight and the guard, each red without its part
