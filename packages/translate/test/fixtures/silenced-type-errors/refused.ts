@@ -108,3 +108,22 @@ export function elementOfAbsent(n: number): boolean {
   // @ts-ignore
   return e[0] === n
 }
+/** Lean has one type for a dictionary and a `Map`. */
+export function dictionaryAsMap(n: number): number | undefined {
+  const e: Readonly<Record<string, number>> = { a: n }
+  // @ts-ignore
+  const m: ReadonlyMap<string, number> = e
+  return m.size
+}
+export function dictionaryInRecord(n: number): number | undefined {
+  const e: { readonly d: Readonly<Record<string, number>> } = { d: { a: n } }
+  // @ts-ignore
+  const m: { readonly d: ReadonlyMap<string, number> } = e
+  return m.d.size
+}
+export function mapAsDictionary(n: number): number | undefined {
+  const e: ReadonlyMap<string, number> = new Map([["a", n]])
+  // @ts-ignore
+  const d: Readonly<Record<string, number>> = e
+  return d["a"]
+}

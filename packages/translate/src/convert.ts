@@ -247,7 +247,8 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
   if (typeKey(src, true) === typeKey(dst, true)) return "identity"
-  // Two types with one Lean type are one value, unless a function inside them differs in being a REST function: it is called
+  // Two types with one Lean type are one value, unless a map inside them is a dictionary in the one and a `Map` in the other, or a
+  // function inside them differs in being a REST function: it is called
   // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
   // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
   if (leanKey(src, scope) === leanKey(dst, scope) && sameCalls(src, dst, scope)) return "identity"
@@ -688,7 +689,7 @@ function describe(type: TsirType, scope: DeclarationScope, inside = false): stri
     case "lit":
       return JSON.stringify(type.value)
     case "map":
-      return `Map<${describe(type.key, scope, true)}, ${describe(type.value, scope, true)}>`
+      return `${type.plain === true ? "Record" : "Map"}<${describe(type.key, scope, true)}, ${describe(type.value, scope, true)}>`
     case "set":
       return `Set<${describe(type.elem, scope, true)}>`
     case "lib":

@@ -13,6 +13,7 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 
 const DIR = "packages/translate/test/fixtures/silenced-type-errors"
 const TWO_TYPES = /"code":"TSL-E500".*no value is of both types/
+const NO_CONVERSION = /"code":"TSL-E512".*has no conversion/
 const NO_ITERATION = /"code":"TSL-E500".*the iteration of a dictionary has no emission/
 /** The declarations that the translator refuses, with the reason and what Node gives for 0 and for 2. */
 const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly unknown[]]>> = {
@@ -23,6 +24,9 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
   textCaseOfNumber: [TWO_TYPES, 2, 2],
   numberCaseOfText: [TWO_TYPES, 2, 2],
   truthCaseOfOptional: [TWO_TYPES, 2, 2],
+  dictionaryAsMap: [NO_CONVERSION, undefined, undefined],
+  dictionaryInRecord: [NO_CONVERSION, undefined, undefined],
+  mapAsDictionary: [NO_CONVERSION, undefined, undefined],
   loopOverDictionary: [NO_ITERATION, "TypeError", "TypeError"],
 }
 /** Those the front end refuses: a library call that no modelled form takes, or a read through a value that may be absent. Or the call is an

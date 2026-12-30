@@ -7,7 +7,8 @@ import type { DeclarationScope } from "./scope.ts"
  *
  * A function that takes a rest list and one that takes a list have the same Lean type, and the callers of the one hand it their
  * arguments one by one, those of the other in one list. So two types of one Lean type are one value only when each function of the one
- * is called as the function at the same place of the other.
+ * is called as the function at the same place of the other. A `Map` and a dictionary (`Record<string, V>`) have one Lean type too, and
+ * JavaScript reads nothing of the one as it reads the other: they are told apart in the same way (T-P6-740).
  *
  * The two types are read side by side (T-P6-458). A pair of places that is met again below itself is taken to agree: if the two
  * differ anywhere, the reading finds the place on another path. So a recursive type agrees with the same type written out once more, and
@@ -21,11 +22,11 @@ interface Holder {
   readonly id: string
   readonly decl: Exclude<TsirTypeDecl, { readonly k: "alias" | "enum" }>
 }
-/** A function, with the places of its parameters and of its result. */
+/** A function, with the places of its parameters and of its result, or a map, with those of its keys and its values. */
 interface Call {
   readonly k: "call"
   readonly id: string
-  readonly rest: boolean
+  readonly as: "plain" | "rest" | "map" | "dictionary"
   readonly inner: Place | undefined
 }
 /** Several places, one after the other. */
@@ -36,7 +37,7 @@ interface Row {
   /** Of how many calls and holders it is made. */
   readonly size: bigint
 }
-/** What a type says of calls; `undefined`: nothing. */
+/** What a type says of calls and maps; `undefined`: nothing. */
 type Place = Call | Holder | Row
 
 const sizeOf = (place: Place | undefined): bigint => (place === undefined ? 0n : place.k === "row" ? place.size : 1n)
@@ -82,14 +83,14 @@ class Places {
   *#placeOf(type: TsirType, within: Reading): Walk<Place | undefined> {
     switch (type.k) {
       case "fn":
-        return { k: "call", id: this.#next(), rest: type.rest === true, inner: yield* this.#row([...type.params, type.result], within) }
+        return { k: "call", id: this.#next(), as: type.rest === true ? "rest" : "plain", inner: yield* this.#row([...type.params, type.result], within) }
       case "array":
       case "set":
         return yield* this.#read(type.elem, within)
       case "option":
         return yield* this.#read(type.some, within)
       case "map":
-        return yield* this.#row([type.key, type.value], within)
+        return { k: "call", id: this.#next(), as: type.plain === true ? "dictionary" : "map", inner: yield* this.#row([type.key, type.value], within) }
       case "tuple":
         return yield* this.#row(type.elems, within)
       // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
@@ -122,7 +123,7 @@ class Places {
 
 const placesOf = new WeakMap<ReadonlyMap<string, TsirTypeDecl>, Places>()
 
-/** Are the functions inside `a` and `b`, two types of one Lean type, called in the same way? */
+/** Are the functions inside `a` and `b`, two types of one Lean type, called in the same way, and are their maps of the same kind? */
 export function sameCalls(a: TsirType, b: TsirType, scope: DeclarationScope): boolean {
   const decls = scope.program.facts.types
   let places = placesOf.get(decls)
@@ -144,7 +145,7 @@ export function sameCalls(a: TsirType, b: TsirType, scope: DeclarationScope): bo
 
 /** Do `x` and `y` agree, if the pairs do that it adds to `waiting`? */
 function alike(x: Place, y: Place, places: Places, waiting: (readonly [Place, Place])[]): boolean {
-  if (x.k === "call" && y.k === "call") return x.rest === y.rest && paired(x.inner, y.inner, waiting)
+  if (x.k === "call" && y.k === "call") return x.as === y.as && paired(x.inner, y.inner, waiting)
   if (x.k === "holder" && y.k === "holder") {
     const other = places.membersOf(y)
     const mine = places.membersOf(x)
