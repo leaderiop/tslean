@@ -3,7 +3,7 @@ id: T-P6-686
 title: "The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T02:48Z
 size: S
@@ -62,3 +62,12 @@ The checks of T-P6-640 (`held-early.ts`) and T-P6-554 (`declared-types.ts`) say 
 - **After the review of fb0bf1ecc:** `same-node-guard.test.ts` listed a line of `type-predicates.ts` that this task replaced, and was red; the entry is out. (The "same-node" above is `same-node.test.ts`, another file.) Both generated trackers are back to their state on 26c6c3afe: a branch does not change them, and `check-plan` is green without.
 - **Not run:** whole suites, `pnpm check`. The panic sweep was still running; its result goes to the reviewer too.
 - **Next:** review, then landing with T-P6-640, 554 and 521.
+
+### 2026-12-30T11:01Z · obj-O1-rev-262 · review → done (head 7944cbad0)
+- **Read**: the whole change on 26c6c3afe.
+- **Found in review, repaired**: JavaScript with JSDoc lost entries of held functions (9c5f0e59f) or stopped the extraction (692861916); a declaration file was no longer named where a typedef stands in the comment of a refused statement (ba52bde30); the guard of T-P6-660 listed a place that is gone (fb0bf1ecc). The author found the fourth himself: the holder named with an `@import` cycle (ca0cce4e5).
+- **Random projects against 26c6c3afe**, the whole program and all outcomes, without the content hash: 300 in JavaScript with JSDoc and 350 in TypeScript on ba52bde30, 200 in JavaScript with `@import` cycles on 394d6ea23: no difference. The faults are seen: 30 of 30 differ on 9c5f0e59f, 16 of 200 on ca0cce4e5.
+- **By the author**: all 757 programs, 26c6c3afe to 394d6ea23, TSIR and outcomes: 0 changed. The Lean side was not run to its end; it cannot differ, since the change is only in `packages/front`, and the translator depends on `tsir` alone and is given the same documents. 750 random programs in TypeScript and 750 in JavaScript: equal. The four files of the panic sweep, started on fb0bf1ecc: 552 of 552. The six test files on 394d6ea23: 678 of 678, the 57 of long-programs among them. I read the output of the comparison and of the panic sweep.
+- **Checks by me**: `static-steps` and `guards` green on 7944cbad0; `source-readers` and `source-rows` green on fb0bf1ecc, from which 7944cbad0 differs in the guard's list, the task file and the two trackers.
+- **Limit**: in a JavaScript file whose comments declare something, one search still goes through the codes of the file for each function with an entry; no test counts it.
+- Whole suites: in the gate. Not run by me: the six test files on the last head (by the author on 394d6ea23), `pnpm check`.
