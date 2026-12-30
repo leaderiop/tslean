@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
+import { NO_VALUE } from "./support/throw-free-results.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -19,7 +20,7 @@ const OPTIONS = { seed: 573, cases: 8 }
 /** One with which the first list is empty, so that the model fails. */
 const EMPTY_FIRST = 2
 
-const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
+const modules = async (file = "input.ts"): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules.filter((m) => m.path.endsWith(`/${file}`))
 /** The function without its `if`, so that Lean gives a value where Node throws. */
 const unsaid = (fn: TsirFunction): TsirFunction => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false }, body: fn.body.slice(1) })
 const named = (rows: readonly Compared[]): ReadonlyMap<string, Compared> => new Map(rows.map((row) => [row.id.split("#")[1]!, row]))
@@ -38,7 +39,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     expect(how).toEqual({
       twice: "value",
       longer: "value",
-      boxed: "throw alone: its result has no term that Lean compares",
+      boxed: "value",
       first: "value",
       castTag: "value",
       claimedTag: "value",
@@ -49,7 +50,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       slow: "throw alone: it reaches a library function without a body",
       adder: "throw alone: its result has no copy",
       grown: `not compared: ${TEXT_LIMIT}`,
-      "Range.constructor": "throw alone: its result has no term that Lean compares",
+      "Range.constructor": "value",
       "Range.inOrder": "value",
       "Range.counts": "value",
       "Above.next": "value",
@@ -63,10 +64,10 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "Stamped.isFinite": "throw alone: it reads the clock",
       "Coded.next": "value",
       "Tupled.hasIt": `not compared: ${REFUSED_MAKER}`,
-      "Named.constructor": "throw alone: its result has no term that Lean compares",
+      "Named.constructor": "value",
       "Named.next": "value",
-      "Wider.constructor": "throw alone: its result has no term that Lean compares",
-      "Spread.constructor": "throw alone: its result has no term that Lean compares",
+      "Wider.constructor": "value",
+      "Spread.constructor": "value",
       "Spread.inOrder": "value",
       "Spread.counts": "value",
       "Spread.isWide": "value",
@@ -86,7 +87,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
     }
     for (const name of ["longer", "claimedTexts"]) expect(rows.get(name), name).toMatchObject({ same: OPTIONS.cases, stopped: 0, quiet: 0 })
-    for (const name of ["boxed", "adder"]) expect(rows.get(name), name).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases, unanswered: {} })
+    expect(rows.get("adder")).toMatchObject({ same: 0, stopped: 0, quiet: OPTIONS.cases, unanswered: {} })
     // The objects of these are filled, and of no other.
     expect([...rows].filter(([, row]) => row.filled === true).map(([name]) => name).sort()).toEqual(["Bare.gap", "BareToo.gap", "BareToo.size"])
     for (const name of ["Bare.gap", "BareToo.gap", "BareToo.size"]) expect(groupOf(rows.get(name)!), name).toBe("fields filled")
@@ -170,6 +171,33 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     expect(named(await compareThrowFree(other, OPTIONS)).get("claimedTexts")!.faults.join("\n")).toMatch(/#claimedTexts\(.*another value/)
     expect(rows.get("twice")!.faults.join("\n")).toMatch(/#twice\(.*another value/)
     expect(rows.get("first")!.faults.join("\n")).toMatch(/#first\(\[\]\): Node throws .*another value/)
+  })
+})
+
+describe("T-P6-597: a result that is more than a number, a text or a list of them", { timeout: 180000 }, () => {
+  /** The functions of `results.ts` alone. `other`: each 7 in them is an 8 for Lean, while Node runs the source. */
+  const results = async (other = false): Promise<ReadonlyMap<string, Compared>> => {
+    const program = await modules("results.ts")
+    return named(await compareThrowFree(other ? (JSON.parse(JSON.stringify(program).replaceAll('"value":7', '"value":8')) as typeof program) : program, OPTIONS))
+  }
+  const ALONE = { held: `throw alone: ${NO_VALUE.fn}`, nothing: `throw alone: ${NO_VALUE.void}` }
+
+  it("is compared by its value, unless it holds a function or is void", async () => {
+    const rows = await results()
+    const how = Object.fromEntries([...rows].map(([name, row]) => [name, row.how.k === "value" ? "value" : `${row.how.k}: ${row.how.why}`]))
+    const byValue = ["inRecord", "inUnion", "inTree", "inSum", "inTuple", "inMap", "inDictionary", "inSet", "inMixed", "inUnknown", "inDate", "claimedField"]
+    expect(how).toEqual({ ...Object.fromEntries(byValue.map((name) => [name, "value"])), ...ALONE })
+    expect([...rows.values()].flatMap((row) => row.faults)).toEqual([])
+    for (const name of byValue) expect(rows.get(name)!.same, name).toBeGreaterThan(0)
+  })
+
+  it("is found when one number inside it is another", async () => {
+    const rows = await results(true)
+    for (const [name, row] of rows) {
+      if (name in ALONE) continue
+      expect(row.same, name).toBe(0)
+      expect(row.faults.join("\n"), name).toMatch(/Lean another value/)
+    }
   })
 })
 

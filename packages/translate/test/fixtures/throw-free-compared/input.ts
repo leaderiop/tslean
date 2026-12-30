@@ -9,7 +9,7 @@ export enum Level { Low = "low", High = "high" }
 
 export function twice(n: number): number { return n + n }
 export function longer(s: string, t: string): string { return s.length < t.length ? t : s }
-/** A record: whether it throws is compared, its value is not. */
+/** A record. */
 export function boxed(n: number): { readonly n: number } { return { n } }
 /** A `!` that is wrong for an empty list. */
 export function first(xs: readonly { readonly n: number }[]): number { return xs[0]!.n }
