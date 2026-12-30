@@ -73,13 +73,13 @@ describe("local time under realm.8 (T-P6-54)", () => {
     expect(diagnostic("optMin")?.message).toContain("a `Date` setter argument that is not a plain number")
   })
 
-  it("every module states the nine realm assumptions; the eighth verbatim from D-17", () => {
-    const realm = module.assumptions.filter((a) => /^a:realm\.[1-9]$/.test(a.id))
-    expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7", "a:realm.8", "a:realm.9"])
+  it("every module states the ten realm assumptions; the eighth verbatim from D-17", () => {
+    const realm = module.assumptions.filter((a) => /^a:realm\.\d+$/.test(a.id))
+    expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7", "a:realm.8", "a:realm.9", "a:realm.10"])
     expect(realm[7]?.note).toBe(
       "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
     )
-    expect(REALM_ASSUMPTIONS).toHaveLength(9)
+    expect(REALM_ASSUMPTIONS).toHaveLength(10)
   })
 
   it("every local-time read carries a located a:realm.8.<name>.<n>, on any receiver; UTC-only code carries none", () => {

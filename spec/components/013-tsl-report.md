@@ -1177,7 +1177,7 @@ boundary counts the theorems that have it, and the ones for `stop-unseen` name t
 
 | Kind | Id | Scope | Source |
 | --- | --- | --- | --- |
-| `realm` | `a:realm.1` … `a:realm.9` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
+| `realm` | `a:realm.1` … `a:realm.10` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
 | `external` | `a:files.1` | every module, when the program has an import whose file for Node is not known from the files alone (EL-COMP-008) | TSIR module `assumptions` (T-P6-546) |
 | `external` | `a:script-files.1` | each module that is a file without import and export, when the program has a second one, or when its source does not show that no code of it can reach the names of the file (EL-COMP-008) | TSIR module `assumptions` (T-P6-687) |
 | `external` | `a:declared-types.1` | every module, when the program uses a type that a declaration file apart from TypeScript's own states (EL-COMP-007 §9) | TSIR module `assumptions`; its `files: [{ package, files }]` from the manifest's `declaredTypes` (T-P6-554): every such file, by package (`package: null`: the program itself), where the statement names five of a package |

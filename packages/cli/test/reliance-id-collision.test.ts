@@ -178,6 +178,12 @@ describe("located reliances of same-named declarations of two modules (T-P6-78, 
     for (const name of ["zero", "other"]) expect(report.declarations.find((d) => d.id === `v:src/c.ts#${name}`)!.assumptions).toContain("a:realm.7")
   })
 
+  it("the report says once, for every module, that the program runs in Node (T-P6-514)", () => {
+    expect(report.assumptions.filter((a) => a.statement.includes("the program runs in Node"))).toEqual([entry(report, "a:realm.10")])
+    expect(entry(report, "a:realm.10")).toMatchObject({ kind: "realm", level: "ASSUMED", scope: "module", modules: ["src/a.ts", "src/b.ts", "src/c.ts"], decls: [], source: null })
+    for (const { id, assumptions } of report.declarations) expect(assumptions, id).toContain("a:realm.10")
+  })
+
   it("the report does not depend on the module order", () => {
     const reversed = assembleReport({ ...ctx, modules: [...ctx.modules].reverse(), manifest: { ...ctx.manifest, realmReliances: [...ctx.manifest.realmReliances].reverse() } }, steps) as Report
     expect(reversed.assumptions).toEqual(report.assumptions)

@@ -308,7 +308,7 @@ parameter is `TSL-E305`, a field read extracts).
 
 ## INV-EL-015: Every extracted module states the realm it assumes
 
-Every TSIR module carries the nine realm assumptions `a:realm.1` … `a:realm.9`
+Every TSIR module carries the ten realm assumptions `a:realm.1` … `a:realm.10`
 (kind `realm`) with the verbatim notes of EL-COMP-007 §10, the verification
 report's assumption register lists them, and every structurally enforceable
 realm violation (a reflected realm operation, an accessor, `valueOf`,
@@ -326,15 +326,15 @@ refuses its declaration instead of being modelled.
 **Implication**: forecloses a verdict that silently depends on the realm: a
 proof about a model that a patched built-in, a Proxy, a getter or an
 interleaved `await` would contradict, with nothing in the report saying so.
-**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the nine
+**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the ten
 assumptions of every module) and the vitest phase:
-`packages/front/test/ownership-realm.test.ts` (the nine notes equal the
+`packages/front/test/ownership-realm.test.ts` (the ten notes equal the
 verbatim list of spec 007 §10, stable ids, the reflected operations and
 accessor members refused), `ownership-corpus.test.ts` (the E308 and E310
 fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
 `packages/cli/test/verify.test.ts` (realm, realm-6, realm-7 and realm-8 reliance rows of the
 register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
-written `program.tsir.json` states the nine assumptions verbatim, in order).
+written `program.tsir.json` states the ten assumptions verbatim, in order).
 **Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
 
 ## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused

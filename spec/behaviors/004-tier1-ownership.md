@@ -155,7 +155,7 @@ names enforce it.
 
 ```text
 REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
-  `a:realm.1` … `a:realm.9`, kind `realm`, whose notes are verbatim:
+  `a:realm.1` … `a:realm.10`, kind `realm`, whose notes are verbatim:
   "builtins unmodified"; "no Proxies"; "no accessors/`valueOf` on data
   types"; "no cross-`await` shared mutable state"; "bounded recursion depth
   (no `RangeError` stack overflow)"; "declared properties are own,
@@ -167,7 +167,9 @@ REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
   computed from it as ECMA-262 §21.4.1.25-26 specify"; "no text, list, `Map`,
   `Set` or `bigint` grows past the greatest size the JavaScript engine allows
   (no `RangeError` such as `Invalid string length`; a text has at most
-  536870888 UTF-16 code units in Node)". The verification report SHALL list them in
+  536870888 UTF-16 code units in Node)"; "the program runs in Node: its
+  global object has the names that Node gives it, and none that only a browser
+  has (e.g. `top` or `document.defaultView`)". The verification report SHALL list them in
   its assumption register (kind `realm`).
 REQUIREMENT: Where an assumption can be enforced structurally it SHALL be: a
   call of a reflected realm operation (`Reflect.get`/`set`/`has`/`ownKeys`/
@@ -187,7 +189,7 @@ REQUIREMENT: Anything outside the Tier-1 rules SHALL be refused with a located
 ADR-EL-012 lists five realm assumptions; the sixth ("declared properties are
 own, enumerable data properties") was added by human gate H-12 (option b,
 EL-COMP-007 §10), the seventh (`Date` objects) and the eighth (local time) by human gate H-17 (D-17,
-T-P6-52, T-P6-54), the ninth (the greatest sizes of the engine) by T-P6-322. The user-visible contract is REQ-EL-011 BDD-S56:
+T-P6-52, T-P6-54), the ninth (the greatest sizes of the engine) by T-P6-322, the tenth (Node) by T-P6-514. The user-visible contract is REQ-EL-011 BDD-S56:
 `Reflect.get(b, "v")` is refused at the call with `TSL-E310`, the plain read
-`b.v` extracts, and the written `program.tsir.json` states the nine realm
+`b.v` extracts, and the written `program.tsir.json` states the ten realm
 assumptions of the module verbatim, in order.

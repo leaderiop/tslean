@@ -5,7 +5,8 @@ import { forEachNode } from "@ts-lean/tsir"
 // bounded recursion, and (T-P3-11, H-12 option b) declared properties are
 // own, enumerable data properties, and (T-P6-52, H-17 / D-17) a value typed `Date`
 // is a Date object of this realm, and (T-P6-54, D-17) local time reads one host
-// offset function per run, and (T-P6-322) nothing outgrows the engine. Two of the nine are enforced structurally
+// offset function per run, and (T-P6-322) nothing outgrows the engine,
+// and (T-P6-514) the program runs in Node. Two of the ten are enforced structurally
 // where possible (accessor/valueOf on user data types → TSL-E310; shared
 // mutable state across await → TSL-E308, P5-05's lane); the rest are
 // reported — every verification report states them verbatim. The sixth is
@@ -17,8 +18,8 @@ import { forEachNode } from "@ts-lean/tsir"
 // `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
 // is what every local-time read relies on (a local getter, `getTimezoneOffset`, a
 // local setter): each carries a located `a:realm.8.…` besides the module-wide
-// `a:realm.8`. The ninth, like the fifth, is module-wide only: any call that makes a text or
-// fills a list relies on it. Where the arguments of a call alone show it to be false, the
+// `a:realm.8`. The ninth and the tenth, like the fifth, are module-wide only: any call that makes a text or
+// fills a list relies on the ninth. Where the arguments of a call alone show it to be false, the
 // catalogue names the `RangeError` instead (`textFits`).
 //
 // `class` getters in library `.d.ts` files (e.g. `Map.prototype.size`) are
@@ -28,7 +29,7 @@ import type { Assumption, DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { builtinRef, formOfValue } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, CallForm } from "@ts-lean/tsir/builtins"
 
-/** The nine realm assumptions, verbatim from spec 007 §10. */
+/** The ten realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
   "builtins unmodified",
   "no Proxies",
@@ -39,6 +40,7 @@ export const REALM_ASSUMPTIONS: readonly string[] = [
   "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
   "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
   "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
+  "the program runs in Node: its global object has the names that Node gives it, and none that only a browser has (e.g. `top` or `document.defaultView`)",
 ]
 
 /** The module-wide id of realm assumption 7 (T-P6-52); a located reliance is `a:realm.7.<name>.<n>`. */
@@ -146,7 +148,7 @@ export function localTimeReliances(program: TsirProgram): DateReliance[] {
   return out
 }
 
-/** Build the nine `realm` assumptions for one module span. Ids are stable
+/** Build the ten `realm` assumptions for one module span. Ids are stable
  * (`realm.<n>`) and deterministic — no timestamps. */
 export function realmAssumptions(span: SourceSpan): readonly Assumption[] {
   return REALM_ASSUMPTIONS.map((note, i) => ({

@@ -216,15 +216,15 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
     expect(plain?.ownership).toEqual({ ownedLocals: ["l:xs"], borrowedLocals: ["l:b"], escapingLocals: [] })
   })
 
-  it("every module states the nine realm assumptions verbatim (spec 007 §10)", async () => {
+  it("every module states the ten realm assumptions verbatim (spec 007 §10)", async () => {
     const result = await extracted()
     for (const module of result.program.modules) {
-      const realm = module.assumptions.filter((a) => a.k === "realm" && /^a:realm\.[1-9]$/.test(a.id))
-      expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7", "a:realm.8", "a:realm.9"])
+      const realm = module.assumptions.filter((a) => a.k === "realm" && /^a:realm\.\d+$/.test(a.id))
+      expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6", "a:realm.7", "a:realm.8", "a:realm.9", "a:realm.10"])
       expect(realm.map((a) => a.note)).toEqual([...REALM_ASSUMPTIONS])
       expect(realm.every((a) => a.span.file === module.path)).toBe(true)
       // Every other `realm` assumption is a per-declaration reliance on the first (T-P6-490; the entry that these share stands beside them, T-P6-574), the sixth, the seventh (T-P6-52) or the eighth (T-P6-54).
-      const others = module.assumptions.filter((a) => a.k === "realm" && !/^a:realm\.[1-9]$/.test(a.id))
+      const others = module.assumptions.filter((a) => a.k === "realm" && !/^a:realm\.\d+$/.test(a.id))
       expect(others.every((a) => (a.id === "a:realm.1.unshown" && a.note.startsWith("the source does not show ")) || (a.id.startsWith("a:realm.1.") && a.note.includes("which a place in a:realm.1.unshown could change")) || (a.id.startsWith("a:realm.6.") && a.note.includes("relies on realm assumption 6")) || (a.id.startsWith("a:realm.7.") && a.note.includes("relies on realm assumption 7")) || (a.id.startsWith("a:realm.8.") && a.note.includes("relies on realm assumption 8")))).toBe(true)
     }
   })

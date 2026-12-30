@@ -1329,9 +1329,11 @@ Every verification report states the following realm assumptions verbatim:
 > function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and
 > LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify; no text, list, `Map`,
 > `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such
-> as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node).
+> as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node); the program
+> runs in Node: its global object has the names that Node gives it, and none that only a browser has
+> (e.g. `top` or `document.defaultView`).
 
-Two of the nine are additionally enforced structurally where possible: a data type whose
+Two of the ten are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
 coercion path is refused with `TSL-E310` (the model cannot observe the indirection), and so
 is a call to a reflected realm operation (a catalogue row whose `facts.realm` is `refused`, T-BLT-05) — `Reflect.get`/`set`/`has`/`ownKeys`/
@@ -1460,7 +1462,7 @@ extracted, or whether anybody seems to call it.
   - An object that is itself a built-in one under a false type (`const o: any = new Map()`) is not asked for: that a member which a type declares is the object's own is an assumption of
     each program, `a:realm.6`, and `o[k]` has the entry of a key that nobody knows.
 
-**Where the program runs.** The program runs in Node. The global object has the names that Node gives it: `globalThis`, `global`, and `window` or
+**Where the program runs.** The program runs in Node, and the report says so (the tenth assumption, `a:realm.10`, T-P6-514). The global object has the names that Node gives it: `globalThis`, `global`, and `window` or
 `self` where a library declares them. What a browser has beside them (`document.defaultView`, `top`, `parent`, `frames`) is none of it (PRD §9.2).
 "All files of the project" are those of EL-COMP-005 §2.1; a file that no other one imports is among them, since it can be the entry of the program.
 
@@ -1642,8 +1644,8 @@ spread, `==`, `String(v)`, a template literal, `instanceof` and `JSON.stringify`
 > console.log(h(Object.create({ x: 1 }))) // JS: 1; the caller breaks a:prototype.h.1
 > ```
 
-Every TSIR module carries the nine as `realm` assumptions `a:realm.1`…`a:realm.9` (T-P3-08,
-T-P3-11, T-P6-52, T-P6-54, T-P6-322); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
+Every TSIR module carries the ten as `realm` assumptions `a:realm.1`…`a:realm.10` (T-P3-08,
+T-P3-11, T-P6-52, T-P6-54, T-P6-322, T-P6-514); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
 keys exist: a value may still carry excess own keys (§6). It also excludes, at the program's
@@ -1688,6 +1690,10 @@ a theorem that rests on an assumption known to be false says nothing. The limit 
 and `xs.length = n` are refused, `Array.from({ length: n })` can throw anything, `xs.fill(v, a, b)`
 does not lengthen the list, and `push`, `unshift`, `splice` and `concat` add the elements they are
 given, whose number says nothing without the length of the list.
+
+The tenth (T-P6-514) says for which environment the results hold. It is module-wide only. The rule on built-in objects that
+the project changes rests on it (*Where the program runs*): in a browser `(top as any).Math.abs = f` changes `Math.abs`, and
+nothing in the source shows it.
 
 The seventh (human gate H-17, D-17 decision 3; T-P6-52) is what admits a `Date` object. Method
 identity comes from the first ("builtins unmodified") and is not repeated; the seventh says that a
@@ -1902,7 +1908,7 @@ externals only it used), its outcome becomes `refused` with every code found for
 `error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
 transitively. Refusing can change another declaration's verdict (a call site disappears), so the
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
-into every surviving function's `ownership` field, and every module receives the nine realm
+into every surviving function's `ownership` field, and every module receives the ten realm
 assumptions of §10, then the per-declaration reliances on the sixth, those on the seventh (one per
 `Date` member call on a receiver that is not a fresh `new Date(…)`, T-P6-52, and one per test
 `x instanceof Date`, T-P6-57), those on the eighth
