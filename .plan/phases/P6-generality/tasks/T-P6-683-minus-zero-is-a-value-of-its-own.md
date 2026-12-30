@@ -3,9 +3,9 @@ id: T-P6-683
 title: "-0 is a value of its own in the model, so that 0 and -0 are never provably equal"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-30T19:10Z
 size: L
 priority: critical-path
 depends_on: [T-P6-680]
