@@ -240,7 +240,7 @@ const corpus = () => once("the corpus", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
   const log = join(dir, "cwd.log")
   const saved = ENV["TSL_LAKE"]
-  ENV["TSL_LAKE"] = fakeLake(dir, `pwd >> ${log}; exit 1`)
+  ENV["TSL_LAKE"] = fakeLake(dir, `${NOT_BUILT}pwd >> ${log}; exit 1`)
   try {
     const built = new Map<string, unknown>()
     const asked: string[] = []
@@ -355,6 +355,10 @@ describe("the real tsl-oracle (built once through the toolchain port): a corpus 
     expect(r.report.summary).toMatchObject({ translationDivergences: 0, leanSkipped: {} })
   })
 })
+
+/** Before a build `lake` is asked with `--no-build` what is missing, once or twice (T-P6-701). A body that begins with this one says so, and what follows sees
+ * only the builds themselves. Without it the first question already gets the body. */
+const NOT_BUILT = 'case " $* " in *" --no-build "*) exit 3 ;; esac\n'
 
 /** A `lake` stand-in on `TSL_LAKE` (T-RUN-04): `lake env lean --version` reports the pinned version after `versionDelayS`
  * seconds, and `lake build` runs `buildBody` (a shell fragment; `$PWD` is the generated workspace). No Lean runs. */
@@ -822,11 +826,17 @@ describe("analyze: an interrupt after the program oracle is settled still cleans
     const dir = tmp()
     const pids = join(dir, "pids")
     const count = join(dir, "count")
-    // The first `lake build` (the program's) fails at once; the second (the bench's) hangs.
-    const lake = fakeLake(dir, `n=$(cat ${count} 2>/dev/null || echo 0)\necho $((n + 1)) > ${count}\nif [ "$n" = "0" ]; then echo "error: first build fails"; exit 1; fi\n${hangBody(pids, true)}`)
+    // The first `lake build` (the program's) fails at once; the second (the bench's) hangs, under the locks of all its folders.
+    const lake = fakeLake(dir, `${NOT_BUILT}n=$(cat ${count} 2>/dev/null || echo 0)\necho $((n + 1)) > ${count}\nif [ "$n" = "0" ]; then echo "error: first build fails"; exit 1; fi\n${hangBody(pids, true)}`)
     const home = tmp()
     const { child, ended } = start([...project, "--bench", "--out", join(tmp(), "a.json")], { TSL_LAKE: lake, TMPDIR: home })
-    await waitFor("the bench build to hang", () => existsSync(pids) && pidsOf(pids).length >= 2 && leftBehind(home).filter((n) => n.startsWith("tslean-bench-")).length >= 2)
+    try {
+      await waitFor("the bench build to hang", () => existsSync(pids) && pidsOf(pids).length >= 2 && leftBehind(home).filter((n) => n.startsWith("tslean-bench-")).length >= 2)
+    } catch (error) {
+      // What hangs holds the lock of the repository, and the next row that builds would wait for it.
+      child.kill("SIGKILL")
+      throw error
+    }
     child.kill("SIGINT")
     const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
     if (end === "hung") {
