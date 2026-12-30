@@ -18,10 +18,17 @@ touches:
   - "packages/tsir/src/shared-types.ts"
   - "packages/tsir/test/shared-types.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "spec/changes/CCR-EL-672.md"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/held-types.ts"
+  - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/test/fixtures/shared-types/library/**"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-672
 ---
 
 # T-P6-672 — Nested library types
