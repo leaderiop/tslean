@@ -3,7 +3,7 @@ id: T-P6-692
 title: "A write to a built-in object under a key whose type is a type parameter is assumed away, not refused"
 phase: P6
 lane: front
-status: done
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -20,6 +20,8 @@ touches:
   - "packages/front/test/changed-built-in-table.test.ts"
   - "packages/front/test/support/changed-built-in-programs.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/support/shown-target-programs.ts"
+  - "packages/front/test/types-that-lie.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
@@ -84,3 +86,19 @@ Two more of the kind, found in the search over every place that asks for the typ
 - **Correction elsewhere:** one sentence of my entry in T-P6-677 was wrong and is put right in the same commit.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** f69a61a39, and a move of it whose `git range-diff` shows only equal patches.
+
+### 2026-12-30T17:15Z · obj-O5 · done → review
+- **Why again:** the gate of landing place 1 was red on 862c06949 in two files that neither I nor the reviewer had run, and the task left the round. The code is as reviewed; seven rows changed what they expect.
+- Did, `support/shown-target-programs.ts`, five rows (`generic get`, `generic get string`, `generic get proto of a list`, `Reflect.get generic`, `destructured generic`): EEEEEEEE → EEEREEEE. Each program changes `Array.prototype.includes` through `o[k]` with `k: K extends string`. The reader that is refused now, `[1, 2].includes(1)`, is the one whose answer changes in Node; the seven others keep their assumption.
+- Did, `types-that-lie.test.ts`, two rows ("a computed name taken out of Object", "the same with a type that lies"): an assumption → a refusal, so their names stand in `OUT_OF_SIGHT`. They reach a member of `Object` under a name that only a false type tells; the same program with `any` was refused already.
+- **What was wrong in my first entry:** "What it costs: nothing" holds for the 758 programs compared there. Of the programs in the tests of the front end these seven are refused now, and were extracted with an assumption.
+- Acceptance: `npx vitest run packages/front/test` exit 0: 364 files, 21439 tests, all green, with these rows on ffa84aaac.
+- Tree: ec9b6d27b05461c59b8d731c954cd832d31af397; commit 73e254b1c on ffa84aaac
+- Baseline-only: no
+- Probes: none new, the code did not change
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the reviewer asked Node for the generic programs: in the five rows `rInc` alone changes its answer
+- Deviations: none
+- Open: T-P6-695, as before
+- Next: goes onto main after the round of place 1, which has T-P6-568 under it.
