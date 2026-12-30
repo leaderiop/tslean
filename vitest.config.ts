@@ -394,6 +394,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/record-fn-field-error-type.test.ts",
   "packages/translate/test/record-identity.test.ts",
   "packages/translate/test/recursive.test.ts",
+  "packages/translate/test/one-lean-type.test.ts",
   "packages/translate/test/reflection-on-const-object-literals.test.ts",
   "packages/translate/test/refused-owner.test.ts",
   "packages/translate/test/regex-literal.test.ts",
