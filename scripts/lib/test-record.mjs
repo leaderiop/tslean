@@ -84,17 +84,27 @@ const LISTED_TEST = /^\s*"([^"]+\.test\.ts)",?\s*(?:\/\/.*)?$/
 /** A comment that a tool may read: `@ts-expect-error`, `@__PURE__`, `# sourceMappingURL`. */
 const FOR_A_TOOL = /^[\s*!]*[@#]/
 
-/** The parser that vitest brings with it (vite, rolldown). It is loaded when the first settings are read: not every script that imports this file has packages. */
-const parser = () => ["vitest/package.json", "vite", "rolldown/utils"].reduce((require, name) => createRequire(require.resolve(name)), createRequire(import.meta.url))("rolldown/utils")
+/** The parser that vitest brings with it (vite, rolldown), null where it cannot be loaded. That is said once: every comment counts then, which ends more results and never fewer. */
+let parser
+function loadParser() {
+  if (parser !== undefined) return parser
+  try {
+    parser = ["vitest", "vite", "rolldown/utils"].reduce((require, name) => createRequire(require.resolve(name)), createRequire(import.meta.url))("rolldown/utils")
+  } catch (error) {
+    parser = null
+    console.error(`test-record: comments in the settings of vitest count as code, since the parser cannot be loaded: ${String(error.message).split("\n")[0]}`)
+  }
+  return parser
+}
 
 /**
  * `text` without the lines that hold nothing but comments (T-P6-699). The parser says what is a comment, so a line of a template or of a string that looks like
- * one stays. So does a comment behind code, one for a tool, and the whole of a text that does not parse.
+ * one stays. So does a comment behind code, one for a tool, and the whole of a text that does not parse, or that nothing here can parse.
  */
 function withoutCommentLines(text) {
-  const { comments, errors } = parser().parseSync("settings.ts", text)
-  if (errors.length > 0) return text
-  const ranges = comments.filter(({ value }) => !FOR_A_TOOL.test(value))
+  const parsed = loadParser()?.parseSync("settings.ts", text)
+  if (parsed === undefined || parsed.errors.length > 0) return text
+  const ranges = parsed.comments.filter(({ value }) => !FOR_A_TOOL.test(value))
   let start = 0
   return text.split("\n").filter((line) => {
     const from = start
@@ -777,7 +787,9 @@ export async function withScratch(root, work) {
   }
 }
 
-export const MEASURE = "tsl-measure-"
+/** How the folder of a run begins; the number of the process follows. It and `t` in it are short: the path of a local socket has room for 108 characters, and
+ * the folders of the worktree and of the test are in it too. */
+export const MEASURE = "tm"
 
 /** Removes the folder of a run. The one with the shared modules has a folder that nobody may write to. */
 export function removeRun(folder) {
@@ -903,7 +915,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
   const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MEASURE}${process.pid}-`)))
   try {
     const log = path.join(own, "trace.log")
-    const temporary = path.join(own, "tmp")
+    const temporary = path.join(own, "t")
     const cache = path.join(own, "cache")
     const notes = path.join(own, "notes")
     mkdirSync(temporary)

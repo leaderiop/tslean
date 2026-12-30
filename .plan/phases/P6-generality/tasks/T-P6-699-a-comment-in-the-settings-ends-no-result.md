@@ -75,3 +75,11 @@ Not taken: a key of the settings computed for each file from the loaded configur
 - **Still running when this was written:** the author's `gate.mjs --only script-tests` on 5b9696dee. If it is red, this `done` does not hold until the cause is known.
 - **Not run:** `pnpm check`, a whole gate, `--long` on this base. Whole suites: in the gate.
 - **Valid for:** 702972cec, and a move of it whose range-diff shows only "=" outside of plan files.
+
+### 2026-12-30T13:52Z · obj-O7-rev-421 · done → done, repair of two reds of `script-tests` on 5b9696dee
+- `tests/test-reuse-commands.test.ts`, 8 of 11 rows: the parser was looked up through `vitest/package.json`, which the vitest of the small tree does not export, and the error ended the command. It is looked up through `vitest` now. Where it cannot be loaded, the whole text counts, comments too, and one line says so; that ends more results, never fewer. A row holds it, with a tree that has no vite.
+- `tests/test-record.test.ts`, "a local socket by its place here": the cause is seen, not suspected. The path of a local socket has room for 108 characters. With a TMPDIR of 79 characters the path in the row has 108 and it is green, with 80 it has 109 and it is red. In my gate run it had 111, of which `<worktree>/.tmp/tsl-measure-<pid>-XXXXXX/tmp` took 82.
+- So the folder of a run alone is `<worktree>/.tmp/tm<pid>-XXXXXX/t` now, 12 characters shorter. That helps every test that makes a socket, but not in a worktree with a long name (one has 64 characters). The row therefore asks for a path that does not hold the name of the tree; it is green with a TMPDIR of 95 characters.
+- Folders `tsl-measure-*` that a killed run left behind before this are not removed by `pruneRuns` any more.
+- Acceptance: `test-reuse-commands` whole, 11 of 11 old rows green; the new row was red there, since `NODE_PATH` of the shim showed it our vite, and is green after its repair, run by its name. The rows of `test-record`, `test-reuse-during` and `test-reuse-modules` on settings, folders and sockets: 78 of 78. `check-test-types` ok.
+- Not run by me: the neighbours whole, and `script-tests` below a gate; my run of it on 5b9696dee was stopped after these two reds.

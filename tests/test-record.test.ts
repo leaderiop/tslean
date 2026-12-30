@@ -820,7 +820,7 @@ int main(int count, char **v) { return puts((count > 2 ? umount2(v[1], 0) : moun
       writeFileSync(path.join(dir, "peer.c"), "#include <string.h>\n#include <sys/socket.h>\n#include <sys/un.h>\nint main(int c, char **v) { struct sockaddr_un a = {.sun_family = AF_UNIX}; strcpy(a.sun_path, v[1]); connect(socket(AF_UNIX, SOCK_STREAM, 0), (void *)&a, sizeof a); return c - 2; }\n")
       expect(runCommand("cc", ["-o", path.join(dir, "peer"), path.join(dir, "peer.c")]).code).toBe(0)
       const connect = (mounts: string, to: string) => behind(`--ro-bind ${dir}/peer /peer ${mounts}`, `/peer ${to}`).none
-      expect(connect(`--ro-bind ${root}/a "$OWN"`, '"$OWN/s"').replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
+      expect(connect(`--ro-bind ${root}/a /data`, "/data/s").replaceAll(root, "ROOT")).toBe("connects (unix:ROOT/a/s)")
       expect(connect("", "/tmp/s")).toBeNull()
       expect(connect("", "s")).toContain("whose place here is not known")
     })
@@ -1679,7 +1679,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   it("the temporary folder and the caches of a run are its own and empty", async () => {
-    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tsl-measure-\\d+-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
+    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual(["tslean"])\n  expect(fs.readdirSync(`${c}/tslean`)).toEqual(["lean-probe"])\n  expect(t).toMatch(/\\/tm\\d+-\\w+\\/t$/)\n  fs.writeFileSync(`${c}/left`, "")')
     // On GitHub no answer of Lean is kept, so there the folder for them would not be made.
     const env = { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", XDG_CACHE_HOME: path.join(dir, "cache") }
     for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings, env })).green).toBe(true)

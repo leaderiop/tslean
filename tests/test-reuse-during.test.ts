@@ -3,7 +3,7 @@ import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, renameSync,
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { keyMaker, readRecord, sharedPart, worktree } from "../scripts/lib/test-record.mjs"
+import { keyMaker, MEASURE, readRecord, sharedPart, worktree } from "../scripts/lib/test-record.mjs"
 import { dir, environment, green, LEAF, linux, names, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** The runs that leave no record, or one that says less (T-P6-375): what changes beside a run, and what a run may not lean on. The rest is in tests/test-reuse.test.ts. */
@@ -60,9 +60,9 @@ describe.runIf(linux)("what a run leaves", () => {
 
   it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
-    for (const pid of [gone, process.pid]) put(`.tmp/tsl-measure-${pid}-abc/tmp/x`, "")
+    for (const pid of [gone, process.pid]) put(`.tmp/${MEASURE}${pid}-abc/t/x`, "")
     await start({ select: () => false })
-    expect(readdirSync(path.join(root, ".tmp"))).toEqual([`tsl-measure-${process.pid}-abc`])
+    expect(readdirSync(path.join(root, ".tmp"))).toEqual([`${MEASURE}${process.pid}-abc`])
   })
 
   it("a test that uses a build of Lean older than its sources leaves no key", async () => {
@@ -97,7 +97,7 @@ describe.runIf(linux)("what a run leaves", () => {
     const until = async (name: string) => {
       // Where the tracer cannot run (under another one) the file is red at once, and this row must be too.
       while (!over) {
-        const [place] = globSync(path.join(root, ".tmp/tsl-measure-*/tmp", name))
+        const [place] = globSync(path.join(root, `.tmp/${MEASURE}*/t`, name))
         if (place !== undefined) return path.dirname(place)
         await new Promise((resolve) => setTimeout(resolve, 10))
       }

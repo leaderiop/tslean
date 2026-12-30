@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { prepareModules } from "../scripts/lib/shared-modules.mjs"
-import { buildTracer, measure, pruneRuns, readRecord, settingsOf, sharedPart, testFiles, withScratch, worktree } from "../scripts/lib/test-record.mjs"
+import { buildTracer, MEASURE, measure, pruneRuns, readRecord, settingsOf, sharedPart, testFiles, withScratch, worktree } from "../scripts/lib/test-record.mjs"
 import { DATA, dir, environment, green, linux, names, type Options, out, put, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** The modules that are translated once for all runs of a check (T-P6-479): what a run records with them, and how a wrong one shows. */
@@ -221,7 +221,7 @@ describe.runIf(linux)("shared modules", () => {
     await watched
     expect(left()).toEqual([])
 
-    const entries = path.join(root, ".tmp/tsl-measure-999999999-modules-x/entries")
+    const entries = path.join(root, `.tmp/${MEASURE}999999999-modules-x/entries`)
     mkdirSync(entries, { recursive: true })
     writeFileSync(path.join(entries, "one"), "")
     chmodSync(entries, 0o500)

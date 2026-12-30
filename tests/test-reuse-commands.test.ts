@@ -61,6 +61,20 @@ describe.runIf(linux)("the commands", () => {
     expect(run("--project=!stress", PACKAGE)).toMatchObject({ status: 0 })
   })
 
+  it("run: where the parser of vitest cannot be loaded, a comment in the settings ends the records too, and that is said once (T-P6-699)", () => {
+    // The vitest of the small repository hands on ours, and beside it there is no vite. The one that starts our tests may name ours in NODE_PATH.
+    install()
+    const without = () => node(["scripts/test-record.mjs", "run", LEAF, DATA], { NODE_PATH: "" })
+    const said = /comments in the settings of vitest count as code, since the parser cannot be loaded: Cannot find module 'vite'/g
+    expect(without().text.match(said)).toHaveLength(1)
+    expect(without().text).toContain("2 reused, 0 ran alone")
+    put("vitest.config.ts", `// Why the project has these files.\n${readFileSync(path.join(root, "vitest.config.ts"), "utf8")}`)
+    const after = without()
+    expect(after, after.text).toMatchObject({ status: 0 })
+    expect(after.text).toContain("0 reused, 2 ran alone")
+    expect(after.text).toContain("2 × the settings changed")
+  })
+
   it("run: other rules of the key end the records, and a run without reuse that finds a wrong record is red", () => {
     install()
     run(LEAF)
