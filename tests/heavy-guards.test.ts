@@ -535,27 +535,38 @@ describe("the kept readings of the processor and the memory (T-P6-656)", () => {
     live(600)
     keptWith(0.4, [{ age: 24, ...of(good) }, { age: 12, ...of(bad) }, { age: 4, ...of(good) }])
     await expect(look(0.4, memory)).rejects.toThrow(refused)
-    await expect(look(0.4, { ...memory, train: false }), "a run without --train takes nothing of it").rejects.toThrow(MEASURES)
+    await expect(look(0.4, { ...memory, train: false, low: true }), "a run that stands back").rejects.toThrow(refused)
+    live(10) // a start makes nothing better: the memory of before it counts, and the processor is measured again
+    await expect(look(0.4, { ...memory, minIdle: undefined }), "a landing looks at the memory alone").rejects.toThrow(refused)
+    live(600)
     keptWith(0.4, [{ age: 24, ...of(bad) }, { age: 12, ...of(bound) }, { age: 4, ...of(good) }])
     const slot = await look(0.4, memory)
     expect(slot.measure).toBe(`40.0 % of the processor was idle over the last 24 s, ${measure}`)
     slot.release()
   })
-  it("a run without --train measures as before", async () => {
-    live(600)
+  it("a full check and a run that stands back take them too, and for the second one only idle time counts (T-P6-703)", async () => {
+    live(600, { train: false })
+    live(600, { train: false }, "slot-low-suite-0")
     kept(0.4, 24, 12, 4)
-    await expect(look(0.4, { train: false })).rejects.toThrow(MEASURES)
-    await expect(look(0.4, { train: false, low: true })).rejects.toThrow(MEASURES)
+    for (const low of [false, true]) (await look(0.4, { train: false, low })).release()
+    // Now the machine is busy, and most of it with a group of a low weight.
+    kept(0.1, 24, 12, 4)
+    const group = (ticks: number) => [["low.scope", { weight: 5, ticks }]] as const
+    const readings = JSON.parse(readFileSync(file(), "utf8"))
+    writeFileSync(file(), JSON.stringify(readings.map((reading: { cpu: object }) => ({ ...reading, cpu: { ...reading.cpu, low: group(1000) } }))))
+    const busy = { idle: 320_000, total: 3_200_000 }
+    ;(await look(0.1, { train: false, readCpu: () => ({ ...busy, low: new Map(group(61_000)) }) })).release()
+    await expect(look(0.1, { train: false, low: true, readCpu: () => busy })).rejects.toThrow(/10\.0 % of the processor was idle over the last 24 s, below 25\.0 %/)
   })
   it("a run adds its reading, with the groups of low weight, and drops the old ones; one of just now is enough", () => {
     const cpu = (idle: number) => ({ idle, total: 100, low: new Map([["low.scope", { weight: 5, ticks: idle }]]) })
     const read = (idle: number) => ({ readCpu: () => cpu(idle), readMemory: () => 40, readPressure: () => 0.01 })
-    const ages = (now: number) => keptReadings(slots, WINDOW, 0, now).map(({ age }) => age)
+    const ages = (now: number) => keptReadings(slots, WINDOW, now).map(({ age }) => age)
     keepReading(slots, WINDOW, read(1), 1_000_000)
     keepReading(slots, WINDOW, read(2), 1_001_000)
     expect(ages(1_001_000), "the second came too soon").toEqual([1000])
     keepReading(slots, WINDOW, read(3), 1_020_000)
-    expect(keptReadings(slots, WINDOW, 0, 1_020_000)).toEqual([{ age: 20_000, cpu: cpu(1), free: 40, pressure: 0.01 }, { age: 0, cpu: cpu(3), free: 40, pressure: 0.01 }])
+    expect(keptReadings(slots, WINDOW, 1_020_000)).toEqual([{ age: 20_000, cpu: cpu(1), free: 40, pressure: 0.01 }, { age: 0, cpu: cpu(3), free: 40, pressure: 0.01 }])
     keepReading(slots, WINDOW, { ...read(3), readCpu: () => null }, 1_030_000)
     expect(ages(1_030_000), "nothing could be read").toEqual([30_000, 10_000])
     keepReading(slots, WINDOW, read(4), 1_041_000)
@@ -567,7 +578,7 @@ describe("the kept readings of the processor and the memory (T-P6-656)", () => {
     kept(0.4, -600)
     const now = Date.now()
     keepReading(slots, WINDOW, unread, now)
-    expect(keptReadings(slots, WINDOW, 0, now)).toEqual([{ age: 0, cpu: { idle: 1, total: 2, low: new Map() }, free: null, pressure: null }])
+    expect(keptReadings(slots, WINDOW, now)).toEqual([{ age: 0, cpu: { idle: 1, total: 2, low: new Map() }, free: null, pressure: null }])
   })
   it("a reading that cannot be kept leaves no file", () => {
     mkdirSync(file(), { recursive: true }) // nothing can take this name
@@ -752,11 +763,45 @@ describe("the memory beside live suites (T-P6-433)", () => {
     expect(slot.name).toBe("slot-suite-2")
     slot.release()
   })
-  it("a full check does not: its own amount has room for the one suite that may be live", async () => {
+  it("a live suite that says what it may take counts with that, less what it holds by now (T-P6-703)", async () => {
+    live("slot-suite-0", "slot-suite-1", "slot-suite-2")
+    writeFileSync(path.join(slots, "slot-suite-0/owner.json"), JSON.stringify({ mayTake: 12, group: 77 }))
+    writeFileSync(path.join(slots, "slot-suite-1/owner.json"), JSON.stringify({ mayTake: 12 })) // it has not begun
+    const memoryOf = (group: number) => (group === 77 ? 9 : Number.NaN)
+    const start = (free: () => number, held = memoryOf) => acquireSlot({ dir: slots, kind: "suite", settleMs: 0, pollMs: 20, idleWindowMs: 100, minMemory: 10, memoryPerLiveSuite: 4, readMemory: free, memoryOf: held, timeoutMs: 15_000 })
+    await heldBackBy(/^28\.9 GiB of memory available, below 29\.0 GiB/, (stoppable) => start(stoppable(() => 28.9)))
+    ;(await start(() => 29)).release()
+    // It holds more than it said: the others do not get that as room.
+    ;(await start(() => 26, () => 20)).release()
+    await heldBackBy(/^25\.9 GiB of memory available, below 26\.0 GiB/, (stoppable) => start(stoppable(() => 25.9), () => 20))
+  })
+  it("a run that looks at the memory alone waits neither for an idle processor nor for the start before it, and waits for the memory (T-P6-703)", async () => {
+    const memory = { free: 30 }
+    const start = () => acquireSlot({ dir: slots, kind: "suite", train: true, low: false, pollMs: 20, idleWindowMs: 100, minMemory: 10, memoryPerLiveSuite: 4, readMemory: () => memory.free, readLoad: () => 1000, timeoutMs: 15_000 })
+    const first = await start()
+    const second = await start()
+    expect([first.name, second.name, second.measure]).toEqual(["slot-suite-0", "slot-suite-1", "30.0 GiB of memory available"])
+    memory.free = 17
+    const third = start()
+    await until(() => expect(reason()).toMatch(/^17\.0 GiB of memory available, below 18\.0 GiB/))
+    memory.free = 18
+    for (const slot of [first, second, await third]) slot.release()
+  })
+  it("a full check that has waited 15 minutes, and so goes before the landings, does not hold them back until the machine is idle (T-P6-703)", async () => {
+    mkdirSync(path.join(slots, "slot-suite-0"), { recursive: true })
+    writeFileSync(path.join(slots, "slot-suite-0/owner.json"), "{}")
+    const start = (waited: number, stoppable = (read: () => { idle: number; total: number } | null) => read) =>
+      acquireSlot({ dir: slots, kind: "full", low: false, since: Date.now() - waited, minIdle: 0.25, idleWindowMs: 60, settleMs: 0, pollMs: 20, readCpu: stoppable(processor(0).read), timeoutMs: 15_000 })
+    await heldBackBy(/^0\.0 % of the processor was idle/, (stoppable) => start(FULL_YIELD_MS - 60_000, stoppable))
+    ;(await start(FULL_YIELD_MS)).release()
+  })
+  it("a full check does not: its own amount has room for the one suite that may be live, but not for what a wide suite may still take (T-P6-703)", async () => {
     live("slot-suite-0")
     const slot = await guarded("full", () => 10)
     expect(slot.name).toBe("slot-full-0")
     slot.release()
+    writeFileSync(path.join(slots, "slot-suite-0/owner.json"), JSON.stringify({ mayTake: 12 }))
+    await heldBackBy(/^21\.9 GiB of memory available, below 22\.0 GiB/, (stoppable) => guarded("full", stoppable(() => 21.9)))
   })
 })
 

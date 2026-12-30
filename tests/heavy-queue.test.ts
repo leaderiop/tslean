@@ -643,23 +643,23 @@ describe("the idle guard (T-P6-136)", () => {
     const use = () => writeFileSync(path.join(slice, "low.scope", "cpu.stat"), `usage_usec ${(used += 1e12)}\n`)
     use()
     const timer = setInterval(use, 20)
-    // The first landing starts on a busy processor, so another one is live.
+    // The first of those that somebody waits for starts on a busy processor, so another one is live. A landing would not look at the processor.
     const first = start(["--kind", "suite", "--train", "--", ...step("first")])
     await until(() => expect(log()).toEqual(["in first"]))
     try {
-      const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--train", "--", "true"], { env: environment({ TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SLICE: slice }), stdio: ["ignore", "ignore", "pipe"] })
+      const child = spawn(process.execPath, [HEAVY, "--kind", "full", "--", "true"], { env: environment({ TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SLICE: slice }), stdio: ["ignore", "ignore", "pipe"] })
       children.push(child)
       let stderr = ""
       child.stderr.on("data", (chunk) => (stderr += chunk))
       await exited(child)
-      expect(stderr).toMatch(/slot-suite-1 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
+      expect(stderr).toMatch(/slot-full-0 after \d+ s \([\d.]+ % of the processor was idle and \d+\.\d % was used by runs of low weight that give way, over the last/)
     } finally {
       clearInterval(timer)
       go("first")
       await exited(first)
     }
   }, 60_000)
-  it("a landing takes the measurement that the run before it kept, and a suite of a task measures (T-P6-656)", async () => {
+  it("a run takes the measurement that the run before it kept, a landing starts without one, and both have their memory (T-P6-656, T-P6-703)", async () => {
     const window = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "10000" }
     const task = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...step("task")], { env: environment(window), stdio: ["ignore", "ignore", "pipe"] })
     children.push(task)
@@ -671,8 +671,11 @@ describe("the idle guard (T-P6-136)", () => {
     const started = Date.now()
     await until(() => expect(readings().at(-1)).toBeGreaterThan(started))
     expect(stderr).toMatch(/slot-low-suite-0 after \d\d s/)
-    const landing = heavy(["--kind", "suite", "--train", "--", "true"], window)
-    expect([landing.status, landing.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after [0-2] s \([\d.]+ % of the processor was idle/)])
+    const full = heavy(["--kind", "full", "--", "true"], window)
+    expect([full.status, full.stderr]).toEqual([0, expect.stringMatching(/slot-full-0 after [0-2] s \([\d.]+ % of the processor was idle/)])
+    writeFileSync(path.join(dir, "meminfo"), "MemAvailable: 41943040 kB\n")
+    const landing = heavy(["--kind", "suite", "--train", "--", "true"], { ...window, TSL_HEAVY_MIN_IDLE: "1.01", TSL_HEAVY_MEMINFO: path.join(dir, "meminfo") })
+    expect([landing.status, landing.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after [0-2] s \(40\.0 GiB of memory available/)])
     go("task")
     await exited(task)
   }, 60_000)

@@ -215,12 +215,11 @@ export function keepReading(dir, windowMs, { readCpu, readMemory, readPressure }
 }
 
 /**
- * The kept readings from which a run may tell at once what was idle and how the memory was (`idleMeter`, `memoryMeter`, `pressureMeter`): `{ age, cpu, free, pressure }`. None is older than one and a half windows, or from
- * before `since`, when the last run started: that one uses what was idle then.
+ * The kept readings from which a run may tell at once what was idle and how the memory was (`idleMeter`, `memoryMeter`, `pressureMeter`): `{ age, cpu, free, pressure }`. None is older than one and a half windows.
  * @returns {{ age: number, cpu: { idle: number, total: number, low: Map<string, { weight: number, ticks: number }> }, free: number | null, pressure: number | null }[]}
  */
-export const keptReadings = (dir, windowMs, since = 0, now = Date.now()) =>
-  readKept(dir, now).filter(({ at }) => now - at <= 1.5 * windowMs && at >= since).map(({ at, ...reading }) => ({ age: now - at, ...reading }))
+export const keptReadings = (dir, windowMs, now = Date.now()) =>
+  readKept(dir, now).filter(({ at }) => now - at <= 1.5 * windowMs).map(({ at, ...reading }) => ({ age: now - at, ...reading }))
 
 /**
  * GiB of memory a run needs to start (T-P6-157): the peak of a run of its kind and room for the run beside it to grow.
@@ -229,6 +228,10 @@ export const keptReadings = (dir, windowMs, since = 0, now = Date.now()) =>
 export const START_MEMORY = { full: 24, suite: 16 }
 /** GiB that each live suite adds to that for the next suite: the peak of a package suite, which it may still have before it. */
 export const MEMORY_PER_LIVE_SUITE = 4.2
+/** GiB that a suite with eight test files at a time may take: the eight that would run together in the longest-first order of front take 10.6, and the runner up to 1.1 (T-P6-703). */
+export const WIDE_MEMORY = 12
+/** What a live suite may still take: a wide one says how much in all, and holds a part of it already. */
+const stillToCome = ({ owner }, perSuite, heldBy) => (owner?.mayTake === undefined ? perSuite : Math.max(0, owner.mayTake - (owner.group === undefined ? 0 : heldBy(owner.group))))
 /**
  * A run starts when at most this share of the working time of the machine was lost to waits for memory over the last minute (T-P6-282):
  * memory that is only available while the swap is being read is no memory for a test with a time limit. Measurements: scripts/check-steps/README.md.
@@ -608,12 +611,13 @@ export class SlotTimeoutError extends Error {}
  * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head (but see `FULL_YIELD_MS`), `stress: true`
  * lets the other runs pass for a time (`arrange`). A guard is
  * optional: with `minIdle` the run also waits (but not when `low` is given and no live run has the same value: T-P6-447) until at least that share of the
- * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`, which a `train` run takes from the kept readings if it can, as it does with the memory (T-P6-656); with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
+ * processor was idle, or used by groups that give way to it (`low` of a reading of `readCpu`), over the last `idleWindowMs`, which it takes from the kept readings if it can, as it does with the memory (T-P6-656); with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
- * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
+ * that many GiB of memory (a suite: `memoryPerLiveSuite` more for each live one, or for one whose owner record has `mayTake` what that is above the GiB that `memoryOf` its process group holds) were available over the last `idleWindowMs`, and with `maxPressure` until at most that share of the last
  * minute was lost to waits for memory. It does so for at most `memoryWaitMs` for both together, counting only the time in which
  * nothing else held it back; a reading that cannot be taken holds nothing back. `slot.measure` is what the guard read; the owner
  * record keeps it as `measure`.
+ * Without `minIdle` and `maxLoad` the memory alone decides, and no start is waited for: so a landing starts (T-P6-703).
  * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
  * With `generator: true` too it waits for no suite of a task and no landing, only for another generator, and a suite of a task gives way to it (T-P6-662).
  * `since` is when the run came to the queue first, if it was there before (a suite that gave way): its place and its waiting time count from then.
@@ -685,9 +689,10 @@ export async function acquireSlot(opts = {}) {
   /** When the last of the live runs started whose start this run counts. What a run that stands back uses is free for the others at once, so its start gives them nothing to wait for. */
   const lastStart = (live) => Math.max(0, ...live.filter((run) => opts.low !== false || !run.low).map((run) => run.owner?.admittedAt ?? 0))
   const idleWindowMs = opts.idleWindowMs ?? IDLE_WINDOW_MS
-  // A landing does not measure again what the runs before it have just measured (T-P6-656).
-  const kept = opts.train === true ? keptReadings(dir, idleWindowMs, lastStart(liveRuns(dir))) : []
-  const meter = opts.minIdle === undefined ? null : idleMeter(idleWindowMs, opts.readCpu, undefined, kept)
+  // No run measures again what the runs before it have just measured (T-P6-656). A start changes what is idle, so for the processor only readings after the last one count.
+  const kept = keptReadings(dir, idleWindowMs)
+  const since = Date.now() - lastStart(liveRuns(dir))
+  const meter = opts.minIdle === undefined ? null : idleMeter(idleWindowMs, opts.readCpu, undefined, kept.filter(({ age }) => age <= since))
   const memory = opts.minMemory === undefined ? null : memoryMeter(idleWindowMs, opts.readMemory, undefined, kept)
   const pressed = opts.maxPressure === undefined ? null : pressureMeter(idleWindowMs, opts.readPressure, undefined, kept)
   const memoryWaitMs = opts.memoryWaitMs ?? MEMORY_WAIT_MS
@@ -705,14 +710,18 @@ export async function acquireSlot(opts = {}) {
     const waiting = queue(dir)
     const seen = opts.low === true ? waiting : waiting.filter((run) => run.low !== true)
     if (!mayStart(owner, live, waiting)) return `place ${seen.findIndex((run) => run.token === token) + 1} of ${seen.length} in the queue${opts.low === true && opts.generator !== true && oneIsEnough(live, waiting) ? `, ${noPlace(live, owner, waiting)}` : ""}`
-    if (meter === null && opts.maxLoad === undefined) return null
-    const minMemory = opts.minMemory + (kind === "suite" ? (opts.memoryPerLiveSuite ?? 0) * live.filter((run) => run.kind === "suite").length : 0)
+    const looksAtProcessor = meter !== null || opts.maxLoad !== undefined
+    if (!looksAtProcessor && memory === null && opts.maxPressure === undefined) return null
+    // The amount of a full check has room for an ordinary suite, and not for one with eight files.
+    const suites = live.filter((run) => run.kind === "suite" && (kind === "suite" || run.owner?.mayTake !== undefined))
+    const minMemory = suites.reduce((sum, run) => sum + stillToCome(run, opts.memoryPerLiveSuite ?? 0, opts.memoryOf ?? (() => 0)), opts.minMemory)
     const memoryReadings = [
       ...(free === null ? [] : [{ reading: `${gib(free)} of memory available`, lack: free >= minMemory ? "" : `, below ${gib(minMemory)}` }]),
       ...(pressure === null ? [] : [{ reading: `${percent(pressure)} of the last minute lost to waits for memory`, lack: pressure <= opts.maxPressure ? "" : `, above ${percent(opts.maxPressure)}` }]),
     ]
     let processor
-    if (cpu === null) {
+    if (!looksAtProcessor) processor = null
+    else if (cpu === null) {
       const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
       const maxLoad = opts.maxLoad ?? MAX_START_LOAD
       processor = `the 1-minute load is ${load.toFixed(1)}`
@@ -723,18 +732,21 @@ export async function acquireSlot(opts = {}) {
       processor = `${percent(cpu.share)} of the processor was idle${yielded} over the last ${Math.round(cpu.ms / 1000)} s`
       // A generator does not count the suites of tasks here either.
       const alone = opts.low !== undefined && !live.some((run) => run.low === opts.low && (opts.generator !== true || run.generator))
-      if (cpu.share + cpu.yielded < opts.minIdle && !alone) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
+      // It goes before the landings by now, and would hold them back until the machine is idle.
+      const overdue = kind === "full" && Date.now() - owner.startedAt >= FULL_YIELD_MS
+      if (cpu.share + cpu.yielded < opts.minIdle && !alone && !overdue) return `${NEXT}${processor}, below ${percent(opts.minIdle)}`
     }
-    const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
+    const settleMs = opts.settleMs ?? (processor === null ? 0 : cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     if (Math.abs(Date.now() - lastStart(live)) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
-    measure = [processor, ...memoryReadings.map(({ reading }) => reading)].join(", ")
+    const ofProcessor = processor === null ? [] : [processor]
+    measure = [...ofProcessor, ...memoryReadings.map(({ reading }) => reading)].join(", ") || "nothing could be read"
     const short = memoryReadings.filter(({ lack }) => lack !== "")
     if (short.length === 0) return null
     shortAt = performance.now()
     if (shortBefore !== null) shortMs += shortAt - shortBefore
     const minutes = `${memoryWaitMs / 60_000} min`
     if (shortMs < memoryWaitMs) return `${NEXT}${short.map(({ reading, lack }) => reading + lack).join(" and ")} (it waits ${minutes} for that at most)`
-    measure = `${[processor, ...memoryReadings.map(({ reading, lack }) => reading + lack)].join(", ")} after a wait of ${minutes}`
+    measure = `${[...ofProcessor, ...memoryReadings.map(({ reading, lack }) => reading + lack)].join(", ")} after a wait of ${minutes}`
     return null
   }
   /** Writes why this run waits into its ticket, for `--status`; only a run that is next has a reason of its own. */

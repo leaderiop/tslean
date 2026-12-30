@@ -10,7 +10,7 @@
  * queue, the slot directory of scripts/lib/check-slots.mjs: four runs at a time, one of them at most a full check, which starts
  * beside at most one suite (T-P6-433). `--train` goes first: every run, full check or suite, that a merge about to happen waits for has it,
  * and no other: it is refused where neither a gate (scripts/gate.mjs, scripts/gate-together.mjs) nor the watcher of main has started this run (T-P6-447).
- * Only a full check that has waited 15 minutes goes before it. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
+ * Only a full check that has waited 15 minutes goes before it. It starts as soon as the memory is there, however busy the processor is: the weights share that (T-P6-703). Any other run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * or used by programs of a low weight (`CPUWeight` of at most 20) in the same slice, which give way to it: their part without what their weights leave them,
  * and not in the 40 s after another start. Every run keeps its readings of the processor and of the memory in the slot directory; one with `--train` counts these 20 s from them and starts at once when they are recent (T-P6-656). Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
@@ -46,9 +46,9 @@ import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, WIDE_MEMORY, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { isGenerator } from "./lib/generators.mjs"
-import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
@@ -136,17 +136,16 @@ function processorReader(low) {
   }
 }
 
-/** The guard of this queue for a run of `kind`. A load limit that somebody sets replaces all of it. */
+/** The guard of this queue for a run of `kind`: the memory, and for one that no landing waits for the processor too (T-P6-703). A load limit that somebody sets replaces all of it. */
 function startGuard(kind, train) {
   const maxLoad = knob("TSL_HEAVY_MAX_LOAD", undefined)
   if (maxLoad !== undefined) return { maxLoad }
   return {
-    minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE),
+    ...(train ? {} : { minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE), readCpu: processorReader(kind !== undefined && !waits(kind, train)), maxLoad: MAX_START_LOAD }),
     idleWindowMs: knob("TSL_HEAVY_IDLE_WINDOW_MS", IDLE_WINDOW_MS),
-    readCpu: processorReader(kind !== undefined && !waits(kind, train)),
-    maxLoad: MAX_START_LOAD,
     minMemory: START_MEMORY[kind],
     memoryPerLiveSuite: MEMORY_PER_LIVE_SUITE,
+    memoryOf: memoryOfTree,
     readMemory,
     maxPressure: MAX_START_PRESSURE,
     readPressure,
@@ -359,14 +358,14 @@ function yieldToLandings(group) {
   }
 }
 
-/** Every run reads the processor and the memory while it waits and while its command runs, so that a landing need not measure them again (T-P6-656). */
-const { readCpu, idleWindowMs } = startGuard("suite", true)
+/** Every run reads the processor and the memory while it waits and while its command runs, so that the next run need not measure them again (T-P6-656). */
+const { readCpu, idleWindowMs } = startGuard("full", false)
 if (readCpu !== undefined) {
   const keepOne = () => {
     try {
       keepReading(dir, idleWindowMs, { readCpu, readMemory, readPressure })
     } catch (error) {
-      if (error.code === undefined) throw error // of the program and not of the disk: without a kept reading the next landing measures, as before
+      if (error.code === undefined) throw error // of the program and not of the disk: without a kept reading the next run measures, as before
     }
   }
   keepOne()
@@ -388,7 +387,7 @@ async function queueAndRun(again) {
     ...startGuard(kind, train),
     settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
     pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
-    owner: { label: `${command.join(" ")} in ${process.cwd()}` },
+    owner: { label: `${command.join(" ")} in ${process.cwd()}`, ...(wide && train ? { mayTake: WIDE_MEMORY } : {}) },
     log: (message) => console.error(`heavy: ${message}`),
   })
   // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
