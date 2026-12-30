@@ -356,10 +356,10 @@ export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<str
 }
 
 /** Is `value` the name of a module function that gives a function, or a choice of such names? What a library function makes with it
- * (`ns.map(later)`) holds closures of the calling block. A lambda is none: its place gives it its type. */
+ * (`ns.map(later)`) holds closures of the calling block. A lambda is none: its place gives it its type. Before a `??` stands a value that
+ * is counted itself ({@link carriesLocalFunction}): a local, a call, a field. */
 const namesMaker = (value: TsirExpr, types: TypeDecls): boolean => {
   if (value.k === "cond") return namesMaker(value.then, types) || namesMaker(value.else, types)
-  if (value.k === "logic") return namesMaker(value.l, types) || namesMaker(value.r, types)
   if (value.k === "assumeCast") return namesMaker(value.arg, types)
   if (value.k !== "var") return false
   const type = value.type.k === "ref" ? typeTable(types).resolve(value.type) : { k: "type" as const, ty: value.type }

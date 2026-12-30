@@ -31,12 +31,6 @@ export const REFUSED = [
     why: "types just over what Lean compiles in its limit: the command reads this error and translates again without them (T-P6-448)",
   },
   {
-    of: "packages/front/test/fixtures/mutation-stmt-gen/tsconfig.json",
-    programs: 1,
-    error: /^Variable `n` cannot be mutated\./,
-    why: "a generator writes a local of the function around it (T-P6-731)",
-  },
-  {
     of: "packages/front/test/fixtures/library-container-names/merged/tsconfig.json",
     programs: 1,
     error: /^error\(lean\.invalidField\): Invalid field `_tag`: The environment does not contain `Option\._tag`/,

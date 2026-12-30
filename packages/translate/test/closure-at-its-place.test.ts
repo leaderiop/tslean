@@ -27,7 +27,7 @@ async function fixture() {
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const translation = translate([mod])
-  const errorType = (name: string) => (translation.declarations.get(`v:${REL}#${name}`) as { errorType?: string } | undefined)?.errorType
+  const errorType = (name: string) => (translation.declarations.get(`v:${REL}#${name}`) as { errorType?: unknown } | undefined)?.errorType
   const js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (n: number) => number>
   const run = mod.functions.filter((f) => f.exported && f.result.k === "num")
   const guards = run.flatMap((fn) => NUMBERS.map((n) => {
@@ -45,7 +45,7 @@ async function fixture() {
 describe("a closure has the type its place wants (T-P6-722)", () => {
   it("Lean compiles every function of the fixture, and what they give is what Node gives", { timeout: 900000 }, async () => {
     const { mod, translation, run, guards, probe } = await fixture()
-    expect(mod.constants.map((c) => [c.name, translation.declarations.get(c.id)?.status])).toEqual([["emptyConstant", "emitted"], ["mappedConstant", "emitted"]])
+    expect(mod.constants.map((c) => [c.name, translation.declarations.get(c.id)?.status])).toEqual(["emptyConstant", "mappedConstant"].map((name) => [name, "emitted"]))
     expect(mod.functions.filter((f) => translation.declarations.get(f.id)?.status !== "emitted").map((f) => f.name)).toEqual([])
     expect(run.length).toBeGreaterThan(20)
     // Both ends occur, so neither kind of guard is idle.
@@ -76,8 +76,9 @@ describe("a closure has the type its place wants (T-P6-722)", () => {
     for (const { name } of mod.functions.filter((f) => /^make[A-Z](?!esult|akerOfModule|nreadInALambda)/.test(f.name))) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "opaque" })
     // One that throws a record and gives a closure has that error type itself.
     expect(errorType("refusing")).toBe("opaque")
+    expect(errorType("refusingNumber")).toMatchObject({ declared: { k: "ref" } })
     // The name of a module function takes the field's error type where it stands, so these stay generic.
-    for (const name of ["later", "deep", "many", "maybe", "sum", "makeResult", "makeMakerOfModule", "plainCall", "plainMap", "eitherMaker", "makerOfMakers", "listOfMakers", "next"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "generic" })
+    for (const name of ["later", "deep", "many", "maybe", "sum", "makeResult", "makeMakerOfModule", "plainCall", "plainMap", "plainList", "eitherMaker", "makerOfMakers", "listOfMakers", "next"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "generic" })
   })
 
   it("the name of a local function is written with its type", async () => {

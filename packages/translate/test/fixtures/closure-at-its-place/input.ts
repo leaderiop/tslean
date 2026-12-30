@@ -211,6 +211,11 @@ const next = (n: number): F => () => n + 1
 export const makeMappedChoice = (ns: readonly number[], up: boolean): Many => ({ all: ns.map(up ? next : later) })
 export const makeMappedCast = (ns: readonly number[]): Many => ({ all: ns.map(later as Mk) })
 export const makeMappedOrElse = (ns: readonly number[], k: Mk | undefined): Many => ({ all: ns.map(k ?? next) })
+// Only one side is a name; the other is a lambda, which has the type of its place.
+export const makeMappedThen = (ns: readonly number[], up: boolean): Many => ({ all: ns.map(up ? next : (n) => () => n) })
+export const makeMappedElse = (ns: readonly number[], up: boolean): Many => ({ all: ns.map(up ? (n) => () => n : later) })
+export const oneSideRead = (n: number): number =>
+  sum(makeMappedThen([n], n > 1).all) + sum(makeMappedElse([n], n > 1).all)
 export const handedNameRead = (n: number): number =>
   sum(makeMappedChoice([n, 1], n > 1).all) + sum(makeMappedCast([n, 2]).all) + sum(makeMappedOrElse([n], undefined).all)
 // ---- a function that throws a record of its own gives the closure
@@ -234,3 +239,9 @@ export const emptyRead = (n: number): number => sum(makeEmpty(n).all)
 export const emptyConstant: Many = { all: [] }
 export const mappedConstant: Many = { all: [1, 2].map((n) => () => n) }
 export const constantsRead = (n: number): number => sum(emptyConstant.all) + sum(mappedConstant.all) + n
+export const plainList = (n: number): Many => ({ all: [() => n, () => 2] })
+// It throws a record and gives no function: the record stays its error type.
+const refusingNumber = (n: number): number => {
+  if (n > 3) throw { code: n }
+  return n
+}
