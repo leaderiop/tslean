@@ -86,7 +86,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(e.readsClock === true ? { readsClock: true } : {}),
     }
   })
-  const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
+  const literals = new Map(modules.map((m) => [m.path as string, literalPools(m, codec.types)] as const))
   return { functions, codec, literals }
 }
 

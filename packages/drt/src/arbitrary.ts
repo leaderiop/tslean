@@ -24,6 +24,8 @@ export interface ArbitraryOptions {
 export interface LeafPool {
   readonly strings?: readonly string[]
   readonly numbers?: readonly number[]
+  /** JSON of the forms that the code reads out of this string (T-P6-696). */
+  readonly texts?: readonly string[]
 }
 
 /** String and number literals mixed into `str`/`num` leaves (T-P4-05), and
@@ -46,6 +48,10 @@ export interface LiteralPools extends LeafPool {
   readonly compared?: readonly string[]
   /** Moments that a `Date` is often drawn near, on either side: the changes of the clock in the zone of the run (T-P6-632). */
   readonly instants?: readonly number[]
+  /** Literals that one branch asks of several fields of one value (T-P6-696): `self.op === "Gte"` below `self.tag === "compare"`. */
+  readonly together?: readonly Readonly<Record<string, string | number>>[]
+  /** The module asks whether a number is finite, NaN or an integer (T-P6-696). */
+  readonly asksFinite?: boolean
 }
 
 /** The share (per 100 draws) of a `str`/`num` leaf taken from its literal pool. */
@@ -56,6 +62,10 @@ export const LITERAL_WEIGHT = 25
  * pool; the rest keeps the undirected mix, so the "no literal matched" path
  * is still exercised. */
 export const DIRECTED_WEIGHT = 85
+
+/** The share (per 100 draws) of a string that the code reads as JSON taken from {@link LeafPool.texts}: `null` is one of a hundred texts
+ * otherwise, and what reads JSON must keep it apart. */
+export const TEXT_WEIGHT = 40
 
 /** Through how many references to a declaration a value is drawn at random; behind them stands the smallest value of the declaration. */
 export const DEFAULT_MAX_DEPTH = 3
@@ -569,7 +579,7 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
   const form = formAt(ty, b.codec)
   switch (form.k) {
     case "num": return withPool(withPool(numberArb(), b.literals.numbers), pool?.numbers, DIRECTED_WEIGHT)
-    case "str": return withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.strings, DIRECTED_WEIGHT)
+    case "str": return withPool(withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.texts, TEXT_WEIGHT), pool?.strings, DIRECTED_WEIGHT)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
     case "null": return fc.constant(null)
@@ -967,6 +977,8 @@ interface Slot {
   readonly pinned: boolean
   /** In a value typed `unknown` (T-P6-412): how deep, 0 for such a value itself and for a dictionary of them. */
   readonly level?: number
+  /** Of a record: its fields. */
+  readonly fields?: readonly { readonly name: string; readonly type: TsirType }[]
   readonly get: () => unknown
   readonly set: (v: unknown) => void
 }
@@ -1061,14 +1073,17 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
         }
         if (typeof x !== "object" || Array.isArray(x)) return
         const o = x as Record<string, unknown>
-        out.push({ key: `ref:${decl.id}`, leaf: false, pinned: false, get, set })
         let fields: readonly { readonly name: string; readonly type: TsirType }[]
         if (decl.k === "union") {
           const variant = decl.variants.find((v) => v.tag === o[decl.tagField])
           const record = variant === undefined ? undefined : types.decl(variant.record)
-          if (record === undefined || record.k !== "record") return
+          if (record === undefined || record.k !== "record") {
+            out.push({ key: `ref:${decl.id}`, leaf: false, pinned: false, get, set })
+            return
+          }
           fields = record.fields.filter((f) => f.name !== decl.tagField)
         } else fields = decl.fields
+        out.push({ key: `ref:${decl.id}`, leaf: false, pinned: false, fields, get, set })
         for (const f of fields) {
           if (f.name in o) visit(o[f.name], f.type, () => o[f.name], (v) => { o[f.name] = v }, depth + 1, f.name)
         }
@@ -1141,15 +1156,64 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
   return value
 }
 
+/** Values of one case that the source asks for together (T-P6-696). `fields`: a record gets the literals of one entry of
+ * {@link LiteralPools.together}, the outermost record three times of four. `number`: one number is not finite while the others keep their
+ * values, which no copy of a number gives. */
+export interface Asked {
+  readonly fields: { readonly holder: number; readonly pick: number } | null
+  readonly number: { readonly target: number; readonly value: number } | null
+}
+
+/** The share (per 100 cases) of cases with literals that one branch asks together, where the module has such. */
+export const TOGETHER_WEIGHT = 35
+/** The share (per 100 cases) of cases with one number that is not finite, where the module asks for that and the case has two numbers. */
+export const NOT_FINITE_WEIGHT = 30
+
+const askedArb: fc.Arbitrary<Asked> = fc.record({
+  fields: fc.oneof({ weight: 100 - TOGETHER_WEIGHT, arbitrary: fc.constant(null) }, { weight: TOGETHER_WEIGHT, arbitrary: fc.record({ holder: fc.nat(), pick: fc.nat() }) }),
+  number: fc.oneof({ weight: 100 - NOT_FINITE_WEIGHT, arbitrary: fc.constant(null) }, { weight: NOT_FINITE_WEIGHT, arbitrary: fc.record({ target: fc.nat(), value: fc.constantFrom(Infinity, -Infinity, Number.NaN) }) }),
+})
+
+/** Whether a value of `ty` may be the literal `value`. */
+function takesLiteral(ty: TsirType, value: string | number, types: TypeTable): boolean {
+  if (ty.k === "option") return takesLiteral(ty.some, value, types)
+  if (ty.k === "str" || ty.k === "num") return typeof value === (ty.k === "str" ? "string" : "number")
+  if (ty.k !== "ref") return false
+  const resolved = types.resolve(ty)
+  if (resolved.k === "type") return takesLiteral(resolved.ty, value, types)
+  return resolved.k === "decl" && resolved.decl.k === "enum" && (resolved.decl.members as readonly unknown[]).includes(value)
+}
+
+/** Apply `asked` to a COPY of `args`. */
+export function correlateAsked(args: readonly unknown[], params: readonly TsirType[], codec: ValueCodec, asked: Asked, literals: LiteralPools): unknown[] {
+  const together = literals.together ?? []
+  const value = structuredClone(args) as unknown[]
+  const slots = slotsOf(value, params, codec, literals.fields)
+  if (asked.fields !== null && together.length > 0) {
+    const wanted = Object.entries(together[asked.fields.pick % together.length]!)
+    const holders = slots.filter((s) => wanted.every(([name, literal]) => s.fields?.some((f) => f.name === name && takesLiteral(f.type, literal, codec.types)) === true))
+    if (holders.length > 0) {
+      const { holder } = asked.fields
+      const held = (holder % 4 === 3 ? holders[Math.floor(holder / 4) % holders.length]! : holders[0]!).get() as Record<string, unknown>
+      for (const [name, literal] of wanted) held[name] = literal
+    }
+  }
+  const numbers = slots.filter((s) => s.key === "num" && s.level === undefined)
+  if (asked.number !== null && literals.asksFinite === true && numbers.length > 1) numbers[asked.number.target % numbers.length]!.set(asked.number.value)
+  return value
+}
+
 /** One read of a case (T-P6-412): the `target`-th string of the case becomes the names on a way into one of its plain objects, `steps`
  * deep, a name being chosen by `picks`. With `again`, the next string shares the start of the way before and ends in a literal: `"a.b"` and
  * `"a.*"`, two questions to one object. `end` says what the last name is: the one on the way, one that is not there, or a literal the
- * module compares with (`"*"`), after the first name of a path. */
+ * module compares with (`"*"`), after the first name of a path. Two more relate the literal to the object (T-P6-696): with `key`, a name
+ * on the outside of the object BECOMES the literal, and the string asks for it, alone or with a second literal behind it (`"*"` or `"*.*"`
+ * of `{ "*": … }`); with `alone`, the string is the literal, and in half the cases one value beside it is `null`, whose `typeof` is an object's. */
 export interface KeyTie {
   readonly target: number
   readonly holder: number
   readonly picks: readonly number[]
-  readonly end: "own" | "missing" | "literal"
+  readonly end: "own" | "missing" | "literal" | "key" | "alone"
   readonly pick: number
   readonly again: boolean
 }
@@ -1158,7 +1222,7 @@ const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
   target: fc.nat(),
   holder: fc.nat(),
   picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }),
-  end: fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }),
+  end: fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }, { weight: 6, arbitrary: fc.constant("key" as const) }, { weight: 3, arbitrary: fc.constant("alone" as const) }),
   pick: fc.nat(),
   again: fc.boolean(),
 })
@@ -1170,6 +1234,14 @@ export const KEY_TIE_WEIGHT = 80
 /** A plain object with at least one own key. */
 const isKeyed = (x: unknown): boolean => x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length > 0
 
+/** `o` with its key `from` called `to`, in place and in the same order; as it is where it has a key `to`. */
+function renameKey(o: Record<string, unknown>, from: string, to: string): void {
+  if (Object.hasOwn(o, to)) return
+  const entries = Object.entries(o)
+  for (const [key] of entries) delete o[key]
+  for (const [key, value] of entries) Object.defineProperty(o, key === from ? to : key, { value, writable: true, enumerable: true, configurable: true })
+}
+
 /** Apply `reads` to a COPY of `args`. A module that splits or joins on a separator gets a path of names, any other one name: a random
  * string is almost never a key of the same case, and a read of a key that is not there tells little. The strings inside a value typed
  * `unknown` are data and stay. */
@@ -1178,7 +1250,8 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
   const value = structuredClone(args) as unknown[]
   const slots = slotsOf(value, params, codec, literals?.fields)
   const strings = slots.filter((s) => s.key === "str" && !s.pinned && s.level === undefined)
-  const holders = slots.filter((s) => s.level !== undefined && isKeyed(s.get()))
+  const keyed = (all: readonly Slot[]): Slot[] => all.filter((s) => s.level !== undefined && isKeyed(s.get()))
+  let holders = keyed(slots)
   if (strings.length === 0 || holders.length === 0) return value
   const lasts = (literals?.compared ?? []).filter((s) => s.length > 0)
   // A separator is an ASCII mark the module has as a literal and compares nothing with.
@@ -1191,6 +1264,32 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
       continue
     }
     const separator = separators[read.pick % separators.length]
+    if ((read.end === "key" || read.end === "alone") && lasts.length > 0) {
+      const literal = lasts[read.pick % lasts.length]!
+      const object = nearest(holders, read.holder, 0).get() as Record<string, unknown>
+      const keys = Object.keys(object)
+      const names = [literal]
+      if (read.end === "key") {
+        // Most often one with an object behind it, put there if there is none: a way goes on there.
+        const inner = keys.filter((key) => isKeyed(object[key]))
+        const from = inner.length === 0 || read.picks[0]! % 4 === 3 ? keys : inner
+        renameKey(object, from[read.picks[0]! % from.length]!, literal)
+        const held = object[literal]
+        if (inner.length === 0 && read.picks[0]! % 4 !== 3) {
+          object[literal] = { a: held }
+          if (anyTooDeep(value)) object[literal] = held
+        }
+        holders = keyed(slotsOf(value, params, codec, literals?.fields))
+        if (separator !== undefined && read.picks.length > 1 && read.picks[1]! % 4 !== 3) names.push(lasts[Math.floor(read.picks[1]! / 4) % lasts.length]!)
+      } else if (read.picks[0]! % 2 === 0) {
+        object[keys[read.holder % keys.length]!] = null
+        holders = keyed(slotsOf(value, params, codec, literals?.fields))
+      }
+      strings[read.target % strings.length]!.set(names.join(separator ?? ""))
+      before = { names, target: read.target }
+      if (holders.length === 0) break
+      continue
+    }
     let at = nearest(holders, read.holder, 0).get()
     const names: string[] = []
     for (const pick of separator === undefined ? read.picks.slice(0, 1) : read.picks) {
@@ -1237,7 +1336,11 @@ export function argumentsArbitrary(
     { weight: 100 - TIE_WEIGHT, arbitrary: fc.constant<Tie[]>([]) },
     { weight: TIE_WEIGHT, arbitrary: fc.array(tieArb, { minLength: 1, maxLength: MAX_TIES }) },
   )
-  const tied = fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
+  const copied = fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
+  const { literals } = base
+  const tied = literals === undefined || ((literals.together ?? []).length === 0 && literals.asksFinite !== true)
+    ? copied
+    : fc.tuple(copied, askedArb).map(([args, asked]) => correlateAsked(args, params, codec, asked, literals))
   if (!readsByKey(params, codec)) return tied
   const reads = fc.oneof(
     { weight: 100 - KEY_TIE_WEIGHT, arbitrary: fc.constant<KeyTie[]>([]) },

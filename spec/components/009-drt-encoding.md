@@ -1388,6 +1388,22 @@ failure, §8.1):
   that value takes the name of a key in it, or, where the module has a separator
   as a literal, a path of such names. A second string may share the start of the
   path and end in a literal the module compares with (`"a.b"` and `"a.*"`).
+  The other way round (T-P6-696), a key of the outermost object becomes such a
+  literal, with an object behind it, and the string asks for it, alone or with a
+  second literal (`"*"` and `"*.*"` of `{ "*": … }`); or the string is the
+  literal alone, with a `null` among the values of the object in half of these cases.
+- **What the source asks together (T-P6-696).** Literals that one branch asks of
+  several fields of one value (`self.op === "Gte"` below `self.tag ===
+  "compare"`) are written into one record of the case in 35 % of the cases of
+  such a module, and so is the set whose last literal is none that is asked: what
+  follows the last question. Where a module asks whether a number is finite,
+  `NaN` or an integer, 30 % of the cases with two numbers have one that is not
+  finite while the others keep their values.
+- **A string that is read as JSON (T-P6-696).** A parameter that the source gives
+  to `JSON.parse` is, in 40 % of the samples, JSON of the type that the result is
+  taken for: each field once in each of its forms (`null`, absent, empty) while
+  the others are plain, at most twelve texts. Where the result is `unknown`, it is
+  one text of each kind of value that JSON has.
 - **Two values typed `unknown` (T-P6-412).** A tie between them copies one, or
   writes the value next to it that a wrong comparison confuses: `null` for
   `undefined` and back, `"1"` for 1.
