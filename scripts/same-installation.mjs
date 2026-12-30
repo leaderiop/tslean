@@ -39,12 +39,12 @@ function sources(root) {
   return sha256(JSON.stringify(["pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "package.json", ...manifests].map((file) => [file, text(file)])))
 }
 
-/** Was it installed from nothing, for the lock file that is here now? A copied folder is younger than what it holds, and nobody knows of what it is a copy. The kernel stamps a file a few milliseconds earlier than a folder made before it, now and then. */
+/** Was it installed from nothing, for the lock file that is here now? A copied folder is younger than what it holds, and nobody knows of what it is a copy. */
 export function isFresh(root) {
   const place = path.join(root, "node_modules", ".pnpm")
   const lock = path.join(place, "lock.yaml")
   const took = statSync(lock).mtimeMs - statSync(place).birthtimeMs
-  return took >= -1000 && took <= FRESH_MS && readFileSync(lock, "utf8") === readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8")
+  return took >= 0 && took <= FRESH_MS && readFileSync(lock, "utf8") === readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8")
 }
 
 /** What is known against the packages of `own`, each side `{ root, packages, fresh }`: null, or `{ old, why }`, where `old` says that they are wrong and not only others. */

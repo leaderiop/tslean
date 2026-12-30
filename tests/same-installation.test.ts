@@ -30,6 +30,8 @@ describe("the installed packages against those of a fresh installation", () => {
     const later = statSync(path.join(root, "node_modules/.pnpm")).birthtimeMs / 1000 + 3600
     utimesSync(path.join(root, "node_modules/.pnpm/lock.yaml"), later, later)
   }
+  /** The time is that of the files: a run that measures this test moves the calendar of its processes. */
+  const asked = (root: string, place: string, later = 0): ReturnType<typeof judge> => judge(root, place, statSync(root).mtimeMs + later)
   const notes = (): string => path.join(dir, `notes-${++count}`)
 
   it("fresh is what was installed from nothing for this lock file; one installed over another and a copy are not", () => {
@@ -48,41 +50,41 @@ describe("the installed packages against those of a fresh installation", () => {
   it("names a worktree with leftovers of an older installation, also when more worktrees have the same ones than have fresh packages", () => {
     const place = notes()
     const olds = [1, 2, 3].map(() => tree({ names: ["a", "old"], over: true }))
-    for (const old of olds) expect(judge(old, place)).toBeNull() // nobody knows better yet
+    for (const old of olds) expect(asked(old, place)).toBeNull() // nobody knows better yet
     const fresh = tree()
-    expect(judge(fresh, place)).toMatchObject({ old: false, why: expect.stringMatching(/which of them are right is not known/) })
-    const found = judge(olds[0]!, place)
+    expect(asked(fresh, place)).toMatchObject({ old: false, why: expect.stringMatching(/which of them are right is not known/) })
+    const found = asked(olds[0]!, place)
     expect(found).toMatchObject({ old: true })
     expect(found?.why).toContain(`of ${olds[0]} are not those of a fresh installation (${fresh})`)
     expect(found?.why).toContain("Remove node_modules and packages/*/node_modules, then run pnpm install --frozen-lockfile")
-    expect(judge(fresh, place)).not.toMatchObject({ old: true })
+    expect(asked(fresh, place)).not.toMatchObject({ old: true })
   })
 
   it("says nothing of an installation over another that gives the same, and nothing after the repair", () => {
     const place = notes()
-    expect(judge(tree(), place)).toBeNull()
-    expect(judge(tree({ over: true }), place)).toBeNull()
+    expect(asked(tree(), place)).toBeNull()
+    expect(asked(tree({ over: true }), place)).toBeNull()
     const root = tree({ names: ["a", "old"], over: true })
-    expect(judge(root, place)).toMatchObject({ old: true })
+    expect(asked(root, place)).toMatchObject({ old: true })
     rmSync(path.join(root, "node_modules/.pnpm/old"), { recursive: true })
-    expect(judge(root, place)).toBeNull()
+    expect(asked(root, place)).toBeNull()
   })
 
   it("compares only worktrees with the same lock file and the same package.json files", () => {
     const place = notes()
-    judge(tree(), place)
-    expect(judge(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place)).toBeNull()
-    expect(judge(tree({ names: ["b"], over: true, bin: "x" }), place)).toBeNull()
-    expect(judge(tree({ names: ["b"], over: true }), place)).toMatchObject({ old: true })
+    asked(tree(), place)
+    expect(asked(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place)).toBeNull()
+    expect(asked(tree({ names: ["b"], over: true, bin: "x" }), place)).toBeNull()
+    expect(asked(tree({ names: ["b"], over: true }), place)).toMatchObject({ old: true })
   })
 
   it("the notes of a lock file that nobody has used for a month go, and never those of this one", () => {
     const place = notes()
-    const long = Date.now() + 40 * 24 * 3_600_000
-    judge(tree(), place)
-    judge(tree({ lock: "lock 2\n" }), place, long)
+    const long = 40 * 24 * 3_600_000
+    asked(tree(), place)
+    asked(tree({ lock: "lock 2\n" }), place, long)
     expect(readdirSync(place)).toHaveLength(1)
-    expect(judge(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place, long)).toMatchObject({ old: true })
+    expect(asked(tree({ names: ["b"], over: true, lock: "lock 2\n" }), place, long)).toMatchObject({ old: true })
   })
 
   it("a fresh installation is never old: two that differ are said, and an old one like either of them is right", () => {
