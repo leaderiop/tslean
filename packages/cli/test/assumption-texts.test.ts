@@ -129,6 +129,14 @@ const ROWS: Readonly<Record<string, Row>> = {
     breaksWith: { "out/x.js": "export const two = 3\n" }, options: { paths: { "#x": ["./x.ts"] } },
     holds: "return M.f() === 2", breaks: "return M.f() === 2", words: "the program runs the files that the checker read", why: "the package names another file for `#x`",
   },
+  "script-files": {
+    files: { "a.ts": "function g(): number { return 1 }\nfunction f(): number { return g() }\nObject.assign(globalThis, { answer: f })\n", "b.ts": 'eval("g = () => 2")\n' },
+    holds: 'await import("./b.ts").catch(() => {}); return answer() === 1',
+    breaks: `const { runInThisContext } = await import("node:vm"), { stripTypeScriptTypes } = await import("node:module"), { readFileSync } = await import("node:fs")
+      for (const name of ["a.ts", "b.ts"]) runInThisContext(stripTypeScriptTypes(readFileSync(new URL(name, import.meta.url), "utf8")))
+      return answer() === 1`,
+    words: "each file without import and export is a module of its own", why: "both files run as scripts in one scope, and `b.ts` writes the `g` of `a.ts`",
+  },
   "declared-types": {
     files: {
       "a.ts": 'import type { T } from "pkg"\nexport const f = (x: T): boolean => x.k * 0 === 0\n', ...PACKAGE,

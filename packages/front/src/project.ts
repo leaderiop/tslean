@@ -9,7 +9,7 @@ import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
-import { sharedNames, type SharedName } from "./script-files.ts"
+import { scriptsOfOneScope, sharedNames, type SharedName } from "./script-files.ts"
 import {
   compareWithOwn,
   configWithoutReferences,
@@ -82,6 +82,8 @@ export interface LoadedProject {
   readonly advisory: ReadonlyArray<ProjectAdvisory>
   /** What is assumed of the imports for which Node alone does not load the checker's file (`imported-files.ts`). */
   readonly filesNote: string | undefined
+  /** The files without import and export of which it matters that each is a module of its own (`script-files.ts`). */
+  readonly scripts: readonly string[]
   readonly options: CompilerOptions
   readonly timings: ProjectTimings
 }
@@ -664,6 +666,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
       ),
       filesNote: filesNote(findings, shown),
+      scripts: scriptsOfOneScope(running, adapter).map(shown),
       options,
       timings: { programOpenMs, diagnosticsMs },
     }

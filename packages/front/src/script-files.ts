@@ -1,5 +1,8 @@
+import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, certain, isEsLibraryPath, isTypeNode } from "./tsapi.ts"
+import { isFunctionLike, outermost } from "./lower/syntax-shape.ts"
+import { isWritten } from "./lower/written-names.ts"
 
 /**
  * The names that files without import and export give each other (T-P6-563, ADR-EL-006).
@@ -97,4 +100,73 @@ export function sharedNames(files: ReadonlyArray<SourceFile>, adapter: CheckerAd
     })
     return [...found.values()]
   })
+}
+
+/* ---------------- what is assumed of the files that are accepted (T-P6-687) ---------------- */
+
+export const SCRIPT_FILES_ID = "a:script-files.1"
+/** At most this many files are named in the entry (the rest are counted). */
+const NAMED_SCRIPTS = 5
+const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["globalThis", "window", "self", "global"])
+/** What makes code of a text. */
+const CODE_MAKERS: ReadonlySet<string> = new Set(["eval", "Function"])
+
+interface Access {
+  readonly expression?: Node
+  readonly argumentExpression?: Node
+}
+
+/**
+ * The files without import and export of which it matters that each is a module of its own, as Node loads it. A web page can load them as scripts, in
+ * one scope, and then the code of another file can change what one of them declares. That needs a second such file, or code that reaches the global
+ * object by a name that the source does not show: `eval`, `Function`, and each use of the global object but the read of a named property.
+ */
+export function scriptsOfOneScope(files: ReadonlyArray<SourceFile>, adapter: CheckerAdapter): ReadonlyArray<string> {
+  const scripts = files.filter(isScript)
+  if (scripts.length === 0 || (scripts.length === 1 && !files.some((file) => reachesGlobals(file, adapter)))) return []
+  return scripts.map(({ fileName }) => fileName)
+}
+
+function reachesGlobals(file: SourceFile, adapter: CheckerAdapter): boolean {
+  let found = false
+  const visit = (node: Node): void => {
+    if (found || isTypeNode(node) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration) return
+    if (node.kind === SyntaxKind.ThisKeyword ? isOfTheFile(node) && !isPlainRead(node) : node.kind === SyntaxKind.Identifier && isGlobalUse(node, adapter)) found = true
+    else seen(node).forEachChild(visit)
+  }
+  visit(file)
+  return found
+}
+function isGlobalUse(node: Node, adapter: CheckerAdapter): boolean {
+  const text = seen(node).text!
+  if (!CODE_MAKERS.has(text) && !GLOBAL_OBJECTS.has(text)) return false
+  if (seen(node.parent).name === node) return node.parent.kind === SyntaxKind.PropertyAccessExpression && CODE_MAKERS.has(text)
+  // Not a name of the program: `self` is a common one.
+  const symbol = certain(() => adapter.symbolAt(node))
+  if (symbol !== undefined && certain(() => adapter.declarationsOf(symbol)).some((declaration) => !certain(() => adapter.sourceFileOf(declaration))!.isDeclarationFile && !isAmbient(declaration))) return false
+  return CODE_MAKERS.has(text) || !isPlainRead(node)
+}
+/** `globalThis.name` and `globalThis["name"]`, not written, where the name is not the global object again or a maker of code. */
+function isPlainRead(object: Node): boolean {
+  const at = outermost(object)
+  const access = at.parent
+  if ((access.kind !== SyntaxKind.PropertyAccessExpression && access.kind !== SyntaxKind.ElementAccessExpression) || (access as unknown as Access).expression !== at || isWritten(access)) return false
+  const key = access.kind === SyntaxKind.PropertyAccessExpression ? seen(access).name! : (access as unknown as Access).argumentExpression!
+  const text = key.kind === SyntaxKind.Identifier && access.kind === SyntaxKind.ElementAccessExpression ? undefined : seen(key).text
+  return text !== undefined && !GLOBAL_OBJECTS.has(text) && !CODE_MAKERS.has(text)
+}
+/** A `this` of the file itself is the global object in a script. */
+function isOfTheFile(node: Node): boolean {
+  for (let at: Node | undefined = node.parent; at !== undefined; at = at.parent) {
+    if ((isFunctionLike(at) && at.kind !== SyntaxKind.ArrowFunction) || at.kind === SyntaxKind.ClassDeclaration || at.kind === SyntaxKind.ClassExpression) return false
+  }
+  return true
+}
+
+/** The entry of the report on `scripts`, which a module that is one of them carries. */
+export function scriptFilesAssumption(scripts: readonly string[], span: SourceSpan): Assumption | undefined {
+  if (!scripts.includes(span.file)) return undefined
+  const more = scripts.length > NAMED_SCRIPTS ? ` and ${scripts.length - NAMED_SCRIPTS} more` : ""
+  const note = `each file without import and export is a module of its own, as Node loads it (EL-COMP-008, ASSUMED): ${scripts.slice(0, NAMED_SCRIPTS).join(", ")}${more}. A web page that loads such files as scripts gives them one scope, and the code of another file can then change what they declare`
+  return { id: SCRIPT_FILES_ID as Assumption["id"], k: "external", span, note }
 }

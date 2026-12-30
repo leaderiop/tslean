@@ -197,3 +197,14 @@ it("what an import means for Node is one entry of every module, and each declara
   expect(withFiles.declarations.filter(({ assumptions }) => !assumptions.includes("a:files.1"))).toEqual([])
   expect(validateReport(withFiles)).toEqual([])
 })
+
+it("a file without import and export that is taken as a module is one entry, of the modules that carry it (T-P6-687)", () => {
+  const alone = { id: "a:script-files.1", k: "external", span: { file: FILE, start: 0, end: 0, line: 1, column: 1 }, note: "alone" }
+  const [module] = ctx.modules
+  const other = (path: string, assumptions: readonly object[]): object => ({ ...module!, path, functions: [], constants: [], types: [], assumptions })
+  const modules = [{ ...module!, assumptions: [...module!.assumptions, alone] }, other("src/other.ts", [alone]), other("src/module.ts", [])] as unknown as typeof ctx.modules
+  const report = assembleReport({ ...ctx, modules }, steps) as Report
+  expect(report.assumptions.filter(({ id }) => id.startsWith("a:script-files"))).toEqual([expect.objectContaining({ id: "a:script-files.1", scope: "module", statement: "alone", modules: [FILE, "src/other.ts"].sort() })])
+  expect(report.declarations.filter(({ assumptions }) => !assumptions.includes("a:script-files.1"))).toEqual([])
+  expect(validateReport(report)).toEqual([])
+})

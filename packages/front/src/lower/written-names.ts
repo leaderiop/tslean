@@ -54,8 +54,8 @@ function writesOf(adapter: CheckerAdapter, files: readonly SourceFile[]): Writes
   return writes
 }
 
-/** `node = …`, `node += …`, `node++`, `[node] = …`, `({ node } = …)`, `for (node of …)`, `delete node`; through parentheses and casts. */
-function isWritten(node: Node): boolean {
+/** Whether `node` is written: `node = …`, `node += …`, `node++`, `[node] = …`, `({ node } = …)`, `for (node of …)`, `delete node`; through parentheses and casts. */
+export function isWritten(node: Node): boolean {
   const at = outermost(node)
   const { parent } = at
   if (parent === undefined) return false

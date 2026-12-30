@@ -1,12 +1,16 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import * as nodeModule from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
+import { createContext, runInContext } from "node:vm"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
+import { SCRIPT_FILES_ID } from "../src/script-files.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -162,5 +166,74 @@ describe("no value is shared", () => {
     expect(errorsOf(root)).toEqual([])
     const { outcomes } = await extractProgram("tsconfig.json", { repoRoot: root })
     expect(outcomes.find(({ decl }) => (decl as string).endsWith("a.ts#f"))?.status).toBe("refused")
+  })
+})
+
+/* ---------------- what the report says of the files that are accepted (T-P6-687) ---------------- */
+
+const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeScriptTypes: (code: string) => string }
+const SCRIPT = "function g(): number { return 1 }\nfunction f(): number { return g() }\n"
+
+/** What `f()` gives in Node when each file is a module of its own, and in a page that loads the files as scripts, `a.ts` first. */
+function inBoth(files: Files): string {
+  const root = projectOf({ ...files, "a.ts": `${files["a.ts"]!}Object.assign(globalThis, { answer: f })\n` })
+  const script = `for (const name of ${JSON.stringify(Object.keys(files).map((name) => pathToFileURL(join(root, name)).href))}) try { await import(name) } catch {}\nconsole.log(answer())`
+  const { stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script])
+  const page = createContext({})
+  runInContext("globalThis.window = globalThis.self = globalThis", page)
+  for (const text of Object.values(files)) runInContext(stripTypeScriptTypes(text).replaceAll(/^export .*$/gm, ""), page)
+  return `Node ${stdout.trim() || stderr}, page ${runInContext("f()", page)}`
+}
+
+describe("a file without import and export is taken as a module of its own", () => {
+  const entries = async (files: Files, options?: object): Promise<Readonly<Record<string, readonly string[]>>> => {
+    const root = projectOf(files, options)
+    const { outcomes, program } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+    expect(outcomes.find(({ decl }) => decl === "v:a.ts#f")).toMatchObject({ status: "extracted" })
+    return Object.fromEntries(program.modules.map((module) => [module.path, module.assumptions.filter(({ id }) => (id as string) === SCRIPT_FILES_ID).map(({ note }) => note)] as const).filter(([, notes]) => notes.length > 0))
+  }
+  const note = (files: string): string =>
+    `each file without import and export is a module of its own, as Node loads it (EL-COMP-008, ASSUMED): ${files}. A web page that loads such files as scripts gives them one scope, and the code of another file can then change what they declare`
+
+  it.each<[string, string]>([
+    ["`eval`", 'eval("g = () => 2")\n'],
+    ["`eval` by another name", '(0, eval)("g = () => 2")\n'],
+    ["`Function`", 'new Function("g = () => 2")()\n'],
+    ["a key of `globalThis`", '// @ts-ignore\nglobalThis["g"] = () => 2\n'],
+    ["`globalThis` with a cast", "(globalThis as any).g = () => 2\n"],
+    ["`Object.assign`", "Object.assign(globalThis, { g: () => 2 })\n"],
+    ["another name for `globalThis`", "const all = globalThis as any\nall.g = () => 2\n"],
+    ["`globalThis` of `globalThis`", "const all: any = globalThis.globalThis\nall.g = () => 2\n"],
+    ["`eval` of `globalThis`", 'globalThis.eval("g = () => 2")\n'],
+    ["`eval` by a key of `globalThis`", 'globalThis["eval"]("g = () => 2")\n'],
+    ["a key that is computed", 'const k = "g"\n;(globalThis as any)[k] = () => 2\n'],
+    ["`self`", "declare const self: any\nself.g = () => 2\n"],
+    ["`this` of the file", "(this as any).g = () => 2\n"],
+  ])("is said for one such file beside a module with %s", async (_name, text) => {
+    // The page has no modules: there `b.ts` stands for a script, or for the code of a module, where `this` is not the global object.
+    const files = { "a.ts": SCRIPT, "b.ts": `${text}export {}\n` }
+    expect(await entries(files)).toEqual({ "a.ts": [note("a.ts")] })
+    expect(inBoth(files)).toBe("Node 1, page 2")
+  })
+  it("is said for two such files, and not of a module", async () => {
+    const files = { "a.ts": SCRIPT, "b.ts": "const x: number = 1\n", "c.ts": "export const y: number = 1\n" }
+    expect(await entries(files)).toEqual({ "a.ts": [note("a.ts, b.ts")], "b.ts": [note("a.ts, b.ts")] })
+  })
+  it("names five files and counts the rest", async () => {
+    const more = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`s${n}.ts`, `const x${n}: number = 1\n`]))
+    expect((await entries({ "a.ts": SCRIPT, ...more }))["a.ts"]).toEqual([note("a.ts, s1.ts, s2.ts, s3.ts, s4.ts and 2 more")])
+  })
+  it.each<[string, string]>([
+    ["nothing else", "export const y: number = 1\n"],
+    ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
+    ["a name `self` of its own", "export const y = (self: { g: number }): void => { self.g = 2 }\n"],
+    ["a key and a member with the name `eval`", "export const y = (h: { eval(s: string): void }): unknown => ({ eval: 1, self: 2, Function: 3 })\n"],
+    ["`Function` as a type", "export const y = (h: Function): Function => h\n"],
+    ["`this` of a class and of a function", "export class Y { v: number = 1\nset(): void { this.v = 2 } }\nexport const y = { v: 1, set(): void { this.v = 2 } }\n"],
+  ])("is not said for one such file beside a module with %s", async (_name, text) => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": text })).toEqual({})
+  })
+  it("is not said where the compiler makes modules of all files", async () => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": "const x: number = 1\n" }, { moduleDetection: "force" })).toEqual({})
   })
 })

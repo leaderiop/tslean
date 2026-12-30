@@ -8,7 +8,7 @@ export interface AssumptionFamily {
   readonly kinds: readonly AssumptionKind[]
   /** The ids; the group `decl` is the declaration that the id names. */
   readonly id: RegExp
-  /** Every module carries it, and it is located nowhere. */
+  /** Every module that it is about carries it, and it is located nowhere. */
   readonly isModuleWide?: true
   /** The one entry that the program has for all entries with these ids (T-P6-574). */
   readonly entry?: string
@@ -50,6 +50,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   ...([6, 7, 8] as const).map((n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`) })),
   { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },
+  { name: "script-files", kinds: ["external"], id: /^a:script-files\.1$/, isModuleWide: true },
   { name: "declared-types", kinds: ["external"], id: /^a:declared-types\.1$/, isModuleWide: true },
   { name: "code that nobody read", kinds: ["external"], id: /^a:unread-code(?:\.(?<decl>.+)\.1)?$/, entry: UNREAD_ID },
   { name: "the debugger of the host", kinds: ["external"], id: /^a:unread-code\.debugger$/, isModuleWide: true },

@@ -19,6 +19,7 @@ import { builtInAssumptions, builtInWrites, runsOneOf, usersOf } from "./lower/c
 import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
+import { scriptFilesAssumption } from "./script-files.ts"
 import { declaredTypesAssumption, declaredTypesOf, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
@@ -345,6 +346,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         const assumptions = module.assumptions as unknown as Assumption[]
         pushAll(assumptions, realmAssumptions(span))
         if (project.filesNote !== undefined) assumptions.push(filesAssumption(project.filesNote, span))
+        const alone = scriptFilesAssumption(project.scripts, span)
+        if (alone !== undefined) assumptions.push(alone)
         const stated = declaredTypesAssumption(declaredTypes, span)
         if (stated !== undefined) assumptions.push(stated)
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
