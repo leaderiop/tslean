@@ -95,3 +95,30 @@ In the night of 2026-12-29 to 30 the gate of place 2 was red after 18 minutes: `
 - Real runs: each of the six commands ran once here. No file moved but `qadi-e2e.json`, which is old on the base; the two changes behind that are in the landings (7abd6192f, bc11bafb5), so it is not in this branch.
 - Tests: 40 files, 1,441 of 1,446 green on 02ce16f34; the five red rows were from this change and are repaired; their files and the guards ran green after that. `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists` and `documents` green on 5252fdf39. `check-test-types` ok.
 - Hand mutants, all red: the generator of `qadi-e2e.json` taken out; a record although another input changed; a record after a red command; a record that begins after the command; the top of the stack not asked. Not run: the whole suites and `pnpm check` (the gate, the sentinel).
+
+### 2026-12-30T03:58Z · obj-O7-rev-421 · review → review, new design after the review of 1394d8051 (code: 2895c3a12)
+- This entry replaces the design of the entry above on two points: the long generators no longer run before the gate, and nothing but a check-step records a check-step. `keep-made.mjs` is gone.
+- Did:
+  - The four long steps (71-census-freshness, 81-lean-scenarios, 88-census-generality-fresh, 88-qadi-e2e-fresh) are the only run of what they make. They begin with the other suites of the gate, in a lane of their own, longest first. The short generators stay before the gate.
+  - A step that finds a moved file is red at once. It leaves the new file in `.tmp/made/<step>` (`scripts/lib/left-files.mjs`), names the fields that differ, and prints the command that takes it (`scripts/take-made.mjs <step>`). The other checks run on and keep their results.
+  - In a landing of several branches (`gate-together.mjs`) no branch is blamed for a moved file. The new file is put behind the topmost branch that asks for it, by the command that the gate prints.
+  - Only `run-check.mjs` records a step, after its own green comparison. A moved file records nothing, so after the commit that one step runs again. `take-made.mjs` accepts names of steps only and records nothing.
+  - For the preparation of a round: `node scripts/run-generators.mjs --long [<base>]` runs those four at the weight of its caller.
+  - `tsl-census.mjs` ends with 1 when a module was lost to a panic, step 71 is red when one is lost twice, and a failed extraction is a violation of the generality census.
+  - Step 88-qadi-e2e reads of the two documents only the sentence between its marks. The rest of a document does not void its record.
+- Rows for the four cases asked for: the false green with `QADI_SRC`, a moved file and a foreign command in `tests/take-made.test.ts`; a lost module in `tests/worker-result.test.ts`.
+- A plan commit does not void a record: row in `tests/gate-table.test.ts` over the inputs of the four steps.
+- One gate's table for a change of front and translate, private queue, each check a sleep of 1/20 of its seconds in the table (no real checks):
+
+| | Before the gate | Gate | The long ones begin |
+|---|---|---|---|
+| 1394d8051 | the generators one after the other: 579 + 356 + 198 s, and 271 s for the Lean scenarios (measured alone at load about 70) | 918 s | before it |
+| 2895c3a12 | nothing long | 867 s | at 107 s, behind the quick checks and the Lean build; the last ends at 652 s |
+
+- Real run of `--long` on 2895c3a12 (weight 5, real queue, load 77 at its start): all four ended green in 25 minutes: step 71 490 s, 88-census-generality 435 s, 88-qadi-e2e 151 s red and 137 s green, 81-lean-scenarios 235 s. `qadi-e2e.json` is old on this base; the step was red, named the fields (818 to 819 translated declarations, 592 to 593 synthesized types and the entries behind them), the file was taken and the step ran once more. The new file is byte for byte the one of main, so it is not in this branch.
+- Acceptance: 55 affected test files on 04c1b6466, 2,445 of 2,450 green. The five red rows came from this change and are repaired in 2895c3a12; gate-table, step-record, source-rows-guard, declared-inputs, qadi-publish, qadi-e2e-fresh and gate-readers ran after that, 337 of 337. `check-test-types` ok. `pnpm check` and the whole suites: not run (PROTOCOL §9.2).
+- Probes: six hand mutants, all red: no lane of their own; a moved file blamed on a branch; old left files stay; a lost module ends with 0; `qadi-e2e` not asked for by the pipeline; a lost module not red in step 71.
+- Deviations: 1. The order said "beside its other checks"; the four begin behind the quick checks and the Lean build, not at second 0. 2. Instruction 3 above is replaced by the coordinator's later order (a record comes only from the step itself).
+- Limits: the gate now runs `qadi-e2e` for each change of the pipeline (about 190 s of the table, in its own lane). Nobody asks whether a moved file was old on main already. The limit of the row of instruction 2 stands as written above.
+- Open: T-P6-689 (`tests/test-reuse-commands.test.ts` cannot say what it reads).
+- Next: rebase behind T-P6-671, which changes `tsl-census-generality.mjs` and `worker-result.test.ts` too.
