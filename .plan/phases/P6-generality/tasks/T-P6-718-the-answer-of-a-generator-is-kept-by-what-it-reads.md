@@ -25,7 +25,7 @@ ccr: null
 
 # T-P6-718 — The answer of a generator is kept by the content of what it reads
 
-> **Filed 2026-12-30T18:10Z under PROTOCOL §16** (O3) by landing-2, on the coordinator's order.
+> **Filed 2026-12-30T18:06Z under PROTOCOL §16** (O3) by landing-2, on the coordinator's order.
 
 ## Goal
 A generator that was asked about a layer once is not asked again while nothing that it reads has changed: not at a second start of the gate, and not after a run ahead.
@@ -44,6 +44,8 @@ On 2026-12-30 the round of nine tasks (T-P6-597 to T-P6-709) was refused at 18:5
 2. `run-generators.mjs` and the gate use the same answers, in every worktree of the repository.
 3. An answer holds the files that the generator wrote, so that they can be put back.
 
+4. The checks that need only records and tables, `gate-readers` first, are asked before the generators. On 2026-12-30 it was red at 19:15, after eight minutes of generators, for a row that was missing from the start.
+
 ## What applies
 - **A wrong answer is a false green.** `reads` in `MAKERS` was written to choose generators, and nobody has shown that it is complete; the row of `docs/unsupported-features.md` has none. Before it becomes a key, it is held against what each generator really opens, its own scripts and imports too. Where that cannot be shown, the key stays the whole tree.
 - A generator that failed leaves no answer, and neither does one whose inputs changed while it ran.
@@ -55,6 +57,7 @@ On 2026-12-30 the round of nine tasks (T-P6-597 to T-P6-709) was refused at 18:5
 - [ ] A row: a change of a file that the generator does not read keeps the answer; a change of one that it reads, of its script or of an import of it ends it.
 - [ ] A row that is red when a generator opens a file that its key does not have.
 - [ ] A row: a failed run and a run with inputs that changed on the way leave no answer.
+- [ ] A row: a test that no row of the tables runs turns the gate red before a generator has begun.
 - [ ] The time of the generators at a second start of one real round, before and after, in the log.
 
 ## Log
