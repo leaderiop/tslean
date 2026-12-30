@@ -17,10 +17,15 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/low.mjs"
   - "scripts/test-record.mjs"
+  - "scripts/gate.mjs"
+  - "scripts/lib/test-reuse.mjs"
   - "scripts/check-steps/README.md"
   - ".plan/PROTOCOL.md"
   - "tests/memory-scope.test.ts"
   - "tests/check-slots.test.ts"
+  - "tests/gate.test.ts"
+  - "tests/support/gate-world.ts"
+  - "tests/test-reuse-during.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -52,8 +57,10 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 3. Measure whether a cap on the slice (`CPUQuota`) makes a real suite faster: the machine has 16 cores with two threads each, and a weight does not stop a run from slowing the other thread of its core. Propose it only with numbers.
    **Added by the coordinator, 2026-12-30:** both beside a real gate in its heavy part, and also whether fewer of our own suites at once make a gate shorter. A first reading: on 2026-12-29 front ran 319 and 320 files alone, less than an hour apart, with 1,820 s and 2,565 s of processor time; the same work costs up to 40 % more by what runs beside it, or by what changed in the code between them.
 4. From the review of T-P6-706: `node scripts/test-record.mjs run|measure|prove` by hand gets a memory limit too.
+5. **Added by the coordinator, 2026-12-30.** One folder of a killed run that could not be removed (EACCES, a read-only folder inside) made all suites of place 2's gate of 16:14 to 16:40 run without records: `startReuse` cleared up in the same `try` that makes the keys. Clearing up is never a reason to run without keys, a read-only folder is removed too, and the gate says `NO REUSE <check>: <reason>` in its own lines.
 
 ## Acceptance criteria
+- [ ] Rows: a leftover with a read-only folder inside goes; one that cannot be removed is named, stays, and the records are used; the gate's own line.
 - [ ] A row: two runs that stand back are in the one slice, which has the weight 5, and one that a landing waits for is not.
 - [ ] A row: the queue counts the slice as one group that yields.
 - [ ] Cores of the low runs while a gate wants more than there are, before and after, with the real scripts.
