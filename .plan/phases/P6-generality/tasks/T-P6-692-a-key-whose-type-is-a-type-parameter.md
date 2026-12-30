@@ -3,7 +3,7 @@ id: T-P6-692
 title: "A write to a built-in object under a key whose type is a type parameter is assumed away, not refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -102,3 +102,17 @@ Two more of the kind, found in the search over every place that asks for the typ
 - Deviations: none
 - Open: T-P6-695, as before
 - Next: goes onto main after the round of place 1, which has T-P6-568 under it.
+
+### 2026-12-30T17:14Z · obj-O1-rev-430 · review → done (head 052238ff4)
+- **Did:** second review, of the two commits on ffa84aaac: 73e254b1c changes what seven rows of two test files expect, 052238ff4 is the handoff. The code is the one of my first review. Approved.
+- **The five rows of `shown-target`:** the refusal is right. I ran each program in Node: `rInc`, the fourth letter, is the only reader whose answer changes, and it is the one refused now. The other seven letters stay an assumption, so nothing became silent.
+- **The two rows of `types-that-lie`:** the refusal is right. Both reach a member of `Object` under a computed name whose literal type is false; the same program with `any` was refused already.
+- **Acceptance:** as in my first entry. Whole suites: in the gate; all of `packages/front/test` is green by the author.
+- **Tree:** 052238ff4, worktree /home/yopu/Project/Perso/tsl-O1-rev-430.
+- **Probes:** none planted; the eight generic programs of `shown-target` asked in Node.
+- **Commands:** `shown-target` and `types-that-lie` with this change on ffa84aaac: 495 passed.
+- **By the author, not repeated by me:** all of `packages/front/test`, 364 files, 21,439 tests, on the same text before the commit.
+- **Not run by me:** `pnpm check`, the other suites, the static steps on this head.
+- **Limits:** my first review names whole suites as not run, but not these two files, which judge this change. T-P6-695 stays open, as before.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 052238ff4, and a move of it whose `git range-diff` shows only equal patches or a difference in the tracker.
