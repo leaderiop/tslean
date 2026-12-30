@@ -1,4 +1,4 @@
-import { isShareable, pushAll, walkExpr, mentionsText } from "@ts-lean/tsir"
+import { allFields, isShareable, pushAll, walkExpr, mentionsText } from "@ts-lean/tsir"
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
@@ -12,7 +12,7 @@ import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi
 import type { Node, SourceFile } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { placeBehind, placeBelow, type AnnotationPlace } from "./annotation-places.ts"
-import { documentedContracts, hasContractTag, isCondition, isSameCondition, isVersion, namesModule, saidBelow, type DocumentedContract } from "./documented-contracts.ts"
+import { documentedContracts, hasContractTag, isProse, isSameCondition, isVersion, namesModule, saidBelow, type DocumentedContract } from "./documented-contracts.ts"
 import { SELF_ID, lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, reserveLocalId, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { makeLowerContext } from "./lower/lowerers.ts"
@@ -280,8 +280,8 @@ interface PlacedBlock extends AnnotationBlock {
   readonly stray?: { readonly why: string; readonly mayRequire: boolean }
   /** The contract, when it stands in the words of a comment and is no annotation (T-P6-697). */
   readonly documented?: DocumentedContract
-  /** What the file of that contract imports from. */
-  readonly imported?: ReadonlySet<string>
+  /** What the file of that contract imports from, and each name in the parameters of its functions: `count` of `{ count: c }`, too. */
+  readonly words?: { readonly imported: ReadonlySet<string>; readonly parameters: ReadonlySet<string> }
 }
 
 const RESULT_NAME = idName(RESULT_LOCAL)
@@ -448,16 +448,43 @@ function notAttached(module: TsirModule, block: PlacedBlock): string {
 /** Whether the block has a line that is more than a promise of the function: a precondition, or one of which nobody knows whether it is one. */
 const mayRequire = (block: PlacedBlock): boolean => block.documented?.tag === "requires" || block.stray?.mayRequire === true || block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
 
+type DeclOf = (id: string) => TsirTypeDecl | undefined
+
+/** The type declarations of the program, put in a table when the first is asked for. */
+function declarationsOf(modules: readonly TsirModule[]): DeclOf {
+  let table: ReadonlyMap<string, TsirTypeDecl> | undefined
+  return (id) => (table ??= new Map(modules.flatMap(({ types }) => types.map((decl) => [decl.id as string, decl] as const)))).get(id)
+}
+
+/** What a text about the functions can name: `words`, those of the parameters, and the fields that a value of a parameter has, however deep. */
+function namesIn(functions: readonly TsirFunction[], words: ReadonlySet<string>, declOf: DeclOf): ReadonlySet<string> {
+  const names = new Set(words)
+  const seen = new Set<string>()
+  const open: unknown[] = functions.flatMap(({ params }) => params.map((param) => param.type))
+  for (const { params } of functions) for (const { name } of params) names.add(name)
+  while (open.length > 0) {
+    const part = open.pop()
+    if (typeof part !== "object" || part === null) continue
+    const { k, tagField, decl, record } = part as { readonly [key in "k" | "tagField" | "decl" | "record"]?: unknown }
+    if (k === "record") for (const { name } of allFields(part as Extract<TsirTypeDecl, { k: "record" }>)) names.add(name)
+    if (typeof tagField === "string") names.add(tagField)
+    for (const id of [decl, record]) if (typeof id === "string" && !seen.has(id)) { seen.add(id); open.push(declOf(id)) }
+    open.push(...Object.values(part))
+  }
+  return names
+}
+
 /** The functions that a contract in the words of a comment (T-P6-697) counts for: each that it can be meant for, unless an annotation settles it, one that says
  * the same, or any with that tag when the comment has only prose. None when the text is known to be no condition: the name of a module, or a version in a comment
  * about the file. `undefined`: nothing is said of it. */
-function documentedAt(module: TsirModule | undefined, block: PlacedBlock, documented: DocumentedContract, blocks: readonly PlacedBlock[]): readonly TsirFunction[] | undefined {
+function documentedAt(module: TsirModule | undefined, block: PlacedBlock, documented: DocumentedContract, blocks: readonly PlacedBlock[], declOf: DeclOf = () => undefined): readonly TsirFunction[] | undefined {
   const functions = module === undefined ? [] : functionsAt(module, block)
-  const names = new Set(functions.flatMap(({ params }) => params.map(({ name }) => name)))
   const { tag, text } = documented
-  if (namesModule(text, block.imported ?? new Set(), names) || (documented.isOfFile && isVersion(text, names))) return undefined
+  const { imported, parameters } = block.words!
+  const names = namesIn(functions, parameters, declOf)
+  if (namesModule(text, imported, names) || (documented.isOfFile && isVersion(text, imported, names))) return undefined
   if (module === undefined || functions.length === 0) return functions
-  const settles = blocks.filter((other) => other.lines.some(({ kind, expression }) => kind === tag && (!isCondition(text) || isSameCondition(expression, text))))
+  const settles = blocks.filter((other) => other.lines.some(({ kind, expression }) => kind === tag && (isProse(text, names) || isSameCondition(expression, text))))
   const settled = new Set(settles.map((other) => annotatedFunction(module, other)))
   const left = functions.filter((fn) => !settled.has(fn))
   return left.length === 0 ? undefined : left
@@ -534,6 +561,18 @@ const importsOf = (source: SourceFile): ReadonlySet<string> => new Set(source.st
   return moduleSpecifier === undefined ? [] : [moduleSpecifier.text]
 }))
 
+/** Each name in the parameters of the functions of the file. */
+function parameterNames(source: SourceFile): ReadonlySet<string> {
+  const names = new Set<string>()
+  const open: (readonly [Node, boolean])[] = [[source, false]]
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    const [node, isWithin] = next
+    if (isWithin && node.kind === SyntaxKind.Identifier) names.add((node as unknown as { readonly text: string }).text)
+    node.forEachChild((child) => void open.push([child, isWithin || node.kind === SyntaxKind.Parameter]))
+  }
+  return names
+}
+
 /** The `//` comments on lines of their own directly below the line that ends at `end`, up to an annotation. */
 function* linesBelow(text: string, end: number, lines: ReadonlySet<number>): Iterable<string> {
   for (let at = end; at < text.length;) {
@@ -553,7 +592,7 @@ export function annotationBlocks(path: string, source: SourceFile): readonly Pla
   if (!text.includes("//@") && !text.includes("/*@") && !hasContractTag(text)) return []
   const { lines, blocks: ends } = commentsOf(source)
   const blocks: PlacedBlock[] = scanSpecAnnotations(path, text, (at) => lines.has(at)).map((block) => ({ ...block, place: placeBelow(source, block.span.end) }))
-  let imported: ReadonlySet<string> | undefined
+  let words: PlacedBlock["words"]
   for (const at of [...lines, ...ends.keys()]) {
     const position = source.getLineAndCharacterOfPosition(at)
     const lineStart = at - position.character
@@ -566,7 +605,7 @@ export function annotationBlocks(path: string, source: SourceFile): readonly Pla
     for (const documented of documentedContracts(text.slice(at, end), text[at + 2] === "@" ? 3 : 0, () => (isBlock ? "" : saidBelow(linesBelow(text, end, lines))))) {
       const start = source.getLineAndCharacterOfPosition(at + documented.start)
       const span = { file: path, start: at + documented.start, end: at + documented.end, line: start.line + 1, column: start.character + 1 }
-      blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span, place: place(), documented, imported: (imported ??= importsOf(source)) })
+      blocks.push({ lines: [], exact: [], malformed: [], nextLine: 0, span, place: place(), documented, words: (words ??= { imported: importsOf(source), parameters: parameterNames(source) }) })
     }
     if (contract === undefined) continue
     const why = isBlock ? "a contract stands in lines that begin with `//@`, and a comment that begins with `/*@` is not read" : "a contract stands on lines of its own, and this one is behind code"
@@ -785,11 +824,12 @@ export async function attachSpecAnnotations(
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; params: TsirFunction["params"]; ofObject: boolean; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
+  const declOf = declarationsOf(result.program.modules)
   for (const module of result.program.modules) {
     const blocks = annotations.get(module.path) ?? []
     for (const block of blocks) {
       if (block.documented !== undefined) {
-        if (documentedAt(module, block, block.documented, blocks) !== undefined) diagnostics.push(documentedDiagnostic(block.span, block.documented))
+        if (documentedAt(module, block, block.documented, blocks, declOf) !== undefined) diagnostics.push(documentedDiagnostic(block.span, block.documented))
         continue
       }
       pushAll(diagnostics, block.malformed)
@@ -1036,13 +1076,14 @@ const UNREAD_ANNOTATION = "`//@ requires`"
 
 /** Notes each function of which nobody knows which inputs its author allows, with what says so: an annotation before a comment. */
 function noteUnread(modules: readonly TsirModule[], annotations: Annotations, unreadRequires: Map<DeclId, string>): void {
+  const declOf = declarationsOf(modules)
   for (const module of modules) {
     const blocks = annotations.get(module.path) ?? []
     for (const block of blocks) {
       if (!mayRequire(block)) continue
       if (block.documented !== undefined) {
         const said = `comment \`${quoted(block.documented)}\` on line ${String(block.span.line)}`
-        for (const fn of documentedAt(module, block, block.documented, blocks) ?? []) if (!unreadRequires.has(fn.id)) unreadRequires.set(fn.id, said)
+        for (const fn of documentedAt(module, block, block.documented, blocks, declOf) ?? []) if (!unreadRequires.has(fn.id)) unreadRequires.set(fn.id, said)
         continue
       }
       const reader = annotatedFunction(module, block)

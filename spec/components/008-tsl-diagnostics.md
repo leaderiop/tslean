@@ -395,14 +395,17 @@ Its text goes on to the next tag that has a space before it, or to the end of th
 
 The rule is that each one counts: it is named, and after a `requires` the inputs of its functions are not known (EL-COMP-010), so that no counterexample
 of them is confirmed. Its functions are those that a `//@` line at the same place would be of, or could be of where the syntax tree does not show it.
-Nothing is said, and nothing held back, only where the text is known to ask nothing that is unread:
+Nothing is said, and nothing held back, only where the whole text, from its first character to its last, has a form that is known to ask nothing that is unread.
+One word more, and it counts:
 
-| Known to ask nothing | Example | But |
+| Known to ask nothing | Example | Counts |
 | --- | --- | --- |
-| an annotation of the function that is read says the same, token by token but for a point or a semicolon at the end | `n >= 1.` and `//@ requires n>=1` | `n >= 15` is not `n >= 1.5`, and a part is not the whole |
-| it is prose, and an annotation of the function with that tag is read | `n is positive` and `//@ requires n > 0` | a text with an operator of a condition, a call, `instanceof`, or a name alone is no prose |
-| it names a module: `module:x`, a path, `node:fs`, `@scope/name`, or what the file imports from | `@requires ./utils` | not when what follows can be a condition or speaks of a parameter, nor when the imported word is itself a parameter |
-| it says a version, in a comment with `@file`, `@fileoverview`, `@module` or `@packageDocumentation` | `@requires node >= 18` | not when it speaks of a parameter |
+| an annotation of the function that is read says the same, token by token but for a point or a semicolon at the end | `n >= 1.` and `//@ requires n>=1` | `n >= 15` beside `n >= 1.5`, a part beside the whole |
+| it is prose that says nothing of a value, and an annotation of the function with that tag is read | `positive numbers` and `//@ requires n > 0` | a text with a digit, a mathematical sign (`\p{Sm}`: `=`, `∈`, `≡`, also an arrow), `&&`, `!`, a call or `instanceof`; a name alone; a text with the name of a parameter, of a field that a value of a parameter has, or `result` |
+| it is the name of one module: `module:x`, a path, `node:fs`, `@scope/name`, or what the file imports from; also as `{@link …}` or in backquotes, with a point at the end | `@requires ./utils` | `path must not be empty`, `module:x,n>=1`; an imported word that is also the name of a parameter or a field of one |
+| it is the version of one tool or of one package that the file imports from, `<name> <comparison> <version>`, in a comment with `@file`, `@fileoverview`, `@module` or `@packageDocumentation` | `@requires node >= 18` | `count >= 1`, `node 18`, `node >= 18, npm >= 9`; a name that is also one of a parameter or a field |
+
+The tools are `node`, `nodejs`, `node.js`, `npm`, `pnpm`, `yarn`, `bun`, `deno`, `typescript`, `tsc` and `ecmascript`. A comparison is `<`, `<=`, `>`, `>=`, `=`, `==`, `===`, `≤`, `≥`, `^` or `~`.
 
 It is no error, and fails no step: ts-lean cannot tell a contract from a remark for certain.
 

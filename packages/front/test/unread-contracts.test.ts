@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { documentedContracts, isCondition, isSameCondition } from "../src/documented-contracts.ts"
+import { documentedContracts, isProse, isSameCondition } from "../src/documented-contracts.ts"
 import { extractTypeValid } from "../src/index.ts"
 import { programConfig } from "./support/program-config.ts"
 
@@ -69,30 +69,51 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
   it("is nothing where it is known to be no condition: a module, a version in the head of a file, another word, a text", async () => {
     const imported = `import { x } from "lodash"\nexport const y: number = x`
     const files = (text: string) => ({ "a.ts": text, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export declare const x: number\n" })
-    for (const name of ["module:n/a>b", "{@link module:n}", "./utils", "../x", "node:fs", "@scope/name", "lodash", "lodash for its lists"]) expect(await read(files(`${imported}\n/** @requires ${name} */\n${f}\n`)), name).toEqual({ said: [], unread: {} })
+    for (const name of ["module:n/a~b", "{@link module:n}", "`node:fs`", "./utils", "./utils.js.", "../x", "node:fs", "@scope/name", "lodash", "lodash."]) expect(await read(files(`${imported}\n/** @requires ${name} */\n${f}\n`)), name).toEqual({ said: [], unread: {} })
     const rows = [
-      `/**\n * @file Things\n * @requires node >= 18\n */\n\n${f}`, `/** @packageDocumentation\n * @requires typescript ^5.2 */\n${f}`,
+      `/**\n * @file Things\n * @requires node >= 18\n */\n\n${f}`, `/** @packageDocumentation\n * @requires typescript ^5.2 */\n${f}`, `/** @file Things\n * @requires npm>=9.1 */\n${f}`,
       `/** @required n >= 1 */\n${f}`, `/** @requires-x n >= 1 */\n${f}`, `/** requires n >= 1 */\n${f}`, `${f}\nexport const s = "/** @requires n >= 1 */"`, `/** @param n >= 1 */\n${f}`,
     ]
     for (const source of rows) expect(await read(`${source}\n`), source).toEqual({ said: [], unread: {} })
   })
 
-  it("is a condition where a module or a version speaks of a parameter, or has a condition behind it", async () => {
+  it("is a condition where a module, a version or prose has one word too many, or speaks of a parameter", async () => {
     const rows: readonly (readonly [string, string, number])[] = [
       ["/**\n * @file Things\n * @requires n >= 18\n */", "n >= 18", 3], ["/**\n * @file Things\n * @requires a network\n */", "a network", 3], ["/** @requires ./utils && n > 0 */", "./utils && n > 0", 1], ["/** @requires node:fs and n */", "node:fs and n", 1],
       ["// @requires module:x\n// n > 0", "module:x n > 0", 1],
+      // Behind the name of a module, also in words, and glued to it.
+      ["/** @requires ./utils must not be empty */", "./utils must not be empty", 1], ["// @requires module:x\n// and a count from one on", "module:x and a count from one on", 1], ["/** @requires {@link module:x} first */", "{@link module:x} first", 1],
+      ["/** @requires module:x,n>=1 */", "module:x,n>=1", 1], ["/** @requires ./utils&&n>=1 */", "./utils&&n>=1", 1], ["/** @requires a module:x */", "a module:x", 1],
+      // Only a tool or a package has a version, with a comparison and nothing beside it.
+      ...["count >= 1", "limit > 0", "this.size >= 1", "node >= 18, npm >= 9", "node >= 18 or so", "a node >= 18", "node 18", "node"].map((text) => [`/** @file Things\n * @requires ${text} */`, text, 2] as const),
     ]
     for (const [text, said, line] of rows) expect((await read(`${text}\n${f}\n`)).unread, text).toEqual({ f: comment(said, line) })
+    // A parameter that has the name of a tool or a package, whole or in part.
+    const lib = { "node_modules/path/package.json": '{ "name": "path", "types": "index.d.ts" }', "node_modules/path/index.d.ts": "export declare const x: number\n" }
+    const imports = 'import { x } from "path"\nimport type { Of } from "./b.ts"\nexport const y: number = x\nexport type Z = Of\n'
+    const other = "export interface Of { readonly inner: { readonly path: string; readonly node: number } }\n"
+    const texts = ["path", "path >= 1", "node >= 18"]
+    /** What is said of three functions with this parameter, each below one of the texts. */
+    const of = async (parameter: string, said = texts) => Object.values((await read({ ...lib, "b.ts": other, "a.ts": imports + said.map((text, i) => `/** @module a\n * @requires ${text} */\nexport function h${String(i)}(${parameter}): number { return 1 }\n`).join("") })).unread)
+    for (const parameter of ["n: number", "o: { readonly way: string }"]) expect(await of(parameter), parameter).toEqual([])
+    for (const parameter of ["{ path, node }: { readonly path: string; readonly node: number }", "{ path: p, node: n }: { readonly path: string; readonly node: number }", "o: Of", "os: readonly Of[]"]) {
+      expect(await of(parameter), parameter).toEqual(texts.map((text, i) => comment(text, 6 + 3 * i)))
+    }
+    expect(await of("n: number", ["path must not be empty", "path is absolute"])).toEqual([comment("path must not be empty", 6), comment("path is absolute", 9)])
     const own = "export function g(lodash: boolean): number { return lodash ? 1 : 0 }"
     expect((await read({ "a.ts": `import type { X } from "lodash"\nexport type Y = X\n/** @requires lodash */\n${own}\n`, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export type X = number\n" })).unread).toEqual({ g: comment("lodash", 3) })
   })
 
   it("is settled by an annotation that says the same, or by any where the comment has only prose, and stays beside another", async () => {
-    for (const [said, read1] of [["n >= 1.", "n>=1"], ["n is positive", "n > 0"], ["", "n > 0"], ["n >= 1.5;", "n >= 1.5"]]) expect(await read(`/** @requires ${said!} */\n//@ requires ${read1!}\n${f}\n`), said).toEqual({ said: [], unread: {} })
-    for (const [said, read1] of [["n >= 2", "n >= 1"], ["n >= 15", "n >= 1.5"], ["n >= 1", "n >= 1 && a >= 1"], ["n >= 1 && a >= 1", "n >= 1"], ["n >= 1 Then prose", "n >= 1"], ["isPositive(n)", "n > 0"], ["a", "n > 0"]]) {
+    for (const [said, read1] of [["n >= 1.", "n>=1"], ["positive numbers", "n > 0"], ["", "n > 0"], ["n >= 1.5;", "n >= 1.5"]]) expect(await read(`/** @requires ${said!} */\n//@ requires ${read1!}\n${f}\n`), said).toEqual({ said: [], unread: {} })
+    for (const [said, read1] of [["n >= 2", "n >= 1"], ["n >= 15", "n >= 1.5"], ["n >= 1", "n >= 1 && a >= 1"], ["n >= 1 && a >= 1", "n >= 1"], ["n >= 1 Then prose", "n >= 1"], ["isPositive(n)", "n > 0"], ["a", "n > 0"],
+      ["n is positive", "n > 0"], ["2 positive numbers", "n > 0"], ["n % 2 = 0", "n > 0"], ["n ∈ [2, 10]", "n > 0"], ["the first ≡ the second", "n > 0"], ["n => 1", "n > 0"], ["a positive number", "n > 0"], ["result is positive", "n > 0"]]) {
       expect(await read(`/** @requires ${said!} */\n//@ requires ${read1!}\n${f}\n`), said).toEqual({ said: [`a.ts:1:5 TSL-E264 advisory @requires ${said!}`], unread: { f: comment(said!, 1) } })
     }
     expect((await read(`// @requires n >= 1\n// a >= 1\n//@ requires n >= 1\n${f}\n`)).unread).toEqual({ f: comment("n >= 1 a >= 1", 1) })
+    // A field of a parameter is no word of prose, wherever its type stands.
+    const field = async (text: string) => (await read({ "b.ts": "export interface Of { readonly size: number }\n", "a.ts": `import type { Of } from "./b"\n/** @requires ${text} */\n//@ requires n > 0\nexport function h(o: Of, n: number): number { return o.size }\n` })).unread
+    expect([await field("a positive size"), await field("a positive extent")]).toEqual([{ h: comment("a positive size", 2) }, {}])
     // An annotation with another tag, or of another function, settles nothing.
     expect((await read(`/** @requires n is positive */\n//@ ensures __result === n + a\n${f}\n//@ requires n > 0\nexport function g(n: number): number { return n }\n`)).unread).toEqual({ f: comment("n is positive", 1) })
     // Of two comments the first is quoted.
@@ -110,9 +131,10 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
 })
 
 describe("what the words of a comment say (T-P6-697)", () => {
-  it("can be a condition with an operator, a call or a name alone, and not in prose, with an arrow", () => {
-    for (const text of ["n > 0", "n<m", "a === b", "a != b", "!done", "a && b", "a || b", "n ≥ 1", "it is so that (!done)", "isOk(n)", "x instanceof Y", "ok", "o.ok", "xs[0].ok"]) expect(isCondition(text), text).toBe(true)
-    for (const text of ["", "a => b", "a -> b", "wow !", "a, b & c", "a positive number"]) expect(isCondition(text), text).toBe(false)
+  it("is prose only without a digit, a sign, a call, a name alone, a parameter and the result", () => {
+    const names = new Set(["n"])
+    for (const text of ["a > b", "a<b", "a === b", "a = b", "a != b", "!done", "a && b", "a || b", "a ≥ b", "a ∈ b", "a ≡ b", "a ⩾ b", "a => b", "a -> b", "it is so that (!done)", "isOk(it)", "x instanceof Y", "ok", "o.ok", "xs[0].ok", "at least 2", "n is positive", "result is positive"]) expect(isProse(text, names), text).toBe(false)
+    for (const text of ["", "wow !", "a, b & c", "a positive number", "no result", "note it"]) expect(isProse(text, names), text).toBe(text !== "no result")
   })
 
   it("is compared token by token", () => {

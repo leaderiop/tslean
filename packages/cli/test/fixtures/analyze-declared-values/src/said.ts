@@ -21,7 +21,7 @@ export function beside(n: number): number { return n }
 //@ requires n >= 1.5
 export function another(n: number): number { return n }
 
-/** @requires n is no NaN */
+/** @requires a positive number */
 //@ requires n > 0
 //@ ensures __result > 1
 export function settled(n: number): number { return n }

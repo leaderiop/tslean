@@ -1,6 +1,6 @@
 /* A contract in the words of a comment, `@requires n >= 1` in JSDoc or behind `//` (T-P6-697). ts-lean reads only `//@`, so it is none of its own; but who wrote it
- * may take it for one, and an input that it forbids shows no fault of the function. So each contract word in a comment counts, wherever it stands, and what
- * does not count is what is known to be no condition. */
+ * may take it for one, and an input that it forbids shows no fault of the function. So each contract word in a comment counts, wherever it stands. What
+ * does not count has a known form from its first character to its last. */
 
 export interface DocumentedContract {
   readonly tag: "requires" | "ensures" | "exact"
@@ -27,11 +27,16 @@ const ANY_TAG = new RegExp(`${NEXT_TAG.source}|@(?:requires?|ensures?|exact)(?![
 
 const OF_FILE = /(?:^|[\s*])@(?:file|fileoverview|module|packageDocumentation)(?![\p{L}\p{N}_$-])/u
 
-/** `a < b`, `!a`, `n ≥ 1`, a call, `instanceof`, and a name alone; an arrow is none. */
-const CONDITION = /(?:^|[^=<>!&|-])(?:[<>]=?|[!=]={1,2}|&&|\|\||[≤≥≠])\s*[^\s=<>&|]|(?:^|[\s(])![\p{L}_$(]|[\p{L}\p{N}_$]\(|\sinstanceof\s|^[\p{L}\p{N}_$.[\]?!]+$/u
+/** A digit, a mathematical sign (`<`, `=`, `≥`, `∈`), `&&`, `!a`, `a != b`, a call, `instanceof`, and a name alone. */
+const NO_PROSE = /[\p{N}\p{Sm}]|&&|!=|(?:^|[\s(])![\p{L}_$(]|[\p{L}\p{N}_$]\(|\sinstanceof\s|^[\p{L}\p{N}_$.[\]?!]+$/u
 
-/** Whether `text` can be a condition. Of any other it is certain that it is prose. */
-export const isCondition = (text: string): boolean => CONDITION.test(text)
+const RESULT = new Set(["result", "__result"])
+
+/** The identifiers in `text`. */
+const wordsOf = (text: string): readonly string[] => text.match(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu) ?? []
+
+/** Whether `text` is prose that says nothing of a value: it has no part of a condition, and no word of it is one of `names` or the result. */
+export const isProse = (text: string, names: ReadonlySet<string>): boolean => !NO_PROSE.test(text) && !wordsOf(text).some((word) => names.has(word) || RESULT.has(word))
 
 /** Whether a comment with a documented contract can be in the text. */
 export const hasContractTag = (text: string): boolean => /@(?:requires?|ensures?|exact)(?![\p{L}\p{N}_$-])/iu.test(text)
@@ -86,19 +91,20 @@ export function isSameCondition(a: string, b: string): boolean {
   return tokensOf(a) === tokensOf(b)
 }
 
-/** Whether `text` names a module, with prose behind it or none: `module:x`, `./x`, `node:fs`, `@scope/name`, or one of `imported`, what the file imports from.
- * Such a word that is a parameter too (`names`) is none. */
+/** Whether `text` is the name of a module and nothing else: `module:x`, `./x`, `node:fs`, `@scope/name`, or one of `imported`, what the file imports from; also as a
+ * link or in backquotes, with a point at the end. What stands behind a name can be a condition in words (`path must not be empty`). An imported word that is
+ * one of `names` too, a parameter or a field of one, is none. */
 export function namesModule(text: string, imported: ReadonlySet<string>, names: ReadonlySet<string>): boolean {
-  const [, name, rest] = /^(?:\{@\w+ )?(\S+?)\}?(?:\s+([^]*))?$/.exec(text) ?? []
-  if (name === undefined || (rest !== undefined && (isCondition(rest) || speaksOf(rest, names)))) return false
-  return /^(?:module:|node:|\.{1,2}\/|@[\p{L}\p{N}_.-]+\/)[^\s]/u.test(name) || (imported.has(name) && !names.has(name))
+  const name = /^(?:\{@\w+ ([^\s{}`]+)\}|`([^\s{}`]+)`|([^\s{}`]+?))\.?$/.exec(text)?.slice(1).find((one) => one !== undefined)
+  if (name === undefined) return false
+  return /^(?:module:|node:|\.{1,2}\/|@[\p{L}\p{N}_.-]+\/)[\p{L}\p{N}_./@:#~-]+$/u.test(name) || (imported.has(name) && !names.has(name))
 }
 
-/** Whether `text` says which version of something is needed: `node >= 18`, `typescript ^5.2`. */
-export const isVersion = (text: string, names: ReadonlySet<string>): boolean =>
-  /^[\p{L}_$][\p{L}\p{N}_$.@/-]*\s*(?:[<>]=?|={1,3}|[\^~]|\s)\s*v?\d[\p{L}\p{N}.+-]*$/u.test(text) && !speaksOf(text, names)
+/** What has a version of its own that a comment asks for. */
+const TOOLS: ReadonlySet<string> = new Set(["node", "nodejs", "node.js", "npm", "pnpm", "yarn", "bun", "deno", "typescript", "tsc", "ecmascript"])
 
-/** Whether `text` has one of `names`, the parameters of a function, as a word. */
-function speaksOf(text: string, names: ReadonlySet<string>): boolean {
-  return (text.match(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu) ?? []).some((word) => names.has(word))
+/** Whether `text` says which version of something is needed, of a tool or of what the file imports from: `node >= 18`, `typescript ^5.2`. */
+export function isVersion(text: string, imported: ReadonlySet<string>, names: ReadonlySet<string>): boolean {
+  const word = /^([\p{L}_$@][\p{L}\p{N}_$.@/-]*)\s*(?:[<>]=?|={1,3}|[≥≤^~])\s*v?\d[\p{L}\p{N}.+-]*$/u.exec(text)?.[1]
+  return word !== undefined && !names.has(word) && (TOOLS.has(word.toLowerCase()) || imported.has(word))
 }

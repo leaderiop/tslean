@@ -172,8 +172,10 @@ are no contracts for `ts-lean`: one begins with `//@`. `extract` and `analyze` n
 its place (`TSL-E264`), and `verify` counts them and gives the first five places. No command
 fails for it, since it can be a remark. `analyze` confirms no counterexample of a function
 whose comment has a `@requires`, also in prose (`@requires a positive number`), because the input can be
-one that you do not allow; the row quotes the comment. `@requires module:x`, the tag of JSDoc,
-and other names of modules are not taken for contracts, and a comment in prose counts no more once the function has a `//@ requires`.
+one that you do not allow; the row quotes the comment. The name of a module and nothing else
+(`@requires module:x`, the tag of JSDoc) is not taken for a contract. Once the function has a
+`//@ requires`, a comment that says the same counts no more, and neither does prose without a
+number, a sign or the name of a parameter.
 
 **A run without a result (`extract`, `verify`, `analyze`).** The front end asks a
 TypeScript process of its own. When that process is ended from outside, runs out of
