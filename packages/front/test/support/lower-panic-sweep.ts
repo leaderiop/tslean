@@ -686,9 +686,9 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
-  "library-signature": ["typeAt", "propertyNamed", "baseConstraint", "symbolAt", "resolveAll"],
+  "library-signature": ["typeAt", "propertyNamed", "baseConstraint", "libraryTypeName", "stringLiteralText", "symbolAt", "resolveAll"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
-  "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "indexInfos", "tupleElements", "libraryTypeName", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType", "nonNullable", "typeSymbol"],
+  "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "indexInfos", "tupleElements", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType", "nonNullable", "typeSymbol"],
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
 }
