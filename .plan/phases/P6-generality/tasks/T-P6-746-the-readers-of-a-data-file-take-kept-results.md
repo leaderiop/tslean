@@ -3,7 +3,7 @@ id: T-P6-746
 title: "The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T22:41Z
 size: S
@@ -50,3 +50,66 @@ The gate of round 3 (2026-12-30, 23:11:26): `data-readers` ran 62 files in 523 s
 - [ ] Why a record of `verify-shipped-build.test.ts` did not count for "the machine changed"
 - [ ] The clock and the processor time of one real gate beside the calculated gain. Less than half of it: it does not land
 - [ ] `pnpm check` exits 0
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T23:12Z · obj-O3 · claimed → review
+- Did: `runOnce` in `scripts/lib/gate-rules.mjs`: the three checks for readers leave out a test file that another check of the gate runs whole (`runsWhole`), and `scripts/gate.mjs` says how many went to which check. Only a check with `reads: CODE` may take one. What stays runs through `scripts/test-record.mjs run`, and `scripts/check-gate-readers.mjs` counts that command. Nothing that is in every key changed.
+- Acceptance, on 4c95e98bd: `gate.mjs --only static-steps` exit 0; `--only source-readers` exit 0; `check-gate-readers.mjs --any --since 0` exit 0, 1,230 of 1,231 test files have a record that counts. The reviewer ran the nine gate test files (261 rows) on a22e5c726, and gate-table and source-rows-guard (111 rows) on 4c95e98bd. My own run of fifteen test files is not finished, and `pnpm check` was not run.
+- Tree: d3f91f0d76e754878fd587b2a97f68db62d46c8f; base 19bf5a438 (`tsl/P-733`)
+- Baseline-only: no
+- Probes: none planted; that needs the user's word. On the rules of the first commit the row over all data files is red with 32 cases.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the round of 2026-12-30, 23:11 (f6ccefdb6 to 7978228f9), replayed with the new rules: `data-readers` keeps 3 of 62 files; `document-readers` 0 of 2; `support-readers` 0 of 1.
+- **The reviewer's find, repaired:** in the first commit `spec-readers` could take a file. It reads no fixtures, so it stays green when one changes, and `ownership-corpus` or `construct-coverage` would then have run nowhere.
+- **`verify-shipped-build`, "the machine changed":** nothing had. Its run of 22:15 had no key, because `ls -l` in `packages/cli/src/lean/build-lock.ts` asks the user database for the names of the owners. The log then compared with a run by hand that had another time zone. Both are repaired in T-P6-737.
+- Open: the clock of a real gate. Calculated for that round: about 2,000 s of 7,806 s of processor time and at least 95 s of clock. obj-O3 measures the first gate after the landing. Less than half of it does not stay.
+- Next: a new check that runs single test files because of a changed file belongs into `READERS`.
+
+The files outside `packages/cli` that the three checks had in that round:
+
+| File | Runs in | A key |
+|---|---|---|
+| `features/ts_lean_drt.steps.test.ts` | stays in the check | yes |
+| `packages/drt/test/arbitrary.test.ts` | drt-suite | yes |
+| `packages/drt/test/related-values.test.ts` | drt-suite | yes |
+| `packages/front/test/effect-adapter-golden.test.ts` | front-suite | yes |
+| `packages/front/test/externals-from-lowered-calls.test.ts` | front-suite | yes |
+| `packages/front/test/externals-params.test.ts` | front-suite | yes |
+| `packages/front/test/externals-register.test.ts` | front-suite | yes |
+| `packages/front/test/port-operation-contract.test.ts` | front-suite | yes |
+| `packages/front/test/type-order.test.ts` | front-suite | yes |
+| `packages/smt/test/names.test.ts` | stays in the check | yes |
+| `packages/translate/test/a-defect-refuses-one-declaration.test.ts` | translate-suite | yes |
+| `packages/translate/test/effect-data-channel.test.ts` | translate-suite | yes |
+| `packages/translate/test/effect-oracle.test.ts` | translate-suite | yes |
+| `packages/translate/test/eq-audit.test.ts` | translate-suite | yes |
+| `packages/translate/test/lean-names.test.ts` | translate-suite | yes |
+| `packages/translate/test/name-capture.test.ts` | translate-suite | yes |
+| `packages/translate/test/one-lean-type.test.ts` | translate-suite | yes |
+| `packages/translate/test/operations.test.ts` | translate-suite | yes |
+| `packages/translate/test/oracle.test.ts` | translate-suite | yes |
+| `packages/translate/test/oracle-parity-end-to-end.test.ts` | translate-suite | yes |
+| `packages/translate/test/program.test.ts` | translate-suite | yes |
+| `packages/translate/test/recursive.test.ts` | translate-suite | yes |
+| `packages/translate/test/sourcemap.test.ts` | translate-suite | yes |
+| `packages/translate/test/translation.test.ts` | translate-suite | yes |
+| `packages/translate/test/typed-walks.test.ts` | translate-suite | yes |
+| `packages/translate/test/unknown-questions.test.ts` | translate-suite | yes |
+| `packages/tsir/test/builtins-ref.test.ts` | tsir-suite | yes |
+| `packages/tsir/test/flows.test.ts` | tsir-suite | yes |
+| `packages/tsir/test/form-migration.test.ts` | tsir-suite | yes |
+| `packages/tsir/test/rest-migration.test.ts` | tsir-suite | yes |
+| `packages/tsir/test/version.test.ts` | tsir-suite | yes |
+| `tests/drt-mutation-fresh.test.ts` | script-tests | yes |
+| `tests/drt-mutation-key.test.ts` | script-tests | yes |
+| `tests/drt-mutation-survivors.test.ts` | script-tests | yes |
+| `tests/id-grammar-callers.test.ts` | script-tests | yes |
+| `tests/pipe-12-lean-scripts.test.ts` | script-tests | no: asks how full a disk is; lists the processes of the machine; reads how busy the machine is |
+| `tests/drt-ceilings.test.ts` | stays in the check | yes |
+| `packages/tsir/test/value.test.ts` | tsir-suite | yes |
+| `tests/random-numbers.test.ts` | script-tests | yes |
+| `tests/census-against-node.test.ts` | script-tests | yes |
+| `tests/census-generality.test.ts` | script-tests | no: asks git about this repository |
