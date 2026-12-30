@@ -3,7 +3,7 @@ id: T-P6-709
 title: "All runs that stand back are in one slice, so that ten of them weigh as much as one"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T15:38Z
 size: S
@@ -63,8 +63,23 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 5. **Added by the coordinator, 2026-12-30.** One folder of a killed run that could not be removed (EACCES, a read-only folder inside) made all suites of place 2's gate of 16:14 to 16:40 run without records: `startReuse` cleared up in the same `try` that makes the keys. Clearing up is never a reason to run without keys, a read-only folder is removed too, and the gate says `NO REUSE <check>: <reason>` in its own lines.
 
 ## Acceptance criteria
-- [ ] Rows: a leftover with a read-only folder inside goes; one that cannot be removed is named, stays, and the records are used; the gate's own line.
-- [ ] A row: two runs that stand back are in the one slice, which has the weight 5, and one that a landing waits for is not.
-- [ ] A row: the queue counts the slice as one group that yields.
-- [ ] Cores of the low runs while a gate wants more than there are, before and after, with the real scripts.
-- [ ] A row for the memory limit of `test-record.mjs` by hand.
+- [x] Rows: a leftover with a read-only folder inside goes; one that cannot be removed is named, stays, and the records are used; the gate's own line.
+- [x] A row: two runs that stand back are in the one slice, which has the weight 5, and one that a landing waits for is not.
+- [x] A row: the queue counts the slice as one group that yields.
+- [x] Cores of the low runs while a gate wants more than there are, before and after, with the real scripts.
+- [x] A row for the memory limit of `test-record.mjs` by hand.
+
+## Handoff log
+### 2026-12-30T16:25Z · obj-O7-rev-421 · claimed → review
+- **Did, the slice:** every run that stands back is in `app-tsllow.slice`, weight 5 for all of them together (`LOW_SLICE`, `lowSlice`, `lowProperties` in `scripts/lib/memory-scope.mjs`). Without systemd nothing changes.
+- **Did, the limit:** `node scripts/test-record.mjs run|measure|prove` by hand has a memory limit.
+- **Did, the reuse:** clearing up after killed runs is outside the `try` that makes the keys. Read-only folders are opened first; what cannot be removed is named and stays. The gate ends a suite without keys with `gate: NO REUSE <check>: <reason>`. The new row is red with the old `scripts/lib/test-reuse.mjs`, with the EACCES line of place 2.
+- **Measured, a made-up gate that wants more than there is** (16 threads of weight 100 on 8 cores, ten low runs with the real `scripts/low.mjs`, two rounds): before, the gate had 4.5 and 3.8 cores and the low runs 3.3 and 3.4; after, 7.2 and 6.3 against 0.5 and 0.7.
+- **Measured beside a real gate:** no visible difference at 16:34 to 16:36, when at most 1.3 threads of the gate waited for a core. It is not shown that the slice makes a real landing faster.
+- **A cap on the slice is not proposed.** The same work in 8 windows each beside a real gate at 16:53: 583 ms of processor time without a cap, 588 at 400 %, 573 at 100 %. The slice had 2 cores then, since most low runs were not in it yet. To be measured again when they are.
+- **The check of main keeps its weight.** It had 0.7 cores in the one window looked at; that a lower weight helps is not shown.
+- **Not measured:** whether fewer suites of our own at once make a gate shorter.
+- **Checks before the last rebase** (7226014cb): `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` 0; 22 test files that name a changed script, 1,196 rows; `memory-scope` and `gate` below a gate process, 108 rows. The rebase onto d89386c0d changed no commit but one handoff of T-P6-706 (range-diff).
+- **Deliberate mistakes: none.** This code puts processes into scopes, beside the code that ends them, and there the rule is: none before the owner's yes. The reviewer reads the rows instead.
+- **Left over:** `pruneRuns` in `scripts/lib/test-record.mjs` has no caller but its row. That file is a part of every record key, so it goes with the next change that ends the records.
+- **Contains T-P6-706,** approved as 17d42377a and not on main yet; the two land together or 706 first.
