@@ -40,7 +40,7 @@ describe("the run", { timeout: 600_000 }, () => {
   it("gives each program the errors of its own", async () => {
     const program = (name: string, text: string) => ({ name, askers: [name], text: `import TsLean\n${text}\n` })
     const results = await compiled([program("a", "def a : Nat := 1"), program("b", `def b : Nat := "x"`), program("c", "def c : Nat := 2")], 2)
-    expect(results.map(({ name, errors }) => [name, errors.length])).toEqual([["a", 0], ["b", 1], ["c", 0]])
+    expect(results.map(({ name, errors }: { readonly name: string; readonly errors: readonly string[] }) => [name, errors.length])).toEqual([["a", 0], ["b", 1], ["c", 0]])
     expect(results[1]?.errors[0]).toMatch(/^Type mismatch/)
   })
 
