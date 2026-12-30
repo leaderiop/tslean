@@ -43,7 +43,7 @@ const SCRATCH = ".reports/tmp"
 const SCRATCH_CHANGED = `${SCRATCH} changed while it ran`
 
 /** What says how the packages, Lean and the worktree are set up. */
-const SETUP = ["tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
+const SETUP = ["tests/known-failures.json", ".gitignore", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", "packages/tsconfig.json", "packages/*/package.json", "lean-toolchain", "lakefile.toml", "lake-manifest.json"]
 /** The commands that these tests start, and what they or their libraries load by its path (T-P6-622). What each imports is on the list with it: `declaredList` follows that. */
 const TOOLS = [
   "scripts/run-check.mjs", "scripts/heavy.mjs", "scripts/test-record.mjs",
