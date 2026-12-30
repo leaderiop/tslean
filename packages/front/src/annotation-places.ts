@@ -56,11 +56,8 @@ const named = (what: string, name: string | undefined): string => (name === unde
 
 const isFunction = (node: Node | undefined): boolean => node !== undefined && FUNCTIONS.has(node.kind)
 
-/** Whether `node` declares one name, and its value is a function that is written there. */
-const holdsFunction = (node: Node): boolean => {
-  const variables = node.kind === SyntaxKind.VariableStatement ? variablesOf(node) : [node]
-  return variables.length === 1 && isFunction((variables[0] as unknown as { readonly initializer?: Node }).initializer)
-}
+/** Whether the value of `node`, a variable, a field or a member of an object literal, is a function that is written there. */
+const holdsFunction = (node: Node | undefined): boolean => isFunction((node as unknown as { readonly initializer?: Node } | undefined)?.initializer)
 
 const rangeOf = (file: SourceFile, node: Node, last: Node = node): Range => ({ start: node.getStart(file), end: last.end })
 
@@ -107,7 +104,7 @@ export function placeBelow(file: SourceFile, end: number): AnnotationPlace {
   }
   if (node.kind === SyntaxKind.VariableStatement) {
     const name = nameOf(variablesOf(node)[0]!)
-    return place(name, named("the variable", name), holdsFunction(node) ? own : undefined)
+    return place(name, named("the variable", name), holdsFunction(variablesOf(node)[0]) ? own : undefined)
   }
   const member = MEMBERS.get(node.kind)
   if (member !== undefined && CLASSES.has(holder.kind)) {
