@@ -12,6 +12,7 @@ depends_on: [T-P6-668]
 human_gate: null
 touches:
   - "tests/gate.test.ts"
+  - "tests/gate-readers.test.ts"
 kpis: []
 adrs: []
 evidence: []
