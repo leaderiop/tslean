@@ -2,7 +2,6 @@ import type { SourceOperation } from "./operations.ts"
 import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, joinedOver, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
-import { undefinedAt } from "./convert.ts"
 import { emitStmts } from "./stmt.ts"
 import { emitExpr } from "./expr.ts"
 import { paren } from "./leandoc.ts"
@@ -25,6 +24,7 @@ import { EMITTERS } from "./emitters.ts"
 import { tyOf } from "./emission.ts"
 import { completesNormally, unreachableEnd } from "./block-end.ts"
 import { refuseVoidReads } from "./void-values.ts"
+import { undefinedAt } from "./types.ts"
 
 export { ELABORATION_BUDGET, LADDER_COMPILE_BUDGET, elaboration, elaborationDepth, flatLadderCost, flatLadderFits } from "./elaboration.ts"
 
@@ -160,7 +160,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     const closing = (): readonly string[] => {
       if (backward === null) return unreachableEnd(fn.body, fn.result)
       if (!completesNormally(fn.body)) return []
-      const nothing = undefinedAt(fn.result, scope)
+      const nothing = undefinedAt(fn.result, scope.program.facts.types)
       return [nothing === undefined ? "TsLean.failModel TsLean.ModelError.unsupported" : `pure (${nothing}, ${postTerm(backward, scope)})`]
     }
     if (fn.body.length === 0 && backward === null && (fn.result.k === "undef" || fn.result.k === "void")) {

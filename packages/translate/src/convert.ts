@@ -700,16 +700,6 @@ function describe(type: TsirType, scope: DeclarationScope, inside = false): stri
   }
 }
 
-/** The Lean value of `undefined` at a type, or nothing when the type has none: a number, and `null` or `T | null`, whose `()` and `none`
- * are `null`. It is the value of a local that nothing has written yet, of a `return` without a value, of the end of a body and of an
- * argument that a call leaves out (T-P6-732). */
-export function undefinedAt(type: TsirType, scope: DeclarationScope): string | undefined {
-  const at = unaliased(type, scope.program.facts.types)
-  if (at.k === "option") return { undef: "none", null: undefined, both: "TsLean.Nilable.undef" }[at.none]
-  if (isUnknownType(at)) return "TsLean.Unknown.undef"
-  return at.k === "undef" || at.k === "void" ? "()" : undefined
-}
-
 /** The conversion of a value of type `from` that lands at `to` (a flow site), or the refusal naming the site's rule
  * and path when there is none. Invariant: a `term` whose `absent` is non-empty exists only where front
  * `missingOnWidening(from, to)` reports the same first path. */

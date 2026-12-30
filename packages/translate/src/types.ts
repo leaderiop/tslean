@@ -196,6 +196,16 @@ export function isNilType(type: TsirType): boolean {
   return type.k === "undef" || type.k === "null"
 }
 
+/** The Lean value of `undefined` at a type, or nothing when the type has none: a number, and `null` or `T | null`, whose `()` and `none`
+ * are `null`. It is the value of a local that nothing has written yet, of a `return` without a value, of the end of a body and of an
+ * argument that a call leaves out (T-P6-732). */
+export function undefinedAt(type: TsirType, decls: TypeDecls): string | undefined {
+  const at = unaliased(type, decls)
+  if (at.k === "option") return { undef: "none", null: undefined, both: "TsLean.Nilable.undef" }[at.none]
+  if (isUnknownType(at)) return "TsLean.Unknown.undef"
+  return at.k === "undef" || at.k === "void" ? "()" : undefined
+}
+
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
 export function tupleOfType(type: TsirType, decls: TypeDecls): Extract<TsirType, { readonly k: "tuple" }> | undefined {
   const resolved = unaliased(type, decls)

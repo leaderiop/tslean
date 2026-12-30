@@ -7,8 +7,8 @@ import { CodecRefused, codecView, leanEncoder, noCodecReason, thrownRefusal } fr
 import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
-import { isNilType, isOptionType, isUnitType } from "./types.ts"
-import { declaredIndexKeepsOption, keptIndexConversion, siteOf, undefinedAt } from "./convert.ts"
+import { isNilType, isOptionType, isUnitType, undefinedAt } from "./types.ts"
+import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
 import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
@@ -968,7 +968,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // A local a backward call writes back to is `let mut` whatever its JavaScript binding is (`ctx.writtenBack`).
       const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
-        const unwritten = undefinedAt(stmt.type, ctx)
+        const unwritten = undefinedAt(stmt.type, ctx.program.facts.types)
         if (unwritten === undefined) {
           // TypeScript's definite-assignment check (strict) does not see a read inside a closure, so the translator
           // proves it itself: a placeholder only where every path writes the local before any read (T-P2-36).
@@ -1054,7 +1054,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
         return { k: "ret", value: pair, arg: pair }
       }
       if (stmt.value === null) {
-        const nothing = undefinedAt(ctx.resultType, ctx) ?? refuse("TSL-E512", "a `return` without a value gives `undefined`, and the result type has no `undefined`")
+        const nothing = undefinedAt(ctx.resultType, ctx.program.facts.types) ?? refuse("TSL-E512", "a `return` without a value gives `undefined`, and the result type has no `undefined`")
         return jumpLines(completes(nothing, nothing), flow)
       }
       const e = emitExpr(stmt.value, ctx)

@@ -1,7 +1,7 @@
 import type { Place, TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { backwardCallee, postTerm, writeBacksOf } from "../backward-mode.ts"
-import { NARROW_FAIL, undefinedAt } from "../convert.ts"
+import { NARROW_FAIL } from "../convert.ts"
 import { isEffectScope } from "../effect-types.ts"
 import { effectCallLift } from "../effect.ts"
 import { arg, bindMonadic, declsOf } from "../emission.ts"
@@ -17,6 +17,7 @@ import { bothOption, localType, presentType } from "./declared-types.ts"
 import { holdsCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
 import { refuseKind } from "./type-relations.ts"
+import { undefinedAt } from "../types.ts"
 
 /** The call of a function of the program, or of a function value. */
 export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): Emission {
@@ -118,7 +119,7 @@ function omittedArguments(callee: string, given: number, ctx: DeclarationScope):
   const types = declResolver(declsOf(ctx))
   return params.slice(given).map((type, k) => {
     if (types.resolve(type).k === "void") return "TsLean.JsVoid.dropped"
-    return undefinedAt(type, ctx) ?? refuse("TSL-E500", `the call of ${inSource([callee])} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
+    return undefinedAt(type, ctx.program.facts.types) ?? refuse("TSL-E500", `the call of ${inSource([callee])} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
   })
 }
 
