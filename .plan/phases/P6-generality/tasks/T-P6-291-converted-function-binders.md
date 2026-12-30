@@ -11,12 +11,22 @@ priority: normal
 depends_on: [T-P6-270]
 human_gate: null
 touches:
-  - "packages/translate/test/recorded/**"
-  - "vitest.config.ts"
   - "packages/translate/src/convert.ts"
+  - "packages/translate/src/library-args.ts"
+  - "packages/translate/src/expr/arguments.ts"
+  - "packages/translate/src/expr/ext-call.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/expr/rebinding.ts"
   - "packages/translate/test/converted-function-binders.test.ts"
   - "packages/translate/test/fixtures/converted-function-binders/**"
+  - "packages/translate/test/convert.test.ts"
+  - "packages/translate/test/rest-params.test.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
+  - "packages/translate/test/flow-conversions.test.ts"
+  - "packages/translate/test/mutation-expr-s02.test.ts"
+  - "packages/translate/test/recorded/**"
   - "fixtures/README.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -71,3 +81,6 @@ and Lean stops with `Failed to infer type of binder p_1`. The conversion (`conve
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T13:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- T-P6-291 and T-P6-698 are one change on one branch, `tsl/T-P6-291`. `fs.push(f)` with a function of fewer parameters passed Lean only because the untyped binder of `[f]` let Lean give the whole list the type `Unit → …`; with the binder's type, the missing conversion of T-P6-698 fails that program (`dropping`, a row of T-P6-270). Both have the same `touches`: `library-args.ts` and the calls of `emitArgs` for T-P6-698, and five tests that state the text of an adapted function.
