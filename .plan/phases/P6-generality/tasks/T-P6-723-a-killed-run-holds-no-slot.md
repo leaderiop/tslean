@@ -52,6 +52,8 @@ touches:
   - "tests/heavy-killed.test.ts"
   - "scripts/check-steps/51-lake-tslean-tests.mjs"
   - "scripts/lib/gate-rules.mjs"
+  - "spec/scripts/extraction-dashboard.ts"
+  - "spec/scripts/verification-report.ts"
 kpis: []
 adrs: []
 evidence: []
