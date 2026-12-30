@@ -14,11 +14,14 @@ touches:
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/deep-flow-relations.test.ts"
   - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/fixtures/call-flows/input.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-663.md"
   - "packages/front/test/deep-types-cost.test.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-663
 ---
 
 # T-P6-663 — The relation of an argument to a parameter type, in depth
