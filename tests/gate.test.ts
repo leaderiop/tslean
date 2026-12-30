@@ -57,6 +57,16 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     for (const name of ["a", "b", "shared"]) expect(lines.indexOf("start late")).toBeLessThan(lines.indexOf(`end ${name}`))
   })
 
+  it("says in its own lines that a suite reused nothing and left no record, green or red (T-P6-709)", () => {
+    const { dir, work, gate, commit } = world({ "a/x": "1", "b/x": "1" })
+    writeFileSync(path.join(dir, "no-reuse-a"), "")
+    expect(gate().out.match(/^gate: NO REUSE.*$/gm)).toEqual(["gate: NO REUSE a: no key can be made: why"])
+    writeFileSync(path.join(dir, "red-b"), "")
+    writeFileSync(path.join(dir, "no-reuse-b"), "")
+    commit(work, { "b/x": "2" })
+    expect(gate().out.match(/^gate: NO REUSE.*$/gm)).toEqual(["gate: NO REUSE b: no key can be made: why"])
+  })
+
   it("runs what judges the records of the others after all of them, and not when one is red (T-P6-494)", () => {
     const { dir, gate, ran } = world({ "a/x": "1", "last/x": "1" })
     writeFileSync(path.join(dir, "red-a"), "")

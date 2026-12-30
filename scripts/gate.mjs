@@ -189,6 +189,9 @@ function runCommand([program, ...args], log) {
 /** Did a command that ended with `code` have no room for temporary files? What is red in a full folder says nothing about the code. */
 const hadNoRoom = (code) => code === NO_ROOM || (code !== 0 && noRoomHere() !== null)
 
+/** The line of a suite that took no result from a record and left none (T-P6-709): scripts/lib/test-reuse.mjs writes it. A check that asks for that itself is no news. */
+const NOTHING_REUSED = /^test-reuse: every test file runs in vitest: (.*)$/m
+
 /** Has what the check reads changed since `tree`, by a commit or an edit? A result is about the tree it began with, and is none then. */
 function movedSince(check, tree) {
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
@@ -229,6 +232,8 @@ async function runCheck({ name, check, commands }) {
   else writeRecord(name, { ...record, ok, ms: Date.now() - started, processor })
   const verdict = moved ? "NO RESULT, the worktree changed while it ran" : full ? "NO RESULT, the folder of temporary files is full" : ok ? "green" : "RED"
   say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${ok ? "" : `  ${fileOf(name, "log")}`}`)
+  const alone = commands.some((command) => command.includes("TSL_TEST_FRESH=1") || command.includes("--fresh")) ? undefined : NOTHING_REUSED.exec(readFileSync(fileOf(name, "log"), "utf8"))?.[1]
+  if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }
