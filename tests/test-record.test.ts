@@ -1733,15 +1733,16 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
 
   it("the shared part: a variable of the list counts, and no other, nor a folder of the PATH that has no program; it says what differs (T-P6-737)", () => {
     install()
-    const of = (extra: Record<string, string | undefined>) => sharedPart(root, { ...environment(), TSL_HEAVY_TOKEN: "1", ...extra })
+    const now: Record<string, string | undefined> = environment()
+    const of = (extra: Record<string, string | undefined>) => sharedPart(root, { ...now, TSL_HEAVY_TOKEN: "1", ...extra })
     const base = of({})
-    for (const extra of [{ TSL_HEAVY_TOKEN: "2" }, { TSL_HEAVY_TOKEN: undefined }, { TMPDIR: "/elsewhere" }, { CLAUDE_SESSION: "x", SHLVL: "9" }, { TSL_CHECK_PROFILE: undefined }, { TSL_VITEST_WORKERS: "3" }, { npm_config_y: "1" }, { MERGE: "--merge" }, { PATH: `${path.join(dir, "elsewhere")}:${environment().PATH}` }]) expect(of(extra), JSON.stringify(extra)).toBe(base)
+    for (const extra of [{ TSL_HEAVY_TOKEN: "2" }, { TSL_HEAVY_TOKEN: undefined }, { TMPDIR: "/elsewhere" }, { CLAUDE_SESSION: "x", SHLVL: "9" }, { TSL_CHECK_PROFILE: undefined }, { TSL_VITEST_WORKERS: "3" }, { npm_config_y: "1" }, { MERGE: "--merge" }, { PATH: `${path.join(dir, "elsewhere")}:${now["PATH"]}` }]) expect(of(extra), JSON.stringify(extra)).toBe(base)
     // The folder of the session's guard: its name does not count, and all that is in it does once it holds a program (T-P6-737).
     const guard = (id: string, files: Record<string, string> = {}) => {
       const at = path.join(dir, ".claude/rm-guard", id)
       mkdirSync(path.join(at, "direct"), { recursive: true })
       for (const [name, text] of Object.entries(files)) writeFileSync(path.join(at, name), text, { mode: name === "rm" ? 0o755 : 0o644 })
-      return of({ PATH: `${at}:${environment().PATH}` })
+      return of({ PATH: `${at}:${now["PATH"]}` })
     }
     const guarded = guard("1f")
     expect(guard("2e")).toBe(guarded)
