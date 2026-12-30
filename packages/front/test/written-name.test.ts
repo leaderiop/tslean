@@ -96,8 +96,6 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "in a function of an object": row("1", `${G}export const o = { m(): void { ${W} } }${F}g()`),
   "in a function of a function": row("1", `${G}export const o = () => (): void => { ${W} }${F}g()`),
   "in the function itself": row("1", `function g(): number { ${W}\nreturn 1 }${F}g()`),
-  // More than needed: the text only reads. It names something, so the functions and classes of the whole file are refused (T-P6-721 narrows it).
-  "by the text of `eval` that is one name": row("1", `${G}export function w(n: number): number { return eval("n") as number }${F}g()`),
   "in another file": row("1", `import { g } from "./lib.ts"${F}g()`, { ...LIB, "b.ts": `import { g } from "./lib.ts"\n${W}` }),
   "in another file, by another name": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import { v as q } from "./lib.ts"\nq = 2\nq = 3' }),
   "in another file, through a re-export": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "c.ts": 'export { v as r } from "./lib.ts"', "b.ts": 'import { r } from "./c.ts"\nr = 2' }),
@@ -111,6 +109,12 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "by the text of `eval`": row("2", `${G}eval("g = () => 2")${F}g()`),
   "of a class, by the text of `eval`": row("2", `class K { static m(): number { return 1 } }\n;(eval as any)("K = class { static m() { return 2 } }")${F}K.m()`),
   "by the text of a second `eval`": row("2", `${G}eval(String(1))\neval("g = () => 2")${F}g()`),
+  "by the text of `eval` that counts": row("TypeError", `${G}export const w = (): void => { eval("g++") }${F}g()`),
+  "by the text of `eval` that counts down": row("TypeError", `${G}export const w = (): void => { eval("--g") }${F}g()`),
+  "by the text of `eval` that deletes": row("1", `${G}export const w = (): void => { eval("delete g") }${F}g()`),
+  "by the text of `eval` in the head of a loop": row("2", `${G}const h = (): number => 2\nexport const w = (): void => { eval("for (g of [h]) 0") }${F}g()`),
+  "by a text of `eval` that is no literal": row("2", `${G}const e: string = "g = () => 2"\nexport const w = (): void => { eval(e) }${F}g()`),
+  "by a text of `eval` with a second argument": row("2", `${G}export const w = (): void => { (eval as any)("g = () => 2", 0) }${F}g()`),
   "by the text of `eval` in a function": row("2", `${G}export const w = (): void => { eval("g = () => 2") }${F}g()`),
 }
 /** A name that the function itself declares: the refusal is at its declaration. */
@@ -129,6 +133,11 @@ const EXTRACTED: Readonly<Record<string, Row>> = {
   "a `const` beside `eval`": row("1", `const g: number = 1\nexport const w = (): void => { eval("g = 2") }${F}g`),
   "a method with the name `eval`": row("1", `${G}export const w = (h: { eval(s: string): void }): void => { h.eval("g = 2") }${F}g()`),
   "`eval` of a text that writes nothing": row("1", `${G}export const w = (): unknown => eval("1 + 1")${F}g()`),
+  // T-P6-721: a text that only reads.
+  "`eval` of a parameter": row("1", `${G}export function w(n: number): number { return eval("n") as number }${F}g()`),
+  "`eval` of a text with members, operators and a second statement": row("1", `${G}export const w = (o: { readonly n: number }, l: readonly number[]): unknown => (eval as any)("o.n + l[0] / 2 - -1; typeof g")${F}g()`),
+  "`eval` of a template": row("1", `${G}export const w = (n: number): unknown => eval(\`n > 1 ? "a" : 'b'\`)${F}g()`),
+  "`eval` of the function itself": row("1", `${G}export const w = (): unknown => eval("g")${F}g()`),
   "`eval` by another name": row("1", `${G}export const w = (): void => { (0, eval)("1") }${F}g()`),
   // An ES module throws at a write through its object.
   "a write through the object of the module": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import * as L from "./lib.ts"\nL.v = 2' }),

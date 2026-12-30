@@ -66,25 +66,34 @@ export function isWritten(node: Node): boolean {
 }
 
 /** `eval(…)`, also in parentheses or with a cast: the code runs where the call stands. By another name (`(0, eval)(…)`) it sees no name of the file. The
- * word itself decides (ECMA-262 §13.3.6.1), and strict code can give it to nothing else. Not one whose code writes nothing. */
+ * word itself decides (ECMA-262 §13.3.6.1), and strict code can give it to nothing else. Not one whose code only reads. */
 function isEval(node: Node): boolean {
   if (node.kind !== SyntaxKind.CallExpression) return false
   const callee = strip(viewOf(node).expression!)
   const { text } = viewOf(callee)
-  return callee.kind === SyntaxKind.Identifier && text === "eval" && !inertEvalCall(callee)
+  return callee.kind === SyntaxKind.Identifier && text === "eval" && CAN_WRITE.test(evalText(callee) ?? "=")
+}
+
+/** What a text needs to write a name: an assignment, `++`, `--`, `delete`, or a parenthesis, for the head of a loop and a call. Through what it only reads
+ * (`eval("module")`) something can be written afterwards: that is no write to a name, and the state of the module judges it (`inertEvalCall`). */
+const CAN_WRITE = /[=(]|\+\+|--|\bdelete\b/
+
+/** The code of `callee("…")`, a literal in printable ASCII; `undefined` for any other. */
+function evalText(callee: Node): string | undefined {
+  const at = outermost(callee)
+  const call = at.parent
+  const args = call?.kind === SyntaxKind.CallExpression && same(viewOf(call).expression!, at) ? viewOf(call).arguments! : []
+  const code = args.length === 1 ? args[0]! : undefined
+  if (code?.kind !== SyntaxKind.StringLiteral && code?.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
+  const { text } = viewOf(code)
+  return text !== undefined && /^[\x20-\x7e]*$/.test(text) ? text : undefined
 }
 
 /** `eval("…")` whose literal code has no call, no block, no template and names nothing: what it only reads it still hands out, an object of the
  * program, `module` or `require` (T-P6-609). An escape could spell a name, so a text that has one is not judged. */
 export function inertEvalCall(callee: Node): boolean {
-  const call = callee.parent
-  if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same(viewOf(call).expression!, callee)) return false
-  const args = viewOf(call).arguments!
-  if (args.length !== 1) return false
-  const code = args[0] as Node
-  if (code.kind !== SyntaxKind.StringLiteral && code.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return false
-  const text = viewOf(code).text ?? "="
-  return /^[\x20-\x7e]*$/.test(text) && !/[\\/=()[\]`{};$#]/.test(text) && !/\b(?!(?:true|false|null|typeof|void)\b)[A-Za-z_]/.test(text.replace(/"[^"]*"|'[^']*'/g, "0"))
+  const text = outermost(callee) === callee ? evalText(callee) : undefined
+  return text !== undefined && !/[\\/=()[\]`{};$#]/.test(text) && !/\b(?!(?:true|false|null|typeof|void)\b)[A-Za-z_]/.test(text.replace(/"[^"]*"|'[^']*'/g, "0"))
 }
 
 /** Where the program writes the name of `declaration`, which the source declares as constant; in words. */
