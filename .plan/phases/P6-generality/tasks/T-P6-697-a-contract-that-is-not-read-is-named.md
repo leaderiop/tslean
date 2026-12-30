@@ -3,7 +3,7 @@ id: T-P6-697
 title: "A contract that ts-lean does not read is named in the report, wherever it stands"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T14:22Z
 size: M
@@ -137,3 +137,15 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 - Deviations: 4cd96b3be, by the coordinator's word: `reliance-id-collision.test.ts` gives its project a `package.json`. It had 11 red rows on main too when `TMPDIR` is outside the repository; green now in both places.
 - Open: `n positive` beside `//@ requires n > 0` counts as unread now, the price of the rule. Other words of a contract (`@pre`, `@invariant`) are not looked for, as spec 008 says.
 - Next: review.
+
+### 2026-12-30T17:37Z · obj-O1-rev-430 · review → done (head 375035344)
+- **Did:** read the whole change in three rounds (09d26231e, 12d7c6e1f, 42c4f8161). Three exemptions at 09d26231e were too wide (a module name with prose behind it, any text with "version", symbols counted as prose) and let a counterexample pass that the comment can forbid. Since 12d7c6e1f a text is free only when all of it has a known form; since 42c4f8161 `Node >= 1` is not free beside a parameter `node`.
+- **Acceptance:** the first five criteria are met. Whole suites: in the gate.
+- **Tree:** a5f87d97f46b2fa648712627c63bf6677490ccc8, the code of 42c4f8161; 375035344 adds only the entry above.
+- **Probes:** 75 forms of a comment, and a second set of texts written against the exemptions, on 12d7c6e1f: no form is passed over in silence, and each attack is held back. A project of 8 functions with the real `analyze`: no counterexample is confirmed that its comment can forbid.
+- **Commands:** on 42c4f8161: 16 test files, 785 passed (`unread-contracts`, `unread-annotations`, `analyze-declared-values`, `reliance-id-collision`, `spread-calls`, `vitest-projects`, `mutation-scope`, the guards of `front` and the readers of the sources, `program-config`, `lower-panic*`).
+- **By the author, not repeated by me:** the static steps, `source-readers`, `guards` and `source-rows` on 42c4f8161; `record-tsir --check`; the count over the 764 programs; 30 test files on 12d7c6e1f; the mutants.
+- **Not run by me:** a whole suite, a gate, `pnpm check`, mutants.
+- **Limits:** no program of the corpus but this task's own fixture has a contract word in a comment, so how often the rule holds back a counterexample without need in real code is not known. `n positive` beside a read `//@ requires n > 0` is such a loss, and accepted. `@pre` and `@invariant` are not looked for (spec 008).
+- **Recordings, regenerated artifacts, flakes, baseline-only:** as in the entry above; I saw no flake.
+- **Valid for:** 375035344, and a move of it for which `git range-diff` shows equal patches or changed context only.
