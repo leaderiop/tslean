@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 187 |
-| `claimed` | 18 |
+| `todo` | 186 |
+| `claimed` | 19 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1176,7 +1176,7 @@ Sizes: S = 588, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `dropped` | obj-O3 |
 | [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
-| [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `todo` | — |
+| [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `todo` | — |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |

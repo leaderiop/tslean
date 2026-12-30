@@ -3,9 +3,9 @@ id: T-P6-705
 title: "A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-30
 size: L
 priority: normal
 depends_on: [T-P6-597]
