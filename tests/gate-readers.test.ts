@@ -245,8 +245,8 @@ describe("the guard over the records (T-P6-480)", () => {
     const front = ["packages/front/src", "packages/front/src/lower"]
     expect(sourceListers(listed("tests/a.test.ts", ...front))).toEqual([{ test: "tests/a.test.ts", folders: ["packages/front/src"] }])
     expect(sourceListers(listed("tests/a.test.ts", "packages/front/src/registry", "scripts")), "what a program lists when it runs").toEqual([])
-    expect(sourceListers(listed("tests/import-layers.test.ts", ...front)), "`guards` has it").toEqual([])
-    const without = CHECKS.filter(({ name }) => name !== "guards")
+    expect(sourceListers(listed("tests/import-layers.test.ts", ...front)), "`source-readers` has it").toEqual([])
+    const without = CHECKS.filter(({ name }) => name !== "source-readers")
     expect(sourceListers(listed("tests/import-layers.test.ts", ...front), { choose: (paths: readonly string[]) => pick(paths, without) })).toHaveLength(1)
     for (const [file, why] of LISTS_SOURCES_LATER) {
       expect(sourceListers(listed(file, ...front)), file).toEqual([])

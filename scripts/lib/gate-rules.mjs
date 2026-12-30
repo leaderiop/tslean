@@ -345,13 +345,13 @@ export const CHECKS = [
   },
   {
     name: "guards", first: true, seconds: 45, when: ALWAYS, reads: CODE,
-    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "tests/import-layers*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
-    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard), or of one by a rule for each new file (red in gates of T-P6-429 and T-P6-697: tests/import-layers-translate and tests/import-layers).",
+    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
+    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard).",
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,
-    run: [vitest("packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts", "tests/helper-watch-copy.test.ts", "tests/lean-files-are-built.test.ts", "tests/mutation-scope.test.ts", "tests/script-types.test.ts")],
-    why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity; red ffeb83b91 and c66ee8e08: gates-on-the-repository).",
+    run: () => [vitest(...globSync("tests/import-layers*.test.ts").sort(), "packages/tsir/test/spread-calls.test.ts", "tests/vitest-projects.test.ts", "tests/test-tree-purity.test.ts", "tests/t-p5-08-adapter-boundary.test.ts", "tests/check-extract-callers.test.ts", "tests/check-translate-imports.test.ts", "tests/longest-first-order.test.ts", "tests/stress-lane.test.ts", "tests/gates-on-the-repository.test.ts", "packages/front/test/memo-in-tests.test.ts", "packages/front/test/src-memo-order.test.ts", "packages/translate/test/module-load-order.test.ts", "tests/helper-watch-copy.test.ts", "tests/lean-files-are-built.test.ts", "tests/mutation-scope.test.ts", "tests/script-types.test.ts")],
+    why: "The other test files that list the sources or the tests of every package (red 464e4f6f1 and 49fc35ff4: vitest-projects, spread-calls; red 38d7bd4b3: test-tree-purity; red ffeb83b91 and c66ee8e08: gates-on-the-repository), or those of one by a rule for each new file (red in gates of T-P6-429 and T-P6-697: import-layers-translate and import-layers).",
   },
   {
     name: "source-rows", first: true, seconds: 20, when: ALWAYS, reads: CODE,
