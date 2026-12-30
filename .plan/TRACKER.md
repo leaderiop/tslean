@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 189 |
-| `claimed` | 38 |
+| `claimed` | 29 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 6 |
-| `done` | 954 |
+| `done` | 963 |
 | `dropped` | 31 |
 | **total** | **1237** |
 
@@ -764,7 +764,7 @@ Sizes: S = 577, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-288](phases/P6-generality/tasks/T-P6-288-schema-wiring-by-the-name-of-an-object.md) | A constant of the program's own object named `Schema` is taken for Effect schema wiring, so every use of it is refused; one of Effect's under another name is refused | front | S |  | — |  | `todo` | — |
 | [T-P6-289](phases/P6-generality/tasks/T-P6-289-brand-in-a-union.md) | A branded string as a member of a union (`"none" \| UserId`, `number \| UserId`) is refused TSL-E103 | front | S |  | T-P6-257, T-P11-16 |  | `todo` | — |
 | [T-P6-290](phases/P6-generality/tasks/T-P6-290-library-call-by-key.md) | A built-in method called by a string key (`xs["join"](",")`, `Math["floor"](x)`) is refused TSL-E213 | front | S |  | T-P6-235, T-P11-10, T-P6-361 |  | `todo` | — |
-| [T-P6-291](phases/P6-generality/tasks/T-P6-291-converted-function-binders.md) | A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them | translate | S |  | T-P6-270 |  | `claimed` | obj-O6 |
+| [T-P6-291](phases/P6-generality/tasks/T-P6-291-converted-function-binders.md) | A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them | translate | S |  | T-P6-270 |  | `done` | obj-O6 |
 | [T-P6-292](phases/P6-generality/tasks/T-P6-292-worker-that-cannot-be-stopped.md) | A worker that V8 cannot stop keeps the process of the DRT gate alive for ever | drt | M |  | T-P6-281 |  | `done` | obj-O7-rev-421 |
 | [T-P6-293](phases/P6-generality/tasks/T-P6-293-external-over-a-lossy-value.md) | An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved | front | M | ★ | — |  | `done` | wf202-impl-T-P6-293 |
 | [T-P6-294](phases/P6-generality/tasks/T-P6-294-sealed-array-is-no-builder.md) | `push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws | front | S | ★ | — |  | `done` | wf191-impl-T-P6-294 |
@@ -931,7 +931,7 @@ Sizes: S = 577, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-455](phases/P6-generality/tasks/T-P6-455-a-class-reached-by-a-computed-key.md) | A method is replaced through a key the code computes, and the read stays proven: `h[k][c].make = () => 2` with `k` = "__proto__" and `c` = "constructor" at run time | front | S | ★ | T-P6-321 |  | `done` | obj-O6 |
 | [T-P6-456](phases/P6-generality/tasks/T-P6-456-one-file-for-each-fixture-row.md) | The rows of fixtures/README.md become one file for each fixture, so that two branches with new fixtures do not conflict | process | S |  | T-P6-439, T-P6-453 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-457](phases/P6-generality/tasks/T-P6-457-roots-in-a-known-form.md) | `Object`, `Reflect` and the global object are harmless only in a form the scan knows in full; `const { keys } = Object` is accepted again | front | S | ★ | T-P6-321, T-P6-441, T-P6-449 |  | `done` | obj-O1 |
-| [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `claimed` | obj-O5 |
+| [T-P6-458](phases/P6-generality/tasks/T-P6-458-equal-recursive-types.md) | A recursive type that two modules declare alike is two Lean types: which calls are refused TSL-E512 depends on the order of the imports | translate | M |  | T-P6-413 |  | `done` | obj-O5 |
 | [T-P6-459](phases/P6-generality/tasks/T-P6-459-left-out-without-a-word.md) | `analyze` leaves out the comparison with Lean when its oracle is missing or was killed, exits 0, and only the report file says it | evidence | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-460](phases/P6-generality/tasks/T-P6-460-a-refusal-of-the-landing-says-why.md) | Who waits for the lock of a killed owner is not refused for the git status of another, and the gate names the missing lines of an earlier landing and the commits that changed them | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-461](phases/P6-generality/tasks/T-P6-461-function-through-two-keys.md) | Two keys nobody knows lead to Function, and a read stays proven: `h[c][c](code)()` with `c` = "constructor" at run time | front | M | ★ | T-P6-455, T-P6-457 |  | `done` | obj-O6 |
@@ -1152,29 +1152,29 @@ Sizes: S = 577, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-678](phases/P6-generality/tasks/T-P6-678-no-refuted-with-a-value-the-type-does-not-have.md) | `analyze` says REFUTED only with values that the declared type has: `1 \| 2`, a template type | drt | M | ★ | T-P6-648 |  | `done` | obj-O6 |
 | [T-P6-679](phases/P6-generality/tasks/T-P6-679-a-name-declared-twice-under-a-silenced-error.md) | A name that is declared twice in one scope is refused, also where the source silences TypeScript's error | front | M | ★ | T-P6-554, T-P6-640 |  | `review` | obj-O9 |
 | [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `claimed` | obj-O1 |
-| [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `claimed` | obj-O6 |
+| [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `done` | obj-O6 |
 | [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `review` | obj-O9 |
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `todo` | — |
-| [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `done` | obj-O7-rev-421 |
 | [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `todo` | — |
 | [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `done` | obj-O7 |
 | [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `review` | obj-O9 |
-| [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `claimed` | obj-O3 |
+| [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `done` | obj-O3 |
 | [T-P6-689](phases/P6-generality/tasks/T-P6-689-test-reuse-commands-says-what-it-reads.md) | test-reuse-commands.test.ts has a key again: its list names the script that it starts | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-690](phases/P6-generality/tasks/T-P6-690-what-still-grows-faster-than-a-file.md) | Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function | front | M |  | T-P6-686, T-P6-663, T-P6-672 |  | `claimed` | obj-O7 |
 | [T-P6-691](phases/P6-generality/tasks/T-P6-691-two-tests-that-start-the-tracer-say-so.md) | Two test files that start the tracer say so, and are no longer red alone in each check | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-692](phases/P6-generality/tasks/T-P6-692-a-key-whose-type-is-a-type-parameter.md) | A write to a built-in object under a key whose type is a type parameter is assumed away, not refused | front | S |  | T-P6-677 |  | `claimed` | obj-O5 |
-| [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-693](phases/P6-generality/tasks/T-P6-693-a-red-record-keeps-how-the-run-ended.md) | The kept output of a test file that was red alone says how its process ended | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-694](phases/P6-generality/tasks/T-P6-694-the-assumption-names-every-merged-value.md) | The assumption about a function from outside names every value that the model holds as one | front | S | ★ | T-P6-521 |  | `done` | obj-O1 |
 | [T-P6-695](phases/P6-generality/tasks/T-P6-695-a-key-of-the-type-number.md) | A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused | front | M |  | T-P6-692 |  | `todo` | — |
 | [T-P6-696](phases/P6-generality/tasks/T-P6-696-the-pr-profile-draws-related-values.md) | The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills | drt | M |  | T-P6-458 |  | `todo` | — |
 | [T-P6-697](phases/P6-generality/tasks/T-P6-697-a-contract-that-is-not-read-is-named.md) | A contract that ts-lean does not read is named in the report, wherever it stands | front | M |  | T-P6-681 |  | `claimed` | obj-O6 |
-| [T-P6-698](phases/P6-generality/tasks/T-P6-698-function-with-fewer-parameters-stored-by-a-library-call.md) | A function with fewer parameters that a library call stores is converted to the type of its place | translate | S |  | T-P6-291 |  | `claimed` | obj-O6 |
-| [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-698](phases/P6-generality/tasks/T-P6-698-function-with-fewer-parameters-stored-by-a-library-call.md) | A function with fewer parameters that a library call stores is converted to the type of its place | translate | S |  | T-P6-291 |  | `done` | obj-O6 |
+| [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-700](phases/P6-generality/tasks/T-P6-700-analyze-meets-a-call-into-another-module.md) | `analyze` reports an internal error of ts-lean for a function that calls one of another module | smt | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-701](phases/P6-generality/tasks/T-P6-701-two-builds-one-library.md) | Two builds that write into one library run one after the other, also when they start in different folders | process | M | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `todo` | — |
-| [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `todo` | — |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `claimed` | obj-O7-rev-421 |
