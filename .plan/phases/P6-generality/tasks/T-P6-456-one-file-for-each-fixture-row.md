@@ -4,13 +4,17 @@ title: "The rows of fixtures/README.md become one file for each fixture, so that
 phase: P6
 lane: process
 status: claimed
-owner: obj-O3-rev-409
+owner: obj-O7-rev-421
 claimed_at: 2026-12-28T01:48Z
 size: S
 priority: normal
 depends_on: [T-P6-439, T-P6-453]
 human_gate: null
 touches:
+  - "tests/qadi-figure-guard.test.ts"
+  - "tests/gate-table.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "THIRD_PARTY_NOTICES.md"
   - ".harness/04-behavior-testing/README.md"
   - ".harness/20-appendices/templates.md"
   - ".plan/PROTOCOL.md"
