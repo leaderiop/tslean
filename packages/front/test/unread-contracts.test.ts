@@ -105,6 +105,7 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
     }
     // Its name is only in the source, or is the field that tells the variants of a union apart.
     for (const parameter of ["{ way: path }: { readonly way: string }", "w: Way"]) expect(await of(parameter, texts.slice(0, 2)), parameter).toEqual([comment("path", 6), comment("path >= 1", 9)])
+    expect(await of("node: number", ["Node >= 1", "npm >= 9"])).toEqual([comment("Node >= 1", 6)])
     expect(await of("n: number", ["path must not be empty", "path is absolute"])).toEqual([comment("path must not be empty", 6), comment("path is absolute", 9)])
     const own = "export function g(lodash: boolean): number { return lodash ? 1 : 0 }"
     expect((await read({ "a.ts": `import type { X } from "lodash"\nexport type Y = X\n/** @requires lodash */\n${own}\n`, "node_modules/lodash/package.json": '{ "name": "lodash", "types": "index.d.ts" }', "node_modules/lodash/index.d.ts": "export type X = number\n" })).unread).toEqual({ g: comment("lodash", 3) })

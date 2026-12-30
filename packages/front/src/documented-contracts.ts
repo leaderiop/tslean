@@ -106,5 +106,8 @@ const TOOLS: ReadonlySet<string> = new Set("node nodejs node.js npm pnpm yarn bu
 /** Whether `text` says which version of something is needed, of a tool or of what the file imports from: `node >= 18`, `typescript ^5.2`. */
 export function isVersion(text: string, imported: ReadonlySet<string>, names: ReadonlySet<string>): boolean {
   const word = /^([\p{L}_$@][\p{L}\p{N}_$.@/-]*)\s*(?:[<>]=?|={1,3}|[≥≤^~])\s*v?\d[\p{L}\p{N}.+-]*$/u.exec(text)?.[1]
-  return word !== undefined && !names.has(word) && (TOOLS.has(word.toLowerCase()) || imported.has(word))
+  if (word === undefined) return false
+  // `Node >= 1` may be the tool, or the parameter `node`.
+  const lower = word.toLowerCase()
+  return (TOOLS.has(lower) || imported.has(word)) && ![...names].some((name) => name.toLowerCase() === lower)
 }
