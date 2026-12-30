@@ -81,6 +81,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
       "input atLeast": ["y", /^new V\(/], "input closed": ["y", /^Closed\.of\(/], "input inRecord": ["r.v", /^new V\(/], "input inList": ["r[0]", /^new V\(/],
       "opaque low": ["y", /^new Low\(/], "opaque opened": ["y", /^Opened\.of\(/], "opaque pair": ["y", /^new Pair\(new Low\(.*\), new Low\(.*\)\)$/], "opaque lowInRecord": ["r.v", /^new Low\(/],
       "opaque lowInList": ["r[0]", /^new Low\(/], "opaque named": ["y", /^new Named\(\{ amount: .*, label: ".*" \}, .*\)$/],
+      "opaque fromNull": ["y", /^new FromNull\(null\)$/], "opaque fromNothing": ["y", /^new FromNothing\(undefined\)$/],
     }
     for (const [name, [at, call]] of Object.entries(calls)) {
       const [module, fn] = name.split(" ") as [string, string]
@@ -101,6 +102,12 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
       expect(found.made).toBeUndefined()
     }
     expect(analyzed().stdout).not.toContain("encoder bug")
+  })
+
+  it("no call is made that TypeScript does not allow: `undefined` where the parameter takes `null` only", () => {
+    const found = row("opaque", "nullOnly", "spec")
+    expect(found).toMatchObject({ verdict: "unconfirmed" })
+    expect(found.made?.[0]?.call).not.toBe("new NullOnly(undefined)")
   })
 
   it("is an object literal where the class has public properties only and no call gives the object, and the report says so", async () => {
@@ -146,7 +153,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
     }
     return { replay, close: () => target.close() }
   }
-  const ALL = new Map([["src/money.ts", new Set(["Money.constructor"])], ["src/input.ts", new Set(["V.constructor", "Closed.of"])], ["src/opaque.ts", new Set(["Low.constructor", "High.constructor", "Pair.constructor", "Wide.constructor", "Shut.of"])]])
+  const ALL = new Map([["src/money.ts", new Set(["Money.constructor"])], ["src/input.ts", new Set(["V.constructor", "Closed.of"])], ["src/opaque.ts", new Set(["Low.constructor", "High.constructor", "Pair.constructor", "Wide.constructor", "Wider.constructor", "Shut.of"])]])
 
   it("neither side runs where nothing says who makes it, and the second parameter is looked at too", async () => {
     const { replay, close } = await targetOf({ oracle: () => { throw new Error("asked") } })
@@ -159,7 +166,7 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
   })
 
   it("a class of another module, an option and a union; the nearest object says that it stands in for the one of the model (T-P6-648)", async () => {
-    const { replay, close } = await targetOf({ callableMembers: ALL, classTypes: new Set(["src/money.ts#Money", "src/input.ts#V", "src/opaque.ts#Low", "src/opaque.ts#Pair", "src/opaque.ts#Wide"].map((id) => `t:${id}`)) })
+    const { replay, close } = await targetOf({ callableMembers: ALL, classTypes: new Set(["src/money.ts#Money", "src/input.ts#V", "src/opaque.ts#Low", "src/opaque.ts#Pair", "src/opaque.ts#Wide", "src/opaque.ts#Wider"].map((id) => `t:${id}`)) })
     try {
       expect(await replay("input", "imported", [{ n: 3 }])).toMatchObject({ ts: { k: "returned", value: 3 }, made: [{ at: "y", call: "new Money(3)", from: { Money: "src/money.ts" } }] })
       expect((await replay("input", "imported", [{ n: 3 }])).near).toBeUndefined()
@@ -174,6 +181,9 @@ describe("a counterexample with an object of a class (T-P6-647)", { timeout: 300
       const wide = await replay("opaque", "wide", [{ a: 11, b: 12, c: 13, d: 14, e: 15, kept: 7 }])
       expect(wide).toMatchObject({ ts: { value: 125 }, made: [{ at: "y", call: "new Wide(11, 12, 13, 14, 15)" }] })
       expect(wide.near).toBeUndefined()
+      // A field can hold what the parameter of its name does not: `null`, or nothing.
+      const wider = await replay("opaque", "wider", [{ a: null, b: undefined, kept: 7 }])
+      expect(wider).toMatchObject({ ts: { value: 1 }, made: [{ at: "y", call: "new Wider(7, 7)" }], near: { args: [{ a: 7, b: 7, kept: 7 }] } })
     } finally {
       close()
     }

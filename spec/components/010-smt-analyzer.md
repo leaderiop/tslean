@@ -439,8 +439,10 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
      can be wherever the TSIR has the type: two class expressions with the same
      fields have one id there. The arguments
      that are tried are the fields of the model, the field with the name of the
-     parameter first, then `0`, `1`, `""`, `false`, `true`, `[]` and, for an
-     optional parameter, nothing; at most 256 calls per member. An argument that
+     parameter first, then `undefined` and `null` where the parameter takes them,
+     then `0`, `1`, `""`, `false`, `true` and `[]`; at most 256 calls per member.
+     A field that holds `undefined` or `null` is no argument for a parameter that
+     does not take it. An argument that
      is such an object itself is made by the same rule, up to four deep. The
      calls run in Node, and the object must have the fields of the model.
      The function then runs, in a new process state, on what the same call makes.
@@ -463,7 +465,11 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   a real fault stays unconfirmed: a constructor that computes its fields; an
   object in a map or a set; a member of a union by a tag that is itself a class
   with a hidden member; what TypeScript derives from such a class
-  (`C & { … }`, an interface that extends it).
+  (`C & { … }`, an interface that extends it). A limit the other way: the
+  TSIR says `num` for `1 | 2` and `str` for a template type, so for a parameter
+  or a field of such a type the call can have an argument that TypeScript
+  refuses (`new C(NaN)`), and the row is REFUTED with it. The same holds for a
+  parameter of the function itself.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

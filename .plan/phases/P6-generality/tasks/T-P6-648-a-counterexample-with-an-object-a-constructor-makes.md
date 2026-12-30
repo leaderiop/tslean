@@ -91,3 +91,7 @@ After T-P6-647 a real fault is only "not confirmed" when the input holds an obje
 ### 2026-12-30T00:41Z · obj-O6 · note
 - The gate group `source-readers` was red on ac9701e82: `packages/tsir/test/spread-calls.test.ts` allows no call with a spread list without a bound. Three calls in `class-objects.ts` are written without one; the test file of the task gives the same.
 - One more limit: `from` names a class by its name, so for an input with two classes of one name from two modules the printed call does not say which is which. The run itself takes each from its own module.
+
+### 2026-12-30T01:02Z · obj-O6 · note
+- Review of obj-O1-rev-430: `analyze` tried `undefined` for a parameter that takes `null` only, so a row could be REFUTED with a call that TypeScript refuses. Now only what the type of the parameter takes is tried: `null` too where it is allowed, and no field that holds `undefined` or `null` for a parameter without it. Rows: `nullOnly`, `fromNull`, `fromNothing`, `wider` of the fixture.
+- One more limit, the other way: the TSIR says `num` for `1 | 2` and `str` for a template type. For a parameter or a field of such a type the call can have an argument that TypeScript refuses (`new C(NaN)`), and the row is REFUTED with it. `f(n: 1 | 2)` has the same fault on main, without a class. It is named in §7 and is a task of its own.

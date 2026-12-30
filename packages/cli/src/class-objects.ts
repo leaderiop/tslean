@@ -72,16 +72,25 @@ export function sourceOf(value: unknown, calls: ReadonlyMap<string, string> = ne
 /** `r.v[0]`, for the name of a parameter and a path in it. */
 const placeOf = (name: string, path: Path): string => name + path.map((key) => (typeof key === "number" ? `[${key}]` : isIdentifier(key) ? `.${key}` : `[${JSON.stringify(key)}]`)).join("")
 
-const heldType = (type: TsirType): TsirType => (type.k === "option" ? heldType(type.some) : type)
+/** `type` without its options, and which of `undefined` and `null` it takes. */
+function heldType(type: TsirType, types: TypeTable): { readonly held: TsirType; readonly nones: readonly (undefined | null)[] } {
+  const resolved = types.resolve(type)
+  const target = resolved.k === "unresolved" ? type : resolved.ty
+  if (target.k !== "option") return { held: target, nones: [] }
+  const { held, nones } = heldType(target.some, types)
+  return { held, nones: [undefined, null].filter((none) => target.none === "both" || target.none === (none === null ? "null" : "undef") || nones.includes(none)) }
+}
 
 /** The values to try for a parameter: the field of its name, the other fields of its type, and the usual ones. A constructor mostly stores what it is
- * given. */
+ * given. TypeScript takes each of them for the parameter. */
 function valuesFor(name: string, type: TsirType, want: Readonly<Record<string, unknown>>, fields: readonly { readonly name: string; readonly type: TsirType }[], types: TypeTable): readonly unknown[] {
-  const held = heldType(type)
+  const { held, nones } = heldType(type, types)
   const same = JSON.stringify(held)
-  const ofFields = fields.filter((field) => JSON.stringify(heldType(field.type)) === same)
+  const ofFields = fields.filter((field) => JSON.stringify(heldType(field.type, types).held) === same)
   const values = [...ofFields.filter((field) => field.name === name), ...ofFields.filter((field) => field.name !== name)].map((field) => want[field.name])
-  if (type.k === "option") values.push(undefined)
+    // The field can hold `undefined` or `null` where the parameter does not.
+    .filter((value) => (value !== undefined && value !== null) || nones.includes(value))
+  values.push(...nones)
   if (held.k === "num") values.push(0, 1)
   if (held.k === "bool") values.push(false, true)
   if (held.k === "str") values.push("")

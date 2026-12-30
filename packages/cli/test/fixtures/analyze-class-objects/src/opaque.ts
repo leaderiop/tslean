@@ -108,3 +108,45 @@ export class Wide {
 }
 //@ ensures __result >= 1
 export function wide(y: Wide): number { return y.a * 10 + y.e }
+/** `undefined` gives 0, and no caller can pass it. */
+export class NullOnly {
+  readonly n: number
+  private readonly kept: number = 7
+  constructor(m: boolean | null) {
+    this.n = m === null ? 1 : typeof m === "boolean" ? 1 : 0
+  }
+}
+/** Only `null` gives 0. */
+export class FromNull {
+  readonly n: number
+  private readonly kept: number = 7
+  constructor(m: boolean | null) {
+    this.n = m === null ? 0 : 1
+  }
+}
+/** Only nothing gives 0. */
+export class FromNothing {
+  readonly n: number
+  private readonly kept: number = 7
+  constructor(m?: boolean) {
+    this.n = m === undefined ? 0 : 1
+  }
+}
+/** The fields hold what their parameters do not. */
+export class Wider {
+  readonly a: number | null
+  readonly b: number | undefined
+  private readonly kept: number = 7
+  constructor(a: number, b: number) {
+    this.a = a
+    this.b = b
+  }
+}
+//@ ensures __result >= 1
+export function nullOnly(y: NullOnly): number { return y.n }
+//@ ensures __result >= 1
+export function fromNull(y: FromNull): number { return y.n }
+//@ ensures __result >= 1
+export function fromNothing(y: FromNothing): number { return y.n }
+//@ ensures __result >= 1
+export function wider(y: Wider): number { return y.a === null || y.b === undefined ? 0 : 1 }
