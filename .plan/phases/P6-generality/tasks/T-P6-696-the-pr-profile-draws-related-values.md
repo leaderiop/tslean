@@ -76,7 +76,7 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - Acceptance, on 9d4a5bc2b: `npx vitest run packages/drt/test` exit 0, 51 files, 1090 passed, 1 skipped; static-steps, guards, source-readers, source-rows, test-lists exit 0; `ts-lean drt --profile pr` exit 0, 229 of 229 functions.
 - Tree: 783d2f652fe5e9341ddf451e07cbf947b75c1cc8; base main b2d6852e9
 - Baseline-only: no
-- Probes: 35 mistakes made by hand in the generator: 32 killed at once, one after a new row, two made no difference and that code is gone.
+- Probes: 34 mistakes made by hand in the generator: 31 killed at once, one after a new row, two made no difference and that code is gone.
 - Regenerated artifacts: `.reports/tsl/drt/pr.json`
 - Flakes: `stopped-worker.test.ts`, "derives stays open for the calls after it", red once in a run of the whole folder at load about 60, green 3 of 3 alone and in the run named above.
 - Evidence: `packages/drt/test/related-values.test.ts`: 200 cases hold what each of the 15 needs, with each of 24 seeds
