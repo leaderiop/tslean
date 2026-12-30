@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-679]
 human_gate: null
 touches:
+  - "packages/cli/test/pipeline.test.ts"
   - "packages/translate/test/recorded/**"
   - "packages/front/test/fixtures/construct-coverage/codes/written.ts"
   - "docs/unsupported-features.md"
