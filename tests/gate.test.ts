@@ -49,6 +49,14 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines.indexOf("start asks-lean")).toBeLessThan(lines.indexOf("end compiles-3"))
   })
 
+  it("a check that makes committed files for minutes begins with the first of the others, though it is the longest and they fill the places (T-P6-684)", () => {
+    const { gate, after, ran } = world({ "a/x": "1", "b/x": "1", "shared/x": "1", "slow/quiet": "1" })
+    for (const name of ["a", "b", "shared"]) after(name, "start late")
+    expect(gate().status).toBe(0)
+    const lines = ran()
+    for (const name of ["a", "b", "shared"]) expect(lines.indexOf("start late")).toBeLessThan(lines.indexOf(`end ${name}`))
+  })
+
   it("runs what judges the records of the others after all of them, and not when one is red (T-P6-494)", () => {
     const { dir, gate, ran } = world({ "a/x": "1", "last/x": "1" })
     writeFileSync(path.join(dir, "red-a"), "")

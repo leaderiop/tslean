@@ -39,6 +39,7 @@ import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
+import { leftFiles } from "./lib/left-files.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, unknownPaths } from "./lib/gate-rules.mjs"
@@ -336,25 +337,6 @@ function placeNow(entry, layers, values) {
   return { ...entry, head, paths }
 }
 
-/** One without `reads` takes a minute or more, so it runs once on top of all branches, and behind each only when something has moved there (T-P6-684). */
-const runsBehindEach = ({ reads }) => reads !== undefined
-const movedOnTop = new Set()
-
-/** Runs the makers that wait for the top of the stack. Has one of them changed something, or failed, then whose doing that is has to be asked behind each branch. */
-async function movesOnTop(layers) {
-  const top = layers.at(-1).head
-  const waiting = MAKERS.filter((maker) => !runsBehindEach(maker) && !movedOnTop.has(maker) && layers.slice(1).some(({ paths }) => asksFor(maker, paths)))
-  const before = movedOnTop.size
-  for (const maker of waiting) {
-    const moved = await make(maker, top)
-    if (moved === null) continue
-    say(`${maker.run.join(" ")} ${moved.failed ? "fails" : `moves ${moved.files.join(", ")}`} on top of all branches: it runs behind each that asks for it, to see whose that is`)
-    movedOnTop.add(maker)
-  }
-  git("switch", "-q", "-C", JOINT, top)
-  return movedOnTop.size > before
-}
-
 /** {@link place}, and behind it what the makers write there. */
 async function layer(entry, layers, values) {
   const there = place(entry, layers, values)
@@ -363,11 +345,15 @@ async function layer(entry, layers, values) {
   let { head } = there
   const paths = () => changedPaths(root, layers.at(-1).head, head)
   for (const maker of MAKERS) {
-    if (!(runsBehindEach(maker) || movedOnTop.has(maker)) || !asksFor(maker, paths())) continue
+    if (!asksFor(maker, paths())) continue
+    // Its check makes the files, in the gate: here is only what that has left ({@link takeLeft}).
+    const inTheGate = maker.step !== undefined
+    if (inTheGate && answerOf(askedBy(maker), head) === undefined) continue
     let moved = await make(maker, head)
     if (moved?.failed) moved = await make(maker, head) // once more: a full machine takes no branch out
     if (moved === null) continue
     const seen = moved.failed ? false : moved.lines.length === 0 || entry.tasks.some((task) => values.moved.includes(`${task}:${moved.sum}`))
+    if (!seen && inTheGate) refuse(`${maker.check} makes ${moved.files.join(", ")} otherwise than committed. The new files are ready. Are they right? Then the same command with --moved ${entry.tasks[0]}:${moved.sum} commits them behind ${entry.name}, and only this check and those that read them run again. Nobody has asked whether they are old on main already.\n${excerpt(moved.lines)}`)
     if (!seen) await requireFreshOnMain(maker, main)
     if (moved.failed) return { out: `${maker.run.join(" ")} fails with it, and not on main` }
     if (!seen) return { out: `it moves lines of ${moved.files.join(", ")} that its branch does not have. Are they right? Then --moved ${entry.tasks[0]}:${moved.sum}, or make them again on the branch\n${excerpt(moved.lines)}` }
@@ -474,20 +460,47 @@ async function blame(question, layers) {
   return { at: suspects[bad], below: suspects.slice(0, bad), empty, why: `${check} is red with it and ${empty ? "has nothing to run" : "green"} on ${under === 0 ? "main" : `the tree that ends with ${layers[under].name}`}` }
 }
 
+/**
+ * The checks of `checks` that are red because a committed file is old and that have left the new one (T-P6-684). No branch goes out for that. The files are kept as the
+ * answer of their command behind the topmost branch that asks for it, so that the next pass finds them there without a run.
+ */
+async function takeLeft(checks, layers) {
+  const top = git("rev-parse", "HEAD")
+  const ends = new Map() // by the layer: its last commit with what was taken before
+  const taken = new Set()
+  for (const maker of MAKERS.filter(({ check, step }) => step !== undefined && checks.includes(check) && leftFiles(root, step).length > 0)) {
+    git("switch", "-q", "--detach", top)
+    if ((await run([process.execPath, "scripts/take-made.mjs", maker.step])) !== 0) refuse(`the files that ${maker.step} made cannot be taken: read above`)
+    git("add", "-A")
+    git("commit", "-q", "-m", "made again")
+    const made = git("rev-parse", "HEAD")
+    const layer = layers.findLast(({ paths }, at) => at > 0 && asksFor(maker, paths)) ?? layers.at(-1)
+    const at = ends.get(layer) ?? layer.head
+    git("switch", "-q", "--detach", at)
+    git("cherry-pick", made)
+    keepAnswer(askedBy(maker), at)
+    ends.set(layer, git("rev-parse", "HEAD"))
+    taken.add(maker.check)
+  }
+  return taken
+}
+
 /** What was red in the gate and green alone, with the tree: once is a flake, twice would go on for ever. */
 const flakes = new Set()
 
-/** Takes the branches at fault out. A second red check that one of them can explain waits for the next round. */
+/** Takes the branches at fault out. A second red check that one of them can explain waits for the next round. True when files were taken ({@link takeLeft}). */
 async function judgeRed(layers, out) {
   const checks = redChecks()
   if (checks.length === 0) refuse("the gate was red without a red check: something changed the worktree while it ran, or it was ended")
   // The next run of a check writes over its log.
   const logs = new Map(checks.map((check) => [check, path.join(records, `${check}.${layers.at(-1).head.slice(0, 9)}.red.log`)]))
   for (const [check, log] of logs) copyFileSync(path.join(records, `${check}.log`), log)
+  const taken = await takeLeft(checks, layers)
   const asked = { asked: layers.at(-1).head, tasks: layers.flatMap(({ tasks = [] }) => tasks) }
   const first = JSON.stringify(readJson(path.join(records, "front-suite.json"))?.commands) === JSON.stringify(FRONT_SUITE.first)
   const guilty = []
   for (const [check, log] of logs) {
+    if (taken.has(check)) continue
     if (guilty.some((at) => affecting(rowOf(check), layers[at].paths).length > 0)) continue
     const question = { check, front: first ? "first" : "whole", ...asked }
     const found = await blame(question, layers)
@@ -503,6 +516,7 @@ async function judgeRed(layers, out) {
   }
   await atRest()
   git("switch", "-q", JOINT)
+  return taken.size > 0
 }
 
 /**
@@ -605,8 +619,6 @@ async function together(values) {
     // Whoever cannot land stops the command: that is said of all of them before the first maker, which can take minutes (T-P6-509).
     const early = asked || values["go-on"] ? [] : await stack(left, main, [], out, values, place)
     layers = out.length > 0 && early.length > 0 ? early : await stack(left, main, layers, out, values)
-    // Not when the next lines stop: nothing would be judged.
-    while (layers.length > 1 && (out.length === 0 || asked || values["go-on"]) && (await movesOnTop(layers))) layers = await stack(left.filter(({ name }) => !out.some((gone) => gone.name === name)), main, [], out, values)
     // A gate can take an hour, and whoever asked for all of them does not want it for a part (T-P6-471). Once it has run, the others go on.
     if (!asked && out.length > 0 && !values["go-on"]) {
       const rest = layers.slice(1).map(({ name }) => name).join(", ")
@@ -618,7 +630,8 @@ async function together(values) {
     const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {
-      await judgeRed(layers, out)
+      // Behind the branches is another commit now, though no branch has changed.
+      if (await judgeRed(layers, out)) layers = []
       continue
     }
     const moved = codeOnMain(root, git("rev-parse", "main")).length > 0

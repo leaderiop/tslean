@@ -30,7 +30,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
-import { isKept, keptFor, QUEUED_GENERATORS } from "./generators.mjs"
+import { MADE_BY_STEP, QUEUED_GENERATORS } from "./generators.mjs"
 import { FIGURE_DOCUMENTS, FIGURE_FILE } from "./qadi-figure.mjs"
 
 /** The TSIR of the corpus programs. */
@@ -207,7 +207,7 @@ const readersOf = (table) => ({ paths }) => {
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
 /** A step whose generator is recorded for it takes that record (T-P6-684). */
-const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some(isKept) ? ["--kept"] : []), ...names]
+const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some((name) => MADE_BY_STEP.has(name)) ? ["--kept"] : []), ...names]
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
 /** The command of `run` without its place in the queue, for a process that holds one. */
@@ -236,6 +236,9 @@ const LEAN_RUNNER = "packages/cli/src/lean/"
 const ON_THE_CORPUS = [CLI, TSIR, "packages/drt/src/", "packages/smt/src/", "lean/"]
 const THROUGH_THE_CORPUS = "It sees the source of packages/front and packages/translate only through the committed corpus, which steps 72 and 74 compare with that source."
 const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on every check of main, and nothing is pushed before that is green."
+
+/** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
+const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 
 /** The tests that read what is in scripts/ or how vitest is set up, by name. Every other one names its script. */
 export const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
@@ -404,7 +407,7 @@ export const CHECKS = [
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
-    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json"], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
+    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [...PIPELINE, ".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json"], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
@@ -556,16 +559,14 @@ const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipel
 const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
 /** The hashes of `judge-built.ts`: they follow from the text beside them, and `compiled-judge` holds them against a build of it. */
 const NO_CLAIM_OF_A_HASH = /^\s*(?:text|olean): "[0-9a-f]{64}",$/
-/** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
-const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 /**
  * The commands that write files which a check makes again and compares, in the order in which one reads what another wrote (T-P6-443):
  * scripts/gate-together.mjs and scripts/run-generators.mjs run them on the joined tree before it is judged. `check` is the one that compares.
  * `writes`: each pattern with the lines that may move unread, `null` for none and `true` for all.
  *
- * With `reads`, the generator map of PROTOCOL §7, a command takes seconds and runs behind each branch. The others take a minute or more (T-P6-684): they are asked
- * for when their check is, by its row above, and by `also`; and they run once, on top of all branches, and behind each only when something has moved.
- * With `keptFor` the run of the command counts for that check-step, which compares.
+ * `reads` is the generator map of PROTOCOL §7; without it a command is asked for when its check is. They take seconds and run behind each branch, but for those
+ * with a `step` (T-P6-684): such a check-step takes minutes, compares what the command writes, and leaves the new files when it is red, so it is the only run.
+ * `run` is then the command by hand.
  *
  * Every `--check` of the table has its command here or a reason in `NOT_MADE`; tests/gate-table.test.ts is red for one that has neither.
  */
@@ -580,11 +581,10 @@ export const MAKERS = [
   { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(QUEUED_GENERATORS.digest) },
   { check: "tsir-suite", reads: [TSIR, "packages/tsir/test/mutation-catalogue.test.ts"], writes: [["packages/tsir/test/fixtures/mutation-catalogue/", null]], run: ["env", "TSL_UPDATE_CATALOGUE_GOLDEN=1", ...vitest("packages/tsir/test/mutation-catalogue.test.ts")] },
   { check: "front-suite", writes: [["docs/unsupported-features.md", null]], run: queued(QUEUED_GENERATORS.unsupportedFeatures) },
-  { check: "outcomes", writes: [[".reports/tsl/census/qadi.json", null]], run: queued(keptFor("71-census-freshness")) },
-  { check: "generality-census", writes: [[".reports/tsl/census/generality/", null]], run: queued(keptFor("88-census-generality-fresh")) },
-  // The gate leaves this check to the sentinel for a change of the pipeline, and then main is red for an old file.
-  { check: "qadi-e2e", also: PIPELINE, writes: [[FIGURE_FILE, null], ...FIGURE_DOCUMENTS.map((file) => [file, null])], run: queued(keptFor("88-qadi-e2e-fresh")) },
-  { check: "lean-scenarios", writes: [["packages/cli/test/fixtures/lean/*.scenario.json", null]], run: queued(keptFor("81-lean-scenarios")) },
+  { check: "outcomes", step: "71-census-freshness", writes: [[".reports/tsl/census/qadi.json", null]], run: queued(MADE_BY_STEP.get("71-census-freshness")) },
+  { check: "generality-census", step: "88-census-generality-fresh", writes: [[".reports/tsl/census/generality/", null]], run: queued(MADE_BY_STEP.get("88-census-generality-fresh")) },
+  { check: "qadi-e2e", step: "88-qadi-e2e-fresh", writes: [[FIGURE_FILE, null], ...FIGURE_DOCUMENTS.map((file) => [file, null])], run: queued(MADE_BY_STEP.get("88-qadi-e2e-fresh")) },
+  { check: "lean-scenarios", step: "81-lean-scenarios", writes: [["packages/cli/test/fixtures/lean/*.scenario.json", null]], run: queued(MADE_BY_STEP.get("81-lean-scenarios")) },
 ]
 
 /** What a check compares and no landing makes: the files, the check (`null`: none compares them), and why. */
@@ -606,14 +606,14 @@ export const GENERATED = [
 
 /**
  * Do these changed paths ask for `maker`?
- * @param {{ check: string, reads?: readonly string[], also?: readonly string[], writes: readonly (readonly unknown[])[] }} maker
+ * @param {{ check: string, reads?: readonly string[], writes: readonly (readonly unknown[])[] }} maker
  * @param {readonly string[]} paths
  */
-export function asksFor({ check, reads, also = [], writes }, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
+export function asksFor({ check, reads, writes }, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const own = writes.map(([pattern]) => pattern).filter((pattern) => !SHARED.has(pattern))
   if (reads !== undefined) return paths.some((file) => matchesAny([...reads, ...own], file))
   const { when } = checks.find(({ name }) => name === check)
-  return unknownPaths(paths, checks, enough).length > 0 || paths.some((file) => matchesAny([...when, ...also, ...own], file))
+  return unknownPaths(paths, checks, enough).length > 0 || paths.some((file) => matchesAny([...when, ...own], file))
 }
 
 /** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */

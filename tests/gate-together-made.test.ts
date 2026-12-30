@@ -103,54 +103,58 @@ describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () 
   })
 })
 
-describe("a command that takes long waits for the top of the stack (T-P6-684)", { timeout: 180_000 }, () => {
+describe("a check that makes its files itself, for minutes, is the only run of them (T-P6-684)", { timeout: 180_000 }, () => {
   const slow = (task: string, name: string, more: Record<string, string> = {}): Branch => ({ task, commits: [{ [`slow/${name}`]: "1", ...more }] })
-  const late = (...branches: Branch[]): Joint => {
-    const made = joint(branches)
-    put(made.dir, "make-late", "")
-    return made
-  }
-  const runs = (made: Joint): number => made.ran().filter((line) => line === "late").length
+  const runs = (lines: string[]): number => lines.filter((line) => line === "start late").length
 
-  it("it runs once for all branches when nothing moves, and not at all when none asks for it", () => {
+  it("nothing moves: it ran once, in the gate and not before it, and they land", () => {
     const branches = [slow(A, "quiet"), { task: B, commits: [{ "slow/quiet-too": "1", "b/one": "1" }] }, c]
-    const made = late(...branches)
+    const made = joint(branches)
     const { status, out } = land(made, ...branches)
     expect(out).toContain(`MERGED ${A}, ${B}, ${C}`)
     expect(status).toBe(0)
-    expect(runs(made)).toBe(1)
-    const none = late(b)
-    expect(land(none, b).status).toBe(0)
-    expect(runs(none)).toBe(0)
+    const ran = made.ran()
+    expect(runs(ran)).toBe(1)
+    expect(ran.indexOf("start late")).toBeGreaterThan(ran.indexOf("start slow-quick"))
   })
 
-  it("something moves: the branch whose doing it is goes out before a check has begun, and not the one on top", () => {
-    const branches = [slow(A, "new"), slow(B, "quiet")]
-    const made = late(...branches)
-    const { status, out } = made.together("--merge", ...all(...branches))
-    expect(out).toContain("node late.mjs moves late/list on top of all branches")
-    expect(out).toMatch(new RegExp(`OUT +${A}[^\\n]*moves lines of late/list that its branch does not have`))
-    expect(out).toMatch(/late\/list, line 1:\n +\+new/)
-    expect(out).not.toMatch(new RegExp(`OUT +${B}[^\\n]*moves lines`))
-    expect(status).toBe(3)
-    expect(started(made.ran())).toEqual([])
-  })
-
-  it("two that are right alone and not together: the later one is made again, and lands when a person has read the line", () => {
-    const branches = [slow(A, "one", { "late/list": "one\n" }), slow(B, "two")]
-    const made = late(...branches)
-    const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(made.together(...all(...branches)).out)![1]!
+  it("a file moves: nobody goes out, the others run on and stay green; with --moved it lands behind the topmost branch that asks for it, and only its check runs again", () => {
+    const branches = [slow(A, "one", { "late/list": "one\n" }), slow(B, "two", { "b/one": "1" }), { task: C, commits: [{ "a/one": "1" }] }]
+    const made = joint(branches)
+    const first = made.together("--merge", ...all(...branches))
+    expect(first.status).toBe(3)
+    expect(first.out).toMatch(/late makes late\/list otherwise than committed[^]*late\/list, line 2, below "one":\n +\+two/)
+    expect(first.out).not.toContain("WENT OUT")
+    const ran = made.ran()
+    expect(runs(ran)).toBe(1)
+    expect(started(ran)).toEqual(expect.arrayContaining(["a", "b"]))
+    expect(git(made.joint, "status", "--porcelain")).toBe("")
+    const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(first.out)![1]!
     const { status, out } = made.together("--merge", "--moved", moved, ...all(...branches))
-    expect(out).toContain(`MERGED ${A}, ${B}`)
+    expect(out).toContain("MERGED")
     expect(status).toBe(0)
     expect(readFileSync(path.join(made.primary, "late/list"), "utf8")).toBe("one\ntwo\n")
+    expect(made.landed()).toContain(`${B}: made again on top of ${A}: late/list`)
+    const again = made.ran()
+    expect(runs(again)).toBe(1)
+    expect(started(again).filter((name) => ["a", "b"].includes(name))).toEqual([])
   })
 
-  it("the branch on which it fails goes, and the others land", () => {
+  it("beside it another check is red: that branch goes out, and the new file is not lost", () => {
+    const branches = [slow(A, "one"), { task: B, commits: [{ "b/bad": "1" }] }]
+    const made = joint(branches)
+    const { status, out } = made.together("--merge", ...all(...branches))
+    expect(out).toMatch(new RegExp(`OUT ${B}`))
+    expect(out).toMatch(/--moved T-P0-02:[0-9a-f]+ commits them behind T-P0-02/)
+    expect(status).toBe(3)
+    expect(runs(made.ran())).toBe(1)
+  })
+
+  it("red without a new file it is a red check like any other: the branch on which it fails goes, and the others land", () => {
     const branches = [slow(A, "quiet"), slow(B, "breaks")]
-    const made = late(...branches)
+    const made = joint(branches)
     const { status, out } = land(made, ...branches)
-    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*node late\\.mjs fails with it`))
+    expect(out).toMatch(new RegExp(`OUT ${B}: late is red`))
     expect(status).toBe(1)
     expect(made.landed().at(-1)).toBe(trackers(A))
   })

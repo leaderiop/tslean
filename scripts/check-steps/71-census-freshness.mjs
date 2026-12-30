@@ -23,6 +23,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { qadiInputs } from "../lib/qadi-snapshot.mjs"
+import { leave } from "../lib/left-files.mjs"
 import { TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "front census qadi.json equals a replay of tsl-census.mjs at its recorded qadi commit (TSL-C1)"
@@ -60,6 +61,7 @@ export function inputs({ root, env }) {
       COMMITTED,
       PIN,
       "scripts/tsl-census.mjs",
+      "scripts/lib/left-files.mjs",
       "scripts/lib/qadi-snapshot.mjs",
       "scripts/lib/worker-result.mjs",
       ...qadi.files,
@@ -84,6 +86,10 @@ function scratchRepo(dir) {
 /** What a replay printed of each module it lost: the line of the module and the indented stderr of its worker below it.
  * @param {string} stdout @returns {string[]} */
 export const degradedOf = (stdout) => stdout.match(/^.* degraded \(.*(?:\n {4}.*)*/gm)?.flatMap((entry) => entry.split("\n")) ?? []
+
+/** What a replay says of the committed text. One that lost a module is no census, whatever the file says (T-P6-684).
+ * @param {string} committedText @param {{ replay: { summary?: { panicTotal?: number } }, replayText: string }} result @returns {"lost" | "fresh" | "old"} */
+export const verdictOf = (committedText, { replay, replayText }) => ((replay.summary?.panicTotal ?? 0) > 0 ? "lost" : replayText === committedText ? "fresh" : "old")
 
 function moduleDelta(committed, replay) {
   const rows = new Map()
@@ -139,7 +145,8 @@ export function run() {
         env,
       })
       const replayPath = path.join(repo, ".reports", "tsl", "census", "qadi.json")
-      if (census.status !== 0 || !fs.existsSync(replayPath)) {
+      // It ends with 1 and a file when it lost a module: `verdictOf` says so below.
+      if ((census.status !== 0 && census.status !== 1) || !fs.existsSync(replayPath)) {
         process.stdout.write(census.stdout ?? "")
         process.stderr.write(census.stderr ?? "")
         console.error(`census freshness: the replay of tsl-census.mjs ${census.status !== 0 ? `exited ${census.status}` : "wrote no qadi.json"}`)
@@ -152,26 +159,31 @@ export function run() {
     let result = replayOnce()
     if (result === undefined) return 1
     // A census worker whose extraction fails (a checker panic) degrades its module to an `extraction-failed` row; one that
-    // was killed or passed its time limit stops the replay (T-P6-446). When the replay differs from the committed file and
-    // has more such rows, it is replayed once more (PROTOCOL §11.10); a difference that persists fails.
-    if (result.replayText !== committedText && (result.replay.summary?.panicTotal ?? 0) > (committed.summary?.panicTotal ?? 0)) {
+    // was killed or passed its time limit stops the replay (T-P6-446). A replay with such a row is replayed once more
+    // (PROTOCOL §11.10); one that persists fails.
+    if (verdictOf(committedText, result) === "lost") {
       console.log(`census freshness: the replay has ${result.replay.summary.panicTotal} extraction-failed module(s); replaying once more`)
       for (const line of result.degraded) console.log(`  ${line}`)
       result = replayOnce()
       if (result === undefined) return 1
     }
     const { replay, replayText, degraded } = result
-    if (replayText === committedText) {
+    if (verdictOf(committedText, result) === "lost") {
+      console.error(`census freshness: red: the replay lost ${replay.summary.panicTotal} module(s), twice, so it says nothing about ${COMMITTED}`)
+      for (const line of degraded) console.error(`  ${line}`)
+      return 1
+    }
+    if (verdictOf(committedText, result) === "fresh") {
       const s = committed.summary
       console.log(`census freshness: ${COMMITTED} is fresh (${s.extractedTotal}/${s.declaredTotal} extracted across ${s.modules} modules, qadi @ ${sha.slice(0, 8)})`)
       return 0
     }
+    leave(REPO_ROOT, "71-census-freshness", COMMITTED, replayText)
     const s = committed.summary
     const r = replay.summary
     console.error(`census freshness: ${COMMITTED} is stale at qadi ${sha.slice(0, 8)}: committed ${s.extractedTotal}/${s.declaredTotal} extracted, ${s.refusedTotal} refused; replay ${r.extractedTotal}/${r.declaredTotal} extracted, ${r.refusedTotal} refused`)
     const lines = moduleDelta(committed, replay)
     for (const line of lines.length > 0 ? lines : ["  (module rows equal; the difference is in the summary, ranking or legacy comparison)"]) console.error(line)
-    for (const line of degraded) console.error(`  ${line}`)
     console.error("census freshness: regenerate it in the change that moved it: node --experimental-strip-types scripts/tsl-census.mjs (it reads the pinned qadi commit), and explain the delta in the handoff")
     return 1
   } finally {

@@ -98,16 +98,14 @@ export const CHECKS = [
   { name: "judges", last: true, seconds: 0, when: ["last/"], early: (since) => [...fake(since === 0 ? "early" : "early-later"), "--since", String(since)], run: [fake("judges")], why: "w" },
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
-  { name: "late", seconds: 1, when: ["slow/", "late/"], run: [["node", "late.mjs", "--check"]], why: "w" },
+  { name: "late", seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
 ]
 const enough = [".plan/", ".tasks/", "spec/", "ran", CONFIG_ROWS]
 export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
 export const pick = (paths) => real.pick(paths, CHECKS, enough)
 export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
-export const MAKERS = [{ check: "made", reads: ["in/"], run: ["node", "make.mjs"], writes: [["made/", /^sum /]] }]
-/** One that waits for the top of the stack (T-P6-684): the file \`make-late\` beside the repositories brings its row. */
-if (existsSync(process.env.GATE_NOTES + "/make-late")) MAKERS.push({ check: "late", run: ["node", "late.mjs"], writes: [["late/", null]] })
+export const MAKERS = [{ check: "made", reads: ["in/"], run: ["node", "make.mjs"], writes: [["made/", /^sum /]] }, { check: "late", step: "late", run: ["node", "late.mjs"], writes: [["late/", null]] }]
 export const asksFor = (maker, paths) => real.asksFor(maker, paths, CHECKS, enough)
 export const GENERATED = [["made/", "made"], ["late/", "late"]]
 const generated = [["a/made-by-a", "a"], ["a/made-by-b", "b"], ["a/made-by-none", null]]
@@ -142,16 +140,25 @@ if (process.argv.includes("--check")) process.exit(readFileSync("made/list", "ut
 mkdirSync("made", { recursive: true })
 writeFileSync("made/list", text)
 `
-/** The same for a command that takes long: a line for each file of \`slow/\` but those that begin with \`quiet\`. Each run that writes is noted. */
+/** A check that makes its files itself (T-P6-684): a line for each file of `slow/` but those that begin with `quiet`. When the list is old it leaves the new one, and is red. */
 const LATE = `
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
+import { clearLeft, leave } from "./scripts/lib/left-files.mjs"
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start late\\n")
 const names = existsSync("slow") ? readdirSync("slow").sort() : []
 const text = names.filter((name) => !name.startsWith("quiet")).map((name) => name + "\\n").join("")
-if (process.argv.includes("--check")) process.exit(readFileSync("late/list", "utf8") === text ? 0 : 1)
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", "late\\n")
-if (names.includes("breaks")) throw new Error("the generator fails")
-mkdirSync("late", { recursive: true })
-writeFileSync("late/list", text)
+clearLeft(process.cwd(), "late")
+if (names.includes("breaks")) process.exit(1)
+if (readFileSync("late/list", "utf8") === text) process.exit(0)
+leave(process.cwd(), "late", "late/list", text)
+process.exit(1)
+`
+/** Takes the files, as the real script does; its names are those of check-steps only. */
+const TAKE = `
+import { copyFileSync } from "node:fs"
+import path from "node:path"
+import { leftFiles, leftFolder } from "./lib/left-files.mjs"
+for (const file of leftFiles(process.cwd(), process.argv[2])) copyFileSync(path.join(leftFolder(process.cwd(), process.argv[2]), file), file)
 `
 const HEAVY = `
 import { existsSync } from "node:fs"
@@ -184,7 +191,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   git(primary, "config", "user.name", "t")
   git(primary, "config", "user.email", "t@example.invalid")
   put(primary, "fake.mjs", FAKE)
-  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
+  for (const file of ["scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/lib/check-slots.mjs", "scripts/lib/file-time.mjs", "scripts/lib/gate-paths.mjs", "scripts/lib/gate-rebase.mjs", "scripts/lib/left-files.mjs", "scripts/lib/main-lock.mjs", "scripts/lib/required-tools.mjs", "scripts/lib/stress-lane.mjs", "scripts/spec-changes.mjs", "scripts/lib/spec-changes.mjs"]) {
     put(primary, file, "")
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
@@ -194,6 +201,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "make.mjs", MAKE)
   put(primary, "made/list", "sum 0\n")
   put(primary, "late.mjs", LATE)
+  put(primary, "scripts/take-made.mjs", TAKE)
   put(primary, "late/list", "")
   put(primary, "scripts/heavy.mjs", HEAVY)
   put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")

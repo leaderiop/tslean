@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { qadiInputs } from "../lib/qadi-snapshot.mjs"
-import { FIGURE_DOCUMENTS, FIGURE_FILE } from "../lib/qadi-figure.mjs"
+import { FIGURE_FILE, figuresIn } from "../lib/qadi-figure.mjs"
 import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "the published number of qadi (.reports/tsl/census/qadi-e2e.json and the documents that print it) equals a fresh run of tsl-census.mjs --translate (TSL-C1, T-P6-584)"
@@ -21,11 +21,10 @@ export const FILES = Object.freeze([
   ...TS_LEAN_FILES,
   ...TSLEAN_FILES,
   FIGURE_FILE,
-  ...FIGURE_DOCUMENTS,
   "scripts/qadi-pin.json",
   "scripts/tsl-census.mjs",
   "scripts/tsl-census-e2e.mjs",
-  ...["marks", "qadi-figure", "qadi-publish", "qadi-snapshot", "step-record", "worker-result"].map((name) => `scripts/lib/${name}.mjs`),
+  ...["left-files", "marks", "qadi-figure", "qadi-publish", "qadi-snapshot", "step-record", "worker-result"].map((name) => `scripts/lib/${name}.mjs`),
 ])
 
 /** What the result depends on (scripts/lib/step-record.mjs). Throws where the step would skip. */
@@ -35,7 +34,8 @@ export function inputs({ root, env }) {
     files: [...FILES, ...qadi.files],
     optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
     tools: ["git", "lean"],
-    values: qadi.values,
+    // Of the documents only the sentence: whoever writes elsewhere in them, as a commit of the plan does, changes no result (T-P6-684).
+    values: { ...qadi.values, written: figuresIn(root) },
   }
 }
 

@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, globSync, readFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
-import { unkept } from "../scripts/lib/generators.mjs"
-import { FIGURE_FILE } from "../scripts/lib/qadi-figure.mjs"
+import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
+import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
+import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
@@ -62,8 +64,6 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("a change of an input a check-step declares asks for that step, or for the comparison of the committed corpus it reads", async () => {
-    // tests/qadi-figure-guard.test.ts compares them with the file, in the check `guards` of every change: no build of Lean for a document.
-    const DOCUMENTS_OF_QADI = [".github/README.md", ".plan/KPI-GATES.md"]
     const declared = ["51-lake-tslean-tests", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "88-qadi-e2e-fresh", "89-generality-proofs", "90-report-claims"]
     for (const step of declared) {
       const module = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] }; FILES?: string[] }
@@ -75,10 +75,9 @@ describe("the table (T-P6-385)", () => {
       expect(rows.length, step).toBe(1)
       const left = files.filter((file) => file !== "fixtures/README.md" && !pick([file]).some(({ check }) => check === rows[0]))
       // Left to the sentinel but for a change of the foreign projects, of their census or of the proofs, and for one of the front end or the translator; the census also for one of the TSIR, the command line or the Lean library.
-      // The end-to-end run of qadi is left to it for each of those.
       if (step.startsWith("88") || step.startsWith("89")) {
-        const sentinels = step.startsWith("89") ? /^(?:packages\/(?!front|translate)\w+\/src|lean)\// : step.endsWith("qadi-e2e-fresh") ? /^(?:packages\/\w+\/src|lean)\// : /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\//
-        expect(left.filter((file) => !sentinels.test(file)), step).toEqual(step.endsWith("qadi-e2e-fresh") ? DOCUMENTS_OF_QADI : [])
+        const sentinels = step.startsWith("89") ? /^(?:packages\/(?!front|translate)\w+\/src|lean)\// : /^(?:packages\/(?:drt|smt)\/src|lean(?!\/TsLean(?:\.lean$|\/(?:Lib\/|[^/]+\.lean$))))\//
+        expect(left.filter((file) => !sentinels.test(file)), step).toEqual([])
         expect(rows[0]!.why, step).toContain("sentinel")
         continue
       }
@@ -220,10 +219,10 @@ describe("the table (T-P6-385)", () => {
     expect(unjudged(["packages/cli/test/golden/corpus.report.digest.json"], ["cli-suite"])).toEqual([])
   })
 
-  describe("what a check compares with a fresh run is made before the gate (T-P6-684)", () => {
+  describe("what a check compares with a fresh run is made before the gate, or by the check (T-P6-684)", () => {
     /** The command without what does not decide what it writes. */
     const bare = (command: readonly string[]) => command.filter((word) => !["node", "--experimental-strip-types", "--check", "--write", "--build", "--all"].includes(word)).join(" ")
-    const made = MAKERS.map(({ run }) => unkept(insideSlot(run)).command)
+    const made = MAKERS.map(({ run }) => insideSlot(run))
     /** What no landing can make: each with the reason. */
     const NOTHING_TO_MAKE = new Map([
       ["scripts/spec-changes.mjs", "gate.mjs --merge gives the records their rows, under the lock over main"],
@@ -256,24 +255,53 @@ describe("the table (T-P6-385)", () => {
       expect(GENERATED.find(([file]) => file === FIGURE_FILE)).toEqual([FIGURE_FILE, "qadi-e2e"])
     })
 
-    it("a step for which a generator is recorded is the one its row compares with, and the gate lets it take the record", () => {
-      const steps = MAKERS.flatMap(({ check, run }) => { const { step } = unkept(insideSlot(run)); return step === null ? [] : [{ check, step }] })
-      expect(steps).toHaveLength(4)
-      for (const { check, step } of steps) {
+    it("a step that makes files itself stands in the row that compares them, and the gate lets it take a record and offer the files", () => {
+      const steps = MAKERS.flatMap(({ check, step, run }) => (step === undefined ? [] : [{ check, step, run }]))
+      expect(steps.map(({ step }) => step).sort()).toEqual([...MADE_BY_STEP.keys()].sort())
+      for (const { check, step, run } of steps) {
         const command = (CHECKS.find(({ name }) => name === check)!.run as string[][])[0]!
         expect(command).toContain(step)
         expect(command.slice(2, 4)).toEqual(["--step", "--kept"])
+        expect(insideSlot(run)).toEqual(MADE_BY_STEP.get(step))
+      }
+    })
+
+    it("nothing but the runner writes the record of a check-step, after the step's own run", () => {
+      const writers = globSync("scripts/**/*.mjs").filter((file) => /^(?! \*).*\bopenRecord\b.*step-record\.mjs/m.test(readFileSync(file, "utf8")))
+      // The census records Lean's answer under a name of its own, which is no step.
+      expect(writers.sort()).toEqual(["scripts/run-check.mjs", "scripts/tsl-census.mjs"])
+      expect(readFileSync("scripts/tsl-census.mjs", "utf8").match(/openRecord\(\{ file: "([^"]*)"/g)).toEqual(['openRecord({ file: "88-qadi-e2e-fresh (Lean)"'])
+    })
+
+    it("what a commit of the plan writes is no input of the four steps; of the documents only the sentence between the marks is", () => {
+      // By the text: two of them cannot say their inputs where there is no checkout of qadi.
+      const plan = /"(?:\.plan|\.tasks|\.github|docs)[/"]|FIGURE_DOCUMENTS/
+      for (const step of MADE_BY_STEP.keys()) expect(readFileSync(`scripts/check-steps/${step}.mjs`, "utf8"), step).not.toMatch(plan)
+      expect(JSON.stringify([...TS_LEAN_FILES, ...TSLEAN_FILES])).not.toMatch(plan)
+      const root = mkdtempSync(path.join(os.tmpdir(), "figures-"))
+      try {
+        const written = (around: string, sentence: string) => {
+          for (const file of FIGURE_DOCUMENTS) {
+            mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+            writeFileSync(path.join(root, file), `${around}\n${OPEN}\n${sentence}\n${CLOSE}\n${around}`)
+          }
+          return figuresIn(root)
+        }
+        expect(written("a commit of the plan", "1")).toEqual(written("a", "1"))
+        expect(written("a", "2")).not.toEqual(written("a", "1"))
+      } finally {
+        rmSync(root, { recursive: true, force: true })
       }
     })
 
     it("a long one is asked for when its check is; that of the number of qadi for the pipeline too", () => {
-      const asked = (file: string) => MAKERS.filter((maker) => maker.reads === undefined && asksFor(maker, [file])).map(({ check }) => check)
+      const asked = (file: string) => MAKERS.filter((maker) => maker.step !== undefined && asksFor(maker, [file])).map(({ check }) => check)
       expect(asked("docs/a.md")).toEqual([])
       expect(asked("packages/translate/src/a.ts")).toEqual(["generality-census", "qadi-e2e"])
       expect(asked("lean/TsLean/Lib/Any.lean")).toEqual(["generality-census", "qadi-e2e", "lean-scenarios"])
       expect(asked("scripts/lib/step-record.mjs")).toEqual(["qadi-e2e"])
       expect(asked(".plan/KPI-GATES.md")).toEqual([])
-      expect(asked("nobody-knows-it")).toHaveLength(5)
+      expect(asked("nobody-knows-it")).toHaveLength(4)
     })
   })
 

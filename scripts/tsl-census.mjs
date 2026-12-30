@@ -31,7 +31,8 @@
  * main AND this branch; project open is always clean). One panic per
  * worker process; each file is therefore extracted in a fresh child
  * (`--worker`) so a panic degrades that ONE module row (recorded like the
- * legacy script's parse-level failures) instead of killing the census.
+ * legacy script's parse-level failures) instead of killing the census,
+ * which then ends with 1: a run that lost a module is no census (T-P6-684).
  * Same-session retries are intentionally NOT attempted: a caught panic can
  * desync the RPC channel (observed "name mismatch for response").
  * A worker is judged by its exit code and its result (lib/worker-result.mjs):
@@ -530,7 +531,6 @@ async function frontCensus() {
 
   // --- report ------------------------------------------------------------------
 
-  const counted = declaredTotal + refusedTotal === 0 && panicTotal > 0
   console.log(`tsl-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (qadi @ ${qadiSha ?? "unknown sha"})`)
   console.log(`  ${PROJECT_OF_A_FILE}`)
   console.log(`  refused: ${refusedTotal}, type-only/reexport: ${typeOnlyTotal}, checker advisories (counted separately, EV-20): ${advisoryTotal}`)
@@ -541,8 +541,7 @@ async function frontCensus() {
   console.log("refusal-code ranking:")
   for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
   console.log(`wrote ${path.relative(REPO_ROOT, outFile)}`)
-  void counted
-  return 0
+  return panicTotal > 0 ? 1 : 0
 }
 
 try {

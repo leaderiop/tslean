@@ -3,7 +3,7 @@
  * Recorded Lean scenarios (T-PIPE-03, D-07 Decision 6; check step 81).
  *
  *   node scripts/lean-scenarios.mjs --check [name…]   re-derive every recording from the real toolchain; exit 1 on any difference
- *   node scripts/lean-scenarios.mjs --write [--build] [name…]   re-record the named scenarios (all when none is named); --build builds the library first
+ *   node scripts/lean-scenarios.mjs --write [name…]   re-record the named scenarios (all when none is named)
  *
  * A scenario (`packages/cli/test/fixtures/lean/<name>.scenario.json`, format
  * `tsl-lean-scenario/0`) is a scratch Lake workspace (`files`, with the
@@ -33,14 +33,17 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
+import { leave, leaveNothing, leftFiles } from "./lib/left-files.mjs"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SCENARIOS = path.join(REPO, "packages/cli/test/fixtures/lean")
 const SUFFIX = ".scenario.json"
+/** The check-step that compares, by which the new recordings are left (T-P6-684). */
+const STEP = "81-lean-scenarios"
 
 const usage = () => {
-  console.error("usage: node scripts/lean-scenarios.mjs --check | --write [--build] [scenario-name…]")
+  console.error("usage: node scripts/lean-scenarios.mjs --check | --write [scenario-name…]")
   return 2
 }
 
@@ -73,8 +76,7 @@ function inParallel(mode, selected, jobs) {
 /** `folder`: where the recordings are; a test gives another one. */
 export async function main(argv, folder = SCENARIOS) {
   const child = argv.includes("--child")
-  const build = argv.includes("--build")
-  const [mode, ...names] = argv.filter((a) => a !== "--child" && a !== "--build")
+  const [mode, ...names] = argv.filter((a) => a !== "--child")
   if (mode !== "--check" && mode !== "--write") return usage()
   const all = readdirSync(folder).filter((f) => f.endsWith(SUFFIX)).map((f) => f.slice(0, -SUFFIX.length)).sort()
   if (all.length === 0) {
@@ -88,13 +90,6 @@ export async function main(argv, folder = SCENARIOS) {
     }
   }
   const selected = names.length === 0 ? all : names
-  if (mode === "--write" && build) {
-    const built = processToolchain(resolveLake()).build(REPO, ["TsLean", "TsLeanCorpus"])
-    if (built.exit !== 0) {
-      console.error(`lean-scenarios: nothing is recorded: the library does not build:\n${[...built.diagnostics.map(({ file, line, message }) => `${file}:${line}: ${message}`), ...built.lines].join("\n")}`)
-      return 1
-    }
-  }
   if (mode === "--write" && !child && !libraryIsBuilt(processToolchain(resolveLake()), REPO)) {
     console.error("lean-scenarios: nothing is recorded: the library of this repository is not built from its sources as they are. First: lake build TsLean TsLeanCorpus")
     return 1
@@ -106,6 +101,9 @@ export async function main(argv, folder = SCENARIOS) {
     const bad = results.filter((r) => r.code !== 0)
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
     if (bad.length > 0) {
+      // A scenario that is red for another reason stays so with the new recordings of the others.
+      const made = leftFiles(REPO, STEP)
+      if (mode === "--check" && selected.some((name, at) => results[at].code !== 0 && !made.includes(path.relative(REPO, path.join(folder, `${name}${SUFFIX}`))))) leaveNothing(REPO, STEP)
       console.error(`lean-scenarios: ${mode === "--check" ? "FAILED" : "could not write"}: ${bad.length} of ${selected.length} scenario(s) (${seconds} s)`)
       return bad.some((r) => r.code === 2) ? 2 : 1
     }
@@ -150,11 +148,13 @@ export async function main(argv, folder = SCENARIOS) {
       materializeScenario(seed, dir, { repo: REPO })
       const real = processToolchain(lake)
       if (mode === "--check") {
-        const tc = checkingToolchain(real, scenario, dir, { repo: REPO })
+        const made = recordingToolchain(real, dir, { repo: REPO })
+        const tc = checkingToolchain(made, scenario, dir, { repo: REPO })
         await driver(tc, dir, scenario.args)
         const differences = tc.differences()
         if ("lean-toolchain" in scenario.files && scenario.files["lean-toolchain"] !== scenario.toolchain) differences.push(`${name}: files["lean-toolchain"] is not the recorded toolchain`)
         failures.push(...differences)
+        if (differences.length > 0 && folder === SCENARIOS && noAnswers(made.calls).length === 0) leave(REPO, STEP, path.relative(REPO, file), encodeScenario({ ...seed, calls: made.calls }))
         console.log(`lean-scenarios: ${name}: ${differences.length === 0 ? "equal" : `${differences.length} difference(s)`} (${scenario.calls.length} calls, ${((Date.now() - t0) / 1000).toFixed(1)} s)`)
       } else {
         const tc = recordingToolchain(real, dir, { repo: REPO })

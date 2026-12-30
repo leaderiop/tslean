@@ -2,15 +2,21 @@
  * Runs the generators that the changes since <base> (main) ask for, in the order of `MAKERS` (scripts/lib/gate-rules.mjs), and takes one place in the queue
  * of heavy runs for all of them (T-P6-670, PROTOCOL §9.2):
  *
- *   node scripts/run-generators.mjs [<base>]
+ *   node scripts/run-generators.mjs [<base>]          those that take seconds: before the gate
+ *   node scripts/run-generators.mjs --long [<base>]   those that take minutes: when a round is prepared, while the gate before it runs
  *
  * What counts as changed is asked again before each one, since one reads what another wrote. When none is asked for at the start, no place is taken.
  * The first one that is red ends the command with its exit code. Nothing is committed: the caller reads what has moved.
+ *
+ * The long ones are check-steps that make files and compare them (T-P6-684), and the gate runs them anyway, beside its other checks. `--long` runs them before that at a
+ * low weight, and gives way to a landing. A step that is green here is recorded, and the gate takes the record while no input of the step has changed. When a file is old, the
+ * new one takes its place in the worktree (scripts/take-made.mjs) and the step runs once more: it is recorded only when its own run is equal to the file.
  */
 import { spawnSync } from "node:child_process"
 import { heldAdmission } from "./lib/check-slots.mjs"
 import { asksFor, insideSlot, MAKERS } from "./lib/gate-rules.mjs"
 import { ALL_GENERATORS } from "./lib/generators.mjs"
+import { leftFiles } from "./lib/left-files.mjs"
 
 const say = (text) => console.log(`run-generators: ${text}`)
 function fail(code, message) {
@@ -18,8 +24,10 @@ function fail(code, message) {
   process.exit(code)
 }
 
-const argv = process.argv.slice(2)
-if (argv.length > 1 || argv[0]?.startsWith("-")) fail(2, `usage: ${ALL_GENERATORS.join(" ")} [<base>]`)
+const long = process.argv[2] === "--long"
+const argv = process.argv.slice(long ? 3 : 2)
+const makers = MAKERS.filter(({ step }) => (step !== undefined) === long)
+if (argv.length > 1 || argv[0]?.startsWith("-")) fail(2, `usage: ${ALL_GENERATORS.join(" ")} [--long] [<base>]`)
 const base = argv[0] ?? "main"
 
 function git(...args) {
@@ -28,8 +36,8 @@ function git(...args) {
   return stdout
 }
 /** Ends as the command did, also when a signal ended it. */
-function run([program, ...args]) {
-  const { status, signal, error } = spawnSync(program, args, { stdio: "inherit" })
+function run([program, ...args], env = {}) {
+  const { status, signal, error } = spawnSync(program, args, { stdio: "inherit", env: { ...process.env, ...env } })
   if (error !== undefined) fail(127, `cannot start "${program}": ${error.message}`)
   if (signal !== null) say(`${signal} ended ${[program, ...args].join(" ")}`)
   return status ?? 1
@@ -41,23 +49,27 @@ const names = (...args) => git(...args, "-z").split("\0").filter(Boolean)
 const changed = () => [...names("diff", "--name-only", "--no-renames", from), ...names("ls-files", "--others", "--exclude-standard")]
 
 const first = changed()
-if (!MAKERS.some((maker) => asksFor(maker, first))) {
-  say(`no generator is asked for by the ${first.length} files changed since ${from.slice(0, 9)}, so no place in the queue is taken`)
+if (!makers.some((maker) => asksFor(maker, first))) {
+  say(`no ${long ? "long " : ""}generator is asked for by the ${first.length} files changed since ${from.slice(0, 9)}, so no place in the queue is taken`)
   process.exit(0)
 }
 // Without a place yet: the queue starts this script again, and knows it for a generator by its words.
-if (heldAdmission() === null) process.exit(run([process.execPath, "scripts/heavy.mjs", "--kind", "suite", "--", ...ALL_GENERATORS, ...argv]))
+if (heldAdmission() === null) process.exit(run([process.execPath, "scripts/heavy.mjs", "--kind", "suite", "--", ...ALL_GENERATORS, ...(long ? ["--long"] : []), ...argv]))
 
 const ran = []
-for (const maker of MAKERS) {
+for (const maker of makers) {
   if (!asksFor(maker, changed())) continue
-  const command = insideSlot(maker.run)
+  const command = long ? ["node", "scripts/run-check.mjs", "--step", "--kept", maker.step] : insideSlot(maker.run)
   const words = command.join(" ")
   say(`RUNS ${words}`)
   const startedAt = Date.now()
-  const code = run(command)
+  let code = run(command, long ? { TSL_PARTIAL_OK: "1" } : {})
+  const moved = long && code !== 0 ? leftFiles(process.cwd(), maker.step) : []
+  if (moved.length > 0) code = run(["node", "scripts/take-made.mjs", maker.step]) || run(command, { TSL_PARTIAL_OK: "1" })
   const seconds = Math.round((Date.now() - startedAt) / 1000)
   if (code !== 0) fail(code, `RED: ${words} ended with exit code ${code} after ${seconds} s; the generators behind it did not run`)
-  ran.push(`${words} (${seconds} s)`)
+  ran.push(`${words} (${seconds} s${moved.length > 0 ? `, MOVED ${moved.join(", ")}: read and commit` : ""})`)
 }
 say(`green: ${ran.join(", ")}`)
+const later = long ? [] : MAKERS.filter((maker) => maker.step !== undefined && asksFor(maker, changed()))
+if (later.length > 0) say(`the gate makes and compares ${later.map(({ step }) => step).join(", ")} itself; to have that before: ${ALL_GENERATORS.join(" ")} --long`)

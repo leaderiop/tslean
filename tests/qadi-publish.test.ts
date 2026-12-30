@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { UNPUBLISHED, publishOrCheck, publishedText } from "../scripts/lib/qadi-publish.mjs"
+import { leftFiles } from "../scripts/lib/left-files.mjs"
 import { openRecord } from "../scripts/lib/step-record.mjs"
 
 const made: string[] = []
@@ -126,7 +127,10 @@ describe("--translate --check", () => {
     await repo.run(CHECK)
     await repo.run({ fresh: true, result: { census: census(121) } })
     expect(repo.read(FIGURE_FILE)).toBe(publishedText(census(121)))
-    expect(await repo.run(CHECK)).toMatchObject({ outcome: 1, said: expect.stringMatching(/is stale.*What differs:\n  \/summary\/extracted: 121 -> 120$/s) })
+    expect(await repo.run(CHECK)).toMatchObject({ outcome: 1, said: expect.stringContaining("is stale") })
+    // The new files are left for whoever takes them, and nothing is written (T-P6-684).
+    expect(leftFiles(repo.root, "88-qadi-e2e-fresh")).toEqual([...FIGURE_DOCUMENTS, FIGURE_FILE].sort())
+    expect(repo.read(`.tmp/made/88-qadi-e2e-fresh/${FIGURE_FILE}`)).toBe(publishedText(census()))
   })
 
   it("a document is stale: red with its name, Lean's answer known or not", async () => {

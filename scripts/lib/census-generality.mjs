@@ -616,12 +616,17 @@ export function generalityCensus({ libraries, groups, header }) {
   }
 }
 
+/** The `problem` of a library whose extraction gave no answer: the machine lost it, and the front end refused nothing. */
+export const EXTRACTION_FAILED = "extraction failed"
+
 /** The hard checks of the census (pure): one message per violation; the runner exits 1 on any. */
 export function censusViolations(census) {
   const out = []
   if (!census.controls.holds) out.push(`controls: ${census.controls.uncheckedExtracted} declaration(s) extracted from unchecked input (expected 0, D-13 §7)`)
   for (const n of census.unlisted) out.push(`${n} is vendored but in neither the scored nor the controls group (GENERALITY_GROUPS)`)
   for (const n of census.missing) out.push(`${n} is listed in GENERALITY_GROUPS but not vendored with a gate tsconfig`)
+  // A run that lost a library is no census (T-P6-684).
+  for (const { name, problem } of [...census.libraries, ...census.controls.libraries]) if (problem === EXTRACTION_FAILED) out.push(`${name}: ${problem}`)
   // T-P6-33 (H-15): every measured scored library is counted end to end, and the census and `ts-lean verify` agree on it.
   for (const l of census.libraries) {
     if (l.problem !== null) continue

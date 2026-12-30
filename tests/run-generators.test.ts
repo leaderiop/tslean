@@ -4,7 +4,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
-import { ALL_GENERATORS, isGenerator, keptFor, QUEUED_GENERATORS, unkept } from "../scripts/lib/generators.mjs"
+import { ALL_GENERATORS, isGenerator, QUEUED_GENERATORS } from "../scripts/lib/generators.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 
@@ -16,8 +16,7 @@ const GOLDENS = "gen-tsir-goldens"
 const CORPUS = "gen-corpus-lean"
 const LOOPS = "gen-loop-examples"
 const TSIR = "record-tsir"
-/** Those that run once for a change of the pipeline, in the order of the table (T-P6-684). */
-const ONCE = ["gen-unsupported-features", "tsl-census", "tsl-census", "tsl-census"]
+const PAGE = "gen-unsupported-features"
 
 let dir: string
 let root: string
@@ -30,14 +29,20 @@ beforeEach(() => {
   mkdirSync(path.join(root, "scripts"), { recursive: true })
   for (const script of ["heavy", "run-generators"]) put(`scripts/${script}.mjs`, `import ${JSON.stringify(pathToFileURL(path.resolve(`scripts/${script}.mjs`)).href)}\n`)
   for (const maker of MAKERS) {
-    const script = unkept(insideSlot(maker.run)).command.find((word: string) => word.startsWith("scripts/"))
+    const script = insideSlot(maker.run).find((word: string) => word.startsWith("scripts/"))
     if (script !== undefined) generator(path.basename(script, ".mjs"))
   }
-  put("scripts/keep-made.mjs", `import { spawnSync } from "node:child_process"
-const [, , step, , command, ...args] = process.argv
-if (step.startsWith("--")) process.exit(2)
-process.exit(spawnSync(command, args, { stdio: "inherit" }).status ?? 1)
+  // A step is red when the file `red-<step>` is there; with `old-<step>` too, until `made.txt` is new, and then it leaves a new one.
+  const left = JSON.stringify(pathToFileURL(path.resolve("scripts/lib/left-files.mjs")).href)
+  generator("run-check", `const { leave } = await import(${left})
+const [, , mode, kept, step] = process.argv
+fs.appendFileSync(${JSON.stringify(path.join(dir, "steps"))}, [mode, kept, step, process.env.TSL_PARTIAL_OK].join(" ") + "\\n")
+if (fs.existsSync("red-" + step)) process.exit(1)
+if (fs.existsSync("old-" + step) && !fs.existsSync("made.txt")) { leave(process.cwd(), step, "made.txt", "new"); process.exit(1) }`)
+  put("scripts/take-made.mjs", `import { copyFileSync } from "node:fs"
+copyFileSync(".tmp/made/" + process.argv[2] + "/made.txt", "made.txt")
 `)
+  put(".gitignore", ".tmp/\n")
   // The digest is made by the command line of the project.
   mkdirSync(path.join(dir, "bin"))
   writeFileSync(path.join(dir, "bin/pnpm"), `#!/bin/sh\necho "digest $TSL_HEAVY_TOKEN" >> "${dir}/log"\n`)
@@ -79,7 +84,7 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     const { code, out } = start()
     expect(out).toContain("run-generators: green: ")
     expect(code).toBe(0)
-    expect(names()).toEqual([GOLDENS, LOOPS, TSIR, ...ONCE])
+    expect(names()).toEqual([GOLDENS, LOOPS, TSIR, PAGE])
     expect(new Set(ran().map(([, token]) => token)).size).toBe(1)
     expect(ran()[0]![1]).toMatch(/./)
     expect(ran()[0]![2]).toBe("[true]")
@@ -93,7 +98,7 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     commit("1")
     put("fixtures/golden/tsir/a.json", "")
     expect(start().code).toBe(0)
-    expect(names()).toEqual([GOLDENS, CORPUS, "gen-lean-tokens", "digest", "tsl-census", "lean-scenarios"])
+    expect(names()).toEqual([GOLDENS, CORPUS, "gen-lean-tokens", "digest"])
   })
 
   it("takes no place when none is asked for, and says so; a change that is committed counts since the base", () => {
@@ -120,16 +125,38 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     expect(names()).not.toContain(TSIR)
   })
 
+  it("--long runs the check-steps that the gate would, in one place; it takes the file of one that is old, and that one runs once more (T-P6-684)", () => {
+    put("packages/front/src/new.ts", "")
+    put("old-88-census-generality-fresh", "")
+    const { code, out } = start("--long")
+    expect(out).toMatch(/MOVED made\.txt: read and commit/)
+    expect(code).toBe(0)
+    expect(readFileSync(path.join(root, "made.txt"), "utf8")).toBe("new")
+    const steps = readFileSync(path.join(dir, "steps"), "utf8").trim().split("\n")
+    expect(steps).toEqual(["71-census-freshness", "88-census-generality-fresh", "88-census-generality-fresh", "88-qadi-e2e-fresh", "81-lean-scenarios"].map((step) => `--step --kept ${step} 1`))
+    expect(new Set(ran().map(([, token]) => token)).size).toBe(1)
+    expect(places(out)).toBe(1)
+  })
+
+  it("--long ends with the first that is red without a new file; without --long they are only named", () => {
+    put("packages/front/src/new.ts", "")
+    put("red-71-census-freshness", "")
+    expect(start("--long")).toMatchObject({ code: 1, out: expect.stringContaining("RED: node scripts/run-check.mjs --step --kept 71-census-freshness") })
+    expect(names()).toEqual(["run-check"])
+    expect(start().out).toMatch(/the gate makes and compares 71-census-freshness, .*itself; to have that before: node scripts\/run-generators\.mjs --long/)
+    expect(names().filter((name) => name === "run-check")).toHaveLength(1)
+  })
+
   it("refuses more than a base, and a base that is none", () => {
-    expect(start("a", "b")).toMatchObject({ code: 2, out: expect.stringContaining("usage: node scripts/run-generators.mjs [<base>]") })
+    expect(start("a", "b")).toMatchObject({ code: 2, out: expect.stringContaining("usage: node scripts/run-generators.mjs [--long] [<base>]") })
     expect(start("--check").code).toBe(2)
     expect(start("nowhere").code).toBe(2)
     expect(ran()).toEqual([])
   })
 
   it("the queue knows it by its words, with a base or without, and nothing else that begins so", () => {
-    for (const command of [ALL_GENERATORS, [...ALL_GENERATORS, "main"], ...Object.values(QUEUED_GENERATORS), keptFor("88-qadi-e2e-fresh")]) expect(isGenerator(command)).toBe(true)
-    for (const command of [[...ALL_GENERATORS, "main", "more"], ["node"], ["node", "scripts/other.mjs"], ["node", "scripts/keep-made.mjs", "88-qadi-e2e-fresh", "--", "node", "scripts/other.mjs"], ["npx", "vitest", "run", "packages/cli"], [...QUEUED_GENERATORS.census, "more"]]) expect(isGenerator(command)).toBe(false)
+    for (const command of [ALL_GENERATORS, [...ALL_GENERATORS, "main"], ...Object.values(QUEUED_GENERATORS)]) expect(isGenerator(command)).toBe(true)
+    for (const command of [[...ALL_GENERATORS, "main", "more"], ["node"], ["node", "scripts/other.mjs"], [...ALL_GENERATORS, "--long", "main"], ["npx", "vitest", "run", "packages/cli"], [...QUEUED_GENERATORS.census, "more"]]) expect(isGenerator(command)).toBe(false)
     expect(insideSlot(["node", "scripts/heavy.mjs", "--kind", "suite", "--train", "--", "node", "a.mjs", "--", "b"])).toEqual(["node", "a.mjs", "--", "b"])
     expect(insideSlot(["node", "a.mjs"])).toEqual(["node", "a.mjs"])
   })

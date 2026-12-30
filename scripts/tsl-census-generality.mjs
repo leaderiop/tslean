@@ -49,9 +49,10 @@ import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
 import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
-import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
+import { GENERALITY_GROUPS, censusCheck, EXTRACTION_FAILED, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 import { againstNodeLine, renderAgainstNode } from "./lib/census-against-node.mjs"
 import { WorkerStopped, requireEnded, requireResult } from "./lib/worker-result.mjs"
+import { leave, leaveNothing } from "./lib/left-files.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
@@ -174,7 +175,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     } catch {
       projectErrors = []
     }
-    return { name, project, problem: run.status === 2 ? "project refused by extract (exit 2)" : "extraction failed", outcomes: [], diagnostics: [], translation: null, typeInput, projectErrors }
+    return { name, project, problem: run.status === 2 ? "project refused by extract (exit 2)" : EXTRACTION_FAILED, outcomes: [], diagnostics: [], translation: null, typeInput, projectErrors }
   }
   const { outcomes, diagnostics } = JSON.parse(stdout.slice(0, jsonEnd))
   // T-P6-33: the end-to-end stages, for a scored library only (controls are never counted).
@@ -269,7 +270,11 @@ export async function runGeneralityCensus({ repoRoot, check }) {
       const abs = path.join(repoRoot, rel)
       return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null
     })
-    for (const rel of stale) console.error(`tsl-census --corpus generality --check: ${rel} is stale (run node scripts/tsl-census.mjs --corpus generality)`)
+    for (const rel of stale) {
+      console.error(`tsl-census --corpus generality --check: ${rel} is stale (run node scripts/tsl-census.mjs --corpus generality)`)
+      leave(repoRoot, "88-census-generality-fresh", rel, files[rel])
+    }
+    if (hard !== 0) leaveNothing(repoRoot, "88-census-generality-fresh")
     return exitCode !== 0 ? exitCode : hard
   }
   for (const [rel, text] of Object.entries(files)) {

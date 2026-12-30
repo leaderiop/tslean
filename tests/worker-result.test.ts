@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
 import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
 import { SCHEMA_VERSION, withContentHash } from "../packages/tsir/src/index.ts"
-import { degradedOf } from "../scripts/check-steps/71-census-freshness.mjs"
+import { degradedOf, verdictOf } from "../scripts/check-steps/71-census-freshness.mjs"
 import { WorkerStopped, requireEnded, workerResult } from "../scripts/lib/worker-result.mjs"
 import { runGeneralityCensus } from "../scripts/tsl-census-generality.mjs"
 import { runCommand } from "./support/run-command.mjs"
@@ -130,9 +130,10 @@ describe("tsl-census.mjs", () => {
     }
   })
 
-  it("a good run with the line of the server is a good module, and a failed extraction is a row with its log", () => {
+  it("a good run with the line of the server is a good module; a failed extraction is a row with its log, and the census ends with 1", () => {
+    expect(census("good", "line").code).toBe(0)
     const run = census("fails", "good", "line")
-    expect(run.code, run.stderr).toBe(0)
+    expect(run.code, run.stderr).toBe(1)
     expect(run.written.modules.map((m: { source: string; extracted: number | null; panic?: string }) => [m.source, m.extracted, m.panic])).toEqual([
       ["fails.ts", null, "extraction-failed"],
       ["good.ts", 1, undefined],
@@ -144,6 +145,10 @@ describe("tsl-census.mjs", () => {
     expect(degraded[0]).toMatch(/fails\.ts degraded \(extraction-failed\): exit code 1/)
     expect(degraded.some((line) => line.trim() === "Error: the extraction of fails")).toBe(true)
     expect(degraded.slice(1).every((line) => line.startsWith("    "))).toBe(true)
+    // The step is red for it, though the committed file had the same row (T-P6-684).
+    const text = JSON.stringify(run.written)
+    expect(verdictOf(text, { replay: run.written, replayText: text })).toBe("lost")
+    expect(["same", "other"].map((replayText) => verdictOf("same", { replay: { summary: { panicTotal: 0 } }, replayText }))).toEqual(["fresh", "old"])
   })
 
   // `serverMisses`: the front end contains a failed query, so a killed server can leave answers that look whole.

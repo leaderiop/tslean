@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
+  EXTRACTION_FAILED,
   GENERALITY_GROUPS,
   RETIRED,
   STRICT_FAMILY_FLAGS,
@@ -373,6 +374,9 @@ describe("generalityCensus", () => {
     expect(doc.libraries).toEqual([{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)" }])
     expect(doc.summary).toMatchObject({ libraries: 1, measured: 0, declarations: 0, tslC3: null, endToEndLibraries: 0 })
     expect(censusViolations(doc)).toEqual([])
+    // One that the machine lost is another thing: the run is red (T-P6-684).
+    const lost = gc({ libraries: [{ name: "c@3", project: "p", problem: EXTRACTION_FAILED, outcomes: [], diagnostics: [], translation: null }], header: {} })
+    expect(censusViolations(lost)).toEqual(["c@3: extraction failed"])
     expect(renderGeneralityReport(doc)).toContain("project refused: project refused by extract (exit 2)")
   })
 })

@@ -61,7 +61,7 @@
  * A slow check-step that declares its inputs (`export const inputs`, scripts/lib/step-record.mjs, T-P6-118) is reused in
  * the full run when it was green on the same inputs: `REUSED <step> <hash> <recorded at>`, counted apart in the summary.
  * GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 run every step, and `--step` always runs what it names,
- * but with `--kept`, which the gate gives for a step whose generator is recorded for it (scripts/keep-made.mjs, T-P6-684).
+ * but with `--kept`, which the gate gives for a step that makes committed files again: it takes a record, and when it is red it says how to take the new files (T-P6-684).
  *
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
@@ -92,6 +92,8 @@ import { lineCapper } from "./lib/line-cap.mjs"
 import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES, tracked } from "./lib/step-lanes.mjs"
 import { takenResults } from "./lib/marks.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
+import { clearLeft } from "./lib/left-files.mjs"
+import { offer } from "./take-made.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 import { recordDirectory, testFiles } from "./lib/test-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
@@ -418,8 +420,9 @@ async function lakeBuild(targets) {
 
 const stepName = (step) => step.file.replace(/\.mjs$/, "")
 
-/** `reuse: false` (`--step` without `--kept`) runs the step whatever is recorded; its result is recorded like any other. `apart`: other work goes on beside it. */
-async function runCheckStep(step, { reuse = true, apart = false } = {}) {
+/** `reuse: false` (`--step` without `--kept`) runs the step whatever is recorded; its result is recorded like any other. `apart`: other work goes on beside it.
+ * `offers`: a red step says how the files that it made can be taken (scripts/take-made.mjs). */
+async function runCheckStep(step, { reuse = true, apart = false, offers = false } = {}) {
   const name = stepName(step)
   if (!apart) console.log(`> check-step ${step.file}: ${step.title}`)
   if (skipsStep(profile, name)) {
@@ -435,6 +438,7 @@ async function runCheckStep(step, { reuse = true, apart = false } = {}) {
     return
   }
   if (record.note !== null) console.log(`run-check: ${name} is not recorded: ${record.note}`)
+  if (offers) clearLeft(ROOT, name)
   let returned
   const harm = harmSince()
   const status = await timed(name, async () => {
@@ -451,6 +455,7 @@ async function runCheckStep(step, { reuse = true, apart = false } = {}) {
   const harmed = harm()
   record.settle(green && harmed === null)
   if (green && harmed !== null) console.log(`run-check: ${name}: no record: ${harmed}`)
+  if (offers && status !== 0) offer(name, ROOT)
   if (status !== 0) finish(status)
 }
 
@@ -907,7 +912,7 @@ if (stepOnly !== -1) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
       heavy = true
     }
-    await runCheckStep(step, { reuse: kept })
+    await runCheckStep(step, { reuse: kept, offers: kept })
   }
   finish(partialCode(0))
 }

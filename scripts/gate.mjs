@@ -241,6 +241,11 @@ const leftIn = ({ name }) => (existsSync(fileOf(name, "log")) ? readFileSync(fil
  * three places for suites: with more, one gate would stand there ahead of everybody who comes later.
  */
 const LANES = 3
+/**
+ * The check-steps that make committed files again, for minutes (`MADE_BY_STEP`, T-P6-684). They have a lane of their own, so that they begin with the first of the others
+ * and no short check waits behind them. The longest is the first.
+ */
+const makesFiles = ({ commands }) => commands.some((command) => command.includes("--kept"))
 const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
 
 /** What is short where the checks write: their TMPDIR is in the worktree. */
@@ -325,10 +330,11 @@ async function runAll(jobs) {
       }
     }
     const compiling = stage.filter(({ check }) => check.compiles).reverse()
-    const others = stage.filter((job) => !compiling.includes(job))
+    const making = stage.filter((job) => makesFiles(job) && !compiling.includes(job)).reverse()
+    const others = stage.filter((job) => !compiling.includes(job) && !making.includes(job))
     const beside = [others.filter(waitsInQueue), others.filter((job) => !waitsInQueue(job))]
-    queues.push(compiling, ...beside)
-    await Promise.all([lane(compiling), ...beside.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue)))])
+    queues.push(compiling, making, ...beside)
+    await Promise.all([lane(compiling), lane(making), ...beside.flatMap((queue) => Array.from({ length: LANES }, () => lane(queue)))])
     if (results.includes(false) || results.includes("moved")) return false
     if (results.includes(null)) refuse(noRoomHere() ?? "a check found no room for temporary files, and there is some now: run the gate again")
   }
