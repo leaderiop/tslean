@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/held-early.ts"
   - "packages/front/src/lower/load-order.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
+  - "packages/front/test/same-node.test.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/held-early.test.ts"
