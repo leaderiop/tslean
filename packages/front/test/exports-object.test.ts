@@ -557,4 +557,9 @@ describe("an `eval` of a text in the source hands out what it reads (T-P6-609)",
     expect(inNode(dir, { name: "", files: {} })).toBe("1")
     expect((await judged(dir)).read).toBe("extracted")
   })
+  it("under a cast of `eval`, a text that hands out nothing is refused all the same", async () => {
+    const dir = project({ name: "", files: held("const m = new Map<number, number>([[1, 1]])", 'void (eval as any)("1")', "m.size") })
+    expect(inNode(dir, { name: "", files: {} })).toBe("1")
+    expect((await judged(dir)).read).toBe("refused")
+  })
 })
