@@ -11,8 +11,8 @@ import { ENDS, numberTerm, thrownTest } from "./support/value-printer.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P6-177: a local that holds functions whose type nothing fixes (in an array or a tuple, in the result of a function, at
- * a parameter the value drops, at two error types, in an operand no text holds) is emitted at its declared type; one whose
- * type a use fixes keeps its text. Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean
+ * a parameter the value drops, at two error types, in an operand no text holds) is emitted at its declared type, as is
+ * every local that holds a function (T-P6-722). Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean
  * (the value, or that it throws), through the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/open-function-types"
@@ -88,9 +88,10 @@ describe("a local that holds functions no use of which fixes their type (T-P6-17
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(4)
   })
 
-  it("the local carries its declared type, and one whose type a use fixes keeps its text", async () => {
+  it("the local carries its declared type", async () => {
     const { text, names } = await fixture()
-    expect(Object.fromEntries(names.map((name) => [name, ascribed(text, name, judged(name)) !== undefined]))).toEqual(Object.fromEntries(names.map((name) => [name, !name.startsWith("fixed")])))
+    // The type of a list of records is that of the record, which names its field's.
+    expect(Object.fromEntries(names.map((name) => [name, ascribed(text, name, judged(name)) !== undefined]))).toEqual(Object.fromEntries(names.map((name) => [name, name !== "fixedArrayRecords"])))
     expect(["arrayUncalled", "arrayThrows", "mapValues", "returned", "droppedOmitted", "tryAndAfter"].map((name) => ascribed(text, name, "f"))).toEqual([
       "(List (TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum))",
       "(List (TsLean.JsNum → TsLean.JsResult TsLean.TslValue (List TsLean.JsNum)))",

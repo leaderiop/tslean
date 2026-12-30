@@ -77,12 +77,11 @@ describe("a function stored in a local that is written later (T-P6-270)", () => 
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 
-  it("a function that a use gives its type keeps its text; one stored where the type is open names it", () => {
+  it("the local names the type of its function, whether a use would give it or not", () => {
     const names = Object.keys(js).filter((name) => name.startsWith("fixed"))
     expect(names.length).toBeGreaterThan(5)
-    expect(names.filter((name) => ascribed(name).includes("f"))).toEqual([])
-    // One of two locals that would each wait for the other has its type; two error types that meet are both the declared one.
-    const named = { pushed: ["f"], readAndCalled: ["f"], entered: ["f"], reassigned: ["f"], crossed: ["f"], crossedLists: ["fs"], laterList: ["f", "fs"], calledBeforeStore: ["f", "g"], calledBeforeStoreEarlier: ["g", "f"] }
+    expect(names.filter((name) => ascribed(name).includes("f"))).toEqual(names)
+    const named = { pushed: ["f", "fs"], readAndCalled: ["f", "fs"], entered: ["f", "m"], reassigned: ["f", "h", "g", "k"], crossed: ["f", "h", "fs", "hs"], crossedLists: ["fs", "hs"], laterList: ["f", "fs"], calledBeforeStore: ["f", "g"], calledBeforeStoreEarlier: ["g", "f"] }
     expect(Object.fromEntries(Object.keys(named).map((name) => [name, ascribed(name)]))).toEqual(named)
   })
 })

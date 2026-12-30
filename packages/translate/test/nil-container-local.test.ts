@@ -111,7 +111,9 @@ describe("a local whose initialiser holds only nils (T-P6-163)", () => {
 
   it("the local carries its declared type, and one whose type a value fixes keeps its text", async () => {
     const { text } = await fixture()
-    const fixed = Object.keys(ROWS).filter((fn) => fn.startsWith("fixed"))
+    // A local that holds a function has its type whatever fixes it (T-P6-722).
+    const functions = ["fixedFunction", "fixedFunctionLater", "fixedVoid", "fixedParameter", "fixedVoidEnd", "fixedVoidReturn", "fixedOnlyThrows"]
+    const fixed = Object.keys(ROWS).filter((fn) => fn.startsWith("fixed") && !functions.includes(fn))
     expect(Object.fromEntries(Object.keys(ROWS).map((fn) => [fn, ascribed(text, fn) !== undefined]))).toEqual(Object.fromEntries(Object.keys(ROWS).map((fn) => [fn, !fixed.includes(fn)])))
     expect(["arrayUndef", "arrayBoth", "tupleMember", "conditional", "functionDropsParameter"].map((fn) => ascribed(text, fn))).toEqual([
       "(List (Option TsLean.JsNum))",

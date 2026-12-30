@@ -27,6 +27,7 @@ describe("an argument that a script of long runs does not know", { timeout: 60_0
     ["hand-mutants", ["--lsit"]],
     ["drt-mutation", ["--lsit"]],
     ["record-tsir", ["--lsit"]],
+    ["lean-of-recordings", ["--lsit"]],
   ])("%s %j ends with exit 2 and a line of help, and starts nothing", (script, args) => {
     const { status, stdout, stderr } = run(script, ...args)
     expect({ status, stdout }).toEqual({ status: 2, stdout: "" })

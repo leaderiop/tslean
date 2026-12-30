@@ -356,11 +356,14 @@ export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<str
 }
 
 /** Does `value` (an expression) carry a function that is typed under the declaration's own error type: a local or a
- * parameter of a function type, or a call of one? Such a function is `_ → JsResult ε _` when the declaration is generic. */
+ * parameter of a function type, a call of one, or a call that gives one, by the declaration itself or by a library function that is handed
+ * its name (the call runs in the declaration's own block, T-P6-722)? Such a function
+ * is `_ → JsResult ε _` when the declaration is generic. */
 const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
   findNode(value, (node) =>
     (node.k === "var" && String(node.ref).startsWith("l:") && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) ||
-    (node.k === "call" && String(node.callee).startsWith("l:")),
+    (node.k === "call" && (String(node.callee).startsWith("l:") || mentionsFunction(node.type as TsirType, types))) ||
+    (node.k === "libCall" && (node.args as readonly TsirExpr[]).some((arg) => arg.k === "var" && arg.type.k === "fn" && mentionsFunction(arg.type.result, types))),
   ) !== undefined
 
 /** Does the declaration meet the `TsLean.TslValue` error type of a record shape's function-typed field (T-OUT-11)? A
@@ -369,7 +372,7 @@ const carriesLocalFunction = (value: unknown, types: TypeDecls): boolean =>
  *  - it READS a value that mentions a function type out of a record field (`o.g`, `o.h.g`, `o.gs`), then applies it,
  *    passes it on or returns it;
  *  - it WRITES one: a record literal (`{ g: f }`, `{ ...o, g: f }`) whose function-typed field is given a function typed
- *    under `ε` (a parameter or local of a function type, or a lambda that calls one).
+ *    under `ε` (a parameter or local of a function type, what a call gives, or a lambda that calls one).
  * A module function or a lambda that closes over no such function instantiates `ε` at the field and stays generic. */
 const meetsFunctionField = (contents: Contents, types: TypeDecls): boolean =>
   contents.fieldNodes.some((node) =>

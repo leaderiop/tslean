@@ -2,6 +2,7 @@ import { baseTypeOf } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { arg, ascribed, declsOf, render } from "../emission.ts"
 import { setKey } from "../facade.ts"
+import { holdsFunction } from "../open-functions.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 
@@ -10,15 +11,15 @@ import type { DeclarationScope } from "../scope.ts"
 /** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, a
  * set's values in insertion order, a string's code points (§22.1.5) or a
  * map's entries in insertion order (§24.1.5), each a `[key, value]` pair
- * (T-P2-36). Any other iterable (a tuple, an option) has no emission. `open`: nothing in the loop gives the functions it
- * holds their type, so it carries its own (T-P6-190). */
-export function iterableList(expr: TsirExpr, ctx: DeclarationScope, open = false): { readonly bindings: readonly string[]; readonly text: string } {
+ * (T-P2-36). Any other iterable (a tuple, an option) has no emission. One that
+ * holds functions is written with its type, as a local is (T-P6-722). */
+export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly text: string } {
   const type = baseTypeOf(expr.type, declsOf(ctx))
   if (type.k !== "array" && type.k !== "set" && type.k !== "str" && type.k !== "map") {
     return refuse("TSL-E500", `\`for…of\` over a \`${type.k}\` value has no emission (arrays, sets, strings and maps only)`)
   }
   const read = ctx.emit.expr(expr, ctx)
-  const e = open ? ascribed(read, expr.type, ctx) : read
+  const e = holdsFunction(expr.type, ctx) ? ascribed(read, expr.type, ctx) : read
   return { bindings: e.bindings, text: type.k === "array" ? render(e.doc) : iteratedList(arg(e.doc), type) }
 }
 

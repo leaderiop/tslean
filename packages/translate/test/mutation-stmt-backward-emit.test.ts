@@ -106,7 +106,7 @@ describe("backward mode: which functions, and what is emitted", () => {
 
   it("a lambda inside a backward function: its `return` is its own, its `throw` carries the post-state at its creation (row 18)", () => {
     const text = declText("lambdaThrow")
-    expect(text).toMatch(/let f := \(fun \(\) => do\n\s+throwJs \(\(TsLean\.Oracle\.encStr \(TsLean\.JsString\.ofUtf16 "z"\)\), c\)\)/)
+    expect(text).toMatch(/let f : \(Unit → TsLean\.JsResult \(TsLean\.TslValue × \S+\.Record_Counter\) TsLean\.JsNum\) := \(fun \(\) => do\n\s+throwJs \(\(TsLean\.Oracle\.encStr \(TsLean\.JsString\.ofUtf16 "z"\)\), c\)\)/)
     expect(text).toMatch(/return \(f_\d+, c\)|let f_\d+ ← f \(\)/)
   })
 

@@ -459,7 +459,8 @@ describe("closures that need more than one pass", () => {
     const index = indexProgram([m])
     expect(["a", "b", "k", "j"].map((n) => index.meetsFunctionField(`v:p.ts#${n}`))).toEqual([true, true, true, true])
     expect(["a", "b"].map((n) => index.fixedError(`v:p.ts#${n}`))).toEqual([true, true])
-    expect(index.meetsFunctionField("v:p.ts#storesCall")).toBe(false)
+    // The call runs in the block of `storesCall`, so what it gives is typed there (T-P6-722).
+    expect(index.meetsFunctionField("v:p.ts#storesCall")).toBe(true)
   })
   it("emitOrder: a constant reaching a function through a constant declared after it", () => {
     const m = mod("p.ts", {

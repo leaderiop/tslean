@@ -13,7 +13,7 @@
  *     that attestation's input hash (T-P4-16), on a package with no attestation (a heartbeat alone is never liveness),
  *     on an unreadable date and on a missing ledger branch, and passes on a fresh ledger. Those rows run it with
  *     MUTATION_DEFERRED at false; with the constant as it is, it is green with a notice while D-21 holds (T-P6-501);
- *   - the record step's own script, run as bash with each job result, prints a **green** row only when all four jobs
+ *   - the record step's own script, run as bash with each job result, prints a **green** row only when all five jobs
  *     succeed (the rule the 7-consecutive-green-nights record counts).
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -45,7 +45,7 @@ describe("nightly.yml: shape", () => {
     expect(schedule).toHaveLength(1)
     expect(present(schedule[0]).cron.split(" ")).toHaveLength(5)
     expect(wf.permissions).toEqual({ contents: "read" })
-    expect(Object.keys(wf.jobs).sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "record", "ts-canary"])
+    expect(Object.keys(wf.jobs).sort()).toEqual(["compiled-programs", "drt", "lean-canary", "mutation-liveness", "record", "ts-canary"])
     for (const [name, job] of Object.entries(wf.jobs)) expect(job["timeout-minutes"], `${name} has no timeout`).toBeTypeOf("number")
   })
 
@@ -56,6 +56,12 @@ describe("nightly.yml: shape", () => {
     expect(text).toMatch(/--seed "?\$SEED"?/)
     expect(text).toMatch(/actions\/upload-artifact@/)
     expect(text).not.toMatch(/--cases|--only/)
+  })
+
+  it("one job lets Lean compile every program that we call translated (T-P6-722)", () => {
+    const job = present(workflow().jobs["compiled-programs"])
+    expect(job.steps.at(-1)?.run).toMatch(/^node scripts\/lean-of-recordings\.mjs --jobs \d+$/)
+    expect(runText(job)).toMatch(/elan-init\.sh/)
   })
 
   it("each canary job runs its script and fails on a `skipped` result (network is expected in CI)", () => {
@@ -103,12 +109,12 @@ describe("nightly.yml: shape", () => {
     expect(step(`${name}: known failure, T-P6-7: exactly what scripts/${name}-known.txt names`)).toEqual({ code: 0, notice: true, note: "note=known failure, T-P6-7\n" })
     expect(step(`${name}: it passes`)).toEqual({ code: 0, notice: false, note: "" })
     const row = record({ ...allSuccess, [variable]: "known failure, T-P6-7" }).out
-    expect(row).toContain(name === "ts-canary" ? "| success (known failure, T-P6-7) | success | success | **green** |" : "| success | success (known failure, T-P6-7) | success | **green** |")
+    expect(row).toContain(name === "ts-canary" ? "| success (known failure, T-P6-7) | success | success | success | **green** |" : "| success | success (known failure, T-P6-7) | success | success | **green** |")
   })
 
   it("the record job runs after every other job, also when one failed", () => {
     const job = present(workflow().jobs.record)
-    expect([...(job.needs ?? [])].sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "ts-canary"])
+    expect([...(job.needs ?? [])].sort()).toEqual(["compiled-programs", "drt", "lean-canary", "mutation-liveness", "ts-canary"])
     expect(job.if).toBe("${{ always() }}")
   })
 })
@@ -377,21 +383,21 @@ function record(env: Record<string, string>): { status: number | null; out: stri
   return { status: result.code, out: `${result.stdout}${result.stderr}`, summary: readFileSync(summaryFile, "utf8") }
 }
 
-const JOB_RESULTS = ["DRT", "TS_CANARY", "LEAN_CANARY", "LIVENESS"] as const
+const JOB_RESULTS = ["DRT", "TS_CANARY", "LEAN_CANARY", "LIVENESS", "COMPILED"] as const
 const allSuccess = Object.fromEntries(JOB_RESULTS.map((name) => [name, "success"])) as Record<string, string>
 
 describe("nightly.yml: the record job's verdict (the green rule the 7-night record counts)", () => {
-  it("is green only when all four jobs succeed, and writes the row to stdout and the step summary", () => {
+  it("is green only when all five jobs succeed, and writes the row to stdout and the step summary", () => {
     const { status, out, summary } = record(allSuccess)
     expect(status).toBe(0)
     const row = out.trim().split("\n").at(-1) ?? ""
-    expect(row).toMatch(/^\| \d{4}-\d{2}-\d{2} \| \[42\]\(https:\/\/example\.invalid\/runs\/42\) \| `0123456789ab` \| success \(pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212\) \| success \| success \| success \| \*\*green\*\* \|$/)
+    expect(row).toMatch(/^\| \d{4}-\d{2}-\d{2} \| \[42\]\(https:\/\/example\.invalid\/runs\/42\) \| `0123456789ab` \| success \(pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212\) \| success \| success \| success \| success \| \*\*green\*\* \|$/)
     expect(summary).toContain(row)
   })
 
   it("says in the row that the liveness check was deferred", () => {
     const { out } = record({ ...allSuccess, LIVENESS_NOTE: "deferred by D-21" })
-    expect(out.trim()).toMatch(/\| success \| success \| success \(deferred by D-21\) \| \*\*green\*\* \|$/)
+    expect(out.trim()).toMatch(/\| success \| success \| success \(deferred by D-21\) \| success \| \*\*green\*\* \|$/)
   })
 
   it("is red when any one job failed, was cancelled or was skipped", () => {

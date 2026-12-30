@@ -10,9 +10,10 @@ The record of the scheduled workflow [`.github/workflows/nightly.yml`](../../../
 | `ts-canary` | `sh scripts/ts-canary.sh` against the newest `typescript` 7.x (RISKS R-2, T-P0-17). Log uploaded as `ts-canary`. | `shape: ok, behaviour: ok`, or exactly the failure that `scripts/ts-canary-known.txt` names; a `skipped` result fails (CI has network), and so does a candidate that passes while a failure is named |
 | `lean-canary` | `sh scripts/lean-canary.sh` against the newest Lean release candidate, else release (RISKS R-1, T-P1-11). Log uploaded as `lean-canary`. | `canary: build pass`, or exactly the failure that `scripts/lean-canary-known.txt` names (a notice with its task); a `skipped` result fails, and so does a candidate that passes while a failure is named |
 | `mutation-liveness` | A liveness check of the T-P2-101 mutation runner **only** (D-15, re-scope of 2026-12-02): fetches `mutation-ledger` from `origin` and runs `liveness` of `scripts/mutation-runner.mjs`, which reads the manifest date of the newest attestation of `tsir`, `front` and `translate` and the runner's heartbeat of each (`heartbeat/<pkg>.json`, T-P4-16). It never runs Stryker, and its result is never a mutation score (scores are attestations, verified by check-step 66; enforcement is T-P2-108). | each package has an attestation, and its newest one is at most `STALE_DAYS` (7, `scripts/mutation-runner.mjs`, D-15 decision 12's target) days old **or** a heartbeat at most `STALE_DAYS` days old confirms that attestation's input hash (the runner posts one when it skips a package whose `main` inputs are already attested, at most once per package, day and input hash); a heartbeat alone, without an attestation, never passes; the bound moves to T-P2-108's when that task binds one. **While D-21 holds** (`MUTATION_DEFERRED` of `scripts/lib/check-profile.mjs`) the runner is stopped on purpose: the job is green, says "deferred by D-21", and lists what it found without judging it |
-| `record` | Runs after the four, also when one failed, and prints the night's row (job log and run summary). | — |
+| `compiled-programs` | `node scripts/lean-of-recordings.mjs --jobs 4`: Lean compiles every recorded program of the translator's tests and every fixture project, as the translator emits them (T-P6-722). | Lean accepts each one but those that `REFUSED` in the script names, with the reason |
+| `record` | Runs after the five, also when one failed, and prints the night's row (job log and run summary). | — |
 
-A night is **green** when all four jobs succeed (the `record` job's verdict column); a row whose liveness was deferred, or a canary with its known failure, says so. Tests: `tests/nightly-workflow.test.ts` (shape; the liveness step run against fixture ledgers, with and without a heartbeat; the `record` step run with each job result: green only when all four are `success`, red on any `failure`, `cancelled` or `skipped`) and `tests/mutation-runner.test.ts` (the runner posts the heartbeat; `liveness` on the runner's own ledger).
+A night is **green** when all five jobs succeed (the `record` job's verdict column); a row whose liveness was deferred, or a canary with its known failure, says so. Tests: `tests/nightly-workflow.test.ts` (shape; the liveness step run against fixture ledgers, with and without a heartbeat; the `record` step run with each job result: green only when all five are `success`, red on any `failure`, `cancelled` or `skipped`) and `tests/mutation-runner.test.ts` (the runner posts the heartbeat; `liveness` on the runner's own ledger).
 
 ## The report comes back
 
@@ -31,7 +32,7 @@ After each scheduled run, copy the row the `record` job printed (`gh run view <r
 
 ## Record
 
-| Night (UTC) | Run | Commit | DRT | TS canary | Lean canary | Mutation liveness | Night |
-|---|---|---|---|---|---|---|---|
+| Night (UTC) | Run | Commit | DRT | TS canary | Lean canary | Mutation liveness | Compiled programs | Night |
+|---|---|---|---|---|---|---|---|---|
 
 No night recorded yet. Consecutive green nights: **0 / 7**.

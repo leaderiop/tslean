@@ -13,7 +13,7 @@ import type { TermOf } from "./support/value-printer.ts"
 import { ENDS, endGuard, throwGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-169: a local function that nothing calls, or that only throws and whose calls do not name its result type, is
- * emitted at its declared type; one whose type a use fixes keeps its text. Every row runs the fixture function in Node and
+ * emitted at its declared type, as is every local that holds a function (T-P6-722). Every row runs the fixture function in Node and
  * becomes a `#guard` on the emitted Lean (the value, or that it throws), through the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/uncalled-local-function"
@@ -91,12 +91,12 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 
-  it("the function carries its declared type, and one whose type a use fixes keeps its text", async () => {
+  it("the function carries its declared type", async () => {
     const { text, names } = await fixture()
-    // `uncalledSibling`: the second of its two functions is fixed by a use, which says nothing of the first.
     // T-P6-358: a local that holds a function the caller gave, and that nothing reads, is not in the text.
     const takenOut = ["fixedParameter", "fixedConditionalParameter"]
-    const expected = (name: string): readonly boolean[] => (takenOut.includes(name) ? [] : name === "uncalledSibling" ? [true, false] : [!name.startsWith("fixed")])
+    // The `f` of `fixedNumber` is a number.
+    const expected = (name: string): readonly boolean[] => (takenOut.includes(name) ? [] : name === "uncalledSibling" ? [true, true] : [name !== "fixedNumber"])
     expect(Object.fromEntries(names.map((name) => [name, ascribed(text, name).map((t) => t !== undefined)]))).toEqual(Object.fromEntries(names.map((name) => [name, expected(name)])))
     expect(["uncalled", "uncalledOption", "uncalledVoid", "throwsMember", "throwsInTry"].map((name) => ascribed(text, name)[0])).toEqual([
       "(TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum)",
@@ -105,15 +105,15 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
       "(TsLean.JsNum → TsLean.JsResult TsLean.TslValue (List TsLean.JsNum))",
       "(Unit → TsLean.JsResult TsLean.TslValue TsLean.JsNum)",
     ])
-    // A copy has the type of the function it copies.
-    expect([...ascribed(text, "uncalledCopied", "g"), ...ascribed(text, "uncalledCopied", "h")]).toEqual([undefined, undefined])
+    const copied = ascribed(text, "uncalledCopied")
+    expect([...ascribed(text, "uncalledCopied", "g"), ...ascribed(text, "uncalledCopied", "h")]).toEqual([...copied, ...copied])
   })
 
   // No TypeScript here reaches an external that takes a function, so this is written in TSIR.
-  it("a function handed to an external keeps its text", { timeout: 900000 }, async () => {
+  it("a function handed to an external has the type of its parameter", { timeout: 900000 }, async () => {
     const mod = moduleOf(BACKWARD_REL, { functions: [fn("handedOn", [], NUM, [let_("f", FN, lambda([], [ret(lit(1))], [])), ret(e("extCall", NUM, { ext: "x:es/ArrayConstructor#of", args: [local("f", FN)] }))])] })
     const text = moduleText(mod).join("\n")
-    expect(ascribed(text, "handedOn")).toEqual([undefined])
+    expect(ascribed(text, "handedOn")).toEqual(["(Unit → TsLean.JsResult ε TsLean.JsNum)"])
     const external = ["namespace TsLeanCorpus.External", externalSignature("x:es/ArrayConstructor#of", [FN], NUM).decl, "end TsLeanCorpus.External"]
     const outcome = await lean([HEADER([mod]), ...external, text].join("\n"), { name: "UncalledLocalFunctionExternal" })
     expect(outcome.output).not.toContain("error")

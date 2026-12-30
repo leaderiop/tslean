@@ -142,11 +142,14 @@ describe("a function value that no `let` types (T-P6-190)", () => {
     // A constant that holds no function has no error type to bind.
     expect(declaration(text, "cInc")).toContain("TsLean.JsResult _root_.Empty TsLean.JsNum")
     expect(declaration(text, "fixedConstants")).toContain("TsLean.JsResult ε TsLean.JsNum")
-    // The controls: a loop or a callback that takes the function, a parameter, a `let`.
+    // What a loop iterates carries its type, as a local does (T-P6-722).
+    expect(declaration(text, "fixedIterCalled")).toMatch(new RegExp(`for g in \\(.* : ${FNS.replaceAll(/[().]/g, "\\$&")}\\) do`, "s"))
+    // A local has the type of its function, so its value needs none; nor does what a callback or a parameter takes.
+    const typed = (name: string, local: string): void => expect(declaration(text, name), name).toMatch(new RegExp(`let (?:mut )?${local} : `))
     const untyped = (name: string, local: string): void => expect(declaration(text, name), name).not.toMatch(new RegExp(`let (?:mut )?${local} : `))
-    for (const name of ["fixedIterCalled", "fixedPassedLen", "fixedNzIndex", "fixedAdderArr", "fixedMapGet", "fixedThrowerToProgram", "fixedExprStmt"]) expect(declaration(text, name).split("\n").slice(1).join("\n"), name).not.toContain("JsResult")
-    for (const name of ["tryAfterMapped", "fixedCarriedUsedBefore", "fixedFieldNumber"]) untyped(name, "f")
-    for (const name of ["tupleUncalled", "nullishLeftOpen"]) untyped(name, "g")
+    for (const name of ["fixedPassedLen", "fixedNzIndex", "fixedAdderArr", "fixedMapGet", "fixedThrowerToProgram", "fixedExprStmt"]) expect(declaration(text, name).split("\n").slice(1).join("\n").replaceAll(/^( *let (?:mut )?\w+) : .*? := /gm, "$1 := "), name).not.toContain("JsResult")
+    for (const name of ["tryAfterMapped", "fixedCarriedUsedBefore", "fixedFieldNumber"]) typed(name, "f")
+    for (const name of ["tupleUncalled", "nullishLeftOpen"]) typed(name, "g")
     expect(declaration(text, "fixedOrLeftOpen")).toMatch(/let or_l_\d+ := TsLean\.Array\.getIndex/)
     for (const name of ["fixedExprStmt", "fixedDiscardedParameter", "fixedDiscardedCall"]) untyped(name, "_")
     // A result of numbers needs no type, whatever it was made from; an operand that lands as it is carries its type once.

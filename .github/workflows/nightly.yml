@@ -1,6 +1,6 @@
 # Nightly CI (T-P4-08, ADR-EL-014, TSL-S3; human gate H-10, resolved: the orchestrator pushes and enables it).
 #
-# One run per night, four jobs and a record row:
+# One run per night, five jobs and a record row:
 #   drt               `ts-lean drt --profile nightly` (>= 10^6 cases over the whole corpus, Node vs the Lean oracle),
 #                     seeded by the night's UTC date so each night covers new cases and any night can be replayed;
 #   ts-canary         scripts/ts-canary.sh against the newest typescript 7.x (RISKS R-2, T-P0-17);
@@ -13,6 +13,8 @@
 #                     cited as a mutation score (scores come only from attestations, verified by check-step 66).
 #                     While MUTATION_DEFERRED of scripts/lib/check-profile.mjs is true (D-21) the runner is stopped on
 #                     purpose: the job says "deferred by D-21" and is green. It judges again when the constant is false;
+#   compiled-programs scripts/lean-of-recordings.mjs: Lean compiles every recorded program of the translator's tests and every
+#                     fixture project (T-P6-722). It takes too long for each landing;
 #   record            always runs last and prints the night's row for .reports/tsl/nightly/README.md.
 # A canary or liveness `skipped`/absent result is a failure here: CI has network, so a skip means the job did not
 # measure anything. The 7-consecutive-green-nights record is kept by hand in .reports/tsl/nightly/README.md.
@@ -192,10 +194,33 @@ jobs:
           process.exit(failed && !MUTATION_DEFERRED ? 1 : 0)
           EOF
 
+  compiled-programs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache Lean toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan/toolchains
+          key: lean-${{ hashFiles('lean-toolchain') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Lean compiles every program that we call translated
+        run: node scripts/lean-of-recordings.mjs --jobs 4
+
   record:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [drt, ts-canary, lean-canary, mutation-liveness]
+    needs: [drt, ts-canary, lean-canary, mutation-liveness, compiled-programs]
     if: ${{ always() }}
     steps:
       - name: The night's row for .reports/tsl/nightly/README.md
@@ -208,14 +233,15 @@ jobs:
           LEAN_CANARY_NOTE: ${{ needs.lean-canary.outputs.note }}
           LIVENESS: ${{ needs.mutation-liveness.result }}
           LIVENESS_NOTE: ${{ needs.mutation-liveness.outputs.note }}
+          COMPILED: ${{ needs.compiled-programs.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: |
           verdict=green
-          for result in "$DRT" "$TS_CANARY" "$LEAN_CANARY" "$LIVENESS"; do
+          for result in "$DRT" "$TS_CANARY" "$LEAN_CANARY" "$LIVENESS" "$COMPILED"; do
             [ "$result" = success ] || verdict=red
           done
-          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY${TS_CANARY_NOTE:+ ($TS_CANARY_NOTE)} | $LEAN_CANARY${LEAN_CANARY_NOTE:+ ($LEAN_CANARY_NOTE)} | $LIVENESS${LIVENESS_NOTE:+ ($LIVENESS_NOTE)} | **$verdict** |"
+          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY${TS_CANARY_NOTE:+ ($TS_CANARY_NOTE)} | $LEAN_CANARY${LEAN_CANARY_NOTE:+ ($LEAN_CANARY_NOTE)} | $LIVENESS${LIVENESS_NOTE:+ ($LIVENESS_NOTE)} | $COMPILED | **$verdict** |"
           echo "$row"
           printf '### Record row\n\n```\n%s\n```\n' "$row" >> "$GITHUB_STEP_SUMMARY"
