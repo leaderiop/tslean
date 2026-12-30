@@ -97,3 +97,19 @@ export function pushedUncalled(v: number): number { const f = (): number => v; c
 export function spliced(v: number): number { const gs: Unary[] = [(n) => n, (n) => n + 1]; gs.splice(1, 1, () => v, () => 5); let s = 0; for (const g of gs) s = s * 10 + g(3); return s }
 export function reducedInto(v: number): number { const start = (): number => v; const g = [1, 2].reduce((_: Unary, x: number): Unary => (n) => n + x, start); return g(3) }
 export function mapped(v: number): number { const f = (): number => v; const g: Unary = f; return total([1, 2].map(g)) }
+
+// A function inside the parameters or the result of a callback that the library runs lands at a type of its own (T-P6-698).
+const run = (g: Unary): number => g(4)
+export function cbParam(v: number): number { const fs: readonly Thunk[] = [() => v, () => 1]; return fs.map(run).reduce((a, b) => a * 10 + b, 0) }
+export function cbParamLambda(v: number): number { const fs: readonly Thunk[] = [() => v, () => 1]; return fs.map((g: Unary) => g(4)).reduce((a, b) => a * 10 + b, 0) }
+export function cbParamSome(v: number): number { const fs: readonly Thunk[] = [() => v]; return fs.some((g: Unary) => g(4) > 1) ? 1 : 0 }
+export function cbParamFilter(v: number): number { const fs: readonly Thunk[] = [() => v]; return fs.filter((g: Unary) => g(4) > 1).length }
+export function cbParamFind(v: number): number { const fs: readonly Thunk[] = [() => v]; const h = fs.find((g: Unary) => g(4) > 1); return h === undefined ? -1 : h() }
+export function cbParamIdx(v: number): number { const fs: readonly Thunk[] = [() => v, () => 2]; return fs.map((g: Unary, i) => g(4) + i).length }
+export function cbResult(v: number): number { const mk = (x: number): Thunk => () => x + v; const gs = [1, 2].map<Unary>(mk); let s = 0; for (const g of gs) s = s * 10 + g(3); return s }
+export function cbResultInto(v: number): number { const mk = (x: number): Thunk => () => x + v; const gs: readonly Unary[] = [1, 2].map(mk); let s = 0; for (const g of gs) s = s * 10 + g(3); return s }
+export function cbResultList(v: number): number { const mk = (x: number): readonly Thunk[] => [() => x + v]; const gs = [1, 2].map<readonly Unary[]>(mk); let s = 0; for (const g of gs) for (const h of g) s = s * 10 + h(3); return s }
+export function cbReduce(v: number): number { const step = (_: Unary, x: number): Thunk => () => x + v; const g = [1, 2].reduce<Unary>(step, (n) => n); return g(3) }
+export function cbReduceAcc(v: number): number { const step = (acc: Binary, x: number): Unary => (n) => acc(n, x); const g = [1, 2].reduce<Unary>(step, () => v); return g(3) }
+export function cbReduceStart(v: number): number { const step = (acc: Unary, x: number): Unary => (n) => acc(n) + x; const f = (): number => v; const g = [1, 2].reduce<Unary>(step, f); return g(3) }
+export function ownCall(v: number): number { const app = (h: (g: Unary) => number): number => h(() => v); return app(run) }

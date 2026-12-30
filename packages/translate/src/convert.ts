@@ -542,7 +542,8 @@ const bindersOf = (names: readonly string[], types: readonly TsirType[], calling
  * With `calling` the target is the Lean type of the place the function lands in (a same-program callee's
  * parameter, a declared local, a result): the function is adapted to the target's arity too, the parameters beyond
  * the value's own being passed and dropped (JavaScript ignores the extra arguments of a call). Without it the arity
- * is the value's (a library row picks the callback shape by the callback's own arity, T-FLOW-06). */
+ * is the value's (a library row picks the callback shape by the callback's own arity, T-FLOW-06). That holds of the callback
+ * alone: a function inside its parameters or its result lands at a Lean type of its own. */
 function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<TsirType, { readonly k: "fn" }>, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   if (src.rest === true || dst.rest === true) return etaRestFunction(src, dst, scope, depth, calling)
   const n = src.params.length
@@ -551,12 +552,12 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
   const params: Planned[] = []
   const absent: string[] = []
   for (let i = 0; i < n; i++) {
-    const p = plan(dst.params[i] as TsirType, src.params[i] as TsirType, scope, depth + 1, calling)
+    const p = plan(dst.params[i] as TsirType, src.params[i] as TsirType, scope, depth + 1, true)
     if (p === undefined) return undefined
     params.push(p)
     if (p !== "identity") pushAll(absent, p.absent.map((path) => `(param ${i + 1}).${path}`))
   }
-  const result = plan(src.result, dst.result, scope, depth + 1, calling)
+  const result = plan(src.result, dst.result, scope, depth + 1, true)
   if (result === undefined) return undefined
   if (result !== "identity") pushAll(absent, result.absent.map((path) => `(result).${path}`))
   if (result === "identity" && arity === n && params.every((p) => p === "identity")) return "identity"
