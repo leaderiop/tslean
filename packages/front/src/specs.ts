@@ -464,9 +464,8 @@ function namesIn(functions: readonly TsirFunction[], words: ReadonlySet<string>,
   while (open.length > 0) {
     const part = open.pop()
     if (typeof part !== "object" || part === null) continue
-    const { k, tagField, decl, record } = part as { readonly [key in "k" | "tagField" | "decl" | "record"]?: unknown }
+    const { k, decl, record } = part as { readonly [key in "k" | "decl" | "record"]?: unknown }
     if (k === "record") for (const { name } of allFields(part as Extract<TsirTypeDecl, { k: "record" }>)) names.add(name)
-    if (typeof tagField === "string") names.add(tagField)
     for (const id of [decl, record]) if (typeof id === "string" && !seen.has(id)) { seen.add(id); open.push(declOf(id)) }
     open.push(...Object.values(part))
   }
