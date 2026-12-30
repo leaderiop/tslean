@@ -22,6 +22,7 @@ touches:
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-changes.test.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "tests/memory-scope.test.ts"
   - "tests/run-command.test.ts"
   - "tests/suite-record.test.ts"
