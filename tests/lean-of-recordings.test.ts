@@ -14,7 +14,7 @@ describe("the text of a program", () => {
 })
 
 describe("the verdict", () => {
-  const refused = [{ of: "t", error: /^timeout/, why: "too large" }]
+  const refused = [{ of: "t", programs: 1, error: /^timeout/, why: "too large" }]
   const large = { name: "large", askers: ["t", "t"], errors: ["timeout 1", "timeout 2"] }
   const good = { name: "good", askers: ["u"], errors: [] }
 
@@ -30,9 +30,10 @@ describe("the verdict", () => {
     expect(verdict([large, { ...row, name: "bad" }], refused)).toEqual([expect.stringMatching(/^Lean refuses bad: timeout/)])
   })
 
-  it("names an entry that nothing needs, but not after a part of the programs", () => {
-    expect(verdict([good], refused)).toEqual([expect.stringContaining("no program of t")])
+  it("names an entry with another number of programs; after a part of them, only with more", () => {
+    expect(verdict([good], refused)).toEqual([expect.stringContaining("refuses 0 programs of t, and REFUSED says 1")])
     expect(verdict([good], refused, true)).toEqual([])
+    for (const partial of [false, true]) expect(verdict([large, large], refused, partial)).toEqual([expect.stringContaining("refuses 2 programs of t, and REFUSED says 1")])
   })
 })
 

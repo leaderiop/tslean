@@ -8,10 +8,10 @@
  *   node scripts/lean-of-recordings.mjs --only <text>   those whose name holds the text (a test file or a tsconfig)
  *
  * `--jobs <n>` sets how many Lean processes run (default 4, or 2 at a low `CPUWeight`). It runs each night (`nightly.yml`), not before a landing.
- * Exit 1 when Lean refuses a program that `REFUSED` does not name, when it accepts all that an entry of `REFUSED` names, or when a program ends the translator.
+ * Exit 1 when Lean refuses a program that `REFUSED` does not name, or another number of those it names, or when a program ends the translator.
  */
 import { spawnSync } from "node:child_process"
-import { readdirSync, readFileSync } from "node:fs"
+import { globSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
@@ -22,20 +22,23 @@ const REPO = path.resolve(path.dirname(SELF), "..")
 const RECORDED = "packages/translate/test/recorded"
 const TIMEOUT_MS = 600_000
 
-/** The programs that Lean refuses, by what asks for them: `error` is what every error of theirs says. */
+/** The programs that Lean refuses, by what asks for them: how many (`programs`), and what every error of theirs says (`error`). */
 export const REFUSED = [
   {
     of: "packages/translate/test/large-types.test.ts",
+    programs: 10,
     error: /^\(deterministic\) timeout at |` was not compiled; `compileDecls` must run on inductive types first$/,
     why: "types just over what Lean compiles in its limit: the command reads this error and translates again without them (T-P6-448)",
   },
   {
     of: "packages/front/test/fixtures/mutation-stmt-gen/tsconfig.json",
+    programs: 1,
     error: /^Variable `n` cannot be mutated\./,
     why: "a generator writes a local of the function around it (T-P6-731)",
   },
   {
     of: "packages/front/test/fixtures/library-container-names/merged/tsconfig.json",
+    programs: 1,
     error: /^error\(lean\.invalidField\): Invalid field `_tag`: The environment does not contain `Option\._tag`/,
     why: "a type predicate reads the tag of an Option (T-P6-731)",
   },
@@ -61,29 +64,34 @@ export function programText(files) {
 }
 
 /** What is wrong with `results` (`{ name, askers, errors }`, the messages of Lean): a refused program that `refused` does not name, and an entry of
- * `refused` that names none, unless `partial`. */
+ * `refused` that names another number of programs, unless `partial`: then only more than that are wrong. */
 export function verdict(results, refused = REFUSED, partial = false) {
-  const used = new Set()
+  const found = new Map(refused.map((entry) => [entry, 0]))
   const bad = results.filter(({ askers, errors }) => {
     if (errors.length === 0) return false
     const entry = refused.find(({ of, error }) => askers.every((asker) => asker === of) && errors.every((message) => error.test(message)))
-    if (entry !== undefined) used.add(entry)
+    if (entry !== undefined) found.set(entry, found.get(entry) + 1)
     return entry === undefined
   })
   return [
     ...bad.map(({ name, errors }) => `Lean refuses ${name}: ${errors.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 600)}`),
-    ...(partial ? [] : refused.filter((entry) => !used.has(entry)).map(({ of }) => `Lean refuses no program of ${of}: take it off the list REFUSED`)),
+    ...[...found].filter(([{ programs }, count]) => (partial ? count > programs : count !== programs)).map(([{ of, programs }, count]) => `Lean refuses ${count} programs of ${of}, and REFUSED says ${programs}`),
   ]
 }
 
 /** The recorded programs, as `{ name, askers, modules }`: the front end does not run. */
 async function* recordedPrograms(only) {
-  const { decodeRecording, unpackRecording } = await import("../packages/translate/test/support/recorded-program.ts")
-  const { survey } = await import("./record-tsir.mjs")
-  const { wanted } = survey(path.join(REPO, RECORDED))
+  const { decodeRecording, recordingName, testOfRequests, unpackRecording } = await import("../packages/translate/test/support/recorded-program.ts")
+  const wanted = new Map()
+  for (const list of globSync("requests/**/*.json", { cwd: path.join(REPO, RECORDED) }).sort()) {
+    for (const entry of JSON.parse(readFileSync(path.join(REPO, RECORDED, list), "utf8"))) {
+      const hash = "recording" in entry ? entry.recording : recordingName(entry)
+      wanted.set(hash, new Set([...(wanted.get(hash) ?? []), testOfRequests(list)]))
+    }
+  }
   for (const file of readdirSync(path.join(REPO, RECORDED)).filter((each) => each.endsWith(".gz")).sort()) {
     const hash = file.replace(/\..*$/, "")
-    const askers = [...(wanted.get(hash)?.tests ?? [])]
+    const askers = [...(wanted.get(hash) ?? [])]
     const name = `${askers.join(", ")} (${hash.slice(0, 12)})`
     if (!name.includes(only)) continue
     const { recording } = decodeRecording(unpackRecording(readFileSync(path.join(REPO, RECORDED, file))))
@@ -152,7 +160,7 @@ async function main(args) {
   }
   const startedAt = Date.now()
   const minutes = () => `${((Date.now() - startedAt) / 60_000).toFixed(1)} min`
-  const { translate } = await import("../packages/translate/src/translation.ts")
+  const { translate } = await import("../packages/translate/src/index.ts")
   const failures = []
   const programs = new Map() // by text: many tests ask for the same one
   let functions = 0
