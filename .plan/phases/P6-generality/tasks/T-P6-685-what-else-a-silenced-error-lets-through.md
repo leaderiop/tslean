@@ -3,7 +3,7 @@ id: T-P6-685
 title: "A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T20:46Z
 size: M
@@ -90,3 +90,13 @@ The list is one of programs tried, not of all errors that TypeScript has.
 - One program of `packages/cli/test/assumption-texts.test.ts` imported a missing name under the comment and is refused now; its row imports a missing file. The recordings showed it.
 - Tests: 4337 in the 56 files of the front end and the translator that silence an error or list codes, `lower-panic*`, `deep-types-cost` and `construct-coverage` among them, on fca2ccde8; on a1b0eb0b4 those of the change and every other test file outside the front end that silences one. 578 recordings and 54 goldens; the four gate parts and `check-gate-readers`.
 - Spec: the row of `TSL-E013`, CCR-EL-685. Whole suites: in the gate. Flakes: none.
+
+### 2026-12-30T22:55Z · obj-O1-rev-262 · review → done
+- **Did:** read the change and both heads, approved. The number of a silenced error decides, and it comes from a second checker that does not see the comments.
+- **Programs other than the author's:** 74 programs with a silenced error and seven variants of the settings, run in Node and extracted. No false theorem in them on a1b0eb0b4.
+- **Asked for and done in e7d05dd6c:** a name that the other file keeps to itself or exports as another one (TS2459, 2460), and a missing default beside a name (2613), were accepted though Node does not load the file. They are refused now, imported and exported again, and so are the forms of `export =` (2595, 2597, 2616). A `const` without a value in a namespace is left alone only where it is exported. I ran the 74 programs again: the rows of these numbers changed, and no other.
+- **Accepted still, and right:** `import * as` of a file with `export =`, and `import { T }` of a type without the word `type`. Compiled by `tsc`, both load (run); Node refuses them only because it runs the `.ts` text itself.
+- **By the author, not repeated:** the census of 649 programs, the price (0 of 770 programs), the 41 mutants, 4337 tests in 56 files.
+- **Run by me** on e7d05dd6c: 14 test files, 1702 of 1703 (`silenced-errors`, `declared-twice`, `written-name`, `assumption-texts`, `construct-coverage`, `comments-and-checker-panic`, `known-values-agree`, `specification-text` and others that name a code or silence an error). `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **One red, not of this task:** `ended-checker`, the row of SIGHUP, gave a result where an error was expected. Alone it is green three times, 18 of 18. The helper sends the signal and waits 50 ms; at a load of 110 the process, it seems, answered all its questions before it ended, and then the result is whole. I did not prove that. The program of that test silences nothing.
+- **Not run on e7d05dd6c:** `lower-panic-fixtures`, `deep-types-cost`; the author ran them on fca2ccde8. `pnpm check`, whole suites. Whole suites: in the gate.
