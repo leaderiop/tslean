@@ -843,12 +843,13 @@ export const finished = (command, args, { signal, limitMs = HARD_LIMIT_MS, kill 
   })
 
 /**
- * How a run alone ended (T-P6-693): its exit code, or the signal by its name, and whether it broke off before the line of counts, which is its last.
+ * How a run alone ended (T-P6-693): its exit code, or the signal by its name, and whether it broke off before the line of counts, which is its last. 128 is the
+ * answer of `finished` for a program that did not start or that this check ended.
  * @param {{ ended: number, counts: object | null }} run
  */
 export function endingOf({ ended, counts }) {
   const [signal] = Object.entries(os.constants.signals).find(([, number]) => 128 + number === ended) ?? []
-  return `${signal === undefined ? `exit code ${ended}` : `signal ${signal}`}${counts === null ? ", BROKE OFF before its totals: no test is named as failed" : ""}`
+  return `${ended === 128 ? "no exit code, it did not start or was stopped here" : signal === undefined ? `exit code ${ended}` : `signal ${signal}`}${counts === null ? ", BROKE OFF before its totals: no test is named as failed" : ""}`
 }
 
 /** The front end's own tests look into it; what the others see of it are its answers (T-P6-520). */

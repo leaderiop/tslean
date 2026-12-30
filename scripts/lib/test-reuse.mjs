@@ -162,10 +162,9 @@ const testsIn = (counts) => Object.values(counts).reduce((sum, count) => sum + c
 const failureIn = ({ red: output, ending = "" }) => {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((line) => line.trim()).filter((line) => line !== "")
   const named = lines.filter((line) => /^FAIL |^\w*Error\b/.test(line))
-  // The lines of a run that broke off are of tests that passed; an error among them may say why (T-P6-693).
-  if (ending.includes("BROKE OFF")) return [ending, ...named.slice(0, 2)].join(" | ")
-  // A run that did not start has only its reason.
-  return (named.length > 0 ? named.slice(0, 2) : lines.slice(0, 1)).join(" | ")
+  // A run that did not start has only its reason. The first line of one that broke off later is of a test that passed (T-P6-693).
+  const said = named.length > 0 ? named.slice(0, 2) : lines.some((line) => /^[✓×❯↓] /.test(line)) ? [] : lines.slice(0, 1)
+  return [...(ending.includes("BROKE OFF") || said.length === 0 ? [ending] : []), ...said].join(" | ")
 }
 
 /** Runs `work` over `items`, `jobs` at a time. */

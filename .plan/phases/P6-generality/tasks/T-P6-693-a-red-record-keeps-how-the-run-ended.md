@@ -58,3 +58,9 @@ What ended it is not known. The journal has no process ended for memory and no c
 - Acceptance: `test-record`, `test-reuse` and `declared-inputs` whole, 358 of 358 on 041c83a7c; after that only two rows of `declared-inputs` got more to compare, and they are green. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-rows`, `documents` green. `source-readers` and `test-lists` are red as on the base (T-P6-521, T-P6-554; see the handoff of T-P6-684). Not run: `pnpm check`, the other suites.
 - Probes: seven hand mutants, all red. One lived at first (the second run in a view); a row for it is there.
 - Next: `test-record.mjs` is in the key of every record, so this lands together with T-P6-684.
+
+### 2026-12-30T11:54Z · obj-O7-rev-421 · review → review, the repairs that the review of 127a3364f asks for
+- `scripts/test-record.mjs measure` hands the ending on too.
+- A run that could not begin has its reason in the log again, behind the ending: the first line of its output, when it names no error and no line reports a test.
+- 128 is said as "no exit code, it did not start or was stopped here".
+- A row for each, and a hand mutant for each, red.

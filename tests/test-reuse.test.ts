@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { endingOf, finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
@@ -182,6 +182,19 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`it was red alone after \\d+ms, its output is in [^:]*: ${said}$`)))
     const [name] = readdirSync(redOutputsOf(store))
     expect(readFileSync(path.join(redOutputsOf(store), name!), "utf8")).toMatch(new RegExp(`\\nend of the run: ${said}\\n\\n[^]*1 passed`))
+  })
+
+  it("a run alone that did not begin has its reason in the log, behind how it ended (T-P6-693)", async () => {
+    const refuses = path.join(dir, "refuses.cjs")
+    writeFileSync(refuses, `if (process.argv[1]?.endsWith("test-record-run.mjs")) {
+  console.error("node: the option is not allowed")
+  process.exit(9)
+}
+`)
+    expect(shape(await start({ select: (file: string) => file === LEAF, env: environment({ NODE_OPTIONS: `--require=${refuses}` }) })).vitest).toEqual([LEAF])
+    expect(out).toContainEqual(expect.stringMatching(/: exit code 9, BROKE OFF before its totals: no test is named as failed \| node: the option is not allowed$/))
+    expect((await finished(path.join(dir, "no-such-program"), [], {})).status).toBe(128)
+    expect(endingOf({ ended: 128, counts: null })).toBe("no exit code, it did not start or was stopped here, BROKE OFF before its totals: no test is named as failed")
   })
 
   it("what is remembered about a test that is red alone ends when a file that the red run read has changed, and not for another one (T-P6-638)", async () => {

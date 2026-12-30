@@ -1738,6 +1738,9 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     // The red file loses its record.
     expect(cli("measure")).toMatchObject({ status: 1 })
     expect(existsSync(path.join(dir, "store/tests__reads.test.ts"))).toBe(false)
+    const outputs = redOutputsOf(path.join(dir, "store"))
+    expect(readdirSync(outputs).length).toBeGreaterThan(0)
+    for (const name of readdirSync(outputs)) expect(readFileSync(path.join(outputs, name), "utf8"), name).toContain("\nend of the run: exit code 1\n")
   })
 
   it.runIf(overlays)("prove: a complete list is the same with everything else spoiled", () => {
