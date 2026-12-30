@@ -27,6 +27,7 @@
 | [TRACKER.md](TRACKER.md) | One-page status of every task (a **view**; the source of truth is each task's front matter) |
 | [DISPATCH.md](DISPATCH.md) | Copy-paste prompts to start implementer / reviewer / phase-exit agents, lane staffing, parallelism map |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Target architecture, repo layout, package boundaries, strangler migration and cutover rules |
+| [LANDED-BEFORE.md](LANDED-BEFORE.md) | Which earlier landings later commits changed on purpose, with the reason; the gate reads it |
 | [CONVENTIONS.md](CONVENTIONS.md) | TypeScript, Lean, spec-doc, diagnostics, testing and determinism conventions |
 | [KPI-GATES.md](KPI-GATES.md) | Phase exit gates, each tied to a TSL KPI with a measurement command |
 | [RISKS.md](RISKS.md) | Risk register with triggers, owners and mitigating tasks |

@@ -3,6 +3,7 @@
  * one without a word: `git rebase` skips a commit whose patch is on main, also when main took it back since, and it flattens a merge commit.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -85,7 +86,7 @@ export function onMain(root, { base, before, main }) {
 const isKept = (file) => file !== "" && !isPlan(file) && !file.startsWith(".reports/")
 
 /**
- * The earlier landings of `tasks` on `main` that are not, or not surely, whole in the files that would land: `{ last, files, unsure, lines }`. A landing that main
+ * The earlier landings of `tasks` on `main` that are not, or not surely, whole in the files that would land: `{ commit, last, files, unsure, losses }`. A landing that main
  * took back lies before the merge base, so no rebase and no merge brings it again, and what was built on it would land without it. How it was taken back
  * does not matter: each landing is put onto the files again, and what is still there changes nothing. Where both touched the same lines nobody can tell
  * (`unsure`). A landing is what main has between two commits of the trackers under the name of the task; a commit without that name is not seen.
@@ -113,7 +114,8 @@ export function goneLandings(root, { main, tasks }) {
     const { conflicts } = again()
     const unsure = gone.length === 0 && conflicts.length > 0
     if (gone.length === 0 && !unsure) return []
-    return [{ last: describe(root, last), files: gone, unsure, lines: () => changedSince(root, { commits, main, files }, [...new Set([...gone, ...conflicts])].sort()) }]
+    const losses = changedSince(root, { commits, main, files }, [...new Set([...gone, ...conflicts])].sort(), gone)
+    return losses.length === 0 ? [] : [{ commit: last, last: describe(root, last), files: gone, unsure, losses }]
   })
 }
 
@@ -139,25 +141,36 @@ function linesOf(root, tree, file) {
   return { lines, of: (text) => counts.get(text) ?? 0 }
 }
 
+/** What git says of `file` in a tree or a commit, its mode and its blob; empty when it is not there. */
+const entryOf = (root, tree, file) => git(root, "ls-tree", tree, "--", `:(literal)${file}`).split("\t")[0]
+const modeOf = (entry) => entry.split(" ")[0]
+
 /**
- * What a person has to look at before `--without`, for each of `paths`: the texts of which the landing made more and what would land has fewer, and
+ * What a person has to look at before an answer, for each of `paths`: the texts of which the landing made more and what would land has fewer, and
  * those of which it made fewer and what would land has more. Each stands under every commit that brought its number to a level from which it did not come
  * back: a line that was moved first and lost later is the matter of the later commit, and two copies that two commits lost are the matter of both. Numbers say nothing about blank lines and about places, so a line of the landing
- * that a diff still takes out is said to be there. It judges nothing: a wrong resolution of a conflict is a commit like any other.
+ * that a diff still takes out is said to be there, under the commit since which it is. It judges nothing: a wrong resolution of a conflict is a commit like any other.
+ *
+ * `[{ file, change, lines, all }]`: `change` is the commit of main, or null for what would land now; `lines` is what is shown of it and `all` the whole of it. What nobody can put under a
+ * commit stands under every one that changed the file since, so that no loss is without a name.
+ *
+ * A file that is only in conflict, not in `gone`, has nothing here when git shows that all of the landing is in it: a conflict comes of a change beside its lines too. Shown is that by the
+ * lines: it changed some, none of those it brought is taken out since, none that it took out is there again, and the mode is what it was. A file without lines shows nothing.
  */
-function changedSince(root, { commits, main, files }, paths) {
+function changedSince(root, { commits, main, files }, paths, gone) {
   const last = commits.at(-1)
   const start = `${commits[0]}^`
-  const names = new Map([[undefined, "this branch"]])
+  const names = new Map([[null, "this branch"]])
   const name = (commit) => {
     if (!names.has(commit)) names.set(commit, describe(root, commit))
     return names.get(commit)
   }
   return paths.flatMap((file) => {
     const [before, after, now] = [start, last, files].map((tree) => linesOf(root, tree, file))
-    const later = git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H", `${last}..${main}`, "--", file).split("\n").filter(Boolean)
+    const later = git(root, "log", "--first-parent", "--reverse", "--no-show-signature", "--format=%H", `${last}..${main}`, "--", `:(literal)${file}`).split("\n").filter(Boolean)
     const states = [after, ...later.map((commit) => linesOf(root, commit, file)), now]
-    const makers = [...later, undefined]
+    const trees = [last, ...later, files]
+    const makers = [undefined, ...later, null]
     const found = new Map()
     const listed = new Set()
     /** `sign` 1: the landing made more of the text, and there are fewer now; -1: the other way round. */
@@ -169,22 +182,116 @@ function changedSince(root, { commits, main, files }, paths) {
         const numbers = states.map((state) => sign * state.of(text))
         const levels = Array.from({ length: numbers[0] - numbers.at(-1) }, (_, index) => numbers[0] - 1 - index)
         const at = levels.map((level) => numbers.findLastIndex((number, index) => index > 0 && number <= level && numbers[index - 1] > level))
-        const shown = `| ${text.slice(0, SHOWN_CHARACTERS)}${sign === 1 && now.of(text) > 0 ? ` [${now.of(text)} of ${after.of(text)} are there]` : sign === -1 && after.of(text) > 0 ? ` [${now.of(text)} times, ${after.of(text)} after the landing]` : ""}`
+        const count = sign === 1 && now.of(text) > 0 ? ` [${now.of(text)} of ${after.of(text)} are there]` : sign === -1 && after.of(text) > 0 ? ` [${now.of(text)} times, ${after.of(text)} after the landing]` : ""
         for (const index of new Set(at)) {
-          const key = `${file}: ${what} since ${name(makers[index - 1])}`
-          found.set(key, [...(found.get(key) ?? []), shown])
+          const key = `${what} ${makers[index]}`
+          if (!found.has(key)) found.set(key, { file, change: makers[index], what, texts: [] })
+          found.get(key).texts.push({ text, count })
         }
       }
     }
     look("missing", 1, after.lines)
     look("there again", -1, before.lines)
-    // Lines the landing brought that a diff takes out, and lines it took out that a diff brings, but for those in the list.
-    const [brought, lost] = [takenOut(root, file, last, start), takenOut(root, file, last, files)]
+    // Lines the landing brought that a diff takes out, and lines it took out that a diff brings, but for those in the list. The first by their number after the landing, the others by their text and how many they are.
+    const brought = takenOut(root, file, last, start)
     const takenAway = new Set([...takenOut(root, file, start, last)].map((line) => before.lines[line - 1]))
-    const other = [...lost].some((line) => brought.has(line) && !listed.has(after.lines[line - 1])) || [...takenOut(root, file, files, last)].some((line) => takenAway.has(now.lines[line - 1]) && !listed.has(now.lines[line - 1]))
-    if (found.size === 0) return [`${file}: this list cannot name what differs (a rename, the mode, blank lines or the place of a line); changed since by ${[...later, ...(run(root, "diff", "--quiet", main, files, "--", file).status === 0 ? [] : [undefined])].map(name).join("; ")}`]
-    return [...found].flatMap(([key, texts]) => [key, ...texts.slice(0, SHOWN_LINES).map((text) => `  ${text}`), ...(texts.length > SHOWN_LINES ? [`  and ${texts.length - SHOWN_LINES} more`] : [])]).concat(other ? [`${file}: and changes this list cannot name: blank lines, or lines at another place`] : [])
+    const unnamed = (index) => {
+      const texts = [...takenOut(root, file, trees[index], last)].map((line) => states[index].lines[line - 1]).filter((text) => takenAway.has(text) && !listed.has(text))
+      const counts = new Map()
+      const again = texts.map((text) => {
+        counts.set(text, (counts.get(text) ?? 0) + 1)
+        return `+${counts.get(text)} ${text}`
+      })
+      return [...[...takenOut(root, file, last, trees[index])].filter((line) => brought.has(line) && !listed.has(after.lines[line - 1])).map((line) => `-${line}`), ...again]
+    }
+    const rest = new Map()
+    const put = (index, what) => rest.set(makers[index], [...(rest.get(makers[index]) ?? []), what])
+    const open = unnamed(trees.length - 1)
+    if (open.length > 0) {
+      const sets = trees.map((_, index) => new Set(index === 0 ? [] : index === trees.length - 1 ? open : unnamed(index)))
+      for (const each of open) put(sets.findLastIndex((set, index) => index > 0 && set.has(each) && !sets[index - 1].has(each)), each)
+    }
+    const modes = trees.map((tree) => modeOf(entryOf(root, tree, file)))
+    if (modeOf(entryOf(root, start, file)) !== modes[0] && modes.at(-1) !== modes[0]) {
+      const at = modes.findLastIndex((mode, index) => index > 0 && mode !== modes[index - 1])
+      // A file that is gone has lost its lines too, and those say it.
+      if (modes.at(-1) !== "" || ![...found.values()].some(({ change }) => change === makers[at])) put(at, `mode ${modes.at(-1)}`)
+    }
+    const others = found.size === 0 ? "this list cannot name what differs (a rename, the mode, blank lines or the place of a line); changed since by" : "and changes this list cannot name: blank lines, the mode, or lines at another place, since"
+    if (found.size === 0 && rest.size === 0) {
+      if (!gone.includes(file) && brought.size + takenAway.size > 0) return []
+      const [theirs, ours] = [main, files].map((tree) => entryOf(root, tree, file))
+      for (const commit of later) rest.set(commit, [])
+      if (theirs !== ours || later.length === 0) rest.set(null, [ours])
+    }
+    return [
+      ...[...found.values()].map(({ what, change, texts }) => ({
+        file,
+        change,
+        lines: [`${file}: ${what} since ${name(change)}`, ...texts.slice(0, SHOWN_LINES).map(({ text, count }) => `  | ${text.slice(0, SHOWN_CHARACTERS)}${count}`), ...(texts.length > SHOWN_LINES ? [`  and ${texts.length - SHOWN_LINES} more`] : [])],
+        all: [what, ...texts.map(({ text, count }) => text + count)],
+      })),
+      ...[...rest].map(([change, all]) => ({ file, change, lines: [`${file}: ${others} ${name(change)}`], all })),
+    ]
   })
+}
+
+/** Where the answers about what main has lost stand, a line each: `- <landing> <later commit>: <why it is as it should be>` (T-P6-727). */
+export const ANSWERS = ".plan/LANDED-BEFORE.md"
+const ANSWER = /^- ([0-9a-f]{7,40}) ([0-9a-f]{7,40}): (?!<)\S+ .*\S$/
+/** `--without`: a landing, and the sum of what the round takes away of it. */
+const WITHOUT = /^([0-9a-f]{7,40}):([0-9a-f]{12})$/
+
+/** Why a value of `--without` is none, or null. */
+export const notAnAnswer = (values) => {
+  const wrong = values.find((value) => !WITHOUT.test(value))
+  return wrong === undefined ? null : `--without ${wrong}: it takes <landing>:<sum> as the refusal prints them, for what this round takes away; what main has lost is answered in ${ANSWERS}`
+}
+
+/**
+ * The question that has to be answered before `tasks` land again, or null: what is not whole of their earlier landings, first what would be taken away now, then what main has lost already
+ * (T-P6-727). An answer is about one landing and what took of it, so none covers what comes later: for this round it is `--without` with the sum of all that it takes away, for
+ * main a line of `ANSWERS`, as main has it: one for each later commit, with its reason. A commit is always the same, so nobody is asked twice; another commit is another question. The
+ * gate writes no answer, and a line that is not one, or has no reason, is none.
+ */
+export function landingQuestion(root, { main, tasks, without = [] }) {
+  const landings = goneLandings(root, { main, tasks })
+  if (landings.length === 0) return null
+  const written = run(root, "show", `${main}:${ANSWERS}`)
+  const lines = written.status === 0 ? written.stdout.split("\n").filter((line) => line.startsWith("- ")) : []
+  const answers = lines.map((line) => ANSWER.exec(line)).filter((answer) => answer !== null)
+  const given = without.map((value) => WITHOUT.exec(value)).filter((answer) => answer !== null)
+  const short = (commit) => git(root, "rev-parse", "--short", commit)
+
+  const [now, before] = [[], []]
+  for (const landing of landings) {
+    const own = landing.losses.filter(({ change }) => change === null)
+    const sum = createHash("sha256").update(JSON.stringify(own.map(({ file, all }) => [file, all]))).digest("hex").slice(0, 12)
+    if (own.length > 0 && !given.some(([, commit, seen]) => landing.commit.startsWith(commit) && seen === sum)) now.push({ landing, losses: own, answers: [`--without ${short(landing.commit)}:${sum}`] })
+    const theirs = landing.losses.filter(({ change }) => change !== null && !answers.some(([, commit, later]) => landing.commit.startsWith(commit) && change.startsWith(later)))
+    if (theirs.length > 0) before.push({ landing, losses: theirs, answers: [...new Set(theirs.map(({ change }) => change))].map((change) => `- ${short(landing.commit)} ${short(change)}: <why>`) })
+  }
+  if (now.length === 0 && before.length === 0) return null
+
+  const part = (title, entries) => {
+    if (entries.length === 0) return ""
+    const each = entries.map(({ landing: { last, files, unsure }, losses }) => {
+      const at = [...new Set(losses.map(({ file }) => file))]
+      const gone = at.filter((file) => files.includes(file))
+      return `  ${last}: ${unsure ? "other commits changed the same lines since, so nobody can tell" : `taken back or changed since in ${(gone.length > 0 ? gone : at).join(", ")}`}\n${losses.flatMap((loss) => loss.lines).map((line) => `    ${line}\n`).join("")}`
+    })
+    return `${title}\n${each.join("")}`
+  }
+  const unread = lines.filter((line) => !ANSWER.test(line))
+  return [
+    `${tasks.join(", ")} landed before, and what would land now does not have all of it.\n`,
+    part("TAKEN AWAY BY WHAT WOULD LAND NOW:", now),
+    part("LOST ON MAIN ALREADY:", before),
+    "Was it taken back? Then make a new branch from main, apply its commits again with git cherry-pick, and the new ones after them. Is it as it should be?",
+    now.length === 0 ? "" : ` What would be taken away now is answered with ${now.flatMap((entry) => entry.answers).join(" ")}; say why in the handoff.`,
+    before.length === 0 ? "" : ` What main has lost is answered once, for every gate, with a line for each in ${ANSWERS} on main, and the reason in it:\n${before.flatMap((entry) => entry.answers).join("\n")}`,
+    unread.length === 0 ? "" : `\nThese lines there are no answer, a landing, a later commit and a reason are needed:\n${unread.slice(0, SHOWN_LINES).join("\n")}`,
+  ].join("")
 }
 
 /** Why the commits after `main` up to `after` are not those after `base` up to `before` but for `left`, one for one and in their order; null when they are. What they do to the files `without` does not count. */

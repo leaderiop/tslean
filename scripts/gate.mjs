@@ -1,9 +1,9 @@
 /**
  * The gate before a merge, as one command (T-P6-385, PROTOCOL §9.2 rule 3). Run it in the worktree of the branch.
  *
- *   node scripts/gate.mjs [--task <id>]... [--whole-front]   run the checks the change waits for
+ *   node scripts/gate.mjs [--task <id>]... [--without <landing>:<sum>]... [--whole-front]   run the checks the change waits for
  *   node scripts/gate.mjs --list                          say which they are, why, and what is known of them; run nothing
- *   node scripts/gate.mjs --merge [--task <id>]... [--without <commit>]...   merge into main what the gate has judged
+ *   node scripts/gate.mjs --merge [--task <id>]... [--without <landing>:<sum>]...   merge into main what the gate has judged
  *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
  *
  * Several finished branches: scripts/gate-together.mjs judges and lands them with one gate.
@@ -21,9 +21,13 @@
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
  * tree (T-P6-437), with exit code 1 when that is red. What lands is always a tree the gate has judged. A rebase that loses a change stops
  * it, with the branch as it was (scripts/lib/gate-rebase.mjs); a commit that `main` holds already is left out and named. A person rebases when the branch
- * has a merge commit, when an earlier landing of the task is no longer whole (`--without` names one that is right as it is), when `main` took back a commit the branch holds, when there is a conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
+ * has a merge commit, when an earlier landing of the task was taken back, when `main` took back a commit the branch holds, when there is a conflict, when `main` changed the packages to install, and when both sides changed files no rule knows, or one generated file that no
  * check of the change makes again (`GENERATED`). Then, under the lock of
  * PROTOCOL §5: the merge (fast-forward only), both trackers, their commit, `--check-trackers`.
+ *
+ * Is an earlier landing of the task still whole in what would land? That is asked before the first check, and at the merge once more (T-P6-727). What this change takes away of it is
+ * answered with `--without <landing>:<sum>`, as the refusal prints it; what main has lost already with a line and its reason in .plan/LANDED-BEFORE.md on main, once for
+ * every gate. An answer is for that landing and that loss: what comes later is asked again.
  *
  * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
  * (`--wait`) before the worktree is removed: a red one is a red main.
@@ -47,7 +51,7 @@ import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, runOnce, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
-import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
+import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
 import { littleRoom, NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
@@ -67,6 +71,8 @@ function options() {
     if (values.only !== undefined && (values.list || values.merge || values.wait || values.stress)) throw new Error("--only runs one check and lands nothing: not with --merge, --list, --wait or --stress")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     if ([values.only, values["asked-by"], values.front].filter((value) => value === undefined).length % 3 !== 0 || !["first", "whole", undefined].includes(values.front)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by, with --front first or whole")
+    const wrong = notAnAnswer(values.without ?? [])
+    if (wrong !== null) throw new Error(wrong)
     return values
   } catch (error) {
     console.error(`gate: ${error.message}; node scripts/gate.mjs --help`)
@@ -559,6 +565,8 @@ async function judge(values) {
     leftToTheSentinel(paths, jobs).forEach(say)
     return true
   }
+  // Before the first check: git has the answer now, and a green gate is not refused for it at the merge (T-P6-727).
+  requireLandings(git(root, "rev-parse", "main"), tasksOf(values), values)
   const states = jobs.map((job) => ({ job, ...known(job, treeNow()) }))
   const busy = states.filter(({ job, state }) => state === "running" && !job.later)
   if (busy.length > 0) refuse(`another gate runs in this worktree: ${busy[0].job.name}, ${busy[0].detail}`)
@@ -634,12 +642,10 @@ function follow(main) {
   if (left.length > 0) say(`left out, main holds the same change already:\n${left.map((commit) => `  ${commit}`).join("\n")}`)
 }
 
-/** Refuses when an earlier landing of the task is no longer whole in what would land, unless `--without` names it. */
+/** Refuses when an earlier landing of the task is no longer whole in what would land, and nobody has answered for it. */
 function requireLandings(main, tasks, values) {
-  const without = values.without ?? []
-  const gone = goneLandings(root, { main, tasks }).filter(({ last }) => !without.some((id) => /^[0-9a-f]{7,}$/.test(id) && git(root, "rev-parse", "--short", id) === last.split(" ")[0]))
-  if (gone.length === 0) return
-  refuse(`${tasks.join(", ")} landed before, and what would land now does not have all of it:\n${gone.map(({ last, files, unsure, lines }) => `  ${last}: ${unsure ? "other commits changed the same lines since, so nobody can tell" : `taken back or changed since in ${files.join(", ")}`}\n${lines().map((line) => `    ${line}`).join("\n")}`).join("\n")}\nWas it taken back? Then make a new branch from main, apply its commits again with git cherry-pick, and the new ones after them. Is it as it should be? Then name it: ${gone.map(({ last }) => `--without ${last.split(" ")[0]}`).join(" ")}, and say why in the handoff`)
+  const question = landingQuestion(root, { main, tasks, without: values.without })
+  if (question !== null) refuse(question)
 }
 
 async function merge(values) {

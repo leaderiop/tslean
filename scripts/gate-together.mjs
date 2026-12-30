@@ -28,7 +28,7 @@
  *
  * The last line that this command prints itself names once more who went out, also when it refuses or is ended by a signal (T-P6-633).
  *
- * `--without <commit>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
+ * `--without <landing>:<sum>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
  * are green or landed; 2 usage; 3 refused, nothing landed (or the message says that they have); 128 and its number for a signal.
  */
 import { spawn } from "node:child_process"
@@ -41,7 +41,7 @@ import { parseArgs } from "node:util"
 import { processStart } from "./lib/check-slots.mjs"
 import { leftFiles } from "./lib/left-files.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { goneLandings, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
+import { landingQuestion, notAnAnswer, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { madeAnswers, recorded } from "./lib/made-record.mjs"
 import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, pick, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
@@ -65,6 +65,8 @@ function options() {
   const list = { type: "string", multiple: true, default: [] }
   try {
     const { values, positionals } = parseArgs({ allowPositionals: true, options: { merge: flag, "whole-front": flag, "go-on": flag, moved: list, without: list, help: flag } })
+    const wrong = notAnAnswer(values.without)
+    if (wrong !== null) throw new Error(wrong)
     return { ...values, branches: positionals }
   } catch (error) {
     console.error(`together: ${error.message}; node scripts/gate-together.mjs --help`)
@@ -313,8 +315,6 @@ async function requireFreshOnMain(maker, main) {
   if (moved !== null) refuse(`${moved.files.join(", ")} is old on main, before any of these branches: repair main first\n${excerpt(moved.lines)}`)
 }
 
-const named = (ids, landing) => ids.some((id) => /^[0-9a-f]{7,}$/.test(id) && git("rev-parse", "--short", id) === landing.split(" ")[0])
-
 const SUBJECT = new RegExp(`^(?:\\w+(?:\\([^)]*\\))?: )?((?:${TASK.source}(?:, | and )?)+)`)
 /** Whose commits `entry` holds beside its own, by their `subjects`, and what to do; or null. */
 function othersIn(entry, subjects, head) {
@@ -364,8 +364,11 @@ function placeNow(entry, layers, values) {
     return { out: others === null ? refused : `${refused}. And ${others}` }
   }
   if (left.length > 0) say(`${entry.name}: left out, it is there already: ${left.join("; ")}`)
-  const gone = goneLandings(root, { main, tasks: entry.tasks }).filter(({ last }) => !named(values.without, last))
-  if (gone.length > 0) return { out: `an earlier landing of it is not whole in what would land: ${gone.map(({ last }) => last).join("; ")}. scripts/gate.mjs --merge on the branch alone says what to do` }
+  const question = landingQuestion(root, { main, tasks: entry.tasks, without: values.without })
+  if (question !== null) {
+    say(`${entry.name}: ${question}`)
+    return { out: "an earlier landing of it is not whole in what would land, and nobody has answered for that: what is missing and how to answer stand above" }
+  }
   const head = git("rev-parse", "HEAD")
   const wrong = foreign(entry, under, head)
   if (wrong !== null) return { out: wrong }
@@ -629,11 +632,13 @@ async function askRecords(layers) {
 /** The commits of a range as a rebase leaves them, oldest first. */
 const marksOf = (...range) => git("log", "--reverse", "--topo-order", "--format=%at %s", ...range).split("\n")
 
+const withoutFlags = ({ without }) => without.flatMap((answer) => ["--without", answer])
+
 /** Lands the stack: `[{ name, range }]` as it is on main then, or null when main moved and all begins again. No `range` when they cannot be told apart there. */
 async function land(layers, values) {
   const marks = layers.slice(1).map(({ head }, at) => marksOf(`${layers[at].head}..${head}`))
   const total = marks.flat().length
-  const code = await gate("--merge", "--for", `${me.pid}:${me.started}`, ...taskFlags(layers), ...values.without.flatMap((id) => ["--without", id]), ...(values["whole-front"] ? ["--whole-front"] : []))
+  const code = await gate("--merge", "--for", `${me.pid}:${me.started}`, ...taskFlags(layers), ...withoutFlags(values), ...(values["whole-front"] ? ["--whole-front"] : []))
   const main = git("rev-parse", "main")
   if (code !== 0) {
     if (git("merge-base", "HEAD", main) === git("rev-parse", "HEAD")) refuse("they are on main, but something after that failed: read above")
@@ -685,7 +690,7 @@ async function together(values) {
     asked = true
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     await requirePackages()
-    const code = await gate(...taskFlags(layers), ...(values["whole-front"] ? ["--whole-front"] : []))
+    const code = await gate(...taskFlags(layers), ...withoutFlags(values), ...(values["whole-front"] ? ["--whole-front"] : []))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {
       // Behind the branches is another commit now, though no branch has changed.
