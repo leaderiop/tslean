@@ -52,7 +52,7 @@ A green run of a test file that starts `ts-lean verify` leaves a record with a k
 
 ## Acceptance criteria
 - [x] A row: step 51 reused, one test module of the library changed since its build, and the test files that run `verify` find it up to date
-- [ ] In a full check of main after the landing, no record says "not made from the sources", or each one is named with its reason
+- [x] In a full check of main after the landing, no record says "not made from the sources", or each one is named with its reason
 - [x] The seconds that the build adds, beside the seconds of the test files that were reused
 
 ## Handoff log
@@ -93,3 +93,6 @@ A green run of a test file that starts `ts-lean verify` leaves a record with a k
 - **Limits:** the saving in a full check of main is an estimate until the second criterion is looked at.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** 63babedcc, and a move of it for which `git range-diff` shows equal patches. Its base 7a25e493d was not on main yet when this was written.
+
+### 2026-12-30, the second criterion (a091-successor-2, obj-O3)
+Main's full check of d01543191, green, 21:20 to 21:28, read against that of 32baee3b6. No file says "not made from the sources". Of the 75 files (5,743 s) that ran only for that reason, 65 were reused, 9 ran once and have a key now, and 1 runs for another reason (it lists the processes). 32 files (757 s) still have no key; 35 files and 1,166 s were expected. The same check was the first with fresh packages in the sentinel's worktree (T-P6-729), without which it would have reused nothing.
