@@ -1,0 +1,56 @@
+---
+id: T-P6-723
+title: "A run of the queue that was killed outright leaves no process behind and holds no slot"
+phase: P6
+lane: process
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-30T19:06Z
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "scripts/heavy.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/memory-scope.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-queue.test.ts"
+  - "tests/check-slots.test.ts"
+  - "tests/memory-scope.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-723 — A killed run holds no slot
+
+> **Filed 2026-12-30T19:06Z under PROTOCOL §16** (O7) on the coordinator's order, from a finding of ae1bee9ebdd48c5d7.
+
+## Goal
+When `heavy.mjs` is killed outright, nothing of its run goes on, and its slot is free for the next one. Who waits for a slot sees at once what holds it.
+
+## Why
+On 2026-12-30 a suite was ended with TaskStop at about 19:26. Its slot for runs that stand back was held until about 20:04, and the next suite waited for nothing. What was left, all in state T (stopped), and the only members of `tsl-low-1990981-1b110c81.scope`:
+
+| Process | Parent | Session | What it was |
+|---|---|---|---|
+| 2710567 | 1529 (`systemd --user`) | 1993335 | the tracer |
+| 2710573 | 2710567 | 1993335 | `test-record-run.mjs … mutation-expr-s04.test.ts` |
+| 2711009 | 2710573 | not recorded | its test worker |
+
+- `heavy.mjs` (1990981) and the leader of the session (1993335) were gone. SIGTERM did nothing, SIGCONT ended them, and about 20 s later the slot was free.
+- **From reading, not reproduced:** a signal to `heavy.mjs` ends the scope only when the command has exited and `heavy.mjs` still lives. When it is killed before that, its watchdog ends the process group of the command, not the scope. `killTree` stops all processes before it kills them, so its own death in between leaves them stopped.
+- **Not known:** why the slot counted as live. The process groups of the three were not recorded.
+
+## Instructions (conditions of the coordinator, 2026-12-30)
+1. Reproduce it first, in the closed box: `heavy.mjs` killed outright while its command has stopped children. Explain why the slot still counts as live. The repair follows from that.
+2. Only a scope that our own queue made and recorded for that slot may be ended: the exact name of the unit from the record of the slot, and the recorded `heavy.mjs` proven dead by its number and its start time. In doubt nothing is ended, and the output names the slot and says how to free it.
+3. Who waits for a slot says after a minute which run holds it, and in which state its processes are.
+4. No deliberate mistakes in code that ends processes outside the closed box.
+
+## Acceptance criteria
+- [ ] The case of 2026-12-30 is shown in the box, with the reason why the slot was held; the row is red without the repair.
+- [ ] Rows: the slot of a killed run is free and its scope empty; a live `heavy.mjs`, a number that another process has now, a record without a unit, and a unit with another name end nothing.
+- [ ] A row: the waiting run names the holder and the states of its processes.
