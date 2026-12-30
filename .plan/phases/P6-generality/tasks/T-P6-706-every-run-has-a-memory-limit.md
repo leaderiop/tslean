@@ -3,7 +3,7 @@ id: T-P6-706
 title: "Every run of ours has a limit on its memory, and says so when it reaches it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T14:37Z
 size: M
@@ -80,3 +80,16 @@ On top of T-P6-703, which changes the same function (`mayStepAside`). T-P6-703 d
 - **Records:** the record of a test file measured by hand names the same paths as on T-P6-703, and the two new scripts, which that test reads.
 - **Deliberate mistakes: not run, refused by the check** (the automatic check of the session, since they take the limits out of the code). The coordinator has asked the owner, and nobody runs them in any form before a yes. The reviewer reads the rows for each of the eleven points instead.
 - **Changes for others:** a run in a scope with a weight alone now leaves it for one with a limit. A plain `vitest run` below a gate has a limit too, of 8 to 16 GiB: read in the first landing whether one reaches it.
+
+### 2026-12-30T15:34Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change, approved: `limitHere` with `mayMove` and `TELLS`, `limitOf` and `limitFor`, `low.mjs`, the import in nine scripts, the documents.
+- **No hand mutants, in any form,** by the author or by me: the automatic check refused the author's run, and the owner has been asked. That the rows catch the mistakes is therefore READ, not shown.
+- **The eleven points, read against the rows of `tests/memory-scope.test.ts`:** each has at least one row that I expect to be red, and the author's list holds, with one addition. 1, a scope with a weight alone stays: also 730, 737 and 742, which start in such a scope. 2: 492, 527, 595. 3, swap: 595, 742. 4, no limit: 595, 730, 737, 742. 5: 492, 527, 595. 6: 730, 737. 7: 730. 8: 751. 9: 746. 10: 721. 11: 782.
+- **`limitOf` has no row.** I called the unchanged setup with a stand-in for vitest and the real records, for each of 1,173 test files alone: no difference from my own sum of the same records. 1,158 get 8 GiB, 7 have no number and get 16, the largest known one (`verdict`) 13.5. A row of that kind is worth having.
+- **`TELLS`:** by reading, it ends with the process, since only that holds its input. It has not the mark by which the runs look for what a test left, so it is not taken for one. `hand-mutants.mjs` ends it with the group and can lose the line; the mutant is ERROR then, not killed.
+- **A record cannot be green over a death:** a file that is measured alone does not use the global setup, stays in the group of its caller, and that one asks the kernel.
+- **Run by me on d3e71d212:** `memory-scope` and `source-rows-guard` 131 of 131; `static-steps`, `guards`, `source-readers`, `source-rows` 0; 33 neighbouring files, 1,545 of 1,546. The red row, `test-record.test.ts`, "a change skips the test files that do not read it", met its limit of 30 s; alone it was green in 23.7 s.
+- **Open, not a condition here:** `node scripts/test-record.mjs run|measure|prove` by hand has no limit for the files that it runs alone (`runAlone`, `config: false`), and the README does not name it among what has none. Until that is repaired: through `low.mjs` or the queue.
+- **To read in the first landing:** whether a plain vitest below a gate reaches its limit.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **Lands with T-P6-703 or after it.** Valid for d3e71d212, and a move of it whose range-diff shows only "=".
