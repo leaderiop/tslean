@@ -236,7 +236,10 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     expect(lakefile).toContain("enableArtifactCache = false\n")
     writeFileSync(join(workspace, "lakefile.toml"), lakefile.replace("enableArtifactCache = false\n", ""))
     // The cache holds hard links. One to a compiled file of the repository would be a change of it for every `verify` beside this one (T-P6-612).
-    const ours = contents(join(REPO, BUILD, "TsLean"))
+    // Not the marks `<name>.trace.nobuild`: `lake build --no-build`, also that of a test beside this one, writes one for each module that it finds old, and Lake
+    // never reads them. Everything else counts: compiled files, hashes, traces, and a file that is new or gone.
+    const compiled = (): readonly string[] => contents(join(REPO, BUILD, "TsLean")).filter((line) => !/\.trace\.nobuild \d+ \d+ \d+$/.test(line))
+    const ours = compiled()
     const user = withCache(dir, join(dir, "cache"))
     const lake = (module: string): number => {
       rmSync(join(workspace, ".lake"), { recursive: true, force: true })
@@ -248,7 +251,7 @@ describe("compiled files that came with a project (T-P6-513)", () => {
     })
     // Lake believes it: the theorem about `1 = 2` builds.
     expect(lake("P")).toBe(0)
-    expect(contents(join(REPO, BUILD, "TsLean"))).toEqual(ours)
+    expect(compiled()).toEqual(ours)
     vi.stubEnv("LAKE_CACHE_DIR", join(dir, "cache"))
     vi.stubEnv("LAKE_ARTIFACT_CACHE", "true")
     try {
