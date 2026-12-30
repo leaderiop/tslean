@@ -105,7 +105,7 @@ describe.runIf(linux)("what a run leaves", () => {
     // The old program still says 7; the sources do not.
     put("lean/Say.lean", 'def main : IO Unit := IO.println "8"\n')
     expect((await start({ select })).alone.size).toBe(1)
-    expect(out).toContainEqual(expect.stringMatching(/alone, \d+ MiB, no key: read a build of Lean that is not made from the sources$/))
+    expect(out).toContainEqual(expect.stringMatching(/alone, \d+ MiB, no key: read a build of Lean that is not made from the sources \(Say\)$/))
     build()
     const after = await start({ select })
     expect(after.reused.size).toBe(0)
@@ -183,7 +183,7 @@ describe.runIf(linux)("what a run leaves", () => {
     put(".lake/build/lib/lean/Gone.olean", "old")
     test(LEAF, '  expect(fs.readFileSync(".lake/build/lib/lean/Gone.olean", "utf8")).toBe("old")')
     expect((await start({ select: (file) => file === LEAF })).alone.size).toBe(1)
-    expect(out[0]).toContain("no key: read a build of Lean that is not made from the sources")
+    expect(out[0]).toContain("no key: read a build of Lean that is not made from the sources (.lake/build/lib/lean/Gone.olean)")
   })
 
   it("packages that change during the run leave no record", async () => {

@@ -152,6 +152,23 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     expect(known()).toBe(false)
   })
 
+  it("is kept when it read a build of Lean that is made from the sources, and not when that is old or has no source; the reason names it (T-P6-720)", async () => {
+    put(root, "lean-toolchain", readFileSync(path.join(import.meta.dirname, "../lean-toolchain"), "utf8"))
+    put(root, "lakefile.toml", 'name = "made"\ndefaultTargets = ["Fresh"]\n[[lean_lib]]\nname = "Fresh"\nsrcDir = "lean"\n')
+    put(root, "lean/Fresh.lean", "def one : Nat := 1\n")
+    put(root, ".gitignore", "node_modules/\n.tmp/\n*.log\n.lake/\n")
+    put(root, "generate.mjs", `import { readFileSync } from "node:fs"\nreadFileSync(".lake/build/lib/lean/Fresh.olean")\n${GENERATOR}`)
+    expect(runCommand("lake", ["build"], { cwd: root, env }).code).toBe(0)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "1")
+    expect(await run()).toEqual({ code: 0, kept: true })
+    put(root, "lean/Fresh.lean", "def one : Nat := 2\n")
+    expect(await run()).toEqual({ code: 0, kept: "it read a build of Lean that is not made from these sources (Fresh)" })
+    rmSync(path.join(root, "lean/Fresh.lean"))
+    expect(await run()).toEqual({ code: 0, kept: "it read a build of Lean that is not made from these sources (.lake/build/lib/lean/Fresh.olean)" })
+    expect(known()).toBe(false)
+  })
+
   it("is not kept when it asks git, and what it said stands", async () => {
     put(root, "generate.mjs", 'import { execFileSync } from "node:child_process"\nexecFileSync("git", ["status"])\n')
     const { code, kept } = await run()

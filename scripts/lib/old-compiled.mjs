@@ -3,7 +3,7 @@
  *
  * Lake makes again only what a target needs. What nobody asks for stays in `.lake/build` as an earlier commit left it: `TsLean.Tests` when step 51 is
  * reused, and a module whose source is gone. `ts-lean verify` marks every compiled file it finds there (packages/cli/src/lean/compiled.ts), so a test that
- * starts it had read a build that is not of the sources, and its green run left no record (`builtFromSources` in test-record.mjs).
+ * starts it had read a build that is not of the sources, and its green run left no record (`oldBuild` in test-record.mjs).
  *
  * To remove such a file costs nothing: Lake would make it again before it uses it. To build it costs minutes, for something that no test uses.
  *

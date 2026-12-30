@@ -820,7 +820,7 @@ export function pruneRecords(dir, now = timeOfFiles(dir), bytes = MAX_RED_FOLDER
 
 // --- a measurement ----------------------------------------------------------
 
-/** Why such a run leaves no key. */
+/** Why such a run leaves no key; what it read follows. */
 const STALE_BUILD = "read a build of Lean that is not made from the sources"
 
 /**
@@ -1054,9 +1054,10 @@ export function completeList(root, tree, file, { looks, lists, opened = null }, 
 
 /**
  * Is what a run read under `.lake/build` made from the sources as they are? A list names the sources in its place, so a test that
- * starts an old program, or imports an old module, without a build of its own says nothing about them. Lake itself answers.
+ * starts an old program, or imports an old module, without a build of its own says nothing about them. Lake itself answers. Null when it is, else what is not:
+ * the first file without a source, or the first target that Lake names (T-P6-713).
  */
-export async function builtFromSources(root, tree, looks, env, signal) {
+export async function oldBuild(root, tree, looks, env, signal) {
   const targets = new Set()
   for (const name of looks) {
     if (!name.startsWith(".lake/build/") || [ABSENT, FOLDER].includes(tree.state(name))) continue
@@ -1064,15 +1065,16 @@ export async function builtFromSources(root, tree, looks, env, signal) {
     const [, module] = /^\.lake\/build\/(?:lib\/lean|ir)\/([^.]+)\.[\w.]+$/.exec(name) ?? []
     if (program !== undefined) targets.add(program)
     // What was built from a source that is gone, or by nobody knows what, is still found by the programs that look for it.
-    else if (module === undefined || LEAN_ROOTS.every((dir) => tree.text(`${dir}/${module}.lean`) === null)) return false
+    else if (module === undefined || LEAN_ROOTS.every((dir) => tree.text(`${dir}/${module}.lean`) === null)) return name
     else targets.add(`+${module.replaceAll("/", ".")}`)
   }
-  if (targets.size === 0) return true
+  if (targets.size === 0) return null
   try {
     // The option goes before the targets: Lake then only says whether it would have to build.
-    return (await processToolchain(resolveLake(env)).buildAsync(root, ["--no-build", ...targets], { signal })).exit === 0
-  } catch {
-    return false
+    const { exit, lines } = await processToolchain(resolveLake(env)).buildAsync(root, ["--no-build", ...targets], { signal })
+    return exit === 0 ? null : (lines.map((line) => /^✖ \[\d+\/\d+\] \w+ (\S+)/.exec(line)?.[1]).find((name) => name !== undefined) ?? `lake build --no-build ended with ${exit}`)
+  } catch (error) {
+    return `Lake could not be asked: ${error.message.split("\n")[0]}`
   }
 }
 
@@ -1131,14 +1133,14 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const listed = () => completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)
   if (!run.green) {
     // No list where it could name too little, or a source in place of an old build (T-P6-638). It must not cost what the run said.
-    const whole = async () => (log.none !== NOT_WHOLE && (await builtFromSources(root, tree, log.looks, env, signal)) ? { read: { ...listed(), installed: log.installed, seen: log.seen, startedAt: run.startedAt } } : {})
+    const whole = async () => (log.none !== NOT_WHOLE && (await oldBuild(root, tree, log.looks, env, signal)) === null ? { read: { ...listed(), installed: log.installed, seen: log.seen, startedAt: run.startedAt } } : {})
     return { file, red: run.output.slice(-4000), output: run.output, ending: endingOf(run), spent: run.spent, ms: run.ms, counts: run.counts, ...(await whole().catch(() => ({}))), ...(asked === null ? {} : { asked }) }
   }
   const { looks, lists } = listed()
   // First the texts, then whether one of them changed after the start, also when it was put back: a change in between is seen.
   const keyOf = keyMaker(tree, shared, texts)
   const key = keyOf({ file, looks, lists })
-  const built = await builtFromSources(root, tree, log.looks, env, signal)
+  const old = await oldBuild(root, tree, log.looks, env, signal)
   const changed = changedDuring(root, tree, { looks, lists, installed: log.installed, seen: log.seen }, run.startedAt, ignores)
   const none = [
     dated,
@@ -1147,7 +1149,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
     // Why it was skipped may be an answer that is no input, such as a service of the machine that did not reply in time.
     run.counts.skipped > 0 ? SKIPPED : null,
     changed === undefined ? null : `${changed || "the root"} changed while it ran`,
-    built ? null : STALE_BUILD,
+    old === null ? null : `${STALE_BUILD} (${old})`,
   ].filter((reason) => reason !== null)
   const record = { file, counts: run.counts, ms: run.ms, memory: run.memory, settledMs: run.settledMs, startedAt: run.startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: none.length === 0 ? null : none.join("; "), looks, lists, marks: keyOf.marks({ file, looks, lists }), ...(asked === null ? {} : { asked, rest: keyOf(besidesFront({ file, looks, lists })) }) }
   const harmed = harm() // the last question: every run is over

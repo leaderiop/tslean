@@ -25,7 +25,7 @@ import path from "node:path"
 import { insideSlot, matchesAny } from "./gate-rules.mjs"
 import { recordDirectoryOf, sha256 } from "./record-key.mjs"
 import { freshReason } from "./step-record.mjs"
-import { buildTracer, builtFromSources, changedDuring, commitOf, completeList, dropRecord, gitFoldersOf, keyMaker, lookUp, readLog, runEnvironment, sharedPart, toolFolders, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedDuring, commitOf, completeList, dropRecord, gitFoldersOf, keyMaker, lookUp, oldBuild, readLog, runEnvironment, sharedPart, toolFolders, worktree, writeRecord } from "./test-record.mjs"
 
 /** How long what a generator leaves alive may take to end. */
 const GRACE_MS = 5_000
@@ -146,7 +146,8 @@ export async function runRecorded({ root: given, command, patterns, env = proces
     // First the texts, then whether one of them changed: a change in between is seen.
     const key = keyMaker(tree, shared, [])({ file: name, looks, lists })
     if (stateOf(root, patterns) !== before) return { code, kept: "files moved" }
-    if (!(await builtFromSources(root, tree, read.looks, env))) return { code, kept: "it read a build of Lean that is not made from these sources" }
+    const old = await oldBuild(root, tree, read.looks, env)
+    if (old !== null) return { code, kept: `it read a build of Lean that is not made from these sources (${old})` }
     // What it wrote itself has a new time, and the same content as before.
     const changed = changedDuring(root, tree, { looks, lists, installed: read.installed, seen: read.seen }, startedAt, (file) => named(patterns, file))
     if (changed !== undefined) return { code, kept: `${changed || "the root"} changed while it ran` }
