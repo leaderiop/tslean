@@ -105,3 +105,14 @@ T-P6-615 holds each compiled file that `verify` loads against the trace of its b
 - **Limits:** as in the entry before. It lands with T-P6-635 only.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none of this task.
 - **Valid for:** b92880c05, and for one move if range-diff shows only "=".
+
+### 2026-12-30T01:20Z · obj-O1-rev-430 · done, looked at after the landing (main 1648b0374)
+- **Did:** compared what landed with what I reviewed at b92880c05, and read the one commit that came after my entry.
+- **Moved unchanged:** the two code commits have the same patch on main (b79da0d2c, 8c37e500d; `git patch-id`). In the files of this task main differs from b92880c05 in one line.
+- **That line:** 7fe8bfba5 of landing place 2, in `lean-toolchain.test.ts`. The small tree with which the guard of the Lean seam tests itself now has `built` too, the file that the door `lean/index.ts` loads since this task. It is right and weakens nothing: the guard itself is unchanged.
+- **Acceptance:** boxes 1 to 3 hold on main; `pnpm check` is the sentinel's.
+- **Tree:** main d3a7d50ef, which is 1648b0374 and commits of the plan.
+- **Commands:** `oracle-is-what-its-build-made`, `lean-toolchain` and `lean-compiled-files`: 3 files, 194 tests, green. The last one had met my time limit in the first review.
+- **Probes, mutants:** none new.
+- **Not run by me:** whole suites, `pnpm check`, macOS and Windows.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
