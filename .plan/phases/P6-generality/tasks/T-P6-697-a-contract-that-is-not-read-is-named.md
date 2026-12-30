@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-681]
 human_gate: null
 touches:
+  - "tests/import-layers.test.ts"
   - "packages/front/test/support/refusal-projects.ts"
   - "tests/mutation-scope.test.ts"
   - ".plan/mutation-scope.json"
