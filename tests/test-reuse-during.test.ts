@@ -69,7 +69,6 @@ describe.runIf(linux)("what a run leaves", () => {
   it("a read-only folder in what a killed check left is removed too, and what cannot be removed is named and never switches the reuse off (T-P6-709)", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
     const select = (file: string) => file === LEAF
-    test(LEAF)
     expect((await start({ select })).alone.size).toBe(1)
     const deep = `.tmp/tsl-measure-${gone}-abc/t/of-a-test/entries`
     put(`${deep}/x`, "")
