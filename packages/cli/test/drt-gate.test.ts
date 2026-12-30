@@ -209,6 +209,8 @@ describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
       expect(d.minimal).not.toBeNull()
       // The shrunk input is no larger than the first failing one, and it still diverges.
       expect(JSON.stringify(d.minimal!.input).length).toBeLessThanOrEqual(JSON.stringify(d.input).length)
+      // Neither bug is about a zero: the shrunk input has no -0 (T-P6-683).
+      expect(JSON.stringify(d.minimal!.input)).not.toContain("negZero")
       expect(await rerunMinimal(report, fn!, oracle)).toBe(kind)
       expect(d.replay).toContain(`--seed ${SEED}`)
     }, 300000)

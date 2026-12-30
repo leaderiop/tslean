@@ -651,11 +651,12 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
     expect(new Set((out[0] as number[]).concat(out[1] as number)).size).toBe(1)
   })
 
-  it("the copy of a zero is the other zero, of a number and of a value typed `unknown` (T-P6-683)", () => {
-    const tied = (v: number, delta: -1 | 0 | 1): unknown => correlate([v, 9], [numTy, numTy], codec, [{ group: 0, target: 1, source: 0, delta, all: false }])[1]
+  it("the copy of a zero is the other zero, of a number and of a value typed `unknown`, and the same one for a small target (T-P6-683)", () => {
+    const tied = (v: number, delta: -1 | 0 | 1, target = 2 ** 16 + 1): unknown => correlate([v, 9], [numTy, numTy], codec, [{ group: 0, target, source: 0, delta, all: false }])[1]
     expect([tied(0, 0), tied(-0, 0), tied(5, 0)]).toEqual([-0, 0, 5])
+    expect([tied(0, 0, 1), tied(-0, 0, 1)]).toEqual([0, -0])
     expect([tied(0, -1), tied(0, 1), tied(-0, 1), tied(5, 1)]).toEqual([-1, 1, 1, 6])
-    const both = (v: number): readonly unknown[] => correlate([v, v], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [{ group: 0, target: 0, source: 0, delta: 0, all: false }])
+    const both = (v: number): readonly unknown[] => correlate([v, v], [UNKNOWN_TYPE, UNKNOWN_TYPE], codec, [{ group: 0, target: 2 ** 16, source: 0, delta: 0, all: false }])
     expect(both(0).filter((x) => Object.is(x, -0))).toHaveLength(1)
     expect(both(-0).filter((x) => Object.is(x, -0))).toHaveLength(1)
     expect(both(5)).toEqual([5, 5])

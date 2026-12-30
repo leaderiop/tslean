@@ -1102,8 +1102,10 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
 const holdsAny = (x: unknown): boolean => x !== null && typeof x === "object" && Object.keys(x).length > 0
 
 /** What a tie gives of a number: the number, or one next to it. The copy of a zero is the other zero: to `===`, `>=` and `<=` the two are equal as two copies are, and
- * only there does `a >= b ? a : b` answer another number than with `>` (T-P6-683). */
-const tiedNumber = (v: number, delta: Tie["delta"]): number => (v === 0 && delta === 0 ? -v : v + delta)
+ * only there does `a >= b ? a : b` answer another number than with `>` (T-P6-683). Which position is the target takes no more than the low digits of `target`; a
+ * small one, to which a failing case shrinks, copies the zero as it is, so that a minimal input has -0 only where the failure needs it. */
+const tiedNumber = (v: number, { delta, target }: Tie): number => (delta !== 0 ? v + delta : v === 0 && target >= OTHER_ZERO_FROM ? -v : v)
+const OTHER_ZERO_FROM = 2 ** 16
 
 /** A value next to `v`, of another kind where there is one: `null` for `undefined` and back, 1 for "1" and `true`, a number ±1. What a
  * comparison of two `unknown`s must keep apart (T-P6-412). */
@@ -1146,7 +1148,7 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
     const others = group.filter((s) => s !== target)
     const source = nearest(others, tie.source, 1)
     const v = source.get()
-    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? tiedNumber(v, tie.delta) : isDate(v) ? new Date(v.getTime() + tie.delta) : structuredClone(v))
+    const shifted = (): unknown => (tie.delta !== 0 && group[0]!.key === "unknown" ? nextTo(v, tie.delta) : typeof v === "number" ? tiedNumber(v, tie) : isDate(v) ? new Date(v.getTime() + tie.delta) : structuredClone(v))
     // A broadcast writes leaves only: overwriting nested structures in
     // sequence would detach the positions collected inside them.
     if (tie.all && group[0]!.leaf) {
