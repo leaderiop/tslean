@@ -64,7 +64,7 @@ export const DATA_READERS = [
     ...named("packages/drt/test", "arbitrary"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract type-order"),
     ...named("packages/smt/test", "names"),
-    ...named("packages/translate/test", "a-defect-refuses-one-declaration effect-data-channel effect-oracle eq-audit lean-names name-capture operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks unknown-questions"),
+    ...named("packages/translate/test", "a-defect-refuses-one-declaration effect-data-channel effect-oracle eq-audit lean-names name-capture one-lean-type operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks unknown-questions"),
     ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
     ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
   ]],
@@ -74,8 +74,8 @@ export const DATA_READERS = [
   ["fixtures/ownership/", named("packages/front/test", "lib-anonymous-param ownership-corpus")],
   ["fixtures/test262/", named("tests", "pipe-11-lean-run")],
   // The foreign projects as they are; their census and their proofs are checks of their own.
-  ["fixtures/generality/tempo*/", named("packages/front/test", "changed-built-in keyed-reads-of-the-project overloaded-functions")],
-  ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("tests", "generality-proofs-step")]],
+  ["fixtures/generality/tempo*/", [...named("packages/front/test", "changed-built-in keyed-reads-of-the-project overloaded-functions"), ...named("packages/translate/test", "one-lean-type")]],
+  ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("packages/translate/test", "one-lean-type"), ...named("tests", "generality-proofs-step")]],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-build")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops theorem-notes-on-screen")],
@@ -89,7 +89,8 @@ export const DATA_READERS = [
 export const DOCUMENT_READERS = [
   // Is each configuration of the compiler there a program that compare-outputs sees? Only folders with a rule: a row for all of fixtures/ would take
   // fixtures/apps/ out of those that ask for every check.
-  ...["fixtures/analyze-claims/*.json", "fixtures/generality/", "fixtures/ownership/*.json"].map((pattern) => [pattern, named("tests", "compare-outputs")]),
+  ...["fixtures/analyze-claims/*.json", "fixtures/ownership/*.json"].map((pattern) => [pattern, named("tests", "compare-outputs")]),
+  ["fixtures/generality/", [...named("packages/translate/test", "one-lean-type"), ...named("tests", "compare-outputs")]],
   ["Contracts/", named("tests", "contract-command")],
   [".github/", named("tests", "ci-scope nightly-workflow")],
   [".reports/tsl/census/generality/", named("tests", "census-against-node census-generality")],

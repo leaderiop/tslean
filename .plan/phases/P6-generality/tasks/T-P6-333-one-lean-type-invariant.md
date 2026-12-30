@@ -105,3 +105,5 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 - **Hand mutants:** none by me. The author's four were run on the first form of the test.
 - **Not run:** `pnpm check`, the unsound and the false-theorems suite. Whole suites: in the gate.
 - **Lands with T-P6-458 or after it.** Valid for 4a0930950, and a move of it whose range-diff shows only "=".
+
+**Landing, 2026-12-30 (place 2):** `one-lean-type.test.ts` reads the goldens in `fixtures/golden/tsir/` and three foreign projects in `fixtures/generality/`, and the gate did not run it when they change (`gate-readers` was red on the join). It stands now in the four rows of `scripts/lib/gate-rules.mjs` for them.
