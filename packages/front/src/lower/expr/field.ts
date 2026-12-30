@@ -9,11 +9,11 @@ import type { LowerContext } from "../context.ts"
 import { uncheckedIndexReadType, useTakesAbsent } from "./absentable.ts"
 import { lowerAccessorRead } from "./class-members.ts"
 import { LIBRARY_KEY, libConst, libConstOf } from "./lib-const.ts"
-import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
+import { ctxSpan, deferredType, isDiagnostic, typeAt, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { declaresField, refuseAddedMember } from "./member-sources.ts"
 import { builtinRead, memberRead } from "./member-symbols.ts"
-import { declaredFieldType, placeReadType, unknownReadType } from "./narrowing.ts"
+import { absentAtRead, declaredFieldType, placeReadType, unknownReadType } from "./narrowing.ts"
 import { atOpenRecord, wholeAtOpenRecord } from "./open-record.ts"
 import { qualifiedText } from "./syntax.ts"
 import { carrierField, heldMap, optionalTypeofUnion, plainObjectReceiver, typeofUnionDeclOf } from "./type-facts.ts"
@@ -39,7 +39,15 @@ export function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (detached !== undefined) return refuseExpr(ctx, "TSL-E214", node, detached)
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
-  return lowerMemberRead(ctx, node, view.expression, obj, name, optionalChain)
+  return refuseAbsentRead(ctx, node, obj, `\`.${name}\``) ?? lowerMemberRead(ctx, node, view.expression, obj, name, optionalChain)
+}
+
+/** The refusal of a read of `what` through a receiver that TypeScript says may be `null` or `undefined` where no `?.` skips the read: a
+ * comment silences its error, and JavaScript throws there, where the model would read `undefined` (T-P6-740). */
+export function refuseAbsentRead(ctx: LowerContext, node: Node, obj: TsirExpr, what: string): Diagnostic | undefined {
+  const view = node as unknown as { readonly expression: Node; readonly questionDotToken?: unknown }
+  if ("code" in obj.type || typeResolverOf(ctx).resolve(obj.type).k !== "option" || view.questionDotToken !== undefined || !absentAtRead(ctx, view.expression, obj)) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, `${what} read of a value that may be \`null\` or \`undefined\`: JavaScript throws there — test the value first, or read it with \`?.\``)
 }
 
 /** The read `node` of the member `name` of `receiver`, lowered to `obj`: `x.length` and `x?.length`, and of a value of the library

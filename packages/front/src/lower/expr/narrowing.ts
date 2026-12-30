@@ -7,13 +7,14 @@ import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { absentKinds } from "../../types/naming.ts"
 import { throughSubstitution } from "../../types/substitution.ts"
+import { flagEvidence } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { refuseUnknownUse } from "../unknown-uses.ts"
 import { contextualType } from "./demanded-type.ts"
 import { landsAtUnknown } from "./landing.ts"
 import { ctxSpan, deferredType, typeAtHandle, typeResolverOf } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
-import { takesTheValue } from "./syntax.ts"
+import { isChainLink, takesTheValue } from "./syntax.ts"
 import { isTypeDiagnostic, optionPayload, orUndefined, presentType } from "./type-facts.ts"
 import { same } from "../syntax-shape.ts"
 
@@ -222,6 +223,30 @@ function admitsNil(ctx: LowerContext, type: CheckerType, nil: "undefined" | "nul
     return bound === undefined || absentKinds(bound).has(nil === "null" ? "null" : "undef")
   }
   return facts.has(nil) || NIL_UNDECIDED.some((fact) => facts.has(fact))
+}
+
+/** May the value of `receiver`, lowered to `obj`, whose member is read, be a nil that stops nothing? JavaScript throws at the member then. A link of an
+ * optional chain (`a?.b` in `a?.b.c`) has the `undefined` of a cut chain in its type too, and there the member is not read at all: a link
+ * counts by the `null` of its type, which no cut gives, and by the `undefined` of what the link itself reads or returns. */
+export function absentAtRead(ctx: LowerContext, receiver: Node, obj: TsirExpr): boolean {
+  const { adapter } = ctx
+  const type = typeAtHandle(ctx, receiver)
+  if (admitsNil(ctx, type, "null")) return true
+  if (!admitsNil(ctx, type, "undefined") || !isChainLink(receiver)) return admitsNil(ctx, type, "undefined")
+  const view = receiver as unknown as { readonly expression: Node }
+  // `a?.b!` claims its value, and what is left is the cut.
+  if (receiver.kind === SyntaxKind.NonNullExpression) return false
+  if (receiver.kind === SyntaxKind.CallExpression) {
+    const called = certain(() => adapter.nonNullable(typeAtHandle(ctx, view.expression)))
+    return called === undefined || certain(() => adapter.callSignatures(called)).some((signature) => {
+      const result = certain(() => adapter.signatureShape(signature)).returnType
+      return result === undefined || admitsNil(ctx, result, "undefined")
+    })
+  }
+  // The checker gives an element access no symbol, and the model has the field or the member of the tuple that it reads.
+  const read = obj.k === "field" ? declaredFieldType(ctx, obj.obj, obj.name, false) : obj.k === "index" && presentType(ctx, obj.arr.type).k === "tuple" ? declaredElementType(ctx, obj.arr, obj.index, false) : undefined
+  // An element or a key of any number is absent where TypeScript is asked to say so.
+  return read === undefined ? flagEvidence(ctx).indexReads : absentKinds(read).has("undef")
 }
 
 /** The facts of a type that does not say whether a value of it is a nil. An error type has the `any` fact too. */

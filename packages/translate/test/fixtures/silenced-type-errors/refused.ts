@@ -98,3 +98,13 @@ export function splitUpToText(n: number): number {
   // @ts-ignore
   return "a,b,c".split(",", "2").length
 }
+export function fieldThatMayBeAbsent(n: number): boolean {
+  const e: { readonly v?: number } | undefined = n > 0 ? { v: n } : undefined
+  // @ts-ignore
+  return e.v === undefined
+}
+export function elementOfAbsent(n: number): boolean {
+  const e: readonly number[] | undefined = n > 0 ? [n] : undefined
+  // @ts-ignore
+  return e[0] === n
+}

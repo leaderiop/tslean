@@ -58,3 +58,22 @@ export function defaultOfTruth(n: number): boolean {
 export function splitWithLimit(n: number): number {
   return "a,b,c".split(",", 2).length + "abc".split("").length
 }
+type Inner = { readonly v?: number }
+const inner = (n: number): Inner | undefined => (n > 1 ? { v: n } : n > 0 ? {} : undefined)
+export function throughChain(n: number): number {
+  return inner(n)?.v ?? 9
+}
+export function throughTest(n: number): number {
+  const e = inner(n)
+  return e === undefined ? 7 : (e.v ?? 8)
+}
+export function overMap(n: number): number {
+  const m: ReadonlyMap<string, number> = new Map([["a", n], ["b", 2]])
+  let c = 0
+  for (const entry of m) c += entry[1]
+  return c
+}
+export function noLabel(n: number): number {
+  const e = n > 0 ? n : null
+  switch (e) { case null: return 5; case 1: return 6; default: return 7 }
+}

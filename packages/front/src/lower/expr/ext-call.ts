@@ -10,6 +10,7 @@ import type { CallSite } from "./arguments.ts"
 import { brokenClaim } from "./call-claims.ts"
 import { lowerExpr } from "../context.ts"
 import { callTypeAtItsPlace } from "./demanded-type.ts"
+import { refuseAbsentRead } from "./field.ts"
 import { deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 
@@ -66,5 +67,7 @@ export function lowerExtCall(ctx: LowerContext, site: CallSite, origin: Extract<
   }
   const extReceiver = extReceiverNode === receiverNode && receiver !== null ? receiver : lowerExpr(ctx, extReceiverNode)
   if (isDiagnostic(extReceiver)) return extReceiver
+  const absent = refuseAbsentRead(ctx, callee, extReceiver, "a member")
+  if (absent !== undefined) return absent
   return believed(lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type } }, node, calleeName))
 }

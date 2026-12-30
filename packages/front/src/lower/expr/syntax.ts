@@ -82,7 +82,12 @@ export function isArgument(parent: Node | undefined, site: Node): boolean {
  * syntax): a `?.` on the left spine of its callee, through member accesses, element accesses, calls and `!`, never
  * through parentheses (`(o?.a).f()` ends the chain). `o?.a.f(x)`, `o.a?.f(x)` and `xs?.f(x)` are; `o.a.f(x)` is not. */
 export function isOptionalChainCall(node: Node): boolean {
-  let link = (node as unknown as { expression: Node }).expression
+  return isChainLink((node as unknown as { expression: Node }).expression)
+}
+
+/** Whether `node` is a link of an optional chain, by its own `?.` or by one to its left ({@link isOptionalChainCall}). */
+export function isChainLink(node: Node): boolean {
+  let link = node
   for (;;) {
     if (link.kind !== SyntaxKind.PropertyAccessExpression && link.kind !== SyntaxKind.ElementAccessExpression && link.kind !== SyntaxKind.CallExpression && link.kind !== SyntaxKind.NonNullExpression) return false
     if ((link as unknown as { questionDotToken?: unknown }).questionDotToken !== undefined) return true

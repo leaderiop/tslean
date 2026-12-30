@@ -14,7 +14,6 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 const DIR = "packages/translate/test/fixtures/silenced-type-errors"
 const TWO_TYPES = /"code":"TSL-E500".*no value is of both types/
 const NO_ITERATION = /"code":"TSL-E500".*the iteration of a dictionary has no emission/
-const MAY_BE_ABSENT = /"code":"TSL-E500".*of a value that may be `null` or `undefined` has no emission/
 /** The declarations that the translator refuses, with the reason and what Node gives for 0 and for 2. */
 const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly unknown[]]>> = {
   textIsNumber: [TWO_TYPES, false, false],
@@ -24,23 +23,26 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
   textCaseOfNumber: [TWO_TYPES, 2, 2],
   numberCaseOfText: [TWO_TYPES, 2, 2],
   truthCaseOfOptional: [TWO_TYPES, 2, 2],
-  lengthOfNull: [MAY_BE_ABSENT, "TypeError", 2],
-  lengthOfAbsent: [MAY_BE_ABSENT, "TypeError", 1],
-  fieldOfAbsent: [MAY_BE_ABSENT, "TypeError", 2],
-  fieldOfElement: [MAY_BE_ABSENT, "TypeError", 2],
   loopOverDictionary: [NO_ITERATION, "TypeError", "TypeError"],
 }
-/** A library call that no modelled form takes: the front end refuses it, or it is an external, of which nothing is known. */
-const NO_FORM: Readonly<Record<string, readonly [status: "external" | "refused", ...node: readonly unknown[]]>> = {
+/** Those the front end refuses: a library call that no modelled form takes, or a read through a value that may be absent. Or the call is an
+ * external, of which nothing is known. */
+const IN_FRONT: Readonly<Record<string, readonly [status: "external" | "refused", ...node: readonly unknown[]]>> = {
   splitAtNumber: ["external", 1, 1],
   splitAtNothing: ["external", 1, 2],
   splitUpToText: ["external", 2, 2],
   mapByText: ["external", "TypeError", "TypeError"],
   sortByTruth: ["refused", 3, 2],
   sortInPlaceByTruth: ["refused", 3, 2],
+  lengthOfNull: ["refused", "TypeError", 2],
+  lengthOfAbsent: ["refused", "TypeError", 1],
+  fieldOfAbsent: ["refused", "TypeError", 2],
+  fieldOfElement: ["refused", "TypeError", 2],
+  fieldThatMayBeAbsent: ["refused", "TypeError", false],
+  elementOfAbsent: ["refused", "TypeError", true],
   spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
@@ -50,7 +52,7 @@ describe("a value whose type is not that of its place, under a silenced error (T
   it("only the declaration is refused, with the reason", async () => {
     const { declarations } = translate([named(await modules(), "refused")])
     for (const [name, [why]] of Object.entries(REFUSED)) expect(JSON.stringify(declarations.get(`v:${DIR}/refused.ts#${name}`)), name).toMatch(why)
-    for (const [name, [status]] of Object.entries(NO_FORM)) expect(declarations.get(`v:${DIR}/refused.ts#${name}`)?.status, name).toBe(status === "external" ? "emitted" : undefined)
+    for (const [name, [status]] of Object.entries(IN_FRONT)) expect(declarations.get(`v:${DIR}/refused.ts#${name}`)?.status, name).toBe(status === "external" ? "emitted" : undefined)
     expect(declarations.get(`v:${DIR}/refused.ts#absent`)?.status).toBe("emitted")
   })
 
@@ -73,7 +75,7 @@ describe("a value whose type is not that of its place, under a silenced error (T
     const node = (await import(pathToFileURL(join(REPO, `${DIR}/refused.ts`)).href)) as Record<string, (n: number) => unknown>
     const of = (name: string) => [0, 2].map((n) => { try { return node[name]!(n) } catch (error) { return (error as Error).name } })
     for (const [name, [, ...values]] of Object.entries(REFUSED)) expect(of(name), name).toEqual(values)
-    for (const [name, [, ...values]] of Object.entries(NO_FORM)) expect(of(name), name).toEqual(values)
+    for (const [name, [, ...values]] of Object.entries(IN_FRONT)) expect(of(name), name).toEqual(values)
   })
 
   it("the same forms with types that fit give Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
