@@ -105,7 +105,7 @@ export function givenOf(modules: readonly TsirModule[]): GivenOf {
       if (found.k !== "decl" || met.has(found.decl)) return false
       met.add(found.decl)
       const { decl } = found
-      return (decl.k === "alias" ? [decl.target] : decl.k === "record" ? decl.fields.map((f) => f.type) : decl.k === "union" ? decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record })) : decl.k === "typeofUnion" ? decl.members : []).some(reaches)
+      return (decl.k === "record" ? decl.fields.map((f) => f.type) : decl.k === "union" ? decl.variants.map((v): TsirType => ({ k: "ref", decl: v.record })) : decl.k === "typeofUnion" ? decl.members : []).some(reaches)
     }
     return reaches(type)
   }
