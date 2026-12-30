@@ -3,9 +3,9 @@ id: T-P6-702
 title: "The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-30T17:00Z
 size: M
 priority: normal
 depends_on: [T-P6-688, T-P6-701]
@@ -13,11 +13,8 @@ human_gate: null
 touches:
   - "packages/cli/test/support/**"
   - "packages/cli/test/proven-needs-every-step.test.ts"
-  - "packages/cli/test/verify-shipped-build.test.ts"
   - "packages/cli/test/verdict.test.ts"
-  - "scripts/lib/test-record.mjs"
-  - "scripts/lib/test-reuse.mjs"
-  - "vitest.config.ts"
+  - "packages/cli/test/kept-judge.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -82,3 +79,5 @@ Counted on 2026-12-30 for `proven-needs-every-step`, `verify-shipped-build` and 
 - `proven-needs-every-step`, 18 runs, 225 s: all go through the wall. Its rows are about what `verify` says of a theorem when a step has failed; no row says anything of the wall. All ended with an answer.
 - `verify-shipped-build`, 14 runs, 163 s: these stay real. Its rows are about compiled files from elsewhere that are not used, and for that the wall is one of the means.
 - This is by the titles and the code of the rows. No row was run without its wall to see whether it notices.
+
+**2026-12-30, a091-successor-2: how it is built.** The answers go into the store of `lean()` (T-P6-114), with a key of their own. That folder is already no input of a test, the full check that reuses nothing already asks again there, and a wrong answer there already turns the store off. So no script changes and no record ends. The modules that a run loaded are those that Lean names in the report of the audit; the import lists in the compiled files must say the same, or nothing is kept.

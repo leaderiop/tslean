@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 188 |
-| `claimed` | 30 |
+| `todo` | 187 |
+| `claimed` | 31 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1173,7 +1173,7 @@ Sizes: S = 578, M = 498, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-699](phases/P6-generality/tasks/T-P6-699-a-comment-in-the-settings-ends-no-result.md) | A comment in the vitest settings ends no result of a test file | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-700](phases/P6-generality/tasks/T-P6-700-analyze-meets-a-call-into-another-module.md) | `analyze` reports an internal error of ts-lean for a function that calls one of another module | smt | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-701](phases/P6-generality/tasks/T-P6-701-two-builds-one-library.md) | Two builds that write into one library run one after the other, also when they start in different folders | process | M | ★ | — |  | `claimed` | obj-O3 |
-| [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `todo` | — |
+| [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `claimed` | obj-O3 |
 | [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `todo` | — |
