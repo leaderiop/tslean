@@ -3,7 +3,7 @@ id: T-P6-711
 title: "translate walks a body less often: two functions take up to a third of its time on long programs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T16:12Z
 size: M
@@ -89,3 +89,15 @@ The two are in packages/tsir/src/shared-types.ts and flows.ts. They take 13 to 3
 - **Baseline-only:** no
 - **Open:** none. `flows.ts` stands in `touches` and was not needed.
 - **Next:** review; lands behind T-P6-708.
+
+### 2026-12-30T19:36Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change, approved.
+- **Same answers, by reading:** the only fields of a function outside its emitted parts that can hold an expression are its specs, and they are asked apart, after the body, as in the old order of the fields. `readsClock` was asked of the body alone and is now asked of the parameters, the result and the thrown type too; these are types and hold no call. The table of constructors keeps the last of two equal names where the search took the first; two cannot stand in one module, since the front end refuses a static member called `constructor`. `findNode` leaves out only what it answered `undefined` for.
+- **The point you asked about, a declaration changed in place after it was indexed:** in a throwaway build each kept list was compared with one made anew at every use. 13 test files (the index, externals, clock, oracle, classes, name capture and scale of translate; `run` and `compare` of drt): no difference. A control that changes a body in place was found.
+  - Two places in the sources write to a finished function (`throws.ts`, `effects.ts`), both in front, which does not import the index. A search of the tests of translate, drt, cli and `tests/` found none that does it.
+  - It stays without a row. Not blocking: who changes a declaration in place after `indexProgram` has to make a new object.
+- **Of that comparison:** its first run was ended by its own memory limit of 16 GiB, most likely because my check wrote shared types out in full; the second compares nodes by identity. The row that counts one walk was red in it, as it must be, since the check walks again.
+- **Run by me on 25a754797, unchanged:** `program.test.ts` and `scale-translate.test.ts`, 43 of 43. `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Taken from the author, not repeated:** the whole tsir and translate suites on 32b2c1720 (the head adds only the handoff), 0 of 768 programs changed, the six mistakes and the processor times.
+- **Not run:** `pnpm check`. Whole front, cli and drt suites: in the gate.
+- **Valid for** 25a754797, and a move of it whose range-diff shows only "=".
