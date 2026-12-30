@@ -41,7 +41,7 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 
 **Calculated gain: the cli suite goes from 574 s to 340 to 415 s**, with the five or six places that 16 GiB give these files. A gate gains that only down to its next longest suite; script-tests took 426 s there.
 
-**24 GiB is measured after the split** (the coordinator, 2026-12-30). With it the suite would take about 280 s. By measured peaks one gate would then take 18 GiB for cli, 7.9 for script-tests and 11.3 for the largest suite beside them, so 37. With the check of main, at 22.7, that is about 60 of the 93 GiB of the machine, and the agents' runs, of which several may take 16 each, come on top. This counts one gate. §9.2 lets the gates of both landing places run beside each other, and with two the sum is about 97 GiB.
+**The limit stays 16 GiB** (the coordinator, 2026-12-30). With 24 the suite would take about 280 s, but by measured peaks one gate would then take 18 GiB for cli, 7.9 for script-tests and 11.3 for the largest suite beside them, so 37. §9.2 lets the gates of both landing places run beside each other: two gates and the check of main, at 22.7, are about 97 of the 93 GiB of the machine.
 
 ## Scope
 1. Split the four files along their rows. A shared `beforeAll` is made once for each new file; when that costs more than the split gives, the file stays whole.
