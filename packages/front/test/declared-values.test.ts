@@ -174,6 +174,8 @@ export function promised(n: number): number { return n }
       [`${refused}export function g(n: number): number\nexport function g(n: number, m?: number): number\nexport function g(n: number, m?: number): number { return n }\nexport function h${f}`, ["g"]],
       [`${refused}export class C { readonly n: number = 1\n  m${f} }\nexport function h${f}`, ["C.constructor", "C.m"]],
       [`export class C { static m${f}\n${refused}  static\n    o${f}\n  static p${f} }`, ["C.o"]],
+      [`export class C {\n${refused}  /** Why. */\n  static o${f}\n  static p${f} }`, ["C.o"]],
+      [`${refused}export declare function d(n: number): number\nexport interface I { readonly a: number }\nexport function h${f}`, []],
       // Something else stands before the function in its line, so the block is of no function: it can still be meant for this one.
       [`${refused}class C {}; export function g${f}\nexport function h${f}`, ["C.constructor", "g"]],
       [`export function g(n: number): number {\n  return n\n${refused}} export function h${f}`, ["h"]],
