@@ -555,6 +555,7 @@ export const SPAWNING_TESTS = [
   "tests/hand-mutants-answers.test.ts",
   "tests/hand-mutants-file.test.ts",
   "tests/gate.test.ts",
+  "tests/gate-again.test.ts",
   "tests/gate-landed-before.test.ts",
   "tests/gate-main-moved.test.ts",
   "tests/gate-merge.test.ts",

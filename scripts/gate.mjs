@@ -14,6 +14,7 @@
  *
  * The result of each check is kept with the tree it judged, in the git directory of the worktree (`tsl-gate/`, its output beside
  * it) and the processor time it took. A second call runs only the checks that are missing or red, or whose result a change since then can affect.
+ * Of each that it runs again before the change has landed, the line `AGAIN` says what is different; the output of the run before stays in `tsl-gate/before/` for 7 days.
  *
  * `--merge` refuses when a check is missing, red or out of date, and when the task is not `done`. When `main` has gained commits it
  * rebases over them and runs again what they can affect: the quick checks that read the plan, or after code the gate on the merged
@@ -36,7 +37,7 @@
  * folder of temporary files is full: that says nothing about the code; 4 `--only` ran nothing, since the change does not ask for that check.
  */
 import { spawn, spawnSync } from "node:child_process"
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -107,6 +108,45 @@ function known({ name, check, commands }, now) {
   if (changed.length > 0) return { state: "stale", detail: `since then ${changed.slice(0, 2).join(", ")}${changed.length > 2 ? ` and ${changed.length - 2} more` : ""} changed`, changed }
   if (record.ok === null) return runs(record) ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
   return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
+}
+
+/** How long the log of an earlier run stays: the stack that it judged has landed by then, or was given up. */
+const LOG_KEPT_MS = 7 * 24 * 3_600_000
+
+/** Moves the log of the run before, which says why that one was red or ran at all, to `before/<check>.<when it ended>.log` (T-P6-730). */
+function keepLog(name) {
+  const log = fileOf(name, "log")
+  if (!existsSync(log)) return
+  const folder = path.join(records, "before")
+  mkdirSync(folder, { recursive: true })
+  renameSync(log, path.join(folder, `${name}.${statSync(log).mtime.toISOString().replaceAll(":", "-")}.log`))
+  for (const old of readdirSync(folder).map((file) => path.join(folder, file))) if (Date.now() - statSync(old).mtimeMs > LOG_KEPT_MS) rmSync(old, { force: true })
+}
+
+/** Is each change of `commit` on main, as it was or rebased? Then its results are of an earlier landing. */
+function hasLanded(commit) {
+  try {
+    return !/^\+/m.test(git(root, "cherry", "main", commit))
+  } catch {
+    return false // the commit is gone, and so is what it changed
+  }
+}
+
+/** Why a check runs that has a result already, `before`, for something that is not on main: one line, or null (T-P6-730). `log` is what the new run says. */
+function whyAgain({ name, check, commands }, before, log) {
+  if (before === null || hasLanded(before.commit)) return null
+  const reasons = []
+  if (JSON.stringify(before.commands) !== JSON.stringify(commands)) reasons.push("its command is another one")
+  try {
+    const changed = affecting(check, changedPaths(root, before.tree, treeNow()))
+    reasons.push(changed.length === 0 ? "no file that it reads changed" : `${changed.length} file(s) that it reads changed: ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ", …" : ""}`)
+  } catch {
+    reasons.push("the tree it judged is gone")
+  }
+  const reuse = /^test-reuse: (no record counts for .*)$/m.exec(log)?.[1]
+  if (reuse !== undefined) reasons.push(reuse)
+  const ended = before.ok === null ? "was interrupted" : `was ${before.ok ? "green" : "RED"} in ${seconds(before.ms)}`
+  return `AGAIN  ${name}: it ${ended} at ${before.commit.slice(0, 9)}; ${reasons.join("; ")}`
 }
 
 /** The most memory that a run of a check counted, by the lines of scripts/lib/memory-scope.mjs (`describeUse`); nothing when none of its commands says it. */
@@ -210,10 +250,13 @@ function movedSince(check, tree) {
  * check reads changed meanwhile. The folder is asked before each command,
  * and again after one that failed (`hadNoRoom`). A folder that has room again by then is not seen.
  */
-async function runCheck({ name, check, commands }) {
+async function runCheck(job) {
+  const { name, check, commands } = job
   const started = Date.now()
+  const before = readRecord(name)
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
   writeRecord(name, record)
+  keepLog(name)
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
   let full = false
@@ -241,6 +284,8 @@ async function runCheck({ name, check, commands }) {
   say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}${ok ? "" : `  ${fileOf(name, "log")}`}`)
   const alone = commands.some((command) => command.includes("TSL_TEST_FRESH=1") || command.includes("--fresh")) ? undefined : NOTHING_REUSED.exec(readFileSync(fileOf(name, "log"), "utf8"))?.[1]
   if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
+  const again = whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8"))
+  if (again !== null) say(again)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }
@@ -301,6 +346,7 @@ function earlyQuestion(job) {
       return true
     }
     red = true
+    keepLog(name)
     renameSync(draft, fileOf(name, "log"))
     const processor = processorSeconds(fileOf(name, "log"))
     writeRecord(name, { ...record, ms: Date.now() - started, processor })
