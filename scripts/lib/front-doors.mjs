@@ -44,6 +44,8 @@ export const BLIND = new Map([["tests/support/run-command.mjs", "it ends a comma
 const isTestModule = (file) => /(?:^|\/)(?:tests?|features)\//.test(file)
 /** The front end writes to no stream, so a test that listens to them hears nothing of it. A change that writes there ends this. */
 const SPEAKS = /\bconsole\s*[.[]|\bprocess\s*\.\s*(?:stdout|stderr|emitWarning)\b/
+/** A text that is such a name and nothing else, as in a table of what Node gives, writes nothing (T-P6-521). */
+const NAME_ALONE = /(["'`])process\.(?:stdout|stderr|emitWarning)\1/g
 
 /** The folder that the front end lists itself, for the areas of its registry. */
 export const LISTED = `${FRONT}registry`
@@ -95,7 +97,7 @@ export const nothingKnown = () => ({ taken: new Map(), reached: new Map(), impor
 export function seenBeside(tree, looks, changed, { allowed = BESIDE, known = nothingKnown(), lists = [] } = {}) {
   const other = changed.find((file) => !file.startsWith(FRONT))
   if (other !== undefined) return `${other} is no source of the front end`
-  const speaks = changed.find((file) => SPEAKS.test(withoutComments(tree.text(file) ?? "")))
+  const speaks = changed.find((file) => SPEAKS.test(withoutComments(tree.text(file) ?? "").replace(NAME_ALONE, '""')))
   if (speaks !== undefined) return `${speaks} writes to a stream, which a test may listen to`
   const through = lists.find(holdsFront)
   if (through !== undefined) return `it lists the folder ${through}, and may read the front end there`

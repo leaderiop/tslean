@@ -126,6 +126,11 @@ describe("the extractions stand for a test that takes nothing else of the front 
     expect(why({ [CHANGED]: `// ${text}` })).toBeNull()
   })
 
+  it("a table that has the name of a stream writes nothing; a text with more than the name counts", () => {
+    expect(why({ [CHANGED]: 'const MEMBERS = new Map([["process.stderr", 1], [\'process.stdout\', 2]])' })).toBeNull()
+    for (const text of ['run("process.stderr.write(1)")', 'const at = { "process.stderr": process.stderr }']) expect(why({ [CHANGED]: text })).toBe(`${CHANGED} writes to a stream, which a test may listen to`)
+  })
+
   it("nor for one that goes through a folder with the sources of the front end, without a name of it", () => {
     const through = (...lists: string[]) => seenBeside(treeOf({}), Object.keys(FILES), [CHANGED], { lists })
     for (const folder of ["packages", "packages/front", "packages/front/src", "packages/front/src/lower", `${LISTED}/areas`]) expect(through("tests", folder)).toBe(`it lists the folder ${folder}, and may read the front end there`)
