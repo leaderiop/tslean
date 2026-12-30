@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-573]
 human_gate: null
 touches:
+  - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/throw-free.ts"
   - "packages/translate/test/support/throw-free-results.ts"
   - "packages/translate/test/throw-free-compared.test.ts"
