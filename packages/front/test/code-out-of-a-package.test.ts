@@ -257,6 +257,49 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     const { of, under, names: found } = await answer(dir)
     expect([of["read"], under, found]).toEqual(["extracted", ["L", "read"], names])
   })
+  // Every place where the global object starts: its name, a member that is the object again, and `this` of a function in a file that is not strict.
+  const HAS_EXT = `{ ext?: ${EXT} }`
+  const handedOn = (at: string): string => `the global object, of which the source does not show what is read (${at})`
+  it.each([
+    ["valueOf, held", `const m = globalThis.valueOf() as ${HAS_EXT}\nm.ext?.run()`, handedOn("w.ts:2:11")],
+    ["valueOf, in place", `;(globalThis.valueOf() as ${HAS_EXT}).ext?.run()`, handedOn("w.ts:2:3")],
+    ["valueOf by a text", `const m = globalThis["valueOf"]() as ${HAS_EXT}\nm.ext?.run()`, handedOn("w.ts:2:11")],
+    ["valueOf of globalThis.globalThis", `const m = globalThis.globalThis.valueOf() as ${HAS_EXT}\nm.ext?.run()`, handedOn("w.ts:2:11")],
+    ["a short property", `const o = { globalThis }\n;(o.globalThis as ${HAS_EXT}).ext?.run()`, handedOn("w.ts:2:13")],
+    ["a pattern with the rest", `const { Math: m, ...rest } = globalThis\n;(rest as ${HAS_EXT}).ext?.run()`, handedOn("w.ts:2:30")],
+    ["a pattern that takes it out of itself", `const { globalThis: g } = globalThis\n;(g as ${HAS_EXT}).ext?.run()`, handedOn("w.ts:2:27")],
+    ["the second side of a choice", `const m = [0].find((x) => x > 1) ?? globalThis\n;(m as ${HAS_EXT}).ext?.run()`, handedOn("w.ts:2:39")],
+  ])("the global object by %s: Node reads 2 and then 3, the state is refused or has its entry, and every claim has one", async (_, w, names) => {
+    const dir = reached(w)
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, under, names: found, debugger: byModule } = await answer(dir)
+    expect(of["read"] === "TSL-E217" || (under.includes("read") && found === names)).toBe(true)
+    expect([of["add"], byModule.length]).toEqual(["extracted", 2])
+    expect(byModule).toContainEqual(expect.stringMatching(/^a\.ts: .*the global object, of which the source does not show what is read/))
+  })
+  const byThis = (at: string): string => `\`this.ext\`, where \`this\` can be the global object (${at})`
+  it.each([
+    ["a function that a list calls", `;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:2:41")],
+    ["an arrow function inside one", `;[1].forEach(function (this: unknown) { const f = () => (this as ${HAS_EXT}).ext?.run(); f() })`, byThis("s.cts:2:57")],
+    ["a function that gives it back", `function g(this: unknown): unknown { return this }\nconst m = g() as ${HAS_EXT}\nm.ext?.run()`, handedOn("s.cts:2:45")],
+    ["a method that is taken off its object", `const o = { m(this: unknown): unknown { return (this as ${HAS_EXT}).ext?.run() } }\nconst { m } = o\nm()`, byThis("s.cts:2:48")],
+  ])("`this` of %s in a file that is not strict: Node reads 2 and then 3, and the state is refused or has its entry", async (_, s, names) => {
+    const dir = reached(`import "./s.cts"`, { "s.cts": `void 0\n${s}\n` })
+    expect(listInNode(dir)).toBe("2 3")
+    const { of, under, names: found, debugger: byModule } = await answer(dir)
+    expect(of["read"] === "TSL-E217" || (under.includes("read") && found === names)).toBe(true)
+    expect(of["add"]).toBe("extracted")
+    expect(byModule).toContain(`a.ts: ${names}`)
+  })
+  it.each([
+    ["a member of the language", "export const f = (x: number): number => globalThis.Math.max(x, 1)", {}],
+    ["a member of the language by the object twice", "export const f = (x: number): number => globalThis.globalThis.Math.max(x, 1)", {}],
+    ["a test", `export const f = (): boolean => typeof globalThis === "object" && globalThis !== undefined`, {}],
+    ["this of a method of a class in a file that is not strict", `import "./s.cts"`, { "s.cts": "void 0\nclass C { n = 1; get(): number { return this.n } }\nnew C().get()\n" }],
+    ["this of a function in a file that is strict", "export const o = { n: 1, get(): number { return this.n } }", {}],
+  ])("a harmless read of the global object, %s, has no entry", async (_, w, files) => {
+    expect(await answer(reached(w, files as Readonly<Record<string, string>>))).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [] })
+  })
   // Whoever has the global object has each file that Node can load: `a:realm.1` does not speak of that, as it does of a changed `Math`.
   it.each([
     ["a key that the source does not show", "const at = (k: string): any => (globalThis as any)[k]\nat('ext').run()"],

@@ -7,7 +7,7 @@ import { NODE_GLOBAL_MEMBERS } from "./node-global-members.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE } from "./node-globals.ts"
 import { isOfNode, startsCode } from "./node-modules.ts"
 import { projectCode } from "./project-code.ts"
-import { children, hasModifier, isAssignmentTarget, isDeclaredName, isFunctionLike, same, strip, textOf } from "./syntax-shape.ts"
+import { children, handedOn, hasModifier, isAssignmentTarget, isDeclaredName, isFunctionLike, isModule, outermost, same, strip, textOf } from "./syntax-shape.ts"
 
 /** Code that a program runs and that nobody read (T-P6-521, EL-COMP-005 §2.1): a package, the code behind a declaration that the project wrote, a global
  * that is neither of the language nor of Node, another process or thread, and a text that is run as code.
@@ -65,6 +65,14 @@ const isCast = (node: Node): boolean => (node.kind === SyntaxKind.AsExpression |
 /** The types of Node, and those that they give for `fetch` and its classes. */
 const TYPES_OF_NODE: ReadonlySet<string> = new Set(["@types/node", "undici-types"])
 const IS_GLOBAL_OBJECT: ReadonlySet<string> = new Set(["globalThis", "global"])
+const HANDED_ON = "the global object, of which the source does not show what is read"
+/** In code that is not strict, `this` is the global object wherever a function is called without an object, and nobody sees every call of a function that
+ * is given away. The body of a class is strict, and so is a file that imports or exports. */
+function isLooseThis(node: Node): boolean {
+  if (node.kind !== SyntaxKind.ThisKeyword || isModule(node.getSourceFile() as SourceFile)) return false
+  for (let at = node.parent; at !== undefined; at = at.parent) if (at.kind === SyntaxKind.ClassDeclaration || at.kind === SyntaxKind.ClassExpression) return false
+  return true
+}
 interface AccessView {
   readonly expression: Node
   readonly name?: Node
@@ -132,6 +140,8 @@ class Finder {
   }
 
   #at(node: Node): string | undefined {
+    // Whoever has the global object reaches every member that a host put there, so each place where it starts is judged, and not where it goes.
+    if (this.#isGlobalObject(node) && (!isDeclaredName(node) || node.parent!.kind === SyntaxKind.ShorthandPropertyAssignment) && this.#isHandedOn(node)) return HANDED_ON
     const view = node as unknown as ImportView
     switch (node.kind) {
       case SyntaxKind.ImportDeclaration:
@@ -229,13 +239,25 @@ class Finder {
     return parent?.kind === SyntaxKind.ExportSpecifier ? certain(() => this.#adapter.declarationsOf(this.#adapter.canonicalSymbol(found))) : []
   }
 
-  /** `globalThis`, `global`, `globalThis.global`. */
+  /** Only a member of it is read, which `#member` and `#outOfPattern` judge, or it goes into an operator or a test: everything else hands it on. */
+  #isHandedOn(value: Node): boolean {
+    const at = outermost(value)
+    const { name, initializer } = at.parent as unknown as { readonly name?: Node; readonly initializer?: Node }
+    if (at.parent?.kind === SyntaxKind.VariableDeclaration && name?.kind === SyntaxKind.ObjectBindingPattern && same(initializer, at))
+      return children(name).some((element) => {
+        const { propertyName, name: own, dotDotDotToken } = element as unknown as { readonly propertyName?: Node; readonly name: Node; readonly dotDotDotToken?: Node }
+        return dotDotDotToken !== undefined || textOf(propertyName ?? own) === undefined || IS_GLOBAL_OBJECT.has(textOf(propertyName ?? own)!)
+      })
+    return handedOn(value, () => false)
+  }
+
+  /** `globalThis`, `global`, `globalThis.global`, and `this` where it can be the global object. */
   #isGlobalObject(value: Node): boolean {
     if (isAccess(value)) {
       const { expression, name, argumentExpression } = value as unknown as AccessView
       return IS_GLOBAL_OBJECT.has(textOf(name ?? strip(argumentExpression!)) ?? "") && this.#isGlobalObject(strip(expression))
     }
-    return value.kind === SyntaxKind.Identifier && (textOf(value) === "globalThis" || (textOf(value) === "global" && this.#isGlobal(value)))
+    return isLooseThis(value) || (value.kind === SyntaxKind.Identifier && (textOf(value) === "globalThis" || (textOf(value) === "global" && this.#isGlobal(value))))
   }
 
   /** The object that the language or Node gives, by its path from the global object: `Math`, `process.stdout`, `import.meta`. None for what is named itself, or
@@ -262,8 +284,8 @@ class Finder {
     const text = name !== undefined || isText(key) ? textOf(key) : undefined
     const value = strip(expression)
     if (this.#isGlobalObject(value)) {
-      if (text === undefined) return "a member of the global object that the source does not show"
-      return isAssignmentTarget(access) || !this.#isUnknownGlobal(key, text) ? undefined : `the global \`${text}\`, which the project only declares`
+      if (text === undefined || (!isAssignmentTarget(access) && this.#isInherited(key))) return HANDED_ON
+      return isAssignmentTarget(access) || !this.#isUnknownGlobal(key, text) ? undefined : value.kind === SyntaxKind.ThisKeyword ? `\`this.${text}\`, where \`this\` can be the global object` : `the global \`${text}\`, which the project only declares`
     }
     if (text === undefined) return undefined
     const path = this.#hostPath(value)
@@ -305,6 +327,14 @@ class Finder {
     }, true)
   }
 
+  /** `valueOf`, `constructor`: every object has them, and they are no globals. One of them gives the object back. */
+  #isInherited(key: Node): boolean {
+    return this.#answered(() => {
+      const symbol = certain(() => this.#adapter.symbolAt(key))
+      return symbol !== undefined && certain(() => this.#adapter.declarationsOf(symbol)).some((declaration) => declaration.parent?.kind === SyntaxKind.InterfaceDeclaration && isLanguagePath((declaration.getSourceFile() as SourceFile).fileName))
+    }, true)
+  }
+
   /** The library or the types of Node say what is there. The types of another package say what a host may add. */
   #isKnown(path: string): boolean {
     if (isLanguagePath(path)) return true
@@ -343,7 +373,7 @@ class Finder {
     const { initializer } = element.parent!.parent as unknown as { readonly initializer?: Node }
     const value = initializer === undefined ? undefined : strip(initializer)
     if (name !== undefined && value !== undefined) {
-      if (this.#isGlobalObject(value)) return this.#isUnknownGlobal(key, name) ? `the global \`${name}\`, which the project only declares` : undefined
+      if (this.#isGlobalObject(value)) return this.#isInherited(key) ? HANDED_ON : this.#isUnknownGlobal(key, name) ? `the global \`${name}\`, which the project only declares` : undefined
       const path = this.#hostPath(value)
       if (path !== undefined && !this.#isOfHost(value, path, key, name)) return `\`${path}.${name}\`, which the project only declares`
     }
@@ -362,7 +392,7 @@ class Finder {
     if (outer.parent !== undefined && isAccess(outer.parent) && same((outer.parent as unknown as AccessView).expression, outer)) return undefined
     if (!same(outer, cast) && outer.kind !== SyntaxKind.ParenthesizedExpression) return undefined
     const value = strip(cast)
-    const path = this.#isGlobalObject(value) ? textOf(value) : this.#hostPath(value)
+    const path = this.#hostPath(value)
     return path === undefined || path.startsWith("process.env") ? undefined : `\`${path}\` under another type`
   }
 
