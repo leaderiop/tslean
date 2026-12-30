@@ -12,7 +12,8 @@ import { type Translation, translate } from "../../src/translation.ts"
 import { type ClassFields, classReader } from "./throw-free-classes.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
-import { NotOfItsType, valuePrinter } from "./value-printer.ts"
+import { resultsOf } from "./throw-free-results.ts"
+import { NotOfItsType, scalarTerm, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
 const ANY_STOP = ["unsafeNumber", "nonIntegral", "signOfZero", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
@@ -107,14 +108,6 @@ export const dependsOnTheLoad = (why: string): boolean => [WITHOUT_END, LIST_LIM
 export const NOT_COMPARED = "packages/translate/test/fixtures/throw-free-compared/not-compared.json"
 export const notCompared = (): Readonly<Record<string, string>> => JSON.parse(readFileSync(join(REPO, NOT_COMPARED), "utf8")) as Record<string, string>
 
-/** `type` with each literal in it as the text, the number or the boolean that it is: the Lean type is the same. */
-function ofKind(type: TsirType): TsirType {
-  if (type.k === "lit") return { k: typeof type.value === "string" ? "str" : typeof type.value === "number" ? "num" : "bool" }
-  if (type.k === "array") return { ...type, elem: ofKind(type.elem) }
-  if (type.k === "tuple") return { ...type, elems: type.elems.map(ofKind) }
-  return type.k === "option" ? { ...type, some: ofKind(type.some) } : type
-}
-
 /** The term, or `undefined` for a value that is not of its type. */
 function whole(print: () => string): string | undefined {
   try {
@@ -131,8 +124,6 @@ export const throwFree = (m: TsirModule, translation: Translation): readonly Tsi
 
 /** The parameters that the arguments of a call are for. */
 const paramsOf = (fn: TsirFunction, made: MadeBy | undefined): TsirFunction["params"] => (made?.maker === undefined ? fn.params : [...made.maker.params, ...fn.params.slice(1)])
-
-const hasTerm = (t: TsirType): boolean => ["num", "str", "bool", "lit", "undef", "null"].includes(t.k) || (t.k === "option" && hasTerm(t.some)) || (t.k === "array" && hasTerm(t.elem))
 
 /** How the text names a library function without a body. */
 const OPAQUE = ".External.ext_"
@@ -363,6 +354,9 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules)
+  // A literal type is in Lean only the text, the number or the boolean of it, so a value that claims another one is kept.
+  const printKind = valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined) })
+  const results = resultsOf(modules)
   const emitted = emittedText(translation, modules)
   const madeBy = makers(modules, translation, await classReader())
   const rows = new Map<string, Row>()
@@ -381,6 +375,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
 
   async function round({ seed, cases, patient = () => false, limits = LIMITS_MS }: Options, picked: (fn: TsirFunction) => boolean): Promise<void> {
     const prints: string[] = []
+    const compared: TsirType[] = []
     const asked: { readonly id: string; readonly text: string; readonly node: string; readonly threw: boolean; readonly wants: "same" | "stop" | "no throw" }[] = []
 
     for (const m of modules) {
@@ -437,11 +432,12 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         } catch {
           return alone("a parameter has no Lean term")
         }
+        const without = results.without(fn.result)
         let wants: "same" | "stop" | "no throw" = "stop"
         let answer = `let _ := v; "value"`
-        if (o.k === "returned" && (o.noCopy === true || !hasTerm(fn.result))) {
+        if (o.k === "returned" && (o.noCopy === true || without !== undefined)) {
           wants = "no throw"
-          row.alone = o.noCopy === true ? "its result has no copy" : "its result has no term that Lean compares"
+          row.alone = o.noCopy === true ? "its result has no copy" : without!
         } else if (o.k === "returned") {
           try {
             answer = `if v == (${print(o.value, fn.result)} : type_of% v) then "same" else "value"`
@@ -449,7 +445,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           } catch (error) {
             // Node gave what the type excludes: Lean has to stop, or to keep the value where a literal type is only the text or the number of it.
             if (!(error instanceof NotOfItsType)) throw error
-            const kept = whole(() => print(o.value, ofKind(fn.result)))
+            const kept = whole(() => printKind(o.value, fn.result))
             if (kept !== undefined) answer = `if v == (${kept} : type_of% v) then "same" else "value"`
           }
         }
@@ -458,13 +454,14 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         const call = (some: readonly string[]): string => run(`${entry.lean}${some.join("")}`, "TsLean.TslValue", `v) => ${answer}`, "throws")
         const asks = made?.maker === undefined ? call(terms)
           : run(`${names[1]}${terms.slice(0, made.args).join("")}`, made.maker.throws === null ? "TsLean.TslValue" : "_", `self) => ${call([" self", ...terms.slice(made.args)])}`, "no object")
+        if (without === undefined) compared.push(fn.result)
         prints.push(`"@${prints.length} " ++ ${asks}`)
         asked.push({ id: fn.id, text, threw: o.k === "threw", node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
       })
     }
 
     if (asked.length > 0) {
-      const { output } = await lean(programText(translation, modules), { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
+      const { output } = await lean(`${programText(translation, modules)}${results.equalities(compared)}\n`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
       const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no object|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
       const errors = output.split("\n").filter((line) => line.includes("error"))
       asked.forEach(({ id, text, node, threw, wants }, i) => {
