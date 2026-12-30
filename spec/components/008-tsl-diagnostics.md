@@ -184,11 +184,20 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 | `TSL-E012` | loader | One scope declares a name twice, and TypeScript does not make one thing of the two. It reports them, and a comment (`@ts-ignore`, `@ts-expect-error`) can silence that. Then the checker takes one of the two, and the program that runs has the other one, or Node does not load the file. So the declarations are read and not the errors (`packages/front/src/declared-twice.ts`): of a variable, a function, a class, a type, a parameter, an import (which declares its name too), a member of a class or a type, a key of an object literal, an exported name, a label. One thing are: the overloads of a function or a method with one body; interfaces, namespaces and enums of one name; a class with an interface or a later namespace, a function with a later namespace; a type beside a value; a getter with its setter; a `var` beside a `var` or a parameter. The two are exported in one way. Two bodies of an interface that have one property write it alike. Two `export *` that bring one name from two places are refused, unless the file exports the name itself. Some pairs are errors of JavaScript alone: a `var` and a function in one block, a caught error and a function in its block. The project is refused at the second declaration, and the message has the place of the first. | `Name declared twice: "a" is an import at a.ts:2:10 and a constant here, in one scope. Node does not load such a file, or it keeps one of the two, which need not be the one that the checker takes.` | Give one of the two another name. |
 
 **What is assumed of a file that `TSL-E011` lets through (T-P6-687).** A file without import and export is taken as a module of its own, as Node
-loads it. A web page can load such files as scripts, in one scope, and then the code of another file can change what they declare. The report says so
-with one entry, `a:script-files.1`, ASSUMED, which names the files, five at most. It stands at the modules that are such a file, and only where it can
-matter: the program has a second one, or a running file reaches the global object by a name that the source does not show. That is each use of `eval` or
-`Function`, and each of `globalThis`, `window`, `self`, `global` or the `this` of a file, but the read of a named property (`globalThis.Math`). The rule
-is `scriptsOfOneScope` in `packages/front/src/script-files.ts`; its test runs each form in Node and as scripts in one context.
+loads it. A web page can load such files as scripts, in one scope, and then code can change what they declare, from another file or through the global
+object. The report says so with one entry, `a:script-files.1`, ASSUMED, which names the files, five at most. It stands at the modules that are such a
+file. With two or more of them it always stands. With one it stands unless the source shows that no code of the program can reach its names:
+
+- every name that a running file uses is declared by the program, imported, or one of the language itself. A name of a page (`document`, `frames`,
+  `setTimeout`) or one that the program only declares is none of these; reading a member of `console` is harmless;
+- `eval` and `Function` are not used, and `globalThis`, `window`, `self` and `global` only to read a name of the language (`globalThis.Math`);
+- `this` stands in a class, or in a function of a module that is no arrow function;
+- no object that the source does not show is written, except by a member name that the file does not declare, and no constructor is taken from such an
+  object: it can make code of a text (the search of EL-COMP-007 §10).
+
+**Not covered:** code that is no part of the project, such as other scripts of the page or a package, can change the names of such a file as well. One
+file whose program passes the test above has no entry, and a page that loads it as a script beside such code is outside the claim. Load it as a module.
+The rule is `scriptFiles` in `packages/front/src/script-files.ts`; its test runs each form in Node and as scripts in one context.
 
 ## Type mapper block (`TSL-E100`–`TSL-E120`)
 

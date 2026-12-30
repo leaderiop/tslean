@@ -180,7 +180,11 @@ function inBoth(files: Files): string {
   const script = `for (const name of ${JSON.stringify(Object.keys(files).map((name) => pathToFileURL(join(root, name)).href))}) try { await import(name) } catch {}\nconsole.log(answer())`
   const { stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", script])
   const page = createContext({})
-  runInContext("globalThis.window = globalThis.self = globalThis", page)
+  // What a browser has beside the language, as far as the rows use it: names of the global object, and the functions that run a text.
+  runInContext(`globalThis.window = globalThis.self = globalThis.frames = globalThis.top = globalThis.root = globalThis
+    const run = (code) => (typeof code === "string" ? (0, eval)(code) : code())
+    globalThis.setTimeout = globalThis.setInterval = run
+    globalThis.document = { defaultView: globalThis, write: (html) => run(html.replace(/<.?script>/g, "")) }`, page)
   for (const text of Object.values(files)) runInContext(stripTypeScriptTypes(text).replaceAll(/^export .*$/gm, ""), page)
   return `Node ${stdout.trim() || stderr}, page ${runInContext("f()", page)}`
 }
@@ -193,7 +197,7 @@ describe("a file without import and export is taken as a module of its own", () 
     return Object.fromEntries(program.modules.map((module) => [module.path, module.assumptions.filter(({ id }) => (id as string) === SCRIPT_FILES_ID).map(({ note }) => note)] as const).filter(([, notes]) => notes.length > 0))
   }
   const note = (files: string): string =>
-    `each file without import and export is a module of its own, as Node loads it (EL-COMP-008, ASSUMED): ${files}. A web page that loads such files as scripts gives them one scope, and the code of another file can then change what they declare`
+    `each file without import and export is a module of its own, as Node loads it (EL-COMP-008, ASSUMED): ${files}. A web page that loads such files as scripts gives them one scope, where code can change what they declare from another file or through the global object`
 
   it.each<[string, string]>([
     ["`eval`", 'eval("g = () => 2")\n'],
@@ -214,10 +218,25 @@ describe("a file without import and export is taken as a module of its own", () 
     ["`eval.call`", 'eval.call(undefined, "g = () => 2")\n'],
     ["`this` of an arrow function", "const w = (): void => { (this as any).g = () => 2 }\nw()\n"],
     ["`this` of the file", "(this as any).g = () => 2\n"],
+    ["`document.defaultView`", "(document.defaultView as any).g = () => 2\n"],
+    ["`eval` of `document.defaultView`", 'document.defaultView!.eval("g = () => 2")\n'],
+    ["`Object.assign` on `document.defaultView`", "Object.assign(document.defaultView!, { g: () => 2 })\n"],
+    ["`document.write`", 'document.write("<script>g = () => 2</script>")\n'],
+    ["`document` of `globalThis`", 'globalThis.document.write("<script>g = () => 2</script>")\n'],
+    ["`frames`", "(frames as any).g = () => 2\n"],
+    ["`top`", "(top as any).g = () => 2\n"],
+    ["a name that the program only declares", "declare const root: any\nroot.g = () => 2\n"],
+    ["a timer that is given a text", 'setTimeout("g = () => 2")\n'],
+    ["an interval that is given a text", 'setInterval("g = () => 2")\n'],
+    ["a timer of `globalThis`", 'globalThis.setTimeout("g = () => 2")\n'],
+    ["the constructor of a constructor", '// @ts-ignore\n;[].constructor.constructor("g = () => 2")()\n'],
+    ["the constructor of a function, with a cast", ';((() => 1) as any).constructor("g = () => 2")()\n'],
+    ["the constructor under a key", 'const k = "constructor"\n;((() => 1) as any)[k]("g = () => 2")()\n'],
+    ["`eval` in what a class extends", 'class Z extends (eval("g = () => 2"), Object) {}\n'],
   ])("is said for one such file beside a module with %s", async (_name, text) => {
     // The page has no modules: there `b.ts` stands for a script, or for the code of a module, where `this` is not the global object.
     const files = { "a.ts": SCRIPT, "b.ts": `${text}export {}\n` }
-    expect(await entries(files)).toEqual({ "a.ts": [note("a.ts")] })
+    expect(await entries(files, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
     expect(inBoth(files)).toBe("Node 1, page 2")
   })
   it("is said for two such files, and not of a module", async () => {
@@ -231,17 +250,39 @@ describe("a file without import and export is taken as a module of its own", () 
   it.each<[string, string]>([
     ["nothing else", "export const y: number = 1\n"],
     ["a read of `globalThis`", 'export const y = (): number => globalThis.Math.abs(1) + globalThis["Math"].abs(1)\n'],
-    ["a read of `globalThis` with a cast", "export const y = (): number => (globalThis as any).Math.abs(1)\n"],
-    ["a read of `this`", "// @ts-ignore\nexport const y = this.Math\n"],
+    ["`console`, a label, `undefined` and a name of the language", "export function y(xs: readonly number[]): number | undefined { out: for (const x of xs) { if (x > 1) break out }\nconsole.log(Math.max(1, 2))\nreturn undefined }\n"],
+    ["a write to an object from outside, by another name", "export const y = (o: { a: number }): void => { o.a = 2 }\n"],
+    ["a function of the module that is called on an object", "export function y(this: { v: number }): void { this.v = 2 }\n"],
     ["`this` in a field of a class", "export class Y { readonly all: unknown = this }\nexport const y = class { readonly all: unknown = this }\n"],
     ["`declare global`", "declare global { interface Mine { readonly a: number } }\nexport const y = (): number => 1\n"],
     ["the member `global` of a regular expression", "export const y = (): boolean => /a/g.global\n"],
-    ["a name `self` of its own", "export const y = (self: { g: number }): void => { self.g = 2 }\n"],
+    ["a name `self` of its own", "export const y = (self: { a: number }): void => { self.a = 2 }\n"],
     ["a key and a member with the name `eval`", "export const y = (h: { eval(s: string): void }): unknown => ({ eval: 1, self: 2, Function: 3 })\n"],
     ["`Function` as a type", "export const y = (h: Function): Function => h\n"],
     ["`this` of a class and of a function", "export class Y { v: number = 1\nset(): void { this.v = 2 } }\nexport const y = { v: 1, set(): void { this.v = 2 } }\n"],
   ])("is not said for one such file beside a module with %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text })).toEqual({})
+  })
+  it.each<[string, string]>([
+    ["the name is taken from any value", "export const y = (): number => (globalThis as any).Math.abs(1)\n"],
+    ["the program only declares the name", "declare const given: { a: number }\nexport const y = (): number => given.a\n"],
+    ["a name that such a file declares is written to an object from outside", "export const y = (o: { g: number }): void => { o.g = 2 }\n"],
+    ["a read of `this`", "// @ts-ignore\nexport const y = this.Math\n"],
+    ["`console` is handed on", "export const y: unknown = [console]\n"],
+  ])("is said where nothing shows that the use is harmless: %s", async (_name, text) => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+  })
+  it.each<[string, string]>([
+    ["a function", "function put(this: any): void { if (this) this.g = () => 2 }\n// @ts-ignore\nput()\n"],
+    ["a function in a constant", 'const put = function (this: any): void { if (this) this["g"] = () => 2 }\n// @ts-ignore\nput()\n'],
+    ["a method that is taken out of its object", "const o = { put(this: any): void { if (this) this.g = () => 2 } }\nconst { put } = o\n// @ts-ignore\nput()\n"],
+  ])("is said for one such file with a `this` in %s of its own", async (_name, text) => {
+    const files = { "a.ts": `${SCRIPT}${text}` }
+    expect(await entries(files)).toEqual({ "a.ts": [note("a.ts")] })
+    expect(inBoth(files)).toBe("Node 1, page 2")
+  })
+  it("is not said for one such file with a class", async () => {
+    expect(await entries({ "a.ts": `${SCRIPT}class C { v: number = 1\nset(): void { this.v = 2 } }\n` })).toEqual({})
   })
   it("is not said where the compiler makes modules of all files", async () => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": "const x: number = 1\n" }, { moduleDetection: "force" })).toEqual({})

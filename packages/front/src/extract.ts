@@ -346,7 +346,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         const assumptions = module.assumptions as unknown as Assumption[]
         pushAll(assumptions, realmAssumptions(span))
         if (project.filesNote !== undefined) assumptions.push(filesAssumption(project.filesNote, span))
-        const alone = scriptFilesAssumption(project.scripts, span)
+        const alone = scriptFilesAssumption(project.scripts, unshown.loading, span)
         if (alone !== undefined) assumptions.push(alone)
         const stated = declaredTypesAssumption(declaredTypes, span)
         if (stated !== undefined) assumptions.push(stated)
