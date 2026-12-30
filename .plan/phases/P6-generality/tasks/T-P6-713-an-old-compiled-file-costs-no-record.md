@@ -3,7 +3,7 @@ id: T-P6-713
 title: "About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T16:00Z
 size: S
@@ -51,9 +51,20 @@ A green run of a test file that starts `ts-lean verify` leaves a record with a k
 5. Not part of this task: `proven-needs-every-step` and `walled-build` sometimes have no key for another reason ("looks behind mounts at a file whose place here is not known"), six such records in three days.
 
 ## Acceptance criteria
-- [ ] A row: step 51 reused, one test module of the library changed since its build, and the test files that run `verify` find it up to date
+- [x] A row: step 51 reused, one test module of the library changed since its build, and the test files that run `verify` find it up to date
 - [ ] In a full check of main after the landing, no record says "not made from the sources", or each one is named with its reason
-- [ ] The seconds that the build adds, beside the seconds of the test files that were reused
+- [x] The seconds that the build adds, beside the seconds of the test files that were reused
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+**2026-12-30, a091-successor-2: claimed → review.** Branch `tsl/T-P6-713`, 42e4c0edb, on 726c20d4a.
+- **Decision.** What is old is removed, not built. A build of all of `TsLean.Tests` takes more than three minutes at a low weight, and only for files that no test needs. A removed file is no input of a test. A later build makes it again.
+- **What it does.** The new step `80-old-compiled-files` runs after the Lake builds and before the tests, in the full check and as the last part of the gate's check `lean-build`. It builds `EffectLean` and `TsLeanJudge`, which no step built. Then it asks Lake which compiled modules are not made from their sources, and removes these, all that import them, and all that have no source. It prints their names. It is red when Lake is not content and names no module (`scripts/lib/old-compiled.mjs`).
+- **Trial.** A comment more in `lean/TsLean/Tests/Value.lean`, step 51 left out: without the new step `pipeline.test.ts` (95 rows) left no key, "read a build of Lean that is not made from the sources". With it, it left one. The step removed `TsLean.Tests`, `TsLean.Tests.GridDateZones` and `TsLean.Tests.Value`.
+- **Cost.** 2.5 s in that trial. The sum over a full check of main is not measured; the estimate above, about 500 s of test time, stands.
+- **Rows.** Six in `tests/old-compiled.test.ts` with the real Lake; the lists of the steps, of the gate and of `lean-build` have the new step. Merge-gate row 60, CCR-EL-693.
+- **Not in it:** the gate's line says `no key: read a build of Lean that is not made from the sources`, but not which file. That is a change in `test-record.mjs`, which ends every kept record. It is done in T-P6-712, which ends them anyway.
+- **Not known:** which compiled file was old in place 1 at a18138b78. The step covers every module there, whichever it was.
+- **Checked:** the changed and the neighbouring test files, 13 files and 443 rows; the guards and the source readers, 39 files, where one row was red (the new test file was not in the list of those that start programs) and is repaired; after that 6 files and 165 rows; the 16 static steps with the types; registries, links and change records.
+- **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake. The second criterion can be looked at only after the landing.
