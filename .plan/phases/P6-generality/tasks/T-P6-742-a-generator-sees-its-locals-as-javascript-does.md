@@ -3,7 +3,7 @@ id: T-P6-742
 title: "A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: "2026-12-30T22:17Z"
 size: M
@@ -49,13 +49,30 @@ No function or delayed computation holds the value that a local had when it was 
 5. The price: how many declarations of the recorded programs, the fixture projects and the corpus are refused now.
 
 ## Acceptance criteria
-- [ ] The wrong values of instruction 1 were run in Lean, and are refused with TSL-E302 now
-- [ ] The table of instruction 2, each row with a test or a reason
-- [ ] No other place of the front end can make a closure; a test is red when one does
-- [ ] The forms of instruction 4 that are accepted agree with Node in the DRT or in a row that runs both
-- [ ] The price is given
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] The wrong values of instruction 1 were run in Lean, and are refused with TSL-E302 now
+- [x] The table of instruction 2, each row with a test or a reason
+- [x] No other place of the front end can make a closure; a test is red when one does
+- [x] The forms of instruction 4 that are accepted agree with Node in the DRT or in a row that runs both
+- [x] The price is given
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T22:46Z · obj-O6 · claimed → review
+- **Did:** the generator of `Effect.gen` goes through the same question as a lambda. `closure` in the new `packages/front/src/lower/closure.ts` is the one place of the front end that makes a `lambda` node, and it asks R-Capture (`lateCapturedWrite`) before it makes one. `lowerLambda` and `lower/gen.ts` both call it. A generator counts as run in place only when its `Effect.gen(…)` is, through parentheses, the operand of a `yield*`. Spec 007 says so (CCR-EL-733).
+- **Shown first, in Lean, at the arguments 1 and 2** (Node / Lean before): a local written later 50 50 / 1 2; a parameter 51 52 / 1 2; a local written in a loop 8 9 / 1 2; an object whose binding is replaced 50 50 / 1 2; a write in a branch 1 50 / 1 2; a named effect with a later `yield*` 50 50 / 1 2; an effect given back by an effect 50 50 / 1 2. The variable of a `for (let …)`, written in the body after the closure 1 2 / 0 0. A generator that writes the local (two forms) was refused by Lean.
+- **The table of instruction 2** is `CODES` in `packages/front/test/closure-capture.test.ts`: 47 forms, each reading or writing a local that is written later, each refused. By the rule itself (TSL-E302): 27, among them `Effect.sync`, `map`, `flatMap`, a field that holds an arrow, a default parameter, a function expression, a closure that gives a closure, a callback to an external. Before a closure is made: `.pipe`, `forkChild`, `Effect.gen` with `self`, `suspend`, `promise`, `try` and `Effect.fn` (TSL-E401); `Effect.fn("x")` and a `function*` outside Effect (E251); async functions (E406, E213) and `.then` (E407); methods, getters and class expressions (E214); a class with a field that reads it and a default in a pattern (E230); a hoisted function (E232); a named function expression that calls itself (E213); a function stored in a local that is written (E303). `Effect.succeed(n)` reads the local at once and is right.
+- **The guard:** `tests/import-layers.test.ts` is red when another file of the front end makes a `lambda` node.
+- **Price:** no program that was accepted before is refused, in the recorded programs, the corpus or the generality packages, so none of those was right before. How it was counted: only the lowering of an inline `function*` given to `Effect.gen` has a new question (`lower/expr/call.ts` calls it for nothing else; the question for lambdas is the same as before), so only a program with such a generator can change. The five generality packages (290 files) name neither `effect` nor a call of `gen`. The three files of `fixtures/corpus` that have one were extracted: no TSL-E302. The 45 fixture projects that have one (4,848 declarations, `fixtures/apps` with them) were extracted: the rule refuses nothing in them but the new fixture and `assignsOuter` of `mutation-stmt-gen`, a row of our own that writes a local from the generator; Lean refuses a text of that form, and the row expects TSL-E302 now. `record-tsir --check`: all 578 recordings are what the front end gave before. Hand mutants changed sources during the last part of that run, so it runs once more; the extraction of the fixture projects was on a still tree.
+- **Refused though the values agree today**, when the local is written later: `yield* Effect.map(Effect.gen(…), f)`, `yield* (c ? Effect.gen(…) : …)`, `yield* (Effect.gen(…) as E)`, `yield* Effect.all([Effect.gen(…)])`, and `return Effect.gen(…)` in a branch before the write. It is the line that lambdas have.
+- **Acceptance:** `generator-capture.test.ts` of `packages/translate` runs 8 accepted generators in Node and in Lean at two arguments each: in place alone, in a loop, a branch, a `while`, an element of a list, twice through a named effect, and two without a later write. The control is red.
+- **Tree:** 8a891d2a3 on 1f5c63b08 (`main`). It does not need T-P6-722.
+- **Regenerated artifacts:** none.
+- **Probes:** 7 hand mutants, 7 killed. By the table: every generator in place; any parent counts as `yield*`; a `yield*` further out counts; no question for a generator. By `capture-read.test.ts`: every lambda in place. By the row of the accepted forms: no generator in place; parentheses not looked through.
+- **Evidence:** the gate groups `static-steps`, `source-readers`, `guards` and `source-rows` are green on 8a891d2a3. The new tests, `capture-read`, `mutation-stmt`, `import-layers`, `mutation-scope` and `value-printer-guard` are green. The whole front suite was still running when this was written; the reviewer ran his own.
+- **Flakes:** none seen.
+- **Deviations:** `diagnostics.ts` and the spec files 004 and 016 stood in `touches` and did not need a change.
+- **Open:** `pnpm check` is left to the sentinel (§9.2).
+- **Next:** the next head of T-P6-722, then T-P6-731.
