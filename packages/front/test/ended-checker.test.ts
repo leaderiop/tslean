@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { extractTypeValid } from "../src/extract.ts"
 import { CheckerEndedError, startCheckersWith, withApi } from "../src/tsapi.ts"
 import type { CheckerProcess } from "../src/tsapi.ts"
-import { channelOf, lastThatMatters, nap, questionsOf, withCheckerEnded } from "./support/ended-checker.ts"
+import { channelOf, endAhead, lastThatMatters, nap, questionsOf, withCheckerEnded } from "./support/ended-checker.ts"
 import type { Signal } from "./support/ended-checker.ts"
 import { closeKeptChecker, counts, keptProcess, onKeptChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -97,11 +97,7 @@ describe("the process that the tests keep", () => {
     const started = counts.started
     const process = keptProcess()!
     let end = Number.POSITIVE_INFINITY
-    const asked = questionsOf(process, (count) => {
-      if (count !== end) return
-      channelOf(process).child.kill("SIGTERM")
-      nap(50)
-    })
+    const asked = questionsOf(process, (count) => endAhead(process, "SIGTERM", end, count))
     await onKeptChecker(extract)
     // The next run asks as much as this one.
     end = asked.length + lastThatMatters(asked)
