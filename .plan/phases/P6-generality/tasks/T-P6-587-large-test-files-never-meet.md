@@ -4,10 +4,10 @@ title: "A test file starts only when its known memory fits beside those that run
 phase: P6
 lane: process
 status: claimed
-owner: obj-O2
+owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:15Z
 size: M
-priority: normal
+priority: critical-path
 depends_on: [T-P6-479, T-P6-583]
 human_gate: null
 touches:
